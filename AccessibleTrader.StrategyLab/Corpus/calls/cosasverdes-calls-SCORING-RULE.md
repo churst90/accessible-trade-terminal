@@ -67,3 +67,25 @@ record equal to it is what touching nearby round numbers gives anyone.
 Counts of HIT / MISS / NOT TRIGGERED / UNRESOLVED, favourite-path hit rate, expected hits from the
 base rate, and the tail probability, overall and by year. Direction-only calls are a separate
 line. Nothing is dropped from the table.
+
+## Addendum A (2026-10-18, still before any call was scored)
+Written once the readers had extracted the first 1,580 live-stream call statements and before any
+of them was normalised or priced. It settles cases the rule above left open:
+
+1. **Several targets in one direction** ("16.4K, 18K or 22K", "17.8 then 16.4"): the target
+   nearest the price at the time is scored (the first stop on the way). The others are kept in the
+   table, not scored separately.
+2. **A range given as a target** ("78-85K"): the near edge of the range is the target.
+3. **Repeats.** He restates the same call across streams. Each restatement on a later date is
+   its own row (it was made public again on that day, with that day's window), but the headline
+   also reports the count with repeats collapsed: same asset, same direction, same target within
+   2%, made within 30 days, keeps only the first.
+4. **"Before" calls** ("52K or lower before 74K is retouched"): a target call whose invalidation
+   is the other level touched (a daily high/low, not a close, because he named a touch).
+5. **Probability words.** A path he gives under 50% ("a 30% chance") is scored but never counts as
+   his favourite path, whatever rank the reader gave it.
+6. **The price "now"** for a direction-only call and for the base-rate distances is the daily
+   close of the upload date.
+7. **Who normalises.** Each statement is turned into numbers (asset, direction, target,
+   invalidation, window end, condition) from the transcript text alone, by readers told not to use
+   any knowledge of later prices. The normalised table is committed before the scorer runs.
