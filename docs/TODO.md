@@ -1,3 +1,10 @@
+> - [ ] **Parent strategy (Cody, 2026-10-30): pre-registered, NOT run (`docs/PARENT_STRATEGY_PREREG.md`).**
+>   A vote of 13 readings (EMAs, the hour's trend, Cipher B waves, divergence and Money Flow, RSI,
+>   structure, Cipher SR levels, volume profile, VWAP, volume, Stoch RSI) on 1- and 5-minute bars, with a
+>   minimum profit at +1R and the rest at break-even, against random entries with the same exits, on
+>   crypto (Binance 1m, 2021-2026) and US funds and stocks (Alpaca 5m). Left: build it, run it once,
+>   report. Fees are 0.7-2.0 median 5-minute Bitcoin bars a round trip at 0.10% a side (measured).
+>   Forex and metals have no 1- or 5-minute data here.
 > - [ ] **Hyperliquid: research done, nothing built (2026-10-25; see `docs/HYPERLIQUID_RESEARCH.md`).**
 >   Questions for Cody before anything is built:
 >   - Are you a US resident or citizen? If so, live trading (phase 4), and in practice testnet
