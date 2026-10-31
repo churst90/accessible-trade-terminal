@@ -160,3 +160,43 @@ and only then a strategy in the app.
 - Cipher C and Cycle Position (daily and weekly cycles; not readable on 1- and 5-minute bars).
 - News, funding and macro (each null before on daily bars).
 - Order-book and tape data (none held).
+
+## Amendment 1 (2026-10-30, before any outcome): details the text above left open
+
+Decided while writing the code, before any trade result, label rate or threshold was computed.
+
+- **Swings** (V8, the stop, the structure-break exit): a bar is a swing high when its high is above
+  the 5 highs before it and at least the 5 after (the first of equal highs), known 5 bars later;
+  swing lows the mirror.
+- **V4** reads the fast wave's value on the cross bar. **V7** is the cross of 30 / 70 in the last 3
+  bars only: its divergence part fires only on such a cross, so it could never change the vote.
+  **V12**'s average is of the 20 bars before the bar. **V13** is that bar only (not held).
+- **V10**: the profile is recomputed once an hour (every 12 bars on 5m, 60 on 1m) from the last 288
+  (1,440) bars ending at that bar and held until the next; each bar's volume is spread evenly over the
+  bins its high-low range covers.
+- **V3** on 5m reads the last closed clock hour (UTC buckets); an hour with no bars gives no reading.
+- **Stocks**: entries (strategy and random) only on decision bars from 09:30 to 14:55 New York; the
+  forced close is at the close of the last regular-session bar of the New York date (15:55, or earlier
+  when bars are missing). Early-close days (13:00) are not in a calendar here: their after-hours bars
+  count as session bars. Indicators run on every bar, extended hours included.
+- **Warm-up**: the first 1,500 bars of each series are not eligible.
+- **Exits**: the break-even stop applies from the bar after the one that reached +1R. Reversal signs
+  act only after +1R (before it, only the stop and the 48-bar limit). A bar that opens beyond the
+  target fills there at the open. Trades still open at the end of the data close at the last close.
+  "At or above break-even" counts a net loss under 0.001% of price as break-even (the break-even stop
+  itself leaves -2 x fee squared).
+- **W-fit** has an intercept; it is not part of S. Labels on development bars of development assets
+  that are eligible; the 1m fit pools the three development coins.
+- **Periods** are assigned by the decision bar's date (UTC for crypto, New York for stocks); a trade
+  belongs to the period it was entered in.
+- **Random entries** are drawn per asset, with replacement, from that asset's eligible bars in the
+  period, as many longs and shorts as the strategy took there; random trades may overlap. The
+  strategy takes a signal only when its previous trade on that asset has closed (the new fill's bar
+  is after the old exit's bar).
+- **Parity**: the vectorised indicators match loops transcribed line for line from the C#
+  (EMA, SMA, RSI, ATR, WaveTrend, Money Flow, Cipher SR levels) to 1e-14 on 6,000 bars each of
+  Bitcoin and SPY 5m; not run against the C# binary itself. A causality check (history cut where
+  each vote is nonzero and where each level changes) found no difference, and 19 look-ahead
+  sabotages (each vote one bar early; EMA, swings, SR, profile, the hour's trend and VWAP reading a
+  later bar) all made it fail. Eight hand-worked trades match the simulator; three simulator
+  sabotages (target before stop, no break-even stop, reversal signs before +1R) each fail one or more.
