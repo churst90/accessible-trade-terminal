@@ -10,6 +10,16 @@ Cody, 2026-11-28: "yes to both" (cut 2.16.1 for the runtime, and have the Window
 2.16.0's app on .NET 10.0.15: the WebHost zips and the Mac app carry it, the Windows app asks for
 it, and the VPS is moved to it in the same sitting. No app code changed since 2.16.0.
 
+Released: tag v2.16.1 = 4def4063 after CI 3/3 (xunit needed a second attempt: three known flakes,
+13,521 of 13,521 on attempt 2; TODO's CI flakes item has them). Release run 46172522396: all seven
+downloads, and the VPS audit found 35 plugins and the manifest in each. The accessibility lead's
+review of the new text had no blockers; its one fix, dropping "(version 10)" after the runtime
+version in the Windows README, is 4def4063. VPS: runtime 10.0.15 installed beside 10.0.9, both
+services on 2.16.1+4def4063 at 18:02 UTC on 10.0.15 (rollbacks `*.rollback-1128-180147`).
+Website: the download page (version, sizes, "10.0.15 or later", "Microsoft's download page"),
+/status, llms.txt, llms-full.txt and docs-content from the tag; backup
+`~/backups/trade-site-20261128-1804.tgz`.
+
 - **The downloads carry .NET runtime 10.0.15 (2026-11-28).** 2.16.0's WebHost zips carried 10.0.11
   and its Mac app 10.0.0 (the 2.16.0 caveat below named only the WebHost), both without the Brotli
   decoder fix in 10.0.14 (GHSA-p3jp-9v83-76w9) and the rest of 10.0.14 and 10.0.15's security

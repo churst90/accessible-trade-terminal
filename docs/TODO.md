@@ -466,11 +466,11 @@ shapes are in the archive (the 2026-11-21 block at its end).
   Caveats: the NuGet packages the app references keep their own versions (MAUI's Blazor WebView
   10.0.0, Microsoft.Extensions 10.0.5 and others); the Windows app is not part of this, it runs on
   the user's installed .NET 10 Desktop Runtime, and its runtimeconfig still accepts 10.0.0.
-- [ ] **Install runtime 10.0.15 on the VPS, at the next release.** The hosted demo and terminal run
-  framework-dependent on the server's own .NET, which is 10.0.9: behind 10.0.10 to 10.0.15's
-  security fixes. Install it beside 10.0.9 from Microsoft's tarball (sha512 from
-  `release-metadata/10.0/releases.json`), restart both services, and confirm with
-  `dotnet --list-runtimes` and the usual gates.
+- [x] **Runtime 10.0.15 on the VPS** (2026-11-28, with 2.16.1). Installed beside 10.0.9 from
+  Microsoft's tarball (sha512 checked against `release-metadata/10.0/releases.json`); the server
+  publish now pins it (`-p:PinShippedRuntime=true`), and both services' processes map
+  NETCore.App and AspNetCore.App 10.0.15. 10.0.9 is still installed (nothing asks for it now;
+  remove it once 2.16.1 has run a while).
 - [ ] **Raise `ShippedRuntimeVersion` before each release** to the newest 10.0.x patch
   (RELEASING.md says how). The release job warns when it is behind.
 - [x] **The Windows app requires the patched .NET** (Cody 2026-11-28: yes). Its runtimeconfig asks
@@ -486,6 +486,11 @@ shapes are in the archive (the 2026-11-21 block at its end).
 - [ ] **CI flakes**: c0b44e9e needed three attempts (a WebSocket heartbeat test, then three bUnit waits,
   different each time); `TabKeepsItsMarketTests.A_stock_tab_on_a_provider_that_also_serves_crypto_stays_on_stock`
   failed once locally (2026-11-04). Watch for a repeat; force the one that recurs.
+  - **It recurred on CI** (4def4063, xunit run 46170939862 attempt 1, 2026-11-28: `Assert.Contains`
+    looked for "DIA" in ["AAVE/USD", "BTC/USD"], so the stock tab got the crypto list), with two
+    `SettledEventDispatchTests.A_trigger_fired_while_the_renderer_is_busy_has_run_its_handler_when_it_returns`
+    cases (KeyDown, Input) timing out at 10 s ("never reached the dispatcher"). The commit changed one
+    line of the Windows README.txt. Force the tab one next: it has now failed twice.
   - **`DataOrchestratorResilienceTests.A_tripped_provider_fails_fast_and_leaves_every_other_provider_alone`
     is timing-bound, and failed once** (a6f6d4bf, xunit attempt 1, 2026-11-21: line 117, expected 10
     calls, got 11; the test took 23 s, not its usual 7). The breaker stays open 5 s; a runner stalled
