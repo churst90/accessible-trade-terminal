@@ -22,10 +22,11 @@ It is free, donation-supported, and developed in the open by a blind trader who 
   which channel is all under your control — and money events (fills, stops, take-profits)
   are on a channel that never goes quiet.
 - **Trading**, live or paper, with a spoken order review before anything is sent.
-  **Untested:** paper trading has been used for months, but placing orders through the venues has not
-  been tried yet, on their demo and practice accounts or with money. Each venue's orders and refusals
-  are checked only against copies of its public answers. Try a venue on its demo or practice account,
-  with small sizes, before trusting it with money.
+  **Mostly untested:** paper trading has been used for months, and orders have gone through Gemini's
+  sandbox and Alpaca's paper account, but no other venue's practice account has been tried and no order
+  has gone through with money. Otherwise each venue's orders and refusals are checked only against
+  copies of its public answers. Try a venue on its demo or practice account, with small sizes, before
+  trusting it with money.
 - **A news desk, because you cannot trade without all the information.** Market events (CPI,
   jobs, the Fed, earnings) on the bars they happened on, with the expected figure and a spoken
   read-out at release; headlines from SEC filings (EDGAR) and Finnhub's news on

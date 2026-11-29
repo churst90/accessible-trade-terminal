@@ -368,7 +368,10 @@ needed: "don't worry about the custom scripts on the hosted vps".
 
 ## Trading not yet tried on a practice or real account
 
-Cody, 2026-11-16: "I'll get to this as I can." Every item below is proven only against fixtures copied
+Cody, 2026-11-16: "I'll get to this as I can." **Cody 2026-11-28: "I've tested the paper account with
+gemini and alpaca too"**, meaning orders through Gemini's sandbox and Alpaca's paper account (his
+answer when asked). Which orders he placed (market, limit, bracket, stop) is not recorded; the items
+below still stand until he names them. Every item below is proven only against fixtures copied
 from each venue's public answers or docs. The README and WHATSNEW say so. The full lists of unverified
 shapes are in the archive (the 2026-11-21 block at its end).
 

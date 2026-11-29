@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **The website no longer says braille and practice-account trading are untried (2026-11-28).**
+  Cody: "on the website it says supports braille output but hasn't been tested on a real device this
+  is incorrect. I have tested this on a dotpad second gen and will also work on the X. I've tested the
+  paper account with gemini and alpaca too" (the venues' own practice accounts, he confirmed). The
+  site's features, home, platforms and status pages, two FAQ answers (database rows 5 and 13,
+  backed up on the VPS as ~/backups/faqs-5-13-20261129-0104.json), the search-engine feature list
+  (no longer "Experimental tactile chart output") and llms.txt now say braille was tested on a
+  second-generation Dot Pad and the Dot Pad X is supported, and that orders have gone through
+  Gemini's and Alpaca's practice accounts but none yet with real money. An accessibility-lead review
+  caught a leftover "Windows app, experimental" in the features comparison table. The braille item moved from
+  /status's "not yet confirmed" list to its "Known limits" (Windows app only). README.md and
+  docs/README.md say the same for trading; PLATFORMS.md already listed the second-gen as tested on
+  the device. **Caveats:** the Dot Pad X has not been tried on the device (PLATFORMS still says
+  confirmation pending); which orders went through the two practice accounts is not recorded, so
+  TODO's per-venue trading items stay open; the release notes on GitHub for 2.16.1 still say
+  ordering through any venue is untried with a real order, which remains true.
+
 ## [2.16.1] — 2026-11-28
 
 Cody, 2026-11-28: "yes to both" (cut 2.16.1 for the runtime, and have the Windows app require it).

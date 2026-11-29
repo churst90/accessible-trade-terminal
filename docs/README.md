@@ -197,11 +197,12 @@ See `CHANGES.md` 2026-04-16 → 2026-04-17 for the full set, `tools/generate-plu
 > (`DemoPolicy.AllowLiveTrading` is false), so logged-in web users always trade paper;
 > real-money trading is desktop-only.
 
-> **Trading through the venues is untested (2.14).** Paper trading is the tried path. No order has
-> yet been placed through any venue on its demo or practice account or with money; each provider's
-> order formatting, minimums, leverage and refusals are proven only against fixtures copied from the
-> venue's public answers and docs (`docs/TODO.md`, "Trading not yet tried"). Hyperliquid has never
-> sent an order, not even on its testnet.
+> **Trading through the venues is mostly untested.** Paper trading is the most-used path. Cody has
+> placed orders through Gemini's sandbox and Alpaca's paper account (2026-11-28); no other venue's
+> demo or practice account has been tried, and no order has gone through with money. Otherwise each
+> provider's order formatting, minimums, leverage and refusals are proven only against fixtures
+> copied from the venue's public answers and docs (`docs/TODO.md`, "Trading not yet tried").
+> Hyperliquid has never sent an order, not even on its testnet.
 
 A user-buildable signal composer that combines indicator signals from any registered indicator into a reward/risk-gated buy/sell strategy with TP ladders, dropout detection, and full audio + speech narration. Shipped across 7 focused sessions (A → C → Hardening → Correctness Pass → D → Complete pass). End-to-end functional in both live and backtest modes.
 
