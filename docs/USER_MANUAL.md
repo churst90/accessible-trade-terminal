@@ -6208,14 +6208,20 @@ and the soundscape; it is a third layer you read at the same time, and it is the
 that gives you the chart's *form* directly under your hand rather than as pitch over
 time.
 
-Tactile support is a Windows feature today, because the device's graphics need the
-vendor's Windows driver; the Linux web host can't drive the pins yet (the vendor's
-Linux library has no graphics support — see the project docs for the current state).
+Tactile support is tested in the Windows app, through the vendor's Windows driver. On
+Linux, the web host running on your own computer has its own Dot Pad driver, written
+from the protocol the BRLTTY project documents, because the vendor's Linux library has
+no graphics support. **The Linux driver has not been tried on a real Dot Pad yet.** It
+looks only at a Dot Pad's own USB serial port, and BRLTTY, if it is running, may have
+taken the Dot Pad first: stop it (for example `sudo systemctl stop brltty`), then unplug
+the Dot Pad and plug it back in. The website's hosted terminal and its demo never drive
+a Dot Pad, because the computer running them is not yours.
 
 ### Turning it on
 
-Tactile output is off until you ask for it. Open Settings with F12 and, on the General
-tab, tick **"Enable braille / tactile display output."** With it on, the terminal looks
+Tactile output is off until you ask for it. Press **F4** in a chart to turn it on or off
+("Braille on", "Braille off"), or, in the desktop apps, open Settings with F12 and tick
+**Braille display** on the Braille tab. With it on, the terminal looks
 for a connected Dot Pad as it starts, and keeps watching while it runs — so you can plug
 the display in at any time and hear it announce itself, "Dot Pad connected," and unplug
 it to hear "Dot Pad disconnected." Turning the setting back off stops all of this and
@@ -6294,8 +6300,9 @@ public chart demo on the website. **On a phone or tablet**, open the website's t
 the browser: the mobile apps are not ready yet.
 
 Two capabilities tip the balance toward the native Windows app in particular. The
-**tactile display** described in the previous chapter is Windows-only, so a Dot Pad user
-wants that build. And the safety sandbox for custom scripts is fullest on the native
+**tactile display** described in the previous chapter is tested only in the Windows app
+(the Linux web host's driver has not been tried on a device yet), so a Dot Pad user wants
+that build for now. And the safety sandbox for custom scripts is fullest on the native
 desktop platforms. Everything else — every chart, indicator, drawing tool, alert,
 strategy, trade, and the whole Hybrid Voice model — works the same on both, so if you
 move between a Windows desktop and a Linux laptop you are using the same terminal in both

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A virtual Dot Pad for Linux, for trying the serial driver with no device.
+    It runs BRLTTY's Dot Pad protocol on a pseudo-terminal; point the app at it
+    with ATT_DOTPAD_PORT and every frame the app draws is printed here. See
+    Program.cs for the modes.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <RootNamespace>AccessibleTrader.Tools.DotPadSimulator</RootNamespace>
+    <AssemblyName>DotPadSimulator</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\AccessibleTrader.Core\AccessibleTrader.Core.csproj" />
+  </ItemGroup>
+
+</Project>

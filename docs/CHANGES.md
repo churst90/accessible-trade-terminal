@@ -4,6 +4,51 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Dot Pad on Linux, through our own serial driver (2026-11-28, built, never tried on a device).**
+  Cody: "build this in the work tree that would be a huge improvement in marketability", with no
+  device to test on ("test the packets to make sure they're formed correctly until I'm able to
+  physically have a device"). Dot Inc's Linux SDK has no graphic API, and its licence (section 3.2)
+  forbids reverse engineering, so nothing was taken from the SDK, its DLL or its output. The driver
+  (`AccessibleTrader.Core/Services/Accessibility/Dotpad/Serial/`) is written from the protocol that
+  BRLTTY's Dot Pad driver documents (BRLTTY master e533a4e, LGPL 2.1+; credited in the code): the
+  `AA 55` packets and their checksum, the board-information probe, one display line at a time with
+  its reply awaited, key bits, and the text strip. `SerialDotPadNative` implements `IDotPadNative`, so
+  the existing `DotpadTactileDriver` (F4, the canvas, the strip, the pan keys) runs on it unchanged.
+  Windows keeps the SDK. The WebHost registers it on Linux in Full mode only: the hosted and demo
+  servers never get it, because their USB ports are not the user's. It opens only a USB serial port
+  on an FTDI 0403:6010 chip's first interface (what BRLTTY matches), or the one port named in
+  `ATT_DOTPAD_PORT`; it never tries every serial port off Windows, and a port answering no board
+  information is let go after three tries. One driver holds a port at a time (the WebHost makes one per
+  browser tab). When a Dot Pad's chip is plugged in but has no serial port and BRLTTY is running, the
+  Dot Pad log says BRLTTY has probably claimed it and how to stop it. The strip's text goes through a
+  grade 1 translator written for it (capitals, number mode kept through a decimal point and commas,
+  letter sign after digits, `%` and `$`); grade 2 is not done.
+  **A virtual Dot Pad** (`VirtualDotPad`) answers like a device, keeps the pins it was sent and checks
+  every packet; `tools/DotPadSimulator` shows those pins as words, braille or a pin grid: `--demo` in
+  process, `--self-test` through a real pseudo-terminal and .NET's serial port, and with no flag it
+  serves a virtual Dot Pad on a pseudo-terminal for the app (`ATT_DOTPAD_PORT=/dev/pts/N`, F4 in a
+  chart; type pan-left, pan-right or f1 to f4 to press its keys). All three were run: every pin came
+  out as drawn and every packet was well formed. Tests: `SerialDotPadTests` (23 facts and theories,
+  golden packet bytes, the reader's resync, key bits, the board information, the translator, the port
+  checks against a fake sysfs tree, and the whole driver against the virtual Dot Pad) and
+  `DotPadRegistrationIntegrationTests` (the real WebHost: Full mode on Linux builds the serial driver,
+  the demo and hosted heads do not). Eleven sabotages went red: removing the Linux registration,
+  registering it on every head, the checksum seed, the key bit order, the first graphic line, the port check before
+  opening, one port per process, one line at a time, interface 0 only, the Windows-only fallback,
+  and number mode through a decimal. The fallback one first stayed green: its test asked the real
+  `SerialPort.GetPortNames`, which finds nothing on this machine, so it was moved into
+  `DotpadTactileDriver.FallbackPorts` and tested with given port names, then went red. Comments in
+  `IDotPadNative`, `NullDotPadNative` and `ITactileDriver` no longer say Linux cannot have one.
+  PLATFORMS.md, the manual (the Tactile Display chapter, which also said the switch was on the General
+  tab; it is F4, or **Braille display** on the Braille tab), docs/README and QUICKSTART say it
+  is built and untried. **Caveats:** in a browser the Settings Braille tab is still hidden (it was
+  hidden because a Dot Pad could never be on the server's machine), so on Linux F4 is the only switch; UNVERIFIED on hardware: whether a real Dot
+  Pad answers this driver at all, which board information it sends, whether keys come on press or
+  release, how the Dot Pad X differs (BRLTTY's driver names no model), and whether BRLTTY on a given
+  system lets go of the device. The tests check the driver against my reading of BRLTTY's protocol,
+  not against a device; a misreading shared by both would pass. Dot Inc's Windows SDK is at 3.0.3 and
+  we ship 3.0.0. Bluetooth and macOS are not done.
+
 - **The website no longer says braille and practice-account trading are untried (2026-11-28).**
   Cody: "on the website it says supports braille output but hasn't been tested on a real device this
   is incorrect. I have tested this on a dotpad second gen and will also work on the X. I've tested the

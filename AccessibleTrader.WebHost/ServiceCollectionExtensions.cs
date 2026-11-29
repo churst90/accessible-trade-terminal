@@ -825,10 +825,10 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<IHistoryBufferCoordinator, HistoryBufferCoordinator>();
             services.AddScoped<ITradingReconciliationCoordinator, TradingReconciliationCoordinator>();
 
-            // Tactile output. Linux + non-Windows hosts use NullDotPadNative
-            // (see the docs in IDotPadNative.cs and the SDK research findings
-            // for why a real Linux driver isn't possible against the official
-            // 1.0.0 SDK — text-only / 20-cell-only, no graphic API).
+            // Tactile output. Windows uses Dot Inc's SDK. Everything else gets
+            // NullDotPadNative here; Program.cs swaps in our own serial driver on
+            // Linux in Full mode only (the device must be plugged into the
+            // machine the server runs on, which is the user's only in Full mode).
             if (OperatingSystem.IsWindows())
             {
                 services.AddScoped<AccessibleTrader.Core.Services.Accessibility.Dotpad.IDotPadNative,

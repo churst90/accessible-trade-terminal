@@ -6,7 +6,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
         string DeviceName { get; }
 
         /// <summary>False when the platform cannot drive a tactile display at all
-        /// (vendor SDK missing — e.g. Linux, browsers). Gates the F4 toggle's
+        /// (no driver for the platform, e.g. macOS, or the hosted website). Gates the F4 toggle's
         /// "not available" message. Default true for implementations that exist
         /// only on capable platforms.</summary>
         bool IsAvailable => true;

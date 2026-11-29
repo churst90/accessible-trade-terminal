@@ -5,7 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace AccessibleTrader.Core.Services.Accessibility.Dotpad
 {
     /// <summary>
-    /// ITactileDriver backed by the Dot Pad 2nd-gen via the DotPadSDK native library.
+    /// ITactileDriver backed by a Dot Pad, through IDotPadNative: Dot Inc's SDK on
+    /// Windows, our own serial driver (Serial/SerialDotPadNative) on Linux.
     ///
     /// Render flow per frame:
     ///   1. ResetDisplay (atomic "drop all pins") → wait for device quiet
@@ -140,22 +141,7 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad
             List<string> ports;
             lock (discovered) { ports = new List<string>(discovered); }
 
-            if (ports.Count == 0)
-            {
-                DotPadDiagnostics.Log("SDK USB_SCAN returned nothing. Falling back to full Windows COM enumeration.");
-                try
-                {
-                    ports = SerialPort.GetPortNames()
-                        .Where(p => !string.IsNullOrEmpty(p))
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
-                        .ToList();
-                }
-                catch (Exception ex)
-                {
-                    DotPadDiagnostics.Log($"SerialPort.GetPortNames() threw: {ex.GetType().Name}: {ex.Message}");
-                }
-            }
+            if (ports.Count == 0) ports = FallbackPorts(OperatingSystem.IsWindows(), SerialPort.GetPortNames);
 
             if (ports.Count == 0)
             {
@@ -268,6 +254,31 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad
         {
             try { ConnectionChanged?.Invoke(this, new TactileConnectionEvent(connected, DeviceName)); }
             catch (Exception ex) { _logger.LogWarning(ex, "Subscriber to ITactileDriver.ConnectionChanged threw."); }
+        }
+
+        /// <summary>
+        /// The ports to try when the native scan found none: every serial port, on
+        /// Windows only. Elsewhere every serial port includes modems and other
+        /// devices that must not be written to, and the serial driver refuses
+        /// ports that are not a Dot Pad's anyway.
+        /// </summary>
+        internal static List<string> FallbackPorts(bool isWindows, Func<string[]> allPortNames)
+        {
+            if (!isWindows) return new List<string>();
+            DotPadDiagnostics.Log("SDK USB_SCAN returned nothing. Falling back to full Windows COM enumeration.");
+            try
+            {
+                return allPortNames()
+                    .Where(p => !string.IsNullOrEmpty(p))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                DotPadDiagnostics.Log($"SerialPort.GetPortNames() threw: {ex.GetType().Name}: {ex.Message}");
+                return new List<string>();
+            }
         }
 
         public Task DisconnectAsync()

@@ -70,7 +70,8 @@ and says plainly when none is available.
 | Boundary tone | You reached an edge: no more bars, components, panes or signals that way |
 
 **A third layer, optional.** A Dot Pad tactile display (any model) can show the chart under
-your fingers. Windows only; see the manual's Tactile Display chapter.
+your fingers. Tested in the Windows app; the Linux web host's own driver has not been tried
+on a device yet. See the manual's Tactile Display chapter; F4 turns it on.
 
 ---
 
@@ -495,7 +496,8 @@ Windows.
 
 ## 14. Platform notes
 
-- **Windows and macOS:** the native app. Windows drives the Dot Pad; the Mac app cannot
+- **Windows and macOS:** the native app. Windows drives the Dot Pad (on Linux the web host
+  has its own Dot Pad driver, not yet tried on a device); the Mac app cannot
   compile custom scripts, is unsigned, and has not yet been tried on a real Mac.
 - **Phones and tablets:** the Android and iOS apps are **not ready yet** (never built, nothing to
   download). Use the website's terminal in the browser.

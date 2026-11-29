@@ -1,8 +1,9 @@
 namespace AccessibleTrader.Core.Services.Accessibility.Dotpad
 {
     /// <summary>
-    /// Stand-in for IDotPadNative on platforms where the Dot Pad SDK isn't bound yet
-    /// (Linux WebHost build, macOS, Android, iOS). Always reports unavailable so the
+    /// Stand-in for IDotPadNative where no Dot Pad can be driven (macOS, Android, iOS,
+    /// and the WebHost's hosted and demo servers, whose USB ports are not the user's).
+    /// Always reports unavailable so the
     /// DotpadTactileDriver short-circuits cleanly. Replace at the DI layer with a real
     /// implementation when the platform-specific binding lands.
     /// </summary>

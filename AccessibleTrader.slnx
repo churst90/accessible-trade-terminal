@@ -53,4 +53,5 @@
   <Project Path="AccessibleTrader.Tests/AccessibleTrader.Tests.csproj" />
   <Project Path="AccessibleTrader.BrowserTests/AccessibleTrader.BrowserTests.csproj" />
   <Project Path="tools/DotPadCalibrator/DotPadCalibrator.csproj" />
+  <Project Path="tools/DotPadSimulator/DotPadSimulator.csproj" />
 </Solution>

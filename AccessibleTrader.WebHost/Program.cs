@@ -163,6 +163,17 @@ if (hostMode == HostMode.Full)
     // surface — reopen the UI, review alerts, silence, status, copy address, toggle
     // monitoring, quit — with the browser closed. Never registered on the hosted server.
     builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.Tray.DesktopTrayService>();
+    // A Dot Pad on Linux, through our own serial driver (the Linux SDK has no graphic
+    // API). Full only, like the notifier above: the Dot Pad is plugged into the machine
+    // the server runs on, and on the hosted server that machine is not the user's.
+    // Written from BRLTTY's description of the protocol; UNVERIFIED on hardware (see
+    // SerialDotPadNative). Every other case keeps the registration from
+    // AddAccessibleTraderWebHostServices.
+    if (OperatingSystem.IsLinux())
+    {
+        builder.Services.AddScoped<AccessibleTrader.Core.Services.Accessibility.Dotpad.IDotPadNative,
+                                   AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial.SerialDotPadNative>();
+    }
 }
 
 // Hosted server-side alerts (HostMode.Hosted only): every registered user's

@@ -257,6 +257,19 @@ needed: "don't worry about the custom scripts on the hosted vps".
 
 ## Asked for, not built yet
 
+- [ ] **Try the Linux Dot Pad driver on a device** (built 2026-11-28, see CHANGES; never tried). When
+  the Dot Pad X arrives: stop BRLTTY (`sudo systemctl stop brltty`) or tell it to leave the Dot Pad
+  alone, plug the Dot Pad in, start the app in Full mode, open a chart and press F4. If nothing comes,
+  `dotpad.log` says which ports were found and why each was refused. Without a device,
+  `tools/DotPadSimulator` (no flag) serves a virtual one: start the app with the port it prints in
+  `ATT_DOTPAD_PORT`. To find out on the device: does it answer the board-information request, which
+  layout it reports, whether keys come on press or release, and whether the strip's text reads right.
+  Also: ask Dot Inc for the protocol document and whether the X speaks the same one; move the Windows
+  SDK from 3.0.0 to their 3.0.3; grade 2 on the strip (liblouis); Bluetooth; macOS.
+- [ ] **Show the Settings Braille tab on the local Linux web host.** It is hidden in every browser
+  (`SettingsModal.SettingsTabs`, `SettingsRegistry.IsAvailable("s-braille-enabled")`) because a Dot Pad
+  could never be on the server's machine; with the Linux driver it can be, in Full mode, so F4 is
+  today the only switch there. A UI change: needs the accessibility lead's review. Not started.
 - [ ] **Shared charts** (Cody, 2026-11-22: "share charts only you can change", "for later"). Design in
   [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md), on Cody's answers: **live** (his edits reach
   viewers in real time, the viewer's tab named "..., Cody's chart, read only"), **anyone can share**,

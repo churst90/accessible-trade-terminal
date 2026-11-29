@@ -2,8 +2,10 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad
 {
     /// <summary>
     /// Platform-agnostic surface over the DotPadSDK native library. Each OS provides
-    /// its own implementation (Windows = LoadLibrary on DotPadSDK-3.0.0.dll; Linux =
-    /// dlopen on a shared-lib build; macOS = dlopen on a framework). DotpadTactileDriver
+    /// its own implementation (Windows = LoadLibrary on DotPadSDK-3.0.0.dll, in
+    /// WindowsDotPadNative; Linux = our own serial driver, Serial/SerialDotPadNative,
+    /// which speaks the protocol BRLTTY's Dot Pad driver documents and has not been
+    /// tried on a device; elsewhere NullDotPadNative). DotpadTactileDriver
     /// calls only this interface so the rest of the codebase never has to know which
     /// platform we are on.
     ///

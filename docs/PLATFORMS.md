@@ -95,7 +95,7 @@ User-compiled Roslyn indicators and strategies run in an **out-of-process worker
 | **Script Sandbox (OS-enforced)** | ✅ (AppContainer) | ✅ (isolatedProcess) | ✅ (sandbox-exec) | ⏸ (deferred) | ✅ (`bwrap` — L5; falls back to process-only if `bubblewrap` not installed) |
 | **Secure Storage** | ✅ (DPAPI) | ✅ (KeyStore) | ✅ (Keychain) | ✅ (Keychain) | ✅ (ASP.NET Core DataProtection, encrypted-at-rest in `{XDG_DATA_HOME}/AccessibleTrader/secrets/`) |
 | **System-tray applet / background alerts** | ✅ MAUI close-to-tray (default on, pending Windows verify); WebHost `Shell_NotifyIcon` | ❌ n/a | ⚠️ WebHost menu actions only — native icon is a future MAUI Mac feature | ❌ n/a | ✅ WebHost StatusNotifier / DBusMenu (Orca-navigable, verified); local Full mode only |
-| **Tactile Display** | ✅ (all Dot Pad models — X + 2nd-gen — see §7) | ❌ | ❌ | ❌ | ❌ (vendor Linux SDK is text-only / 20-cell — see §7) |
+| **Tactile Display** | ✅ (all Dot Pad models — X + 2nd-gen — see §7) | ❌ | ❌ | ❌ | 🏗️ Our own serial driver from BRLTTY's Dot Pad protocol, local Full mode only; **never tried on a device** (see §7) |
 
 *(✅ = Fully Supported, 🏗️ = In Development / Stubbed, ⏸ = Intentionally Deferred, ❌ = Not Yet Implemented)*
 
@@ -135,14 +135,20 @@ across the family:
 | **Dot Pad X** (30 × 10 graphic cells + 20-cell strip, newest model) | ✅ Supported | Same DotPadSDK-3.0.0 ABI as the 2nd-gen; binds without code changes. Connection via USB-Serial. On-device confirmation pending (see 2nd-gen). |
 | **Dot Pad 2nd-gen** (30 × 10 graphic cells + 20-cell strip) | ✅ Tested on-device | Connection via USB-Serial; SDK uses `DOT_PAD_CONNECT_SERIAL`. |
 | APH Monarch | ❌ Not implemented | Requires a different SDK (Dot Inc proprietary, vendor-restricted). |
-| **Linux (any device)** | ❌ Vendor SDK gap | Verified 2026-05-16 against `dotincorp/dotpad-sdk-guide` and `dotincorp/dotpad-sample-code`: the official Linux SDK is **v1.0.0**, ships only a text-strip API (`displayTextData` / `setBrailleLanguage`), supports 20-cell devices only, and exposes **no graphic display API at all**. Sample app confirms `/dev/ttyUSB0` text-only. Per the all-or-nothing tactile rule, Linux uses `NullDotPadNative` until Dot Inc publishes a Linux 3.0.0 SDK with graphic parity. Track upstream at the dotincorp repos. |
+| **Linux (Dot Pad over USB)** | 🏗️ Built, **never tried on a device** | Since 2026-11-28 the Linux app (local Full mode only; never the website's hosted or demo servers) uses `SerialDotPadNative`, our own driver written from the Dot Pad protocol in BRLTTY's Dot Pad driver (`Drivers/Braille/DotPad`, Dave Mielke, LGPL 2.1 or later; in BRLTTY since 6.6). Dot Inc's own Linux SDK (v1.0.0, checked 2026-05-16) has a text strip only and no graphics, so it is not used, and their Windows SDK is not looked inside (its licence, §3.2, forbids reverse engineering). It finds the Dot Pad's USB serial chip (FTDI 0403:6010, first interface, `/dev/ttyUSB*`), asks it for its board information, and gives up if no Dot Pad answers; no other serial port is ever opened. `ATT_DOTPAD_PORT` names a port to use instead. If BRLTTY is running it may hold the Dot Pad: stop it (`sudo systemctl stop brltty`) and plug the Dot Pad back in. The text strip gets uncontracted (grade 1) UEB, not the SDK's contracted braille. Tested against a virtual Dot Pad only (`tools/DotPadSimulator`). |
 
 ### Wiring summary
 
 - Driver: `AccessibleTrader.Core/Services/Accessibility/Dotpad/DotpadTactileDriver.cs`
-  — Windows-only via `NativeLibrary.TryLoad` against `DotPadSDK-3.0.0.dll`.
-  Falls back to `NullDotPadNative` on Android / iOS / macCatalyst so the
-  rest of the app still builds and runs.
+  — on Windows via `NativeLibrary.TryLoad` against `DotPadSDK-3.0.0.dll`
+  (`WindowsDotPadNative`); on Linux, in the WebHost's Full mode only, via our own
+  serial driver (`Dotpad/Serial/SerialDotPadNative.cs`, BRLTTY's protocol, unverified
+  on a device). Falls back to `NullDotPadNative` everywhere else (Android / iOS /
+  macCatalyst / the hosted and demo servers) so the rest of the app still builds and runs.
+- Virtual Dot Pad: `tools/DotPadSimulator` — on Linux, a pseudo-terminal that answers
+  as a Dot Pad; start the app with `ATT_DOTPAD_PORT` set to the path it prints, and
+  each frame is printed as words, Unicode braille and a pin grid. `--demo` and
+  `--self-test` draw a sample chart with no app.
 - Coordinator: `AccessibleTrader.Core/Services/Accessibility/TactileCanvasCoordinator.cs`
   — composes a two-pane 50/50 graphic + 20-cell strip from
   `WorkspaceState` on every navigation event, and routes the device's
