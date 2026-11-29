@@ -71,7 +71,8 @@ and says plainly when none is available.
 
 **A third layer, optional.** A Dot Pad tactile display (any model) can show the chart under
 your fingers. Tested in the Windows app; the Linux web host's own driver has not been tried
-on a device yet. See the manual's Tactile Display chapter; F4 turns it on.
+on a device yet. The Linux web host can also drive a Canute 360, likewise untried on a
+device. See the manual's Tactile Display chapter; F4 turns it on.
 
 ---
 

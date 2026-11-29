@@ -266,6 +266,18 @@ needed: "don't worry about the custom scripts on the hosted vps".
   layout it reports, whether keys come on press or release, and whether the strip's text reads right.
   Also: ask Dot Inc for the protocol document and whether the X speaks the same one; move the Windows
   SDK from 3.0.0 to their 3.0.3; grade 2 on the strip (liblouis); Bluetooth; macOS.
+- [ ] **Try the Linux Canute 360 driver on a device** (built 2026-11-28, see CHANGES; never tried;
+  no one here has a Canute). Same steps as the Dot Pad: stop BRLTTY, plug it in (it should appear as
+  `/dev/ttyACM*`), Full mode, F4; `dotpad.log` lines start "Canute:". Without one,
+  `tools/DotPadSimulator --device canute` serves a virtual Canute for `ATT_CANUTE_PORT`. To find out on
+  a device: does it answer the probe, does a row that is new since a reset really need no wait (BRLTTY
+  assumes so and so do we), and are the keys reported as BRLTTY's bit numbers say.
+  **For Cody to decide (my provisional choices, built that way):** (1) the keys: Back and Forward pan,
+  line keys 1 to 4 are F1 to F4, Refresh redraws everything, Help, Menu and line keys 5 to 9 do nothing;
+  (2) line 9 as the text strip (the chart gets lines 1 to 8), or the whole nine lines for the chart and
+  no strip; (3) rows go out top first, as BRLTTY sends them, so a strip change waits behind a chart
+  redraw (up to about ten seconds); sending line 9 first would keep the value current while the chart
+  catches up. APH Monarch: not possible from public sources (BRLTTY has no driver for it).
 - [ ] **Show the Settings Braille tab on the local Linux web host.** It is hidden in every browser
   (`SettingsModal.SettingsTabs`, `SettingsRegistry.IsAvailable("s-braille-enabled")`) because a Dot Pad
   could never be on the server's machine; with the Linux driver it can be, in Full mode, so F4 is

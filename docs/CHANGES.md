@@ -4,6 +4,53 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Canute 360 on Linux too, and whichever display is plugged in gets the chart (2026-11-28, built,
+  never tried on a device).** Cody: "does brltty support other graphics displays by chance and could
+  you make output models for those too and test how the terminal interacts with them as well?" Of
+  BRLTTY's drivers (master e533a4e), the only real multi-line displays are the Dot Pad and Bristol
+  Braille's **Canute 360** (9 lines of 40 six-dot cells); its other multi-line drivers (TTY, XWindow,
+  LogText) are virtual, and it has **no APH Monarch driver**, so the Monarch is not done and its
+  protocol is not guessed at. `CanuteTactileDriver` (`AccessibleTrader.Core/Services/Accessibility/Canute/`)
+  is written from BRLTTY's Canute driver (LGPL 2.1+, credited in the code): `7E`-framed packets with
+  `7D` escaping and a CRC-16/ISO-HDLC, the probe (column count, row count, protocol version, firmware,
+  device status), and its pacing: one command at a time, the keys asked for every 100 ms, and no row
+  or reset sent while the motors run (a row that replaces one costs 1.2 s, a reset 14 s; it asks the
+  device status every 400 ms until they stop). Only changed rows are sent; a refused row is sent
+  again after BRLTTY's 5 s retry delay. The chart goes on lines 1 to 8 (80 by 24 pins, two by three
+  per cell) and the strip on line 9 (40 cells, grade 1). Keys, provisional until Cody decides: Back and
+  Forward pan, line keys 1 to 4 are F1 to F4, Refresh lowers every pin and redraws, the rest do
+  nothing; keys act when let go. It opens only a `/dev/ttyACM*` port whose USB device is 16C0:05E1
+  with the manufacturer "bristolbraille.co.uk" and product "Canute 360" (a shared vendor ID, so the
+  strings are checked), or the port in `ATT_CANUTE_PORT`; a device that does not answer the probe is
+  let go and its port freed; one driver per port. **`FirstConnectedTactileDriver`** puts the Dot Pad
+  and Canute drivers behind the one `ITactileDriver` the terminal already uses: connecting tries the
+  Dot Pad, then the Canute, keeps the first that answers, and forwards only that display's keys and
+  events (so "Canute 360 connected." is spoken by the existing coordinator). The WebHost registers it
+  on Linux in Full mode only, like the Dot Pad driver. **A virtual Canute** (`VirtualCanute`, with
+  `VirtualCanuteTransport`) answers like one, keeps its pins, uses a real Canute's motor times, and
+  flags as a problem a bad CRC, an unknown command, a wrong cell count, a cell with dots 7 or 8, and
+  any row or reset sent while its motors run; the transport can delay its answers and counts any
+  command sent before the last was answered. `tools/DotPadSimulator --device canute` shows it as
+  words, braille and pins (`--demo`, `--self-test` through a real pseudo-terminal, and serving one to
+  the app). **A bug found by the tests and fixed:** the strip's cells came from the Dot Pad's grade 1
+  translator, whose cells are in the Dot Pad's bit order (dots 4 to 6 in bits 4 to 6), while the Canute
+  takes ISO 11548-1 order (dot n in bit n-1, as BRLTTY's `dotsTable_ISO11548_1` says), so every
+  letter with dots 4 to 6 would have come out wrong; `DotPadBraille.ToIso` converts them, and the
+  virtual Canute's braille view had the same mix-up. Tests: `CanuteTests` (25: golden frames, the CRC
+  check value and residue, escaping, the frame reader, the cell layout, key bits, the port checks on a
+  fake sysfs tree, the probe order and size, the pins and line 9 after a draw, no row while the pins
+  move, one command at a time with a slow device, only changed rows, the newest chart wins, the retry
+  delay, keys on release, Refresh, a silent port let go, unplugging, one driver per port, the composite,
+  and the terminal's coordinator end to end finding the Canute behind an absent Dot Pad, drawing its
+  strip and panning from its keys) and two in `DotPadRegistrationIntegrationTests` (Full mode on Linux
+  builds the composite, Dot Pad first then Canute; the demo and hosted heads do not). **26 sabotages, all red** (CRC polynomial and start value, escaping and unescaping, key bit order, a cell's right column, the strip not in ISO order, ignoring the motors, no motor time, two commands outstanding, keys on press, Refresh ignored, a reset that redraws blank, resending unchanged rows, a shared port, a port kept after a failed probe, no disconnect event, either USB string unchecked, no resend, no retry delay, the composite forwarding every display's keys, trying an unavailable driver or stopping at the first, and the WebHost registering no Canute or registering it on every head). Three were green at first and their tests were strengthened: the manufacturer check (the fake sysfs tree had no device with one string wrong; now it has one for each), and the refused-row resend and its delay (the old test passed when a refused row fell back to a 14-second reset, and when it was retried at once; now the device refuses line 1 every time, and the test checks line 1 alone is tried, at least 80 ms across three tries, with no reset). The simulator was checked too: `--device canute --demo` and `--self-test` draw every pin and the strip ("BTC 43,210.5 up 2%" in grade 1), and a Python client of its own (separate framing and CRC) got the firmware from `--serve` over its pseudo-terminal and saw Back held, then let go; it first printed a blank line 9, because it checked as soon as the chart matched and the strip comes last, so it now waits for the strip.
+  **Caveats:** UNVERIFIED on hardware; the tests check the driver against my reading of BRLTTY's
+  driver, and a misreading shared by the driver and the virtual Canute would pass. A new chart takes
+  about ten seconds on a Canute, and a strip change waits behind chart rows (rows go top first, as
+  BRLTTY sends them). The F4 freeze, the two-pane layout and the strip text are the Dot Pad's, not
+  designed for a 40-cell, 9-line display. Untested: the driver's own port check before opening (port
+  discovery applies the same check first, so no test can reach it).
+
 - **A Dot Pad on Linux, through our own serial driver (2026-11-28, built, never tried on a device).**
   Cody: "build this in the work tree that would be a huge improvement in marketability", with no
   device to test on ("test the packets to make sure they're formed correctly until I'm able to

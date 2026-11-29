@@ -134,7 +134,8 @@ across the family:
 | :--- | :---: | :--- |
 | **Dot Pad X** (30 × 10 graphic cells + 20-cell strip, newest model) | ✅ Supported | Same DotPadSDK-3.0.0 ABI as the 2nd-gen; binds without code changes. Connection via USB-Serial. On-device confirmation pending (see 2nd-gen). |
 | **Dot Pad 2nd-gen** (30 × 10 graphic cells + 20-cell strip) | ✅ Tested on-device | Connection via USB-Serial; SDK uses `DOT_PAD_CONNECT_SERIAL`. |
-| APH Monarch | ❌ Not implemented | Requires a different SDK (Dot Inc proprietary, vendor-restricted). |
+| APH Monarch | ❌ Not implemented | Requires a different SDK (Dot Inc proprietary, vendor-restricted). BRLTTY has no Monarch driver either (checked at master e533a4e, 2026-11-28), so there is no public protocol to write one from. |
+| **Canute 360** (Bristol Braille; 9 lines × 40 six-dot cells) on Linux | 🏗️ Built, **never tried on a device** | Since 2026-11-28 the Linux app (local Full mode only) also has `CanuteTactileDriver`, written from BRLTTY's Canute driver (`Drivers/Braille/Canute`, LGPL 2.1 or later). The only other real multi-line display BRLTTY drives; its other multi-line drivers (TTY, XWindow, LogText) are virtual. The chart goes on lines 1 to 8 (80 × 24 pins, 2 × 3 per cell) and the strip on line 9 (40 cells, grade 1, ISO dot order). It opens only a `/dev/ttyACM*` port whose USB device is 16C0:05E1 with the manufacturer "bristolbraille.co.uk" and product "Canute 360" (that ID is a shared one, so the strings are checked too), or the port in `ATT_CANUTE_PORT`. It paces itself as BRLTTY does: one command at a time, keys asked for ten times a second, and no line sent while the pins are moving (BRLTTY's timings: 1.2 s for a line that replaces one, 14 s for a reset). A new chart takes about ten seconds to appear. Keys: Back and Forward pan, line keys 1 to 4 are F1 to F4, Refresh redraws; the others do nothing yet. Tested against a virtual Canute only (`tools/DotPadSimulator --device canute`). |
 | **Linux (Dot Pad over USB)** | 🏗️ Built, **never tried on a device** | Since 2026-11-28 the Linux app (local Full mode only; never the website's hosted or demo servers) uses `SerialDotPadNative`, our own driver written from the Dot Pad protocol in BRLTTY's Dot Pad driver (`Drivers/Braille/DotPad`, Dave Mielke, LGPL 2.1 or later; in BRLTTY since 6.6). Dot Inc's own Linux SDK (v1.0.0, checked 2026-05-16) has a text strip only and no graphics, so it is not used, and their Windows SDK is not looked inside (its licence, §3.2, forbids reverse engineering). It finds the Dot Pad's USB serial chip (FTDI 0403:6010, first interface, `/dev/ttyUSB*`), asks it for its board information, and gives up if no Dot Pad answers; no other serial port is ever opened. `ATT_DOTPAD_PORT` names a port to use instead. If BRLTTY is running it may hold the Dot Pad: stop it (`sudo systemctl stop brltty`) and plug the Dot Pad back in. The text strip gets uncontracted (grade 1) UEB, not the SDK's contracted braille. Tested against a virtual Dot Pad only (`tools/DotPadSimulator`). |
 
 ### Wiring summary
@@ -145,10 +146,14 @@ across the family:
   serial driver (`Dotpad/Serial/SerialDotPadNative.cs`, BRLTTY's protocol, unverified
   on a device). Falls back to `NullDotPadNative` everywhere else (Android / iOS /
   macCatalyst / the hosted and demo servers) so the rest of the app still builds and runs.
+- Linux, both drivers: the WebHost registers `FirstConnectedTactileDriver` over the Dot Pad
+  driver and `Canute/CanuteTactileDriver.cs`; connecting tries the Dot Pad, then the Canute,
+  and keeps the first that answers.
 - Virtual Dot Pad: `tools/DotPadSimulator` — on Linux, a pseudo-terminal that answers
   as a Dot Pad; start the app with `ATT_DOTPAD_PORT` set to the path it prints, and
   each frame is printed as words, Unicode braille and a pin grid. `--demo` and
-  `--self-test` draw a sample chart with no app.
+  `--self-test` draw a sample chart with no app. `--device canute` makes it a virtual
+  Canute 360 instead (`ATT_CANUTE_PORT`), with a real Canute's pin timings.
 - Coordinator: `AccessibleTrader.Core/Services/Accessibility/TactileCanvasCoordinator.cs`
   — composes a two-pane 50/50 graphic + 20-cell strip from
   `WorkspaceState` on every navigation event, and routes the device's

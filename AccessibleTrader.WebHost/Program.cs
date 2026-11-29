@@ -167,12 +167,19 @@ if (hostMode == HostMode.Full)
     // API). Full only, like the notifier above: the Dot Pad is plugged into the machine
     // the server runs on, and on the hosted server that machine is not the user's.
     // Written from BRLTTY's description of the protocol; UNVERIFIED on hardware (see
-    // SerialDotPadNative). Every other case keeps the registration from
-    // AddAccessibleTraderWebHostServices.
+    // SerialDotPadNative). A Canute 360 too, the same way (from BRLTTY's Canute driver;
+    // also UNVERIFIED): the chart goes to whichever of the two answers first. Every other
+    // case keeps the registrations from AddAccessibleTraderWebHostServices.
     if (OperatingSystem.IsLinux())
     {
         builder.Services.AddScoped<AccessibleTrader.Core.Services.Accessibility.Dotpad.IDotPadNative,
                                    AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial.SerialDotPadNative>();
+        builder.Services.AddScoped<AccessibleTrader.Core.Services.Accessibility.ITactileDriver>(sp => new AccessibleTrader.Core.Services.Accessibility.FirstConnectedTactileDriver(new AccessibleTrader.Core.Services.Accessibility.ITactileDriver[]
+        {
+            ActivatorUtilities.CreateInstance<AccessibleTrader.Core.Services.Accessibility.Dotpad.DotpadTactileDriver>(sp),
+            new AccessibleTrader.Core.Services.Accessibility.Canute.CanuteTactileDriver(
+                sp.GetRequiredService<ILogger<AccessibleTrader.Core.Services.Accessibility.Canute.CanuteTactileDriver>>()),
+        }));
     }
 }
 

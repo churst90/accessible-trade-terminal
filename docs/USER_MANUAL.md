@@ -6259,6 +6259,29 @@ chart left and right exactly as the `[` and `]` keys do. Each of the function-ke
 answers is also written to the braille strip, so you can read what F1 to F3 reported as
 well as hear it.
 
+### A Canute 360 on Linux
+
+The Linux web host on your own computer can also drive a **Canute 360**, Bristol
+Braille's multi-line display: nine lines of forty six-dot cells. Like the Linux Dot Pad
+driver it is written from the protocol the BRLTTY project documents, and **it has not
+been tried on a real Canute yet.** Turn it on the same way, with F4. Whichever display
+answers first gets the chart, a Dot Pad or a Canute, and you hear "Canute 360
+connected." The top eight lines carry the chart, each cell two pins wide and three tall,
+so the chart is eighty pins by twenty-four; the ninth line is the text strip, forty cells
+wide.
+
+The Canute is slow by design. Its pins are set by a moving head, and a line that
+replaces another takes a little over a second, so **a new chart takes about ten seconds
+to appear**, line by line from the top. A change to the ninth line waits its turn behind
+any chart lines still being drawn, so the strip can trail your cursor.
+
+The Canute's keys: **Back** and **Forward** pan the chart left and right, as `[` and `]`
+do. The **line keys 1 to 4** beside the first four lines do what the Dot Pad's F1 to F4
+do (the focused series, the focused component, the chart's identity, and freeze).
+**Refresh** lowers every pin and draws everything again, which takes about fourteen
+seconds. Help, Menu and the line keys 5 to 9 do nothing yet. If BRLTTY is running it
+may have taken the Canute first: stop it, then unplug the Canute and plug it back in.
+
 Setting up the hardware itself — installing the Dot Pad SDK, the supported connection,
 and calibration — is covered in the project's platform documentation rather than here.
 

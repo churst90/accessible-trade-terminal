@@ -36,11 +36,17 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
         }
 
         /// <summary>A cell as the Unicode braille pattern a braille display or font shows (U+2800 block).</summary>
-        public static char ToUnicode(byte cell)
+        public static char ToUnicode(byte cell) => (char)(0x2800 + ToIso(cell));
+
+        /// <summary>
+        /// A cell in ISO 11548-1 bit order (dot n in bit n-1), the order most
+        /// other displays take, the Canute 360 among them.
+        /// </summary>
+        public static byte ToIso(byte cell)
         {
             int pattern = 0;
             foreach (int dot in Dots(cell)) pattern |= 1 << (dot - 1);
-            return (char)(0x2800 + pattern);
+            return (byte)pattern;
         }
 
         private static readonly Dictionary<char, byte> Letters = new()

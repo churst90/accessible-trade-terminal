@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using AccessibleTrader.Core.Services.Accessibility;
+using AccessibleTrader.Core.Services.Accessibility.Canute;
 using AccessibleTrader.Core.Services.Accessibility.Dotpad;
 using AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,6 +26,12 @@ namespace AccessibleTrader.Tools.DotPadSimulator
     /// Each frame is printed three ways: a sentence per pin row (for a screen
     /// reader), the cells as Unicode braille (for a braille display), and a grid
     /// of '#' and '.' pins. --pins-only, --braille-only and --words-only pick one.
+    ///
+    /// --device canute makes it a virtual Canute 360 instead (40 cells by 9 lines,
+    /// BRLTTY's Canute protocol; the app looks for it on ATT_CANUTE_PORT). Its pins
+    /// take as long as a real Canute's: a line that replaces another takes about
+    /// 1.2 seconds, so a whole new chart takes about ten. Its keys are back,
+    /// forward, line1 to line9, help, menu and refresh.
     /// </summary>
     internal static class Program
     {
@@ -35,16 +43,24 @@ namespace AccessibleTrader.Tools.DotPadSimulator
                        : args.Contains("--braille-only") ? Output.Braille
                        : args.Contains("--pins-only") ? Output.Pins
                        : Output.All;
+            int deviceAt = Array.IndexOf(args, "--device");
+            string device = deviceAt >= 0 && deviceAt + 1 < args.Length ? args[deviceAt + 1].ToLowerInvariant() : "dotpad";
+            if (device is not ("dotpad" or "canute"))
+            {
+                Console.Error.WriteLine($"No device called '{device}'. Try --device dotpad or --device canute.");
+                return 2;
+            }
+            bool canute = device == "canute";
             try
             {
-                if (args.Contains("--demo")) return Demo(output);
+                if (args.Contains("--demo")) return canute ? CanuteDemo(output) : Demo(output);
                 if (!OperatingSystem.IsLinux())
                 {
                     Console.Error.WriteLine("The pseudo-terminal modes need Linux. --demo works anywhere.");
                     return 2;
                 }
-                if (args.Contains("--self-test")) return SelfTest(output);
-                return Serve(output);
+                if (args.Contains("--self-test")) return canute ? CanuteSelfTest(output) : SelfTest(output);
+                return canute ? CanuteServe(output) : Serve(output);
             }
             catch (Exception ex)
             {
@@ -72,7 +88,7 @@ namespace AccessibleTrader.Tools.DotPadSimulator
             using var pty = PseudoTerminal.Open();
             var pad = new VirtualDotPad();
             using var serve = new CancellationTokenSource();
-            var server = Task.Run(() => pty.Serve(pad, serve.Token));
+            var server = Task.Run(() => pty.Serve(pad.Receive, serve.Token));
 
             Environment.SetEnvironmentVariable(LinuxDotPadPorts.PortOverrideVariable, pty.SlavePath);
             using var native = new SerialDotPadNative(); // the app's own constructor: real serial port
@@ -81,13 +97,19 @@ namespace AccessibleTrader.Tools.DotPadSimulator
             return result;
         }
 
-        private static int DrawAndCheck(IDotPadNative native, VirtualDotPad pad, Output output)
+        private static int DrawAndCheck(IDotPadNative native, VirtualDotPad pad, Output output) =>
+            DrawAndCheck(new DotpadTactileDriver(native, NullLogger<DotpadTactileDriver>.Instance),
+                canvas => Matches(pad, canvas), () => pad.Problems, () => Print(pad, output));
+
+        private static int DrawAndCheck(ITactileDriver driver, Func<bool[,], bool> matches,
+                                        Func<IReadOnlyList<string>> problems, Action print,
+                                        Func<bool>? stripShown = null)
         {
-            var driver = new DotpadTactileDriver(native, NullLogger<DotpadTactileDriver>.Instance);
+            stripShown ??= () => true;
             driver.ConnectAsync().GetAwaiter().GetResult();
             if (!driver.IsConnected)
             {
-                Console.Error.WriteLine("The driver did not connect to the virtual Dot Pad.");
+                Console.Error.WriteLine("The driver did not connect to the virtual display.");
                 return 1;
             }
             Console.WriteLine($"Connected: {driver.DeviceName}, {driver.DisplayWidth} by {driver.DisplayHeight} pins, {driver.BrailleCellCount} strip cells.");
@@ -95,13 +117,17 @@ namespace AccessibleTrader.Tools.DotPadSimulator
             var canvas = SampleChart(driver.DisplayWidth, driver.DisplayHeight);
             driver.RenderViewportAsync(canvas, 0, 0).GetAwaiter().GetResult();
             driver.RenderBrailleTextAsync("BTC 43,210.5 up 2%").GetAwaiter().GetResult();
-            SpinWait.SpinUntil(() => Matches(pad, canvas), TimeSpan.FromSeconds(10));
+            // A Canute moves its pins a line at a time, about a second each, with the strip last.
+            SpinWait.SpinUntil(() => matches(canvas) && stripShown(), TimeSpan.FromSeconds(30));
 
-            Print(pad, output);
-            bool ok = Matches(pad, canvas) && pad.Problems.Count == 0;
-            foreach (var problem in pad.Problems) Console.WriteLine($"Problem: {problem}");
+            print();
+            bool drawn = matches(canvas), strip = stripShown();
+            bool ok = drawn && strip && problems().Count == 0;
+            foreach (var problem in problems()) Console.WriteLine($"Problem: {problem}");
             Console.WriteLine(ok ? "Every pin came out as drawn, and every packet was well formed."
-                                 : "The pins do not match the drawing.");
+                            : !drawn ? "The pins do not match the drawing."
+                            : !strip ? "The braille text never reached the strip."
+                            : "Some packets were not well formed.");
             return ok ? 0 : 1;
         }
 
@@ -137,6 +163,98 @@ namespace AccessibleTrader.Tools.DotPadSimulator
             if (output is Output.All or Output.Pins) Console.Write(pad.RenderPins());
         }
 
+        // ── a Canute 360 ──────────────────────────────────────────────────────
+
+        private static int CanuteDemo(Output output)
+        {
+            var canute = new VirtualCanute();
+            var ports = new LinuxCanutePorts("/nonexistent", "/dev", "/nonexistent",
+                name => name == LinuxCanutePorts.PortOverrideVariable ? "virtual" : null);
+            using var driver = new CanuteTactileDriver(_ => new VirtualCanuteTransport(canute), ports,
+                CanuteTimings.Brltty, NullLogger.Instance);
+            return CanuteDrawAndCheck(driver, canute, output);
+        }
+
+        private static int CanuteSelfTest(Output output)
+        {
+            using var pty = PseudoTerminal.Open();
+            var canute = new VirtualCanute();
+            using var serve = new CancellationTokenSource();
+            var server = Task.Run(() => pty.Serve(canute.Receive, serve.Token));
+
+            Environment.SetEnvironmentVariable(LinuxCanutePorts.PortOverrideVariable, pty.SlavePath);
+            // The app's own constructor: .NET's serial port, BRLTTY's timings.
+            using var driver = new CanuteTactileDriver(NullLogger<CanuteTactileDriver>.Instance);
+            int result = CanuteDrawAndCheck(driver, canute, output);
+            serve.Cancel();
+            return result;
+        }
+
+        private static int CanuteDrawAndCheck(CanuteTactileDriver driver, VirtualCanute canute, Output output) =>
+            DrawAndCheck(driver, canvas => Matches(canute, canvas), () => canute.Problems, () => Print(canute, output),
+                stripShown: () => canute.TextCells.Any(cell => cell != 0));
+
+        private static bool Matches(VirtualCanute canute, bool[,] canvas)
+        {
+            for (int y = 0; y < canvas.GetLength(1); y++)
+                for (int x = 0; x < canvas.GetLength(0); x++)
+                    if (canvas[x, y] != canute.IsPinUp(x, y)) return false;
+            return true;
+        }
+
+        private static void Print(VirtualCanute canute, Output output)
+        {
+            if (output is Output.All or Output.Words)
+            {
+                Console.Write(canute.DescribePins());
+                Console.WriteLine($"Line {canute.RowCount}, as braille: {new string(canute.TextCells.Select(c => (char)(0x2800 + c)).ToArray()).TrimEnd('⠀')}");
+            }
+            if (output is Output.All or Output.Braille) Console.Write(canute.RenderBraille());
+            if (output is Output.All or Output.Pins) Console.Write(canute.RenderPins());
+        }
+
+        private static int CanuteServe(Output output)
+        {
+            using var pty = PseudoTerminal.Open();
+            var canute = new VirtualCanute();
+            Console.WriteLine($"A virtual Canute 360 is on {pty.SlavePath}.");
+            Console.WriteLine($"Start the app with {LinuxCanutePorts.PortOverrideVariable}={pty.SlavePath} and press F4 in a chart.");
+            Console.WriteLine("Its pins take as long as a real Canute's: about 1.2 seconds a line, about ten seconds for a new chart.");
+            Console.WriteLine("Type back, forward, line1 to line9, help, menu or refresh and Enter to press a key; q and Enter to quit.");
+
+            // Print once the app has stopped drawing for two seconds: lines come 1.2 seconds apart.
+            using var settled = new Timer(_ => Print(canute, output));
+            canute.RowDisplayed += _ => settled.Change(2000, Timeout.Infinite);
+
+            using var stop = new CancellationTokenSource();
+            var server = Task.Run(() => pty.Serve(canute.Receive, stop.Token));
+            string? line;
+            while ((line = Console.ReadLine()) != null)
+            {
+                string key = line.Trim().ToLowerInvariant();
+                if (key is "q" or "quit") break;
+                if (key == "") continue;
+                int number = key switch
+                {
+                    "help" => CanuteProtocol.KeyHelp,
+                    "refresh" => CanuteProtocol.KeyRefresh,
+                    "back" => CanuteProtocol.KeyBack,
+                    "menu" => CanuteProtocol.KeyMenu,
+                    "forward" => CanuteProtocol.KeyForward,
+                    _ when key.StartsWith("line") && int.TryParse(key[4..], out int n) && n is >= 1 and <= 9 => n,
+                    _ => -1,
+                };
+                if (number < 0) { Console.WriteLine($"No key called '{key}'."); continue; }
+                // The app asks for the pressed keys ten times a second and acts when one is let go.
+                canute.PressKeys(number);
+                Thread.Sleep(300);
+                canute.ReleaseKeys();
+                Console.WriteLine($"Pressed {key}.");
+            }
+            stop.Cancel();
+            return 0;
+        }
+
         // ── serve ─────────────────────────────────────────────────────────────
 
         private static int Serve(Output output)
@@ -152,7 +270,7 @@ namespace AccessibleTrader.Tools.DotPadSimulator
             pad.LineDisplayed += _ => settled.Change(500, Timeout.Infinite);
 
             using var stop = new CancellationTokenSource();
-            var server = Task.Run(() => pty.Serve(pad, stop.Token));
+            var server = Task.Run(() => pty.Serve(pad.Receive, stop.Token));
             string? line;
             while ((line = Console.ReadLine()) != null)
             {
@@ -218,7 +336,10 @@ namespace AccessibleTrader.Tools.DotPadSimulator
             return new PseudoTerminal(master, hold, slavePath);
         }
 
-        public void Serve(VirtualDotPad pad, CancellationToken stop)
+        /// <summary>What a virtual device answers to the bytes the app wrote.</summary>
+        public delegate byte[] Device(ReadOnlySpan<byte> fromApp);
+
+        public void Serve(Device device, CancellationToken stop)
         {
             var buffer = new byte[4096];
             while (!stop.IsCancellationRequested)
@@ -232,7 +353,7 @@ namespace AccessibleTrader.Tools.DotPadSimulator
                     throw new IOException($"Reading the pseudo-terminal failed, errno {errno}.");
                 }
                 if (n == 0) continue;
-                Write(pad.Receive(buffer.AsSpan(0, (int)n)));
+                Write(device(buffer.AsSpan(0, (int)n)));
             }
         }
 

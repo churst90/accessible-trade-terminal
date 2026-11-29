@@ -1,3 +1,5 @@
+using AccessibleTrader.Core.Services.Accessibility;
+using AccessibleTrader.Core.Services.Accessibility.Canute;
 using AccessibleTrader.Core.Services.Accessibility.Dotpad;
 using AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,12 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
         return scope.ServiceProvider.GetRequiredService<IDotPadNative>();
     }
 
+    private static ITactileDriver ResolveDriver(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<ITactileDriver>();
+    }
+
     [Fact]
     public void FullMode_OnLinux_DrivesTheDotPadThroughTheSerialDriver()
     {
@@ -40,5 +48,24 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
         Assert.IsNotType<SerialDotPadNative>(Resolve(demo));
         using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
         Assert.IsNotType<SerialDotPadNative>(Resolve(hosted));
+    }
+
+    [Fact]
+    public void FullMode_OnLinux_TriesTheDotPadThenTheCanute()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var factory = WebHostIntegration.FullFactory();
+        var any = Assert.IsType<FirstConnectedTactileDriver>(ResolveDriver(factory));
+        Assert.Equal(new[] { typeof(DotpadTactileDriver), typeof(CanuteTactileDriver) },
+            any.Drivers.Select(d => d.GetType()));
+    }
+
+    [Fact]
+    public void TheDemoAndHostedHeads_NeverLookForACanute()
+    {
+        using var demo = WebHostIntegration.DemoFactory();
+        Assert.IsNotType<FirstConnectedTactileDriver>(ResolveDriver(demo));
+        using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
+        Assert.IsNotType<FirstConnectedTactileDriver>(ResolveDriver(hosted));
     }
 }

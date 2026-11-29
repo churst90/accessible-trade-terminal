@@ -27,12 +27,14 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
         public const int BaudRate = 115200;
         private readonly SerialPort _port;
 
-        public SerialPortDotPadTransport(string portName)
+        /// <param name="baudRate">The Dot Pad's 115200 unless given; the Canute uses 9600.</param>
+        /// <param name="readTimeoutMs">How long <see cref="Read"/> waits for a first byte.</param>
+        public SerialPortDotPadTransport(string portName, int baudRate = BaudRate, int readTimeoutMs = 200)
         {
-            _port = new SerialPort(portName, BaudRate, Parity.None, 8, StopBits.One)
+            _port = new SerialPort(portName, baudRate, Parity.None, 8, StopBits.One)
             {
                 Handshake = Handshake.None,
-                ReadTimeout = 200,
+                ReadTimeout = readTimeoutMs,
                 WriteTimeout = 2000,
             };
             _port.Open();
@@ -175,13 +177,7 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
         /// <summary>Whether a brltty process is running. It may own the Dot Pad.</summary>
         public bool IsBrlttyRunning()
         {
-            if (!Directory.Exists(_procRoot)) return false;
-            foreach (string dir in Directory.GetDirectories(_procRoot))
-            {
-                if (!int.TryParse(Path.GetFileName(dir), out _)) continue;
-                if (ReadAttribute(dir, "comm") == "brltty") return true;
-            }
-            return false;
+            return LinuxSysfs.IsProcessRunning(_procRoot, "brltty");
         }
 
         /// <summary>
@@ -205,25 +201,8 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
             return null;
         }
 
-        private static string? ResolveDirectory(string path)
-        {
-            try
-            {
-                var info = new DirectoryInfo(path);
-                if (!info.Exists) return null;
-                return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? info.FullName;
-            }
-            catch { return null; }
-        }
+        private static string? ResolveDirectory(string path) => LinuxSysfs.ResolveDirectory(path);
 
-        private static string? ReadAttribute(string dir, string name)
-        {
-            try
-            {
-                string path = Path.Combine(dir, name);
-                return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
-            }
-            catch { return null; }
-        }
+        private static string? ReadAttribute(string dir, string name) => LinuxSysfs.ReadAttribute(dir, name);
     }
 }
