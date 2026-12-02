@@ -24,7 +24,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
     ///
     /// <para>
     /// ONE SCAN, ONE UTTERANCE: everything a single scan finds — across every narrated series —
-    /// is composed into one phrase and spoken once, most consequential first, capped. See
+    /// is composed into one phrase and spoken once, one indicator at a time. See
     /// <see cref="ScanUtterance"/> for why, for the order, and for what a cap can safely drop.
     /// </para>
     /// </summary>
@@ -34,7 +34,12 @@ namespace AccessibleTrader.Core.Services.Accessibility
         private readonly IEventBus _eventBus;
         private readonly ISpeechFeedbackRouter _speechRouter;
         private readonly NarrationScanner _scanner;
+        private readonly IAppSettings? _appSettings;
+        private readonly FormingSignalWatcher _forming = new();
         private readonly List<IDisposable> _subs = new();
+
+        /// <summary>The clock the forming-signal hold is measured on. Tests set it.</summary>
+        internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
         /// <summary>
         /// The new-bar sentence the coordinator handed over, waiting to be spoken as the first
@@ -54,9 +59,11 @@ namespace AccessibleTrader.Core.Services.Accessibility
             IWorkspaceStore store,
             IEventBus eventBus,
             ISpeechFeedbackRouter speechRouter,
-            IIndicatorContextAnalyzer contextAnalyzer)
+            IIndicatorContextAnalyzer contextAnalyzer,
+            IAppSettings? appSettings = null)
         {
             _store = store;
+            _appSettings = appSettings;
             _eventBus = eventBus;
             _speechRouter = speechRouter;
             _scanner = new NarrationScanner(contextAnalyzer);
@@ -188,23 +195,29 @@ namespace AccessibleTrader.Core.Services.Accessibility
             _pendingBarCloseSentence = null;
             _pendingBarOpenSentence = null;
 
-            string? scanned = ScanForNarration();
+            var (scanned, unconfirmed, forming) = ScanForNarration();
 
-            string whole = string.Join(" ", new[] { pending, scanned, opening }
+            // A signal that did not confirm is about the bar that closed, so it goes with the
+            // ladder, before the new bar is named; what is forming on the new bar goes after.
+            string whole = string.Join(" ", new[] { pending, scanned, unconfirmed, opening, forming }
                 .Where(x => !string.IsNullOrWhiteSpace(x)));
             if (whole.Length == 0) return;
 
             _speechRouter.Speak(whole, interrupt: false, channel: SpeechChannel.Narration);
         }
 
-        /// <summary>What this scan found, or null. Speaks nothing itself — see the caller.</summary>
-        private string? ScanForNarration()
+        /// <summary>
+        /// What this scan found — the ladder, the forming signals that did not confirm on the bar
+        /// that closed, and what is forming now — each null when there is nothing. Speaks
+        /// nothing itself — see the caller.
+        /// </summary>
+        private (string? Scanned, string? Unconfirmed, string? Forming) ScanForNarration()
         {
             var state = _store.State;
-            if (state.Data == null || state.Data.Count == 0) return null;
-            if (state.DataStatus == DataStatus.LoadingHistorical) return null;
-            if (state.InitStatus != InitializationStatus.Ready) return null;
-            if (!state.IsSpeechEnabled) return null;
+            if (state.Data == null || state.Data.Count == 0) return default;
+            if (state.DataStatus == DataStatus.LoadingHistorical) return default;
+            if (state.InitStatus != InitializationStatus.Ready) return default;
+            if (!state.IsSpeechEnabled) return default;
 
             // The Narration tab's master switch. It sits ABOVE the per-series flag, not instead
             // of it: N picks WHICH series speak, this says whether any of them
@@ -219,9 +232,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
             // speak a signal from up to 20 bars back. That is pre-existing behaviour for F2, it
             // is bounded, and a signal 20 bars old is arguably still worth hearing — noted here
             // rather than special-cased.
-            if (!state.NarrateSignalsOnBarClose) return null;
+            if (!state.NarrateSignalsOnBarClose) return default;
 
-            if (!_prevNarratedIds.Any()) return null;
+            if (!_prevNarratedIds.Any()) return default;
 
             int currentCount = state.Data.Count;
             bool isNewBar = currentCount > _lastDataCount && _lastDataCount > 0;
@@ -231,9 +244,30 @@ namespace AccessibleTrader.Core.Services.Accessibility
             // Only scan confirmed (closed) bars to avoid announcing unstable live-bar values.
             // On bar close: just-closed bar is scanIndex. On intra-bar tick: penultimate bar.
             int closedBound = isNewBar ? scanIndex : currentCount - 2;
-            if (closedBound < 0) return null;
+            if (closedBound < 0) return default;
 
-            return _scanner.ScanAll(state.ActiveSeries, state, closedBound, isNewBar);
+            string? scanned = _scanner.ScanAll(state.ActiveSeries, state, closedBound, isNewBar);
+            var (unconfirmed, forming) = WatchFormingSignals(state, isNewBar, closedBound, currentCount - 1);
+            return (scanned, unconfirmed, forming);
+        }
+
+        /// <summary>
+        /// The forming-bar heads-up (<see cref="FormingSignalWatcher"/>), when Settings &gt;
+        /// Narration asks for it: on a close, which of the signals said forming are not on the
+        /// bar that closed; on every update, what has appeared or gone on the bar forming now.
+        /// Same gates as the ladder, and the same series and components.
+        /// </summary>
+        private (string? Unconfirmed, string? Forming) WatchFormingSignals(
+            WorkspaceState state, bool isNewBar, int closedBound, int formingIndex)
+        {
+            if (_appSettings?.NarrateFormingSignals != true) { _forming.Reset(); return default; }
+
+            string? unconfirmed = isNewBar
+                ? _forming.Close(_scanner.SignalsOnBar(state.ActiveSeries, state, closedBound))
+                : null;
+            string? forming = _forming.Update(
+                _scanner.SignalsOnBar(state.ActiveSeries, state, formingIndex), formingIndex, Clock());
+            return (unconfirmed, forming);
         }
 
         public void Dispose()

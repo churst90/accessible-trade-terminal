@@ -117,6 +117,8 @@ public sealed class HeadlessChartTests
         // forming bar (hour 100, volume 5) is not read.
         Assert.Contains("Volume 100,000", next.Narration, StringComparison.Ordinal);
         Assert.DoesNotContain("Volume 5", next.Narration, StringComparison.Ordinal);
+        // The notification form rides along; a ladder this short is the same in both.
+        Assert.Equal(next.Narration, next.NarrationBrief);
     }
 
     [Fact]

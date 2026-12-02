@@ -467,8 +467,12 @@ namespace AccessibleTrader.Core.Models
     /// flagged with N — appended to the notification body so a background tab reads exactly as
     /// the same chart does with the browser closed. Null when there is nothing to say. Additive
     /// with a null default so existing constructions still compile.</param>
+    /// <param name="NarrationBrief">The same ladder as a notification body carries it: the first
+    /// five items and "And N more items." (see <c>NarrationLadder</c>). Null = use
+    /// <paramref name="Narration"/>.</param>
     public record BackgroundBarClosedEvent(
-        ChartIdentity Identity, Ohlcv ClosedBar, Ohlcv NewBar, string? Narration = null);
+        ChartIdentity Identity, Ohlcv ClosedBar, Ohlcv NewBar, string? Narration = null,
+        string? NarrationBrief = null);
 
     /// <summary>
     /// A time bar closed on a live background RENKO tab and completed one or more bricks. A
@@ -479,8 +483,10 @@ namespace AccessibleTrader.Core.Models
     /// <param name="Summary">"new up brick, 95,000.00 to 95,500.00" — the body's first sentence,
     /// without the symbol (the title names the chart).</param>
     /// <param name="Narration">The tab's narration ladder at the newest brick, or null.</param>
+    /// <param name="NarrationBrief">The ladder shortened for a notification; null = use
+    /// <paramref name="Narration"/>.</param>
     public record BackgroundBricksFormedEvent(ChartIdentity Identity, string Summary, string? Narration = null,
-        PriceChartStyle Style = PriceChartStyle.Renko);
+        PriceChartStyle Style = PriceChartStyle.Renko, string? NarrationBrief = null);
     /// <summary>
     /// A watched chart's narration ladder at a bar close, said with the browser closed, for the
     /// change log's "Signals" (stage 5c). The open browser's background tabs record theirs from

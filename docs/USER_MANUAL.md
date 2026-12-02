@@ -4239,8 +4239,9 @@ chart in front of you.
 
 | Occasion | What is said | Switch |
 |---|---|---|
-| A bar closes on the focused chart | "Close … at …, {pattern}." then, in the same sentence, what your narrated series made of it — up to five clauses, a broken level first, then signals, crossings, tests, approaches, oscillator commentary, and a plain reading (volume) last — and last of all "New bar: Open … at …" | Narration → Announce new bars; Narrate signals on bar close; N on each series |
+| A bar closes on the focused chart | "Close … at …, {pattern}." then, in the same sentence, what your narrated series made of it — all of it, one indicator at a time in chart order; inside each, a broken level first, then signals, crossings, tests, approaches, oscillator commentary, and a plain reading (volume) last — and last of all "New bar: Open … at …" | Narration → Announce new bars; Narrate signals on bar close; N on each series |
 | The forming bar changes shape | "hammer forming", "bullish engulfing forming"; a formation building, with its confirming level | Narrate candle patterns as they form (on); Narrate chart patterns as they form (off); both need N on the candles |
+| A signal appears or goes on the forming bar | "Cipher B forming: Bull Signal at …"; "Cipher B Bull Signal gone."; at the close, "… did not confirm." | Narrate indicator signals as they form (off); N on the indicator |
 | Playback steps onto a bar | The date or hour as it changes; discrete signals on the series you played (two at most, rarest first); a line crossing one of its own levels; a formation resolving | Narrate during playback; Speak time landmarks during playback |
 | An alert fires | "{name}: crossed above {level}. Current value {value}." | The alert's own Delivery setting; ignores every narration switch |
 | Money moves | "Order filled…", "Stop loss hit…", "Order rejected for … {reason}" | None: through every mute, every snooze, every playback |
@@ -4443,11 +4444,16 @@ at 14:32, Bullish engulfing. Buy dot, waves crossed up from oversold. RSI 14: RS
 bar: Open 64,910."* Background tabs, the browser-closed monitor and notifications use the same
 order: the close, the ladder, then the open. The closing bar is named by its own stamp — the time of day on an intraday chart,
 the date on a daily or weekly one — so a run of them in the journal reads back as a record rather
-than a column of prices. Up to
-five clauses, ordered by consequence — a level breaking first, then an indicator's own signals,
-then crossings, then tests, then approaches, and last the oscillator commentary, which is the
-most frequent thing the terminal can say and the least worth leading with. Anything beyond five
-is dropped from the bottom of that order rather than from whatever arrived last.
+than a column of prices. The ladder
+is read one indicator at a time, in the order your chart lists them: everything one indicator has
+to say, then the next, so you always know whose signal you are hearing. Inside one indicator it
+goes by consequence: a level breaking first, then its own signals, then crossings, then tests,
+then approaches, and last the oscillator commentary, the most frequent thing the terminal can say
+and the least worth leading with. While the terminal is open, speech reads all of it, on the
+chart in front of you and on background tabs. A desktop notification carries the first five items
+and then "And 3 more items." (or however many), so a toast stays short. With the browser closed the
+notification is the announcement your screen reader reads, so that is the short form; open the
+chart, or What changed (Alt+U) under Signals, for the rest.
 
 Two switches sit above all of it, both on the **Narration** tab of Settings (F12). "Narrate
 signals on bar close" is the master: N chooses which series and components speak, that switch
@@ -4462,10 +4468,13 @@ worth hearing.
 
 Some marks are painted in hindsight: a cycle low is drawn on the bar where the low was, but
 it is only found bars later, once price has turned. Narration says such a mark once, when the bar
-that found it closes, never in the middle of a bar, and names the date it is drawn on: "Right
-translated top, bullish, on March 17 2026." When the indicator confirms the low with a mark of
-its own (Cycle Position's check box), you hear one sentence on the confirmation instead of two: "Daily
-cycle low confirmed, on March 29 2026 at 64,955, 24 bars ago." Cycle Position confirms a daily low
+that found it closes, never in the middle of a bar, and says how far back it is and the date it is
+drawn on: "Right translated top, bullish, 36 bars ago on March 17 2026." A swing high or low from
+Market Structure is the same: it is found a few bars after the swing, and you hear "Swing high
+64,200, 5 bars ago on March 3 2026", not a date you could mistake for now. Any signal heard on an
+earlier bar than the one that just closed says so the same way. When the indicator confirms the low
+with a mark of its own (Cycle Position's check box), you hear one sentence on the confirmation
+instead of two: "Daily cycle low confirmed, 24 bars ago on March 29 2026 at 64,955." Cycle Position confirms a daily low
 only after it has held for half the shortest cycle (24 days on Bitcoin, 18 trading days on the
 Dow), as the indicator it follows does. Bitcoin's range is 54 to 66 days, but the indicator counts
 it from 48, so Cycle Position does too; the preset's spoken description says "counted from 48". Silver
@@ -5873,6 +5882,15 @@ nothing to say; and playback narration is on because it is what the terminal alr
 - **Narrate chart patterns as they form** (off) — a double top or triangle while it is
   still building, with the level that would confirm it, once per formation. Off because it
   is a new occasion to speak.
+- **Narrate indicator signals as they form** (off) — a heads-up before the close. A dot, arrow
+  or cross that appears on the bar still forming, on an indicator under N on the focused chart,
+  is spoken once it has stayed 3 seconds: "Cipher B forming: Bull Signal at 64,210." If it goes
+  away and stays away 3 seconds you hear "Cipher B Bull Signal gone." One that comes and goes
+  faster is never spoken. At the close, the ladder reads the ones that confirmed as usual, and
+  "Cipher B Bull Signal did not confirm." is added for one you were told about that is not on the
+  closed bar. Marks painted in hindsight (a cycle low, a swing) are not included: they are never
+  on the forming bar. Needs "Narrate signals on bar close". The 3 seconds are counted on price
+  updates, so on a very quiet market the words can come a little later.
 - **Narrate signals on bar close** — the master switch over auto-narration. N chooses *which*
   series and components speak; this decides whether any of them do. Turn it off for an hour of
   quiet without having to un-flag six indicators and then remember which six they were.

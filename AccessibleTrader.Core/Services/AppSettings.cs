@@ -99,6 +99,7 @@ namespace AccessibleTrader.Core.Services
         // Narration (Settings → Narration) — the unprompted speech channel.
         bool NarrateFormingCandlePatterns { get; set; }
         bool NarrateFormingChartPatterns { get; set; }
+        bool NarrateFormingSignals { get; set; }
         bool NarrateSignalsOnBarClose { get; set; }
         bool NarrateDuringPlayback { get; set; }
 
@@ -412,6 +413,16 @@ namespace AccessibleTrader.Core.Services
         {
             get => GetBool(SettingsKeys.NarrateFormingChartPatterns, def: false);
             set => Set(SettingsKeys.NarrateFormingChartPatterns, value);
+        }
+
+        /// <summary>
+        /// Speak an indicator signal while it is still forming on the live bar, when it goes
+        /// away, and which did not confirm at the close. Default OFF.
+        /// </summary>
+        public bool NarrateFormingSignals
+        {
+            get => GetBool(SettingsKeys.NarrateFormingSignals, def: false);
+            set => Set(SettingsKeys.NarrateFormingSignals, value);
         }
 
         public bool NarrateSignalsOnBarClose

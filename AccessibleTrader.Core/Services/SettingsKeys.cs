@@ -150,6 +150,15 @@ namespace AccessibleTrader.Core.Services
         public const string NarrateFormingChartPatterns = "narration.formingChartPatterns";
 
         /// <summary>
+        /// Speak an indicator's signal — a dot, an arrow, a cross — when it appears on the bar
+        /// still forming, before the bar closes and confirms it; say when it goes away, and at
+        /// the close say which ones did not confirm. Focused chart, narrated indicators (N).
+        /// <b>Default OFF</b> (Cody, 2026-12-02: "have it off by default and apply to any
+        /// indicator"). A signal that has not confirmed can come and go many times a bar.
+        /// </summary>
+        public const string NarrateFormingSignals = "narration.formingSignals";
+
+        /// <summary>
         /// Whether playback speaks at all beyond its own start/pause/stop/speed confirmations —
         /// time landmarks, marker signals, and chart-pattern outcomes. Default ON for the same
         /// reason: ON preserves exactly what shipped (landmarks), and everything it ADDS is

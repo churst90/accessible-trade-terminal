@@ -729,6 +729,19 @@
                     </p>
 
                     <div class="modal-row">
+                        <label for="s-narrate-forming-signals">Narrate indicator signals as they form</label>
+                        <input id="s-narrate-forming-signals" type="checkbox"
+                               aria-describedby="s-narrate-forming-signals-hint"
+                               checked="@_narrateFormingSignals"
+                               @onchange="e => _narrateFormingSignals = e.Value is bool b ? b : _narrateFormingSignals" />
+                    </div>
+                    <p id="s-narrate-forming-signals-hint" style="margin:-6px 0 10px; color:var(--text-muted); font-size:0.9em;">
+                        Speaks a dot, arrow or cross after it has stayed 3 seconds on the forming
+                        bar, and again if it goes away. At the close, says which did not confirm.
+                        Applies to the focused chart. Needs "Narrate signals on bar close".
+                    </p>
+
+                    <div class="modal-row">
                         <label for="s-narrate-signals">Narrate signals on bar close</label>
                         <input id="s-narrate-signals" type="checkbox"
                                aria-describedby="s-narrate-signals-hint"
@@ -2015,6 +2028,7 @@
     // (candles ON, charts OFF) so a dialog opened before Load runs never shows the wrong state.
     private bool _narrateFormingCandles = true;
     private bool _narrateFormingCharts;
+    private bool _narrateFormingSignals;
     private bool _resumeSession;
     private int  _bgPollSeconds = 30;
     private bool _brailleEnabled;
@@ -2481,6 +2495,7 @@
         // script-sandbox wire format it is projected through) stays untouched.
         _narrateFormingCandles = App.NarrateFormingCandlePatterns;
         _narrateFormingCharts  = App.NarrateFormingChartPatterns;
+        _narrateFormingSignals = App.NarrateFormingSignals;
         _resumeSession = App.ResumeLastSession;
         _paperTradingModeInitial = _paperTradingMode;
         _brailleEnabled = App.BrailleEnabled;
@@ -2896,6 +2911,7 @@
         App.LiveBackgroundTabs      = _liveBgTabs;
         App.NarrateFormingCandlePatterns = _narrateFormingCandles;
         App.NarrateFormingChartPatterns  = _narrateFormingCharts;
+        App.NarrateFormingSignals        = _narrateFormingSignals;
         App.ResumeLastSession       = _resumeSession;
         Settings.SetSetting(SettingsKeys.BackgroundLocalMonitoring, Newtonsoft.Json.Linq.JToken.FromObject(_bgLocalMonitor));
         Settings.SetSetting(AccessibleTrader.Core.Services.DesktopWindowSettings.MinimizeToTrayKey,

@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **The bar-close ladder is read one indicator at a time, all of it; signals found late say how
+  late; and a new opt-in heads-up for signals on the forming bar (2026-12-02, built, not heard).**
+  Cody: "when the new bars read the indicator stack ladder it almost seems like signals are read
+  out of order, it'll read signals for dbsi for example then cipher a then it'll read crossed above
+  dbsi, then cipher b". Confirmed in the code: `ScanUtterance.Compose` sorted every clause by tier
+  across ALL narrated series (all signals, then all crosses...), so one indicator's clauses were
+  split up, and it kept only five clauses and dropped the rest without a word. Now (his call:
+  "everything of 1 indicator should be read, not split up") clauses are grouped by indicator in
+  chart order, tiers decide only inside one indicator, and speech has no cap. A desktop
+  notification body carries the first five items and "And N more items." (`NarrationLadder.Brief`,
+  carried on `HeadlessObservation.NarrationBrief` and the two background events); the
+  in-session speech, the browser-open background speech, the browser-closed speech fallback and
+  the Alt+U record keep the whole ladder. **Caveat:** with the browser closed the toast IS the
+  announcement Orca reads, so there he hears the short form.
+  **Bars ago.** Cody: "the market structure report swing highs and lows but I think they happen so
+  many bars back but this isn't spoken". Confirmed: a hindsight mark (Market Structure's swings,
+  cycle lows) said only ", on <date>", and a causal marker found late in the 20-bar window said
+  nothing about its lag. Every marker found on a bar before the one that closed now says "N bars
+  ago on <date>" (his wording); a confirmation says "confirmed, N bars ago on <date> at <price>".
+  **Forming signals.** New Settings > Narration switch "Narrate indicator signals as they form",
+  **off by default** (Cody: "have it off by default and apply to any indicator"). On the focused
+  chart, for every indicator under N: a marker (dot, arrow, cross...) on the forming bar is spoken
+  after it has stayed 3 s ("Cipher B forming: Bull Signal at ..."), "Cipher B Bull Signal gone."
+  after 3 s away, nothing for a flicker shorter than that, and at the close "... did not confirm."
+  for one he was told about that is not on the closed bar (before "New bar"). Hindsight marks are
+  left out (never on the forming bar). `FormingSignalWatcher`, `NarrationScanner.SignalsOnBar`.
+  **Caveats:** the 3 s are measured on chart updates, not a timer, so a quiet market can say it
+  later; not for background tabs or the browser-closed monitor; the dropped-new-bar report from
+  the same message is NOT addressed (Cody: don't worry about it now; suspects in TODO).
+  Accessibility-lead reviewed the checkbox (nothing blocking; hint shortened as it suggested).
+  Tests: grouping, uncapped speech, the notification form, the toast body, the headless plumbing,
+  "N bars ago on", nine forming-signal cases; 13 sabotages each turned their guard red. 988
+  narration, notification, background and settings tests pass locally; one unrelated timing test
+  (`StaleIndicatorOnAssetChangeTests`, a new brick's recalculation) failed once under that load
+  and passed four reruns. The full suite has not run (it runs on GitHub at the push).
+
 - **A Canute 360 on Linux too, and whichever display is plugged in gets the chart (2026-11-28, built,
   never tried on a device).** Cody: "does brltty support other graphics displays by chance and could
   you make output models for those too and test how the terminal interacts with them as well?" Of

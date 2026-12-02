@@ -277,9 +277,10 @@ namespace AccessibleTrader.Core.Services.Notifications
             if (barSeconds <= 0) barSeconds = BarSecondsFromDates(e.ClosedBar, e.NewBar);
 
             // The ladder rides the body, as it does with the browser closed: the notification IS
-            // the announcement, so it carries the whole sentence rather than a shortened form —
-            // the close, the ladder about that bar, then the new bar's open (Cody, 2026-11-02).
-            string body = NewBarBody(barSeconds, e.ClosedBar, e.NewBar, e.Narration);
+            // the announcement — the close, the ladder about that bar, then the new bar's open
+            // (Cody, 2026-11-02). Its first five items and how many more (Cody, 2026-12-02);
+            // speech reads them all.
+            string body = NewBarBody(barSeconds, e.ClosedBar, e.NewBar, e.NarrationBrief ?? e.Narration);
 
             Send(NewBarTitle(e.Identity.Symbol ?? "", e.Identity.Timeframe ?? ""), body);
         }
@@ -294,8 +295,9 @@ namespace AccessibleTrader.Core.Services.Notifications
             if (_store.State.IsPlaying) return;
             if (AlreadyBeingSaid(e.Identity.Symbol)) return;
 
+            string? ladder = e.NarrationBrief ?? e.Narration;
             string body = Capitalise(e.Summary) + "."
-                + (string.IsNullOrWhiteSpace(e.Narration) ? "" : " " + e.Narration.Trim());
+                + (string.IsNullOrWhiteSpace(ladder) ? "" : " " + ladder.Trim());
             Send(Charts.BrickNews.Title(e.Identity.Symbol ?? "", e.Identity.Timeframe ?? "", e.Style), body);
         }
 

@@ -309,6 +309,7 @@ namespace AccessibleTrader.WebHost.Services
                 // of what has already been said, and the alerts' memory of last poll's values,
                 // are warm at hand-off. Whether anything is SPOKEN is decided below, by ownership.
                 string? ladder = null;
+                string? ladderBrief = null;
                 HeadlessObservation? observed = null;
                 if (chart != null)
                 {
@@ -325,6 +326,7 @@ namespace AccessibleTrader.WebHost.Services
                         }
                     }
                     ladder = observed.Narration;
+                    ladderBrief = observed.NarrationBrief;
                 }
 
                 // Bar closes FIRST, and outside the alert path: a chart with no alerts on it is
@@ -354,18 +356,19 @@ namespace AccessibleTrader.WebHost.Services
                         ? BrickNews.PnfSignalAtClose(bars,
                             box, new ChartIdentity(watch.Market, watch.Provider, watch.Symbol, watch.Timeframe), watch.Renko)
                         : null;
-                    if (bricks.Count > 0) AnnounceBricks(watch, bricks, speakLadder ? ladder : null, box, signal);
-                    else if (speakLadder) AnnounceNarration(watch, ladder!);
+                    if (bricks.Count > 0) AnnounceBricks(watch, bricks, speakLadder ? ladder : null, box, signal, speakLadder ? ladderBrief : null);
+                    else if (speakLadder) AnnounceNarration(watch, ladder!, ladderBrief);
                 }
                 else if (closed && target.WatchBarCloses && announceKeys.Contains(WatchKey(watch)))
                 {
                     // The close and open as the chart draws them: Heikin-Ashi on a Heikin-Ashi
                     // chart, as the browser says them.
                     var drawn = ChartMath.BarsAsDrawn(bars, bars.Count - 1, 2, watch.HeikinAshi);
-                    AnnounceBarClose(watch, closed: drawn[0], opened: drawn[1], speakLadder ? ladder : null);
+                    AnnounceBarClose(watch, closed: drawn[0], opened: drawn[1], speakLadder ? ladder : null,
+                        speakLadder ? ladderBrief : null);
                 }
                 else if (speakLadder)
-                    AnnounceNarration(watch, ladder!);
+                    AnnounceNarration(watch, ladder!, ladderBrief);
 
                 if (watch.Alerts.Count == 0) continue;
 
@@ -1014,13 +1017,16 @@ namespace AccessibleTrader.WebHost.Services
         /// utterance, as in-session, where the coordinator defers the new-bar sentence to the
         /// narrator so the two are spoken together or not at all.
         /// </summary>
-        private void AnnounceBarClose(Watch watch, Ohlcv closed, Ohlcv opened, string? ladder)
+        private void AnnounceBarClose(Watch watch, Ohlcv closed, Ohlcv opened, string? ladder, string? ladderBrief = null)
         {
             if (_announcementsSnoozed) return;
             string title = DesktopNotificationService.NewBarTitle(watch.Symbol, watch.Timeframe);
-            string sentence = BackgroundBarAnnouncer.BackgroundSentence(
-                new ChartIdentity(watch.Market, watch.Provider, watch.Symbol, watch.Timeframe),
-                closed, opened, ladder);
+            var identity = new ChartIdentity(watch.Market, watch.Provider, watch.Symbol, watch.Timeframe);
+            string sentence = BackgroundBarAnnouncer.BackgroundSentence(identity, closed, opened, ladder);
+            // The toast carries the first five items of the ladder and how many more (Cody,
+            // 2026-12-02); the spoken fallback, used only when no toast lands, carries them all.
+            string toast = ladderBrief == null || ladderBrief == ladder ? sentence
+                : BackgroundBarAnnouncer.BackgroundSentence(identity, closed, opened, ladderBrief);
 
             _logger.LogInformation("Background bar close: {Sentence}", sentence);
 
@@ -1031,7 +1037,7 @@ namespace AccessibleTrader.WebHost.Services
             // — see HeadlessSession. The toast body IS the sentence: the notification is the one
             // path for the words, and the screen reader reads it (DesktopAnnouncement).
             DesktopAnnouncement.Present(_presenter,
-                title, sentence, sentence, urgent: false, withSound: true, _logger);
+                title, toast, sentence, urgent: false, withSound: true, _logger);
         }
 
         /// <summary>
@@ -1039,16 +1045,17 @@ namespace AccessibleTrader.WebHost.Services
         /// the sound, toast and speech this monitor owns for a bar close.
         /// </summary>
         private void AnnounceBricks(Watch watch, IReadOnlyList<(Ohlcv Brick, BrickSpan Span)> bricks, string? ladder,
-            double box, string? signal = null)
+            double box, string? signal = null, string? ladderBrief = null)
         {
             if (_announcementsSnoozed) return;
             string title = BrickNews.Title(watch.Symbol, watch.Timeframe, watch.ChartStyle);
-            string sentence = BrickNews.Sentence(
-                new ChartIdentity(watch.Market, watch.Provider, watch.Symbol, watch.Timeframe), bricks, ladder,
-                watch.ChartStyle, box, signal);
+            var identity = new ChartIdentity(watch.Market, watch.Provider, watch.Symbol, watch.Timeframe);
+            string sentence = BrickNews.Sentence(identity, bricks, ladder, watch.ChartStyle, box, signal);
+            string toast = ladderBrief == null || ladderBrief == ladder ? sentence
+                : BrickNews.Sentence(identity, bricks, ladderBrief, watch.ChartStyle, box, signal);
             _logger.LogInformation("Background bricks: {Sentence}", sentence);
             DesktopAnnouncement.Present(_presenter,
-                title, sentence, sentence, urgent: false, withSound: true, _logger);
+                title, toast, sentence, urgent: false, withSound: true, _logger);
         }
 
         /// <summary>
@@ -1123,18 +1130,19 @@ namespace AccessibleTrader.WebHost.Services
             return merged;
         }
 
-        private void AnnounceNarration(Watch watch, string ladder)
+        private void AnnounceNarration(Watch watch, string ladder, string? ladderBrief = null)
         {
             if (_announcementsSnoozed) return;
             string title = $"{watch.Symbol} {watch.Timeframe}";
             string text = $"{title}: {ladder}";
+            string toast = $"{title}: {ladderBrief ?? ladder}";
             _logger.LogInformation("Background narration: {Text}", text);
             // WITH the sound, like the bar close it would otherwise have ridden. The two used to
             // disagree — a close plus ladder got the cue, a ladder alone did not — which made the
             // cue mean "a bar closed on a chart whose timeframe clears the floor" rather than
             // "something happened". In-session the background earcon plays for both.
             DesktopAnnouncement.Present(_presenter,
-                title, text, text, urgent: false, withSound: true, _logger);
+                title, toast, text, urgent: false, withSound: true, _logger);
         }
 
         // ── The chart per watch (Phase 3 D4: the ladder, then the alerts) ───────

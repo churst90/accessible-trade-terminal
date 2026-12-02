@@ -112,13 +112,14 @@ public sealed class HindsightNarrationTests
         var series = Series(Low());
         string? said = SeedThenScan(series, 40, () => series.Data.ComponentData["Low"] = At((35, 99)), closed: 44);
         _out.WriteLine(said);
-        Assert.Contains($"Cycle low, on {Date(35)}", said);
+        Assert.Contains($"Cycle low, 9 bars ago on {Date(35)}", said);
 
-        // A causal mark on an earlier bar is not dated: it is not a hindsight mark, and on a
-        // causal mark an earlier bar means a scan that ran late, not a low found late.
+        // A causal mark on an earlier bar is counted back too (2026-12-02). It means a scan that
+        // ran late (a missed poll), not a low found late, but either way the bar is not this one
+        // and "Buy." alone was heard as now.
         var causal = Series(Causal());
         string? causalSaid = SeedThenScan(causal, 40, () => causal.Data.ComponentData["Buy"] = At((42, 99)), closed: 44);
-        Assert.Equal("Buy.", causalSaid?.Split(": ").Last());
+        Assert.Equal($"Buy, 2 bars ago on {Date(42)}.", causalSaid?.Split(": ").Last());
     }
 
     /// <summary>
@@ -131,6 +132,7 @@ public sealed class HindsightNarrationTests
         var series = Series(Low());
         string? said = SeedThenScan(series, 40, () => series.Data.ComponentData["Low"] = At((44, 99)), closed: 44);
         Assert.NotNull(said);
+        Assert.DoesNotContain(" ago on ", said);
         Assert.DoesNotContain(", on ", said);
     }
 
@@ -149,7 +151,7 @@ public sealed class HindsightNarrationTests
         series.Data.ComponentData["Low"] = At((35, 99));
 
         Assert.Null(scanner.ScanAll(new[] { series }, State(series, 46), 44, isBarClose: false));
-        Assert.Contains("Cycle low, on", scanner.ScanAll(new[] { series }, State(series, 46), 44, isBarClose: true));
+        Assert.Contains("Cycle low, 9 bars ago on", scanner.ScanAll(new[] { series }, State(series, 46), 44, isBarClose: true));
     }
 
     // ── No 20-bar window, and the seed ─────────────────────────────────────────────
@@ -164,7 +166,7 @@ public sealed class HindsightNarrationTests
     {
         var series = Series(Low());
         string? said = SeedThenScan(series, 10, () => series.Data.ComponentData["Low"] = At((14, 99)), closed: 44);
-        Assert.Contains($"Cycle low, on {Date(14)}", said);
+        Assert.Contains($"Cycle low, 30 bars ago on {Date(14)}", said);
     }
 
     /// <summary>
@@ -183,7 +185,7 @@ public sealed class HindsightNarrationTests
 
         series.Data.ComponentData["Low"] = At((20, 99), (30, 98));
         string? said = scanner.ScanAll(new[] { series }, State(series, 43), 41, isBarClose: true);
-        Assert.Contains($"on {Date(30)}", said);
+        Assert.Contains($"11 bars ago on {Date(30)}", said);
         Assert.DoesNotContain(Date(20), said);
     }
 
@@ -191,7 +193,7 @@ public sealed class HindsightNarrationTests
 
     /// <summary>
     /// A low its indicator confirms with another component is said once, with the confirmation,
-    /// on the confirmation's bar close: "Cycle low confirmed, on {date} at {price}, 9 bars ago" —
+    /// on the confirmation's bar close: "Cycle low confirmed, 9 bars ago on {date} at {price}" —
     /// not "Cycle low." and "Cycle low confirmed." as two clauses.
     /// </summary>
     [Fact]
@@ -206,7 +208,7 @@ public sealed class HindsightNarrationTests
         _out.WriteLine(said);
 
         Assert.NotNull(said);
-        Assert.Contains($"Cycle low confirmed, on {Date(35)} at 98.50, 9 bars ago", said);
+        Assert.Contains($"Cycle low confirmed, 9 bars ago on {Date(35)} at 98.50", said);
         Assert.DoesNotContain("Cycle low.", said);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(said!, "Cycle low"));
     }
@@ -229,7 +231,7 @@ public sealed class HindsightNarrationTests
         _out.WriteLine(said);
 
         Assert.NotNull(said);
-        Assert.Contains($"Cycle low confirmed, on {Date(35)} at 98.50, 9 bars ago", said);
+        Assert.Contains($"Cycle low confirmed, 9 bars ago on {Date(35)} at 98.50", said);
         Assert.DoesNotContain("97.25", said);
     }
 
@@ -264,7 +266,7 @@ public sealed class HindsightNarrationTests
             series.Data.ComponentData["Low"] = At((35, 98.5));
             series.Data.ComponentData["Confirmed"] = At((44, 2));
         }, closed: 44);
-        Assert.Contains($"Cycle low, on {Date(35)}", said);
+        Assert.Contains($"Cycle low, 9 bars ago on {Date(35)}", said);
         Assert.DoesNotContain("confirmed", said);
     }
 
@@ -377,7 +379,8 @@ public sealed class HindsightNarrationTests
         int at = c - (int)series.GetComponentData(CipherCProvider.CompDclConfirmed + ComponentCompanions.Confirms)[c];
         string date = PlaybackNarration.DateText(all[at].Date, PlaybackNarration.BarSeconds(StateOf(c + 2)));
         Assert.NotNull(said);
-        Assert.Contains($"Daily cycle low confirmed, on {date} at {SpeechPriceFormatter.FormatPrice(lows[at])}", said);
+        string ago = c - at == 1 ? "1 bar ago" : $"{c - at} bars ago";
+        Assert.Contains($"Daily cycle low confirmed, {ago} on {date} at {SpeechPriceFormatter.FormatPrice(lows[at])}", said);
         Assert.DoesNotContain("Daily cycle low.", said);
     }
 

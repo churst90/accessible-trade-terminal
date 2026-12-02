@@ -223,7 +223,7 @@ leaves the words; F2 mutes the words.
 ## 6. When the terminal speaks on its own
 
 **The bar close.** One sentence per bar: the closing candle and its pattern with the way it leans,
-then whatever your narrated indicators made of it (up to five clauses, most consequential first),
+then whatever your narrated indicators made of it (one indicator at a time, all of it),
 then the new bar's open. "Close 64,905 at 14:32, Bullish engulfing, bullish reversal. Buy dot, waves
 crossed up from oversold. RSI 14: RSI overbought. New bar: Open 64,910 at 14:33."
 

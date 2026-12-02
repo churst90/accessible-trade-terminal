@@ -240,6 +240,28 @@ public class DesktopNotificationServiceTests
     }
 
     /// <summary>
+    /// A background tab's toast carries the ladder's notification form — five items and "And N
+    /// more items." — not the whole spoken ladder (Cody, 2026-12-02: "and x more items" in the
+    /// desktop notification; the speech reads everything).
+    /// </summary>
+    [Fact]
+    public void ABackgroundTabsToast_CarriesTheShortLadder_NotTheSpokenOne()
+    {
+        var h = new Harness(notify: true);
+        h.Watching("BTC/USD", "1m");
+
+        var closedAt = new DateTime(2026, 9, 5, 14, 0, 0, DateTimeKind.Local);
+        h.Bus.Publish(new BackgroundBarClosedEvent(new ChartIdentity("Crypto", "Bitstamp", "ETH/USD", "1h"),
+            Bar(closedAt), Bar(closedAt.AddHours(1)),
+            Narration: "One. Two. Three. Four. Five. Six. Seven.",
+            NarrationBrief: "One. Two. Three. Four. Five. And 2 more items."));
+
+        var (_, body) = Assert.Single(h.Notifier.Shown);
+        Assert.Contains("Five. And 2 more items.", body);
+        Assert.DoesNotContain("Six.", body);
+    }
+
+    /// <summary>
     /// With the window hidden, the focused chart's bar close is toasted — and on a Heikin-Ashi
     /// chart the close in it is the Heikin-Ashi close, the one the live region would have said
     /// (Cody, 2026-10-22: "if ha is on and a bar closes, speak that close"). The closed bar wicks

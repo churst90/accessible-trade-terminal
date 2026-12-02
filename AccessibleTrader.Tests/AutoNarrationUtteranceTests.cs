@@ -248,19 +248,17 @@ public class AutoNarrationUtteranceTests
                         quiet ? FlatCloses : MovingCloses, barCount);
     }
 
-    // ── Fixture B: one clause per tier, exactly at the cap ──────────────────────
+    // ── Fixture B: one clause per tier, on two series ───────────────────────────
 
     /// <summary>
-    /// Five clauses, one from each of the five lower-priority tiers, so the whole order can be
-    /// asserted without the cap deciding anything.
+    /// Five clauses, one from each of the five lower-priority tiers, on two series.
     ///
     /// <para>
     /// <b>The zone lines are on a series scanned BEFORE the one carrying the marker signal, and
-    /// that is the point.</b> A first version of this fixture put everything on one series, where
-    /// the signal comes out in front whether the tiers exist or not — <c>ScanSeriesForChanges</c>
-    /// looks at markers first — so setting <c>TierSignal</c> equal to <c>TierCross</c> left every
-    /// assertion green. Split across two series the two orders disagree, and only the tier can
-    /// put the indicator's own call ahead of a line being crossed.
+    /// that is the point.</b> Until 2026-12-02 the tiers ran across series, and this fixture
+    /// proved the signal on the second series came out first. Now each series is read whole, in
+    /// chart order, so the same fixture proves the opposite: the first series' cross, touch and
+    /// approach all come before the second series' signal.
     /// </para>
     ///
     /// <para>
@@ -352,33 +350,32 @@ public class AutoNarrationUtteranceTests
     }
 
     /// <summary>
-    /// The full order, pinned tier by tier. Without this only the first and last tiers are
-    /// guarded and the four in between can be permuted freely with every test still green.
+    /// <b>One indicator at a time</b>, in the order the chart lists them: everything about the
+    /// first narrated series, then everything about the next. Cody, 2026-12-02: <i>"everything of
+    /// 1 indicator should be read, not split up"</i> — the ladder sorted every clause by tier
+    /// across ALL series, so he heard a DBSI signal, then Cipher A, then a DBSI cross, then
+    /// Cipher B, and could not tell which indicator a clause belonged to.
     ///
     /// <para>
-    /// Ordering is not cosmetic in an audio interface. This narrator fires while the user is
-    /// doing something else, so whatever is most consequential has to arrive in the opening
-    /// syllables or it is heard after attention has moved on.
-    /// </para>
-    ///
-    /// <para>
-    /// It is also the assertion that proves the order is a decision rather than an accident of
-    /// the code: markers are the FIRST thing <c>ScanSeriesForChanges</c> looks at, zone lines come
-    /// after them and the cloud after that, so scan order alone would give a different answer.
+    /// The fixture puts the marker signal (tier 2) on the SECOND series and the cross, touch and
+    /// approach (tiers 3–5) on the first, so a tier sort across series puts "Bull Signal" first
+    /// and this order puts it fourth. Inside each series the tiers still decide
+    /// (<see cref="TheBrokenLevelLeadsTheUtterance"/> pins that on one series, where scan order
+    /// would put the marker first).
     /// </para>
     /// </summary>
     [Fact]
-    public void TheTiersAreSpokenMostConsequentialFirst()
+    public void EachIndicatorIsReadWhole_InChartOrder_TiersInsideIt()
     {
         string spoken = Assert.Single(RunOneClausePerTierScan().Spoken);
 
         string[] inOrder =
         {
-            "Bull Signal at 104.00",            // 2 — the indicator's call, on the LAST series scanned
-            "crossed above Crossed Zone",       // 3 — price changed side of a level
-            "tested resistance at 110.00",      // 4 — a level held
-            "Approaching resistance at 104.40", // 5 — something that has not happened yet
-            "Money flow bullish"                // 6 — the most repetitive commentary
+            "crossed above Crossed Zone",       // Zones, tier 3
+            "tested resistance at 110.00",      // Zones, tier 4
+            "Approaching resistance at 104.40", // Zones, tier 5
+            "Bull Signal at 104.00",            // Cipher B, tier 2
+            "Money flow bullish"                // Cipher B, tier 6
         };
 
         var positions = inOrder.Select(c => (Clause: c, At: spoken.IndexOf(c, StringComparison.Ordinal))).ToList();
@@ -399,23 +396,17 @@ public class AutoNarrationUtteranceTests
         Assert.StartsWith("Cipher B: Resistance at 105.00 broken.", spoken);
     }
 
-    // ── The cap ─────────────────────────────────────────────────────────────────
+    // ── No cap on speech; five in a notification ────────────────────────────────
 
     /// <summary>
-    /// A scan that finds more than five things says the five that matter.
-    ///
-    /// <para>
-    /// The clause count is bounded by nothing — the scan walks a 20-bar window across every
-    /// component of every narrated series — and an utterance that runs for twenty seconds is not
-    /// a text equivalent, it is an obstruction: the router protects an in-flight utterance from a
-    /// lower-priority interrupt, so an arrow key pressed underneath one queues behind the rest of
-    /// it. Dropping is only safe because the tiers exist: what goes is the least consequential
-    /// thing the scan found, deterministically — which is the whole difference between this and
-    /// the defect being fixed.
-    /// </para>
+    /// A scan that finds more than five things SAYS them all. Until 2026-12-02 it said the top
+    /// five and dropped the rest without a word, so a chart with several narrated indicators lost
+    /// the later ones' signals at every close. Cody, 2026-12-02: <i>"while the chart is open have
+    /// it read everything"</i>. The utterance is no longer an obstruction it once was: the router
+    /// protects it for at most 4 seconds (MaxProtectedSpeech), after which an arrow key cuts in.
     /// </summary>
     [Fact]
-    public void ACrowdedScanKeepsTheTopFiveClausesAndDropsTheRest()
+    public void ACrowdedScanIsSpokenWhole()
     {
         string spoken = Assert.Single(RunCrowdedScan().Spoken);
 
@@ -424,10 +415,43 @@ public class AutoNarrationUtteranceTests
         Assert.Contains("crossed above Near Zone", spoken);          // 3
         Assert.Contains("exited MA Cloud", spoken);                  // 3
         Assert.Contains("tested resistance at 110.00", spoken);      // 4
+        Assert.Contains("Money flow bullish", spoken);               // 6, the sixth clause
+        Assert.Contains("bullish crossover", spoken);                // 6
+        Assert.DoesNotContain("more item", spoken);
+    }
 
-        // …and the oscillator commentary, tier 6, is what the cap gives up.
-        Assert.DoesNotContain("Money flow bullish", spoken);
-        Assert.DoesNotContain("bullish crossover", spoken);
+    /// <summary>
+    /// A notification body is the ladder's first five items and how many more, so a toast does
+    /// not run to a screenful. The spoken form of the same ladder is whole.
+    /// </summary>
+    [Fact]
+    public void TheNotificationFormKeepsFiveItemsAndSaysHowManyMore()
+    {
+        var u = new ScanUtterance();
+        for (int i = 1; i <= 7; i++)
+            u.Add(ScanUtterance.TierSignal, "Cipher B", $"k{i}", $"Signal number {i}.");
+
+        var ladder = Assert.IsType<NarrationLadder>(u.ComposeLadder());
+
+        for (int i = 1; i <= 7; i++) Assert.Contains($"Signal number {i}.", ladder.Spoken);
+        Assert.DoesNotContain("more item", ladder.Spoken);
+        for (int i = 1; i <= 5; i++) Assert.Contains($"Signal number {i}.", ladder.Brief);
+        Assert.DoesNotContain("Signal number 6.", ladder.Brief);
+        Assert.EndsWith("And 2 more items.", ladder.Brief);
+    }
+
+    /// <summary>Exactly one left over is "1 more item", and five or fewer add nothing.</summary>
+    [Fact]
+    public void TheNotificationFormSaysOneMoreItem_AndNothingAtFive()
+    {
+        var six = new ScanUtterance();
+        for (int i = 1; i <= 6; i++) six.Add(ScanUtterance.TierSignal, "S", $"k{i}", $"Item {i}.");
+        Assert.EndsWith("And 1 more item.", six.ComposeLadder()!.Brief);
+
+        var five = new ScanUtterance();
+        for (int i = 1; i <= 5; i++) five.Add(ScanUtterance.TierSignal, "S", $"k{i}", $"Item {i}.");
+        var ladder = five.ComposeLadder()!;
+        Assert.Equal(ladder.Spoken, ladder.Brief);
     }
 
     // ── Reconciling two clauses about one level ─────────────────────────────────
@@ -458,10 +482,10 @@ public class AutoNarrationUtteranceTests
     ///
     /// <para>
     /// This fixture exists because the crowded scan cannot test the rule: there the approach is
-    /// tier 5 of eight clauses, so the cap drops it whether the suppression works or not — and a
-    /// sabotage that deleted the suppression outright left every assertion green. Two guards
-    /// masking each other. Here the pair is the whole utterance, well inside the cap, so the only
-    /// thing that can remove the approach is the rule under test.
+    /// tier 5 of eight clauses, so the five-clause cap it had until 2026-12-02 dropped it whether
+    /// the suppression worked or not — and a sabotage that deleted the suppression outright left
+    /// every assertion green. Two guards masking each other. Here the pair is the whole
+    /// utterance, so the only thing that can remove the approach is the rule under test.
     /// </para>
     /// </summary>
     private static CapturingSpeechRouter RunCrossedAndNearScan()

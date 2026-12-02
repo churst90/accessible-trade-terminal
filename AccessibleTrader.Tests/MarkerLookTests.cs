@@ -442,10 +442,10 @@ public class MarkerLookTests
         string? on = Scan(true);
         _out.WriteLine(on);
         string date = PlaybackNarration.DateText(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(35), 86400);
-        Assert.Contains($"Cycle low, on {date}. Green up triangle below the candle.", on);
+        Assert.Contains($"Cycle low, 9 bars ago on {date}. Green up triangle below the candle.", on);
 
         string? off = Scan(false);
-        Assert.Contains($"Cycle low, on {date}", off);
+        Assert.Contains($"Cycle low, 9 bars ago on {date}", off);
         Assert.DoesNotContain("triangle", off);
     }
 

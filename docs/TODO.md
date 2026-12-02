@@ -78,6 +78,17 @@ components". Caveats for these are in CHANGES (2.15.0).
 item below that is heard is ticked. Still open, because they are not heard: day separators (drawn only),
 the 9-13 against TradingView (a side-by-side check), and the manual read as a newcomer.
 
+- [ ] **The ladder, one indicator at a time** (2026-12-02, local main, not pushed; restart the server):
+  narrate two or three indicators (say DBSI, Cipher A, Cipher B) and wait for a close. Each
+  indicator's clauses should come together, in the order the chart lists them, and none dropped. A
+  background tab's toast (window hidden, or browser closed) should stop at five items and say
+  "And N more items."
+- [ ] **Bars ago** (2026-12-02): narrate Market Structure. A swing should say "Swing high ..., 5 bars
+  ago on <date>" (however many bars), not just the date.
+- [ ] **Forming signals** (2026-12-02, off by default): Settings > Narration, "Narrate indicator
+  signals as they form". With Cipher B under N on a 1-minute chart, a dot that stays 3 s should say
+  "Cipher B forming: ...", one that leaves "... gone.", and at the close "... did not confirm." for
+  one that vanished. Say whether 3 s is right and whether "gone" is wanted.
 - [x] **Cipher B levels in speech** (2026-11-24, not in 2.15.0): set Trigger 1/2 to 60/-60, arrow the fast
   wave to a bar between -53 and -60. It should say the number alone; past -60, "oversold".
 - [x] **Indicators update live** (2026-11-23, not in 2.15.0; restart the server on main first): leave
@@ -455,6 +466,15 @@ shapes are in the archive (the 2026-11-21 block at its end).
 - [ ] **Position P&L since you left** has not been read against a live venue; no currency is named.
 
 ## Known limits and smaller open items
+
+- **Dropped background new-bar announcements (Cody, 2026-12-02), UNVERIFIED, parked on his word**
+  ("I wouldn't worry about this right now"). With the browser open he heard the 30m and 4h closes
+  but thinks the 1h one was missing. Not demonstrated: no speech journal exists to check. Suspects
+  from the code: an interrupting utterance (an alert on the Event channel, or an arrow key after the
+  4 s MaxProtectedSpeech) runs `spd-say -S` and cuts the queued Orca sentence with no replay; an
+  exception computing a tab's ladder drops its whole sentence (logged only); tabs past
+  MaxLiveBackgroundFeeds = 8 are never announced; a feed-restart GapFill is ignored by the
+  announcer. First step when taken up: a speech journal file, then catch one.
 
 - [ ] **Left from accessibility review rounds 3 and 4** (the eleven fixes are done; see CHANGES
   2026-11-27). Not confirmed, check before fixing: Up and Down in the Go bar may move the text

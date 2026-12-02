@@ -24,13 +24,18 @@ namespace AccessibleTrader.Core.Services.Accessibility
     /// </para>
     ///
     /// <para>
-    /// <b>The order.</b> Ordering is not cosmetic in an audio interface. The narrator runs in the
-    /// background while the user is doing something else, so whatever is most consequential has
-    /// to arrive in the opening syllables or it is heard after attention has moved on. So: a level
-    /// that has ceased to exist, then price changing side of one, then the indicator's own
+    /// <b>The order.</b> One indicator at a time, in the order the scan reached them (the
+    /// chart's series order), and inside one indicator the most consequential thing first: a
+    /// level that has ceased to exist, then price changing side of one, then the indicator's own
     /// discrete signal, then a level tested again, then an approach to something that has not
-    /// happened yet, and last the oscillator commentary — which is the most frequent thing this
-    /// narrator says and therefore the least worth leading with.
+    /// happened yet, and last the oscillator commentary and the plain reading.
+    /// </para>
+    ///
+    /// <para>
+    /// Until 2026-12-02 the tiers ran ACROSS indicators: every indicator's signals, then every
+    /// indicator's crosses, and so on, so one indicator was heard in pieces. Cody: <i>"it'll
+    /// read signals for dbsi for example then cipher a then it'll read crossed above dbsi, then
+    /// cipher b"</i> and <i>"everything of 1 indicator should be read, not split up."</i>
     /// </para>
     ///
     /// <para>
@@ -45,7 +50,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
     /// <para>
     /// Lifted out of <c>AutoNarrationService</c> on 2026-09-11 so the same ladder can be composed
     /// with no browser attached (<see cref="HeadlessChart"/>): one composer, one order,
-    /// one cap, whichever process is speaking.
+    /// whichever process is speaking.
     /// </para>
     /// </summary>
     internal sealed class ScanUtterance
@@ -76,23 +81,20 @@ namespace AccessibleTrader.Core.Services.Accessibility
         public const int TierReading = 7;
 
         /// <summary>
-        /// Ceiling on clauses in one utterance, matching the cap
-        /// <c>NavigationFeedbackManager.GetAdditionalSignalSpeech</c> puts on the same kind of
-        /// list. The clause count is not bounded by anything else — the scan walks a 20-bar
-        /// window across every component of every narrated series — and an utterance that runs
-        /// for twenty seconds is not a text equivalent of anything, it is an obstruction: the
-        /// speech router protects an in-flight utterance from a lower-priority interrupt
-        /// (<c>SpeechFeedbackRouter.MayInterrupt</c>), so an arrow key pressed underneath one
-        /// is queued behind the rest of it.
+        /// Ceiling on clauses in a desktop NOTIFICATION's ladder, which then ends "And 3 more
+        /// items." Speech has no ceiling: Cody, 2026-12-02, <i>"while the chart is open have it
+        /// read everything"</i>. Until then speech was capped at five too and the rest were
+        /// dropped without a word, which could be heard as a signal gone missing. A long
+        /// utterance no longer locks out the arrow keys: the speech router protects an in-flight
+        /// utterance for at most <c>SpeechFeedbackRouter.MaxProtectedSpeech</c>.
         ///
         /// <para>
-        /// Dropping is safe here only BECAUSE the tiers above exist: what goes is always the
-        /// least consequential thing the scan found, deterministically, rather than whatever
-        /// the live region happened to overwrite last. That is the whole difference between
-        /// this and the defect being fixed.
+        /// A notification is different: it is read whole by the screen reader as it pops up and
+        /// cannot be stopped part way by the trader's next key, and it is shown on screen, so it
+        /// keeps the first five and says how many it left out.
         /// </para>
         /// </summary>
-        private const int MaxClauses = 5;
+        internal const int NotificationMaxClauses = 5;
 
         private readonly List<(int Tier, int Order, string Series, string Key, string Text, string? Component)> _clauses = new();
         private readonly HashSet<string> _approachSuppressed = new();
@@ -123,17 +125,29 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// </summary>
         public void SuppressApproachFor(string key) => _approachSuppressed.Add(key);
 
-        /// <summary>
-        /// Tier first, then the order the scan found them in — a stable sort, so within one
-        /// tier the series and components keep the order they were scanned in.
-        /// </summary>
-        public string Compose()
+        /// <summary>The whole ladder for speech, and the shortened one for a notification.</summary>
+        public NarrationLadder? ComposeLadder()
         {
-            var kept = _clauses
+            string spoken = Compose();
+            if (spoken.Length == 0) return null;
+            return new NarrationLadder(spoken, Compose(NotificationMaxClauses));
+        }
+
+        /// <summary>
+        /// Indicator by indicator in the order the scan reached them; inside one, tier first and
+        /// then the order the scan found them in. With <paramref name="maxClauses"/>, the first
+        /// that many and "And N more items." for the rest.
+        /// </summary>
+        public string Compose(int? maxClauses = null)
+        {
+            var all = _clauses
                 .Where(c => c.Tier != TierApproach || !_approachSuppressed.Contains(c.Key))
-                .OrderBy(c => c.Tier).ThenBy(c => c.Order)
-                .Take(MaxClauses)
+                .GroupBy(c => c.Series)
+                .OrderBy(g => g.Min(c => c.Order))
+                .SelectMany(g => g.OrderBy(c => c.Tier).ThenBy(c => c.Order))
                 .ToList();
+            int left = maxClauses is int max && all.Count > max ? all.Count - max : 0;
+            var kept = left > 0 ? all.Take(maxClauses!.Value).ToList() : all;
 
             var parts = new List<string>(kept.Count);
             string? prevSeries = null;
@@ -180,7 +194,16 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 prevSeries = clause.Series;
             }
 
+            if (left > 0) parts.Add(left == 1 ? "And 1 more item." : $"And {left} more items.");
             return string.Join(" ", parts);
         }
     }
+
+    /// <summary>
+    /// One bar's ladder two ways: <paramref name="Spoken"/> whole, for speech, and
+    /// <paramref name="Brief"/> for a desktop notification — the first
+    /// <see cref="ScanUtterance.NotificationMaxClauses"/> and how many more there were. The two
+    /// are the same text when the ladder is short.
+    /// </summary>
+    public sealed record NarrationLadder(string Spoken, string Brief);
 }

@@ -83,6 +83,7 @@ namespace AccessibleTrader.Core.Services.Settings
             new("Narrate signals on bar close", "Narration", "s-narrate-signals", "narration indicator signal auto master switch"),
             new("Narrate candle patterns as they form", "Narration", "s-narrate-forming-candles", "narration candle pattern forming live intra-bar hammer engulfing doji"),
             new("Narrate chart patterns as they form", "Narration", "s-narrate-forming-charts", "narration chart pattern formation forming live double top head shoulders triangle flag"),
+            new("Narrate indicator signals as they form", "Narration", "s-narrate-forming-signals", "narration indicator signal forming live unconfirmed dot arrow cross heads up gone did not confirm repaint"),
             new("Narrate during playback", "Narration", "s-narrate-playback", "narration playback signal speech space master"),
             new("Speak time landmarks during playback", "Narration", "s-playback-landmarks", "narration playback landmark date hour time calendar boundary"),
             new("Market events on the chart", "Narration", "s-market-events-level", "market events cpi jobs report fed decision options expiry holiday bitcoin halving economy off important medium all"),

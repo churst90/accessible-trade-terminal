@@ -246,6 +246,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// scan. Everything that reads a confirmed value — overlay and level crosses, the volume
         /// reading, oscillator zones — runs only then.</param>
         internal string? ScanAll(IEnumerable<ChartSeries> series, WorkspaceState state, int closedBound, bool isBarClose)
+            => ScanLadder(series, state, closedBound, isBarClose)?.Spoken;
+
+        /// <summary>
+        /// <see cref="ScanAll"/> with the notification's shortened form as well — see
+        /// <see cref="NarrationLadder"/>.
+        /// </summary>
+        internal NarrationLadder? ScanLadder(IEnumerable<ChartSeries> series, WorkspaceState state, int closedBound, bool isBarClose)
         {
             if (closedBound < 0) return null;
 
@@ -267,8 +274,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 ScanSeriesForChanges(s, state, scanFrom, closedBound, isBarClose, utterance);
             }
 
-            string composed = utterance.Compose();
-            return string.IsNullOrEmpty(composed) ? null : composed;
+            return utterance.ComposeLadder();
         }
 
         private void ScanSeriesForChanges(ChartSeries series, WorkspaceState state, int fromIndex, int toIndex, bool isBarClose, ScanUtterance utterance)
@@ -322,10 +328,15 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     if (double.IsNaN(val)) continue;
 
                     string msg = BuildMarkerMessage(series, comp, val, state, barIndex);
-                    if (!string.IsNullOrEmpty(msg) && comp.IsHindsight && barIndex < toIndex)
-                        msg = $"{msg.TrimEnd().TrimEnd('.')}, on {BarDateText(state, barIndex)}.";
-                    if (!string.IsNullOrEmpty(msg) && ConfirmedMark(series, comp, barIndex, state) is { } mark)
+                    // A mark found after the bar it is on says how far back that is, as "5 bars
+                    // ago on <date>" (Cody, 2026-12-02: a swing high is found Span bars late,
+                    // and the date alone was heard as now). A confirmation says where the mark
+                    // it confirms is instead, counted from the same bar.
+                    string? mark = string.IsNullOrEmpty(msg) ? null : ConfirmedMark(series, comp, barIndex, toIndex, state);
+                    if (mark != null)
                         msg = $"{msg.TrimEnd().TrimEnd('.')}, {mark}.";
+                    else if (!string.IsNullOrEmpty(msg) && barIndex < toIndex)
+                        msg = $"{msg.TrimEnd().TrimEnd('.')}, {BarsAgoOn(state, barIndex, toIndex - barIndex)}.";
                     // What it looks like (MarkerLook; opt-in), last, as a sentence of its own.
                     if (!string.IsNullOrWhiteSpace(msg) && MarkerLook.Sentence(state, series, comp, barIndex) is { Length: > 0 } look)
                     {
@@ -1342,12 +1353,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
         /// <summary>
         /// When <paramref name="confirmation"/> confirms a hindsight mark: where the mark is —
-        /// "on Tuesday, October 13, 2026 at 412.30, 9 bars ago". The bar is the one the
+        /// "9 bars ago on Tuesday, October 13, 2026 at 412.30", counted from
+        /// <paramref name="newestClosed"/>. The bar is the one the
         /// confirmation's <see cref="ComponentCompanions.Confirms"/> companion names; without
         /// one, the latest bar at or before the confirmation the mark is painted on. Null when it
         /// confirms nothing or no mark is found.
         /// </summary>
-        private static string? ConfirmedMark(ChartSeries series, ComponentConfig confirmation, int confirmedAt, WorkspaceState state)
+        private static string? ConfirmedMark(ChartSeries series, ComponentConfig confirmation, int confirmedAt, int newestClosed, WorkspaceState state)
         {
             var mark = series.Components.FirstOrDefault(x => x.IsHindsight && x.ConfirmedBy == confirmation.Name);
             if (mark == null) return null;
@@ -1362,13 +1374,25 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 while (at >= 0 && double.IsNaN(data[at])) at--;
             }
             if (at < 0 || at > confirmedAt) return null;
-            string where = $"on {BarDateText(state, at)}";
+            string where = BarsAgoOn(state, at, Math.Max(confirmedAt, newestClosed) - at);
             if (ReferenceLevelPlacement.IsPricePane(series.Pane)
                 && at < data.Length && !double.IsNaN(data[at]))
                 where += $" at {SpeechPriceFormatter.FormatPrice(data[at])}";
-            int ago = confirmedAt - at;
-            return ago switch { 0 => $"{where}, this bar", 1 => $"{where}, 1 bar ago", _ => $"{where}, {ago} bars ago" };
+            return where;
         }
+
+        /// <summary>
+        /// "5 bars ago on Tuesday, October 13, 2026", "1 bar ago on …", or "this bar on …":
+        /// the count first, because it is what tells the listener the news is old, and the date
+        /// to place it (Cody, 2026-12-02: <i>"x bars ago on [date]"</i>). Counted from the
+        /// newest closed bar the scan reached.
+        /// </summary>
+        private static string BarsAgoOn(WorkspaceState state, int barIndex, int ago) => ago switch
+        {
+            <= 0 => $"this bar on {BarDateText(state, barIndex)}",
+            1    => $"1 bar ago on {BarDateText(state, barIndex)}",
+            _    => $"{ago} bars ago on {BarDateText(state, barIndex)}",
+        };
 
         /// <summary>
         /// The close of the bar at <paramref name="barIndex"/> as the chart draws it: the
@@ -1474,6 +1498,37 @@ namespace AccessibleTrader.Core.Services.Accessibility
             }
             oldLevel = double.NaN;
             return false;
+        }
+
+        /// <summary>
+        /// The signals painted on one bar of every narrated, seeded series — for the forming-bar
+        /// heads-up (<see cref="FormingSignalWatcher"/>), which asks of the bar still forming
+        /// what the ladder asks of a closed one. Same components the ladder reads (visible,
+        /// unmuted, narrating, markers, not gradient), minus the ones painted in hindsight: a
+        /// mark found bars late is not "forming" on the live bar, and repaints there freely.
+        /// </summary>
+        internal IReadOnlyList<FormingSignal> SignalsOnBar(IEnumerable<ChartSeries> series, WorkspaceState state, int barIndex)
+        {
+            var found = new List<FormingSignal>();
+            if (barIndex < 0) return found;
+            foreach (var s in series)
+            {
+                if (!s.IsAutoNarrated || !_seedBarCounts.ContainsKey(s.Id)) continue;
+                foreach (var comp in s.Components)
+                {
+                    if (!comp.IsVisible || comp.IsMuted || comp.IsHindsight || comp.UsesGradientSpeech) continue;
+                    if (!IsMarkerDisplayType(comp.DisplayType)) continue;
+                    if (!SeriesNarrationScope.ComponentNarrates(s, comp)) continue;
+                    var data = s.GetComponentData(comp.Name);
+                    if (data == null || barIndex >= data.Length || double.IsNaN(data[barIndex])) continue;
+                    string name = SignalClauseSpeech.ComponentName(comp);
+                    string msg = SignalClauseSpeech.WithComponentName(
+                        BuildMarkerMessage(s, comp, data[barIndex], state, barIndex), name);
+                    if (string.IsNullOrWhiteSpace(msg)) continue;
+                    found.Add(new FormingSignal($"{s.Id}:{comp.Name}", s.FriendlyName, name, msg.Trim()));
+                }
+            }
+            return found;
         }
 
         private static bool IsMarkerDisplayType(ComponentDisplayType dt) => dt switch

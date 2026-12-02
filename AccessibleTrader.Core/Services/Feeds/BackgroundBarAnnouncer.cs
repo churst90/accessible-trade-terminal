@@ -197,7 +197,8 @@ namespace AccessibleTrader.Core.Services.Feeds
                     if (drawn.Count == 2) (closed, opened) = (drawn[0], drawn[1]);
                 }
 
-                string? ladder = await LadderAsync(feed).ConfigureAwait(false);
+                var observed = await LadderAsync(feed).ConfigureAwait(false);
+                string? ladder = observed?.Narration;
                 string sentence = BackgroundSentence(feed.Identity, closed, opened, ladder);
 
                 // The notification route. DesktopNotificationService subscribes this under the
@@ -206,7 +207,7 @@ namespace AccessibleTrader.Core.Services.Feeds
                 // never notified, because the user is already being told. The ladder rides the
                 // notification body too, exactly as it does with the browser closed: the
                 // notification IS the announcement, so it carries the whole sentence.
-                _bus.Publish(new BackgroundBarClosedEvent(feed.Identity, closed, opened, ladder));
+                _bus.Publish(new BackgroundBarClosedEvent(feed.Identity, closed, opened, ladder, observed?.NarrationBrief));
 
                 // Speech, opt-in. Named symbol first: this is by definition about a chart the
                 // user is not looking at, so an announcement that opened with a price would be
@@ -233,8 +234,10 @@ namespace AccessibleTrader.Core.Services.Feeds
         {
             try
             {
-                string? ladder = await LadderAsync(feed).ConfigureAwait(false);
-                _bus.Publish(new BackgroundBricksFormedEvent(feed.Identity, Charts.BrickNews.Summary(bricks, style, box, signal), ladder, style));
+                var observed = await LadderAsync(feed).ConfigureAwait(false);
+                string? ladder = observed?.Narration;
+                _bus.Publish(new BackgroundBricksFormedEvent(feed.Identity, Charts.BrickNews.Summary(bricks, style, box, signal), ladder, style,
+                    observed?.NarrationBrief));
                 if (SpeakEnabled())
                     _speech.Speak(Charts.BrickNews.Sentence(feed.Identity, bricks, ladder, style, box, signal),
                         interrupt: false, channel: SpeechChannel.Narration);
@@ -247,10 +250,11 @@ namespace AccessibleTrader.Core.Services.Feeds
         }
 
         /// <summary>
-        /// The tab's narration ladder at this close, or null when it has nothing under N, no
-        /// factory is registered, or the scan found nothing to say.
+        /// The tab's narration ladder at this close — whole in <c>Narration</c>, shortened for a
+        /// notification in <c>NarrationBrief</c> — or null when it has nothing under N or no
+        /// factory is registered. Its <c>Narration</c> is null when the scan found nothing to say.
         /// </summary>
-        private async Task<string?> LadderAsync(ChartFeed feed)
+        private async Task<Accessibility.HeadlessObservation?> LadderAsync(ChartFeed feed)
         {
             if (_charts == null) return null;
 
@@ -288,7 +292,7 @@ namespace AccessibleTrader.Core.Services.Feeds
             // the chart never needs to ask for more.
             var observed = await chart.ObserveAsync(bars, isFullHistory: true, CancellationToken.None)
                                       .ConfigureAwait(false);
-            return observed?.Narration;
+            return observed;
         }
 
         /// <summary>The saved tab for <paramref name="identity"/> when it draws bricks, else null.</summary>

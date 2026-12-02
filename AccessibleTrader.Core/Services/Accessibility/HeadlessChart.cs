@@ -18,6 +18,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
     /// <c>Data</c>, every series in <c>ActiveSeries</c> recomputed against them — or null when
     /// there was nothing to compute (no bars, or a gap the caller must close first). Populated on
     /// the FIRST sighting too: a price alert has two closes to compare from the first poll.</param>
+    /// <param name="NarrationBrief">The same ladder shortened for a notification body: the
+    /// first five items and "And N more items." Null when <paramref name="Narration"/> is.</param>
     /// <param name="PreviousValues">Every indicator component's value at the newest bar as of the
     /// PREVIOUS observation — the crossover memory <c>AlertEvaluator</c> reads for an indicator
     /// alert. Empty on the first sighting, which is the warm-up: an indicator alert cannot cross
@@ -25,7 +27,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
     public sealed record HeadlessObservation(
         string? Narration, bool NeedsMoreHistory, bool BarClosed,
         WorkspaceState? State = null,
-        IReadOnlyDictionary<string, double>? PreviousValues = null);
+        IReadOnlyDictionary<string, double>? PreviousValues = null,
+        string? NarrationBrief = null);
 
     /// <summary>
     /// <b>ONE saved chart, with the browser closed.</b> The state the narration ladder and the
@@ -266,16 +269,19 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 return new HeadlessObservation(null, false, false, state, previous);   // the forming bar refreshed; no close
 
             if (_chartStyle.IsBrickStyle())
-                return new HeadlessObservation(ScanBricks(state), false, true, state, previous);
+            {
+                var bricks = ScanBricks(state);
+                return new HeadlessObservation(bricks?.Spoken, false, true, state, previous, bricks?.Brief);
+            }
 
             // The bar that CLOSED is the one before the newest (forming) bar. After a missed poll
             // several bars closed at once; the newest closed one is the only one still news, and
             // the scanner's marker window covers the ones before it.
             int closedBound = _bars.Count - 2;
-            string? text = HasNarratedSeries
-                ? _scanner.ScanAll(state.ActiveSeries, state, closedBound, isBarClose: true)
+            var ladder = HasNarratedSeries
+                ? _scanner.ScanLadder(state.ActiveSeries, state, closedBound, isBarClose: true)
                 : null;
-            return new HeadlessObservation(text, false, true, state, previous);
+            return new HeadlessObservation(ladder?.Spoken, false, true, state, previous, ladder?.Brief);
         }
 
         /// <summary>Append what is newer, replace what is already held. Returns how many were appended.</summary>
@@ -334,7 +340,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// 2026-11-19 it scanned at the real bar count, an index in a different list. Bricks the
         /// forming bar has made are left for its own close, as the brick announcement leaves them.
         /// </summary>
-        private string? ScanBricks(WorkspaceState state)
+        private NarrationLadder? ScanBricks(WorkspaceState state)
         {
             int completed = CompletedBricks(state);
 
@@ -351,7 +357,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             bool grew = completed > _bricksScanned;
             _bricksScanned = completed;
             return grew && HasNarratedSeries
-                ? _scanner.ScanAll(state.ActiveSeries, state, completed - 1, isBarClose: true)
+                ? _scanner.ScanLadder(state.ActiveSeries, state, completed - 1, isBarClose: true)
                 : null;
         }
 
