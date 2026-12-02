@@ -1,7 +1,11 @@
 namespace AccessibleTrader.Core.Services.Accessibility
 {
-    /// <summary>One signal painted on the bar still forming. <paramref name="Key"/> is series and component.</summary>
-    internal sealed record FormingSignal(string Key, string Series, string Name, string Message);
+    /// <summary>
+    /// One signal painted on the bar still forming. <paramref name="Key"/> is series and
+    /// component; <paramref name="Look"/> is "Large red cross." when Settings &gt; Speech
+    /// describes looks, else empty.
+    /// </summary>
+    internal sealed record FormingSignal(string Key, string Series, string Name, string Message, string Look = "");
 
     /// <summary>
     /// The heads-up for a signal that has not confirmed yet (Settings &gt; Narration, "Narrate
@@ -65,7 +69,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (!seen.Spoken && now - seen.FirstSeen >= Hold)
                 {
                     seen.Spoken = true;
-                    words.Add($"{signal.Series} forming: {Sentence(signal.Message)}");
+                    words.Add($"{signal.Series} forming: {Sentence(signal.Message)}{LookAfter(signal)}");
                 }
             }
 
@@ -77,7 +81,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 seen.AwaySince ??= now;
                 if (now - seen.AwaySince.Value >= Hold)
                 {
-                    words.Add($"{seen.Signal.Series} {seen.Signal.Name} gone.");
+                    words.Add($"{seen.Signal.Series} {seen.Signal.Name} gone.{LookAfter(seen.Signal)}");
                     _seen.Remove(key);
                 }
             }
@@ -95,7 +99,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             var confirmed = onClosedBar.Select(s => s.Key).ToHashSet();
             var words = _seen.Values
                 .Where(s => s.Spoken && !confirmed.Contains(s.Signal.Key))
-                .Select(s => $"{s.Signal.Series} {s.Signal.Name} did not confirm.")
+                .Select(s => $"{s.Signal.Series} {s.Signal.Name} did not confirm.{LookAfter(s.Signal)}")
                 .ToList();
             _seen.Clear();
             _bar = -1;
@@ -104,6 +108,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
         /// <summary>Forget everything without a word (the setting was switched off).</summary>
         public void Reset() { _seen.Clear(); _bar = -1; }
+
+        /// <summary>
+        /// " Large red cross." after the line, as the ladder adds it. A gone or unconfirmed
+        /// signal is no longer drawn, so it says the look it had when last seen.
+        /// </summary>
+        private static string LookAfter(FormingSignal signal)
+            => string.IsNullOrWhiteSpace(signal.Look) ? "" : " " + signal.Look.Trim();
 
         private static string Sentence(string text)
         {

@@ -51,6 +51,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
         private readonly IPluginLoaderService? _plugins;
         private readonly IProfileService? _profiles;
         private readonly ISignalCatalog? _catalog;
+        private readonly IAppSettings? _appSettings;
         private readonly ILogger<HeadlessChartFactory>? _logger;
 
         public HeadlessChartFactory(
@@ -63,8 +64,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
             IPluginLoaderService? plugins = null,
             ILogger<HeadlessChartFactory>? logger = null,
             IProfileService? profiles = null,
-            ISignalCatalog? catalog = null)
+            ISignalCatalog? catalog = null,
+            IAppSettings? appSettings = null)
         {
+            _appSettings = appSettings;
             _indicators = indicators;
             _engine = engine;
             _mapper = mapper;
@@ -265,7 +268,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
             }
 
             return new HeadlessChart(identity, template, _engine, _mapper, _analyzer, _logger, _profiles, missing, removed,
-                heikinAshi, chartStyle, renko, brickBoxSize);
+                heikinAshi, chartStyle, renko, brickBoxSize,
+                describeSignalLooks: _appSettings == null ? null : () => _appSettings.DescribeSignalLooks);
         }
 
         /// <summary>

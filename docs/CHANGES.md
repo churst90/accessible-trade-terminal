@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Signal looks reach background tabs and forming signals (2026-12-02, built, not heard).**
+  Cody: "are signal descripters also read with the signal it is abount, like 'btc 4h, cipher a,
+  momentum turned down, large red x' ... or is this done already?" Half done already: with
+  Settings > Speech "Describe how markers and lines are drawn" on, the focused chart's ladder said
+  "... Large red X." But background tabs never did (`HeadlessChart` built its state with
+  `DescribeSignalLooks` false whatever the setting), and the new forming lines left it out. Now
+  `HeadlessChartFactory` takes `IAppSettings` and each background chart reads the setting at
+  every poll (a change needs no rebuild); the browser-closed toast gets it too. Forming lines end
+  with the look ("BTCUSDT 1h, Cipher B forming: Bull Signal at 64,210. Large green dot."), and
+  gone / did-not-confirm say the look it had when last drawn. Still opt-in, off by default.
+  Tests: one forming case, one background case (on, switched off live, off without settings);
+  5 sabotages red.
+
 - **Forming-signal lines name their chart first (2026-12-02, built, not heard).** Cody: "can the
   chart for which they are spoken also be read, like btcusdt 1h, break of structure gone". Each
   forming, gone and did-not-confirm line now starts with the symbol and timeframe, once per line:

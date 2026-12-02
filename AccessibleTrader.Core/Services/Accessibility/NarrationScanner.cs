@@ -1525,7 +1525,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     string msg = SignalClauseSpeech.WithComponentName(
                         BuildMarkerMessage(s, comp, data[barIndex], state, barIndex), name);
                     if (string.IsNullOrWhiteSpace(msg)) continue;
-                    found.Add(new FormingSignal($"{s.Id}:{comp.Name}", s.FriendlyName, name, msg.Trim()));
+                    found.Add(new FormingSignal($"{s.Id}:{comp.Name}", s.FriendlyName, name, msg.Trim(),
+                        MarkerLook.Sentence(state, s, comp, barIndex)));
                 }
             }
             return found;

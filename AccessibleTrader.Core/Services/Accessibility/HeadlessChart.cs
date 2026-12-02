@@ -104,6 +104,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
         private readonly ChartIdentity _identity;
         // The tab shows Heikin-Ashi candles: its indicators compute on them (IndicatorCandles).
         private readonly bool _heikinAshi;
+        /// <summary>Settings &gt; Speech "Describe how markers and lines are drawn", read on every
+        /// computation so a change reaches background tabs without rebuilding them.</summary>
+        private readonly Func<bool>? _describeSignalLooks;
         // The saved tab's drawn chart type and, for a brick chart, its frozen box and settings.
         private readonly PriceChartStyle _chartStyle;
         private readonly RenkoSettings _renko;
@@ -169,8 +172,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
             bool heikinAshi = false,
             PriceChartStyle chartStyle = PriceChartStyle.Candles,
             RenkoSettings? renko = null,
-            double brickBoxSize = 0)
+            double brickBoxSize = 0,
+            Func<bool>? describeSignalLooks = null)
         {
+            _describeSignalLooks = describeSignalLooks;
             _identity = identity;
             _heikinAshi = heikinAshi;
             _chartStyle = chartStyle;
@@ -443,6 +448,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 ActiveSeries = computed.ToImmutable(),
                 // What the alerts and the narration's price read: the candle as drawn.
                 IsHeikinAshi = !brick && _heikinAshi,
+                // A background tab's ladder says what a signal looks like when the focused
+                // chart's would (Cody, 2026-12-02: "btc 4h, cipher a, ..., large red x").
+                DescribeSignalLooks = _describeSignalLooks?.Invoke() == true,
                 CurrentDataIndex = Math.Max(0, displayBars.Count - 1),
                 // The whole buffer is the "visible range" here: a visible-range profile (VPVR,
                 // TPO) is the profile of the last BarsNeeded bars, which is what a chart showing

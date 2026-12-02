@@ -60,6 +60,8 @@ namespace AccessibleTrader.Tests
             private readonly SeriesConfig _cfg;
             private readonly AutoNarrationService _svc;
             public DateTime Now = T0;
+            /// <summary>Settings &gt; Speech "Describe how markers and lines are drawn".</summary>
+            public bool Looks;
 
             public Rig(bool on)
             {
@@ -67,7 +69,8 @@ namespace AccessibleTrader.Tests
                 _cfg = new SeriesConfig { Name = "CipherB", FriendlyName = "Cipher B", IndicatorCode = "CIPHER_B", IsAutoNarrated = true };
                 _cfg.Components.Add(new ComponentConfig
                 {
-                    Name = "Signal", DisplayName = "Bull Signal", DisplayType = ComponentDisplayType.Dot, IsVisible = true
+                    Name = "Signal", DisplayName = "Bull Signal", DisplayType = ComponentDisplayType.Dot, IsVisible = true,
+                    ColorHex = "#FF1744", Thickness = 5f,
                 });
                 _svc = new AutoNarrationService(_store, _bus, Router, new NoContext(), Settings) { Clock = () => Now };
             }
@@ -93,7 +96,8 @@ namespace AccessibleTrader.Tests
                     CurrentDataIndex = bars - 1,
                     InitStatus = InitializationStatus.Ready,
                     DataStatus = DataStatus.Ready,
-                    IsSpeechEnabled = true
+                    IsSpeechEnabled = true,
+                    DescribeSignalLooks = Looks
                 });
                 _bus.Publish(new RedrawEvent());
             }
@@ -232,6 +236,31 @@ namespace AccessibleTrader.Tests
             Assert.Equal("BTCUSDT 1h, A forming: x. B gone.", AutoNarrationService.OnChart(id, "A forming: x. B gone."));
             Assert.Null(AutoNarrationService.OnChart(id, null));
             Assert.Equal("A gone.", AutoNarrationService.OnChart(ChartIdentity.Empty, "A gone."));
+        }
+
+        /// <summary>
+        /// With Settings &gt; Speech describing looks, each line ends with the marker's look, as
+        /// the ladder's does (Cody, 2026-12-02: "btc 4h, cipher a, momentum turned down, large red
+        /// x"). Gone and did-not-confirm say the look it had, since it is no longer drawn.
+        /// </summary>
+        [Fact]
+        public void With_looks_described_each_line_says_what_the_marker_looks_like()
+        {
+            var rig = Seeded();
+            rig.Looks = true;
+            rig.Show(5, DotOn(4), 1);
+            rig.Show(5, DotOn(4), 4.5);
+            Assert.StartsWith("BTCUSDT 1h, Cipher B forming: ", rig.Router.Spoken[0]);
+            Assert.EndsWith(". Large red dot.", rig.Router.Spoken[0]);
+
+            rig.Show(5, DotOn(), 5);
+            rig.Show(5, DotOn(), 8.5);
+            Assert.Equal("BTCUSDT 1h, Cipher B Bull Signal gone. Large red dot.", rig.Router.Spoken[1]);
+
+            rig.Show(5, DotOn(4), 9);
+            rig.Show(5, DotOn(4), 12.5);                   // said forming again
+            rig.Show(6, DotOn(), 13);                      // closed without it
+            Assert.Contains("BTCUSDT 1h, Cipher B Bull Signal did not confirm. Large red dot.", rig.Router.Spoken[3]);
         }
 
         /// <summary>One that flickered and was never said is not reported at the close either.</summary>

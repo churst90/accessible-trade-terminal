@@ -4423,8 +4423,11 @@ sentence describing it: *"Buy. Large green dot."* It says four things:
   than at a value.
 
 You hear it when you arrow onto a marker, for the other markers on the bar when **Announce other
-markers on the bar while navigating** is on, during playback, and when markers are narrated as a bar closes.
-Alerts are not described.
+markers on the bar while navigating** is on, during playback, and when markers are narrated as a bar closes,
+on the chart in front of you and on background tabs (*"BTCUSDT 4h: close ... Bull Signal at
+64,210. Large green dot. ..."*). Signals spoken as they form say it too, and a gone or unconfirmed one
+says the look it had: *"BTCUSDT 1h, Cipher B Bull Signal gone. Large green dot."* Alerts are not
+described.
 
 **Lines, bars and heatmap cells say their colour** too. *"Orange line."* when you move up or
 down onto a line or a filled area (a moving average, an RSI, Cipher B's waves), and again while

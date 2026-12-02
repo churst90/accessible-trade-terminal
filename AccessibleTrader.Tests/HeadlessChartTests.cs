@@ -8,6 +8,7 @@ using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Tests.Mocks;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace AccessibleTrader.Tests;
 
@@ -32,7 +33,7 @@ public sealed class HeadlessChartTests
 
     // ── The stack ────────────────────────────────────────────────────────────
 
-    private static HeadlessChartFactory Stack()
+    private static HeadlessChartFactory Stack(IAppSettings? appSettings = null)
     {
         var providers = new List<IIndicatorProvider> { new CoreIndicatorProvider(), new SkenderTrendProvider() };
         var indicators = new IndicatorService(providers, NullLogger<IndicatorService>.Instance);
@@ -40,7 +41,8 @@ public sealed class HeadlessChartTests
         var styling = new StylingService(new ComponentRoleMapper(), new SonificationProfileProvider(), new PaneAssignmentService());
         var prefs = new MockIndicatorPreferencesService();
         var factory = new IndicatorModelFactory(styling, prefs);
-        return new HeadlessChartFactory(indicators, engine, new IndicatorStateMapper(), factory, prefs, new IndicatorContextAnalyzer());
+        return new HeadlessChartFactory(indicators, engine, new IndicatorStateMapper(), factory, prefs, new IndicatorContextAnalyzer(),
+            appSettings: appSettings);
     }
 
     /// <summary>The real Volume series as the autosave writes it: one Bar component mapped to volume.</summary>
@@ -119,6 +121,29 @@ public sealed class HeadlessChartTests
         Assert.DoesNotContain("Volume 5", next.Narration, StringComparison.Ordinal);
         // The notification form rides along; a ladder this short is the same in both.
         Assert.Equal(next.Narration, next.NarrationBrief);
+    }
+
+    /// <summary>
+    /// Settings &gt; Speech "Describe how markers and lines are drawn" reaches a background tab's
+    /// ladder, read at each poll so switching it needs no rebuild (Cody, 2026-12-02: "btc 4h,
+    /// cipher a, momentum turned down, large red x"). Without settings, it stays off.
+    /// </summary>
+    [Fact]
+    public async Task A_background_tab_describes_signal_looks_when_the_setting_says_so()
+    {
+        var settings = Substitute.For<IAppSettings>();
+        settings.DescribeSignalLooks.Returns(true);
+        var n = Stack(settings).Create(Btc, new[] { SavedVolume() });
+
+        var first = await Full(n, Window(0, 99));
+        Assert.True(first.State!.DescribeSignalLooks);
+
+        settings.DescribeSignalLooks.Returns(false);
+        var next = await CatchUp(n, Window(98, 100));
+        Assert.False(next.State!.DescribeSignalLooks);
+
+        var plain = Stack().Create(Btc, new[] { SavedVolume() });
+        Assert.False((await Full(plain, Window(0, 99))).State!.DescribeSignalLooks);
     }
 
     [Fact]
