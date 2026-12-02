@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Forming-signal lines name their chart first (2026-12-02, built, not heard).** Cody: "can the
+  chart for which they are spoken also be read, like btcusdt 1h, break of structure gone". Each
+  forming, gone and did-not-confirm line now starts with the symbol and timeframe, once per line:
+  "BTCUSDT 1h, Market Structure Break of Structure gone." (`AutoNarrationService.OnChart`). The
+  indicator name stays, so two indicators with a "Signal" can be told apart. No symbol (an empty
+  chart), no lead. Tests updated plus one new; 2 sabotages red.
+
 - **The bar-close ladder is read one indicator at a time, all of it; signals found late say how
   late; and a new opt-in heads-up for signals on the forming bar (2026-12-02, built, not heard).**
   Cody: "when the new bars read the indicator stack ladder it almost seems like signals are read

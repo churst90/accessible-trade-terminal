@@ -22,6 +22,11 @@ namespace AccessibleTrader.Core.Services.Accessibility
     /// Time is read on each update the chart already makes (every tick), not from a timer of its
     /// own, so on a quiet market the words can come a little after the 3 seconds.
     /// </para>
+    ///
+    /// <para>
+    /// What this returns names the indicator, not the chart; the caller leads it with the chart
+    /// ("BTCUSDT 1h, ..."), see <c>AutoNarrationService.OnChart</c>.
+    /// </para>
     /// </summary>
     internal sealed class FormingSignalWatcher
     {

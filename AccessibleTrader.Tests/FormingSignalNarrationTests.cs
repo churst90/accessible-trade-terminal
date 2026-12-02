@@ -87,6 +87,7 @@ namespace AccessibleTrader.Tests
                 {
                     Data = new TimeSeriesBuffer<Ohlcv>(Enumerable.Range(0, bars)
                         .Select(i => new Ohlcv(T0.AddMinutes(i - 100), 100, 110, 95, 105, 1000))),
+                    Identity = new ChartIdentity("crypto", "MEXC", "BTCUSDT", "1h"),
                     ActiveSeries = ImmutableList.Create(series),
                     FocusedSeriesId = series.Id,
                     CurrentDataIndex = bars - 1,
@@ -132,7 +133,7 @@ namespace AccessibleTrader.Tests
 
             rig.Show(5, DotOn(4), 4.1);                    // 3.1 s
             string said = Assert.Single(rig.Router.Spoken);
-            Assert.StartsWith("Cipher B forming: ", said);
+            Assert.StartsWith("BTCUSDT 1h, Cipher B forming: ", said);
             Assert.Contains("Bull Signal", said);
 
             rig.Show(5, DotOn(4), 6);
@@ -174,7 +175,7 @@ namespace AccessibleTrader.Tests
 
             rig.Show(5, DotOn(), 8.1);
             Assert.Equal(2, rig.Router.Spoken.Count);
-            Assert.Equal("Cipher B Bull Signal gone.", rig.Router.Spoken[1]);
+            Assert.Equal("BTCUSDT 1h, Cipher B Bull Signal gone.", rig.Router.Spoken[1]);
         }
 
         [Fact]
@@ -202,7 +203,7 @@ namespace AccessibleTrader.Tests
             rig.Show(6, DotOn(), 5);                       // bar 4 closed without it
 
             Assert.Equal(2, rig.Router.Spoken.Count);
-            Assert.Contains("Cipher B Bull Signal did not confirm.", rig.Router.Spoken[1]);
+            Assert.Contains("BTCUSDT 1h, Cipher B Bull Signal did not confirm.", rig.Router.Spoken[1]);
 
             rig.Show(6, DotOn(), 12);                      // nothing carried into the next bar
             Assert.Equal(2, rig.Router.Spoken.Count);
@@ -221,6 +222,16 @@ namespace AccessibleTrader.Tests
             Assert.Contains("Bull Signal", rig.Router.Spoken[1]);
             Assert.DoesNotContain("did not confirm", rig.All);
             Assert.DoesNotContain("forming", rig.Router.Spoken[1]);
+        }
+
+        /// <summary>Two at once: the chart is named once, at the start of the line.</summary>
+        [Fact]
+        public void The_chart_is_named_once_per_line()
+        {
+            var id = new ChartIdentity("crypto", "MEXC", "BTCUSDT", "1h");
+            Assert.Equal("BTCUSDT 1h, A forming: x. B gone.", AutoNarrationService.OnChart(id, "A forming: x. B gone."));
+            Assert.Null(AutoNarrationService.OnChart(id, null));
+            Assert.Equal("A gone.", AutoNarrationService.OnChart(ChartIdentity.Empty, "A gone."));
         }
 
         /// <summary>One that flickered and was never said is not reported at the close either.</summary>

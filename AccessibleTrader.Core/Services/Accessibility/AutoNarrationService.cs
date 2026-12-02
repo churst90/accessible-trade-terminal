@@ -267,7 +267,21 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 : null;
             string? forming = _forming.Update(
                 _scanner.SignalsOnBar(state.ActiveSeries, state, formingIndex), formingIndex, Clock());
-            return (unconfirmed, forming);
+            return (OnChart(state.Identity, unconfirmed), OnChart(state.Identity, forming));
+        }
+
+        /// <summary>
+        /// Leads a forming-signal line with the chart it is about, as a background tab's close
+        /// is led: "BTCUSDT 1h, Market Structure Break of Structure gone." (Cody, 2026-12-02).
+        /// </summary>
+        internal static string? OnChart(ChartIdentity identity, string? words)
+        {
+            // No symbol, no chart to name (an empty chart still carries a timeframe).
+            if (string.IsNullOrWhiteSpace(words) || string.IsNullOrWhiteSpace(identity.Symbol)) return words;
+            string chart = string.IsNullOrWhiteSpace(identity.Timeframe)
+                ? identity.Symbol
+                : $"{identity.Symbol} {identity.Timeframe}";
+            return $"{chart}, {words}";
         }
 
         public void Dispose()

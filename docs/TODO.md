@@ -87,8 +87,8 @@ the 9-13 against TradingView (a side-by-side check), and the manual read as a ne
   ago on <date>" (however many bars), not just the date.
 - [ ] **Forming signals** (2026-12-02, off by default): Settings > Narration, "Narrate indicator
   signals as they form". With Cipher B under N on a 1-minute chart, a dot that stays 3 s should say
-  "Cipher B forming: ...", one that leaves "... gone.", and at the close "... did not confirm." for
-  one that vanished. Say whether 3 s is right and whether "gone" is wanted.
+  "BTCUSDT 1h, Cipher B forming: ...", one that leaves "BTCUSDT 1h, ... gone.", and at the close
+  "BTCUSDT 1h, ... did not confirm." for one that vanished (chart named first: Cody 12-02). Say whether 3 s is right and whether "gone" is wanted.
 - [x] **Cipher B levels in speech** (2026-11-24, not in 2.15.0): set Trigger 1/2 to 60/-60, arrow the fast
   wave to a bar between -53 and -60. It should say the number alone; past -60, "oversold".
 - [x] **Indicators update live** (2026-11-23, not in 2.15.0; restart the server on main first): leave

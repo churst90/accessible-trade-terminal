@@ -4241,7 +4241,7 @@ chart in front of you.
 |---|---|---|
 | A bar closes on the focused chart | "Close … at …, {pattern}." then, in the same sentence, what your narrated series made of it — all of it, one indicator at a time in chart order; inside each, a broken level first, then signals, crossings, tests, approaches, oscillator commentary, and a plain reading (volume) last — and last of all "New bar: Open … at …" | Narration → Announce new bars; Narrate signals on bar close; N on each series |
 | The forming bar changes shape | "hammer forming", "bullish engulfing forming"; a formation building, with its confirming level | Narrate candle patterns as they form (on); Narrate chart patterns as they form (off); both need N on the candles |
-| A signal appears or goes on the forming bar | "Cipher B forming: Bull Signal at …"; "Cipher B Bull Signal gone."; at the close, "… did not confirm." | Narrate indicator signals as they form (off); N on the indicator |
+| A signal appears or goes on the forming bar | "BTCUSDT 1h, Cipher B forming: Bull Signal at …"; "BTCUSDT 1h, Cipher B Bull Signal gone."; at the close, "BTCUSDT 1h, … did not confirm." | Narrate indicator signals as they form (off); N on the indicator |
 | Playback steps onto a bar | The date or hour as it changes; discrete signals on the series you played (two at most, rarest first); a line crossing one of its own levels; a formation resolving | Narrate during playback; Speak time landmarks during playback |
 | An alert fires | "{name}: crossed above {level}. Current value {value}." | The alert's own Delivery setting; ignores every narration switch |
 | Money moves | "Order filled…", "Stop loss hit…", "Order rejected for … {reason}" | None: through every mute, every snooze, every playback |
@@ -5884,10 +5884,11 @@ nothing to say; and playback narration is on because it is what the terminal alr
   is a new occasion to speak.
 - **Narrate indicator signals as they form** (off) — a heads-up before the close. A dot, arrow
   or cross that appears on the bar still forming, on an indicator under N on the focused chart,
-  is spoken once it has stayed 3 seconds: "Cipher B forming: Bull Signal at 64,210." If it goes
-  away and stays away 3 seconds you hear "Cipher B Bull Signal gone." One that comes and goes
+  is spoken once it has stayed 3 seconds: "BTCUSDT 1h, Cipher B forming: Bull Signal at 64,210."
+  Each line starts with the chart it is about. If it goes away and stays away 3 seconds you hear
+  "BTCUSDT 1h, Cipher B Bull Signal gone." One that comes and goes
   faster is never spoken. At the close, the ladder reads the ones that confirmed as usual, and
-  "Cipher B Bull Signal did not confirm." is added for one you were told about that is not on the
+  "BTCUSDT 1h, Cipher B Bull Signal did not confirm." is added for one you were told about that is not on the
   closed bar. Marks painted in hindsight (a cycle low, a swing) are not included: they are never
   on the forming bar. Needs "Narrate signals on bar close". The 3 seconds are counted on price
   updates, so on a very quiet market the words can come a little later.
