@@ -329,18 +329,21 @@
                                     {
                                         <div class="modal-row">
                                             <label for="@(cid)-bull-color">Bullish Color</label>
-                                            <input id="@(cid)-bull-color" type="color" aria-label="Bullish Color for @CompLabel(comp)" value="@comp.ColorHex" @onchange='e => SetComponentColor(comp, e.Value?.ToString() ?? "#00CC44")' />
+                                            <ColorField Id="@($"{cid}-bull-color")" Label="@($"Bullish Color for {CompLabel(comp)}")" Value="@comp.ColorHex" ValueChanged="hex => SetComponentColor(comp, hex)" />
                                         </div>
                                         <div class="modal-row">
                                             <label for="@(cid)-bear-color">Bearish Color</label>
-                                            <input id="@(cid)-bear-color" type="color" aria-label="Bearish Color for @CompLabel(comp)" value="@comp.ColorHexSecondary" @onchange='e => comp.ColorHexSecondary = e.Value?.ToString() ?? "#CC2200"' />
+                                            @* Through SetComponentColorSecondary, which marks the component user-styled: until
+                                               2026-12-03 this set the colour alone, and the renderer, which draws a candle's
+                                               own colours only once IsUserStyled is set, kept the theme's bearish colour. *@
+                                            <ColorField Id="@($"{cid}-bear-color")" Label="@($"Bearish Color for {CompLabel(comp)}")" Value="@comp.ColorHexSecondary" ValueChanged="hex => SetComponentColorSecondary(comp, hex)" />
                                         </div>
                                     }
                                     else
                                     {
                                         <div class="modal-row">
                                             <label for="@(cid)-color">Color</label>
-                                            <input id="@(cid)-color" type="color" aria-label="Color for @CompLabel(comp)" value="@comp.ColorHex" @onchange='e => SetComponentColor(comp, e.Value?.ToString() ?? "#FFF")' />
+                                            <ColorField Id="@($"{cid}-color")" Label="@($"Color for {CompLabel(comp)}")" Value="@comp.ColorHex" ValueChanged="hex => SetComponentColor(comp, hex)" />
                                         </div>
                                     }
                                     <div class="modal-row">
@@ -469,9 +472,8 @@
                                                            aria-label="Level threshold"
                                                            @onchange='e => ReplaceColorRule(comp, rIdx, rule with { Level = double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lv) ? lv : 0.0 })' />
                                                 }
-                                                <input type="color" value="@rule.ColorHex"
-                                                       aria-label="Rule color"
-                                                       @onchange='e => ReplaceColorRule(comp, rIdx, rule with { ColorHex = e.Value?.ToString() ?? "#FFFFFF" })' />
+                                                <ColorField Id="@($"{cid}-rule-{rIdx}-color")" Label="@($"Rule {rIdx + 1} color for {CompLabel(comp)}")" Value="@rule.ColorHex"
+                                                            ValueChanged="hex => ReplaceColorRule(comp, rIdx, rule with { ColorHex = hex })" />
                                                 <button style="padding:1px 6px; font-size:0.8rem;"
                                                         aria-label="Remove rule"
                                                         @onclick="() => RemoveColorRule(comp, rIdx)">✕</button>
@@ -499,11 +501,11 @@
                                             </div>
                                             <div class="modal-row">
                                                 <label for="@(fid)-bull">Bullish Fill</label>
-                                                <input id="@(fid)-bull" type="color" aria-label="Bullish Fill for @fill.DisplayName" value="@fill.BullishColorHex" @onchange='e => fill.BullishColorHex = e.Value?.ToString() ?? "#26A69A"' />
+                                                <ColorField Id="@($"{fid}-bull")" Label="@($"Bullish Fill for {fill.DisplayName}")" Value="@fill.BullishColorHex" ValueChanged="hex => fill.BullishColorHex = hex" />
                                             </div>
                                             <div class="modal-row">
                                                 <label for="@(fid)-bear">Bearish Fill</label>
-                                                <input id="@(fid)-bear" type="color" aria-label="Bearish Fill for @fill.DisplayName" value="@fill.BearishColorHex" @onchange='e => fill.BearishColorHex = e.Value?.ToString() ?? "#EF5350"' />
+                                                <ColorField Id="@($"{fid}-bear")" Label="@($"Bearish Fill for {fill.DisplayName}")" Value="@fill.BearishColorHex" ValueChanged="hex => fill.BearishColorHex = hex" />
                                             </div>
                                         </div>
                                     }
@@ -555,8 +557,7 @@
                                                 <input id="@(lid)-value" type="number" step="any" aria-label="Value of level @level.Name" value="@level.Value"
                                                        @onchange='e => SetLevelValue(level, e.Value?.ToString())' />
                                                 <label for="@(lid)-color">Color</label>
-                                                <input id="@(lid)-color" type="color" aria-label="Color of level @level.Name" value="@level.ColorHex"
-                                                       @onchange='e => level.ColorHex = e.Value?.ToString() ?? "#888"' />
+                                                <ColorField Id="@($"{lid}-color")" Label="@($"Color of level {level.Name}")" Value="@level.ColorHex" ValueChanged="hex => level.ColorHex = hex" />
                                                 <select value="@level.DashStyle" style="width:80px;"
                                                         aria-label="Line style of level @level.Name"
                                                         @onchange='e => level.DashStyle = Enum.Parse<DashStyle>(e.Value?.ToString() ?? "Dash")'>

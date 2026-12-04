@@ -92,6 +92,12 @@ the 9-13 against TradingView (a side-by-side check), and the manual read as a ne
 - [ ] **Signal looks on background tabs and forming lines** (2026-12-02): with Settings > Speech
   "Describe how markers and lines are drawn" on, a background tab's close should end a signal
   with "Large red X." (or whatever it is), and a forming line too. Say whether 3 s is right and whether "gone" is wanted.
+- [ ] **Colours by name in Properties** (2026-12-03): Shift+F12 on the EMA 200, Appearance. Each
+  colour is now a list of named colours (type a letter to jump: "o" for Orange) and a hex field
+  after it, no colour window. Pick Orange, Save: the line should be orange, and with looks
+  described a signal on it says "orange". Type "zz" in the hex field and Enter: it should say it is
+  not a colour and change nothing. On a candle chart's Body, change Bearish Color alone: the red
+  candles should change (they did not before). Not yet tried in Orca.
 - [x] **Cipher B levels in speech** (2026-11-24, not in 2.15.0): set Trigger 1/2 to 60/-60, arrow the fast
   wave to a bar between -53 and -60. It should say the number alone; past -60, "oversold".
 - [x] **Indicators update live** (2026-11-23, not in 2.15.0; restart the server on main first): leave
@@ -470,6 +476,9 @@ shapes are in the archive (the 2026-11-21 block at its end).
 
 ## Known limits and smaller open items
 
+- **Theme editor colour pickers** (2026-12-03): Settings' theme editor still has `<input type="color">`
+  beside each hex text field, so Tab still lands on a control that opens Chrome's chooser outside the
+  page. The hex twins work. Swap them for `ColorField` (the Properties dialog's) when next in there.
 - **Dropped background new-bar announcements (Cody, 2026-12-02), UNVERIFIED, parked on his word**
   ("I wouldn't worry about this right now"). With the browser open he heard the 30m and 4h closes
   but thinks the 1h one was missing. Not demonstrated: no speech journal exists to check. Suspects

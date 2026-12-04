@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Properties colours are chosen by name, not in a colour window (2026-12-03, built, not heard).**
+  Cody: "when i hit shift f12 to go into say the 200 ema properties, click appearance and then
+  click color, it's like I don't see the color modal appear ... only if I use tab but the colors
+  didn't set right I don't think." Every colour in Properties was an `<input type="color">`.
+  Chrome opens that input's chooser as its own window outside the page, which Orca's browse mode
+  does not follow, and its colour square cannot be used by ear; the value is only sent when the
+  chooser closes with a choice. (That is the likely reading: not reproduced in Orca here.) All
+  seven (component colour, bullish and bearish candle colours, rule colour, the two fills, level
+  colour) are now `ColorField`: a list of 22 named colours, alphabetical, each with its hex
+  ("Orange (#FF9800)"), and a hex field after it that takes 3, 6 or 8 digits. A colour not in the
+  list stays as "Current: Faint red (#80F23645)". Each name is the word the chart's speech uses
+  for that colour, held by a test. A typed value that is not a colour is said (role alert), kept
+  on the field and not applied; a typed colour that is says "Color set to orange". The swatch
+  beside the list is a picture only. Nothing reaches the chart until Save, as before.
+  **Bug found on the way:** Bearish Color set the colour without marking the component
+  user-styled, and the renderer draws a candle's own colours only once it is, so changing only
+  the bearish colour changed nothing on the chart. It now goes through
+  `SetComponentColorSecondary`, written for this and never called. The theme editor's pickers
+  are not changed yet (they have hex twins); see TODO. Accessibility lead reviewed the design and the code
+  (its one must-fix, a stale error after a list pick, fixed). 9 new tests, 9/9 sabotages red; 936
+  Blazor and Properties tests green.
+
 - **Signal looks reach background tabs and forming signals (2026-12-02, built, not heard).**
   Cody: "are signal descripters also read with the signal it is abount, like 'btc 4h, cipher a,
   momentum turned down, large red x' ... or is this done already?" Half done already: with

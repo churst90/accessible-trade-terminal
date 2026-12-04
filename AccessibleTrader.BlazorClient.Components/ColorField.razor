@@ -1,0 +1,112 @@
+@*
+    A colour, chosen by name or typed as hex. Replaces <input type="color">, Cody 2026-12-03:
+    "click color, it's like I don't see the color modal appear ... only if I use tab but the
+    colors didn't set right". Chrome opens that input's chooser outside the page, where Orca's
+    browse mode cannot follow, and its colour square cannot be used by ear.
+
+    The list is a plain <select> of named colours (ColorChoices.Named), each with its hex: one tab
+    stop, type-ahead on the name. A colour not in the list stays as a first "Current:" entry, read
+    with the word the chart speech uses for it. The hex field takes any colour; a value that is not
+    one is said through role="alert", kept on the field through aria-describedby, and not applied.
+    The swatch is a picture of the colour for sighted users, hidden from assistive technology: the
+    name is in the list.
+
+    Nothing here touches the chart: the Properties dialog edits a copy until Save.
+*@
+
+<span class="color-field">
+    <span class="color-swatch" aria-hidden="true" style="background:@ColorChoices.Css(Value);"></span>
+    <select id="@Id" aria-label="@Label" value="@SelectValue" @onchange="OnPick">
+        @if (ColorChoices.Find(Value) < 0)
+        {
+            <option value="@CurrentValue">Current: @CurrentWords</option>
+        }
+        @foreach (var (name, hex) in ColorChoices.Named)
+        {
+            <option value="@hex">@name (@hex)</option>
+        }
+    </select>
+    <input id="@(Id)-hex" type="text" autocomplete="off" spellcheck="false" style="width:7em;"
+           aria-label="@Label, hex value" aria-describedby="@DescribedBy"
+           aria-invalid="@(_error != null ? "true" : "false")"
+           value="@_text" @onchange="OnHex" />
+    <span id="@(Id)-hex-hint" class="color-hint">Six hex digits, like #FF9800.</span>
+    @if (_error != null)
+    {
+        <span id="@(Id)-hex-error" class="color-error" role="alert">@_error</span>
+    }
+    <span class="visually-hidden" role="status">@_status</span>
+</span>
+
+@code {
+    /// <summary>The list's id; the hex field is <c>{Id}-hex</c>. A caller's &lt;label for&gt; names the list.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    /// <summary>The full name, component and all: "Color for EMA 200".</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private const string CurrentValue = "current";
+    private string? _shown;
+    private string _text = "";
+    private string? _error;
+    private string _status = "";
+
+    private string SelectValue => ColorChoices.Find(Value) is int i and >= 0 ? ColorChoices.Named[i].Hex : CurrentValue;
+
+    private string CurrentWords
+    {
+        get
+        {
+            string word = ColorChoices.Describe(Value);
+            string hex = ColorChoices.Normalise(Value) ?? Value ?? "";
+            return word.Length == 0 ? hex : $"{char.ToUpperInvariant(word[0])}{word[1..]} ({hex})";
+        }
+    }
+
+    private string DescribedBy => _error == null ? $"{Id}-hex-hint" : $"{Id}-hex-hint {Id}-hex-error";
+
+    protected override void OnParametersSet()
+    {
+        // A new colour from outside (another component chosen, a list pick): the field follows it.
+        if (Value != _shown)
+        {
+            _shown = Value;
+            _text = ColorChoices.Normalise(Value) ?? Value ?? "";
+            _error = null;
+        }
+    }
+
+    private async Task OnPick(ChangeEventArgs e)
+    {
+        string? hex = e.Value?.ToString();
+        if (hex == null || hex == CurrentValue) return;
+        _status = "";   // the list says its own new value
+        await Set(hex);
+    }
+
+    private async Task OnHex(ChangeEventArgs e)
+    {
+        string raw = e.Value?.ToString() ?? "";
+        _text = raw;
+        if (ColorChoices.Normalise(raw) is not { } hex)
+        {
+            _error = $"{raw.Trim()} is not a colour. Type six hex digits, like #FF9800.";
+            _status = "";
+            return;
+        }
+        _error = null;
+        // Nothing else speaks a typed colour; the list changes silently under the field.
+        _status = $"Color set to {ColorChoices.Describe(hex)}, {hex}.";
+        await Set(hex);
+    }
+
+    private async Task Set(string hex)
+    {
+        _shown = hex;
+        _text = hex;
+        _error = null;   // a list pick after a bad typed value: the field is good again
+        Value = hex;
+        await ValueChanged.InvokeAsync(hex);
+    }
+}

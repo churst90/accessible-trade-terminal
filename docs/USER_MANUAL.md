@@ -1421,6 +1421,13 @@ the axis, and the cursor bar's date in a label on the time axis. Settings → Ap
 **Status line background** sets how solid the strip behind the status-line text is (96% by
 default); lower, and the lines behind the text show through.
 
+**Colours.** Every colour in Properties → Appearance is a list of named colours with a hex field
+after it. Type a letter on the list to jump (**o** for Orange); each entry gives its hex too. The
+names are the words the chart uses when it describes how a signal is drawn. A colour that is not
+in the list shows as **Current:** with its nearest name. To set any other colour, type its hex
+(#FF9800, FF9800 or #F90) in the hex field and press Enter. A value that is not a colour is said and
+changes nothing. As with every field here, Save applies and Escape discards.
+
 **Fill under a line.** Properties → Appearance → **Fill under the line** (on a histogram, **Draw
 as a filled area**) shades between a line and its midline, or draws a histogram as one filled
 shape, and turns off a fill an indicator draws by default. It is offered only where it works: a

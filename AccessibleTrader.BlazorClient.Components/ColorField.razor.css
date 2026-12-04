@@ -1,0 +1,6 @@
+/* ColorField. The error is in the theme's own text colour, bold, so it reads on light and dark
+   themes alike; the words say it is an error, not the colour. */
+.color-field { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.color-swatch { display:inline-block; width:1.2em; height:1.2em; border:1px solid var(--text-primary); border-radius:3px; }
+.color-hint { font-size:0.75rem; color:var(--text-muted); }
+.color-error { font-size:0.8rem; font-weight:600; color:var(--text-primary); }
