@@ -56,8 +56,9 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 - **Screen-reader pass of the Windows setup** (NVDA or JAWS). The runner installs, upgrades and
   uninstalls it silently and checks every file; nobody has gone through its screens.
 
-- **Try 2.16.0** (released 2026-11-28; the VPS runs the same build): the Windows setup or zip from
-  the download page. What is not yet heard is listed under "To hear".
+- **Try 2.17.0** (released 2026-12-06; the VPS runs the same build): the Windows setup or zip from
+  the download page, or your local server after a restart. What is not yet heard is listed under
+  "To hear"; all of 2.17.0's speech changes are there.
 - **Downloads** (since 2026-11-28): `~/bin/att-downloads.sh` on the VPS prints GitHub's count per
   release file and the site's GoatCounter Download clicks. Subtract the one Linux test click from 11-28.
 - **Look at the chart's two 2.15.0 fixes** (Cody's 2026-11-22 screenshot): the date under the mouse
@@ -78,7 +79,7 @@ components". Caveats for these are in CHANGES (2.15.0).
 item below that is heard is ticked. Still open, because they are not heard: day separators (drawn only),
 the 9-13 against TradingView (a side-by-side check), and the manual read as a newcomer.
 
-- [ ] **The ladder, one indicator at a time** (2026-12-02, local main, not pushed; restart the server):
+- [ ] **The ladder, one indicator at a time** (2026-12-02, in 2.17.0; restart your local server):
   narrate two or three indicators (say DBSI, Cipher A, Cipher B) and wait for a close. Each
   indicator's clauses should come together, in the order the chart lists them, and none dropped. A
   background tab's toast (window hidden, or browser closed) should stop at five items and say

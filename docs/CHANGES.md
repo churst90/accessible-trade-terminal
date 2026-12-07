@@ -11,6 +11,25 @@ relevant information about the new version". Everything below was built from his
 2026-11-28 to 12-03; none of it was heard by him before the cut, and the Linux braille drivers have
 never run on a device. Runtime unchanged (10.0.15 is still the newest .NET 10 patch on nuget.org).
 
+Released: tag v2.17.0 = c432f463 after CI 3/3 (13,609 of 13,609 on the first attempt; 51f0e34f, the
+first push of these commits, failed, see the next item). Release run 47743484142: all seven downloads,
+SHA256SUMS matching GitHub's digests, and the VPS audit found 35 plugins and the manifest in each.
+VPS: both services on 2.17.0+c432f463 at 03:36 UTC on 10.0.15 (rollbacks `*.rollback-1207-033630`).
+Website: the download page (version, date, sizes, the Windows and Linux rows' braille lines),
+/status, /platforms, /features, FAQ row 5 (braille: Linux Dot Pad and Canute, untried), llms.txt,
+llms-full.txt, docs-content from the tag and sitemap lastmods; backups
+`~/backups/trade-site-20261207-0337.tgz` and `~/backups/faqs-20261207.sql`. The page text was
+reviewed by the accessibility lead before the cut.
+
+- **CI fixes before the tag (c432f463).** The eight commits since 2.16.1 had never been through CI;
+  their first run (51f0e34f) failed 183 tests. About 170 were one cause: the Dot Pad WebHost
+  registration test booted hosts without restoring the process-wide plugin bridge, so every later
+  venue test found no API key. Shown locally (the venue conformance class alone 173/173, beside it
+  63 red, with the bridge restored 177/177). The others were each named by their guard: two temp
+  directories outside TestTemp, four Dot Pad and Canute log lines formatted in the current culture,
+  `IsHindsight` no longer moving a single bar's wording (named in the knob sweep's Unobservable with
+  its readers) and the README test count. No user-facing behaviour changed.
+
 - **Properties colours are chosen by name, not in a colour window (2026-12-03, built, not heard).**
   Cody: "when i hit shift f12 to go into say the 200 ema properties, click appearance and then
   click color, it's like I don't see the color modal appear ... only if I use tab but the colors
