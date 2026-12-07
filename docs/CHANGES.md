@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.17.0] — 2026-12-06
+
+Cody, 2026-12-06: "yes go ahead and prep the 2.17 release now and update the website with any
+relevant information about the new version". Everything below was built from his notes of
+2026-11-28 to 12-03; none of it was heard by him before the cut, and the Linux braille drivers have
+never run on a device. Runtime unchanged (10.0.15 is still the newest .NET 10 patch on nuget.org).
+
 - **Properties colours are chosen by name, not in a colour window (2026-12-03, built, not heard).**
   Cody: "when i hit shift f12 to go into say the 200 ema properties, click appearance and then
   click color, it's like I don't see the color modal appear ... only if I use tab but the colors
