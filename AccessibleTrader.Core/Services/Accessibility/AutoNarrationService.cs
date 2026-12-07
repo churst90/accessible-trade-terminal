@@ -36,6 +36,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
         private readonly NarrationScanner _scanner;
         private readonly IAppSettings? _appSettings;
         private readonly FormingSignalWatcher _forming = new();
+        /// <summary>The chart <see cref="_forming"/> is watching.</summary>
+        private ChartIdentity _formingIdentity;
         private readonly List<IDisposable> _subs = new();
 
         /// <summary>The clock the forming-signal hold is measured on. Tests set it.</summary>
@@ -261,6 +263,16 @@ namespace AccessibleTrader.Core.Services.Accessibility
             WorkspaceState state, bool isNewBar, int closedBound, int formingIndex)
         {
             if (_appSettings?.NarrateFormingSignals != true) { _forming.Reset(); return default; }
+
+            // Another chart (a tab switch): what was forming on the last one is not forming on
+            // this one. Without this, a signal said on the old tab was "gone" or "did not
+            // confirm" under the new tab's name whenever the two charts held the same number of
+            // bars — the watcher only started over when the bar index changed.
+            if (!state.Identity.Equals(_formingIdentity))
+            {
+                _forming.Reset();
+                _formingIdentity = state.Identity;
+            }
 
             string? unconfirmed = isNewBar
                 ? _forming.Close(_scanner.SignalsOnBar(state.ActiveSeries, state, closedBound))

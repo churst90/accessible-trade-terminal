@@ -79,7 +79,7 @@ namespace AccessibleTrader.Tests
             /// The chart with <paramref name="bars"/> bars, the dot on each bar where
             /// <paramref name="dots"/> says so, at <paramref name="secondsIn"/> seconds past T0.
             /// </summary>
-            public void Show(int bars, bool[] dots, double secondsIn)
+            public void Show(int bars, bool[] dots, double secondsIn, string symbol = "BTCUSDT", string timeframe = "1h")
             {
                 Now = T0.AddSeconds(secondsIn);
                 var buf = new SeriesDataBuffer { SeriesId = _cfg.Id };
@@ -90,7 +90,7 @@ namespace AccessibleTrader.Tests
                 {
                     Data = new TimeSeriesBuffer<Ohlcv>(Enumerable.Range(0, bars)
                         .Select(i => new Ohlcv(T0.AddMinutes(i - 100), 100, 110, 95, 105, 1000))),
-                    Identity = new ChartIdentity("crypto", "MEXC", "BTCUSDT", "1h"),
+                    Identity = new ChartIdentity("crypto", "MEXC", symbol, timeframe),
                     ActiveSeries = ImmutableList.Create(series),
                     FocusedSeriesId = series.Id,
                     CurrentDataIndex = bars - 1,
@@ -271,6 +271,27 @@ namespace AccessibleTrader.Tests
             rig.Show(5, DotOn(4), 1);
             rig.Show(6, DotOn(), 2);
             Assert.DoesNotContain("did not confirm", rig.All);
+        }
+
+        /// <summary>
+        /// A tab switch. One narrator serves whichever tab is focused, and its watcher used to
+        /// start over only when the forming bar's INDEX changed — two charts holding the same
+        /// number of bars kept the old chart's signals, so one said on BTC was "gone" three
+        /// seconds later under ETH's name (found reading the code 2026-12-06).
+        /// </summary>
+        [Fact]
+        public void A_signal_said_on_one_chart_is_not_said_gone_on_the_next_chart()
+        {
+            var rig = Seeded();
+            rig.Show(5, DotOn(4), 1);
+            rig.Show(5, DotOn(4), 4.1);
+            Assert.StartsWith("BTCUSDT 1h, Cipher B forming: ", Assert.Single(rig.Router.Spoken));
+
+            // Same bar count, no dot: the other tab.
+            rig.Show(5, DotOn(), 5, "ETHUSDT", "4h");
+            rig.Show(5, DotOn(), 9, "ETHUSDT", "4h");
+            rig.Show(6, DotOn(), 10, "ETHUSDT", "4h");     // and its close: nothing to "not confirm"
+            Assert.Single(rig.Router.Spoken);
         }
     }
 }

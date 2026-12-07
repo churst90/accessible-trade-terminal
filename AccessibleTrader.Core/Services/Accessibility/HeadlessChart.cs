@@ -231,6 +231,63 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// buffer is replaced and re-seeded rather than asking again.</param>
         public async Task<HeadlessObservation> ObserveAsync(IReadOnlyList<Ohlcv> fetched, bool isFullHistory, CancellationToken ct)
         {
+            // One at a time: a background tab's forming-bar read (ReadFormingAsync) runs on its
+            // ticks while its close is being observed.
+            await _gate.WaitAsync(ct).ConfigureAwait(false);
+            try { return await ObserveLockedAsync(fetched, isFullHistory, ct).ConfigureAwait(false); }
+            finally { _gate.Release(); }
+        }
+
+        private readonly SemaphoreSlim _gate = new(1, 1);
+
+        /// <summary>What <see cref="ReadFormingAsync"/> found: the signals on the bar forming and
+        /// on the bar before it, which is the one that closed last, and those two bars' dates.</summary>
+        internal sealed record FormingRead(
+            DateTime FormingDate, int FormingIndex, IReadOnlyList<FormingSignal> OnFormingBar,
+            DateTime ClosedDate, IReadOnlyList<FormingSignal> OnClosedBar);
+
+        /// <summary>
+        /// The signals painted on the bar still forming, for "Narrate indicator signals as they
+        /// form" on a background tab (Cody, 2026-12-06: <i>"all tabs should announce the forming
+        /// marker, not just the current tab"</i>). Takes the feed's newest bar as the forming
+        /// bar's latest values and recomputes the series — the closed bars and the scanner's
+        /// memory are left alone. Seeds the chart first when it has never been observed, so a
+        /// 4h or daily tab does not wait for its first close to start.
+        ///
+        /// <para>Null when there is nothing to read: no series under N, a brick chart (its
+        /// series are indexed by brick), too few bars, or a close the feed has and this chart
+        /// has not observed yet — the close is <see cref="ObserveAsync"/>'s to take, with its
+        /// ladder, and reading past it here would swallow it.</para>
+        /// </summary>
+        internal async Task<FormingRead?> ReadFormingAsync(IReadOnlyList<Ohlcv> fetched, CancellationToken ct)
+        {
+            if (fetched == null || fetched.Count == 0 || !HasNarratedSeries || _chartStyle.IsBrickStyle())
+                return null;
+
+            await _gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (_bars.Count == 0)
+                {
+                    await ObserveLockedAsync(fetched, isFullHistory: true, ct).ConfigureAwait(false);
+                    if (_bars.Count == 0) return null;
+                }
+
+                var newest = fetched[^1];
+                if (_bars.Count < 2 || newest.Date != _bars[^1].Date) return null;
+                _bars[^1] = newest;
+
+                var state = await ComputeStateAsync(ct).ConfigureAwait(false);
+                int forming = _bars.Count - 1;
+                return new FormingRead(
+                    _bars[forming].Date, forming, _scanner.SignalsOnBar(state.ActiveSeries, state, forming),
+                    _bars[forming - 1].Date, _scanner.SignalsOnBar(state.ActiveSeries, state, forming - 1));
+            }
+            finally { _gate.Release(); }
+        }
+
+        private async Task<HeadlessObservation> ObserveLockedAsync(IReadOnlyList<Ohlcv> fetched, bool isFullHistory, CancellationToken ct)
+        {
             // Nothing to compute and nothing to scan: a tab with nothing under N and no alert
             // that reads a series costs no buffer. Price alerts on such a chart read the fetched
             // bars directly (the monitor builds them a bare state).

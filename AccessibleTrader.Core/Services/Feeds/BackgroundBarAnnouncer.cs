@@ -92,6 +92,35 @@ namespace AccessibleTrader.Core.Services.Feeds
         private readonly Dictionary<ChartIdentity, (string Signature, Accessibility.HeadlessChart Chart)> _narrators = new();
         private readonly object _narratorGate = new();
 
+        /// <summary>
+        /// "Narrate indicator signals as they form" for each background tab: its own watcher, the
+        /// forming bar it was watching, and when it last read it. Cody, 2026-12-06: <i>"I want to
+        /// hear what's going on, then consider looking at the tab if it is noteworthy....so all
+        /// tabs should announce the forming marker, not just the current tab."</i> The focused
+        /// tab is the focused narrator's (<c>AutoNarrationService</c>), so its entry is dropped
+        /// whenever it is seen here.
+        /// </summary>
+        private sealed class FormingWatch
+        {
+            public readonly Accessibility.FormingSignalWatcher Watcher = new();
+            public DateTime? FormingDate;
+            public DateTime LastRead = DateTime.MinValue;
+            public bool InFlight;
+        }
+
+        private readonly Dictionary<ChartIdentity, FormingWatch> _forming = new();
+        private readonly object _formingGate = new();
+
+        /// <summary>
+        /// How often a background tab's forming bar is recomputed, at most. Every tick on every
+        /// tab would be the focused chart's work times the number of tabs; this is well inside
+        /// the 3-second hold, so a signal is still said within a few seconds of staying.
+        /// </summary>
+        internal static readonly TimeSpan FormingReadEvery = TimeSpan.FromSeconds(2);
+
+        /// <summary>The clock the forming reads and their hold are measured on. Tests set it.</summary>
+        internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+
         /// <param name="charts">The narration ladder for a background tab, added 2026-09-11 on
         /// Cody's call ("giving the narration for other tabs would be useful to have the full
         /// ladder"). Optional: without it this class behaves as it did, announcing the two-clause
@@ -125,6 +154,8 @@ namespace AccessibleTrader.Core.Services.Feeds
             // bar being refreshed in place — announcing it would be a toast per tick. The other
             // kinds are loads, restores, gap-fills and prepends: history arriving, not a bar
             // ending. This mirrors the store's own test (`newCount > prevDataCount`).
+            // The forming bar refreshed: only the forming signals read it (OnFormingTick).
+            if (kind == FeedUpdateKind.LiveReplace) { OnFormingTick(feed); return; }
             if (kind != FeedUpdateKind.LiveAppend) return;
 
             // Replay owns the announcement channel while it runs — the same guard the focused
@@ -223,6 +254,118 @@ namespace AccessibleTrader.Core.Services.Feeds
                 _logger?.LogWarning(ex, "Background bar announcement failed for {Symbol}.",
                     feed.Identity.Symbol);
             }
+
+            // A signal said forming that is not on the bar that just closed "did not confirm" —
+            // said now, after the close, rather than at the next tick the throttle lets through.
+            if (FormingEnabled() && !_store.State.IsPlaying && IsAnOpenBackgroundTab(feed.Identity))
+                await (LastFormingRead = WatchFormingAsync(feed)).ConfigureAwait(false);
+        }
+
+        // ── Forming signals on background tabs ─────────────────────────────────
+
+        /// <summary>A tick on a background tab's forming bar: read it, at most every
+        /// <see cref="FormingReadEvery"/> and never two at once.</summary>
+        private void OnFormingTick(ChartFeed feed)
+        {
+            if (_charts == null) return;
+            if (!FormingEnabled())
+            {
+                lock (_formingGate) _forming.Clear();
+                return;
+            }
+            if (_store.State.IsPlaying || !IsAnOpenBackgroundTab(feed.Identity)) return;
+            // A Renko or point-and-figure tab's series are indexed by brick; its news is the
+            // bricks a close completes, as it is at the close.
+            if (BrickTabFor(feed.Identity) != null) return;
+
+            DateTime now = Clock();
+            lock (_formingGate)
+            {
+                if (_forming.TryGetValue(feed.Identity, out var w) && (w.InFlight || now - w.LastRead < FormingReadEvery))
+                    return;
+            }
+            LastFormingRead = WatchFormingAsync(feed);
+        }
+
+        /// <summary>The most recent forming read, for tests to wait on.</summary>
+        internal Task LastFormingRead { get; private set; } = Task.CompletedTask;
+
+        /// <summary>
+        /// Read the tab's forming bar and say what has appeared on it, gone from it, or — the
+        /// first read after a close — did not confirm on the bar that closed. Each line is led
+        /// with the chart, as on the focused chart: "ETHUSDT 4h, Cipher B forming: ...".
+        /// </summary>
+        private async Task WatchFormingAsync(ChartFeed feed)
+        {
+            var id = feed.Identity;
+            FormingWatch w;
+            lock (_formingGate)
+            {
+                // The tab the user is on is the focused narrator's. Dropped, not kept: when they
+                // leave it again this starts over rather than resuming from a bar long gone.
+                _forming.Remove(_store.State.Identity);
+                if (id.Equals(_store.State.Identity)) return;
+                if (!_forming.TryGetValue(id, out w!)) _forming[id] = w = new FormingWatch();
+                if (w.InFlight) return;
+                w.InFlight = true;
+                w.LastRead = Clock();
+            }
+
+            try
+            {
+                var chart = NarratorFor(id);
+                if (chart == null) return;
+                var read = await chart.ReadFormingAsync(feed.Bars, CancellationToken.None).ConfigureAwait(false);
+                if (read == null) return;
+
+                string? unconfirmed = null, forming;
+                lock (_formingGate)
+                {
+                    // Focused, or the setting switched off, while it was computing.
+                    if (!_forming.TryGetValue(id, out var still) || !ReferenceEquals(still, w)) return;
+                    if (w.FormingDate is DateTime was && was != read.FormingDate)
+                    {
+                        // The bar it was watching closed. If that is the bar just before this one
+                        // its signals can be checked; if not (closes this never saw), it starts over.
+                        if (was == read.ClosedDate) unconfirmed = w.Watcher.Close(read.OnClosedBar);
+                        else w.Watcher.Reset();
+                    }
+                    w.FormingDate = read.FormingDate;
+                    forming = w.Watcher.Update(read.OnFormingBar, read.FormingIndex, Clock());
+                }
+
+                string said = string.Join(" ", new[]
+                    {
+                        Accessibility.AutoNarrationService.OnChart(id, unconfirmed),
+                        Accessibility.AutoNarrationService.OnChart(id, forming),
+                    }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                if (said.Length > 0 && FormingEnabled())
+                    _speech.Speak(said, interrupt: false, channel: SpeechChannel.Narration);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Forming-signal read failed for {Symbol}.", id.Symbol);
+            }
+            finally
+            {
+                lock (_formingGate) w.InFlight = false;
+            }
+        }
+
+        /// <summary>
+        /// Settings &gt; Narration "Narrate indicator signals as they form", under the Narration
+        /// tab's master switch — the same two the focused chart's forming signals obey. Not
+        /// behind "Speak bar closes on background tabs": asking for forming signals is asking to
+        /// hear them, and Cody wants them from every tab.
+        /// </summary>
+        private bool FormingEnabled()
+        {
+            try
+            {
+                return (_settings.GetSetting(SettingsKeys.NarrateFormingSignals)?.ToObject<bool>() ?? false)
+                    && (_settings.GetSetting(SettingsKeys.NarrateSignalsOnBarClose)?.ToObject<bool>() ?? true);
+            }
+            catch { return false; }
         }
 
         /// <summary>
@@ -258,32 +401,8 @@ namespace AccessibleTrader.Core.Services.Feeds
         {
             if (_charts == null) return null;
 
-            var (configs, heikinAshi) = SavedSeriesFor(feed.Identity);
-            if (configs == null || !Accessibility.HeadlessChartFactory.HasNarratedSeries(configs)) return null;
-
-            // A Renko tab's series are computed on its bricks, so its narrator is a brick chart
-            // with the tab's frozen box: the ladder is about the newest brick, not a time bar.
-            var brickTab = BrickTabFor(feed.Identity);
-
-            // The candle type is part of what the chart computes: a tab switched to Heikin-Ashi
-            // gets a new narrator, and so does one switched to Renko or given a new box.
-            string signature = Accessibility.HeadlessChartFactory.Signature(configs) + (heikinAshi ? "\nheikin-ashi" : "")
-                + (brickTab == null ? "" : $"\n{brickTab.ChartStyle}|{brickTab.Renko}|{brickTab.BrickBoxSize.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}");
-            Accessibility.HeadlessChart chart;
-            lock (_narratorGate)
-            {
-                // A tab whose series changed gets a NEW narrator: the old one's memory is about
-                // components that may no longer exist. Same rule as the headless chart cache.
-                if (!_narrators.TryGetValue(feed.Identity, out var held) || held.Signature != signature)
-                {
-                    held = (signature, brickTab == null
-                        ? _charts.Create(feed.Identity, configs, Array.Empty<AccessibleTrader.Sdk.Alerts.AlertDefinition>(), heikinAshi)
-                        : _charts.Create(feed.Identity, configs, Array.Empty<AccessibleTrader.Sdk.Alerts.AlertDefinition>(),
-                            heikinAshi: false, brickTab.ChartStyle, brickTab.Renko, brickTab.BrickBoxSize));
-                    _narrators[feed.Identity] = held;
-                }
-                chart = held.Chart;
-            }
+            var chart = NarratorFor(feed.Identity);
+            if (chart == null) return null;
 
             var bars = feed.Bars;
             if (bars == null || bars.Count == 0) return null;
@@ -293,6 +412,39 @@ namespace AccessibleTrader.Core.Services.Feeds
             var observed = await chart.ObserveAsync(bars, isFullHistory: true, CancellationToken.None)
                                       .ConfigureAwait(false);
             return observed;
+        }
+
+        /// <summary>The tab's narrator — its series under N, computed off-screen — or null when it
+        /// has nothing under N or no factory is registered.</summary>
+        private Accessibility.HeadlessChart? NarratorFor(ChartIdentity identity)
+        {
+            if (_charts == null) return null;
+
+            var (configs, heikinAshi) = SavedSeriesFor(identity);
+            if (configs == null || !Accessibility.HeadlessChartFactory.HasNarratedSeries(configs)) return null;
+
+            // A Renko tab's series are computed on its bricks, so its narrator is a brick chart
+            // with the tab's frozen box: the ladder is about the newest brick, not a time bar.
+            var brickTab = BrickTabFor(identity);
+
+            // The candle type is part of what the chart computes: a tab switched to Heikin-Ashi
+            // gets a new narrator, and so does one switched to Renko or given a new box.
+            string signature = Accessibility.HeadlessChartFactory.Signature(configs) + (heikinAshi ? "\nheikin-ashi" : "")
+                + (brickTab == null ? "" : $"\n{brickTab.ChartStyle}|{brickTab.Renko}|{brickTab.BrickBoxSize.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}");
+            lock (_narratorGate)
+            {
+                // A tab whose series changed gets a NEW narrator: the old one's memory is about
+                // components that may no longer exist. Same rule as the headless chart cache.
+                if (!_narrators.TryGetValue(identity, out var held) || held.Signature != signature)
+                {
+                    held = (signature, brickTab == null
+                        ? _charts.Create(identity, configs, Array.Empty<AccessibleTrader.Sdk.Alerts.AlertDefinition>(), heikinAshi)
+                        : _charts.Create(identity, configs, Array.Empty<AccessibleTrader.Sdk.Alerts.AlertDefinition>(),
+                            heikinAshi: false, brickTab.ChartStyle, brickTab.Renko, brickTab.BrickBoxSize));
+                    _narrators[identity] = held;
+                }
+                return held.Chart;
+            }
         }
 
         /// <summary>The saved tab for <paramref name="identity"/> when it draws bricks, else null.</summary>

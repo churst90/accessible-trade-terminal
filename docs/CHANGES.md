@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-07: forming signals on every tab, and the tab-switch fix
+
+Cody, 2026-12-06: *"I want to hear what's going on, then consider looking at the tab if it is
+noteworthy.....so all tabs should announce the forming marker, not just the current tab."*
+
+- **Background tabs.** `BackgroundBarAnnouncer` now watches each live background tab's forming bar
+  for "Narrate indicator signals as they form": a `FormingSignalWatcher` per `ChartIdentity`, fed
+  by the hub's `LiveReplace` ticks, at most one read every 2 s per tab (`FormingReadEvery`) and
+  never two at once. The read is `HeadlessChart.ReadFormingAsync`, on the same off-screen chart
+  the tab's bar-close ladder uses: it takes the feed's newest bar as the forming bar's values,
+  recomputes the series and returns the signals on the forming bar and the bar before it. It
+  seeds the chart on the first read, so a 4h or daily tab does not wait for its first close (a
+  side effect: with the switch on, a background tab's FIRST close after start-up now has its
+  ladder; before, the first close only seeded). Lines lead with the chart, as on the focused
+  chart. The first read after a close (run straight after the close is announced) gives "did not
+  confirm". Gated by the switch and the Narration master switch, NOT by "Speak bar closes on
+  background tabs". Skipped for Renko and point-and-figure tabs, and during replay.
+- **One chart, two readers.** `HeadlessChart.ObserveAsync` and `ReadFormingAsync` now share a
+  semaphore. A forming read that finds the feed a bar ahead of the chart returns nothing, so it
+  never takes a close (and with it the ladder) from `ObserveAsync`.
+- **Fixed: tab switch.** The focused narrator's `FormingSignalWatcher` started over only when the
+  forming bar's index changed, so after switching between two tabs with the same bar count, a
+  signal said on the old tab was "gone" (or "did not confirm" at the next close) under the new
+  tab's name. It now starts over when the chart identity changes. Found reading the code, not
+  heard.
+- **Caveats.** When you switch to a tab the focused narrator starts it fresh, and when you leave
+  it the background watcher does too, so a signal still forming can be said a second time.
+  Background lines can come up to 2 s later than the focused chart's. Not heard by Cody; not on
+  any release yet.
+- Tests: 6 in `BackgroundBarAnnouncerTests` (spoken with the chart named and without background
+  bar speech, setting off, throttle, did not confirm, confirmed not repeated, a read never takes a
+  close) and 1 in `FormingSignalNarrationTests` (tab switch). 9 sabotages, all red. The
+  did-not-confirm test needed a longer bounded wait (15 s) under a parallel run. Seen once in a
+  wide local run and not since: `StaleIndicatorOnAssetChangeTests.A_new_brick_is_a_full_recalculation...`
+  failed, then passed 5/5 alone and on the rerun; it does not touch this code.
+
 ## [2.17.0] — 2026-12-06
 
 Cody, 2026-12-06: "yes go ahead and prep the 2.17 release now and update the website with any

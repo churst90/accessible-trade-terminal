@@ -6,6 +6,17 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
+## Unreleased
+
+- **Signals as they form, on every tab.** "Narrate indicator signals as they form" now speaks for
+  every open chart tab, not only the one you are on, so you hear a dot or cross forming on another
+  chart and can decide whether to go and look ("ETHUSDT 4h, Cipher B forming: ..."). Each line
+  names its chart. Background tabs are checked about every 2 seconds. Renko and point-and-figure
+  tabs in the background are left out.
+- **Fixed: a forming signal heard on one tab was said "gone" on the next.** After switching tabs,
+  a signal you had been told about on the old chart could be announced as "gone" or "did not
+  confirm" under the new chart's name.
+
 ## 2.17.0: bar-close speech one indicator at a time, signals as they form, colours by name, and braille displays on Linux
 
 Released 2026-12-06. Cody has not heard these changes yet. The Linux braille drivers have never

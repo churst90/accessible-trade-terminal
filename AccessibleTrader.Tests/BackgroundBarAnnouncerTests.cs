@@ -82,6 +82,25 @@ namespace AccessibleTrader.Tests
                 return feed;
             }
 
+            /// <summary>A background tab holding <paramref name="bars"/> hourly bars at 100.</summary>
+            public ChartFeed OpenBackgroundTab(ChartIdentity id, int bars)
+            {
+                _liveTabs.Add(id);
+                var feed = Hub.GetOrCreateFeed(id);
+                feed.RestoreSnapshot(new TimeSeriesBuffer<Ohlcv>(Enumerable.Range(0, bars).Select(i => Bar(i)).ToList()));
+                return feed;
+            }
+
+            /// <summary>Settings &gt; Narration "Narrate indicator signals as they form".</summary>
+            public void FormingOptIn(bool on) =>
+                Settings.GetSetting(SettingsKeys.NarrateFormingSignals).Returns(JToken.FromObject(on));
+
+            public List<string> Spoken() => Speech.ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == nameof(ISpeechFeedbackRouter.Speak))
+                .Select(c => c.GetArguments()[0] as string ?? "")
+                .Where(t => t.Length > 0)
+                .ToList();
+
             public void SpeechOptIn(bool on) =>
                 Settings.GetSetting(SettingsKeys.SpeakBackgroundTabBars).Returns(JToken.FromObject(on));
 
@@ -107,6 +126,7 @@ namespace AccessibleTrader.Tests
                 services.AddScoped<IIndicatorPreferencesService, AccessibleTrader.Tests.Mocks.MockIndicatorPreferencesService>();
                 services.AddScoped<IIndicatorModelFactory, IndicatorModelFactory>();
                 services.AddScoped<AccessibleTrader.Sdk.Analysis.IIndicatorContextAnalyzer, IndicatorContextAnalyzer>();
+                services.AddScoped<IIndicatorProvider, FormDotProvider>();
                 services.AddScoped<HeadlessChartFactory>();
                 root = services.BuildServiceProvider();
                 return root.GetRequiredService<HeadlessChartFactory>();
@@ -664,6 +684,205 @@ namespace AccessibleTrader.Tests
                 Role = ComponentRole.Volume, DataMapping = "volume", IsVisible = true,
             });
             return cfg;
+        }
+
+        // ── Forming signals on background tabs ────────────────────────────────
+        //
+        // Cody, 2026-12-06: "I want to hear what's going on, then consider looking at the tab if
+        // it is noteworthy.....so all tabs should announce the forming marker, not just the
+        // current tab." Until then only the focused chart's narrator watched the forming bar.
+
+        /// <summary>One dot, painted on every bar that trades at 200 or above: a signal a test
+        /// can put on the forming bar and take off again with the next tick.</summary>
+        private sealed class FormDotProvider : IIndicatorProvider
+        {
+            public const string Code = "FORM_DOT";
+            public string Name => "FormDot";
+            public List<IndicatorMetadata> GetIndicators() => new()
+            {
+                new IndicatorMetadata
+                {
+                    Name = "Form Dot", Code = Code, DefaultPane = "Main",
+                    Components = { new IndicatorComponentMetadata { Name = "Buy", DisplayName = "Buy Dot",
+                        DisplayType = ComponentDisplayType.Dot, Role = ComponentRole.Signal } },
+                },
+            };
+
+            public void Calculate(string code, ReadOnlySpan<Ohlcv> data, Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
+            {
+                var buy = buffer.GetComponentSpan("Buy");
+                for (int i = 0; i < data.Length; i++) buy[i] = data[i].Close >= 200 ? data[i].Low : double.NaN;
+            }
+
+            public void UpdateLast(string code, ReadOnlySpan<Ohlcv> data, Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
+                => Calculate(code, data, parameters, buffer);
+
+            public int GetStabilityWindow(string code, Dictionary<string, object> parameters) => 0;
+
+            public string GetDetailFact(string code, ReadOnlySpan<Ohlcv> data, IReadOnlyDictionary<string, double[]> calculatedResults,
+                int index, Dictionary<string, object> parameters) => "";
+        }
+
+        private static SeriesConfig NarratedFormDot(bool narrated = true)
+        {
+            var cfg = new SeriesConfig
+            {
+                Id = "form-dot-1", Name = "Form Dot", FriendlyName = "Form Dot",
+                IndicatorCode = FormDotProvider.Code, Pane = "Main", IsAutoNarrated = narrated, IsVisible = true,
+            };
+            cfg.Components.Add(new ComponentConfig
+            {
+                Name = "Buy", DisplayName = "Buy Dot", DisplayType = ComponentDisplayType.Dot,
+                Role = ComponentRole.Signal, IsVisible = true,
+            });
+            return cfg;
+        }
+
+        /// <summary>ETH/USD 1h in the background, 60 bars at 100 (hour 59 forming), BTC focused,
+        /// the announcer's clock at <paramref name="clock"/>.</summary>
+        private static (Harness H, ChartFeed Feed) FormingRig(Func<DateTime> clock, bool formingOn = true)
+        {
+            var h = new Harness(withNarration: true);
+            h.Hub.SetFocus(Id("BTC/USD"));
+            var eth = Id("ETH/USD");
+            h.SnapshotTab(eth, NarratedFormDot());
+            h.FormingOptIn(formingOn);
+            h.Announcer.Clock = clock;
+            return (h, h.OpenBackgroundTab(eth, 60));
+        }
+
+        /// <summary>A tick on the forming bar at <paramref name="close"/>, and its read finished.</summary>
+        private static async Task Tick(Harness h, ChartFeed feed, double close)
+        {
+            feed.ApplyLiveTick(Bar(59, close));          // same hour: the forming bar refreshed
+            await h.Announcer.LastFormingRead;
+        }
+
+        [Fact]
+        public async Task ABackgroundTabsFormingSignal_isSpoken_namingItsChart_withoutBackgroundBarSpeech()
+        {
+            var now = T0;
+            var (h, feed) = FormingRig(() => now);
+            using var _ = h;
+
+            // Reads come at most every 2 seconds, so the steps here are 2.1.
+            await Tick(h, feed, 205);                     // the dot appears
+            now = now.AddSeconds(2.1);
+            await Tick(h, feed, 206);
+            Assert.Empty(h.Spoken());                     // 2.1 s: not yet
+
+            now = now.AddSeconds(2.1);
+            await Tick(h, feed, 207);                     // 4.2 s
+            string said = Assert.Single(h.Spoken());
+            Assert.StartsWith("ETH/USD 1h, Form Dot forming: ", said);
+            Assert.Contains("Buy Dot", said, StringComparison.Ordinal);
+            h.Speech.Received().Speak(said, false, SpeechChannel.Narration);
+
+            // Then it goes, and stays gone.
+            now = now.AddSeconds(2.1);
+            await Tick(h, feed, 100);
+            now = now.AddSeconds(2.1);
+            await Tick(h, feed, 101);
+            Assert.Single(h.Spoken());                    // away 2.1 s: not yet
+            now = now.AddSeconds(2.1);
+            await Tick(h, feed, 102);
+            Assert.Equal(2, h.Spoken().Count);
+            Assert.Equal("ETH/USD 1h, Form Dot Buy Dot gone.", h.Spoken()[1]);
+        }
+
+        [Fact]
+        public async Task WithTheSettingOff_aBackgroundTabsFormingBarIsNotRead()
+        {
+            var now = T0;
+            var (h, feed) = FormingRig(() => now, formingOn: false);
+            using var _ = h;
+
+            await Tick(h, feed, 205);
+            now = now.AddSeconds(3.5);
+            await Tick(h, feed, 206);
+            Assert.Empty(h.Spoken());
+        }
+
+        [Fact]
+        public async Task ReadsAreThrottled_soEveryTickIsNotARecompute()
+        {
+            var now = T0;
+            var (h, feed) = FormingRig(() => now);
+            using var _ = h;
+
+            await Tick(h, feed, 205);                     // first seen at T0
+            now = now.AddSeconds(1.9);
+            await Tick(h, feed, 100);                     // inside the throttle: not read
+            now = now.AddSeconds(1.6);
+            await Tick(h, feed, 206);                     // 3.5 s, read: the dot never looked gone
+            Assert.StartsWith("ETH/USD 1h, Form Dot forming: ", Assert.Single(h.Spoken()));
+        }
+
+        [Fact]
+        public async Task AtTheClose_aSignalSaidFormingThatIsNotOnTheClosedBar_didNotConfirm()
+        {
+            var now = T0;
+            var (h, feed) = FormingRig(() => now);
+            using var _ = h;
+
+            await Tick(h, feed, 205);
+            now = now.AddSeconds(3.5);
+            await Tick(h, feed, 206);
+            Assert.Single(h.Spoken());
+
+            // The last trade of the hour is back at 100, inside the hold, and the hour closes.
+            now = now.AddSeconds(2);
+            await Tick(h, feed, 100);
+            now = now.AddSeconds(0.5);
+            Assert.True(feed.ApplyLiveTick(Bar(60, 100)));
+            // The close's ladder and then this read run off the feed thread; under a parallel
+            // test run they can take longer than the other waits in this class allow.
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.Elapsed < TimeSpan.FromSeconds(15) && h.Spoken().Count < 2) await Task.Delay(10);
+
+            Assert.Equal(2, h.Spoken().Count);
+            Assert.Equal("ETH/USD 1h, Form Dot Buy Dot did not confirm.", h.Spoken()[1]);
+        }
+
+        [Fact]
+        public async Task AtTheClose_aSignalThatConfirmed_isNotSaidAgainByTheForming()
+        {
+            var now = T0;
+            var (h, feed) = FormingRig(() => now);
+            using var _ = h;
+
+            await Tick(h, feed, 205);
+            now = now.AddSeconds(3.5);
+            await Tick(h, feed, 206);
+            now = now.AddSeconds(0.5);
+            Assert.True(feed.ApplyLiveTick(Bar(60, 100)));   // hour 59 closed at 206: confirmed
+            await Settle(h, atLeast: 1);
+            await h.Announcer.LastFormingRead;
+
+            var spoken = h.Spoken();
+            Assert.DoesNotContain(spoken, s => s.Contains("did not confirm", StringComparison.Ordinal));
+            Assert.DoesNotContain(spoken, s => s.Contains("gone", StringComparison.Ordinal));
+        }
+
+        /// <summary>The forming read and the close share one chart. A read that finds the feed a
+        /// bar ahead must leave that close to the close: taking it would swallow the ladder.</summary>
+        [Fact]
+        public async Task AFormingReadNeverTakesAClose_theLadderStillComes()
+        {
+            using var h = new Harness(withNarration: true);
+            var eth = Id("ETH/USD");
+            var chart = h.Charts!.Create(eth, new[] { NarratedFormDot() },
+                Array.Empty<AccessibleTrader.Sdk.Alerts.AlertDefinition>(), heikinAshi: false);
+            var bars = Enumerable.Range(0, 60).Select(i => Bar(i)).ToList();
+
+            Assert.NotNull(await chart.ReadFormingAsync(bars, CancellationToken.None));   // seeds
+
+            var closed = bars.Take(59).Append(Bar(59, 205)).Append(Bar(60, 100)).ToList();
+            Assert.Null(await chart.ReadFormingAsync(closed, CancellationToken.None));
+
+            var observed = await chart.ObserveAsync(closed, isFullHistory: true, CancellationToken.None);
+            Assert.True(observed.BarClosed);
+            Assert.Contains("Buy Dot", observed.Narration ?? "", StringComparison.Ordinal);
         }
     }
 }

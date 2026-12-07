@@ -4248,7 +4248,7 @@ chart in front of you.
 |---|---|---|
 | A bar closes on the focused chart | "Close … at …, {pattern}." then, in the same sentence, what your narrated series made of it — all of it, one indicator at a time in chart order; inside each, a broken level first, then signals, crossings, tests, approaches, oscillator commentary, and a plain reading (volume) last — and last of all "New bar: Open … at …" | Narration → Announce new bars; Narrate signals on bar close; N on each series |
 | The forming bar changes shape | "hammer forming", "bullish engulfing forming"; a formation building, with its confirming level | Narrate candle patterns as they form (on); Narrate chart patterns as they form (off); both need N on the candles |
-| A signal appears or goes on the forming bar | "BTCUSDT 1h, Cipher B forming: Bull Signal at …"; "BTCUSDT 1h, Cipher B Bull Signal gone."; at the close, "BTCUSDT 1h, … did not confirm." | Narrate indicator signals as they form (off); N on the indicator |
+| A signal appears or goes on the forming bar | "BTCUSDT 1h, Cipher B forming: Bull Signal at …"; "BTCUSDT 1h, Cipher B Bull Signal gone."; at the close, "BTCUSDT 1h, … did not confirm." | Narrate indicator signals as they form (off); N on the indicator. Every open tab, not only the one you are on |
 | Playback steps onto a bar | The date or hour as it changes; discrete signals on the series you played (two at most, rarest first); a line crossing one of its own levels; a formation resolving | Narrate during playback; Speak time landmarks during playback |
 | An alert fires | "{name}: crossed above {level}. Current value {value}." | The alert's own Delivery setting; ignores every narration switch |
 | Money moves | "Order filled…", "Stop loss hit…", "Order rejected for … {reason}" | None: through every mute, every snooze, every playback |
@@ -5893,15 +5893,21 @@ nothing to say; and playback narration is on because it is what the terminal alr
   still building, with the level that would confirm it, once per formation. Off because it
   is a new occasion to speak.
 - **Narrate indicator signals as they form** (off) — a heads-up before the close. A dot, arrow
-  or cross that appears on the bar still forming, on an indicator under N on the focused chart,
-  is spoken once it has stayed 3 seconds: "BTCUSDT 1h, Cipher B forming: Bull Signal at 64,210."
+  or cross that appears on the bar still forming, on an indicator under N on any open chart tab
+  (the one you are on and the ones behind it), is spoken once it has stayed 3 seconds: "BTCUSDT 1h, Cipher B forming: Bull Signal at 64,210."
   Each line starts with the chart it is about. If it goes away and stays away 3 seconds you hear
   "BTCUSDT 1h, Cipher B Bull Signal gone." One that comes and goes
   faster is never spoken. At the close, the ladder reads the ones that confirmed as usual, and
   "BTCUSDT 1h, Cipher B Bull Signal did not confirm." is added for one you were told about that is not on the
   closed bar. Marks painted in hindsight (a cycle low, a swing) are not included: they are never
   on the forming bar. Needs "Narrate signals on bar close". The 3 seconds are counted on price
-  updates, so on a very quiet market the words can come a little later.
+  updates, so on a very quiet market the words can come a little later. A background tab's
+  forming bar is checked about every 2 seconds rather than on every price update, so its lines
+  can come up to 2 seconds after the focused chart's would. Background tabs do not need "Speak
+  bar closes on background tabs": that switch is for the close itself. A Renko or point-and-figure
+  tab in the background is left out; its news is the bricks a close completes. When you switch to
+  a tab, the focused chart takes over and starts that tab fresh, so a signal still forming there
+  can be said again after its 3 seconds.
 - **Narrate signals on bar close** — the master switch over auto-narration. N chooses *which*
   series and components speak; this decides whether any of them do. Turn it off for an hour of
   quiet without having to un-flag six indicators and then remember which six they were.

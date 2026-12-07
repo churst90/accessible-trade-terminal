@@ -90,6 +90,9 @@ the 9-13 against TradingView (a side-by-side check), and the manual read as a ne
   signals as they form". With Cipher B under N on a 1-minute chart, a dot that stays 3 s should say
   "BTCUSDT 1h, Cipher B forming: ...", one that leaves "BTCUSDT 1h, ... gone.", and at the close
   "BTCUSDT 1h, ... did not confirm." for one that vanished (chart named first: Cody 12-02).
+  Since 2026-12-07 every open tab speaks them, not only the focused one: leave a background tab
+  with Cipher B under N and listen for "ETHUSDT 4h, Cipher B forming: ..." while on another tab.
+  Switching tabs should no longer give a stray "gone" under the new tab's name.
 - [ ] **Signal looks on background tabs and forming lines** (2026-12-02): with Settings > Speech
   "Describe how markers and lines are drawn" on, a background tab's close should end a signal
   with "Large red X." (or whatever it is), and a forming line too. Say whether 3 s is right and whether "gone" is wanted.
