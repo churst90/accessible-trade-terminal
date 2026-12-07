@@ -166,7 +166,7 @@ namespace AccessibleTrader.Tests
         public void Ports_OnlyTheFt2232sFirstInterfaceIsACandidate()
         {
             if (!OperatingSystem.IsLinux()) return; // sysfs and symlinks are a Linux layout
-            string root = Directory.CreateTempSubdirectory("att-dotpad-sysfs").FullName;
+            string root = TestTemp.NewDir("att-dotpad-sysfs");
             try
             {
                 MakeUsbSerial(root, "ttyUSB0", "1-2", "1.0", "0403", "6010", "00"); // Dot Pad, first interface
@@ -187,7 +187,7 @@ namespace AccessibleTrader.Tests
         [Fact]
         public void Ports_ExplainAClaimedDotPad_WhenBrlttyIsRunning()
         {
-            string root = Directory.CreateTempSubdirectory("att-dotpad-sysfs").FullName;
+            string root = TestTemp.NewDir("att-dotpad-sysfs");
             try
             {
                 // The chip is on the USB bus but has no ttyUSB: libusb (BRLTTY) took it.

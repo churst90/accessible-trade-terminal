@@ -12,6 +12,7 @@ namespace AccessibleTrader.Tests.WebHost;
 /// and demo heads never do, because that machine is a server and its USB ports are not
 /// the user's. Resolving it also proves the container can construct it.
 /// </summary>
+[Collection("ProviderCredentialBridge")]
 public sealed class DotPadRegistrationIntegrationTests : IDisposable
 {
     private readonly string _dataRoot = TestTemp.NewDir("att-dotpad-di-");
@@ -37,6 +38,9 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
     public void FullMode_OnLinux_DrivesTheDotPadThroughTheSerialDriver()
     {
         if (!OperatingSystem.IsLinux()) return;
+        // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
+        // every later provider test asks the real (empty) credential store.
+        using var bridges = new PluginBridgeScope();
         using var factory = WebHostIntegration.FullFactory();
         Assert.IsType<SerialDotPadNative>(Resolve(factory));
     }
@@ -44,6 +48,9 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
     [Fact]
     public void TheDemoAndHostedHeads_NeverGetTheSerialDriver()
     {
+        // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
+        // every later provider test asks the real (empty) credential store.
+        using var bridges = new PluginBridgeScope();
         using var demo = WebHostIntegration.DemoFactory();
         Assert.IsNotType<SerialDotPadNative>(Resolve(demo));
         using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
@@ -54,6 +61,9 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
     public void FullMode_OnLinux_TriesTheDotPadThenTheCanute()
     {
         if (!OperatingSystem.IsLinux()) return;
+        // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
+        // every later provider test asks the real (empty) credential store.
+        using var bridges = new PluginBridgeScope();
         using var factory = WebHostIntegration.FullFactory();
         var any = Assert.IsType<FirstConnectedTactileDriver>(ResolveDriver(factory));
         Assert.Equal(new[] { typeof(DotpadTactileDriver), typeof(CanuteTactileDriver) },
@@ -63,6 +73,9 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
     [Fact]
     public void TheDemoAndHostedHeads_NeverLookForACanute()
     {
+        // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
+        // every later provider test asks the real (empty) credential store.
+        using var bridges = new PluginBridgeScope();
         using var demo = WebHostIntegration.DemoFactory();
         Assert.IsNotType<FirstConnectedTactileDriver>(ResolveDriver(demo));
         using var hosted = WebHostIntegration.HostedFactory(_dataRoot);

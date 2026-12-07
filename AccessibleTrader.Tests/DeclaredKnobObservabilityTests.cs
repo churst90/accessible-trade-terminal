@@ -133,6 +133,15 @@ public sealed class DeclaredKnobObservabilityTests
             + "single bar's picture, sound or reading, so none of these channels can see it; "
             + "HindsightNarrationTests pins it (and its removal was shown to turn them red).",
 
+        ["IsHindsight"] =
+            "Not a user knob: IndicatorModelFactory sets it from the indicator's declared causality "
+            + "(a mark painted on a bar found later). Read only by NarrationScanner across a bar "
+            + "close: such a mark is spoken on a close only, after its confirmation when it has one, "
+            + "with no 20-bar window, and never as a forming signal. Until 2026-12-02 it also added "
+            + "\", on <date>\" to the mark's own words; since then every late mark says \"N bars ago "
+            + "on <date>\", so no single bar's picture, sound or reading moves with it. "
+            + "HindsightNarrationTests pins those readers.",
+
         ["UserDisplayType"] =
             "Not read while a frame is drawn or sounded: it is the form the user chose (\"Read as\", "
             + "Cipher B's Wave Gap and Money Flow), read by IndicatorModelFactory when the series is "

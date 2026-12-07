@@ -1,3 +1,4 @@
+using System.Globalization;
 using AccessibleTrader.Core.Services.Accessibility.Dotpad;
 using AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial;
 using Microsoft.Extensions.Logging;
@@ -383,7 +384,7 @@ namespace AccessibleTrader.Core.Services.Accessibility.Canute
                     return;
                 }
                 if (now < _responseDeadline) return;
-                _owner.Log($"no answer to command {_waitingFor:X2} in {_t.CommandResponseTimeout.TotalSeconds:0} seconds.");
+                _owner.Log(string.Create(CultureInfo.InvariantCulture, $"no answer to command {_waitingFor:X2} in {_t.CommandResponseTimeout.TotalSeconds:0} seconds."));
                 if (_waitingFor == CanuteProtocol.SendRow) ResendLastRow();
                 else if (_waitingFor == CanuteProtocol.ResetCells) lock (_wantedGate) _resetWanted = true;
                 SendCommand(CanuteProtocol.DeviceStatus);
@@ -428,7 +429,7 @@ namespace AccessibleTrader.Core.Services.Accessibility.Canute
 
                 if (result != 0)
                 {
-                    _owner.Log($"command {packet.Command:X2} failed with {result:X4}; trying again in {_t.UpdateRetryDelay.TotalSeconds:0} seconds.");
+                    _owner.Log(string.Create(CultureInfo.InvariantCulture, $"command {packet.Command:X2} failed with {result:X4}; trying again in {_t.UpdateRetryDelay.TotalSeconds:0} seconds."));
                     if (packet.Command == CanuteProtocol.SendRow) ResendLastRow();
                     else lock (_wantedGate) _resetWanted = true;
                     _retryUntil = DateTime.UtcNow + _t.UpdateRetryDelay;

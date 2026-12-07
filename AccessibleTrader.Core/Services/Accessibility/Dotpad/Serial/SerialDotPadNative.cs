@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
@@ -159,8 +160,9 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
                 return;
             }
 
-            DotPadDiagnostics.Log($"Serial Dot Pad on '{portName}': features {board.Features:X2}, text {board.Text.RowCount}x{board.Text.ColumnCount}, " +
-                                  $"graphic {board.Graphic.RowCount}x{board.Graphic.ColumnCount}, refresh {board.Refresh.TotalMilliseconds:F0} ms.");
+            DotPadDiagnostics.Log(
+                FormattableString.Invariant($"Serial Dot Pad on '{portName}': features {board.Features:X2}, text {board.Text.RowCount}x{board.Text.ColumnCount}, ") +
+                FormattableString.Invariant($"graphic {board.Graphic.RowCount}x{board.Graphic.ColumnCount}, refresh {board.Refresh.TotalMilliseconds:F0} ms."));
             session.BeginWriting(board);
             Raise(DotPadDataCode.Connected, null);
             Raise(DotPadDataCode.BoardInfo, Convert.ToHexString(board.ToBytes()));
@@ -499,7 +501,7 @@ namespace AccessibleTrader.Core.Services.Accessibility.Dotpad.Serial
 
                         var timeout = (Board?.Refresh ?? TimeSpan.Zero) + LineTimeoutSlack;
                         if (!await _lineAnswered.WaitAsync(timeout, token).ConfigureAwait(false))
-                            DotPadDiagnostics.Log($"Serial Dot Pad: no answer for line {destination} within {timeout.TotalMilliseconds:F0} ms; going on.");
+                            DotPadDiagnostics.Log(string.Create(CultureInfo.InvariantCulture, $"Serial Dot Pad: no answer for line {destination} within {timeout.TotalMilliseconds:F0} ms; going on."));
                         _inFlight = null;
                     }
                 }
