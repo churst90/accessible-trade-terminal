@@ -16,6 +16,11 @@
 - **Fixed: a forming signal heard on one tab was said "gone" on the next.** After switching tabs,
   a signal you had been told about on the old chart could be announced as "gone" or "did not
   confirm" under the new chart's name.
+- **Fixed: tabs you had not opened since starting the terminal said nothing in the background.**
+  After a restart, only the tab you landed on had its price history; the others ran on live
+  prices alone, so their forming signals and bar-close readings stayed silent until you visited
+  them. Each tab now loads its history when it starts watching in the background.
+- Forming-signal lines are written to the Journal (Ctrl+Alt+Shift+J) with everything else spoken.
 
 ## 2.17.0: bar-close speech one indicator at a time, signals as they form, colours by name, and braille displays on Linux
 

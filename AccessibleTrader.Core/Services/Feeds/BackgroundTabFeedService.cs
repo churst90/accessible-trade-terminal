@@ -182,7 +182,22 @@ namespace AccessibleTrader.Core.Services.Feeds
             var feed = _hub.GetOrCreateFeed(identity);
             if (feed.Bars.Count == 0 && snapshot.Count > 0)
                 feed.RestoreSnapshot(snapshot);
-            if (feed.Bars.Count > 0)
+            if (snapshot.Count == 0 && feed.Bars.Count < ChartFeed.InitialLoadBars)
+            {
+                // A tab with no bars in its snapshot is one restored at startup and not opened
+                // since: bars reach the store only for the chart in front, and each restored tab
+                // is in front only until the next one replaces it. Until 2026-12-07 such a tab went
+                // live on ticks alone — one forming bar, no history, and no gap-fill because the
+                // buffer was empty — so its forming signals and bar-close ladder had nothing to
+                // compute on and said nothing. Cody, after a restart: the 1h tab he had been on
+                // spoke, his 30m never did. Load it as a fresh chart loads.
+                try { await feed.RefreshAsync().ConfigureAwait(false); }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Background feed history load failed for {Identity}; live ticks continue.", identity);
+                }
+            }
+            else if (feed.Bars.Count > 0)
             {
                 try { await feed.GapFillAsync().ConfigureAwait(false); }
                 catch (Exception ex)

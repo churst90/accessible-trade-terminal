@@ -93,6 +93,9 @@ the 9-13 against TradingView (a side-by-side check), and the manual read as a ne
   Since 2026-12-07 every open tab speaks them, not only the focused one: leave a background tab
   with Cipher B under N and listen for "ETHUSDT 4h, Cipher B forming: ..." while on another tab.
   Switching tabs should no longer give a stray "gone" under the new tab's name.
+  Cody 12-07 heard the 4h from the background; the 30m was silent because tabs not opened since
+  the restart had no bars (fixed 12-07, not heard): after a restart, without visiting the 30m,
+  listen for its forming lines, then find them in the Journal (Ctrl+Alt+Shift+J, Speech filter).
 - [ ] **Signal looks on background tabs and forming lines** (2026-12-02): with Settings > Speech
   "Describe how markers and lines are drawn" on, a background tab's close should end a signal
   with "Large red X." (or whatever it is), and a forming line too. Say whether 3 s is right and whether "gone" is wanted.

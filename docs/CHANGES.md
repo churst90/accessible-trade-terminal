@@ -40,6 +40,29 @@ noteworthy.....so all tabs should announce the forming marker, not just the curr
   wide local run and not since: `StaleIndicatorOnAssetChangeTests.A_new_brick_is_a_full_recalculation...`
   failed, then passed 5/5 alone and on the rerun; it does not touch this code.
 
+### 2026-12-07: background tabs restored at start-up load their bars
+
+Cody, 2026-12-07, after restarting with 544bc406: *"I haven't heard anything but btc 1h and I've
+ever got a 30m chart open too and nothing from that"*, then a forming line from his 4h.
+
+- **Fixed: a tab restored at start-up and not opened since had no bars in the background.** Bars
+  reach the store only for the chart in front. A restore puts each saved tab in front just until
+  the next one replaces it, and that load is dropped, so every tab but the one you land on keeps a
+  snapshot with no bars. `BackgroundTabFeedService.StartOneAsync` warmed the feed from that empty
+  snapshot and skipped the gap-fill because the buffer was empty. The tab then ran on live ticks
+  alone: one forming bar, no history. Its forming reads and bar-close ladder had nothing to compute
+  on and said nothing. The 1h and 4h spoke because Cody had had them in front. Now a tab whose
+  snapshot has no bars, and whose feed holds fewer than a fresh load (`ChartFeed.InitialLoadBars`,
+  200), loads its history the way a fresh chart does (`ChartFeed.RefreshAsync`) when it goes live.
+  It does not reach back to the saved earliest bar. Opening the tab still loads it the usual way.
+  Found by reading the code after every other step in the chain checked out; not heard.
+- **The Journal.** Cody asked that forming lines be written to the Journal (Ctrl+Alt+Shift+J).
+  They already were: they go through the session's speech router to the speech manager, which
+  writes every line it speaks to the Journal first. A test now pins it on the WebHost's own
+  composition. Not written while speech is muted (F2), like every other spoken line.
+- Tests: `KeyedFeedsPhaseCTests.Background_tab_restored_without_bars_loads_its_history_when_it_goes_live`
+  (red before the fix) and `FormingSignalJournalTests` (red with the Journal write removed).
+
 ## [2.17.0] — 2026-12-06
 
 Cody, 2026-12-06: "yes go ahead and prep the 2.17 release now and update the website with any

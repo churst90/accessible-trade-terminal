@@ -93,6 +93,9 @@ namespace AccessibleTrader.Core.Services.Feeds
         /// </summary>
         public Task<bool> RefreshAsync(CancellationToken ct = default) => RefreshAsync(null, ct);
 
+        /// <summary>The bars a fresh load fetches.</summary>
+        public const int InitialLoadBars = 200;
+
         /// <summary>
         /// Fresh load that also reaches back to <paramref name="historyFrom"/> — a restored
         /// workspace tab reopening with the history it had (see <c>RestoredTabLoad</c>). The
@@ -119,7 +122,7 @@ namespace AccessibleTrader.Core.Services.Feeds
             // switch until its own HttpClient timeout. The post-fetch checks stay — they are
             // still what stops a stale result being applied.
             var newData = await _orchestrator.FetchOhlcvAsync(
-                Identity.Market, Identity.Provider, Identity.Symbol, Identity.Timeframe, limit: 200, ct: ct).ConfigureAwait(false);
+                Identity.Market, Identity.Provider, Identity.Symbol, Identity.Timeframe, limit: InitialLoadBars, ct: ct).ConfigureAwait(false);
 
             ct.ThrowIfCancellationRequested();
 

@@ -58,12 +58,13 @@ namespace AccessibleTrader.Tests
             }
         }
 
-        private static (MarketFeedHub Hub, IDataService DataService, MultiSubProvider Provider) BuildHub()
+        private static (MarketFeedHub Hub, IDataService DataService, MultiSubProvider Provider) BuildHub(
+            IDataOrchestrator? orchestrator = null)
         {
             var provider = new MultiSubProvider();
             var dataService = Substitute.For<IDataService>();
             dataService.GetProviderAsync("MultiProv").Returns(Task.FromResult<IMarketDataProvider?>(provider));
-            var hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(), dataService,
+            var hub = new MarketFeedHub(orchestrator ?? Substitute.For<IDataOrchestrator>(), dataService,
                 new DemoPolicy(false), NullLoggerFactory.Instance);
             return (hub, dataService, provider);
         }
@@ -301,12 +302,13 @@ namespace AccessibleTrader.Tests
             public readonly IDataService DataService;
             public readonly MultiSubProvider Provider;
             public readonly IWorkspaceStore Store = Substitute.For<IWorkspaceStore>();
+            public readonly IDataOrchestrator Orchestrator = Substitute.For<IDataOrchestrator>();
             public readonly BackgroundTabFeedService Service;
             private WorkspaceState _state = WorkspaceState.Initial;
 
             public TabFeedHarness(bool enabled = true)
             {
-                (Hub, DataService, Provider) = BuildHub();
+                (Hub, DataService, Provider) = BuildHub(Orchestrator);
                 Store.State.Returns(_ => _state);
                 Store.StateStream.Returns(System.Reactive.Linq.Observable.Never<WorkspaceState>());
                 var settings = Substitute.For<ISettingsManager>();
@@ -339,6 +341,32 @@ namespace AccessibleTrader.Tests
             await WaitUntil(() => h.Hub.IsFeedLive(background));
             await WaitUntil(() => h.Hub.TryGetFeed(background)!.Bars.Count == 2); // snapshot warmed in
             Assert.Contains(background, h.Service.LiveBackgroundFeeds);
+        }
+
+        /// <summary>
+        /// A tab restored at startup and not opened since has NO bars in its snapshot: a chart's
+        /// bars reach the store only while it is in front, and each restored tab is in front for
+        /// a moment, its load dropped when the next one takes its place. It went live on ticks
+        /// alone — one forming bar, no history, and the gap-fill skipped because the buffer was
+        /// empty — so nothing read on it had anything to compute on. Cody, 2026-12-07, after a
+        /// restart: forming signals from the 1h tab he had been on, none from his 30m.
+        /// </summary>
+        [Fact]
+        public async Task Background_tab_restored_without_bars_loads_its_history_when_it_goes_live()
+        {
+            var h = new TabFeedHarness();
+            var background = Id(symbol: "ETH/USD");
+            var history = Enumerable.Range(0, 200).Select(i => Bar(i)).ToList();
+            h.Orchestrator.FetchOhlcvAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+                    Arg.Any<long?>(), Arg.Any<int?>(), Arg.Any<long?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromResult(history.ToList()));
+            h.SetTabs(focused: Id(symbol: "BTC/USD"), Snap(1, background)); // never opened: no bars
+
+            h.Service.Reconcile();
+
+            await WaitUntil(() => h.Hub.IsFeedLive(background));
+            await WaitUntil(() => h.Hub.TryGetFeed(background)!.Bars.Count == 200);
+            Assert.Equal(history[^1].Date, h.Hub.TryGetFeed(background)!.Bars[^1].Date);
         }
 
         [Fact]
