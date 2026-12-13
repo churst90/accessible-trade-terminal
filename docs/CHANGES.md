@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Cosasverdes ("Tim") live-stream calls: the paused study brought into main (2026-10-18 work, merged 2026-12-13)
+
+- **What**: the study of Tim's old live streams was paused on 2026-10-18 (Cody: usage) on a branch nobody merged.
+  Its three commits are now in main with their history, so the scoring rule still shows as fixed before any call
+  was scored: `Corpus/calls/cosasverdes-calls-SCORING-RULE.md`, addendum A, and the 1,580 normalised stream calls
+  (`cosasverdes-calls-normalised-streams.jsonl`). Also committed now: the 436 stream transcripts
+  (`Corpus/transcripts/cosasverdes-channel/`, `.txt` and `.vtt`, the slot the corpus README keeps for them) and the
+  7 scripts that fetched, converted and scored them (`Corpus/scripts/cosasverdes-channel/`).
+- **Not committed**: 172 video frame grabs and 121 MB of downloads, moved to
+  `strategy-lab-data/tim-work-paused-2026-10-18/` beside the scratch scoring files already there.
+- **Caveat**: no result is claimed. The agent's provisional count before the pause (320 hits of 687 scored calls,
+  p about 0.09 against the base rate) was never re-verified or written up. See TODO.
+
 ### Parent strategy: pre-registered, run once, no edge (2026-10-30, research only, not in the app; merged 2026-12-13)
 
 The study sat on its own branch (`parent-strategy`) from 2026-10-30 and was merged into main on 2026-12-13 with its

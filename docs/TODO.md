@@ -633,6 +633,12 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
   (1h/4h/daily), or with the trend readings only (the only votes better than random)? Or leave it closed? Nothing
   built in the app.
 
+### 2026-10-18 — Cosasverdes ("Tim") live-stream calls: PAUSED, not finished (material merged 2026-12-13)
+- [ ] Question for Cody: finish it or close it? Left to do: score the video calls, fold the frame and video readings
+  into `Corpus/rules/cosasverdes.md`, write up the method and the result. Provisional and not re-verified: 320 hits
+  of 687 scored stream calls, p about 0.09, not distinguishable from the base rate. Frames and downloads are in
+  `strategy-lab-data/tim-work-paused-2026-10-18/`. Do not fetch more from YouTube (bot checks).
+
 ### 2026-10-21 — the hand-drawn trend line study, and text label placement fixed; ...
 - [ ] Cody to look at text labels in the app: one on the newest bar, two on one bar, a long one. (archive 1459)
 - [ ] A label's text in a script no installed font covers (Japanese on this machine) still shows (archive 1461)
