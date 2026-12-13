@@ -13,7 +13,8 @@ All notable changes to this project will be documented in this file.
   (`Corpus/transcripts/cosasverdes-channel/`, `.txt` and `.vtt`, the slot the corpus README keeps for them) and the
   7 scripts that fetched, converted and scored them (`Corpus/scripts/cosasverdes-channel/`).
 - **Not committed**: 172 video frame grabs and 121 MB of downloads, moved to
-  `strategy-lab-data/tim-work-paused-2026-10-18/` beside the scratch scoring files already there.
+  `strategy-lab-data/tim-work-paused-2026-10-18/`. The scratch scoring files (stream_scored.csv, the summary) noted
+  as saved there in October were not found on 2026-12-13, so the provisional count below cannot be re-checked from them.
 - **Caveat**: no result is claimed. The agent's provisional count before the pause (320 hits of 687 scored calls,
   p about 0.09 against the base rate) was never re-verified or written up. See TODO.
 
