@@ -130,6 +130,24 @@ public class EarconServiceTests
     }
 
     /// <summary>
+    /// The High and Critical error is one centred 80 Hz square. It used to be two squares,
+    /// 80 Hz left and 85 Hz right, whose 5 Hz beat swung between the ears (Cody: too jarring).
+    /// </summary>
+    [Theory]
+    [InlineData(ErrorSeverity.High)]
+    [InlineData(ErrorSeverity.Critical)]
+    public void PlayError_HighAndCritical_IsOneMonoOscillator(ErrorSeverity severity)
+    {
+        var (sonify, lib) = Deps(new EarconSettings());
+
+        new EarconService(sonify, lib).PlayError(severity);
+
+        sonify.Received(1).PlayNote(Arg.Any<double>(), Arg.Any<double>(), Arg.Any<string>(),
+            Arg.Any<float>(), Arg.Any<float>(), Arg.Any<double>(), Arg.Any<bool>());
+        sonify.Received(1).PlayNote(80, 0.4, "square", 0.2f, 0f, Arg.Any<double>(), true);
+    }
+
+    /// <summary>
     /// Regression: PlayNote's delay parameter was silently discarded downstream, so the
     /// earcons documented as SEQUENCES — the fill's "two staccato pickups then a sustained
     /// resolve", the stop's "minor-third descent", the take-profit's "arpeggio up", the

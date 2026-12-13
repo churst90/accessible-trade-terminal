@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-13: the error sound is one mono tone (NOT heard yet)
+
+Cody: the error sound "is stereo and is too jarring ... use only one oscillator and make it mono."
+
+- **What**: the High and Critical error earcon was two square waves, 80 Hz panned left and 85 Hz panned right; the
+  5 Hz beat between them swung from ear to ear. It is now one 80 Hz square in the centre, same length (0.4 s) and
+  same level per oscillator (0.2), so it is also a little quieter. Low and Medium errors were already one centred
+  tone and are unchanged. A Sound Designer patch assigned to "Error" still replaces it.
+- **Guard**: `EarconServiceTests.PlayError_HighAndCritical_IsOneMonoOscillator` (High and Critical); red on the old
+  two-oscillator code, green on the new.
+
 ### Cosasverdes ("Tim") live-stream calls: the paused study brought into main (2026-10-18 work, merged 2026-12-13)
 
 - **What**: the study of Tim's old live streams was paused on 2026-10-18 (Cody: usage) on a branch nobody merged.

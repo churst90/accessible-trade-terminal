@@ -246,8 +246,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     break;
                 case ErrorSeverity.High:
                 case ErrorSeverity.Critical:
-                    _sonificationManager.PlayNote(80, 0.4, "square", 0.2f, -0.5f, force: true);
-                    _sonificationManager.PlayNote(85, 0.4, "square", 0.2f, 0.5f, force: true);
+                    // One centred oscillator. It was 80 Hz left plus 85 Hz right: the 5 Hz beat
+                    // swung between the ears and Cody found it too jarring (2026-12-13).
+                    _sonificationManager.PlayNote(80, 0.4, "square", 0.2f, 0, force: true);
                     break;
             }
         }
