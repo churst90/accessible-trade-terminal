@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Parent strategy: pre-registered, run once, no edge (2026-10-30, research only, not in the app; merged 2026-12-13)
+
+The study sat on its own branch (`parent-strategy`) from 2026-10-30 and was merged into main on 2026-12-13 with its
+commit history intact, so the pre-registration and the frozen weights still show as committed before the results.
+
+- **What**: Cody asked for one entry and exit system for every asset on 1- and 5-minute bars, a vote of everything
+  (EMAs, volume profile, Cipher B, structure, support and resistance, RSI, money flow), with a minimum profit and an exit
+  without a loss on signs of a reversal. Written down before any outcome (`docs/PARENT_STRATEGY_PREREG.md`,
+  amendment 1), weights and thresholds frozen on development bars only (`docs/PARENT_STRATEGY_FROZEN.json`), then run
+  once on 2025-2026 held-out data: Binance 5m and 1m (XRP, DOGE, LTC, ADA, BNB) and Alpaca 5m (IWM, DIA, AAPL).
+- **Measured**: all 12 cells lose after costs, on every held-out asset. The closest, 5m equal weights with break-even
+  then reversal exits: -0.345 R a trade (95% CI -0.378 .. -0.313), gross +0.024 R, 0 of 8 assets positive, 2024 the
+  same sign. 1-minute cells -1.06 to -2.55 R. Stocks at 0.02% a side still -0.10 to -0.12 R. Fitted weights worse than
+  equal weights. Each vote alone: all lose; the trend readings beat random entries; the dots, divergences, RSI, Stoch
+  RSI and SR touches are worse than random.
+- **Caveat**: parity is to Python transcriptions of the C#, not the app; beating random is most likely about costs in
+  R, not direction (the random draws' gross was not recorded); flat fees, no slippage.
+- **Not built**: nothing in the app; a new test would be a new pre-registration (TODO question).
+
 ### 2026-12-07: forming signals on every tab, and the tab-switch fix
 
 Cody, 2026-12-06: *"I want to hear what's going on, then consider looking at the tab if it is

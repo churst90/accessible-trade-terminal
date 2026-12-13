@@ -627,6 +627,12 @@ the 2026-10-17 answers are recorded as DONE in CHANGES); every NEXT list in the 
 2026-09-03 to 2026-09-24 (each repeated the one before it; the work was done, or is carried in the items
 above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
+### 2026-10-30 — the parent strategy: RUN ONCE, NO EDGE (`docs/PARENT_STRATEGY_FINDINGS.md`; merged 2026-12-13)
+- [ ] Question for Cody: the pre-registered vote of 13 readings on 1- and 5-minute bars lost after costs in all 12
+  cells and on every held-out asset (gross about 0 R a trade). A new pre-registration on a higher timeframe
+  (1h/4h/daily), or with the trend readings only (the only votes better than random)? Or leave it closed? Nothing
+  built in the app.
+
 ### 2026-10-21 — the hand-drawn trend line study, and text label placement fixed; ...
 - [ ] Cody to look at text labels in the app: one on the newest bar, two on one bar, a long one. (archive 1459)
 - [ ] A label's text in a script no installed font covers (Japanese on this machine) still shows (archive 1461)
