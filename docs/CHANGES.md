@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-15: Cody's top-down Cipher method, pre-registered and run once (`docs/CIPHER_TOPDOWN_FINDINGS.md`)
+
+Cody's reply to the hindsight look: he doesn't take every dot. He reads weekly money flow, then daily money flow's
+side and direction, then where the larger timeframe's wave is, and takes a big red dot or a blood diamond after a
+pop under the daily 10 that money flow can't hold. Written as rules in `docs/CIPHER_TOPDOWN_PREREG.md` (76197849,
+committed before any outcome) and run on data the hindsight look never touched: BTC 1h 2016-09 to 2024-08, and ETH.
+
+- **Result: no edge.** All eight counted tests null after Holm.
+- **The full stack starved**: 7 BTC and 4 ETH shorts in eight years, no longs, too few to judge either way. The
+  cause is arithmetic about the rule: a 1h big dot means the 1h wave is stretched, and the 4h wave is then almost
+  always pointing against the trade. That is a limit of the rules, not evidence about Cody's judgment.
+- **The earlier candidate failed**: 1h big red dot with 4h and daily money flow red fell 54% of the time on fresh
+  BTC (96 trades) and did no better than its environment on ETH (114).
+- **"Small red dots below 0 mean pressure continues": not seen.** Price fell no more after them than after a random
+  bar (BTC 1h, 653 dots; ETH 4h, 189). Secondary, not counted: a wave below 0 and still falling was followed by
+  bigger rises than a random bar.
+- **Added**: `cipher-dump --resample 1w` (weekly Cipher from daily bars through the app's `ResamplerService`);
+  `analysis/cipher_turns/topdown.py`. Data in `strategy-lab-data/fresh-2026-12-15/topdown/`.
+- **Caveat**: one fixed reading of a discretionary method; 72-bar exits, not his EMA-zone exits; two correlated
+  crypto assets.
+
 ### 2026-12-15: Cipher B and A at BTC's turning points, looked at from hindsight (`docs/CIPHER_TURNS_FINDINGS.md`)
 
 Cody asked whether big Cipher B dots, or the bars just before them, plus Cipher A, EMAs, fibs and money flow across

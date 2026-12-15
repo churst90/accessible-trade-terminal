@@ -627,10 +627,13 @@ the 2026-10-17 answers are recorded as DONE in CHANGES); every NEXT list in the 
 2026-09-03 to 2026-09-24 (each repeated the one before it; the work was done, or is carried in the items
 above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
-### 2026-12-15 — Cipher at BTC turns: NO EDGE from hindsight; one candidate (`docs/CIPHER_TURNS_FINDINGS.md`)
-- [ ] Question for Cody: pre-register and test the only setup that leaned his way (1h big red dot with the last
-  closed 4h and daily money flow red, short for 72h; 23 of 36 episodes fell, Oct 2024 to Dec 2026) on Bitstamp 1h
-  2017 to 2024-09 and on ETH? Or leave it?
+### 2026-12-15 — Cipher at BTC turns: NO EDGE from hindsight; candidate and top-down stack FAILED pre-registered (`docs/CIPHER_TURNS_FINDINGS.md`)
+- [x] The candidate (1h big red dot with 4h and daily money flow red) was pre-registered and tested 2026-12-15 with
+  Cody's top-down stack: failed on fresh BTC and ETH (`docs/CIPHER_TOPDOWN_FINDINGS.md`).
+- [ ] Question for Cody: his top-down stack starved as rules (7 BTC and 4 ETH shorts in eight years, no longs), because
+  "where the larger timeframe's cycle is" was read as "the 4h wave points the trade's way". If he can say what he
+  looks for on the larger wave when he takes a 1h green dot (4h wave low and turning? below 0?), that is a new
+  pre-registration. Otherwise leave it: everything that did fire was null.
 
 ### 2026-10-30 — the parent strategy: RUN ONCE, NO EDGE (`docs/PARENT_STRATEGY_FINDINGS.md`; merged 2026-12-13)
 - [ ] Question for Cody: the pre-registered vote of 13 readings on 1- and 5-minute bars lost after costs in all 12
