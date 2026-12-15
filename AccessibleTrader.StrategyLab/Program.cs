@@ -312,6 +312,9 @@ try
             GetFlag(args.Skip(1).ToArray(), "--recent-start"),
             int.TryParse(GetFlag(args.Skip(1).ToArray(), "--permutations"), out var rpp) ? rpp : 20000,
             int.TryParse(GetFlag(args.Skip(1).ToArray(), "--surrogates"), out var rps) ? rps : 200),
+        "cipher-dump" => await CipherDumpCommand.RunAsync(
+            GetFlag(args.Skip(1).ToArray(), "--snapshot") ?? throw new ArgumentException("--snapshot <file>"),
+            GetFlag(args.Skip(1).ToArray(), "--out") ?? "cipher_dump.csv"),
         "cipher-a-battery" => await CipherABatteryCommand.RunAsync(
             GetFlag(args.Skip(1).ToArray(), "--snapshots") ?? "../strategy-lab-data",
             int.TryParse(GetFlag(args.Skip(1).ToArray(), "--permutations"), out var cab) ? cab : 2000),

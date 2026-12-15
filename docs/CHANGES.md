@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-15: Cipher B and A at BTC's turning points, looked at from hindsight (`docs/CIPHER_TURNS_FINDINGS.md`)
+
+Cody asked whether big Cipher B dots, or the bars just before them, plus Cipher A, EMAs, fibs and money flow across
+timeframes, marked objectively good BTC entries and exits, and what the key turns had in common.
+
+- **Result**: no. Big dots sit near a swing turn 3 to 4 times as often as a random bar, but trading them did no
+  better than trading a random bar on the daily, 4h or 1h; big red daily dots were worse than random for selling.
+  Blood diamonds and yellow X's are near highs less often than chance. Cipher A's red diamond is the same wave cross
+  as B's big red dot (100% coincident); blood diamonds come a median 73 to 142 bars later. Fib depth at turns matched
+  random numbers. Red money flow on 1h, 4h and daily was followed by bounces more often than falls.
+- **One candidate, not a finding**: 1h big red dot with the 4h and daily money flow red, 23 of 36 episodes fell
+  within 72h; one of about 80 cells read, so luck is a sufficient explanation. Listed in TODO.
+- **Added**: `cipher-dump` lab command (`CipherDumpCommand`), every Cipher A and B component per bar to CSV;
+  `AccessibleTrader.StrategyLab/analysis/cipher_turns/` scripts. Fresh BTC bars fetched to
+  `strategy-lab-data/fresh-2026-12-15/` (new folder; older pre-registered inputs untouched).
+- **Caveat**: exploration, not pre-registered, many looks, one asset.
+
 ### 2026-12-13: the error sound is one mono tone (NOT heard yet)
 
 Cody: the error sound "is stereo and is too jarring ... use only one oscillator and make it mono."

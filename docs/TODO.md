@@ -627,6 +627,11 @@ the 2026-10-17 answers are recorded as DONE in CHANGES); every NEXT list in the 
 2026-09-03 to 2026-09-24 (each repeated the one before it; the work was done, or is carried in the items
 above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
+### 2026-12-15 — Cipher at BTC turns: NO EDGE from hindsight; one candidate (`docs/CIPHER_TURNS_FINDINGS.md`)
+- [ ] Question for Cody: pre-register and test the only setup that leaned his way (1h big red dot with the last
+  closed 4h and daily money flow red, short for 72h; 23 of 36 episodes fell, Oct 2024 to Dec 2026) on Bitstamp 1h
+  2017 to 2024-09 and on ETH? Or leave it?
+
 ### 2026-10-30 — the parent strategy: RUN ONCE, NO EDGE (`docs/PARENT_STRATEGY_FINDINGS.md`; merged 2026-12-13)
 - [ ] Question for Cody: the pre-registered vote of 13 readings on 1- and 5-minute bars lost after costs in all 12
   cells and on every held-out asset (gross about 0 R a trade). A new pre-registration on a higher timeframe
