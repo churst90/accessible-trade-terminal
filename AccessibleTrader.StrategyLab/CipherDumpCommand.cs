@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Indicators;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,13 +11,18 @@ namespace AccessibleTrader.StrategyLab;
 /// computes, one column per component (prefixed A. and B.), so a study can be done outside C#.
 /// Exploration only: it tests nothing and prints no verdict. Markers are NaN where they do not
 /// fire; a reader that wants onsets must look for NaN → value itself.
+/// <para>
+/// <c>--resample 1w</c> builds the bars with the app's own <see cref="ResamplerService"/> first, so a
+/// weekly Cipher can be read from a venue that serves no weekly candles. The last bucket may be a
+/// week still in progress; a reader must use only weeks that had closed at its decision time.
+/// </para>
 /// </summary>
 public static class CipherDumpCommand
 {
-    public static async Task<int> RunAsync(string snapshotPath, string outPath)
+    public static async Task<int> RunAsync(string snapshotPath, string outPath, string? resample = null)
     {
         var snap = SnapshotCommand.Load(snapshotPath);
-        var bars = snap.Bars;
+        var bars = resample is null ? snap.Bars : new ResamplerService().Resample(snap.Bars, resample);
         var engine = LabHost.Build().Services.GetRequiredService<IIndicatorEngine>();
         var p = new Dictionary<string, object> { ["__symbol"] = snap.Symbol };
         var a = await engine.CalculateAsync("CIPHER_A", bars, p, default);
