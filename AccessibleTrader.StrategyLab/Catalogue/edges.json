@@ -2511,6 +2511,141 @@
         "command": "smc --snapshots <absolute path to strategy-lab-data>",
         "implemented": true
       }
+    },
+    {
+      "id": "parent-strategy-thirteen-vote",
+      "title": "Parent strategy: a vote of thirteen readings on 1- and 5-minute bars",
+      "family": "confluence",
+      "claim": "A vote of thirteen readings taught in the trading videos (EMA stack, EMA 200, the hour's trend, money flow, structure, VWAP, volume thrust, WaveTrend cross and divergence, RSI, Stoch RSI, Cipher SR touches, volume profile), entered when the vote passes its threshold, makes money after costs on 1- and 5-minute bars on held-out data.",
+      "evidence": "Falsified",
+      "firstMeasured": "2026-10-30",
+      "lastMeasured": "2026-10-30",
+      "scope": {
+        "assetClasses": [
+          "crypto",
+          "equities"
+        ],
+        "timeframe": "1m/5m",
+        "horizonBars": 48,
+        "notes": "Pre-registered in docs/PARENT_STRATEGY_PREREG.md (80b16b84) plus amendment 1 (9afca27a); weights and thresholds frozen on development bars to 2023 (8c07d07d) before any validation trade; validation 2024, held out 2025-01-01 on. 12 cells: equal or fitted weights, three exits, two timeframes. 0.10% a side for crypto, 0.02% for stocks and funds."
+      },
+      "effect": {
+        "measure": "net-R-per-trade-held-out",
+        "unit": "R",
+        "value": -0.345,
+        "n": 15643,
+        "p": null,
+        "variantsTried": 12,
+        "notes": "No edge: every one of the 12 cells loses after costs on the held-out period and on every held-out asset (closest: 5m equal-weight E3, -0.345R a trade, gross +0.024R). Gross is about zero in every cell; fees decide everything. Fitted weights lose about twice as much as equal weights. The equal-weight cells beat random entries with the same exits (p 0.0002), but both lose and the margin is most likely where costs fall in R, not direction (unverified: random draws' gross R not recorded). Each vote alone also loses after costs; the entry readings the videos teach (dots, divergences, RSI and Stoch RSI extremes, S/R touches) are worse than random."
+      },
+      "controls": [
+        "random-entry-same-exits-5000-draws",
+        "held-out-era-2025-plus",
+        "development-only-fit",
+        "held-out-assets",
+        "cost-sensitivity-0.04pct"
+      ],
+      "breadth": null,
+      "correlatesWith": [],
+      "decay": [],
+      "reMeasure": {
+        "command": "(not in the repo) the study code and data stay in strategy-lab-data/parent-study/",
+        "implemented": false
+      },
+      "source": "docs/PARENT_STRATEGY_FINDINGS.md"
+    },
+    {
+      "id": "cipher-at-btc-turns-hindsight",
+      "title": "Cipher B and A at BTC turning points, a hindsight look",
+      "family": "confluence",
+      "claim": "Big Cipher B dots, the bars just before them, or Cipher A's markers, with market context (EMAs, fibs, money flow across timeframes), mark BTC's swing highs and lows well enough to buy or sell on; in particular the 1h big red dot with 4h and daily money flow red is followed by a fall.",
+      "evidence": "Falsified",
+      "firstMeasured": "2026-12-15",
+      "lastMeasured": "2026-12-15",
+      "scope": {
+        "assetClasses": [
+          "crypto"
+        ],
+        "timeframe": "1h/4h/1d",
+        "horizonBars": 72,
+        "notes": "Exploration from hindsight, not pre-registered: Bitstamp BTC/USD daily 2014-06 to 2026-12, 4h from 2017-06, 1h from 2024-10. Turns labelled by ZigZag after the fact. About 80 cells read. Its one candidate was then tested on fresh data in docs/CIPHER_TOPDOWN_FINDINGS.md and failed, hence Falsified."
+      },
+      "effect": {
+        "measure": "share-falling-72-bars-after-signal",
+        "unit": "share",
+        "value": 0.66,
+        "n": 39,
+        "p": null,
+        "variantsTried": 80,
+        "notes": "Signals sit at turns more often than random days (a big green daily dot is within 7 days of a swing low 36% of the time against 8.8% for any day) but what follows is no better than any day: big green dot +1.7% median after 30 days against +2.4% for any day; big red dot +5.9% (price rose). Fib levels did not mark turns (19-31% within 0.05 of a level against 31% for an even draw). The candidate, 1h big red dot with 4h and daily money flow red, fell 66% of the time counting overlapping dots, 59% over 39 one-at-a-time trades; on fresh BTC it fell 54% (P5, 96 trades) and failed on ETH (P6)."
+      },
+      "controls": [
+        "base-rate-all-bars",
+        "same-environment-bars",
+        "fresh-data-retest-cipher-topdown"
+      ],
+      "breadth": null,
+      "correlatesWith": [
+        {
+          "id": "cipher-topdown-cody-method",
+          "note": "Tested this study's one candidate (P5, P6) on data this study never touched; it failed."
+        }
+      ],
+      "decay": [],
+      "reMeasure": {
+        "command": "cipher-dump --snapshot <file> --out <csv>, then analysis/cipher_turns/study.py with CIPHER_DUMP_DIR set",
+        "implemented": true
+      },
+      "source": "docs/CIPHER_TURNS_FINDINGS.md"
+    },
+    {
+      "id": "cipher-topdown-cody-method",
+      "title": "Cody's top-down Cipher method: weekly and daily money flow, 4h wave, failed pop, then the dot",
+      "family": "confluence",
+      "claim": "Trading a 1h big Cipher B dot or blood diamond only when weekly money flow, daily money flow (side and direction), the 4h wave and the daily EMA10 agree and a failed pop in 1h money flow comes first, beats random bars from the same environment over 72 bars; and small red dots with the wave below 0 are followed by further falls.",
+      "evidence": "Falsified",
+      "firstMeasured": "2026-12-15",
+      "lastMeasured": "2026-12-15",
+      "scope": {
+        "assetClasses": [
+          "crypto"
+        ],
+        "timeframe": "1h/4h",
+        "horizonBars": 72,
+        "notes": "Pre-registered in docs/CIPHER_TOPDOWN_PREREG.md (76197849) before any outcome. BTC 1h 2016-09 to 2024-08 (data the hindsight look never used) and ETH 1h; P8 on ETH 4h with a 12-day hold. One trade at a time, entry at the next open, 72-bar exit. Two correlated crypto assets; one fixed reading of a discretionary method."
+      },
+      "effect": {
+        "measure": "mean-signed-72-bar-return-vs-same-environment",
+        "unit": "percent",
+        "value": -0.26,
+        "n": 96,
+        "p": 0.56,
+        "variantsTried": 8,
+        "notes": "No edge: all eight counted tests null after Holm. The full stack starved (P1-P4: 7 BTC and 4 ETH shorts in eight years, no longs; underpowered, a limit of the rule since a 1h big dot means the 4h wave almost always points against the trade). The earlier candidate failed (P5 BTC: 54% fell, -0.26% against -0.18%, p 0.56; P6 ETH: p 0.30). Small red dots below 0 (P7, P8): price fell no more than after any bar (BTC +0.58% vs +0.68%; ETH 4h +1.46% vs +1.87%). About 45 secondary cells read, none counted."
+      },
+      "controls": [
+        "same-environment-random-bars-5000-draws",
+        "holm-8-tests",
+        "fresh-data-not-used-in-hindsight-look",
+        "second-asset-eth"
+      ],
+      "breadth": null,
+      "correlatesWith": [
+        {
+          "id": "cipher-at-btc-turns-hindsight",
+          "note": "The hindsight look whose candidate P5 and P6 retested."
+        },
+        {
+          "id": "market-cipher-exact-ciphers-rerun",
+          "note": "Same school, earlier rounds; also no edge, and setup-grader round 1 starved its grade A the same way."
+        }
+      ],
+      "decay": [],
+      "reMeasure": {
+        "command": "cipher-dump --resample 1w, then analysis/cipher_turns/topdown.py (--counts stops before outcomes)",
+        "implemented": true
+      },
+      "source": "docs/CIPHER_TOPDOWN_FINDINGS.md"
     }
   ]
 }

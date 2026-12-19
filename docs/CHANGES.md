@@ -35,6 +35,9 @@ a line in the log.
 - **Tests**: `PluginUserTrustTests` (policy and announcement), `SettingsPluginsTabTests` (bUnit),
   `RenderHintLevelLabelsTests`; guards sabotage-proven. The bUnit harness now registers a trust policy in a
   temp folder of its own.
+- **Edge registry**: the parent strategy, Cipher-at-turns and Cipher top-down findings had no record in
+  `StrategyLab/Catalogue/edges.json`, so `EveryFindingsDocumentIsRepresentedInTheRegistry` was red on local main.
+  All three added as Falsified (the hindsight look's one candidate failed on fresh data in the top-down run).
 - **Caveats**: not heard. A trust change takes effect at the next restart (the loader caches types). Escape
   does not cancel a pending trust; only Cancel does. No log of trust changes beyond the list file. Trust is
   per fingerprint, so every plugin update asks again. This is not a sandbox: a trusted plugin can do what

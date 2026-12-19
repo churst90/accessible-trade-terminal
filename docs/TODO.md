@@ -27,13 +27,6 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-## Before the next push (found 2026-12-19)
-
-- [ ] **`EdgeRegistryTests.EveryFindingsDocumentIsRepresentedInTheRegistry` is red on local main**: the lab
-  findings `docs/CIPHER_TOPDOWN_FINDINGS.md`, `docs/CIPHER_TURNS_FINDINGS.md` and
-  `docs/PARENT_STRATEGY_FINDINGS.md` (12-12 to 12-15) have no edge record. Add their verdicts to the
-  registry before pushing, or CI goes red. Not caused by the plugin trust work; found while testing it.
-
 ## Cody to do
 
 - **Check the website rewrite (2026-11-22, see CHANGES).** Signed in, open accessibletrader.com/chart:
