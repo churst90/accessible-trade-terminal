@@ -1,7 +1,12 @@
 # What's New
 
 <!-- This file holds the CURRENT RELEASE ONLY. The section below belongs to the tag named in
-     its heading; anything written after that tag goes under a NEW `## 2.18.0: choose which plugins to trust, signals as they form on every tab, and a calmer error sound
+     its heading; anything written after that tag goes under a NEW `## Unreleased` heading above
+     it, and the previous release's section moves out (its history is already in CHANGES.md).
+     Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
+     accumulated post-tag entries under an old heading before. -->
+
+## 2.18.0: choose which plugins to trust, signals as they form on every tab, and a calmer error sound
 
 Released 2026-12-19. Cody has not heard these changes yet. The downloads now carry .NET 10.0.16,
 the December security patch. **On Windows, the app now asks for the .NET 10 Desktop Runtime

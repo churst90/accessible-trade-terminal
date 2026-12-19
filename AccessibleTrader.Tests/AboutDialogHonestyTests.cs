@@ -184,8 +184,13 @@ namespace AccessibleTrader.Tests
 
             Assert.True(changes.Contains($"## [{version}]", StringComparison.Ordinal),
                 $"docs/CHANGES.md has no '## [{version}]' heading; Directory.Build.props says {version}.");
-            Assert.True(whatsnew.Contains($"## {version}", StringComparison.Ordinal),
-                $"docs/WHATSNEW.md has no '## {version}' heading; Directory.Build.props says {version}.");
+            // The heading must be a real one: at the start of a line and outside the file's
+            // HTML comment, which itself mentions "## " headings. 2.18.0's bump spliced the new
+            // section into that comment, leaving it unclosed and the whole page blank, and a
+            // plain Contains passed.
+            string whatsnewOutsideComments = Regex.Replace(whatsnew, @"<!--.*?(-->|$)", "", RegexOptions.Singleline);
+            Assert.True(Regex.IsMatch(whatsnewOutsideComments, $@"^## {Regex.Escape(version)}\b", RegexOptions.Multiline),
+                $"docs/WHATSNEW.md has no '## {version}' heading outside an HTML comment; Directory.Build.props says {version}.");
         }
     }
 }

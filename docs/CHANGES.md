@@ -11,6 +11,12 @@ update the website and vps". Everything since 2.17.0 below; none of the app chan
 the cut. Runtime raised to **10.0.16** (2026-12-08, a security release, 23 CVEs): the WebHost zips and
 the Mac app carry it, the Windows app asks for it and its setup checks for it.
 
+The bump commit eb621833 broke What's New: the edit found "## Unreleased" inside the file's own HTML
+comment, so the 2.18.0 section landed inside an unclosed comment with no heading (a blank page wherever it
+is rendered). `TheReleaseDocsNameTheVersionThatIsActuallyBuilt` passed because it only asked whether the
+text "## 2.18.0" appeared anywhere. It now strips HTML comments and wants the heading at the start of a
+line (red on eb621833's file, green on the repair).
+
 ### 2026-12-19: Trust a plugin yourself, in Settings, Plugins; startup names what it refused; zone labels from plugins kept
 
 Prompted by the AssetFeed plugin offer (GitHub issue #3): its README told users to set
