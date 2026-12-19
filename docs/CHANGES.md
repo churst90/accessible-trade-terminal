@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 2026-12-19: Trust a plugin yourself, in Settings, Plugins; startup names what it refused; zone labels from plugins kept
+
+Prompted by the AssetFeed plugin offer (GitHub issue #3): its README told users to set
+`ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS`, because that was the only way to run a third-party plugin. That
+switch turns the check off for **every** file, and nothing told the user it was on. A refused plugin was only
+a line in the log.
+
+- **Settings, Plugins** (local installs only; absent on the hosted and demo sites, and the server refuses
+  there too). It lists plugins **waiting for your trust**, with file, SHA-256 fingerprint (read-only, with
+  Copy) and a **Trust** button. Trust asks first ("It will run with your files, saved keys and the network")
+  and **Confirm trust** moves it to **Trusted by you**, focus following to its Stop trusting button. A warning
+  at the top says a trusted plugin runs with your access and to compare the fingerprint with the author's.
+  It notes when a waiting plugin is a new version of one you trusted. Also shows your plugins folder.
+  Reviewed by the accessibility lead before it was built (two steps, focus moves, "None." empty states,
+  names as text only).
+- **The user's list** is `plugins_trusted.user.manifest` in their data folder (no admin rights), one
+  `HASH # name` line each, saved atomically; a name cannot inject a line. Stop trusting never removes a
+  hash the shipped manifest trusts.
+- **Startup speaks** (after the quarantine notice, not interrupting): refused plugins by name ("1 plugin
+  was not loaded because you have not trusted it: AssetFeed. To trust it, open Settings, Plugins tab.",
+  five names then "and N more"), and, first, a warning while the environment switch is on, naming each
+  plugin it let through unchecked. Silent on hosted and demo.
+- **Zone labels from plugins**: `ApplyRenderHints` copied a plugin's reference levels without their
+  AboveLabel and BelowLabel, so a plugin's "overbought"/"oversold" style zone words were never spoken. Fixed
+  (b167765c) through `SeriesManagementService.FromDescriptor`.
+- **Docs**: SDK_GUIDE section 7 now opens by saying a DLL plugin runs with full trust; the allow-listed HTTP
+  client and load isolation guard against bugs, not malice; authors should publish their DLL's SHA-256 and
+  never tell users to set the variable. The user manual's Settings chapter has the Plugins tab.
+- **Tests**: `PluginUserTrustTests` (policy and announcement), `SettingsPluginsTabTests` (bUnit),
+  `RenderHintLevelLabelsTests`; guards sabotage-proven. The bUnit harness now registers a trust policy in a
+  temp folder of its own.
+- **Caveats**: not heard. A trust change takes effect at the next restart (the loader caches types). Escape
+  does not cancel a pending trust; only Cancel does. No log of trust changes beyond the list file. Trust is
+  per fingerprint, so every plugin update asks again. This is not a sandbox: a trusted plugin can do what
+  you can.
+
 ### 2026-12-15: Cody's top-down Cipher method, pre-registered and run once (`docs/CIPHER_TOPDOWN_FINDINGS.md`)
 
 Cody's reply to the hindsight look: he doesn't take every dot. He reads weekly money flow, then daily money flow's

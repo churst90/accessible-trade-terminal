@@ -245,23 +245,13 @@ namespace AccessibleTrader.WebHost
 
         private static IServiceCollection AddDataPipeline(this IServiceCollection services)
         {
-            services.AddSingleton(sp =>
-            {
-                var policy = new PluginTrustPolicy { RequireTrusted = true };
-                try
-                {
-                    var baseDir = AppContext.BaseDirectory;
-                    var manifestPath = Path.Combine(baseDir, "plugins_trusted.manifest");
-                    policy.LoadManifest(manifestPath);
-                }
-                catch { /* missing manifest leaves an empty allow-list — refuses every plugin, which is the desired enforcing default */ }
-
-                if (AccessibleTrader.Core.Services.Security.EnvironmentSwitches.UnverifiedPluginsAllowed())
-                {
-                    policy.RequireTrusted = false;
-                }
-                return policy;
-            });
+            // The user's own trust list (Settings, Plugins) exists only on a local install. The
+            // hosted and demo sites are one server for many people: no visitor may decide what
+            // code it runs, so they get no list and TrustByUser refuses.
+            services.AddSingleton(sp => PluginTrustPolicy.ForInstall(
+                AppContext.BaseDirectory,
+                sp.GetService<DemoPolicy>()?.Mode is null or HostMode.Full ? PlatformPaths.AppDataRoot() : null,
+                AccessibleTrader.Core.Services.Security.EnvironmentSwitches.UnverifiedPluginsAllowed()));
 
             services.AddSingleton<IPluginLoaderService, PluginLoaderService>();
 

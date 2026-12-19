@@ -196,23 +196,14 @@ namespace AccessibleTrader.BlazorClient
             //   ACCESSIBLETRADER_REQUIRE_TRUSTED_PLUGINS=1 — kept for back-compat
             //       with phase-2/3 deploys that set it explicitly. Now redundant
             //       since the default is already enforcing.
-            services.AddSingleton(sp =>
-            {
-                var policy = new PluginTrustPolicy { RequireTrusted = true };
-                try
-                {
-                    var baseDir = AppContext.BaseDirectory;
-                    var manifestPath = System.IO.Path.Combine(baseDir, "plugins_trusted.manifest");
-                    policy.LoadManifest(manifestPath);
-                }
-                catch { /* best-effort: a missing/unreadable manifest leaves the policy enforcing an empty allow-list, which refuses every plugin — exactly what we want when the manifest is supposed to be there but isn't */ }
-
-                if (AccessibleTrader.Core.Services.Security.EnvironmentSwitches.UnverifiedPluginsAllowed())
-                {
-                    policy.RequireTrusted = false;
-                }
-                return policy;
-            });
+            //
+            // The user's own trust list (2026-12-19) sits in their data folder beside the drop-in
+            // Plugins folder: Settings, Plugins trusts one plugin at a time, so the switch above is
+            // no longer the only way to run a third-party plugin.
+            services.AddSingleton(_ => PluginTrustPolicy.ForInstall(
+                AppContext.BaseDirectory,
+                PlatformPaths.AppDataRoot(),
+                AccessibleTrader.Core.Services.Security.EnvironmentSwitches.UnverifiedPluginsAllowed()));
 
             // Plugin loader discovers provider assemblies from the Plugins/ directory.
             services.AddSingleton<IPluginLoaderService, PluginLoaderService>();

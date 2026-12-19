@@ -27,6 +27,13 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+## Before the next push (found 2026-12-19)
+
+- [ ] **`EdgeRegistryTests.EveryFindingsDocumentIsRepresentedInTheRegistry` is red on local main**: the lab
+  findings `docs/CIPHER_TOPDOWN_FINDINGS.md`, `docs/CIPHER_TURNS_FINDINGS.md` and
+  `docs/PARENT_STRATEGY_FINDINGS.md` (12-12 to 12-15) have no edge record. Add their verdicts to the
+  registry before pushing, or CI goes red. Not caused by the plugin trust work; found while testing it.
+
 ## Cody to do
 
 - **Check the website rewrite (2026-11-22, see CHANGES).** Signed in, open accessibletrader.com/chart:
@@ -79,6 +86,16 @@ components". Caveats for these are in CHANGES (2.15.0).
 item below that is heard is ticked. Still open, because they are not heard: day separators (drawn only),
 the 9-13 against TradingView (a side-by-side check), and the manual read as a newcomer.
 
+- [ ] **Settings, Plugins: trust one plugin at a time** (2026-12-19, local main, not in a release; restart
+  your local server). Put any third-party `AccessibleTrader.Plugins.*.dll` (AssetFeed's, issue #3, once
+  built) in your plugins folder and restart, with `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` NOT set.
+  Startup should say "1 plugin was not loaded because you have not trusted it: AssetFeed. To trust it,
+  open Settings, Plugins tab." On that tab: does the warning read first and make sense; is the
+  fingerprint row usable; Trust, then Confirm trust (focus should land on Stop trusting); the restart
+  line; restart and check it loads and startup is quiet. Then set the variable once and check the
+  warning at startup names what it let through. Left out, say if you want them: Escape does not cancel a
+  pending trust (only the Cancel button does), and there is no log of trust changes beyond the list
+  file itself.
 - [ ] **The ladder, one indicator at a time** (2026-12-02, in 2.17.0; restart your local server):
   narrate two or three indicators (say DBSI, Cipher A, Cipher B) and wait for a close. Each
   indicator's clauses should come together, in the order the chart lists them, and none dropped. A
@@ -1087,6 +1104,9 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
 ### Deliberately deferred (tracked, not forgotten) (status unclear, check)
 - [ ] Plugin trust manifest cryptographic signing (hash-based TOFU fine until (archive 20999)
+  2026-12-19: users now trust third-party plugins one at a time in Settings, Plugins (by SHA-256,
+  saved in their own data folder); signing would let a known author's updates through without asking
+  again. Still not a sandbox: a trusted DLL runs with full trust (SDK_GUIDE section 7).
 - [ ] Per-user (post-auth) rate limiting. (archive 21001)
 - [ ] CAPTCHA-alternative / accessible fallback flow on 429 for shared-IP users. (archive 21002)
 

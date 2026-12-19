@@ -313,6 +313,10 @@ namespace AccessibleTrader.Core.Services
             //    exactly the kind of invisible failure this app must never have.
             AnnounceQuarantinedFiles();
 
+            // 8b. Plugin trust: refused plugins, and the allow-everything switch with what it let
+            //     through. Steps 1 and 1b scanned the plugin folders, so the policy knows by now.
+            AnnouncePluginTrust();
+
             // 9. Trading reconciliation — resolve so live-provider connections get
             //    a first-connect exposure announcement, and speak any persisted
             //    paper positions/orders now. A user who restarted with open
@@ -386,6 +390,20 @@ namespace AccessibleTrader.Core.Services
                     : $"Warning: {reports.Count} settings files were unreadable and have been reset. " +
                       "Backups were saved next to the originals with a corrupt extension. Defaults are in use.",
                 IsUserInitiated: false));
+        }
+
+        private void AnnouncePluginTrust()
+        {
+            var policy = _services.GetService<PluginTrustPolicy>();
+            if (policy == null) return;
+            var demo = _services.GetService<DemoPolicy>();
+            var message = PluginTrustAnnouncement.Compose(policy, userCanTrust: demo == null || demo.Mode == HostMode.Full);
+            if (message == null) return;
+
+            _logger.LogWarning("Plugin trust: {Message}", message);
+            // Not an interrupt: the quarantine warning above may still be speaking.
+            _services.GetService<IEventBus>()?.Publish(new FeedbackRequestEvent(
+                FeedbackType.Error, message, Interrupt: false, IsUserInitiated: false));
         }
 
         private void WarnAboutUnimplementedPlatformFeatures()

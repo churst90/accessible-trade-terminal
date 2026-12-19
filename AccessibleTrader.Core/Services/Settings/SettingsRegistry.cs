@@ -117,12 +117,14 @@ namespace AccessibleTrader.Core.Services.Settings
             new("Trade status bar", "Appearance", "s-trade-status-bar", "position open trades profit loss pnl green red bottom strip glance"),
             new("Each trade shows", "Appearance", "s-trade-status-figure", "position percent amount profit loss pnl trade status"),
             new("Keyboard shortcuts", "Keyboard", "tab-keyboard", "rebind keys hotkey remap reference"),
+            new("Plugins", "Plugins", "tab-plugins", "plugin trust trusted unverified third party add-on extension fingerprint sha-256 hash"),
+            new("Your plugins folder", "Plugins", "s-plugins-folder", "plugin folder directory install drop add-on extension path"),
             new("License", "License", "tab-license", "gpl copyright free software"),
             new("Donate", "Donate", "tab-donate", "donate donation support cash app paypal crypto bitcoin ethereum solana xrp kaspa bnb bittensor tip"),
         };
 
         /// <summary>
-        /// Whether this host renders the control a registry row points at. Seven rows sit under
+        /// Whether this host renders the control a registry row points at. Some rows sit under
         /// an <c>@if</c> — paper trading is desktop-only, background monitoring and the braille
         /// display are gated per host, the speech-output picker exists only on a browser-TTS
         /// head — and a result for a control that is not there sends the user to a tab and drops
@@ -139,6 +141,8 @@ namespace AccessibleTrader.Core.Services.Settings
             "s-minimize-to-tray" => !host.IsBrowserHost && host.IsWindows,
             "s-braille-enabled" => !host.IsBrowserHost,
             "s-speech-output"  => host.IsBrowserTtsBackend,
+            // A local install only: the hosted site has no user plugin trust list.
+            "tab-plugins" or "s-plugins-folder" => !host.IsDemo && !host.IsHosted,
             _ => true,
         };
 

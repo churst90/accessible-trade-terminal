@@ -5827,12 +5827,41 @@ visual accommodations. What can be shared, and how, is under *Sharing your setup
 the moment you make them, the one exception to the Save rule. Press **Rebind** on a row, then
 the new key or chord. Escape or Tab cancels without changing anything.
 
+**Plugins** (on your own computer only; the website has no plugins tab) is where you choose
+which add-ons from other people may run. A plugin is a file named
+`AccessibleTrader.Plugins.Something.dll` that you put in **your plugins folder** (the tab
+shows its path, with a Copy button). The terminal does not run one until you have trusted
+it. At startup it tells you which it skipped: "1 plugin was not loaded because you have not
+trusted it: AssetFeed. To trust it, open Settings, Plugins tab."
+
+**Read this before you trust anything.** A plugin is a program. Once trusted it runs inside
+the terminal with your access: your files, your saved exchange keys and the network. The
+terminal cannot hold a plugin back once it runs, so trust only plugins from people you
+trust. Each plugin's row shows its **SHA-256 fingerprint**, a long string of letters and
+digits that changes if even one byte of the file changes. If the author published the
+fingerprint, compare the two (Copy puts it on the clipboard); if they differ, do not trust it.
+
+Plugins waiting for you are under **Not loaded: waiting for your trust**. **Trust** asks
+first; **Confirm trust** moves the plugin to **Trusted by you**, and focus goes with it to its
+**Stop trusting** button. The change takes effect when you **restart the terminal**, and the
+tab says so until you do. A changed file is a new fingerprint: when a plugin updates, it is
+refused again until you trust the new version, and the tab notes that it is a new version of
+one you trusted. Your choices are kept in `plugins_trusted.user.manifest`, beside the plugins
+folder, and need no administrator rights. Trusting this way is not part of Save and Cancel:
+it is written the moment you confirm.
+
+The environment variable `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` turns the check off for
+every file. It is meant for plugin developers. If it is on, the terminal warns you at every
+start and names each plugin it loaded without a check; turn it off and trust plugins one at
+a time instead.
+
 **Save and Cancel.** The dialog commits when you press **Save**, and only then. **Escape,
 the Cancel button and a click outside the dialog all discard** — that is the rule everywhere
 in the terminal. A few controls still take effect the
 moment you change them, and each of them says so as you do: the theme picker, text size and
 the visual accommodations (previewed, and put back on Cancel), the paper-account reset and
-the factory reset (commands, not edits), and keyboard rebinds.
+the factory reset (commands, not edits), keyboard rebinds, and trusting or no longer
+trusting a plugin.
 
 #### The two earcon families (Sonification tab)
 

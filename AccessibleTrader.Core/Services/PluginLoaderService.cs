@@ -18,6 +18,9 @@ namespace AccessibleTrader.Core.Services
         void UnloadAll();
     }
 
+    /// <summary>One plugin file the policy saw: a display name, where it is and its SHA-256.</summary>
+    public sealed record PluginFileRecord(string Name, string FilePath, string Sha256);
+
     /// <summary>
     /// Policy that decides which plugin DLLs are allowed to load.
     /// Populate <see cref="TrustedSha256"/> with the hex SHA-256 digest of every
@@ -25,11 +28,186 @@ namespace AccessibleTrader.Core.Services
     /// <see cref="RequireTrusted"/> is <c>true</c>, any DLL whose hash is not
     /// in the allow-list is skipped. When <c>false</c>, unknown DLLs still load
     /// but are logged as a warning so a build pipeline can flag them.
+    ///
+    /// <para><b>The user's own trust list (2026-12-19).</b> The shipped manifest sits next to
+    /// the binary, which an installed copy cannot write to, so until now the only way to load a
+    /// third-party plugin was <c>ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS=1</c>, which turns the
+    /// check off for EVERY file, and a refused plugin was reported only to a log the desktop app
+    /// does not keep. Now the policy also reads a second manifest in the user's data folder
+    /// (<see cref="UserManifestFileName"/>), written by Settings, Plugins, one plugin at a time;
+    /// and it records what it refused and what it loaded unchecked (<see cref="Refused"/>,
+    /// <see cref="LoadedUnverified"/>) so startup can say so out loud. A trusted plugin is still
+    /// full trust: it runs in-process with the user's access. This decides WHICH code runs, not
+    /// what that code may do.</para>
     /// </summary>
     public sealed class PluginTrustPolicy
     {
+        /// <summary>The user's trust list, in their data folder, beside the drop-in Plugins folder.</summary>
+        public const string UserManifestFileName = "plugins_trusted.user.manifest";
+
         public HashSet<string> TrustedSha256 { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool RequireTrusted { get; set; }
+
+        /// <summary>True when <c>ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS</c> turned the check off.
+        /// Kept apart from <see cref="RequireTrusted"/> (which tests set freely) so only the real
+        /// switch is announced.</summary>
+        public bool UnverifiedAllowedBySwitch { get; private set; }
+
+        /// <summary>Where the user's trust list lives, or null where users cannot trust plugins
+        /// (the hosted site).</summary>
+        public string? UserManifestPath { get; private set; }
+
+        private readonly object _gate = new();
+        private readonly HashSet<string> _shipped = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _userTrusted = new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<PluginFileRecord> _refused = new();
+        private readonly List<PluginFileRecord> _loadedUnverified = new();
+
+        /// <summary>
+        /// The policy every head builds: the shipped manifest from <paramref name="baseDir"/>, the
+        /// user's own list from <paramref name="userDataDir"/> (null = no user trust, as on the hosted
+        /// site), and the environment switch. A missing shipped manifest leaves an empty allow-list,
+        /// which refuses every plugin: the enforcing default.
+        /// </summary>
+        public static PluginTrustPolicy ForInstall(string baseDir, string? userDataDir, bool unverifiedAllowed)
+        {
+            var policy = new PluginTrustPolicy { RequireTrusted = true };
+            try { policy.LoadManifest(Path.Combine(baseDir, "plugins_trusted.manifest")); }
+            catch { /* unreadable manifest: refuse everything, as above */ }
+            if (userDataDir != null)
+            {
+                try { policy.LoadUserManifest(Path.Combine(userDataDir, UserManifestFileName)); }
+                catch { /* an unreadable user list trusts nothing extra */ }
+            }
+            if (unverifiedAllowed)
+            {
+                policy.RequireTrusted = false;
+                policy.UnverifiedAllowedBySwitch = true;
+            }
+            return policy;
+        }
+
+        /// <summary>Plugins refused at load because no list trusts them, one per file.</summary>
+        public IReadOnlyList<PluginFileRecord> Refused { get { lock (_gate) return _refused.ToList(); } }
+
+        /// <summary>Plugins loaded with no check because the policy was not enforcing.</summary>
+        public IReadOnlyList<PluginFileRecord> LoadedUnverified { get { lock (_gate) return _loadedUnverified.ToList(); } }
+
+        /// <summary>The user's own trusted plugins: name and SHA-256 (no path; a hash is not a place).</summary>
+        public IReadOnlyList<PluginFileRecord> TrustedByUser
+        {
+            get { lock (_gate) return _userTrusted.Select(kv => new PluginFileRecord(kv.Value, "", kv.Key)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList(); }
+        }
+
+        /// <summary>A plugin's display name from its file: <c>AccessibleTrader.Plugins.AssetFeed.dll</c> is "AssetFeed".</summary>
+        public static string DisplayNameFor(string dllPath)
+        {
+            var name = Path.GetFileNameWithoutExtension(dllPath);
+            const string prefix = "AccessibleTrader.Plugins.";
+            return name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && name.Length > prefix.Length
+                ? name[prefix.Length..] : name;
+        }
+
+        internal void RecordRefused(string dllPath, string sha256) => Record(_refused, dllPath, sha256);
+        internal void RecordLoadedUnverified(string dllPath, string sha256) => Record(_loadedUnverified, dllPath, sha256);
+
+        private void Record(List<PluginFileRecord> list, string dllPath, string sha256)
+        {
+            var full = Path.GetFullPath(dllPath);
+            lock (_gate)
+            {
+                // The base folder is scanned with its subfolders and Plugins/ again on its own, and
+                // each plugin kind scans with its own pattern: one file is seen more than once.
+                if (list.Any(r => string.Equals(r.FilePath, full, StringComparison.Ordinal))) return;
+                list.Add(new PluginFileRecord(DisplayNameFor(full), full, sha256));
+            }
+        }
+
+        /// <summary>Reads the user's trust list. Same format as <see cref="LoadManifest"/>; the
+        /// comment after '#' is the plugin's name. Remembers the path so Trust can write back.</summary>
+        public int LoadUserManifest(string path)
+        {
+            UserManifestPath = path;
+            if (!File.Exists(path)) return 0;
+            int loaded = 0;
+            foreach (var rawLine in File.ReadAllLines(path))
+            {
+                var hashIdx = rawLine.IndexOf('#');
+                var hash = NormaliseHash(hashIdx >= 0 ? rawLine[..hashIdx] : rawLine);
+                if (hash == null) continue;
+                var name = hashIdx >= 0 ? rawLine[(hashIdx + 1)..].Trim() : "";
+                lock (_gate)
+                {
+                    _userTrusted[hash] = name.Length > 0 ? name : hash[..12];
+                    if (TrustedSha256.Add(hash)) loaded++;
+                }
+            }
+            return loaded;
+        }
+
+        /// <summary>
+        /// Adds one plugin to the user's trust list and saves it. It loads at the next start: the
+        /// plugin folders are scanned once per run. Throws if this install has no user list.
+        /// </summary>
+        public void TrustByUser(PluginFileRecord plugin)
+        {
+            var hash = NormaliseHash(plugin.Sha256) ?? throw new ArgumentException("Not a SHA-256 digest.", nameof(plugin));
+            if (UserManifestPath == null) throw new InvalidOperationException("This install has no user trust list.");
+            lock (_gate)
+            {
+                _userTrusted[hash] = CleanName(plugin.Name);
+                TrustedSha256.Add(hash);
+                _refused.RemoveAll(r => string.Equals(r.Sha256, hash, StringComparison.OrdinalIgnoreCase));
+                SaveUserManifest();
+            }
+        }
+
+        /// <summary>Removes one plugin from the user's trust list. A hash the shipped manifest also
+        /// lists stays trusted. Takes effect at the next start. Returns false if it was not there.</summary>
+        public bool StopTrustingByUser(string sha256)
+        {
+            var hash = NormaliseHash(sha256);
+            if (hash == null || UserManifestPath == null) return false;
+            lock (_gate)
+            {
+                if (!_userTrusted.Remove(hash)) return false;
+                if (!_shipped.Contains(hash)) TrustedSha256.Remove(hash);
+                SaveUserManifest();
+                return true;
+            }
+        }
+
+        private void SaveUserManifest()
+        {
+            var lines = new List<string>
+            {
+                "# Plugins you trusted in Settings, Plugins. One SHA-256 per line; the name follows '#'.",
+            };
+            lines.AddRange(_userTrusted.OrderBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase)
+                                       .Select(kv => $"{kv.Key}  # {kv.Value}"));
+            var dir = Path.GetDirectoryName(UserManifestPath!);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var tmp = UserManifestPath + ".tmp";
+            File.WriteAllLines(tmp, lines);
+            File.Move(tmp, UserManifestPath!, overwrite: true);
+        }
+
+        private static string CleanName(string name)
+        {
+            var clean = new string(name.Where(c => !char.IsControl(c) && c != '#').ToArray()).Trim();
+            return clean.Length > 0 ? clean : "Unnamed plugin";
+        }
+
+        /// <summary>A 64-character hex digest in upper case, or null. Tolerates a "sha256:" prefix,
+        /// colons and spaces.</summary>
+        private static string? NormaliseHash(string raw)
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) line = line[7..];
+            line = line.Replace(":", "").Replace(" ", "").Trim();
+            if (line.Length != 64 || !line.All(Uri.IsHexDigit)) return null;
+            return line.ToUpperInvariant();
+        }
 
         /// <summary>
         /// Hashes a plugin DLL and returns the hex SHA-256 digest. Returns
@@ -89,6 +267,7 @@ namespace AccessibleTrader.Core.Services
                     { hex = false; break; }
                 }
                 if (!hex) continue;
+                _shipped.Add(line);
                 if (TrustedSha256.Add(line)) loaded++;
             }
             return loaded;
@@ -231,6 +410,7 @@ namespace AccessibleTrader.Core.Services
                         if (_trust.RequireTrusted)
                         {
                             refusedForTrust++;
+                            if (hash != null) _trust.RecordRefused(dll, hash);
                             _logger.LogWarning(
                                 "Plugin {Dll} (sha256 {Hash}) is not in the trusted allow-list. " +
                                 "Skipping load (PluginTrustPolicy.RequireTrusted=true).",
@@ -238,6 +418,7 @@ namespace AccessibleTrader.Core.Services
                             continue;
                         }
 
+                        if (hash != null) _trust.RecordLoadedUnverified(dll, hash);
                         _logger.LogWarning(
                             "Loading UNVERIFIED plugin {Dll} (sha256 {Hash}). Add this hash to the " +
                             "trusted allow-list if the publisher is known, or enable RequireTrusted " +

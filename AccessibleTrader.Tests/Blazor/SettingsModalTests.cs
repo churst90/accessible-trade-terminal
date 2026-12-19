@@ -101,11 +101,12 @@ public class SettingsModalTests
         // after Sonification on 2026-09-06, with the other output channels, so that
         // Shift+F4 has a destination to name. The harness's IRuntimePlatform substitute
         // returns false for IsBrowserHost, which is the desktop head — the only head the
-        // Braille tab exists on.
+        // Braille tab exists on. Plugins joined after Keyboard on 2026-12-19 (local installs
+        // only; the harness is one).
         using var h = new BlazorTestHarness();
         var cut = OpenSettings(h);
 
-        foreach (var id in new[] { "tab-speech", "tab-narration", "tab-sonification", "tab-braille", "tab-appearance", "tab-keyboard", "tab-license", "tab-donate", "tab-about" })
+        foreach (var id in new[] { "tab-speech", "tab-narration", "tab-sonification", "tab-braille", "tab-appearance", "tab-keyboard", "tab-plugins", "tab-license", "tab-donate", "tab-about" })
         {
             ArrowOnTabList(cut, "ArrowRight");
             AssertSelected(cut, id);

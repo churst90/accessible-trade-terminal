@@ -225,6 +225,12 @@ public sealed class BlazorTestHarness : IDisposable
         Ctx.Services.AddSingleton(wavetables);
         // MainLayout/Toolbar/AddIndicatorModal inject DemoPolicy; no-op in tests.
         Ctx.Services.AddSingleton(new DemoPolicy(isDemo: false));
+        // Settings, Plugins reads the trust policy, which every head registers. A local install's
+        // shape: a user trust list, in a folder of this harness's own so Trust never writes to
+        // the real data folder.
+        PluginTrustRoot = Path.Combine(Path.GetTempPath(), "att-harness-trust-" + Guid.NewGuid().ToString("N"));
+        PluginTrust = PluginTrustPolicy.ForInstall(PluginTrustRoot, PluginTrustRoot, unverifiedAllowed: false);
+        Ctx.Services.AddSingleton(PluginTrust);
         // AlertDeliverySettings injects IDesktopNotifier. A bare substitute says IsAvailable
         // false — the hosted/demo shape — so the desktop switches are absent unless a test
         // turns them on.
@@ -399,5 +405,13 @@ public sealed class BlazorTestHarness : IDisposable
         return cut;
     }
 
-    public void Dispose() => Ctx.Dispose();
+    /// <summary>The trust policy Settings, Plugins sees; tests record refused plugins on it.</summary>
+    public PluginTrustPolicy PluginTrust { get; }
+    private string PluginTrustRoot { get; }
+
+    public void Dispose()
+    {
+        Ctx.Dispose();
+        try { if (Directory.Exists(PluginTrustRoot)) Directory.Delete(PluginTrustRoot, recursive: true); } catch { }
+    }
 }

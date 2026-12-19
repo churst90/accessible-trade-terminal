@@ -1441,6 +1441,139 @@
 
             </div>
 
+            @* ── Plugins tab (2026-12-19) ────────────────────────────────────
+               Trust one third-party plugin at a time. Until now the only way to load one was the
+               ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS switch, which turns the check off for every
+               file. Local installs only: the hosted site is one server for many people, so the tab
+               is not rendered there at all (SettingsTabs) and its policy has no user list to write.
+               Trusting is not staged for Save, so it asks first, like Delete theme. Plugin names
+               and paths come from file names: rendered as text, never markup. *@
+            @if (PluginsTabShown && PluginTrust is { } trust)
+            {
+                var waiting = trust.Refused;
+                var mine = trust.TrustedByUser;
+                <div role="tabpanel" id="tabpanel-plugins"
+                     aria-labelledby="tab-plugins"
+                     hidden="@(_activeTab != "Plugins")">
+                    @if (_pluginsChanged)
+                    {
+                        <p style="margin:0 0 12px;"><strong>Restart the terminal to apply your plugin changes.</strong></p>
+                    }
+                    @if (trust.UnverifiedAllowedBySwitch)
+                    {
+                        <p style="margin:0 0 12px;">
+                            <strong>Warning: unverified plugins are allowed.</strong> The
+                            ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS environment variable is on, so every
+                            plugin file loads without a check. What you trust here counts once it is off.
+                        </p>
+                        @if (trust.LoadedUnverified is { Count: > 0 } unchecked_)
+                        {
+                            <h3 style="font-size:1rem; margin:12px 0 6px;">Loaded without a check</h3>
+                            <ul style="margin:0 0 12px;">
+                                @foreach (var u in unchecked_)
+                                {
+                                    <li>@u.Name: @u.FilePath</li>
+                                }
+                            </ul>
+                        }
+                    }
+                    <p style="margin:0 0 12px;">
+                        A trusted plugin runs with your access: your files, saved keys and the network.
+                        Trust only plugins from people you trust, and compare the fingerprint with the one
+                        the author published.
+                    </p>
+
+                    <h3 id="s-plugins-waiting-heading" tabindex="-1" style="font-size:1rem; margin:12px 0 6px;">Not loaded: waiting for your trust</h3>
+                    @if (waiting.Count == 0)
+                    {
+                        <p style="margin:0 0 12px;">None.</p>
+                    }
+                    else
+                    {
+                        <ul style="list-style:none; padding:0; margin:0 0 12px;">
+                            @foreach (var w in waiting)
+                            {
+                                var p = w;
+                                string id = PluginElementId(p);
+                                bool newVersion = mine.Any(m => string.Equals(m.Name, p.Name, StringComparison.OrdinalIgnoreCase));
+                                <li style="border:1px solid var(--border-color); padding:8px 12px; margin-bottom:8px;">
+                                    <div role="group" aria-labelledby="@(id)-name">
+                                        <p style="margin:0 0 6px;">
+                                            <strong id="@(id)-name">@p.Name</strong>
+                                            @if (newVersion)
+                                            {
+                                                <span>: a new version of a plugin you trusted. Its fingerprint changed.</span>
+                                            }
+                                        </p>
+                                        <div class="modal-row">
+                                            <label for="@(id)-path" style="min-width:12em;">File</label>
+                                            <input id="@(id)-path" type="text" readonly value="@p.FilePath"
+                                                   aria-label="@($"File of {p.Name}")"
+                                                   spellcheck="false" autocomplete="off" style="flex:1; min-width:0;" />
+                                        </div>
+                                        @PluginFingerprintRow(p, id)
+                                        <div class="modal-row">
+                                            @if (_pendingPluginTrust == p.Sha256)
+                                            {
+                                                <button type="button" id="@(id)-confirm"
+                                                        style="color:#c00; font-weight:700;"
+                                                        aria-label="@($"Confirm trust {p.Name}")"
+                                                        @onclick="() => ConfirmTrustPluginAsync(p)">Confirm trust</button>
+                                                <button type="button" id="@(id)-cancel"
+                                                        aria-label="@($"Cancel, do not trust {p.Name}")"
+                                                        @onclick="() => CancelTrustPluginAsync(p)">Cancel</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" id="@(id)-trust"
+                                                        aria-label="@($"Trust {p.Name}. Asks for confirmation first.")"
+                                                        @onclick="() => ArmTrustPluginAsync(p)">Trust</button>
+                                            }
+                                        </div>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    <h3 id="s-plugins-trusted-heading" tabindex="-1" style="font-size:1rem; margin:12px 0 6px;">Trusted by you</h3>
+                    @if (mine.Count == 0)
+                    {
+                        <p style="margin:0 0 12px;">None.</p>
+                    }
+                    else
+                    {
+                        <ul style="list-style:none; padding:0; margin:0 0 12px;">
+                            @foreach (var t in mine)
+                            {
+                                var p = t;
+                                string id = PluginElementId(p);
+                                <li style="border:1px solid var(--border-color); padding:8px 12px; margin-bottom:8px;">
+                                    <div role="group" aria-labelledby="@(id)-name">
+                                        <p style="margin:0 0 6px;"><strong id="@(id)-name">@p.Name</strong></p>
+                                        @PluginFingerprintRow(p, id)
+                                        <div class="modal-row">
+                                            <button type="button" id="@(id)-stop"
+                                                    aria-label="@($"Stop trusting {p.Name}")"
+                                                    @onclick="() => StopTrustingPluginAsync(p)">Stop trusting</button>
+                                        </div>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    <div class="modal-row">
+                        <label for="s-plugins-folder" style="min-width:12em;">Your plugins folder</label>
+                        <input id="s-plugins-folder" type="text" readonly value="@UserPluginsFolder(trust)"
+                               spellcheck="false" autocomplete="off" style="flex:1; min-width:0;" />
+                        <button type="button" @onclick='() => CopyPluginTextAsync(UserPluginsFolder(trust), "Plugins folder")'
+                                aria-label="Copy the plugins folder">Copy</button>
+                    </div>
+                    <p id="s-plugins-status" role="status" style="margin:0; font-size:0.9em;">@_pluginsStatus</p>
+                </div>
+            }
+
             @* ── License tab ───────────────────────────────────────────────── *@
             <div role="tabpanel" id="tabpanel-license"
                  aria-labelledby="tab-license"
@@ -1564,7 +1697,7 @@
     // handler indexes into it. Two lists would drift, and a drifted list here means an
     // arrow key that lands on a tab that is not there.
     private static readonly string[] AllSettingsTabs =
-        { "General", "Speech", "Narration", "Sonification", "Braille", "Appearance", "Keyboard", "License", "Donate", "About" };
+        { "General", "Speech", "Narration", "Sonification", "Braille", "Appearance", "Keyboard", "Plugins", "License", "Donate", "About" };
 
     /// <summary>
     /// Braille sits with the other output channels — Speech, Narration, Sonification, Braille —
@@ -1574,9 +1707,10 @@
     /// disabled: a disabled control is something a screen-reader user has to walk past to learn
     /// is useless.
     /// </summary>
-    private string[] SettingsTabs => Platform.IsBrowserHost
-        ? AllSettingsTabs.Where(t => t != "Braille").ToArray()
-        : AllSettingsTabs;
+    private string[] SettingsTabs => AllSettingsTabs
+        .Where(t => t != "Braille" || !Platform.IsBrowserHost)
+        .Where(t => t != "Plugins" || PluginsTabShown)
+        .ToArray();
 
     private static string TabElementId(string tab) => "tab-" + tab.ToLowerInvariant();
 
@@ -1600,6 +1734,116 @@
     };
 
     private string _donateStatus = "";
+
+    // ── Plugins tab ───────────────────────────────────────────────────────
+
+    private PluginTrustPolicy? PluginTrust => ServiceProvider.GetService(typeof(PluginTrustPolicy)) as PluginTrustPolicy;
+
+    /// <summary>A local install, whose trust policy always has a user list (both heads build it
+    /// with PluginTrustPolicy.ForInstall). The hosted and demo sites have none, and the tab is
+    /// absent there rather than present and useless. Matches SettingsRegistry.IsAvailable, so
+    /// search never offers a tab that is not here.</summary>
+    private bool PluginsTabShown => Demo.Mode == HostMode.Full && PluginTrust?.UserManifestPath != null;
+
+    private string? _pendingPluginTrust;   // the SHA-256 whose Trust is waiting for Confirm
+    private bool _pluginsChanged;          // keeps the restart line up after any change
+    private string _pluginsStatus = "";
+
+    private static string PluginElementId(PluginFileRecord p) => "s-plugin-" + p.Sha256[..12].ToLowerInvariant();
+
+    private static string UserPluginsFolder(PluginTrustPolicy trust)
+        => Path.Combine(Path.GetDirectoryName(trust.UserManifestPath!) ?? "", "Plugins");
+
+    /// <summary>The fingerprint in lower case, as sha256sum prints it, so it can be checked character
+    /// by character against what the author published; Copy for comparing it elsewhere.</summary>
+    private RenderFragment PluginFingerprintRow(PluginFileRecord p, string id) => __builder =>
+    {
+        string hex = p.Sha256.ToLowerInvariant();
+        <div class="modal-row">
+            <label for="@(id)-sha" style="min-width:12em;">SHA-256 fingerprint</label>
+            <input id="@(id)-sha" type="text" readonly value="@hex"
+                   aria-label="@($"SHA-256 fingerprint of {p.Name}")"
+                   spellcheck="false" autocomplete="off"
+                   style="flex:1; min-width:0; font-family:monospace;" />
+            <button type="button" @onclick='() => CopyPluginTextAsync(hex, p.Name + " fingerprint")'
+                    aria-label="@($"Copy the {p.Name} fingerprint")">Copy</button>
+        </div>
+    };
+
+    private void SpeakPlugins(string text) => EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
+        text, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+
+    private async Task FocusPluginsAsync(string elementId)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", elementId); }
+        catch { /* best-effort */ }
+    }
+
+    /// <summary>First step: says what trusting means and moves to Confirm trust.</summary>
+    private async Task ArmTrustPluginAsync(PluginFileRecord p)
+    {
+        _pendingPluginTrust = p.Sha256;
+        SpeakPlugins($"Trust {p.Name}? It will run with your files, saved keys and the network. Confirm trust, or cancel.");
+        await FocusPluginsAsync(PluginElementId(p) + "-confirm");
+    }
+
+    private async Task CancelTrustPluginAsync(PluginFileRecord p)
+    {
+        _pendingPluginTrust = null;
+        SpeakPlugins($"Cancelled. {p.Name} is not trusted.");
+        await FocusPluginsAsync(PluginElementId(p) + "-trust");
+    }
+
+    /// <summary>Second step. Focus follows the plugin to Trusted by you, onto its Stop trusting
+    /// button, so the choice can be undone from where the user lands.</summary>
+    private async Task ConfirmTrustPluginAsync(PluginFileRecord p)
+    {
+        _pendingPluginTrust = null;
+        try
+        {
+            PluginTrust?.TrustByUser(p);
+            _pluginsChanged = true;
+            SpeakPlugins($"{p.Name} trusted. It is under Trusted by you. Restart the terminal to load it.");
+            await FocusPluginsAsync(PluginElementId(p) + "-stop");
+        }
+        catch (Exception ex)
+        {
+            SpeakPlugins($"{p.Name} could not be trusted: {ex.Message}");
+            await FocusPluginsAsync(PluginElementId(p) + "-trust");
+        }
+    }
+
+    /// <summary>Safe and reversible, so one step. The entry leaves the list; focus goes to its heading.</summary>
+    private async Task StopTrustingPluginAsync(PluginFileRecord p)
+    {
+        try
+        {
+            PluginTrust?.StopTrustingByUser(p.Sha256);
+            _pluginsChanged = true;
+            SpeakPlugins($"{p.Name} is no longer trusted. Restart the terminal to unload it.");
+        }
+        catch (Exception ex)
+        {
+            SpeakPlugins($"{p.Name} could not be removed: {ex.Message}");
+        }
+        await FocusPluginsAsync("s-plugins-trusted-heading");
+    }
+
+    private async Task CopyPluginTextAsync(string text, string what)
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _pluginsStatus = $"{what} copied.";
+        }
+        catch
+        {
+            _pluginsStatus = $"{what} could not be copied. Select the field and copy it.";
+        }
+        StateHasChanged();
+    }
 
     private RenderFragment DonationRow(DonationAddress d) => __builder =>
     {
