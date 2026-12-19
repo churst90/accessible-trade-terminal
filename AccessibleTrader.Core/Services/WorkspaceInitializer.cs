@@ -357,24 +357,15 @@ namespace AccessibleTrader.Core.Services
 
             // Reference levels — clear any stale and add fresh. Convert from the immutable
             // LevelDescriptor record to mutable LevelConfig so users can toggle them in
-            // the Properties modal without the hint being re-applied.
+            // the Properties modal without the hint being re-applied. The conversion is the
+            // one indicator levels use: until 2026-12-19 this copied its own list of fields and
+            // left out AboveLabel and BelowLabel, so a data plugin's zone names ("extreme
+            // fear", "greed") never reached the {zone} token or the crossing speech.
             if (hints.ReferenceLevels != null && hints.ReferenceLevels.Count > 0)
             {
                 price.Config.Levels.Clear();
                 foreach (var lvl in hints.ReferenceLevels)
-                {
-                    price.Config.Levels.Add(new LevelConfig
-                    {
-                        Name            = lvl.Name,
-                        Value           = lvl.Value,
-                        ColorHex        = lvl.ColorHex,
-                        DashStyle       = lvl.Dash,
-                        PlayEarcon      = lvl.PlayEarcon,
-                        EarconVolume    = lvl.EarconVolume,
-                        ZoneNoiseAmount = lvl.ZoneNoiseAmount,
-                        ZoneNoiseType   = lvl.ZoneNoiseType,
-                    });
-                }
+                    price.Config.Levels.Add(SeriesManagementService.FromDescriptor(lvl, lvl.Value));
             }
 
             // Component-level overrides — display type, speech template, color.
