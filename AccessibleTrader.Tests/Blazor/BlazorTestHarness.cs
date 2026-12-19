@@ -228,7 +228,7 @@ public sealed class BlazorTestHarness : IDisposable
         // Settings, Plugins reads the trust policy, which every head registers. A local install's
         // shape: a user trust list, in a folder of this harness's own so Trust never writes to
         // the real data folder.
-        PluginTrustRoot = Path.Combine(Path.GetTempPath(), "att-harness-trust-" + Guid.NewGuid().ToString("N"));
+        PluginTrustRoot = TestTemp.NewPath("att-harness-trust-");
         PluginTrust = PluginTrustPolicy.ForInstall(PluginTrustRoot, PluginTrustRoot, unverifiedAllowed: false);
         Ctx.Services.AddSingleton(PluginTrust);
         // AlertDeliverySettings injects IDesktopNotifier. A bare substitute says IsAvailable

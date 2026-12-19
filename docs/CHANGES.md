@@ -17,6 +17,12 @@ is rendered). `TheReleaseDocsNameTheVersionThatIsActuallyBuilt` passed because i
 text "## 2.18.0" appeared anywhere. It now strips HTML comments and wants the heading at the start of a
 line (red on eb621833's file, green on the repair).
 
+CI on 3227d0d2 then failed `TestTempScanTests`: the new plugin-trust tests (`PluginUserTrustTests`,
+`BlazorTestHarness`, `SettingsPluginsTabTests`) made folders straight under the system temp path, which the
+suite forbids because they are never cleaned up. They use `TestTemp` now. The same run failed the browser test
+`Moving_focus_to_the_chart_interrupts` once ("Focus on trading chart area." arrived without interrupt); nothing
+in 2.18.0 touches that path, and the next run decides whether it is a flake.
+
 ### 2026-12-19: Trust a plugin yourself, in Settings, Plugins; startup names what it refused; zone labels from plugins kept
 
 Prompted by the AssetFeed plugin offer (GitHub issue #3): its README told users to set

@@ -13,7 +13,7 @@ namespace AccessibleTrader.Tests;
 /// </summary>
 public sealed class PluginUserTrustTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-plugin-trust-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-plugin-trust-");
     private string PluginDir => Path.Combine(_root, "plugins");
     private string UserDir => Path.Combine(_root, "user");
     private string BaseDir => Path.Combine(_root, "base");

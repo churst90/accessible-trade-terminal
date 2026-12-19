@@ -81,7 +81,7 @@ public sealed class SettingsPluginsTabTests
     public void The_switch_is_shown_as_a_warning_with_what_it_let_through()
     {
         using var h = new BlazorTestHarness();
-        var policy = PluginTrustPolicy.ForInstall(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "att-unused-" + Guid.NewGuid().ToString("N")), unverifiedAllowed: true);
+        var policy = PluginTrustPolicy.ForInstall(TestTemp.NewDir("att-unused-base-"), TestTemp.NewPath("att-unused-"), unverifiedAllowed: true);
         policy.RecordLoadedUnverified("/plugins/AccessibleTrader.Plugins.AssetFeed.dll", Hash);
         h.Ctx.Services.AddSingleton(policy);
         var cut = Open(h);
