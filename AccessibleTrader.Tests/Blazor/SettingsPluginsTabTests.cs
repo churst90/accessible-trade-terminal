@@ -15,10 +15,19 @@ public sealed class SettingsPluginsTabTests
 {
     private const string Hash = "AB12CD34EF56AB12CD34EF56AB12CD34EF56AB12CD34EF56AB12CD34EF56AB12";
 
+    /// <summary>
+    /// Finds and clicks ON THE RENDERER DISPATCHER. Each click re-renders the modal and hands
+    /// its handlers new ids, so a Find on the test thread can return a button the next render
+    /// has already replaced (UnknownEventHandlerIdException). CI's two-core runners hit it;
+    /// `taskset -c 0,1` reproduces it. Same fix as ObjectTreeSelectionFollowsFocusTests.
+    /// </summary>
+    private static void Click(IRenderedComponent<AccessibleTrader.BlazorClient.Components.SettingsModal> cut, string selector) =>
+        cut.InvokeAsync(() => cut.Find(selector).Click()).GetAwaiter().GetResult();
+
     private static IRenderedComponent<AccessibleTrader.BlazorClient.Components.SettingsModal> Open(BlazorTestHarness h)
     {
         var cut = h.OpenModal<AccessibleTrader.BlazorClient.Components.SettingsModal>(bus => bus.Publish(new OpenSettingsEvent()));
-        cut.Find("#tab-plugins").Click();
+        Click(cut, "#tab-plugins");
         return cut;
     }
 
@@ -37,17 +46,17 @@ public sealed class SettingsPluginsTabTests
         Assert.NotNull(sha.GetAttribute("readonly"));
 
         // Step one asks; nothing is trusted yet.
-        cut.Find("button[aria-label='Trust AssetFeed. Asks for confirmation first.']").Click();
+        Click(cut, "button[aria-label='Trust AssetFeed. Asks for confirmation first.']");
         Assert.Empty(h.PluginTrust.TrustedByUser);
         Assert.DoesNotContain(Hash, h.PluginTrust.TrustedSha256);
 
         // Cancel leaves it waiting.
-        cut.Find("button[aria-label='Cancel, do not trust AssetFeed']").Click();
+        Click(cut, "button[aria-label='Cancel, do not trust AssetFeed']");
         Assert.Empty(h.PluginTrust.TrustedByUser);
-        cut.Find("button[aria-label='Trust AssetFeed. Asks for confirmation first.']").Click();
+        Click(cut, "button[aria-label='Trust AssetFeed. Asks for confirmation first.']");
 
         // Step two trusts it.
-        cut.Find("button[aria-label='Confirm trust AssetFeed']").Click();
+        Click(cut, "button[aria-label='Confirm trust AssetFeed']");
         Assert.Contains(Hash, h.PluginTrust.TrustedSha256);
         Assert.Single(h.PluginTrust.TrustedByUser);
         Assert.Empty(h.PluginTrust.Refused);
@@ -61,7 +70,7 @@ public sealed class SettingsPluginsTabTests
         Assert.Contains(h.Ctx.JSInterop.Invocations, i => i.Identifier == "accessibleTrader.focusElement"
             && Equals(i.Arguments[0], "s-plugin-ab12cd34ef56-stop"));
 
-        cut.Find("button[aria-label='Stop trusting AssetFeed']").Click();
+        Click(cut, "button[aria-label='Stop trusting AssetFeed']");
         Assert.Empty(h.PluginTrust.TrustedByUser);
         Assert.DoesNotContain(Hash, h.PluginTrust.TrustedSha256);
     }

@@ -5832,7 +5832,9 @@ which add-ons from other people may run. A plugin is a file named
 `AccessibleTrader.Plugins.Something.dll` that you put in **your plugins folder** (the tab
 shows its path, with a Copy button). The terminal does not run one until you have trusted
 it. At startup it tells you which it skipped: "1 plugin was not loaded because you have not
-trusted it: AssetFeed. To trust it, open Settings, Plugins tab."
+trusted it: AssetFeed. To trust it, open Settings, Plugins tab." It comes after any warning
+about unreadable settings files, and it is not held like an error: your first key press
+interrupts it, and the same list is always in the Plugins tab.
 
 **Read this before you trust anything.** A plugin is a program. Once trusted it runs inside
 the terminal with your access: your files, your saved exchange keys and the network. The

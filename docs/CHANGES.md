@@ -20,8 +20,21 @@ line (red on eb621833's file, green on the repair).
 CI on 3227d0d2 then failed `TestTempScanTests`: the new plugin-trust tests (`PluginUserTrustTests`,
 `BlazorTestHarness`, `SettingsPluginsTabTests`) made folders straight under the system temp path, which the
 suite forbids because they are never cleaned up. They use `TestTemp` now. The same run failed the browser test
-`Moving_focus_to_the_chart_interrupts` once ("Focus on trading chart area." arrived without interrupt); nothing
-in 2.18.0 touches that path, and the next run decides whether it is a flake.
+`Moving_focus_to_the_chart_interrupts` ("Focus on trading chart area." arrived without interrupt), and the run
+on 3c643efc failed it again, plus `SettingsPluginsTabTests` with bUnit's `UnknownEventHandlerIdException`.
+
+Both were real. The browser test was a bug in this release: the new startup plugin-trust sentence was
+published as `FeedbackType.Error`, which is spoken on the Critical channel whatever the publisher's
+`Interrupt: false` says, and the router holds a Critical utterance's priority for up to four seconds. So
+every start with a refused plugin queued the user's first keys behind it. The browser host refuses all 35
+Debug-built plugins (no manifest beside a Debug build), so it says that sentence on every start, and the
+focus announcement came out queued: 3 of 3 runs locally. The sentence now goes on the Interface channel
+(never muted, still plays the error earcon, still waits for the Critical quarantine warning before it,
+but a key press interrupts it). The browser test is the guard: red 3 of 3 with the sentence on Critical,
+green with it on Interface, and green with the announcement switched off. The bUnit test clicked
+elements found on the test thread, which a re-render can replace first; it reproduced 3 of 3 under
+`taskset -c 0,1` and now finds and clicks on the renderer dispatcher (5 of 5 green), the same fix as
+`ObjectTreeSelectionFollowsFocusTests`.
 
 ### 2026-12-19: Trust a plugin yourself, in Settings, Plugins; startup names what it refused; zone labels from plugins kept
 

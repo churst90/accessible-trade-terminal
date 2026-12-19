@@ -15,7 +15,8 @@ the December security patch. **On Windows, the app now asks for the .NET 10 Desk
 - **Choose which plugins to trust: Settings, Plugins.** A plugin someone else wrote (a file named
   `AccessibleTrader.Plugins.Something.dll` in your plugins folder) does not run until you trust
   it. At startup the terminal now says which ones it skipped: "1 plugin was not loaded because
-  you have not trusted it: AssetFeed. To trust it, open Settings, Plugins tab." The tab shows each
+  you have not trusted it: AssetFeed. To trust it, open Settings, Plugins tab." Pressing any key
+  cuts that sentence off; the same list stays in the tab. The tab shows each
   plugin's file and fingerprint, asks before it trusts anything, and lists what you have trusted
   with a Stop trusting button. Restart the terminal for a change to take effect. A trusted plugin
   runs with your access (your files, saved keys and the network), so trust only plugins from

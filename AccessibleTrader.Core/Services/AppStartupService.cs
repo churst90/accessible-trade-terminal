@@ -401,9 +401,17 @@ namespace AccessibleTrader.Core.Services
             if (message == null) return;
 
             _logger.LogWarning("Plugin trust: {Message}", message);
-            // Not an interrupt: the quarantine warning above may still be speaking.
+            // The Interface channel, not the Error type's default Critical: Critical holds priority
+            // for up to four seconds, and this is said at every start, so the user's first keys
+            // after launch were queued behind it (the browser test Moving_focus_to_the_chart_interrupts
+            // caught it: its host refuses all 35 Debug-built plugins). Interface is never muted,
+            // still plays the error earcon, and still waits for the quarantine warning above,
+            // which is Critical. The Error arm always asks to interrupt (it ignores Interrupt: false,
+            // kept here only as the intent); at priority 0 that can cut off only Chart or Interface
+            // speech, and later Critical or Event startup speech can cut it off in turn.
             _services.GetService<IEventBus>()?.Publish(new FeedbackRequestEvent(
-                FeedbackType.Error, message, Interrupt: false, IsUserInitiated: false));
+                FeedbackType.Error, message, Interrupt: false, IsUserInitiated: false,
+                Channel: SpeechChannel.Interface));
         }
 
         private void WarnAboutUnimplementedPlatformFeatures()
