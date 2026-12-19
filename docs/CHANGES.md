@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.18.0] — 2026-12-19
+
+Cody, 2026-12-19: "push main and run ci and generate the new zips, cut the new minor release ... and
+update the website and vps". Everything since 2.17.0 below; none of the app changes heard by him before
+the cut. Runtime raised to **10.0.16** (2026-12-08, a security release, 23 CVEs): the WebHost zips and
+the Mac app carry it, the Windows app asks for it and its setup checks for it.
+
 ### 2026-12-19: Trust a plugin yourself, in Settings, Plugins; startup names what it refused; zone labels from plugins kept
 
 Prompted by the AssetFeed plugin offer (GitHub issue #3): its README told users to set

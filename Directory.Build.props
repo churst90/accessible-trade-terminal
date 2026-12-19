@@ -5,7 +5,7 @@
        assembly version, and Settings > About via the assembly informational
        version read at runtime. Bump ONLY here on release. -->
   <PropertyGroup>
-    <Version>2.17.0</Version>
+    <Version>2.18.0</Version>
   </PropertyGroup>
 
   <!-- ── The .NET runtime the downloads carry ──────────────────────────────
@@ -36,7 +36,7 @@
        before each release (nuget.org, Microsoft.NETCore.App.Runtime.linux-x64);
        the release job warns when a newer one exists. -->
   <PropertyGroup>
-    <ShippedRuntimeVersion>10.0.15</ShippedRuntimeVersion>
+    <ShippedRuntimeVersion>10.0.16</ShippedRuntimeVersion>
     <TargetLatestRuntimePatch Condition="'$(PinShippedRuntime)' == 'true'">true</TargetLatestRuntimePatch>
   </PropertyGroup>
 

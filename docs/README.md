@@ -108,7 +108,10 @@ Every one of these is also a toolbar button — row 1 opens panels, row 2 change
 
 ## Current Status (2026-12-06)
 
-The latest release is **2.17.0** (2026-12-06): the bar-close readout grouped per indicator and
+The latest release is **2.18.0** (2026-12-19): per-plugin trust in Settings, Plugins (with a startup
+notice of plugins not loaded, and a warning while the unverified-plugins switch is on), a data plugin's
+zone labels kept, forming signals on every tab and restored tabs loading their bars, a mono error tone,
+and .NET 10.0.16. None of it was heard by Cody before the cut. **2.17.0** (2026-12-06): the bar-close readout grouped per indicator and
 uncapped (a notification shows five and "And N more items"), "N bars ago on <date>" for late
 signals, an opt-in "Narrate indicator signals as they form", signal looks on background tabs,
 Properties colours by name and hex (and Bearish Color now drawn), and Linux drivers for the Dot Pad

@@ -86,7 +86,7 @@ The Windows app carries no runtime; its runtimeconfig.json asks for that same ve
 patch, so Windows will not start it on an older one, and its installer checks for it. The release
 job refuses zips carrying or asking for any other runtime, and warns when a newer patch is out. The
 hosted server is framework-dependent: install the same runtime on the VPS when deploying. When the
-pin rises, the README's and QUICKSTART's "10.0.15 or later" rise with it. On the VPS, publish with
+pin rises, the README's and QUICKSTART's "10.0.16 or later" rise with it. On the VPS, publish with
 `-p:PinShippedRuntime=true` too, after installing that runtime: its runtimeconfig then asks for it,
 so the services cannot quietly start on an older one.
 
