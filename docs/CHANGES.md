@@ -11,6 +11,17 @@ update the website and vps". Everything since 2.17.0 below; none of the app chan
 the cut. Runtime raised to **10.0.16** (2026-12-08, a security release, 23 CVEs): the WebHost zips and
 the Mac app carry it, the Windows app asks for it and its setup checks for it.
 
+**Released 2026-12-19:** tag `v2.18.0` = ee5e4d33, after CI went green on all three workflows (the two
+commits before it failed CI; see below). Release run 50507778402: all 7 downloads plus `SHA256SUMS.txt`
+and `plugins_trusted.manifest`; the checksums verify, and in every zip all 35 plugin DLLs hash to a line of
+the shipped manifest (so a fresh install does not say "35 plugins were not loaded"); stamp
+2.18.0+ee5e4d33, runtimeconfig 10.0.16. Notes set by hand from WHATSNEW, with the not-heard caveat.
+**VPS** 16:08 UTC: both services on 2.18.0+ee5e4d33, /proc maps show 10.0.16, NRestarts 0, no errors,
+capabilities unchanged, publish `/opt/at-publish-20261219d`, rollbacks `rollback-1219-160800`.
+**Website** the same session: download sizes and "10.0.16 or later" (both places; the first pass changed
+only one, caught by a grep of the live page), status, developers, llms.txt, sitemap lastmods, docs-content x6
+from the tag, llms-full regenerated; all 20 public pages 200; backup `~/backups/trade-site-20261219-1608.tgz`.
+
 The bump commit eb621833 broke What's New: the edit found "## Unreleased" inside the file's own HTML
 comment, so the 2.18.0 section landed inside an unclosed comment with no heading (a blank page wherever it
 is rendered). `TheReleaseDocsNameTheVersionThatIsActuallyBuilt` passed because it only asked whether the
