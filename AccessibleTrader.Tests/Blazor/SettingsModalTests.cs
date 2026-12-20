@@ -8,6 +8,7 @@
 // (a test send routes to the right channel; a misconfigured channel is not called; the
 // settings are written before the send) is unchanged by which dialog the fields sit in.
 
+using System.Text;
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Sdk.Alerts;
@@ -459,6 +460,44 @@ public class SettingsModalTests
         });
         Assert.Empty(cut.FindAll("[data-control-id='s-speech-output']"));
         Assert.Empty(cut.FindAll("#s-speech-output"));
+    }
+
+    [Fact]
+    public void SettingsModal_ShowsNoEmDashesOnAnyTabOrInSearchResults()
+    {
+        // Some voices read an em dash as "dash". Visit every tab and read the rendered text,
+        // then search, and assert no em dash is shown. The floors below keep the guard honest:
+        // a wrong selector or an early exit would check nothing and still pass.
+        using var h = new BlazorTestHarness();
+        var cut = OpenSettings(h);
+
+        var tabs = cut.FindAll("[role='tab']");
+        Assert.True(tabs.Count >= 10, $"only {tabs.Count} tabs found; the tab row did not render");
+
+        var checkedText = new StringBuilder();
+        int visited = 0;
+        foreach (var tab in tabs)
+        {
+            string id = tab.GetAttribute("id")!;
+            cut.Find($"#{id}").Click();
+            cut.WaitForAssertion(() => Assert.Equal("true", cut.Find($"#{id}").GetAttribute("aria-selected")));
+            var panel = cut.FindAll("[role='tabpanel']").Single(p => p.GetAttribute("hidden") == null);
+            checkedText.Append(panel.TextContent);
+            visited++;
+        }
+
+        Assert.True(visited >= tabs.Count, $"visited {visited} of {tabs.Count} tabs");
+        Assert.True(checkedText.Length > 2000,
+            $"only {checkedText.Length} characters of settings text were checked; the guard is not reading the dialog");
+        Assert.DoesNotContain("—", checkedText.ToString());
+
+        cut.Find("input#s-search").Input("e");
+        cut.WaitForAssertion(() =>
+        {
+            var results = cut.FindAll("[data-control-id]");
+            Assert.True(results.Count > 0, "the search returned no results to check");
+            Assert.DoesNotContain("—", cut.Find("[aria-label='Setting search results']").TextContent);
+        });
     }
 
     [Fact]
