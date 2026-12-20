@@ -1202,6 +1202,21 @@
                     </div>
 
                     <div class="modal-row">
+                        <label for="s-headline-markers">Draw headline markers</label>
+                        <input id="s-headline-markers" type="checkbox"
+                               checked="@_showHeadlineMarkers"
+                               @onchange="OnHeadlineMarkersChanged"
+                               aria-describedby="s-headline-markers-hint" />
+                    </div>
+                    <div class="modal-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+                        <span id="s-headline-markers-hint" style="font-size:0.85rem;color:var(--text-muted);">
+                            Draws a small triangle under each bar that has a news headline. The triangle is solid
+                            when one of the headlines is marked important, and hollow otherwise. Headlines are spoken either
+                            way.
+                        </span>
+                    </div>
+
+                    <div class="modal-row">
                         <label for="s-visual-earcons">Visual earcons</label>
                         <input id="s-visual-earcons" type="checkbox"
                                checked="@_visualEarcons"
@@ -1981,6 +1996,7 @@
     private bool _visualEarcons;
     private bool _showPatternVisuals;
     private bool _showDaySeparators;
+    private bool _showHeadlineMarkers;
     private bool _colorVisionSafe;
     private bool _hollowUpCandles;
     private int _uiScale = 100;
@@ -2153,6 +2169,20 @@
         EventBus.Publish(new RedrawEvent());
     }
 
+    /// <summary>Applied immediately, like day separators; Cancel puts it back.</summary>
+    private void OnHeadlineMarkersChanged(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _showHeadlineMarkers = e.Value is bool b && b;
+        App.ShowHeadlineMarkers = _showHeadlineMarkers;
+        App.Save();
+        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
+            _showHeadlineMarkers
+                ? "Headline markers on. Headlines are still spoken."
+                : "Headline markers off. Headlines are still spoken.",
+            true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        EventBus.Publish(new RedrawEvent());
+    }
+
     /// <summary>
     /// Cody, 2026-09-06: an app that does not close when you close it is a surprise, so the
     /// switch has to say what it now does rather than change the window's behaviour in silence.
@@ -2261,6 +2291,7 @@
     private int    _uiScaleInitial;
     private bool   _showPatternVisualsInitial;
     private bool   _showDaySeparatorsInitial;
+    private bool   _showHeadlineMarkersInitial;
     private bool   _visualEarconsInitial;
     private bool   _colorVisionSafeInitial;
     private bool   _hollowUpCandlesInitial;
@@ -2778,6 +2809,7 @@
         // had been left, so the box disagreed with the chart it controls.
         _showPatternVisuals = App.ShowChartPatternVisuals;
         _showDaySeparators = App.ShowDaySeparators;
+        _showHeadlineMarkers = App.ShowHeadlineMarkers;
         _colorVisionSafe = App.ColorVisionSafe;
         _hollowUpCandles = App.HollowUpCandles;
         _toolbarCaptions = App.ShowToolbarCaptions;
@@ -2799,6 +2831,7 @@
         _tradeStatusFigureInitial  = _tradeStatusFigure;
         _showPatternVisualsInitial = _showPatternVisuals;
         _showDaySeparatorsInitial  = _showDaySeparators;
+        _showHeadlineMarkersInitial = _showHeadlineMarkers;
         _visualEarconsInitial      = _visualEarcons;
         _colorVisionSafeInitial    = _colorVisionSafe;
         _hollowUpCandlesInitial    = _hollowUpCandles;
@@ -3000,6 +3033,12 @@
         {
             _showDaySeparators = _showDaySeparatorsInitial;
             App.ShowDaySeparators = _showDaySeparators;
+            changed = true;
+        }
+        if (_showHeadlineMarkers != _showHeadlineMarkersInitial)
+        {
+            _showHeadlineMarkers = _showHeadlineMarkersInitial;
+            App.ShowHeadlineMarkers = _showHeadlineMarkers;
             changed = true;
         }
         if (_visualEarcons != _visualEarconsInitial)
