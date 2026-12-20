@@ -19,6 +19,9 @@ Not released yet, and not heard by Cody.
   it, filled when a headline is important and hollow otherwise, so someone looking at the chart with
   you can see where the news landed. Nothing you hear changed. To turn them off: Settings, Appearance,
   "Draw headline markers". They are not drawn on Renko and the other brick charts.
+- **The NEWS list survives a restart.** The headlines you had (up to 3,000, from the last 35 days)
+  are still in the Go bar's NEWS list after you close and reopen the terminal. Bringing the saved
+  list back reads nothing out.
 - **Context menus say their names.** The chart's right-click menu is announced as "Chart actions
   menu opened" instead of "ChartContextMenu dialog opened", and a drawing's as "Drawing actions menu".
 - **The theme editor's colours work by ear.** Each colour is a list of named colours plus a hex

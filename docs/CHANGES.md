@@ -43,6 +43,12 @@ logged by exception type and never thrown, and an unparseable file moved aside w
   `RedrawEvent`, 1. Each built and was restored with `cmp`.
 - **Caveats:** not tried by Cody; up to 30 seconds of headlines lost on a crash; the gate's
   in-memory seen set still resets on restart.
+  Claude's review: `Said` only drives the NEWS list's ", not said", so a restored record cannot be
+  spoken again. The public demo shares one app-data folder, so its visitors share one headlines.json
+  (public data; one visitor's "said" marks show for the others). On the desktop the save on close
+  depends on the app disposing its services; a hard kill loses up to 30 s. Own sabotage: a save that
+  drops what another instance wrote (no merge with the file) 2 red. Wide filter (headline, news,
+  EDGAR, Finnhub, change log, DI, WebHost, guards, narration) 1617 green.
 
 **Housekeeping accessibility: theme editor ColorField, context menus named as menus, no em dashes in Settings, 2026-12-19.** Three small leftovers from the accessibility review.
 

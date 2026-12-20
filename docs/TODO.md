@@ -81,6 +81,10 @@ items below (the ladder, bars ago, forming signals, background looks, colours by
 sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
 trust, so that item stays open until he has run 2.18.0.
 
+- [ ] **The NEWS list after a restart** (2026-12-19, local main, not in 2.18.0). Let headlines come in
+  for a few minutes, close the terminal, open it again, and type NEWS in the Go bar: what you had
+  should still be there, including other symbols and filings, with the ones you heard not marked
+  "not said". Up to 30 seconds of the newest can be lost if the terminal crashes rather than closes.
 - [ ] **Context menus and the theme editor's colours** (2026-12-19, local main, not in 2.18.0).
   Open the chart's context menu (Shift+F10 or the Applications key on the chart): it should say
   "Chart actions menu opened", and on Escape "Chart actions menu closed"; a drawing's menu says
@@ -271,8 +275,6 @@ Open questions kept from the heard items:
   brings it back.
 - [ ] **Measure Finnhub's listing delay** (a story's `datetime` to the moment it is listed) during US
   weekday hours; the 2026-11-20 recorder ran after the close.
-- [ ] **The kept headline list is in memory**: a restart empties it (the backfill refills the focused
-  chart's own).
 - [ ] **Unchecked**: class shares (BRK.B) in EDGAR and Finnhub; foreign listings' (20-F) company names.
   Finnhub is polled per window (each at most 15 a minute of the key's 60).
 - [ ] **The stored US release dates end in December 2027** (refreshed 2026-12-19; last CPI 10 Dec,
