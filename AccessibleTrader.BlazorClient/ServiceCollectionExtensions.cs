@@ -800,6 +800,7 @@ namespace AccessibleTrader.BlazorClient
             // Headlines on the bars they arrived in (period jumps, the arrow clause, Alt+Shift+D) and
             // the Go bar's NEWS list: one history the three wires and the chart's backfill fill.
             services.AddSingleton<AccessibleTrader.Core.Services.Headlines.HeadlineHistory>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Headlines.HeadlineHistoryStore>();
             services.AddSingleton<AccessibleTrader.Core.Services.Headlines.HeadlineBackfill>();
             services.AddSingleton<AccessibleTrader.Core.Services.Headlines.IHeadlineBarMap,
                 AccessibleTrader.Core.Services.Headlines.HeadlineBarMap>();

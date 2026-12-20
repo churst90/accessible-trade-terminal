@@ -39,26 +39,44 @@ namespace AccessibleTrader.Core.Services.Headlines
     /// </list>
     /// Thread-safe: the wires add from their own loops while the keys read.
     /// </summary>
-    public sealed class HeadlineHistory
+    public sealed class HeadlineHistory : IDisposable
     {
         public const int Cap = 3000;
         public static readonly TimeSpan SameStoryReach = TimeSpan.FromHours(2);
+        public static readonly TimeSpan KeepFor = TimeSpan.FromDays(35);
+        public static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(30);
 
         private readonly object _lock = new();
         private readonly List<HeadlineRecord> _records = new();
         private readonly Dictionary<string, HashSet<string>> _words = new(StringComparer.Ordinal);
         private readonly IEventBus? _bus;
         private readonly IWorkspaceStore? _store;
+        private readonly HeadlineHistoryStore? _headlineStore;
+        private readonly TimeProvider? _time;
+        private ITimer? _saveTimer;
+        private bool _saveScheduled;
+        private bool _dirty;
+        private bool _disposed;
         private int _version;
 
         /// <param name="bus">When supplied with <paramref name="store"/>, a record added for the
         /// focused chart's symbol publishes <see cref="ChartRepaintEvent"/> so the chart redraws its
         /// headline marker without waiting for the next tick.</param>
         /// <param name="store">The workspace state read to find the focused chart's symbol.</param>
-        public HeadlineHistory(IEventBus? bus = null, IWorkspaceStore? store = null)
+        /// <param name="headlineStore">Where the list is loaded and saved; null keeps it in memory.</param>
+        public HeadlineHistory(
+            IEventBus? bus = null,
+            IWorkspaceStore? store = null,
+            HeadlineHistoryStore? headlineStore = null)
         {
             _bus = bus;
             _store = store;
+            _headlineStore = headlineStore;
+            if (headlineStore != null)
+            {
+                _time = headlineStore.Time;
+                LoadFromStore(headlineStore);
+            }
         }
 
         /// <summary>Bumps on every change, so a reader can tell a stale copy.</summary>
@@ -84,37 +102,136 @@ namespace AccessibleTrader.Core.Services.Headlines
 
         public void Add(HeadlineRecord record)
         {
-            bool added = false;
+            bool added;
             lock (_lock)
             {
-                if (_records.Any(r => r.Key == record.Key
-                        && string.Equals(r.Symbol, record.Symbol, StringComparison.OrdinalIgnoreCase)))
-                    return;
-
-                var words = NewsStoryWords.StoryWords(record.Text);
-                foreach (var r in _records)
-                {
-                    if (!string.Equals(r.Symbol, record.Symbol, StringComparison.OrdinalIgnoreCase)) continue;
-                    if ((r.PublishedUtc - record.PublishedUtc).Duration() > SameStoryReach) continue;
-                    if (_words.TryGetValue(r.Key, out var w) && NewsStoryWords.SameStory(w, words)) return;
-                }
-
-                _records.Add(record);
-                _words[record.Key] = words;
-                if (_records.Count > Cap)
-                {
-                    var oldest = _records.OrderBy(r => r.PublishedUtc).Take(_records.Count - Cap).ToList();
-                    foreach (var o in oldest)
-                    {
-                        _records.Remove(o);
-                        if (!_records.Any(r => r.Key == o.Key)) _words.Remove(o.Key);
-                    }
-                }
-                _version++;
-                added = true;
+                added = AddLocked(record);
+                if (added) MarkDirtyLocked();
             }
             if (added && _bus != null && IsFocusedSymbol(record.Symbol))
                 _bus.Publish(new ChartRepaintEvent());
+        }
+
+        private bool AddLocked(HeadlineRecord record)
+        {
+            if (_records.Any(r => r.Key == record.Key
+                    && string.Equals(r.Symbol, record.Symbol, StringComparison.OrdinalIgnoreCase)))
+                return false;
+
+            var words = NewsStoryWords.StoryWords(record.Text);
+            foreach (var r in _records)
+            {
+                if (!string.Equals(r.Symbol, record.Symbol, StringComparison.OrdinalIgnoreCase)) continue;
+                if ((r.PublishedUtc - record.PublishedUtc).Duration() > SameStoryReach) continue;
+                if (_words.TryGetValue(r.Key, out var w) && NewsStoryWords.SameStory(w, words)) return false;
+            }
+
+            _records.Add(record);
+            _words[record.Key] = words;
+            if (_records.Count > Cap)
+            {
+                var oldest = _records.OrderBy(r => r.PublishedUtc).Take(_records.Count - Cap).ToList();
+                foreach (var o in oldest)
+                {
+                    _records.Remove(o);
+                    if (!_records.Any(r => r.Key == o.Key)) _words.Remove(o.Key);
+                }
+            }
+            _version++;
+            return true;
+        }
+
+        internal static List<HeadlineRecord> Normalize(IEnumerable<HeadlineRecord> records, DateTime nowUtc)
+        {
+            var cutoff = nowUtc - KeepFor;
+            var coalesced = new List<HeadlineRecord>();
+            var index = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var r in records)
+            {
+                if (r == null || string.IsNullOrEmpty(r.Key) || string.IsNullOrEmpty(r.Symbol)
+                    || r.Text == null || r.PublishedUtc < cutoff) continue;
+                string id = r.Key + "\0" + r.Symbol.ToUpperInvariant();
+                if (index.TryGetValue(id, out int i))
+                {
+                    var prev = coalesced[i];
+                    var chosen = r.PublishedUtc >= prev.PublishedUtc ? r : prev;
+                    coalesced[i] = chosen with { Said = prev.Said || r.Said };
+                }
+                else
+                {
+                    index[id] = coalesced.Count;
+                    coalesced.Add(r);
+                }
+            }
+
+            var history = new HeadlineHistory();
+            foreach (var r in coalesced) history.AddLocked(r);
+            return history._records.ToList();
+        }
+
+        private void LoadFromStore(HeadlineHistoryStore store)
+        {
+            var cutoff = _time!.GetUtcNow().UtcDateTime - KeepFor;
+            var loaded = store.Load();
+            lock (_lock)
+            {
+                foreach (var record in loaded)
+                {
+                    if (record == null || string.IsNullOrEmpty(record.Key)
+                        || string.IsNullOrEmpty(record.Symbol) || record.Text == null
+                        || record.PublishedUtc < cutoff) continue;
+                    AddLocked(record);
+                }
+            }
+        }
+
+        private void MarkDirtyLocked()
+        {
+            if (_headlineStore == null) return;
+            _dirty = true;
+            if (_disposed || _saveScheduled) return;
+
+            _saveScheduled = true;
+            if (_saveTimer == null)
+                _saveTimer = _time!.CreateTimer(_ => OnSaveTimer(), null, SaveDelay, Timeout.InfiniteTimeSpan);
+            else
+                _saveTimer.Change(SaveDelay, Timeout.InfiniteTimeSpan);
+        }
+
+        private void OnSaveTimer()
+        {
+            var store = _headlineStore;
+            if (store == null) return;
+
+            IReadOnlyList<HeadlineRecord>? snapshot = null;
+            lock (_lock)
+            {
+                _saveScheduled = false;
+                if (_disposed || !_dirty) return;
+                _dirty = false;
+                snapshot = _records.ToList();
+            }
+            store.Save(snapshot);
+        }
+
+        public void Dispose()
+        {
+            var store = _headlineStore;
+            IReadOnlyList<HeadlineRecord>? snapshot = null;
+            lock (_lock)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _saveScheduled = false;
+                _saveTimer?.Dispose();
+                _saveTimer = null;
+                if (_dirty)
+                {
+                    _dirty = false;
+                    snapshot = _records.ToList();
+                }
+            }
+            if (store != null && snapshot != null) store.Save(snapshot);
         }
 
         private bool IsFocusedSymbol(string symbol)
@@ -137,7 +254,11 @@ namespace AccessibleTrader.Core.Services.Headlines
                     _records[i] = _records[i] with { Said = true };
                     changed = true;
                 }
-                if (changed) _version++;
+                if (changed)
+                {
+                    _version++;
+                    MarkDirtyLocked();
+                }
             }
         }
 
