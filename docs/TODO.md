@@ -56,7 +56,7 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 - **Screen-reader pass of the Windows setup** (NVDA or JAWS). The runner installs, upgrades and
   uninstalls it silently and checks every file; nobody has gone through its screens.
 
-- **Try 2.17.0** (released 2026-12-06; the VPS runs the same build): the Windows setup or zip from
+- **Try 2.18.0** (released 2026-12-19; the VPS runs the same build): the Windows setup or zip from
   the download page, or your local server after a restart. What is not yet heard is listed under
   "To hear"; all of 2.17.0's speech changes are there.
 - **Downloads** (since 2026-11-28): `~/bin/att-downloads.sh` on the VPS prints GitHub's count per
@@ -79,7 +79,7 @@ components". Caveats for these are in CHANGES (2.15.0).
 item below that is heard is ticked. Still open, because they are not heard: day separators (drawn only),
 the 9-13 against TradingView (a side-by-side check), and the manual read as a newcomer.
 
-- [ ] **Settings, Plugins: trust one plugin at a time** (2026-12-19, local main, not in a release; restart
+- [ ] **Settings, Plugins: trust one plugin at a time** (2026-12-19, in 2.18.0; restart
   your local server). Put any third-party `AccessibleTrader.Plugins.*.dll` (AssetFeed's, issue #3, once
   built) in your plugins folder and restart, with `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` NOT set.
   Startup should say "1 plugin was not loaded because you have not trusted it: AssetFeed. To trust it,

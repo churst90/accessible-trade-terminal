@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Website FAQ, 2026-12-19 (no app change):** a visitor's demo (Firefox 162, Linux) showed "An unhandled
+error has occurred" about a second after connecting, twice, as the first chart began loading. The demo
+log held Firefox's `can't access property "insertBefore", n.parentNode is null`: something outside the
+page had changed the parts it draws. Clean Firefox 159 (four tries) and a simulated page translator did
+not reproduce it. Cody, the same day: the visitor's extensions (uBlock Origin and others, left on in
+private windows) were the cause; turning them off fixed it. Added FAQ row 15 (category platform, order
+95), "The chart says 'An unhandled error has occurred.' What should I do?", worded with the
+accessibility lead's review. It also appears in the FAQ page's structured data. Backup
+`~/backups/faqs-20261219.sql`.
+
 ## [2.18.0] — 2026-12-19
 
 Cody, 2026-12-19: "push main and run ci and generate the new zips, cut the new minor release ... and
