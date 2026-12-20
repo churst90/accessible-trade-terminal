@@ -4,6 +4,46 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**The kept headline list survives a restart, 2026-12-19.** The Go bar's NEWS list and the chart's
+headline placements lived in memory only: a restart emptied them and only the focused chart's own
+symbol came back through the backfill. The list is now saved to `headlines.json` in the user's
+app-data folder beside `change-log.json`, built like `ChangeLogStore`: one lock per full path
+shared by every instance in the process, writes through `AtomicFile`, read or write failures
+logged by exception type and never thrown, and an unparseable file moved aside with
+`CorruptFileQuarantine` and the list started empty.
+
+- **What is kept and how long:** records no older than 35 days, at most
+  `HeadlineHistory.Cap` (3,000), newest kept. Pruned on load and on save. Loaded records keep
+  their `Said` flag and go through the same rules as `Add` (one story once per symbol, the
+  two-hour same-story test, the cap), so a file cannot break the invariants.
+- **Load timing:** loaded once in the `HeadlineHistory` constructor, synchronously, before any
+  reader sees the history. The store is a third optional constructor parameter
+  (`bus`, `store`, `headlineStore`); null is memory only as before. A load is silent: it publishes
+  nothing on the event bus (never `ChartRepaintEvent`, never `RedrawEvent`) and speaks nothing and
+  plays no sound. `NewsHeadlineGate` does not consult the history when de-duplicating, so the
+  restored `Said` records do not change what it says next.
+- **When it saves:** not on every Add. A change marks the history dirty and arms one 30-second
+  timer (injected `TimeProvider`), so three adds inside 30 seconds make one write; `MarkSaid`
+  counts as a change, and `Dispose` writes a dirty list immediately. Up to 30 seconds of
+  headlines can be lost on a crash.
+- **Registration:** `HeadlineHistoryStore` is a singleton on the desktop (`BlazorClient`,
+  beside `HeadlineHistory`) and scoped on the WebHost, the same lifetimes as `ChangeLogStore`.
+  The demo has accounts off, so `WebHostPathService` gives one shared app-data folder, and
+  `ChangeLogStore` uses `IPlatformPathService` with no demo branch; `HeadlineHistoryStore`
+  matches it.
+- **Tests:** new `HeadlineHistoryStoreTests` (round trip with news and filing records including
+  `Said` and `Importance`, 35-day prune on load, cap newest kept, same-story and duplicate-key
+  rules on load, corrupt file quarantined, two and eight concurrent instances on one path losing
+  nothing, debounce with a manual clock, dispose save, `MarkSaid` save, and load publishing no
+  event and speaking and playing nothing). Filter: 1453 passing before, 1464 after (11 new); no
+  existing test changed.
+- **Sabotages (filter red counts):** (a) save drops `Said`, 2; (b) load skips the 35-day prune,
+  1; (c) load inserts raw bypassing the same-story and cap rules, 2; (d) one lock per store
+  instance instead of per full path, 1; (e) save on every Add, 2; (f) a load publishes
+  `RedrawEvent`, 1. Each built and was restored with `cmp`.
+- **Caveats:** not tried by Cody; up to 30 seconds of headlines lost on a crash; the gate's
+  in-memory seen set still resets on restart.
+
 **Housekeeping accessibility: theme editor ColorField, context menus named as menus, no em dashes in Settings, 2026-12-19.** Three small leftovers from the accessibility review.
 
 - **Theme editor:** every native colour input and its hex text twin in `ThemeEditorModal.razor` is now one `ColorField` (named list plus hex field), including the two blend pickers. The existing `<label for>` still points at the `ColorField` `Id`, the labels are the full names ("Top of window", "Bottom of window", and each field's `f.Label`), the blend values still feed `ApplyBlend`, and each per-field row still calls `SetField(f, value)`. `ColorField` gained optional `DescribedBy` and `Invalid` parameters (defaults leave Properties' markup and behavior unchanged), so the row hint, the blocked contrast state and `aria-invalid` still reach the user. The old text-twin comment was replaced with one saying why ColorField. New `ColorInputScanTests` fails if any `.razor` under `AccessibleTrader.BlazorClient*` contains a native `type="color"` input; it checks the component directory and a file floor so the scan is not vacuous. Updated theme-editor tests for the ColorField markup and added `A_per_field_ColorField_pick_sets_that_override_and_says_it`.

@@ -307,6 +307,8 @@ users/{userId}/  per-user data — settings, sound design, paper-trading, journa
                    OrderAudit/       orders-yyyy-MM.jsonl: one line per order sent, refused,
                                      cancelled or reported back (20 MB a month at most). On the
                                      demo every visitor shares one folder, so one file.
+                   change-log.json   Alt+U's change log (at most 500 entries, 7 days)
+                   headlines.json    the Go bar's NEWS list (at most 3,000, 35 days)
 cache/           SHARED HTTP / analytics-series cache (public market data, one for everyone)
 dp-keys/         DataProtection key ring (auth cookies + antiforgery; persisted so restarts
                  don't log everyone out). Owner-only 0700, asserted at startup.

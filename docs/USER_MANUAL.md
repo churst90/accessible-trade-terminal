@@ -2136,12 +2136,11 @@ overlap, some are left out (an important one is kept over a plain one), so one t
 for more than one headline. Headlines are spoken either way, and turning the markers off changes
 nothing you hear.
 
-**The NEWS list.** Type `NEWS` in the Go bar (`/` or Alt+G) for every headline kept this session,
+**The NEWS list.** Type `NEWS` in the Go bar (`/` or Alt+G) for every headline kept in the history,
 newest first: *"AAPL: Apple Reports Q4 Results. Important, Yahoo, Nov 20 14:02 UTC, not said."*
 *Not said* marks one you never heard. `NEWS AAPL` lists one symbol's; `NEWS` with any other words
 searches the headlines. Enter on a line goes to its bar when it is on this chart, otherwise tells
-you which symbol it is for: *"It is for MSFT, not this chart. GP MSFT opens it."* The list is kept
-until you close the terminal (up to 3,000 headlines; the newest 200 are listed).
+you which symbol it is for: *"It is for MSFT, not this chart. GP MSFT opens it."* The list now survives a restart, keeping up to 3,000 headlines from the last 35 days (the newest 200 are listed).
 
 **On the hosted version.** Each person enters their own free Finnhub key in API Keys. A shared key
 on the server is not offered: Finnhub's terms do not allow its news to be passed on to others without
