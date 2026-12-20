@@ -81,6 +81,12 @@ items below (the ladder, bars ago, forming signals, background looks, colours by
 sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
 trust, so that item stays open until he has run 2.18.0.
 
+- [ ] **The focused chart's bar close names its chart** (2026-12-19, local main, not in 2.18.0; rebuild
+  and restart your local server). With two or three tabs open on different timeframes, wait for a close
+  on the tab you are on: it should start like the others, *"BTCUSDT 1h: close ... New bar: Open ..."*,
+  each tab still its own sentence. On a Renko or point and figure tab: *"BTCUSDT 1h: new up brick, ..."*,
+  and a growing point and figure column *"BTCUSDT 1h: X column, 6 boxes, ..."*. A Kagi line's turn
+  (*"Kagi turns thick at ..."*) is NOT led: it is not a close, and background tabs do not say it.
 - [ ] **Settings, Plugins: trust one plugin at a time** (2026-12-19, in 2.18.0; restart
   your local server). Put any third-party `AccessibleTrader.Plugins.*.dll` (AssetFeed's, issue #3, once
   built) in your plugins folder and restart, with `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` NOT set.
@@ -256,11 +262,8 @@ Open questions kept from the heard items:
 - [ ] **Headlines on screen**: nothing is drawn on the bar for a headline yet (sound and speech only).
 - [ ] **The kept headline list is in memory**: a restart empties it (the backfill refills the focused
   chart's own).
-- [ ] **WebHost: one Alpaca socket per browser circuit** (only with the Alpaca switch on). Alpaca allows
-  one news connection per account, so a second window gets 406 and waits five minutes. A per-user shared
-  socket fixes it. Finnhub is polled per window (each at most 15 a minute of the key's 60).
-- [ ] **Unchecked**: the Alpaca coin symbol form (`BTCUSD` assumed; no coin story came) and its
-  402/406/409 codes; class shares (BRK.B) in EDGAR and Finnhub; foreign listings' (20-F) company names.
+- [ ] **Unchecked**: class shares (BRK.B) in EDGAR and Finnhub; foreign listings' (20-F) company names.
+  Finnhub is polled per window (each at most 15 a minute of the key's 60).
 - [ ] **The stored US release dates end in December 2027** (refreshed 2026-12-19; last CPI 10 Dec,
   jobs 3 Dec, PPI 15 Dec, GDP 22 Dec). The 2027 dates are the BLS and BEA published schedules, because
   FRED listed nothing after 23 December 2026 that day; the agencies sometimes move a date (a shutdown

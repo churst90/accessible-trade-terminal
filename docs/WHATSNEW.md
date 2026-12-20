@@ -6,6 +6,18 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
+## Unreleased
+
+Not released yet, and not heard by Cody.
+
+- **The chart you are on now says its name when a bar closes.** Other tabs already started their
+  bar close with the chart, as in "ETHUSDT 4h: close ...", but the tab you were on did not. Now it
+  does too: "BTCUSDT 1h: close 95,000.00 at 14:00. New bar: Open 95,010.00 at 15:00." Each tab is
+  still its own sentence. Renko, range bars, line break, Kagi and point and figure charts lead the
+  same way: "BTCUSDT 1h: new up brick, 95,000.00 to 95,500.00."
+- **Release dates through 2027.** The CPI, jobs, PPI and GDP countdowns now have their dates for
+  all of 2027, so they keep working after Christmas without a FRED key.
+
 ## 2.18.0: choose which plugins to trust, signals as they form on every tab, and a calmer error sound
 
 Released 2026-12-19. Cody has not heard these changes yet. The downloads now carry .NET 10.0.16,
