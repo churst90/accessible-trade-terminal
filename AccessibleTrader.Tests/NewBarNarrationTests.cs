@@ -150,8 +150,8 @@ public sealed class NewBarNarrationTests
             Assert.NotEqual(SpeechPriceFormatter.FormatPrice(Bars[^1].Open), open);
         }
         // Switching the chart to Heikin-Ashi says "Heikin-Ashi candles" first; the bar close is the other line.
-        string said = Assert.Single(spoken, s => s.StartsWith("Close ", StringComparison.Ordinal));
-        Assert.StartsWith($"Close {close}{ClosedBarStamp}.", said);
+        string said = Assert.Single(spoken, s => s.StartsWith("BTC/USD 1d: close ", StringComparison.Ordinal));
+        Assert.StartsWith($"BTC/USD 1d: close {close}{ClosedBarStamp}.", said);
         Assert.EndsWith($"New bar: Open {open}{NewBarStamp}", said);
     }
 
@@ -209,7 +209,7 @@ public sealed class NewBarNarrationTests
         bus.Publish(new NewBarEvent(minutes[^2], minutes[^1]));
 
         string said = Assert.Single(spoken);
-        Assert.Equal($"Close 108.50 at {SpeechTimeFormatter.FormatTime(minutes[^2].Date)}. "
+        Assert.Equal($"BTC/USD 1m: close 108.50 at {SpeechTimeFormatter.FormatTime(minutes[^2].Date)}. "
                    + $"New bar: Open 109.00 at {SpeechTimeFormatter.FormatTime(minutes[^1].Date)}", said);
     }
 
@@ -239,7 +239,7 @@ public sealed class NewBarNarrationTests
         analyzer.Finds = CandlePattern.BullishEngulfing;
         CloseBar(bus);
 
-        Assert.Equal($"Close 198.50{ClosedBarStamp}, Bullish engulfing. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
+        Assert.Equal($"BTC/USD 1d: close 198.50{ClosedBarStamp}, Bullish engulfing. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
     }
 
     /// <summary>
@@ -262,7 +262,7 @@ public sealed class NewBarNarrationTests
         analyzer.Finds = CandlePattern.BullishEngulfing;
         CloseBar(bus);
 
-        Assert.Equal($"Close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
+        Assert.Equal($"BTC/USD 1d: close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
     }
 
     [Theory]
@@ -289,7 +289,7 @@ public sealed class NewBarNarrationTests
         analyzer.Finds = CandlePattern.BullishEngulfing;
         CloseBar(bus);
 
-        Assert.Equal($"Close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
+        Assert.Equal($"BTC/USD 1d: close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
     }
 
     [Fact]
@@ -300,7 +300,7 @@ public sealed class NewBarNarrationTests
 
         string said = Assert.Single(spoken);
         Assert.Equal(
-            $"Close 198.50{ClosedBarStamp}. Double top confirmed on this close: downward breakout, closed below the neckline at 150.00, measured target 130.00. New bar: Open 199.00{NewBarStamp}",
+            $"BTC/USD 1d: close 198.50{ClosedBarStamp}. Double top confirmed on this close: downward breakout, closed below the neckline at 150.00, measured target 130.00. New bar: Open 199.00{NewBarStamp}",
             said);
     }
 
@@ -351,7 +351,7 @@ public sealed class NewBarNarrationTests
 
         Assert.Empty(spoken);   // the narrator speaks it, once, with its findings
         var (first, last) = narrator.Deferred!.Value;
-        Assert.Equal($"Close 198.50{ClosedBarStamp}. Double top confirmed on this close: downward breakout, "
+        Assert.Equal($"BTC/USD 1d: close 198.50{ClosedBarStamp}. Double top confirmed on this close: downward breakout, "
                    + "closed below the neckline at 150.00, measured target 130.00.", first);
         Assert.Equal($"New bar: Open 199.00{NewBarStamp}", last);
     }
@@ -361,7 +361,7 @@ public sealed class NewBarNarrationTests
     {
         var (bus, spoken, _) = Build(describePatterns: true, ResolvingAt(97, ChartPatternState.Completed));
         CloseBar(bus);
-        Assert.Equal($"Close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
+        Assert.Equal($"BTC/USD 1d: close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public sealed class NewBarNarrationTests
     {
         var (bus, spoken, _) = Build(describePatterns: false, ResolvingAt(98, ChartPatternState.Completed));
         CloseBar(bus);
-        Assert.Equal($"Close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
+        Assert.Equal($"BTC/USD 1d: close 198.50{ClosedBarStamp}. New bar: Open 199.00{NewBarStamp}", Assert.Single(spoken));
     }
 
     [Fact]

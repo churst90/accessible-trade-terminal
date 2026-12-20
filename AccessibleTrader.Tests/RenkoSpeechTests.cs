@@ -327,7 +327,7 @@ public sealed class RenkoSpeechTests
 
             Assert.NotEmpty(speech.Utterances);
             Assert.Equal(
-                $"New up brick, {SpeechPriceFormatter.FormatPrice(brick.Open)} to {SpeechPriceFormatter.FormatPrice(brick.Close)}.",
+                $"BTC/USD 1h: new up brick, {SpeechPriceFormatter.FormatPrice(brick.Open)} to {SpeechPriceFormatter.FormatPrice(brick.Close)}.",
                 speech.Utterances[^1].Text);
         }
     }

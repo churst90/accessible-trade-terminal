@@ -390,7 +390,7 @@ public sealed class PointFigureChartTests
 
             bus.Publish(new NewBarEvent(state.Data[^2], state.Data[^1]));
 
-            Assert.Equal("New up column, X, 4 boxes, 100.00 to 104.00. Buy signal, above the last X top at 103.00.",
+            Assert.Equal("BTC/USD 1h: new up column, X, 4 boxes, 100.00 to 104.00. Buy signal, above the last X top at 103.00.",
                 speech.Utterances[^1].Text);
         }
     }
@@ -415,7 +415,7 @@ public sealed class PointFigureChartTests
             store.EmitState(at104);
             bus.Publish(new IntraBarUpdateEvent(at104.Data[^1], at103.Data[^1]));   // and back: already said
             // The signal is said with the column, once: the growth after it is boxes alone.
-            Assert.Equal(new[] { "New up column, X, 4 boxes, 100.00 to 104.00. Buy signal, above the last X top at 103.00." },
+            Assert.Equal(new[] { "BTC/USD 1h: new up column, X, 4 boxes, 100.00 to 104.00. Buy signal, above the last X top at 103.00." },
                 speech.Utterances.Select(u => u.Text));
             speech.Utterances.Clear();
 
@@ -426,7 +426,7 @@ public sealed class PointFigureChartTests
             store.EmitState(at105);
             bus.Publish(new IntraBarUpdateEvent(at105.Data[^1], at104.Data[^1]));   // and gave it again
 
-            Assert.Equal(new[] { "X column, 5 boxes, 105.00." }, speech.Utterances.Select(u => u.Text));
+            Assert.Equal(new[] { "BTC/USD 1h: X column, 5 boxes, 105.00." }, speech.Utterances.Select(u => u.Text));
         }
     }
 
@@ -937,9 +937,9 @@ public sealed class PointFigureChartTests
 
             Assert.Equal(new[]
             {
-                "New up column, X, 3 boxes, 100.00 to 103.00.",
-                "X column, 4 boxes, 104.00. Buy signal, above the last X top at 103.00.",
-                "X column, 5 boxes, 105.00.",
+                "BTC/USD 1h: new up column, X, 3 boxes, 100.00 to 103.00.",
+                "BTC/USD 1h: X column, 4 boxes, 104.00. Buy signal, above the last X top at 103.00.",
+                "BTC/USD 1h: X column, 5 boxes, 105.00.",
             }, speech.Utterances.Select(u => u.Text));
         }
     }

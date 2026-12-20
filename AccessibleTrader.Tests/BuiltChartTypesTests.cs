@@ -459,7 +459,7 @@ public sealed class BuiltChartTypesTests
 
             var last = state.Data[^1];
             Assert.Equal(
-                $"New up block, {SpeechPriceFormatter.FormatPrice(last.Open)} to {SpeechPriceFormatter.FormatPrice(last.Close)}.",
+                $"BTC/USD 1h: new up block, {SpeechPriceFormatter.FormatPrice(last.Open)} to {SpeechPriceFormatter.FormatPrice(last.Close)}.",
                 speech.Utterances[^1].Text);
         }
     }

@@ -107,8 +107,8 @@ public sealed class VolumeReadingNarrationTests
         Assert.Contains("Volume 100,000", one, StringComparison.Ordinal);
         Assert.DoesNotContain("101,000", one, StringComparison.Ordinal);
         // One breath: the close first, then the reading.
-        Assert.Contains("Close 199.50", one, StringComparison.Ordinal);
-        Assert.True(one.IndexOf("Close 199.50", StringComparison.Ordinal)
+        Assert.Contains("1h: close 199.50", one, StringComparison.Ordinal);
+        Assert.True(one.IndexOf("1h: close 199.50", StringComparison.Ordinal)
                     < one.IndexOf("Volume 100,000", StringComparison.Ordinal), one);
     }
 
@@ -143,7 +143,7 @@ public sealed class VolumeReadingNarrationTests
         var said = h.CloseBar(State(b101, Volume(b101, narrated: false)), b101[99], b101[100]);
 
         string one = Assert.Single(said);
-        Assert.Contains("Close 199.50", one, StringComparison.Ordinal);
+        Assert.Contains("1h: close 199.50", one, StringComparison.Ordinal);
         Assert.DoesNotContain("Volume 100,000", one, StringComparison.Ordinal);
     }
 

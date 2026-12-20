@@ -120,9 +120,7 @@ namespace AccessibleTrader.Core.Services.Charts
             string? ladder = null, PriceChartStyle style = PriceChartStyle.Renko, double box = 0,
             string? signal = null)
         {
-            string what = string.Join(" ", new[] { identity.Symbol ?? "", identity.Timeframe ?? "" }
-                .Where(x => !string.IsNullOrWhiteSpace(x)));
-            string lead = what.Length == 0 ? "" : what + ": ";
+            string lead = ChartSpeechLead.For(identity);
             string tail = string.IsNullOrWhiteSpace(ladder) ? "" : " " + ladder.Trim();
             return lead + Summary(bricks, style, box, signal) + "." + tail;
         }

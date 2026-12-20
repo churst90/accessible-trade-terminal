@@ -126,10 +126,10 @@ public sealed class NewBarNarrationCompositionTests
         var said = h.CloseBar(State(build(101), 101), Bars(101)[99], Bars(101)[100]);
 
         string one = Assert.Single(said);
-        Assert.Contains("Close 199.50", one, StringComparison.Ordinal);
+        Assert.Contains("1h: close 199.50", one, StringComparison.Ordinal);
         Assert.Contains("Triple confluence buy", one, StringComparison.OrdinalIgnoreCase);
         // Order: the bar first, then what the indicators made of it.
-        Assert.True(one.IndexOf("Close 199.50", StringComparison.Ordinal)
+        Assert.True(one.IndexOf("1h: close 199.50", StringComparison.Ordinal)
                     < one.IndexOf("Triple confluence", StringComparison.OrdinalIgnoreCase),
             $"the new-bar sentence must lead — got \"{one}\"");
     }
@@ -151,7 +151,7 @@ public sealed class NewBarNarrationCompositionTests
             Bars(101)[99], Bars(101)[100]);
 
         string one = Assert.Single(said);
-        Assert.Contains("Close 199.50", one, StringComparison.Ordinal);
+        Assert.Contains("1h: close 199.50", one, StringComparison.Ordinal);
         Assert.Contains("Triple confluence buy", one, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -200,7 +200,7 @@ public sealed class NewBarNarrationCompositionTests
         var said = h.CloseBar(State(build(101), 101), Bars(101)[99], Bars(101)[100]);
 
         string one = Assert.Single(said);
-        Assert.Contains("Close 199.50", one, StringComparison.Ordinal);
+        Assert.Contains("1h: close 199.50", one, StringComparison.Ordinal);
         Assert.DoesNotContain("Triple confluence", one, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -218,7 +218,7 @@ public sealed class NewBarNarrationCompositionTests
 
         var said = h.CloseBar(State(build(101), 101), Bars(101)[99], Bars(101)[100]);
 
-        Assert.Contains("Close 199.50", Assert.Single(said), StringComparison.Ordinal);
+        Assert.Contains("1h: close 199.50", Assert.Single(said), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class NewBarNarrationCompositionTests
                               Bars(101)[99], Bars(101)[100]);
 
         string one = Assert.Single(said);
-        Assert.Contains("Close 199.50", one, StringComparison.Ordinal);
+        Assert.Contains("1h: close 199.50", one, StringComparison.Ordinal);
         Assert.DoesNotContain("Triple confluence", one, StringComparison.OrdinalIgnoreCase);
     }
 }

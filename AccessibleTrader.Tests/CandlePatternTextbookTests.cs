@@ -287,7 +287,7 @@ public sealed class CandlePatternTextbookTests
 
         rig.Bus.Publish(new NewBarEvent(bars[Engulfing], opened));
 
-        Assert.Contains(rig.Spoken, s => s.Contains("Close 116.00") && s.Contains(", Bullish engulfing, bullish reversal."));
+        Assert.Contains(rig.Spoken, s => s.Contains("1h: close 116.00") && s.Contains(", Bullish engulfing, bullish reversal."));
     }
 
     [Fact]

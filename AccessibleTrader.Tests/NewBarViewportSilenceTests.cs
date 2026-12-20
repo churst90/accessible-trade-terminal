@@ -73,7 +73,7 @@ public sealed class NewBarViewportSilenceTests
         h.Bus.Publish(new NewBarEvent(Bars(101)[99], Bars(101)[100]));
 
         Assert.DoesNotContain(h.Spoken, s => s.StartsWith("Viewing ", StringComparison.Ordinal));
-        Assert.Contains(h.Spoken, s => s.Contains("Close ", StringComparison.Ordinal));
+        Assert.Contains(h.Spoken, s => s.Contains("1h: close ", StringComparison.Ordinal));
     }
 
     [Fact]

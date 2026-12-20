@@ -322,7 +322,7 @@ public sealed class KagiChartTests
 
             bus.Publish(new NewBarEvent(state.Data[^2], state.Data[^1]));
 
-            Assert.Equal("New up Kagi line, turns thick at 120.00, 95.00 to 125.00.", speech.Utterances[^1].Text);
+            Assert.Equal("BTC/USD 1h: new up Kagi line, turns thick at 120.00, 95.00 to 125.00.", speech.Utterances[^1].Text);
         }
     }
 

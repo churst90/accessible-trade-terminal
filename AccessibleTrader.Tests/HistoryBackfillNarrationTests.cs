@@ -145,7 +145,7 @@ public sealed class HistoryBackfillNarrationTests
         h.Bus.Publish(new RedrawEvent());
 
         string said = string.Join(" | ", h.Spoken);
-        Assert.Contains("Close 200.50", said, StringComparison.Ordinal);   // day 100 closed
+        Assert.Contains("BTCUSD 1d: close 200.50", said, StringComparison.Ordinal);   // day 100 closed
         Assert.False(said.Contains("Triple confluence", StringComparison.OrdinalIgnoreCase),
             "the gold dot on day 99 was announced when day 99 closed; one scroll back into history "
           + $"later the next bar close announced it again: \"{said}\"");
@@ -182,7 +182,7 @@ public sealed class HistoryBackfillNarrationTests
         h.Bus.Publish(new RedrawEvent());
 
         string one = Assert.Single(h.Spoken);
-        Assert.Contains("Close 200.50", one, StringComparison.Ordinal);
+        Assert.Contains("BTCUSD 1d: close 200.50", one, StringComparison.Ordinal);
         Assert.Contains("Triple confluence buy", one, StringComparison.OrdinalIgnoreCase);
     }
 }

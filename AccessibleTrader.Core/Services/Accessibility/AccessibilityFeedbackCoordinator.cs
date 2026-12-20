@@ -745,8 +745,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 _earconService.PlayNewBar();
                 string? signal = state.ChartStyle == PriceChartStyle.PointAndFigure
                     ? PnfSignalNews(state.Data, last) : null;
+                string brickLead = ChartSpeechLead.For(state.Identity);
                 _speechRouter.Speak(
-                    $"New {(span.Up ? "up" : "down")} {Charts.BuiltCharts.Noun(state.ChartStyle)}, "
+                    brickLead + (brickLead.Length == 0 ? "New " : "new ")
+                    + $"{(span.Up ? "up" : "down")} {Charts.BuiltCharts.Noun(state.ChartStyle)}, "
                     + (state.ChartStyle == PriceChartStyle.Kagi
                         ? Charts.KagiLines.Words(Charts.KagiLines.At(state.Data, last)) + ", "
                         : state.ChartStyle == PriceChartStyle.PointAndFigure
@@ -808,7 +810,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
             // that closed and the Heikin-Ashi open of the one that opened, as TradingView quotes
             // them (Cody, 2026-10-22: "if ha is on and a bar closes, speak that close").
             var (closedBar, newBar) = AsDrawn(data, closedIndex, e.ClosedBar, e.NewBar, state.IsHeikinAshi);
-            string closedMsg = $"Close {SpeechPriceFormatter.FormatPrice(closedBar.Close)}{when}{patternSuffix}.";
+            string closeLead = ChartSpeechLead.For(state.Identity);
+            string closedMsg = closeLead + (closeLead.Length == 0 ? "Close " : "close ")
+                             + $"{SpeechPriceFormatter.FormatPrice(closedBar.Close)}{when}{patternSuffix}.";
             // The bar that opened says when it opened, on the same clock as the close (Cody,
             // 2026-11-08: "New bar: open [price] at [timestamp]").
             string openMsg   = $"New bar: Open {SpeechPriceFormatter.FormatPrice(newBar.Open)}"
@@ -929,7 +933,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     _pnfSaidFor = column;
                     _pnfSaidBoxes = Charts.PointFigureColumns.Boxes(state.Data![^1], state.BrickBoxSize);
                     string? signal = PnfSignalNews(state.Data, state.Data.Count - 1);
-                    _speechRouter.Speak(signal == null ? grew : $"{grew} {signal}.",
+                    string growLead = ChartSpeechLead.For(state.Identity);
+                    _speechRouter.Speak(growLead + (signal == null ? grew : $"{grew} {signal}."),
                         interrupt: false, channel: SpeechChannel.Narration);
                 }
                 return;

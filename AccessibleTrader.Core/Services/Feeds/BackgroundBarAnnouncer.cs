@@ -532,9 +532,7 @@ namespace AccessibleTrader.Core.Services.Feeds
             }
 
             string when = SpeechTimeFormatter.FormatBarWhen(closed.Date, barSeconds);
-            string what = string.Join(" ", new[] { identity.Symbol ?? "", identity.Timeframe ?? "" }
-                .Where(x => !string.IsNullOrWhiteSpace(x)));
-            string lead = what.Length == 0 ? "" : what + ": ";
+            string lead = ChartSpeechLead.For(identity);
 
             string middle = string.IsNullOrWhiteSpace(ladder) ? "" : ladder.Trim() + " ";
             return $"{lead}close {SpeechPriceFormatter.FormatPrice(closed.Close)}{when}. "

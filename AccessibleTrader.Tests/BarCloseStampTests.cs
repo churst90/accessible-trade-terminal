@@ -62,7 +62,7 @@ public sealed class BarCloseStampTests
     {
         string said = Assert.Single(CloseOneBar("1d", TimeSpan.FromDays(1)));
 
-        Assert.Contains("Close 100.50 on ", said, StringComparison.Ordinal);
+        Assert.Contains("BTCUSD 1d: close 100.50 on ", said, StringComparison.Ordinal);
         Assert.Contains("2026", said, StringComparison.Ordinal);
         Assert.False(ClockTime.IsMatch(said), $"a daily bar was stamped with a time of day: \"{said}\"");
     }
@@ -74,7 +74,7 @@ public sealed class BarCloseStampTests
         // not change for a day) would make every announcement sound the same.
         string said = Assert.Single(CloseOneBar("1h", TimeSpan.FromHours(1)));
 
-        Assert.Contains("Close 100.50 at ", said, StringComparison.Ordinal);
+        Assert.Contains("BTCUSD 1h: close 100.50 at ", said, StringComparison.Ordinal);
         Assert.True(ClockTime.IsMatch(said), $"an hourly bar was not stamped with a time: \"{said}\"");
     }
 }
