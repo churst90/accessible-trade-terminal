@@ -6002,10 +6002,10 @@ screen reader — top bar, chart area, candles, overlays, bottom bar, dialogs, t
 background and its gradient are the **Chart top** and **Chart bottom** colours there, and a
 **Blend into one gradient** group at the top of the editor colours the toolbars, chart and
 footer as one fade from a top colour to a bottom colour, six fields at once, each of which
-you can still change or revert afterwards. Every picker carries a description of what the
-colour actually affects, because "gridlines, minor" means nothing on its own, and every change
-is announced as you make it — *"Rising candle set to #26A69A."* — so you know it took without
-needing to see it. Where two colours you have chosen are too close to read against each
+you can still change or revert afterwards. Each colour is picked from a named list or typed
+as hex in the field beside it, and carries a description of what the colour actually affects,
+because "gridlines, minor" means nothing on its own, and every change is announced as you make
+it — *"Rising candle set to #26A69A."* — so you know it took without needing to see it. Where two colours you have chosen are too close to read against each
 other, the editor **says so inline and leaves them alone**; it never quietly corrects your
 choice. **Reset all** returns to the base theme, and **Save and use** keeps your version as a
 named theme of your own, which saves and loads as text you can send to someone else.
