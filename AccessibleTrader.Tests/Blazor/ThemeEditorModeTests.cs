@@ -50,6 +50,23 @@ public class ThemeEditorModeTests
         ThemePreset.Create("Mine", ThemeType.Paper).With("crosshair", new SKColor(0x12, 0x34, 0x56));
 
     [Fact]
+    public void Nothing_the_editor_shows_or_names_has_an_em_dash()
+    {
+        // Some voices read an em dash as "dash" (2026-12-19): the "Flat" buttons' names were
+        // "Clear Chart top — use a flat colour instead of a gradient". Check the rendered text and
+        // every aria-label; the floors keep the guard from passing on an empty render.
+        using var h = new BlazorTestHarness();
+        var cut = Open(h, new OpenThemeEditorEvent(Mode: ThemeEditorMode.New));
+
+        var labels = cut.FindAll("[aria-label]").Select(e => e.GetAttribute("aria-label")!).ToList();
+        Assert.Contains(labels, l => l.StartsWith("Clear ") && l.EndsWith("instead of a gradient"));
+        Assert.True(labels.Count > 20, $"only {labels.Count} aria-labels rendered");
+        Assert.True(cut.Markup.Length > 5000, "the editor did not render");
+        Assert.DoesNotContain(labels, l => l.Contains('—'));
+        Assert.DoesNotContain("—", cut.Nodes.Select(n => n.TextContent).Aggregate("", string.Concat));
+    }
+
+    [Fact]
     public void New_starts_from_the_safe_scheme_not_from_the_theme_on_screen()
     {
         // Black chart, pure green rising, pure red falling — Cody's 000000 / ff0000 / 00ff00.

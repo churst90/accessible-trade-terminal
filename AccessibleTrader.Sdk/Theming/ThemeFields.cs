@@ -82,7 +82,7 @@ public static class ThemeFields
             "Background at the bottom of the chart. Unset means a flat background with no gradient.",
             t => t.BackgroundGradientEnd, (t, v) => t with { BackgroundGradientEnd = v }, Optional: true),
         new("gridMajor",     ThemeGroup.ChartArea, "Gridlines",
-            "The round-number gridlines. Keep these close to the background — a grid as loud as the price data is a wall, not a reference.",
+            "The round-number gridlines. Keep these close to the background: a grid as loud as the price data is a wall, not a reference.",
             t => t.GridLine, (t, v) => t with { GridLine = v ?? t.GridLine }),
         new("gridMinor",     ThemeGroup.ChartArea, "Gridlines, minor",
             "The lighter gridlines between the labelled ones.",
@@ -179,7 +179,7 @@ public static class ThemeFields
             "Selected tabs, primary buttons and focus emphasis.",
             t => t.Accent, (t, v) => t with { Accent = v ?? t.Accent }),
         new("buttonNeutral", ThemeGroup.TextAndChrome, "Button tint",
-            "Toolbar buttons with no meaning of their own. Buttons that mean something — green for data, amber for warnings — keep their colour across every theme so muscle memory survives.",
+            "Toolbar buttons with no meaning of their own. Buttons that mean something, such as green for data and amber for warnings, keep their colour across every theme so muscle memory survives.",
             t => t.ButtonNeutral, (t, v) => t with { ButtonNeutral = v ?? t.ButtonNeutral }),
     };
 

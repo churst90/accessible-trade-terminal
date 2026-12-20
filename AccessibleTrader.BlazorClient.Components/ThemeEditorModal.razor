@@ -142,7 +142,7 @@
                             @if (f.Optional)
                             {
                                 <button type="button" @onclick="() => ClearField(f)"
-                                        aria-label="Clear @f.Label — use a flat colour instead of a gradient">
+                                        aria-label="Clear @f.Label, use a flat colour instead of a gradient">
                                     Flat
                                 </button>
                             }
@@ -332,7 +332,7 @@
     {
         _preset = _preset!.With(field.Key, null);
         Recompute();
-        Announce($"{field.Label} cleared — flat instead of a gradient.");
+        Announce($"{field.Label} cleared, flat instead of a gradient.");
     }
 
     private void RevertField(ThemeField field)

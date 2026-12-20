@@ -577,6 +577,10 @@ shapes are in the archive (the 2026-11-21 block at its end).
 - [ ] **CI flakes**: c0b44e9e needed three attempts (a WebSocket heartbeat test, then three bUnit waits,
   different each time); `TabKeepsItsMarketTests.A_stock_tab_on_a_provider_that_also_serves_crypto_stays_on_stock`
   failed once locally (2026-11-04). Watch for a repeat; force the one that recurs.
+  - **Another, local, 2026-12-19**: `AccessibilityReviewRound3And4Tests.A_search_count_is_not_said_after_the_dialog_closes`
+    failed once in a 1721-test filter run and passed 4 of 4 alone. It waits on the real clock
+    (`Thread.Sleep(PausedTypingReader.Pause * 3)`, since a52c6d1d); give PausedTypingReader an injected
+    timer if it recurs.
   - **It recurred on CI** (4def4063, xunit run 46170939862 attempt 1, 2026-11-28: `Assert.Contains`
     looked for "DIA" in ["AAVE/USD", "BTC/USD"], so the stock tab got the crypto list), with two
     `SettledEventDispatchTests.A_trigger_fired_while_the_renderer_is_busy_has_run_its_handler_when_it_returns`

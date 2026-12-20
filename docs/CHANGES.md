@@ -18,6 +18,13 @@ All notable changes to this project will be documented in this file.
   been cleared. See the log, then restart the terminal."), and the theme-editor manual line DeepSeek
   rewrote kept two em dashes, now gone. Own sabotage: the drawing menu's open event without
   `ModalKind.Menu`, 1 red. Wide filter (theme, modal, settings, Blazor, headline, narration) 1678 green.
+  The accessibility lead's review (no blocking issues) found one more spoken em dash, the theme
+  editor's "Flat" buttons ("Clear Chart top — use a flat colour..."); a new bUnit guard
+  (`ThemeEditorModeTests.Nothing_the_editor_shows_or_names_has_an_em_dash`, every aria-label and the
+  rendered text, with floors) then found two in the field hints (`ThemeFields`: grid minor, toolbar
+  buttons) and the "cleared" announcement had one. All four now use a comma or colon; sabotage (the
+  dash back in the button name) 1 red. Left: `SetField`'s "That isn't a colour" announcement is now
+  unreachable from typing, because ColorField rejects bad hex itself (its own alert speaks instead).
 
 **Headline markers on the chart, 2026-12-19.** Cody: "we do need to add visual markers for headlines".
 A headline on a bar used to be speech only: the arrow keys named it and Alt+Shift+D read the detail,
