@@ -2125,7 +2125,14 @@ held back by the minute per symbol, or below your level, is still there. And on 
 stock or coin chart the terminal reads that chart's own past: Finnhub's stories that name it and its
 SEC filings, back to the chart's first bar or 30 days, whichever is shorter, again every half hour.
 A coin gets only Finnhub's newest hundred or so crypto stories, which on a free key is all there is.
-Nothing is drawn on the bar yet; you hear it.
+A small triangle is drawn under each bar with a headline; see below.
+
+**Headline markers.** **Settings > Appearance > Draw headline markers** (on by default) draws a
+small upward triangle under each bar that has a news headline. It is solid when one of the
+headlines on that bar is marked important, and hollow otherwise. It sits just above the bottom of
+the price pane with a background halo, so a wick or a volume overlay does not hide it. It is not
+drawn on brick charts, and market events are not drawn. Headlines are spoken either way, and
+turning the markers off changes nothing you hear.
 
 **The NEWS list.** Type `NEWS` in the Go bar (`/` or Alt+G) for every headline kept this session,
 newest first: *"AAPL: Apple Reports Q4 Results. Important, Yahoo, Nov 20 14:02 UTC, not said."*
@@ -6014,12 +6021,15 @@ A new chart is candles, volume and price, and nothing you did not put there. Mar
 charts where you want it.
 
 **Visual accessibility options.** Under the theme, the Appearance tab carries a group of
-visual accommodations. All of them are **off by default** — the terminal presents itself
+visual accommodations. All of them except Draw headline markers are **off by default** — the terminal presents itself
 audio-first, and these exist for users who want a visual channel too. Each applies
 and saves the moment you toggle it:
 
 - **Draw day separators** draws a dotted line where each new day starts, on charts whose
   bars are shorter than a day, at midnight on your clock (see "Session levels").
+- **Draw headline markers** draws a small triangle under each bar with a headline, solid
+  when one is important and hollow otherwise. It is on by default. Headlines are spoken
+  either way.
 - **Visual earcons** mirrors every sound cue — order fills, stops, take-profits,
   setups, errors, new bars, connection changes — as a brief on-screen badge naming
   the event, for deaf and hard-of-hearing traders or anyone working with the sound

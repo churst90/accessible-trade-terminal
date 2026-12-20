@@ -51,6 +51,7 @@ namespace AccessibleTrader.Tests
             "OnPatternVisualsChanged",
             // Day separators (Cody's 2026-11-23 "visual toggle with a default of off").
             "OnDaySeparatorsChanged",
+            "OnHeadlineMarkersChanged",
             "OnVisualEarconsChanged",
             "OnColorVisionChanged",
             "OnUiScaleChanged",
@@ -163,6 +164,7 @@ namespace AccessibleTrader.Tests
                 "_uiScaleInitial",
                 "_showPatternVisualsInitial",
                 "_showDaySeparatorsInitial",
+                "_showHeadlineMarkersInitial",
                 "_visualEarconsInitial",
                 "_colorVisionSafeInitial",
                 "_hollowUpCandlesInitial",
@@ -292,7 +294,7 @@ namespace AccessibleTrader.Tests
                 "_hoverSonification", "_magnetSnap", "_swingSnap", "_timesInUtc", "_twelveHour", "_soundTheme",
                 "_touchNavMode", "_bgMonitoring", "_bgPollSeconds", "_liveBgTabs", "_resumeSession",
                 "_speechEnabled", "_sonificationEnabled", "_panningGranularity",
-                "_showPatternVisuals", "_showDaySeparators", "_visualEarcons", "_colorVisionSafe", "_hollowUpCandles",
+                "_showPatternVisuals", "_showDaySeparators", "_showHeadlineMarkers", "_visualEarcons", "_colorVisionSafe", "_hollowUpCandles",
                 "_toolbarCaptions", "_uiScale",
             })
                 Assert.True(Regex.IsMatch(reset, @"\b" + Regex.Escape(field) + @"\s*="),

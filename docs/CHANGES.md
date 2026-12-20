@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Headline markers on the chart, 2026-12-19.** Cody: "we do need to add visual markers for headlines".
+A headline on a bar used to be speech only: the arrow keys named it and Alt+Shift+D read the detail,
+but nothing was drawn for a sighted helper or a low-vision reader. Now a small upward triangle is
+drawn under each bar that has a news headline, in the price pane after the data layers so candles
+never hide it, at the candle renderer's own bar-centre x and just above the bottom of the pane.
+Shape and size, not colour, tell importance apart: **High** is a filled triangle 10 px x density
+wide and tall, any other is a hollow triangle at 80% of that size (8 px x density) with a 1.5 px x
+density outline. The ink is `FormationInk.For(theme).Text` (held to 4.5:1 on every theme), with a
+1 px x density `theme.Background` halo behind the shape so it stays visible over a wick or a volume
+bar. No text is drawn. On heavy zoom-out overlapping markers thin out by centre distance, but an
+Important marker wins over a plain one it would cover. **Settings > Appearance > Draw headline
+markers** (key `appearance.showHeadlineMarkers`), **on by default**, with a Settings search row and a
+live preview that saves, speaks ("Headline markers on. Headlines are still spoken." / "off. Headlines
+are still spoken.") and is reverted by Cancel. Not drawn: brick charts (Renko, range bars, line
+break, Kagi, point and figure; the bar map still returns nothing), market events (CPI, Fed), volume
+panes; no speech or sound changed; arrowing still says what it always said. **Redraw on arrival**:
+the chart only listened for `RedrawEvent`/`StateStream`, so a backfill or live headline would have
+waited for the next tick; `HeadlineHistory` now takes optional `IEventBus`/`IWorkspaceStore` and
+publishes `RedrawEvent` when a new record is added for the focused chart's symbol (duplicates and
+other symbols do not). Desktop and WebHost DI resolve both lifetimes unchanged. Tests: new
+`HeadlineMarkerTests` (mapping, overlap, pixels through `ChartFrameRenderer`, every brick style with
+the production `HeadlineBarMap`, density 1 and 3 inside the pane, no-headline frame unchanged,
+theme contrast sweep, redraw on arrival, default on) and `HeadlineMarkerSettingsTests` (bUnit label,
+hint, default, save, speech, Cancel revert) plus the commit-vocabulary/settings guards; filter
+2099 -> 2135 green (36 new). Sabotages, each red count: (a) `Markers` ignores `viewportStart` 1;
+(b) `Important` from the first headline only 1; (c) plain marker drawn filled 1; (d)
+`ChartFrameRenderer` ignores the setting 1; (e) brick check removed from `HeadlineBarMap.For` 6; (f)
+raw `theme.Accent` instead of the ink **0 red**: the raw accents clear the requested floors (3:1 on
+all themes, 4.5:1 on HighContrastDark and HighContrastLight), so the sweep did not catch it; (g)
+default false 4. Caveats: not seen by Cody's sighted helper yet; a volume overlay in the price pane
+may sit under the markers (the halo keeps them visible); the contrast sweep measures the painted
+pixel, not the palette alone.
+
 **The focused tab's bar close names its chart first, 2026-12-19.** Cody, the same day: "the bar close issue where the timeframe and symbol is read before each bar
 close, no need to combine, I just want to hear the timeframe and symbol so I know when I hear
 it." A background tab's bar close already led with `"BTCUSDT 1h: close ..."`, but the focused
