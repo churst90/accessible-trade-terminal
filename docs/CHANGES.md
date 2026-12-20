@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**The focused tab's bar close names its chart first, 2026-12-19.** Cody, the same day: "the bar close issue where the timeframe and symbol is read before each bar
+close, no need to combine, I just want to hear the timeframe and symbol so I know when I hear
+it." A background tab's bar close already led with `"BTCUSDT 1h: close ..."`, but the focused
+tab's did not, so a focused close arriving among named background ones was the one sentence
+he could not place.
+
+- **One lead function:** `ChartSpeechLead.For(ChartIdentity)` returns `"BTCUSDT 1h: "` (symbol
+  and timeframe joined by one space, blank parts skipped, `""` when both are blank).
+  `BackgroundBarAnnouncer.BackgroundSentence` and `BrickNews.Sentence` now call it instead of
+  computing the same words inline. Their output is byte-identical (existing tests unchanged).
+- **Focused time-bar close:** `"BTCUSDT 1h: close 95,000.00 at 14:00, Doji. New bar: Open
+  95,010.00 at 15:00."` after any ladder, chart-pattern outcomes or pattern suffix, which stay
+  where they were. Lower-case `close` after a lead; `Close` with a capital when the identity is
+  blank (no leading colon). Reaches both the direct Speak and the deferred auto-narration route.
+- **Focused brick close:** `"BTCUSDT 1h: new up brick, 95,000.00 to 95,500.00."`; `New` with a
+  capital when the lead is empty. The point and figure column that grows between closes also
+  gets the lead: `"BTCUSDT 1h: X column, 5 boxes, 105.00."`
+- **Unchanged on purpose:** background sentences (byte-identical), desktop notifications and
+  toasts (their title already names the chart), forming signals, intra-bar candle commentary,
+  arrow-key readouts, the headless/browser-closed monitor, and the separate-sentence rule: each
+  tab's close is its own sentence, not combined.
+- **Tests:** new `FocusedBarCloseLeadTests` (12 tests: time close on direct and deferred
+  routes, Renko and point and figure closes, growing column, empty identity, `ChartSpeechLead`
+  parts, focused lead equals background lead). Updated to the new lead in: `NewBarNarrationTests`,
+  `NewBarNarrationCompositionTests`, `BarCloseStampTests`, `BuiltChartTypesTests`,
+  `CandlePatternTextbookTests`, `HistoryBackfillNarrationTests`, `KagiChartTests`,
+  `NewBarViewportSilenceTests`, `PointFigureChartTests`, `RenkoSpeechTests`,
+  `VolumeReadingNarrationTests`. Filter: 2544 passing before, 2556 after.
+- **Sabotages (filter red counts):** (a) drop lead from the focused close, 31 red; (b) drop it
+  from the brick sentence only, 5 red; (c) make `ChartSpeechLead.For` return `""` when the
+  timeframe is blank, 2 red (symbol-only); (d) put the lead on the open instead of the close,
+  31 red (deferred-route test red); (e) re-inline `" - "` in `BackgroundSentence`, 5 red
+  (focused-equals-background red). Each restored and byte-compared.
+- **Docs:** `USER_MANUAL.md` examples and explanation updated; `README.md` test count
+  updated, doc-drift guard green. **Caveat: not heard by Cody.**
+
 **US release dates through December 2027, 2026-12-19.** The stored CPI, jobs, PPI and GDP dates ended on
 23 December 2026, so without a FRED key the countdowns would have gone quiet after Christmas. FRED still
 listed nothing for 2027 on 19 December, so `scripts/build_market_events_seed.py` now also reads

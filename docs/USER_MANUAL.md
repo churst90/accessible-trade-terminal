@@ -534,9 +534,10 @@ terminal tells you in the language it uses everywhere else — sound and speech.
 
 The clearest signal is a closing bar. Once a live stream is running, each time the
 current bar closes and a new one opens you hear a short bell and an announcement in
-the shape "Close {price} at {time}, {pattern}. New bar: Open {price} at {time}." — for
-example "Close 42,500 at 14:32, Doji. New bar: Open 42,510 at 14:33." (On a daily or longer
-chart each bar is named by its date: "on April 9 2026".) Those rolling new-bar announcements are the
+the shape "BTCUSDT 1m: close {price} at {time}, {pattern}. New bar: Open {price} at {time}."
+For example "BTCUSDT 1m: close 42,500 at 14:32, Doji. New bar: Open 42,510 at 14:33." (On a daily or longer
+chart each bar is named by its date: "on April 9 2026".) Every bar close names its chart, focused or
+not, so closes from several tabs can be told apart. Those rolling new-bar announcements are the
 sound of a live feed; their arrival is your confirmation that data is flowing. (If
 you find them distracting you can switch them off in settings, so treat their
 presence, not their absence, as the positive signal.)
@@ -958,22 +959,22 @@ times are the REAL window it took to form (the first bar after the previous bric
 the close of the bar that completed it). There is no body, wick or candle-pattern name on a
 brick. The status line says `Up brick 95,000 → 95,500`, the layout description says
 *"Renko chart, box 512.30 from ATR 14."* or *"Renko chart, fixed box 500.00."*, and when a brick
-completes the live chart says *"New up brick, 95,000.00 to 95,500.00."*
+completes the live chart says *"BTCUSDT 1h: new up brick, 95,000.00 to 95,500.00."*
 
 **Line break reads the same way, as a block:** the price series has one part, **Block** (not
 "line", so it is not mistaken for the Line chart): *"Block. Up. 95,000.00 to 95,500.00. 18 Nov
 14:00 to 18 Nov 17:00."*, the layout says *"Line break chart, 3 lines."*, and a new one says
-*"New up block, …"*. **Range bars read as candles** (upper wick, body, lower wick, with the
+*"BTCUSDT 1h: new up block, …"*. **Range bars read as candles** (upper wick, body, lower wick, with the
 pattern words), with the bar's real window where a candle says its time; the layout says
 *"Range bars chart, range 512.30 from ATR 14."* or *"… fixed range 500.00."*, and a new one says
-*"New up range bar, …"*.
+*"BTCUSDT 1h: new up range bar, …"*.
 
 **Kagi reads its lines with their thickness,** as drawn: the price series has one part, **Kagi
 line**: *"Kagi line. Up, turns thick at 120.00. 95.00 to 125.00. 18 Nov 14:00 to 18 Nov
 17:00."*, or *"Down, thin."* and so on. The two prices are where the line starts and where it
 ends now; the window is the real time since the line before ended. The status line says `Up Kagi
 line, thick …`, the layout *"Kagi chart, reversal amount 512.30 from ATR 14."* or *"… fixed
-reversal amount 500.00."* or *"… reversal 2 percent."*, and a new line says *"New up Kagi line, turns thick at 120.00, 95.00
+reversal amount 500.00."* or *"… reversal 2 percent."*, and a new line says *"BTCUSDT 1h: new up Kagi line, turns thick at 120.00, 95.00
 to 125.00."* A line that is still growing says once, the moment it passes the shoulder or
 waist, *"Kagi turns thick at 120.00."* (or thin). A line growing is not a new bar: a Kagi tab in
 the background says only its new lines, and the New up / New down / Reversal alerts fire on a new
@@ -988,8 +989,8 @@ price is the level the column moved from (the end of the column before), the sec
 box, so the boxes are the whole boxes between them. The status line says `Up column, X, 4 boxes`,
 the layout *"Point and figure chart, box 512.30 from ATR 14, reversal 3 boxes."*, *"… fixed box
 500.00, reversal 3 boxes."* or *"… box 1,050.00, 1 percent of the last price, reversal 3
-boxes."* (with *", from highs and lows"* when that is the source), and a new column says *"New up column, X, 3 boxes, 100.00 to
-103.00."* While the newest column grows, each new box is said once: *"X column, 6 boxes,
+boxes."* (with *", from highs and lows"* when that is the source), and a new column says *"BTCUSDT 1h: new up column, X, 3 boxes, 100.00 to
+103.00."* While the newest column grows, each new box is said once: *"BTCUSDT 1h: X column, 6 boxes,
 106.00."*; a box the live bar takes back and gives again is not said twice. A column pings like a
 brick, high going up and low going down, and a **taller column sounds heavier**: a one-box column
 is a plain ping, ten boxes or more carry a deep weight under it. In the background a point and
@@ -1147,7 +1148,7 @@ So the terminal keeps these raw whatever the candles are doing:
 What does change with HA on is every close you hear, as on TradingView, where an HA chart's
 alerts and crossings use the HA close. The spoken open, high, low and close, the body and wick
 percentages, and the candle pattern named on the bar are all the smoothed candle's. So is the
-close in the new-bar announcement ("Close 102.62 on April 9 2026. New bar: Open 101.80 on April 10 2026"), on a
+close in the new-bar announcement ("SPY 1d: close 102.62 on April 9 2026. New bar: Open 101.80 on April 10 2026"), on a
 background tab, in a toast and with the browser closed. A price or candle-pattern alert fires on
 the HA close, and so does a price crossing: price crossing a moving average or a drawn line in
 narration, Ctrl+Left and Ctrl+Right, and the crossing chirp. The `{price}` in a marker's
@@ -4247,7 +4248,7 @@ chart in front of you.
 
 | Occasion | What is said | Switch |
 |---|---|---|
-| A bar closes on the focused chart | "Close … at …, {pattern}." then, in the same sentence, what your narrated series made of it — all of it, one indicator at a time in chart order; inside each, a broken level first, then signals, crossings, tests, approaches, oscillator commentary, and a plain reading (volume) last — and last of all "New bar: Open … at …" | Narration → Announce new bars; Narrate signals on bar close; N on each series |
+| A bar closes on the focused chart | "BTCUSDT 1h: close … at …, {pattern}." then, in the same sentence, what your narrated series made of it — all of it, one indicator at a time in chart order; inside each, a broken level first, then signals, crossings, tests, approaches, oscillator commentary, and a plain reading (volume) last — and last of all "New bar: Open … at …" | Narration → Announce new bars; Narrate signals on bar close; N on each series |
 | The forming bar changes shape | "hammer forming", "bullish engulfing forming"; a formation building, with its confirming level | Narrate candle patterns as they form (on); Narrate chart patterns as they form (off); both need N on the candles |
 | A signal appears or goes on the forming bar | "BTCUSDT 1h, Cipher B forming: Bull Signal at …"; "BTCUSDT 1h, Cipher B Bull Signal gone."; at the close, "BTCUSDT 1h, … did not confirm." | Narrate indicator signals as they form (off); N on the indicator. Every open tab, not only the one you are on, including tabs you have not opened since starting. Written to the Journal |
 | Playback steps onto a bar | The date or hour as it changes; discrete signals on the series you played (two at most, rarest first); a line crossing one of its own levels; a formation resolving | Narrate during playback; Speak time landmarks during playback |
@@ -4450,7 +4451,7 @@ cell."* — because it is one colour at varying strength; an empty cell says not
 It is off by default because it lengthens what you hear.
 
 **Everything about one bar arrives as one sentence.** When a bar closes you hear the candle,
-then whatever your indicators made of it, then the new bar's open, in one breath: *"Close 64,905
+then whatever your indicators made of it, then the new bar's open, in one breath: *"BTCUSDT 1h: close 64,905
 at 14:32, Bullish engulfing. Buy dot, waves crossed up from oversold. RSI 14: RSI overbought. New
 bar: Open 64,910."* Background tabs, the browser-closed monitor and notifications use the same
 order: the close, the ladder, then the open. The closing bar is named by its own stamp — the time of day on an intraday chart,
@@ -4524,7 +4525,7 @@ low is found. Turning narration on does not read out the ones already
 on the chart.
 
 Auto-narration is one of a small family of "let the terminal keep you posted" features
-worth knowing together. The rolling **new-bar announcement** — the "Close … New bar …"
+worth knowing together. The rolling **new-bar announcement** — the "BTCUSDT 1h: close … New bar …"
 you met when you first loaded a market — is the always-on heartbeat of the live candle,
 and you can turn it on or off under Settings (F12), Narration, with "Announce new bars". The
 **detailed point analysis**, Alt+Shift+D, is the
@@ -5916,7 +5917,7 @@ anything new through on its own. Signal narration only ever speaks about series 
 components you flagged yourself with N, so on a chart where you have flagged nothing it has
 nothing to say; and playback narration is on because it is what the terminal already did.
 
-- **Announce new bars** — the rolling "Close … New bar …" heartbeat of the live candle. It
+- **Announce new bars** — the rolling "BTCUSDT 1h: close … New bar …" heartbeat of the live candle. It
   also gates the two forming-bar switches below.
 - **Narrate candle patterns as they form** (on) — "hammer forming", spoken as the live bar
   changes shape, debounced to one announcement per change. Needs "Describe candle patterns"
