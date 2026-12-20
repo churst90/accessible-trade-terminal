@@ -79,6 +79,11 @@ components". Caveats for these are in CHANGES (2.15.0).
 item below that is heard is ticked. Still open, because they are not heard: day separators (drawn only),
 the 9-13 against TradingView (a side-by-side check), and the manual read as a newcomer.
 
+**Cody, 2026-12-19: "the audio listen items have been heard and are fine".** That ticks the 2.17.0 speech
+items below (the ladder, bars ago, forming signals, background looks, colours by name) and the mono error
+sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
+trust, so that item stays open until he has run 2.18.0.
+
 - [ ] **Settings, Plugins: trust one plugin at a time** (2026-12-19, in 2.18.0; restart
   your local server). Put any third-party `AccessibleTrader.Plugins.*.dll` (AssetFeed's, issue #3, once
   built) in your plugins folder and restart, with `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` NOT set.
@@ -89,14 +94,14 @@ the 9-13 against TradingView (a side-by-side check), and the manual read as a ne
   warning at startup names what it let through. Left out, say if you want them: Escape does not cancel a
   pending trust (only the Cancel button does), and there is no log of trust changes beyond the list
   file itself.
-- [ ] **The ladder, one indicator at a time** (2026-12-02, in 2.17.0; restart your local server):
+- [x] **The ladder, one indicator at a time** (2026-12-02, in 2.17.0; restart your local server):
   narrate two or three indicators (say DBSI, Cipher A, Cipher B) and wait for a close. Each
   indicator's clauses should come together, in the order the chart lists them, and none dropped. A
   background tab's toast (window hidden, or browser closed) should stop at five items and say
   "And N more items."
-- [ ] **Bars ago** (2026-12-02): narrate Market Structure. A swing should say "Swing high ..., 5 bars
+- [x] **Bars ago** (2026-12-02): narrate Market Structure. A swing should say "Swing high ..., 5 bars
   ago on <date>" (however many bars), not just the date.
-- [ ] **Forming signals** (2026-12-02, off by default): Settings > Narration, "Narrate indicator
+- [x] **Forming signals** (2026-12-02, off by default): Settings > Narration, "Narrate indicator
   signals as they form". With Cipher B under N on a 1-minute chart, a dot that stays 3 s should say
   "BTCUSDT 1h, Cipher B forming: ...", one that leaves "BTCUSDT 1h, ... gone.", and at the close
   "BTCUSDT 1h, ... did not confirm." for one that vanished (chart named first: Cody 12-02).
@@ -106,10 +111,10 @@ the 9-13 against TradingView (a side-by-side check), and the manual read as a ne
   Cody 12-07 heard the 4h from the background; the 30m was silent because tabs not opened since
   the restart had no bars (fixed 12-07, not heard): after a restart, without visiting the 30m,
   listen for its forming lines, then find them in the Journal (Ctrl+Alt+Shift+J, Speech filter).
-- [ ] **Signal looks on background tabs and forming lines** (2026-12-02): with Settings > Speech
+- [x] **Signal looks on background tabs and forming lines** (2026-12-02): with Settings > Speech
   "Describe how markers and lines are drawn" on, a background tab's close should end a signal
   with "Large red X." (or whatever it is), and a forming line too. Say whether 3 s is right and whether "gone" is wanted.
-- [ ] **Colours by name in Properties** (2026-12-03): Shift+F12 on the EMA 200, Appearance. Each
+- [x] **Colours by name in Properties** (2026-12-03): Shift+F12 on the EMA 200, Appearance. Each
   colour is now a list of named colours (type a letter to jump: "o" for Orange) and a hex field
   after it, no colour window. Pick Orange, Save: the line should be orange, and with looks
   described a signal on it says "orange". Type "zz" in the hex field and Enter: it should say it is
