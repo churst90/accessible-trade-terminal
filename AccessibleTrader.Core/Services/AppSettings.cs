@@ -95,6 +95,7 @@ namespace AccessibleTrader.Core.Services
         bool DescribeCandlePatterns { get; set; }
         bool ShowChartPatternVisuals { get; set; }
         bool ShowDaySeparators { get; set; }
+        bool ShowHeadlineMarkers { get; set; }
 
         // Narration (Settings → Narration) — the unprompted speech channel.
         bool NarrateFormingCandlePatterns { get; set; }
@@ -615,6 +616,16 @@ namespace AccessibleTrader.Core.Services
         {
             get => GetBool(SettingsKeys.ShowDaySeparators, def: false);
             set => Set(SettingsKeys.ShowDaySeparators, value);
+        }
+
+        /// <summary>
+        /// Draw a triangle under each bar that has a news headline (Rendering.HeadlineMarkerPainter).
+        /// Default ON: the marking is the only visual sign of the news, and the speech is unchanged.
+        /// </summary>
+        public bool ShowHeadlineMarkers
+        {
+            get => GetBool(SettingsKeys.ShowHeadlineMarkers, def: true);
+            set => Set(SettingsKeys.ShowHeadlineMarkers, value);
         }
 
         /// <summary>

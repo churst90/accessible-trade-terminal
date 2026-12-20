@@ -51,6 +51,9 @@ namespace AccessibleTrader.Core.Services
         // Settings > Appearance > Draw day separators, for this frame (Rendering.DaySeparatorPainter).
         private bool _frameDaySeparators;
 
+        // Settings > Appearance > Draw headline markers, for this frame (Rendering.HeadlineMarkerPainter).
+        private IReadOnlyList<(int LocalIndex, bool Important)>? _frameHeadlineMarkers;
+
         /// <summary>
         /// The price pane's axis value labels as the last frame placed them, with the strip and
         /// scale they were placed on — so a test can measure how far each label sits from its own
@@ -246,7 +249,7 @@ namespace AccessibleTrader.Core.Services
         /// <param name="statusTextScale">Settings → Appearance → Text size as a fraction (1 = 100%):
         /// the status lines are DOM text in rem, so the band each pane keeps for them grows with
         /// it (<see cref="ChartStatusLine.BandMetrics"/>).</param>
-        public void Render(SKCanvas canvas, int width, int height, IReadOnlyList<Ohlcv> data, IReadOnlyList<ChartSeries> seriesList, int cursorIndex, int viewportStart, int viewportLength, (double Min, double Max) viewportRange, IReadOnlyDictionary<string, (double Min, double Max)> paneRanges, bool isHeikinAshi = false, bool isLogScale = false, float density = 1.0f, ImmutableDictionary<string, float>? paneHeightRatios = null, int rightMarginBars = 10, IReadOnlyList<Analysis.ChartPattern>? formations = null, string? focusedSeriesId = null, int focusedComponentIndex = -1, ChartIdentity? identity = null, float statusTextScale = 1f, IReadOnlyList<(Analysis.ChartPatternKind, DateTime, DateTime)>? formationLead = null, (Analysis.ChartPatternKind, DateTime, DateTime)? formationChosen = null, PriceChartStyle chartStyle = PriceChartStyle.Candles, PriceScaleMode priceScaleMode = PriceScaleMode.Regular, bool isPriceInverted = false, bool daySeparators = false)
+        public void Render(SKCanvas canvas, int width, int height, IReadOnlyList<Ohlcv> data, IReadOnlyList<ChartSeries> seriesList, int cursorIndex, int viewportStart, int viewportLength, (double Min, double Max) viewportRange, IReadOnlyDictionary<string, (double Min, double Max)> paneRanges, bool isHeikinAshi = false, bool isLogScale = false, float density = 1.0f, ImmutableDictionary<string, float>? paneHeightRatios = null, int rightMarginBars = 10, IReadOnlyList<Analysis.ChartPattern>? formations = null, string? focusedSeriesId = null, int focusedComponentIndex = -1, ChartIdentity? identity = null, float statusTextScale = 1f, IReadOnlyList<(Analysis.ChartPatternKind, DateTime, DateTime)>? formationLead = null, (Analysis.ChartPatternKind, DateTime, DateTime)? formationChosen = null, PriceChartStyle chartStyle = PriceChartStyle.Candles, PriceScaleMode priceScaleMode = PriceScaleMode.Regular, bool isPriceInverted = false, bool daySeparators = false, IReadOnlyList<(int, bool)>? headlineMarkers = null)
         {
             try
             {
@@ -305,6 +308,7 @@ namespace AccessibleTrader.Core.Services
                 _frameFormationLead = formationLead;
                 _frameFormationChosen = formationChosen;
                 _frameDaySeparators = daySeparators;
+                _frameHeadlineMarkers = headlineMarkers;
                 // Background tints are declared per component now (BackgroundTintPainter), not
                 // found here by name: Cipher B's "Anchor Polarity" (removed from Cipher B on 2026-10-31) and
                 // Top/Bottom Detector's "Distribution Confidence" were the two hardcoded ones until 2026-10-17.
@@ -602,6 +606,9 @@ namespace AccessibleTrader.Core.Services
             // scores), as they keep off candle ink.
             if (paneName == "Main" && _frameFormations is { Count: > 0 })
                 _formationLayer.Render(ctx with { TextObstacles = ValueLabelRenderer.Plates(ctx, nonProfileSeries) }, _frameFormations, _frameFormationLead, _frameFormationChosen);
+
+            if (paneName == "Main" && _frameHeadlineMarkers is { Count: > 0 })
+                HeadlineMarkerPainter.Paint(ctx, _frameHeadlineMarkers);
 
             // The POC is a level, read against the candles for the same reason as a formation's.
             if (profileSeries.Count > 0) _profileLayer.RenderPoc(ctx, profileSeries);

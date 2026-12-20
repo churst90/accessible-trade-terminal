@@ -42,17 +42,20 @@ namespace AccessibleTrader.Core.Services.Rendering
         private readonly Analysis.IChartPatternCache? _patternCache;
         private readonly IAppSettings? _settings;
         private readonly Analysis.IChartPatternFocus? _patternFocus;
+        private readonly Headlines.IHeadlineBarMap? _headlineMap;
 
         public ChartFrameRenderer(
             ChartRenderer? renderer,
             Analysis.IChartPatternCache? patternCache = null,
             IAppSettings? settings = null,
-            Analysis.IChartPatternFocus? patternFocus = null)
+            Analysis.IChartPatternFocus? patternFocus = null,
+            Headlines.IHeadlineBarMap? headlineMap = null)
         {
             _renderer = renderer;
             _patternCache = patternCache;
             _settings = settings;
             _patternFocus = patternFocus;
+            _headlineMap = headlineMap;
         }
 
         public void Render(SKCanvas canvas, int width, int height, WorkspaceState state, float density)
@@ -66,6 +69,7 @@ namespace AccessibleTrader.Core.Services.Rendering
             {
                 var formations = Formations(state.Identity, state.Data);
                 var (lead, chosen) = Lead(state, formations);
+                var headlineMarkers = HeadlineMarkers(state);
                 _renderer?.Render(
                     canvas, width, height, state.Data, state.ActiveSeries, state.CurrentDataIndex,
                     state.ViewportStartIndex, state.ViewportLength, state.ViewportRange, state.PaneRanges,
@@ -80,9 +84,37 @@ namespace AccessibleTrader.Core.Services.Rendering
                     (_settings?.UiScale ?? 100) / 100f,
                     lead, chosen, state.ChartStyle, state.ScaleMode, state.IsPriceInverted,
                     // Settings > Appearance > Draw day separators.
-                    _settings?.ShowDaySeparators == true);
+                    _settings?.ShowDaySeparators == true,
+                    // Settings > Appearance > Draw headline markers.
+                    headlineMarkers);
             }
             catch { /* keep the last good frame */ }
+        }
+
+        private IReadOnlyList<(int, bool)>? HeadlineMarkers(WorkspaceState state)
+        {
+            if (_headlineMap == null || (_settings?.ShowHeadlineMarkers ?? true) != true) return null;
+            var placements = _headlineMap.For(state);
+            if (placements == null || placements.Count == 0) return null;
+            var markers = HeadlineMarkerPainter.Markers(placements, state.ViewportStartIndex, VisibleBarCount(state));
+            return markers.Count == 0 ? null : markers;
+        }
+
+        /// <summary>
+        /// The number of bars the renderer's visible slice holds: <c>ChartRenderer.Render</c> takes
+        /// <c>viewportLength</c> bars at the live edge minus the right margin, or the whole
+        /// viewport when panned back, never past the end of the series.
+        /// </summary>
+        internal static int VisibleBarCount(WorkspaceState state)
+        {
+            int dataCount = state.Data?.Count ?? 0;
+            if (dataCount <= 0 || state.ViewportLength <= 0) return 0;
+            int effectiveWindow = Math.Max(1, state.ViewportLength - state.RightMarginBars);
+            int lastEffectiveDataIdx = state.ViewportStartIndex + effectiveWindow - 1;
+            bool atLiveEdge = (dataCount - 1) <= lastEffectiveDataIdx;
+            int takeCount = atLiveEdge ? effectiveWindow : state.ViewportLength;
+            int available = Math.Max(0, dataCount - state.ViewportStartIndex);
+            return Math.Min(takeCount, available);
         }
 
         /// <summary>

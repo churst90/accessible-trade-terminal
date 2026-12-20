@@ -47,7 +47,19 @@ namespace AccessibleTrader.Core.Services.Headlines
         private readonly object _lock = new();
         private readonly List<HeadlineRecord> _records = new();
         private readonly Dictionary<string, HashSet<string>> _words = new(StringComparer.Ordinal);
+        private readonly IEventBus? _bus;
+        private readonly IWorkspaceStore? _store;
         private int _version;
+
+        /// <param name="bus">When supplied with <paramref name="store"/>, a record added for the
+        /// focused chart's symbol publishes <see cref="RedrawEvent"/> so the chart redraws its
+        /// headline marker without waiting for the next tick.</param>
+        /// <param name="store">The workspace state read to find the focused chart's symbol.</param>
+        public HeadlineHistory(IEventBus? bus = null, IWorkspaceStore? store = null)
+        {
+            _bus = bus;
+            _store = store;
+        }
 
         /// <summary>Bumps on every change, so a reader can tell a stale copy.</summary>
         public int Version => Volatile.Read(ref _version);
@@ -72,6 +84,7 @@ namespace AccessibleTrader.Core.Services.Headlines
 
         public void Add(HeadlineRecord record)
         {
+            bool added = false;
             lock (_lock)
             {
                 if (_records.Any(r => r.Key == record.Key
@@ -98,7 +111,18 @@ namespace AccessibleTrader.Core.Services.Headlines
                     }
                 }
                 _version++;
+                added = true;
             }
+            if (added && _bus != null && IsFocusedSymbol(record.Symbol))
+                _bus.Publish(new RedrawEvent());
+        }
+
+        private bool IsFocusedSymbol(string symbol)
+        {
+            var state = _store?.State;
+            if (state == null || state.Data == null) return false;
+            return HeadlineChart.TargetOf(state) is { } target
+                && string.Equals(target.Label, symbol, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>The gate said this story (in full or counted in a sentence).</summary>
