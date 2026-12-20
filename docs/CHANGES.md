@@ -22,8 +22,12 @@ break, Kagi, point and figure; the bar map still returns nothing), market events
 panes; no speech or sound changed; arrowing still says what it always said. **Redraw on arrival**:
 the chart only listened for `RedrawEvent`/`StateStream`, so a backfill or live headline would have
 waited for the next tick; `HeadlineHistory` now takes optional `IEventBus`/`IWorkspaceStore` and
-publishes `RedrawEvent` when a new record is added for the focused chart's symbol (duplicates and
-other symbols do not). Desktop and WebHost DI resolve both lifetimes unchanged. Tests: new
+publishes a new paint-only `ChartRepaintEvent` when a new record is added for the focused chart's
+symbol (duplicates and other symbols do not); only the two canvases (browser `ChartArea`, desktop
+`MainPage`) listen to it. Not `RedrawEvent` (Claude's review): that one also means "indicators
+recalculated", and AutoNarrationService speaks a bar close it is holding on it, so a headline landing
+between a close and its recalculation would have spoken the close without its indicator readings.
+Desktop and WebHost DI resolve both lifetimes unchanged. Tests: new
 `HeadlineMarkerTests` (mapping, overlap, pixels through `ChartFrameRenderer`, every brick style with
 the production `HeadlineBarMap`, density 1 and 3 inside the pane, no-headline frame unchanged,
 theme contrast sweep, redraw on arrival, default on) and `HeadlineMarkerSettingsTests` (bUnit label,

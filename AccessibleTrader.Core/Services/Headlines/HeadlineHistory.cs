@@ -52,7 +52,7 @@ namespace AccessibleTrader.Core.Services.Headlines
         private int _version;
 
         /// <param name="bus">When supplied with <paramref name="store"/>, a record added for the
-        /// focused chart's symbol publishes <see cref="RedrawEvent"/> so the chart redraws its
+        /// focused chart's symbol publishes <see cref="ChartRepaintEvent"/> so the chart redraws its
         /// headline marker without waiting for the next tick.</param>
         /// <param name="store">The workspace state read to find the focused chart's symbol.</param>
         public HeadlineHistory(IEventBus? bus = null, IWorkspaceStore? store = null)
@@ -114,7 +114,7 @@ namespace AccessibleTrader.Core.Services.Headlines
                 added = true;
             }
             if (added && _bus != null && IsFocusedSymbol(record.Symbol))
-                _bus.Publish(new RedrawEvent());
+                _bus.Publish(new ChartRepaintEvent());
         }
 
         private bool IsFocusedSymbol(string symbol)

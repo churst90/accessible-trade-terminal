@@ -582,6 +582,10 @@
                 .Subscribe(_ => _renderTrigger.OnNext(System.Reactive.Unit.Default));
             _subs.Add(redrawSub);
 
+            var repaintSub = EventBus.AsObservable<ChartRepaintEvent>()
+                .Subscribe(_ => _renderTrigger.OnNext(System.Reactive.Unit.Default));
+            _subs.Add(repaintSub);
+
             // First-paint kick so the chart area isn't a black hole before
             // the first state mutation lands.
             _renderTrigger.OnNext(System.Reactive.Unit.Default);

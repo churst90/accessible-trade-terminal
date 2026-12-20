@@ -24,6 +24,7 @@ public partial class MainPage : ContentPage
     private readonly ILogger<MainPage> _logger;
     private IDisposable? _stateSub;
     private IDisposable? _redrawSub;
+    private IDisposable? _repaintSub;
     private IDisposable? _modalSub;
     private IDisposable? _titleSub;
     private IDisposable? _canvasRegionSub;
@@ -72,6 +73,10 @@ public partial class MainPage : ContentPage
 
         // REDRAW EVENT: Triggered by DataOrchestrationService for high-frequency updates
         _redrawSub = _eventBus.Subscribe<RedrawEvent>(_ =>
+            MainThread.BeginInvokeOnMainThread(() => _chartCanvas.InvalidateSurface()));
+
+        // PAINT ONLY: a picture change nothing should scan or speak on (a headline marker).
+        _repaintSub = _eventBus.Subscribe<ChartRepaintEvent>(_ =>
             MainThread.BeginInvokeOnMainThread(() => _chartCanvas.InvalidateSurface()));
 
         // MODAL CANVAS HIDE/SHOW: The Skia canvas sits on top of the BlazorWebView in the XAML
@@ -209,6 +214,7 @@ public partial class MainPage : ContentPage
         blazorWebView.BlazorWebViewInitialized -= OnBlazorWebViewInitialized;
         _stateSub?.Dispose();
         _redrawSub?.Dispose();
+        _repaintSub?.Dispose();
         _modalSub?.Dispose();
         _titleSub?.Dispose();
         _canvasRegionSub?.Dispose();

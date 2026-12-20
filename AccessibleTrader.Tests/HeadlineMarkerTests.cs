@@ -353,7 +353,9 @@ public class HeadlineMarkerTests
 
         history.Add(Rec("a", symbol: "AAPL"));
 
-        Assert.Contains(bus.Log, e => e is RedrawEvent);
+        Assert.Contains(bus.Log, e => e is ChartRepaintEvent);
+        // Not RedrawEvent: AutoNarrationService speaks a held bar close on that one.
+        Assert.DoesNotContain(bus.Log, e => e is RedrawEvent);
     }
 
     [Fact]
@@ -366,7 +368,7 @@ public class HeadlineMarkerTests
 
         history.Add(Rec("a", symbol: "MSFT"));
 
-        Assert.DoesNotContain(bus.Log, e => e is RedrawEvent);
+        Assert.DoesNotContain(bus.Log, e => e is RedrawEvent || e is ChartRepaintEvent);
     }
 
     [Fact]
@@ -381,7 +383,7 @@ public class HeadlineMarkerTests
 
         history.Add(Rec("a"));
 
-        Assert.DoesNotContain(bus.Log, e => e is RedrawEvent);
+        Assert.DoesNotContain(bus.Log, e => e is RedrawEvent || e is ChartRepaintEvent);
     }
 
     // ── The setting ─────────────────────────────────────────────────────────

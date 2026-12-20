@@ -123,6 +123,14 @@ namespace AccessibleTrader.Core.Models
     public record FocusToolbarControlEvent(string ElementId, string Name);
 
     public record RedrawEvent();
+
+    /// <summary>
+    /// Paint the chart again, and nothing else. <see cref="RedrawEvent"/> also means "the
+    /// indicators were recalculated": AutoNarrationService scans on it and speaks a bar close it
+    /// was holding, so publishing it for a mere picture change (a headline marker arriving) could
+    /// speak a close before its indicators had caught up. Only the two canvases listen to this.
+    /// </summary>
+    public record ChartRepaintEvent();
     public record ConnectionStatusEvent(string Provider, ConnectionState State, string Message);
 
     /// <summary>Fired when a navigation key (arrow) is released so the audio engine can stop the sustaining voice.</summary>
