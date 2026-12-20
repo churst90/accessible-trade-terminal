@@ -217,7 +217,7 @@
             "border:1px solid #333; border-radius:4px; padding:4px 0; box-shadow:0 4px 12px rgba(0,0,0,0.4);";
 
         _isVisible = true;
-        EventBus.Publish(new ModalStateChangedEvent(true, "ChartContextMenu"));
+        EventBus.Publish(new ModalStateChangedEvent(true, "ChartContextMenu", "Chart actions", ModalKind.Menu));
         await InvokeAsync(StateHasChanged);
 
         try { await Js.InvokeVoidAsync("accessibleTrader.initMenuFocus", "chart-ctx-menu"); }
@@ -251,7 +251,7 @@
         _selectedSeries = null;
         _confirmRemoveAll = false;
         _tradingGeneration++;
-        EventBus.Publish(new ModalStateChangedEvent(false, "ChartContextMenu"));
+        EventBus.Publish(new ModalStateChangedEvent(false, "ChartContextMenu", "Chart actions", ModalKind.Menu));
         StateHasChanged();
     }
 

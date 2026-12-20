@@ -429,8 +429,16 @@ namespace AccessibleTrader.Core.Models
     /// the spoken name is the dialog's heading, so the user hears "Go dialog opened", not
     /// "GoBar dialog opened" (accessibility review 2026-11-27).
     /// </para>
+    /// <para>
+    /// <paramref name="Kind"/> says whether the surface is a dialog or a context menu, so a
+    /// menu is announced as "{name} menu opened" rather than "{name} dialog opened". It is the
+    /// last parameter with a default, so existing callers stay dialogs unchanged.
+    /// </para>
     /// </summary>
-    public record ModalStateChangedEvent(bool IsOpen, string? ModalName = null, string? SpokenName = null);
+    public record ModalStateChangedEvent(bool IsOpen, string? ModalName = null, string? SpokenName = null,
+        ModalKind Kind = ModalKind.Dialog);
+
+    public enum ModalKind { Dialog, Menu }
 
     /// <summary>
     /// Published by <see cref="Services.Input.CommandDispatcher"/> when the user presses Escape with

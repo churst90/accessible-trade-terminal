@@ -19,9 +19,11 @@ namespace AccessibleTrader.Tests.Blazor;
 /// </summary>
 public sealed class DrawingContextMenuKeyboardTests
 {
-    private static (BlazorTestHarness h, IRenderedComponent<DrawingContextMenu> menu) Open()
+    private static (BlazorTestHarness h, IRenderedComponent<DrawingContextMenu> menu) Open(
+        List<ModalStateChangedEvent>? modalEvents = null)
     {
         var h = new BlazorTestHarness();
+        if (modalEvents != null) h.EventBus.Subscribe<ModalStateChangedEvent>(modalEvents.Add);
         h.Ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         var config = new SeriesConfig { Id = "d1", Name = "Trend line (1)", FriendlyName = "TrendLine Drawing", IndicatorCode = "DRAWING" };
         var drawing = new ChartSeries(config, new SeriesDataBuffer { SeriesId = "d1" })
@@ -84,6 +86,31 @@ public sealed class DrawingContextMenuKeyboardTests
 
         menu.WaitForAssertion(() => Assert.Empty(menu.FindAll("[role='menu']")));
         Assert.Contains(closes, e => e.ModalName == "DrawingContextMenu");
+    }
+
+    [Fact]
+    public void Open_and_close_publish_the_spoken_name_and_menu_kind()
+    {
+        var events = new List<ModalStateChangedEvent>();
+        var (_, menu) = Open(events);
+
+        menu.WaitForAssertion(() =>
+        {
+            var open = Assert.Single(events, e => e.IsOpen);
+            Assert.Equal("DrawingContextMenu", open.ModalName);
+            Assert.Equal("Drawing actions", open.SpokenName);
+            Assert.Equal(ModalKind.Menu, open.Kind);
+        });
+
+        menu.Find("[role='menu']").KeyDown(new KeyboardEventArgs { Key = "Tab" });
+
+        menu.WaitForAssertion(() =>
+        {
+            var close = Assert.Single(events, e => !e.IsOpen);
+            Assert.Equal("DrawingContextMenu", close.ModalName);
+            Assert.Equal("Drawing actions", close.SpokenName);
+            Assert.Equal(ModalKind.Menu, close.Kind);
+        });
     }
 
     [Fact]

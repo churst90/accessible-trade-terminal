@@ -362,11 +362,13 @@
 
     /// <summary>"Kagi settings dialog opened": the dialog's spoken name (its visible heading)
     /// when it has one, else its ModalName. The ModalName is a key ("GoBar",
-    /// "ShapeChangeWarning") and was read out as it stood until 2026-11-27.</summary>
+    /// "ShapeChangeWarning") and was read out as it stood until 2026-11-27. A menu says
+    /// "menu" instead of "dialog".</summary>
     internal static string ModalPhrase(ModalStateChangedEvent evt)
     {
         var spoken = string.IsNullOrEmpty(evt.SpokenName) ? evt.ModalName : evt.SpokenName;
-        return evt.IsOpen ? $"{spoken} dialog opened" : $"{spoken} dialog closed";
+        string kind = evt.Kind == ModalKind.Menu ? "menu" : "dialog";
+        return evt.IsOpen ? $"{spoken} {kind} opened" : $"{spoken} {kind} closed";
     }
 
     private void OnModalStackChanged(AccessibleTrader.Core.Services.Input.ModalStackChange change)

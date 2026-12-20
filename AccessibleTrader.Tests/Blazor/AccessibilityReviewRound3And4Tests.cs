@@ -126,6 +126,26 @@ public class AccessibilityReviewRound3And4Tests
         Assert.Equal("Settings dialog opened", MainLayout.ModalPhrase(new ModalStateChangedEvent(true, "Settings")));
     }
 
+    [Fact]
+    public void A_menu_is_spoken_as_a_menu_and_a_dialog_is_unchanged()
+    {
+        Assert.Equal("Chart actions menu opened",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(true, "ChartContextMenu", "Chart actions", ModalKind.Menu)));
+        Assert.Equal("Chart actions menu closed",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(false, "ChartContextMenu", "Chart actions", ModalKind.Menu)));
+        Assert.Equal("Drawing actions menu opened",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(true, "DrawingContextMenu", "Drawing actions", ModalKind.Menu)));
+        Assert.Equal("Drawing actions menu closed",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(false, "DrawingContextMenu", "Drawing actions", ModalKind.Menu)));
+
+        Assert.Equal("Settings dialog opened",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(true, "Settings")));
+        Assert.Equal("Settings dialog closed",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(false, "Settings")));
+        Assert.Equal("Go dialog opened",
+            MainLayout.ModalPhrase(new ModalStateChangedEvent(true, "GoBar", "Go", ModalKind.Dialog)));
+    }
+
     [Theory]
     [InlineData(PriceChartStyle.Renko, "Brick settings")]
     [InlineData(PriceChartStyle.RangeBars, "Range bar settings")]

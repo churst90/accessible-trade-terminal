@@ -188,7 +188,7 @@
         }
         _isVisible = true;
         _focusIndex = 0;
-        EventBus.Publish(new ModalStateChangedEvent(true, "DrawingContextMenu"));
+        EventBus.Publish(new ModalStateChangedEvent(true, "DrawingContextMenu", "Drawing actions", ModalKind.Menu));
         await InvokeAsync(StateHasChanged);
 
         // Keyboard origin: focus the first menu item so the user can act without
@@ -206,7 +206,7 @@
         if (!_isVisible) return;
         _isVisible = false;
         _series = null;
-        EventBus.Publish(new ModalStateChangedEvent(false, "DrawingContextMenu"));
+        EventBus.Publish(new ModalStateChangedEvent(false, "DrawingContextMenu", "Drawing actions", ModalKind.Menu));
         StateHasChanged();
     }
 

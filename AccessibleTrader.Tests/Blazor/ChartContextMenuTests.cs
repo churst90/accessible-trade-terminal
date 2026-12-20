@@ -131,6 +131,34 @@ public class ChartContextMenuTests
     }
 
     [Fact]
+    public void Open_and_close_publish_the_spoken_name_and_menu_kind()
+    {
+        var h = NewHarness(NewSeries("candles", "Candles"));
+        using var _ = h;
+        var events = new List<ModalStateChangedEvent>();
+        h.EventBus.Subscribe<ModalStateChangedEvent>(events.Add);
+        var cut = Open(h);
+
+        cut.WaitForAssertion(() =>
+        {
+            var open = Assert.Single(events, e => e.IsOpen);
+            Assert.Equal("ChartContextMenu", open.ModalName);
+            Assert.Equal("Chart actions", open.SpokenName);
+            Assert.Equal(ModalKind.Menu, open.Kind);
+        });
+
+        h.EventBus.Publish(new CloseTopModalEvent("ChartContextMenu"));
+
+        cut.WaitForAssertion(() =>
+        {
+            var close = Assert.Single(events, e => !e.IsOpen);
+            Assert.Equal("ChartContextMenu", close.ModalName);
+            Assert.Equal("Chart actions", close.SpokenName);
+            Assert.Equal(ModalKind.Menu, close.Kind);
+        });
+    }
+
+    [Fact]
     public void Keyboard_origin_with_NaN_coordinates_still_opens_and_self_positions()
     {
         var h = NewHarness(NewSeries("candles", "Candles"));
