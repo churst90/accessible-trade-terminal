@@ -35,6 +35,12 @@ public class MarketEventSeedFiguresTests
     [InlineData("nfp-2026-11-06", "payrolls", 165.0, 60.0)]
     [InlineData("nfp-2026-11-06", "unemployment", 4.1, 4.2)]
     [InlineData("gdp-2026-10-29", "GDP", 3.4, 2.2)]
+    // From the 2026-12-19 fetch: the three released between the two fetches. GDP's is the
+    // second estimate, so its previous is the advance estimate of the same quarter.
+    [InlineData("cpi-2026-12-10", "CPI", -0.1, 0.4)]
+    [InlineData("nfp-2026-12-04", "payrolls", -6.0, 144.0)]
+    [InlineData("nfp-2026-12-04", "unemployment", 4.0, 4.1)]
+    [InlineData("gdp-2026-11-25", "GDP", 4.3, 3.4)]
     public void TableAValuesAreStoredExactly(string id, string figure, double actual, double previous)
     {
         var e = FiguresEvent(id);
@@ -45,15 +51,15 @@ public class MarketEventSeedFiguresTests
     }
 
     [Theory]
-    [InlineData("cpi-2026-12-10")]
-    [InlineData("nfp-2026-12-04")]
-    [InlineData("ppi-2026-12-15")]
-    [InlineData("gdp-2026-11-25")]
     [InlineData("gdp-2026-12-23")]
+    [InlineData("nfp-2027-01-08")]
+    [InlineData("cpi-2027-01-13")]
+    [InlineData("ppi-2027-01-14")]
+    [InlineData("gdp-2027-12-22")]
     public void AScheduledReleaseIsStoredWithNoFigures(string id)
     {
-        // Dates after the fetch day are FRED's schedule: the countdown has them, but nothing
-        // has been published yet, so there is nothing to say about them.
+        // Dates after the fetch day are scheduled (FRED's, then BLS's and BEA's): the countdown
+        // has them, but nothing has been published yet, so there is nothing to say about them.
         Assert.Null(FiguresEvent(id).Figures);
     }
 
@@ -131,9 +137,9 @@ public class MarketEventSeedFiguresTests
     }
 
     [Theory]
-    [InlineData("cpi", 652, 933)]
-    [InlineData("nfp", 858, 859)]
-    [InlineData("gdp", 420, 812)]
+    [InlineData("cpi", 653, 945)]
+    [InlineData("nfp", 859, 871)]
+    [InlineData("gdp", 421, 824)]
     public void CoverageCountsMatchTheInputFiles(string source, int withFigures, int dates)
     {
         var root = Newtonsoft.Json.Linq.JObject.Parse(SeedText());
@@ -151,9 +157,9 @@ public class MarketEventSeedFiguresTests
         var cpi = (Newtonsoft.Json.Linq.JArray)root["cpi_figures"]!;
         var nfp = (Newtonsoft.Json.Linq.JArray)root["nfp_figures"]!;
 
-        Assert.Equal(359, cpi.Count(row =>
+        Assert.Equal(360, cpi.Count(row =>
             row is Newtonsoft.Json.Linq.JArray values && values[2].Type != Newtonsoft.Json.Linq.JTokenType.Null));
-        Assert.Equal(800, nfp.Count(row =>
+        Assert.Equal(801, nfp.Count(row =>
             row is Newtonsoft.Json.Linq.JArray values && values[2].Type != Newtonsoft.Json.Linq.JTokenType.Null));
     }
 
@@ -165,13 +171,13 @@ public class MarketEventSeedFiguresTests
         var jobs = sources.Single(s => s.Id == "nfp");
         var gdp = sources.Single(s => s.Id == "gdp");
 
-        Assert.Equal(5, sources.Count);
+        Assert.Equal(9, sources.Count);
         Assert.NotNull(cpi.Alfred);
-        Assert.Contains(cpi.Alfred!, a => a.Series == "CPIAUCSL" && a.Newest == "2026-11-10");
-        Assert.Contains(cpi.Alfred!, a => a.Series == "CPILFESL" && a.Newest == "2026-11-10");
-        Assert.Contains(jobs.Alfred!, a => a.Series == "PAYEMS" && a.Newest == "2026-11-06");
-        Assert.Contains(jobs.Alfred!, a => a.Series == "UNRATE" && a.Newest == "2026-11-06");
-        Assert.Contains(gdp.Alfred!, a => a.Series == "GDPC1" && a.Newest == "2026-10-29");
+        Assert.Contains(cpi.Alfred!, a => a.Series == "CPIAUCSL" && a.Newest == "2026-12-10");
+        Assert.Contains(cpi.Alfred!, a => a.Series == "CPILFESL" && a.Newest == "2026-12-10");
+        Assert.Contains(jobs.Alfred!, a => a.Series == "PAYEMS" && a.Newest == "2026-12-04");
+        Assert.Contains(jobs.Alfred!, a => a.Series == "UNRATE" && a.Newest == "2026-12-04");
+        Assert.Contains(gdp.Alfred!, a => a.Series == "GDPC1" && a.Newest == "2026-11-25");
         Assert.All(cpi.Alfred!, a =>
         {
             Assert.StartsWith("https://alfred.stlouisfed.org/", a.Url, StringComparison.Ordinal);

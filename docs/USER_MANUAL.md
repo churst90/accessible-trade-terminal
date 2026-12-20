@@ -1908,13 +1908,14 @@ and nothing more. **PPI has no figure without a FRED key**; with one it is read 
 when the PPI final-demand headline series begins.
 
 **Keeping dates current.** The dates ship with the terminal: US release dates from FRED and Fed
-decisions from the Federal Reserve through 23 December 2026 and 2027 respectively (the release
-dates from late November 2026 on are the scheduled ones, with no figures until FRED has them), plus the rule-worked
+decisions from the Federal Reserve through December 2027 (the release dates after 19 December 2026
+are the scheduled ones, with no figures until FRED has them; the 2027 ones come from the BLS and BEA
+schedules, since FRED had not listed them yet), plus the rule-worked
 expiries, holidays and halvings. One-off closures such as a national day of mourning are not listed.
 If you add a **FRED key in API Keys**, the terminal also refreshes release dates and figures from
 FRED — including PPI — in the background: at most once every 12 hours, never while you are reading,
 and only while **Level** is not Off. The status line under the Level setting says which state it is
-in: *"Release dates stored up to 23 December 2026. Add a FRED key in API Keys to keep them current and
+in: *"Release dates stored up to 22 December 2027. Add a FRED key in API Keys to keep them current and
 get PPI figures."*, the date and time of the last successful update, or the time and a short reason
 for the last failure (*"no answer"* for a network or timeout problem). A failure keeps the copy from
 the last success and never interrupts navigation or makes a sound. **Update release dates now** does

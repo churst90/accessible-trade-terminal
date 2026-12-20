@@ -44,8 +44,10 @@ namespace AccessibleTrader.Core.Services.MarketEvents
     /// </para>
     ///
     /// <para>
-    /// The seed ends where its inputs end — 23 December 2026 for the releases (the last five are
-    /// scheduled, with no figures yet), 2027 for the Fed. Stage 2
+    /// The seed ends where its inputs end: December 2027 for the releases and the Fed. Dates after
+    /// 19 December 2026 are scheduled, with no figures yet; FRED listed none after 23 December
+    /// 2026 that day, so 2027 comes from the BLS and BEA schedules (the <c>-schedule</c>
+    /// sources). Stage 2
     /// fetches the rest. Nothing here is fetched at run time.
     /// </para>
     /// </summary>

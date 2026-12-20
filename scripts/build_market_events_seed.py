@@ -7,12 +7,17 @@ Inputs (gitignored, copied into strategy-lab-data/events-seed-input/):
   events_ppi.json  FRED release dates, release_id 46
   events_gdp.json  FRED release dates, release_id 53
                    Each is the 2026-08-01 fetch, with the dates after its last
-                   (30 July 2026) appended from a 2026-11-21 fetch made with
+                   appended from a 2026-12-19 fetch made with
                    include_release_dates_with_no_data=true, which also lists the
-                   dates already scheduled (to December 2026).
+                   dates already scheduled (to 23 December 2026).
+  schedule_2027.json
+                   The 2027 dates FRED did not list yet, from the agencies' own
+                   schedules, fetched 2026-12-19: BLS for CPI, jobs and PPI, BEA for
+                   GDP. Each source has name, url, fetched and dates; each becomes its
+                   own entry in the header's sources, id "<source>-schedule".
   events_fomc.json Federal Reserve FOMC decision dates 2000-2027, fetched 2026-07-31
   alfred/{CPIAUCSL,CPILFESL,PAYEMS,UNRATE,GDPC1}_vintages.csv
-                   ALFRED vintage histories, fetched 2026-11-21 (FRED API
+                   ALFRED vintage histories, fetched 2026-12-19 (FRED API
                    series/observations over all real-time periods). Columns
                    period,value,realtime_start,realtime_end; an empty realtime_end
                    means still current; a '.' value is missing and its row is skipped.
@@ -110,7 +115,18 @@ KEY_SERIES = {"cpi": "CPIAUCSL", "nfp": "PAYEMS", "gdp": "GDPC1"}
 END_OF_TIME = date(9999, 12, 31)
 
 # When the release dates and vintages were last fetched. A date after this is scheduled.
-FETCHED = date(2026, 11, 21)
+FETCHED = date(2026, 12, 19)
+
+
+def load_schedule() -> dict:
+    """Agency schedules for dates FRED does not list yet; every one is after FETCHED."""
+    path = INPUT / "schedule_2027.json"
+    schedule = json.loads(path.read_text(encoding="utf-8"))
+    for key in RELEASES:
+        for day in schedule[key]["dates"]:
+            if date.fromisoformat(day) <= FETCHED:
+                raise SystemExit(f"{key} schedule date {day} is not after the fetch day")
+    return schedule
 
 
 def load_dates(name: str) -> list[date]:
@@ -378,6 +394,14 @@ def main() -> int:
                 for series_id in spec["alfred"]
             ]
         header["sources"].append(entry)
+    schedule = load_schedule()
+    for key in RELEASES:
+        header["sources"].append({
+            "id": f"{key}-schedule",
+            "name": schedule[key]["name"],
+            "url": schedule[key]["url"],
+            "fetched": schedule[key]["fetched"],
+        })
     header["sources"].append({
         "id": "fomc",
         "name": "Federal Reserve FOMC decision calendar",
@@ -385,7 +409,9 @@ def main() -> int:
         "fetched": "2026-07-31",
     })
 
-    release_dates = {key: load_dates(spec["file"]) for key, spec in RELEASES.items()}
+    release_dates = {key: sorted(set(load_dates(spec["file"]))
+                                 | {date.fromisoformat(d) for d in schedule[key]["dates"]})
+                     for key, spec in RELEASES.items()}
     kept_dates: dict[str, list[date]] = {}
     dropped_dates: dict[str, list[date]] = {}
     for key in RELEASES:

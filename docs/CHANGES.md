@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**US release dates through December 2027, 2026-12-19.** The stored CPI, jobs, PPI and GDP dates ended on
+23 December 2026, so without a FRED key the countdowns would have gone quiet after Christmas. FRED still
+listed nothing for 2027 on 19 December, so `scripts/build_market_events_seed.py` now also reads
+`schedule_2027.json` (gitignored, beside the other inputs in `strategy-lab-data/events-seed-input/`):
+the 2027 dates from the agencies' own published schedules, BLS for CPI, jobs and PPI and BEA for GDP
+(its "GDP by County" release is not GDP and is left out). Twelve dates per release, every one a
+weekday and every jobs date a Friday; the builder refuses a schedule date on or before the fetch day.
+The FRED dates and the ALFRED first prints were fetched again the same day, which added the three
+figures released since the last fetch: CPI 10 December (-0.1%, previous 0.4%), jobs 4 December (-6k,
+previous 144k; unemployment 4.0%, previous 4.1%), GDP 25 November (4.3%, second estimate, previous
+3.4%). Nothing was removed: 3,487 dates (CPI 945, jobs 871, PPI 599, GDP 824, Fed 248, unchanged);
+the header now lists nine sources (the four `-schedule` ones each name their page and fetch day).
+A FRED key's fetched dates still merge over the seed and never remove a seed date, so a key changes
+nothing here until FRED has 2027. The no-key status line now reads *"Release dates stored up to
+22 December 2027."* Tests: the seed counts, sources, last dates, scheduled-no-figures ids (moved to
+2027), the three new figures and the newest vintages; 495 market-event tests pass. Sabotage: the seed
+with its 2027 dates and figure rows stripped, 9 red. Manual (Keeping dates current) updated. Caveat:
+BLS and BEA can move a date; only a FRED key catches that. TODO: Cody's "check the website rewrite"
+item removed; he read it on 2026-12-19 and it reads fine.
+
 **Website FAQ, 2026-12-19 (no app change):** a visitor's demo (Firefox 162, Linux) showed "An unhandled
 error has occurred" about a second after connecting, twice, as the first chart began loading. The demo
 log held Firefox's `can't access property "insertBefore", n.parentNode is null`: something outside the

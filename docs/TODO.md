@@ -29,9 +29,6 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 ## Cody to do
 
-- **Check the website rewrite (2026-11-22, see CHANGES).** Signed in, open accessibletrader.com/chart:
-  it should go straight to your terminal (untested with a real session). Then read /status, the home
-  page and Download with your screen reader and say what jars. /status must be updated at each release.
 - **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,
   but sends nothing until the steps below are done. **One person is waiting** (checked 2026-11-28): they
   signed up on 2026-11-22 from an Android phone and have had no confirmation email, because none can
@@ -264,9 +261,13 @@ Open questions kept from the heard items:
   socket fixes it. Finnhub is polled per window (each at most 15 a minute of the key's 60).
 - [ ] **Unchecked**: the Alpaca coin symbol form (`BTCUSD` assumed; no coin story came) and its
   402/406/409 codes; class shares (BRK.B) in EDGAR and Finnhub; foreign listings' (20-F) company names.
-- [ ] **The stored US release dates end 23 December 2026** (refreshed 2026-11-21). Without a FRED key
-  no CPI, jobs, PPI or GDP countdown shows after that. Refresh with `scripts/build_market_events_seed.py`
-  once FRED lists the 2027 schedule (it had none on 2026-11-21), before the release after that date.
+- [ ] **The stored US release dates end in December 2027** (refreshed 2026-12-19; last CPI 10 Dec,
+  jobs 3 Dec, PPI 15 Dec, GDP 22 Dec). The 2027 dates are the BLS and BEA published schedules, because
+  FRED listed nothing after 23 December 2026 that day; the agencies sometimes move a date (a shutdown
+  did in 2025), and only a FRED key corrects that in the app. Refresh with
+  `scripts/build_market_events_seed.py` (inputs in `strategy-lab-data/events-seed-input/`, the 2027
+  dates in its `schedule_2027.json`) for the next release after the figures move on, and before 2028
+  with the 2028 schedules.
 - [ ] **Never run end to end against the live services from the app**: EDGAR's poller (parsers pinned
   by real captures), Finnhub earnings (shapes checked live), FRED (no network where it was built),
   Kalshi (fixtures are real responses).
