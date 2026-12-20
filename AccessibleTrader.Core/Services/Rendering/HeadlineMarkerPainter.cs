@@ -26,7 +26,7 @@ namespace AccessibleTrader.Core.Services.Rendering
     {
         internal const float ImportantSizePx = 10f;
         internal const float PlainSizePx = 8f;
-        internal const float PlainStrokePx = 1.5f;
+        internal const float PlainStrokePx = 2f;
         internal const float BottomGapPx = 2f;
 
         /// <summary>

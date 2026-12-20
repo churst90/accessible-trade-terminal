@@ -10,7 +10,7 @@ but nothing was drawn for a sighted helper or a low-vision reader. Now a small u
 drawn under each bar that has a news headline, in the price pane after the data layers so candles
 never hide it, at the candle renderer's own bar-centre x and just above the bottom of the pane.
 Shape and size, not colour, tell importance apart: **High** is a filled triangle 10 px x density
-wide and tall, any other is a hollow triangle at 80% of that size (8 px x density) with a 1.5 px x
+wide and tall, any other is a hollow triangle at 80% of that size (8 px x density) with a 2 px x
 density outline. The ink is `FormationInk.For(theme).Text` (held to 4.5:1 on every theme), with a
 1 px x density `theme.Background` halo behind the shape so it stays visible over a wick or a volume
 bar. No text is drawn. On heavy zoom-out overlapping markers thin out by centre distance, but an
@@ -39,7 +39,8 @@ raw `theme.Accent` instead of the ink **0 red**: the raw accents clear the reque
 all themes, 4.5:1 on HighContrastDark and HighContrastLight), so the sweep did not catch it; (g)
 default false 4. Caveats: not seen by Cody's sighted helper yet; a volume overlay in the price pane
 may sit under the markers (the halo keeps them visible); the contrast sweep measures the painted
-pixel, not the palette alone.
+pixel, not the palette alone. After the accessibility lead's review (no blocking issues) the hollow
+outline went from 1.5 to 2 px and the manual says zoomed-out thinning can hide plain markers.
 
 **The focused tab's bar close names its chart first, 2026-12-19.** Cody, the same day: "the bar close issue where the timeframe and symbol is read before each bar
 close, no need to combine, I just want to hear the timeframe and symbol so I know when I hear

@@ -81,6 +81,11 @@ items below (the ladder, bars ago, forming signals, background looks, colours by
 sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
 trust, so that item stays open until he has run 2.18.0.
 
+- [ ] **Headline markers, for a sighted helper** (2026-12-19, local main, not in 2.18.0; rebuild and
+  restart). On a stock chart with headlines (or a coin with a Finnhub key), each bar with a headline
+  should have a small triangle under it near the bottom of the price pane: filled when a headline on
+  it is important, hollow otherwise. Check it can be seen on your usual theme and on a light one, and
+  that Settings, Appearance, "Draw headline markers" turns them off and says so. Nothing spoken changed.
 - [ ] **The focused chart's bar close names its chart** (2026-12-19, local main, not in 2.18.0; rebuild
   and restart your local server). With two or three tabs open on different timeframes, wait for a close
   on the tab you are on: it should start like the others, *"BTCUSDT 1h: close ... New bar: Open ..."*,
@@ -259,7 +264,6 @@ Open questions kept from the heard items:
   brings it back.
 - [ ] **Measure Finnhub's listing delay** (a story's `datetime` to the moment it is listed) during US
   weekday hours; the 2026-11-20 recorder ran after the close.
-- [ ] **Headlines on screen**: nothing is drawn on the bar for a headline yet (sound and speech only).
 - [ ] **The kept headline list is in memory**: a restart empties it (the backfill refills the focused
   chart's own).
 - [ ] **Unchecked**: class shares (BRK.B) in EDGAR and Finnhub; foreign listings' (20-F) company names.

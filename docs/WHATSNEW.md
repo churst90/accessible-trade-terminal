@@ -15,6 +15,10 @@ Not released yet, and not heard by Cody.
   does too: "BTCUSDT 1h: close 95,000.00 at 14:00. New bar: Open 95,010.00 at 15:00." Each tab is
   still its own sentence. Renko, range bars, line break, point and figure and a new Kagi line lead the
   same way: "BTCUSDT 1h: new up brick, 95,000.00 to 95,500.00."
+- **Headlines are now drawn on the chart.** Each bar with a news headline gets a small triangle under
+  it, filled when a headline is important and hollow otherwise, so someone looking at the chart with
+  you can see where the news landed. Nothing you hear changed. To turn them off: Settings, Appearance,
+  "Draw headline markers". They are not drawn on Renko and the other brick charts.
 - **Release dates through 2027.** The CPI, jobs, PPI and GDP countdowns now have their dates for
   all of 2027, so they keep working after Christmas without a FRED key.
 

@@ -2131,8 +2131,10 @@ A small triangle is drawn under each bar with a headline; see below.
 small upward triangle under each bar that has a news headline. It is solid when one of the
 headlines on that bar is marked important, and hollow otherwise. It sits just above the bottom of
 the price pane with a background halo, so a wick or a volume overlay does not hide it. It is not
-drawn on brick charts, and market events are not drawn. Headlines are spoken either way, and
-turning the markers off changes nothing you hear.
+drawn on brick charts, and market events are not drawn. When you zoom far out and markers would
+overlap, some are left out (an important one is kept over a plain one), so one triangle can stand
+for more than one headline. Headlines are spoken either way, and turning the markers off changes
+nothing you hear.
 
 **The NEWS list.** Type `NEWS` in the Go bar (`/` or Alt+G) for every headline kept this session,
 newest first: *"AAPL: Apple Reports Q4 Results. Important, Yahoo, Nov 20 14:02 UTC, not said."*
@@ -6021,7 +6023,7 @@ A new chart is candles, volume and price, and nothing you did not put there. Mar
 charts where you want it.
 
 **Visual accessibility options.** Under the theme, the Appearance tab carries a group of
-visual accommodations. All of them except Draw headline markers are **off by default** — the terminal presents itself
+visual accommodations. All of them except Draw headline markers are **off by default**: the terminal presents itself
 audio-first, and these exist for users who want a visual channel too. Each applies
 and saves the moment you toggle it:
 
