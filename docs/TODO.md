@@ -81,6 +81,13 @@ items below (the ladder, bars ago, forming signals, background looks, colours by
 sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
 trust, so that item stays open until he has run 2.18.0.
 
+- [ ] **Context menus and the theme editor's colours** (2026-12-19, local main, not in 2.18.0).
+  Open the chart's context menu (Shift+F10 or the Applications key on the chart): it should say
+  "Chart actions menu opened", and on Escape "Chart actions menu closed"; a drawing's menu says
+  "Drawing actions menu". In the theme editor, each colour is now a list of named colours plus a hex
+  field, like the Properties dialog; Tab should never land on the browser's own colour chooser.
+  Settings options and search results no longer read "dash" (the theme list reads "Classic: familiar
+  dark navy (default)").
 - [ ] **Headline markers, for a sighted helper** (2026-12-19, local main, not in 2.18.0; rebuild and
   restart). On a stock chart with headlines (or a coin with a Finnhub key), each bar with a headline
   should have a small triangle under it near the bottom of the price pane: filled when a headline on
@@ -506,9 +513,6 @@ shapes are in the archive (the 2026-11-21 block at its end).
 
 ## Known limits and smaller open items
 
-- **Theme editor colour pickers** (2026-12-03): Settings' theme editor still has `<input type="color">`
-  beside each hex text field, so Tab still lands on a control that opens Chrome's chooser outside the
-  page. The hex twins work. Swap them for `ColorField` (the Properties dialog's) when next in there.
 - **Dropped background new-bar announcements (Cody, 2026-12-02), UNVERIFIED, parked on his word**
   ("I wouldn't worry about this right now"). With the browser open he heard the 30m and 4h closes
   but thinks the 1h one was missing. Not demonstrated: no speech journal exists to check. Suspects
@@ -521,11 +525,8 @@ shapes are in the archive (the 2026-11-21 block at its end).
 - [ ] **Left from accessibility review rounds 3 and 4** (the eleven fixes are done; see CHANGES
   2026-11-27). Not confirmed, check before fixing: Up and Down in the Go bar may move the text
   caret as well as the suggestion (test in a real browser); Help's section headings are inside
-  `<summary>`, where NVDA's H and 3 may not reach them. Small, not fixed: em dashes in some
-  Settings options and search results (read as "dash" by some voices); the chart and drawing
-  context menus are announced as "ChartContextMenu dialog opened" and "DrawingContextMenu dialog
-  opened" (ChartContextMenu.razor:220, DrawingContextMenu.razor:191) and want a SpokenName like the
-  Go bar's.
+  `<summary>`, where NVDA's H and 3 may not reach them. (The Settings em dashes and the context
+  menus' spoken names were fixed 2026-12-19.)
   A timeframe quick pick shows as pressed for the timeframe selected in the toolbar, which may
   not be loaded yet (second review; left, it matches the lists). None of the eleven fixes, nor
   the five from the second review, has been heard in a real browser.

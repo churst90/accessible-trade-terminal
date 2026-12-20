@@ -72,7 +72,7 @@
                         <button style="display:block; width:100%; text-align:left; padding:5px 8px; background:transparent; border:none; cursor:pointer;"
                                 data-control-id="@captured.ControlId"
                                 @onclick="() => GoToSetting(captured)">
-                            @captured.Label <span style="color:var(--text-muted); font-size:0.8rem;">, @captured.Tab tab</span>
+                            @(captured.Label)<span style="color:var(--text-muted); font-size:0.8rem;">, @captured.Tab tab</span>
                         </button>
                     }
                 </div>
@@ -2717,7 +2717,7 @@
                 ? "Terminal reset to factory defaults. Restart the terminal so every part of it "
                 + "re-reads them. Your API keys, paper account and saved workspaces were kept."
                 : $"Reset finished with {failures} problem{(failures == 1 ? "" : "s")}. Some settings "
-                + "may not have been cleared, see the log. Restart the terminal.",
+                + "may not have been cleared. See the log, then restart the terminal.",
             true, Channel: failures == 0 ? AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface : null));
 
         // Close, without going through Cancel: Cancel reverts the live-preview controls to the

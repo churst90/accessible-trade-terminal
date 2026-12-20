@@ -497,6 +497,10 @@ public class SettingsModalTests
             var results = cut.FindAll("[data-control-id]");
             Assert.True(results.Count > 0, "the search returned no results to check");
             Assert.DoesNotContain("—", cut.Find("[aria-label='Setting search results']").TextContent);
+            // The comma that replaced the dash sits against the label ("Theme, Appearance tab"),
+            // not after a space ("Theme , Appearance tab").
+            foreach (var r in results)
+                Assert.DoesNotContain(" ,", r.TextContent);
         });
     }
 

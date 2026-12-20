@@ -19,6 +19,12 @@ Not released yet, and not heard by Cody.
   it, filled when a headline is important and hollow otherwise, so someone looking at the chart with
   you can see where the news landed. Nothing you hear changed. To turn them off: Settings, Appearance,
   "Draw headline markers". They are not drawn on Renko and the other brick charts.
+- **Context menus say their names.** The chart's right-click menu is announced as "Chart actions
+  menu opened" instead of "ChartContextMenu dialog opened", and a drawing's as "Drawing actions menu".
+- **The theme editor's colours work by ear.** Each colour is a list of named colours plus a hex
+  field, as in the Properties dialog, instead of the browser's own colour chooser.
+- **No more "dash" in Settings.** Settings options and search results use commas and colons, so a
+  voice no longer reads "dash" in the middle of them.
 - **Release dates through 2027.** The CPI, jobs, PPI and GDP countdowns now have their dates for
   all of 2027, so they keep working after Christmas without a FRED key.
 

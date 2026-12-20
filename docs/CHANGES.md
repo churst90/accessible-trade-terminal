@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 - **Tests:** filter passed 1443 before this change and 1450 after (7 added tests; existing theme-editor test selectors and value casing updated to the ColorField hex field, no test pinned the old em-dash strings). `ColorFieldTests` adds `The_default_color_field_keeps_its_old_markup_without_extra_description_or_invalid_state` so Properties' ColorField stays unchanged; existing dialog phrase tests still pin `"dialog opened"`.
 - **Sabotages (filter red counts, each built and restored with `cp`, `touch`, `cmp`):** (a) one native `type="color"` input back in `ThemeEditorModal`, 2 red (new scan guard and the form-control name sweep); (b) `ModalPhrase` ignoring `Kind` and saying "dialog" for menus, 1 red; (c) `ChartContextMenu` dropping `SpokenName` on close only, 1 red; (d) an em dash back in the Classic theme option, 1 red; (e) removing the per-field ColorField `SetField` callback, 3 red (the new per-field pick test and both contrast-gate tests that type into a field).
 - **Docs:** `USER_MANUAL.md` theme-editor section now says each colour is picked from a named list or typed as hex; `README.md` test count updated. **Caveat: none of the new spoken names, ColorField behavior or Settings wording was heard or tried in a real browser by Cody.**
+- **Claude's review:** the search result read "Theme , Appearance tab" (a space before the new
+  comma); the label now sits against it, and the em-dash guard also asserts no " ," in any result
+  (sabotage: old markup back, 1 red). The reset error's comma splice is two sentences ("may not have
+  been cleared. See the log, then restart the terminal."), and the theme-editor manual line DeepSeek
+  rewrote kept two em dashes, now gone. Own sabotage: the drawing menu's open event without
+  `ModalKind.Menu`, 1 red. Wide filter (theme, modal, settings, Blazor, headline, narration) 1678 green.
 
 **Headline markers on the chart, 2026-12-19.** Cody: "we do need to add visual markers for headlines".
 A headline on a bar used to be speech only: the arrow keys named it and Alt+Shift+D read the detail,
