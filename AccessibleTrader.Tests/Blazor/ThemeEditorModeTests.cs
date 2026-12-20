@@ -35,7 +35,7 @@ public class ThemeEditorModeTests
     }
 
     private static string Field(IRenderedComponent<ThemeEditorModal> cut, string key) =>
-        cut.Find($"input#te-{key}").GetAttribute("value")!;
+        cut.Find($"input#te-{key}-hex").GetAttribute("value")!;
 
     private static string Heading(IRenderedComponent<ThemeEditorModal> cut) =>
         cut.Find("#theme-editor-title").TextContent.Trim();
@@ -61,8 +61,8 @@ public class ThemeEditorModeTests
 
         Assert.Equal("New theme", Heading(cut));
         Assert.Equal("#000000", Field(cut, "chartTop"));
-        Assert.Equal("#00ff00", Field(cut, "bullBody"));
-        Assert.Equal("#ff0000", Field(cut, "bearBody"));
+        Assert.Equal("#00FF00", Field(cut, "bullBody"));
+        Assert.Equal("#FF0000", Field(cut, "bearBody"));
         Assert.Equal("New theme", cut.Find("input#te-name").GetAttribute("value"));
     }
 
@@ -127,11 +127,13 @@ public class ThemeEditorModeTests
         var bottom = new SKColor(0x10, 0x10, 0x10);
 
         // Driven through the hex text twins — the keyboard path a screen-reader user has.
-        cut.Find("input[aria-label='Top of window hex value']").Change("#909090");
-        cut.Find("input[aria-label='Bottom of window hex value']").Change("#101010");
+        Assert.Contains("te-blend-hint", cut.Find("select#te-blend-top").GetAttribute("aria-describedby"));
+        Assert.Contains("te-blend-hint", cut.Find("input#te-blend-top-hex").GetAttribute("aria-describedby"));
+        cut.Find("input[aria-label='Top of window, hex value']").Change("#909090");
+        cut.Find("input[aria-label='Bottom of window, hex value']").Change("#101010");
         cut.FindAll("button").Single(b => b.TextContent.Contains("Apply blend")).Click();
 
-        string Hex(SKColor c) => ThemePreset.ToHex(c)[..7];
+        string Hex(SKColor c) => ThemePreset.ToHex(c)[..7].ToUpperInvariant();
         cut.WaitForAssertion(() =>
         {
             Assert.Equal("#909090", Field(cut, "topBar"));
@@ -142,5 +144,26 @@ public class ThemeEditorModeTests
             Assert.Equal("#101010", Field(cut, "bottomBarEnd"));
             Assert.Contains("Blended", cut.Find("[role='status']").TextContent);
         });
+    }
+
+    [Fact]
+    public void A_per_field_ColorField_pick_sets_that_override_and_says_it()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = Open(h, new OpenThemeEditorEvent(Mode: ThemeEditorMode.New));
+        Assert.Contains("te-hint-crosshair", cut.Find("select#te-crosshair").GetAttribute("aria-describedby"));
+        Assert.Contains("te-hint-crosshair", cut.Find("input#te-crosshair-hex").GetAttribute("aria-describedby"));
+        Assert.Equal("false", cut.Find("select#te-crosshair").GetAttribute("aria-invalid"));
+
+        cut.Find("select#te-crosshair").Change("#2962FF");
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("#2962FF", cut.Find("select#te-crosshair").GetAttribute("value"));
+            Assert.Contains("Crosshair set to #2962ff.", cut.Find("[role='status']").TextContent);
+        });
+
+        Save(cut);
+        Library(h).Received(1).Upsert(Arg.Is<ThemePreset>(p => p.Overrides["crosshair"] == "#2962ff"));
     }
 }

@@ -37,7 +37,7 @@ public class ThemeEditorContrastGateTests
     }
 
     private static void SetDialogText(IRenderedComponent<ThemeEditorModal> cut, string hex) =>
-        cut.Find("input[aria-label='Dialog text hex value']").Change(hex);
+        cut.Find("input[aria-label='Dialog text, hex value']").Change(hex);
 
     private static void Save(IRenderedComponent<ThemeEditorModal> cut) =>
         cut.FindAll("button").Single(b => b.TextContent.Contains("Save and use")).Click();
@@ -69,7 +69,7 @@ public class ThemeEditorContrastGateTests
         // are marked invalid and described by the problem box.
         cut.WaitForAssertion(() =>
             Assert.Equal("true", cut.Find("#te-dialogText").GetAttribute("aria-invalid")));
-        foreach (var input in new[] { cut.Find("#te-dialogText"), cut.Find("input[aria-label='Dialog text hex value']") })
+        foreach (var input in new[] { cut.Find("#te-dialogText"), cut.Find("input[aria-label='Dialog text, hex value']") })
         {
             Assert.Equal("true", input.GetAttribute("aria-invalid"));
             Assert.Contains("te-contrast", input.GetAttribute("aria-describedby"));
@@ -95,7 +95,7 @@ public class ThemeEditorContrastGateTests
 
         // A rising candle at #4E545E on Steel Gray's #4E545E chart top is 1.00:1 — a graphic
         // below the floor, which is reported and is NOT a reason to refuse the save.
-        cut.Find("input[aria-label='Rising candle hex value']").Change("#4e545e");
+        cut.Find("input[aria-label='Rising candle, hex value']").Change("#4e545e");
         // The positive assertion waits; the negative one is checked only AFTER it holds.
         // A DoesNotContain inside a WaitForAssertion passes on the first poll and proves
         // nothing — it is satisfied by a render that has not happened yet.

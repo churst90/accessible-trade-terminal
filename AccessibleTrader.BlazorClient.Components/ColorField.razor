@@ -1,5 +1,6 @@
 @*
-    A colour, chosen by name or typed as hex. Replaces <input type="color">, Cody 2026-12-03:
+    A colour, chosen by name or typed as hex. Replaces the browser's native colour input,
+    Cody 2026-12-03:
     "click color, it's like I don't see the color modal appear ... only if I use tab but the
     colors didn't set right". Chrome opens that input's chooser outside the page, where Orca's
     browse mode cannot follow, and its colour square cannot be used by ear.
@@ -16,7 +17,10 @@
 
 <span class="color-field">
     <span class="color-swatch" aria-hidden="true" style="background:@ColorChoices.Css(Value);"></span>
-    <select id="@Id" aria-label="@Label" value="@SelectValue" @onchange="OnPick">
+    <select id="@Id" aria-label="@Label" value="@SelectValue"
+            aria-describedby="@DescribedBy"
+            aria-invalid="@SelectInvalidAttr"
+            @onchange="OnPick">
         @if (ColorChoices.Find(Value) < 0)
         {
             <option value="@CurrentValue">Current: @CurrentWords</option>
@@ -27,8 +31,8 @@
         }
     </select>
     <input id="@(Id)-hex" type="text" autocomplete="off" spellcheck="false" style="width:7em;"
-           aria-label="@Label, hex value" aria-describedby="@DescribedBy"
-           aria-invalid="@(_error != null ? "true" : "false")"
+           aria-label="@Label, hex value" aria-describedby="@HexDescribedBy"
+           aria-invalid="@((Invalid || _error != null) ? "true" : "false")"
            value="@_text" @onchange="OnHex" />
     <span id="@(Id)-hex-hint" class="color-hint">Six hex digits, like #FF9800.</span>
     @if (_error != null)
@@ -45,6 +49,10 @@
     [Parameter, EditorRequired] public string Label { get; set; } = "";
     [Parameter] public string? Value { get; set; }
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>Extra ids that describe the field, for the dialog around it.</summary>
+    [Parameter] public string? DescribedBy { get; set; }
+    /// <summary>Mark the whole colour invalid, for a dialog that blocks on this value.</summary>
+    [Parameter] public bool Invalid { get; set; }
 
     private const string CurrentValue = "current";
     private string? _shown;
@@ -64,7 +72,17 @@
         }
     }
 
-    private string DescribedBy => _error == null ? $"{Id}-hex-hint" : $"{Id}-hex-hint {Id}-hex-error";
+    private string? SelectInvalidAttr =>
+        DescribedBy == null && !Invalid ? null : (Invalid ? "true" : "false");
+
+    private string HexDescribedBy
+    {
+        get
+        {
+            string own = _error == null ? $"{Id}-hex-hint" : $"{Id}-hex-hint {Id}-hex-error";
+            return string.IsNullOrEmpty(DescribedBy) ? own : $"{DescribedBy} {own}";
+        }
+    }
 
     protected override void OnParametersSet()
     {

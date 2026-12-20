@@ -73,21 +73,18 @@
                 <fieldset style="border:1px solid var(--border-color); padding:8px 12px; margin-top:10px;">
                     <legend style="padding:0 6px;">Blend into one gradient</legend>
                     <div class="modal-row" style="flex-wrap:wrap;">
-                        @* A colour input's only UI is the browser's native popup, so — as on every
-                           other row of this dialog — each picker has a text twin a screen-reader
-                           user can simply type a hex value into. *@
+                        @* ColorField, not the browser's native colour picker: Chrome opens that
+                           control's chooser outside the page, where Orca's browse mode cannot
+                           follow it (Cody, 2026-12-03). It gives each colour a named list and a
+                           hex field of its own. *@
                         <label for="te-blend-top">Top of window</label>
-                        <input id="te-blend-top" type="color" value="@_blendTop"
-                               @onchange="e => _blendTop = e.Value?.ToString() ?? _blendTop" />
-                        <input type="text" value="@_blendTop" style="width:9em;"
-                               aria-label="Top of window hex value" aria-describedby="te-blend-hint"
-                               @onchange="e => _blendTop = e.Value?.ToString() ?? _blendTop" />
+                        <ColorField Id="te-blend-top" Label="Top of window"
+                                    Value="@_blendTop" DescribedBy="te-blend-hint"
+                                    ValueChanged="@(hex => { _blendTop = hex; })" />
                         <label for="te-blend-bottom">Bottom of window</label>
-                        <input id="te-blend-bottom" type="color" value="@_blendBottom"
-                               @onchange="e => _blendBottom = e.Value?.ToString() ?? _blendBottom" />
-                        <input type="text" value="@_blendBottom" style="width:9em;"
-                               aria-label="Bottom of window hex value" aria-describedby="te-blend-hint"
-                               @onchange="e => _blendBottom = e.Value?.ToString() ?? _blendBottom" />
+                        <ColorField Id="te-blend-bottom" Label="Bottom of window"
+                                    Value="@_blendBottom" DescribedBy="te-blend-hint"
+                                    ValueChanged="@(hex => { _blendBottom = hex; })" />
                         <button type="button" @onclick="ApplyBlend" aria-describedby="te-blend-hint">
                             Apply blend
                         </button>
@@ -136,17 +133,11 @@
                                 @f.Label@(overridden ? " •" : "")
                             </label>
 
-                            <input id="te-@f.Key" type="color"
-                                   value="@Hex(current)"
-                                   aria-describedby="@describedBy"
-                                   aria-invalid="@(blocked ? "true" : "false")"
-                                   @onchange="e => SetField(f, e.Value?.ToString())" />
-
-                            <input type="text" value="@Hex(current)" style="width:9em;"
-                                   aria-label="@f.Label hex value"
-                                   aria-describedby="@describedBy"
-                                   aria-invalid="@(blocked ? "true" : "false")"
-                                   @onchange="e => SetField(f, e.Value?.ToString())" />
+                            <ColorField Id="@($"te-{f.Key}")" Label="@f.Label"
+                                        Value="@Hex(current)"
+                                        DescribedBy="@describedBy"
+                                        Invalid="@blocked"
+                                        ValueChanged="@(hex => SetField(f, hex))" />
 
                             @if (f.Optional)
                             {

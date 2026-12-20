@@ -45,6 +45,17 @@ public class ColorFieldTests
             .Add(f => f.ValueChanged, (string hex) => changed?.Invoke(hex)));
 
     [Fact]
+    public void The_default_color_field_keeps_its_old_markup_without_extra_description_or_invalid_state()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = Field(h, "#FF9800");
+
+        var select = cut.Find("select#c");
+        Assert.Null(select.GetAttribute("aria-describedby"));
+        Assert.Null(select.GetAttribute("aria-invalid"));
+    }
+
+    [Fact]
     public void A_listed_colour_is_selected_by_name_with_no_current_entry()
     {
         using var h = new BlazorTestHarness();
