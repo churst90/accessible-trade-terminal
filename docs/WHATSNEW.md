@@ -13,7 +13,7 @@ Not released yet, and not heard by Cody.
 - **The chart you are on now says its name when a bar closes.** Other tabs already started their
   bar close with the chart, as in "ETHUSDT 4h: close ...", but the tab you were on did not. Now it
   does too: "BTCUSDT 1h: close 95,000.00 at 14:00. New bar: Open 95,010.00 at 15:00." Each tab is
-  still its own sentence. Renko, range bars, line break, Kagi and point and figure charts lead the
+  still its own sentence. Renko, range bars, line break, point and figure and a new Kagi line lead the
   same way: "BTCUSDT 1h: new up brick, 95,000.00 to 95,500.00."
 - **Release dates through 2027.** The CPI, jobs, PPI and GDP countdowns now have their dates for
   all of 2027, so they keep working after Christmas without a FRED key.
