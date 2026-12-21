@@ -427,12 +427,15 @@ needed: "don't worry about the custom scripts on the hosted vps".
   refused by name. 13 phases; the first release line is after phase 7. Question 1 is answered: Cody
   cannot use TradingView with a screen reader, so Claude captures TradingView's values from the
   chart's memory on a spare free account (proven 2026-12-21, see CHANGES). Questions 2 to 7 go with
-  the plan's recommendations until Cody says otherwise. **Next: phase 0, the bank and harness**, with
-  long runs handed to DeepSeek (Cody, 2026-12-20). Free-plan limits (two indicators, a calculation
-  time limit) may block the heaviest bank scripts. Sources evaluated 2026-12-21 (plan, "Sources and
+  the plan's recommendations until Cody says otherwise. **Phase 0 done 2026-12-21** (plan, "Phase 0
+  result"): `StrategyLab pine-bank`, 30 local cases (15 new indicators on AEP 1D and BTCUSD 4h),
+  PineTS 99 of 113 plots; captured cases stay local (TradingView's data). **Next: phase 1, the
+  parser.** Left from phase 0: the three PineTS-miss cases the plan names (MFI, ADX, Supertrend's
+  first bars) are not captured yet; real community scripts; a second US stock with early closes;
+  the `bar_index`-only route to committed cases; confirm the `ta.cci` zero-deviation rule. Sources evaluated 2026-12-21 (plan, "Sources and
   existing engines"): direction unchanged (own C# runtime); PineTS joins phase 0 as a development-only
-  second reference; pynescript's LGPL grammar is the parser's spec. Not yet tried: a crypto or
-  intraday capture, real community scripts, PineTS's live-update path.
+  second reference; pynescript's LGPL grammar is the parser's spec. Not yet tried: PineTS's
+  live-update path.
 - [ ] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
   2026-12-20): RSI with a plain average instead of Wilder's, ATR with a simple average instead of
   `ta.rma`, every input cast to a whole number, MACD, Bollinger Bands and Stochastic keep only their

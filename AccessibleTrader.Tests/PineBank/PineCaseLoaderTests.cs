@@ -232,6 +232,24 @@ public class PineCaseLoaderTests
     }
 
     [Fact]
+    public void Quoted_title_with_a_doubled_quote_and_a_comma_loads()
+    {
+        // RFC 4180: inside quotes, "" is one quote. TradingView titles can hold both quotes and commas.
+        using var tmp = new TempTree();
+        string csv =
+            "time,open,high,low,close,volume,\"say \"\"hi\"\", twice\"\n" +
+            "1704067200,10,11,9,10.5,100,1\n";
+        string dir = WriteCase(tmp.Root, "quoted-title",
+            json: DefaultJson("quoted-title", plots: "[\"say \\\"hi\\\", twice\"]"),
+            capture: csv);
+
+        PineCase c = PineCaseLoader.Load(dir);
+
+        Assert.Equal(new[] { "say \"hi\", twice" }, c.Plots);
+        Assert.Equal(1.0, c.PlotValues["say \"hi\", twice"][0]);
+    }
+
+    [Fact]
     public void Row_with_the_wrong_number_of_cells_is_refused_naming_row()
     {
         using var tmp = new TempTree();

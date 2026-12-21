@@ -541,6 +541,46 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   (`pine-bank`) runs every case including local ones and prints per case, per plot: bars compared,
   first mismatch (bar time, ours, TradingView's), largest difference.
 
+### Phase 0 result (2026-12-21)
+
+- **Built.** `AccessibleTrader.StrategyLab/PineBank/` (case loader, comparer, the ATT stub engine, the
+  PineTS engine, the report) and `StrategyLab pine-bank`; the committed self-test case and its README
+  in `AccessibleTrader.Tests/Fixtures/PineBank/`. The case format is in that README.
+- **The data rule, decided.** TradingView's bars and plotted values are TradingView's data, so every
+  captured case stays in `strategy-lab-data/pine-bank/cases/` (not committed) and CI runs only
+  committed cases, which are synthetic today. A route to committed cases with TradingView's own
+  answers, to try in phase 1 or 2: a script whose values depend only on `bar_index` (its own
+  deterministic series, not the chart's prices) computes the same numbers on any chart, so those
+  numbers are not market data.
+- **The first 30 cases.** 15 scripts written for the bank, none an indicator the terminal already
+  has: Williams Alligator (offset plots), Mass Index, Balance of Power with Qstick and Disparity,
+  Squeeze Momentum, QQE, Volatility Stop, Relative Volatility Index, HalfTrend, an ATR trailing
+  stop (`plotshape`, `alertcondition`), Vertical Horizontal Filter with Efficiency Ratio (a `for`
+  loop), Volume Oscillator with Chaikin Volatility, Tillson T3, Ehlers Super Smoother,
+  Instantaneous Trendline and Center of Gravity, Elder Impulse with Woodies CCI (`switch`, a `var`
+  streak), DeMarker with Random Walk Index (a user type, a method, an array). Each captured on
+  BATS:AEP 1D (16,345 bars from 1962) and BITSTAMP:BTCUSD 4h (6,516 bars from 2024-01-01).
+  Captured in about 20 seconds a script; the free plan was not a limit for these.
+- **Scorecard.** ATT: not run, 31 of 31 (no runtime yet, as phase 0 intends). PineTS: 21 of 31 cases,
+  99 of 113 plots, 11 seconds for all of them.
+- **What the misses teach the runtime** (each is now a case that pins it):
+  - `ta.tr` is `na` on the first bar (its default does not fill the missing previous close), so an
+    average of it is `na` one bar longer. PineTS uses `high - low` there: Squeeze state differs on
+    bar 19 on both markets.
+  - A `plotshape` or `alertcondition` series is 0 or 1 on every bar, warm-up included: in v6 a
+    comparison with `na` is `false`, never `na`. PineTS gives `na` during warm-up. TradingView keeps
+    an `alertcondition` as a series; PineTS has none.
+  - `ta.cci` where the mean deviation is 0 (six equal closes on AEP in 1974) appears to repeat the
+    previous bar's value (-40.0000000000027 twice); PineTS gives 0. To confirm on more bars.
+  - TradingView offset plots are stored unshifted; `offset` moves them only when drawn.
+  - Arithmetic order matters at 1e-9: DeMarker (8 bars, 1.2e-9), the Relative Volatility Index
+    (153 bars, 4.9e-8) and Chaikin Volatility (3,742 bars, 9.9e-8) miss on AEP's 1960s prices,
+    where small ranges and differences of nearly equal numbers magnify rounding. They match on
+    BTCUSD. The tolerance stays at 1e-9: matching TradingView's order of summation inside
+    `ta.sma`, `ta.stdev` and `ta.ema` is part of D2, and these cases will show whether ours does.
+  - PineTS's own bug, not a rule: a `for` loop summing `math.abs(close[i] - close[i + 1])` inside a
+    function returns 0 (Efficiency Ratio, nearly every bar).
+
 ### Other tests
 
 - **Language unit tests** with hand-worked expected values, one rule per test (what each statement,
@@ -571,7 +611,7 @@ relative (S, M, L, XL), not promises.
 
 | Phase | Delivers | Done when | Size |
 | --- | --- | --- | --- |
-| 0. Bank and harness | the case format, the harness, the first 15 cases captured (Claude captures them), PineTS as a second reference with a scorecard per engine, licence notes | the harness runs, fails each case honestly with "not implemented" for ours, and prints PineTS's score | M |
+| 0. Bank and harness | the case format, the harness, the first 15 cases captured (Claude captures them), PineTS as a second reference with a scorecard per engine, licence notes | the harness runs, fails each case honestly with "not implemented" for ours, and prints PineTS's score |M, **done 2026-12-21** (Phase 0 result, above) |
 | 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L |
 | 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L |
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
