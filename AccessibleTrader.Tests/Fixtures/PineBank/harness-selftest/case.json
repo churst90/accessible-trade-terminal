@@ -1,0 +1,14 @@
+{
+  "id": "harness-selftest",
+  "title": "Harness selftest",
+  "script": "script.pine",
+  "capture": "capture.csv",
+  "symbol": "SYNTHETIC",
+  "interval_seconds": 86400,
+  "captured": "2026-12-21",
+  "source": "Synthetic, written for the harness tests",
+  "licence": "GPL-3.0-or-later",
+  "tolerance": 1e-9,
+  "plots": ["close", "sma 3", "up, as 1"],
+  "notes": "Synthetic daily bars for the harness self-test."
+}

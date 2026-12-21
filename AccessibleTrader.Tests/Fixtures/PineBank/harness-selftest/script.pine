@@ -1,0 +1,5 @@
+//@version=6
+indicator("harness selftest")
+plot(close, "close")
+plot(ta.sma(close, 3), "sma 3")
+plot(close > open ? 1 : na, "up, as 1")

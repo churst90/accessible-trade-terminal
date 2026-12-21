@@ -1,0 +1,330 @@
+using AccessibleTrader.StrategyLab.PineBank;
+
+namespace AccessibleTrader.Tests;
+
+public class PineCaseLoaderTests
+{
+    private const string DefaultScript = "//@version=6\nindicator(\"test\")\nplot(close, \"p\")\n";
+    private const string DefaultCsv =
+        "time,open,high,low,close,volume,p\n" +
+        "1704067200,10,11,9,10.5,100,1\n" +
+        "1704153600,10.5,11.5,10,11,200,2\n";
+
+    private sealed class TempTree : IDisposable
+    {
+        public string Root { get; } = TestTemp.NewDir("pine-loader-");
+        public void Dispose()
+        {
+            try { Directory.Delete(Root, recursive: true); } catch { }
+        }
+    }
+
+    private static string FixtureDir()
+    {
+        string inOutput = Path.Combine(AppContext.BaseDirectory, "Fixtures", "PineBank", "harness-selftest");
+        if (Directory.Exists(inOutput)) return inOutput;
+        return Path.Combine(RepoPaths.RepoRoot(), "AccessibleTrader.Tests", "Fixtures", "PineBank", "harness-selftest");
+    }
+
+    private static string DefaultJson(string id, string? plots = null, string? tolerance = null) =>
+        "{\n" +
+        $"  \"id\": \"{id}\",\n" +
+        "  \"title\": \"Test title\",\n" +
+        "  \"script\": \"script.pine\",\n" +
+        "  \"capture\": \"capture.csv\",\n" +
+        "  \"symbol\": \"SYNTH\",\n" +
+        "  \"interval_seconds\": 60,\n" +
+        "  \"captured\": \"2026-12-21\",\n" +
+        "  \"source\": \"Test source\",\n" +
+        "  \"licence\": \"GPL-3.0-or-later\",\n" +
+        (tolerance == null ? "" : $"  \"tolerance\": {tolerance},\n") +
+        $"  \"plots\": {plots ?? "[\"p\"]"}\n" +
+        "}";
+
+    private static string WriteCase(
+        string parent,
+        string folderName,
+        string? json = null,
+        string? capture = null,
+        string? script = null,
+        bool writeCaseJson = true,
+        bool writeScript = true,
+        bool writeCapture = true)
+    {
+        string dir = Path.Combine(parent, folderName);
+        Directory.CreateDirectory(dir);
+        if (writeCaseJson)
+            File.WriteAllText(Path.Combine(dir, "case.json"), json ?? DefaultJson(folderName));
+        if (writeScript)
+            File.WriteAllText(Path.Combine(dir, "script.pine"), script ?? DefaultScript);
+        if (writeCapture)
+            File.WriteAllText(Path.Combine(dir, "capture.csv"), capture ?? DefaultCsv);
+        return dir;
+    }
+
+    private static PineCaseException AssertRefused(string caseDir, params string[] expected)
+    {
+        PineCaseException ex = Assert.Throws<PineCaseException>(() => PineCaseLoader.Load(caseDir));
+        foreach (string part in expected)
+            Assert.Contains(part, ex.Message);
+        return ex;
+    }
+
+    [Fact]
+    public void Self_test_case_loads_with_all_fields_and_values()
+    {
+        PineCase c = PineCaseLoader.Load(FixtureDir());
+
+        Assert.Equal("harness-selftest", c.Id);
+        Assert.Equal("Harness selftest", c.Title);
+        Assert.Equal("script.pine", c.ScriptFile);
+        Assert.Equal("capture.csv", c.CaptureFile);
+        Assert.Equal("SYNTHETIC", c.Symbol);
+        Assert.Equal(86400, c.IntervalSeconds);
+        Assert.Equal("2026-12-21", c.Captured);
+        Assert.Equal("Synthetic, written for the harness tests", c.Source);
+        Assert.Equal("GPL-3.0-or-later", c.Licence);
+        Assert.Equal(1e-9, c.Tolerance);
+        Assert.Equal(new[] { "close", "sma 3", "up, as 1" }, c.Plots);
+        Assert.Equal(new[] { "close", "sma 3", "up, as 1" }, c.PlotValues.Keys.ToArray());
+        Assert.Contains("indicator(\"harness selftest\")", c.Script);
+
+        Assert.Equal(60, c.Bars.Count);
+        Assert.Equal(1704067200L, c.Bars[0].Time);
+        Assert.Equal(1000.0, c.Bars[0].Volume);
+        Assert.Equal(1029.0, c.Bars[29].Volume);
+        Assert.True(double.IsNaN(c.Bars[30].Volume));
+        Assert.Equal(1031.0, c.Bars[31].Volume);
+
+        double[] sma = c.PlotValues["sma 3"];
+        Assert.True(double.IsNaN(sma[0]));
+        Assert.True(double.IsNaN(sma[1]));
+        Assert.False(double.IsNaN(sma[2]));
+
+        double[] up = c.PlotValues["up, as 1"];
+        Assert.True(double.IsNaN(up[0]));
+        Assert.Equal(1.0, up[1]);
+        for (int i = 0; i < c.Bars.Count; i++)
+        {
+            bool expected = c.Bars[i].Close > c.Bars[i].Open;
+            if (expected) Assert.Equal(1.0, up[i]);
+            else Assert.True(double.IsNaN(up[i]));
+        }
+    }
+
+    [Fact]
+    public void Self_test_capture_columns_match_the_bars_recomputed_in_csharp()
+    {
+        PineCase c = PineCaseLoader.Load(FixtureDir());
+        double[] csvClose = c.PlotValues["close"];
+        double[] csvSma = c.PlotValues["sma 3"];
+        double[] csvUp = c.PlotValues["up, as 1"];
+
+        for (int i = 0; i < c.Bars.Count; i++)
+        {
+            PineBar bar = c.Bars[i];
+            Assert.Equal(bar.Close, csvClose[i]);
+
+            if (i < 2)
+            {
+                Assert.True(double.IsNaN(csvSma[i]));
+            }
+            else
+            {
+                double expectedSma =
+                    (c.Bars[i].Close + c.Bars[i - 1].Close + c.Bars[i - 2].Close) / 3.0;
+                Assert.Equal(expectedSma, csvSma[i], 12);
+            }
+
+            if (bar.Close > bar.Open)
+                Assert.Equal(1.0, csvUp[i]);
+            else
+                Assert.True(double.IsNaN(csvUp[i]));
+        }
+    }
+
+    [Fact]
+    public void Missing_case_json_is_refused_naming_folder_and_file()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "missing-json", writeCaseJson: false);
+
+        AssertRefused(dir, "missing-json", "case.json", "missing");
+    }
+
+    [Fact]
+    public void Missing_required_field_is_refused_naming_field()
+    {
+        using var tmp = new TempTree();
+        string json = DefaultJson("missing-field").Replace("  \"title\": \"Test title\",\n", "");
+        string dir = WriteCase(tmp.Root, "missing-field", json: json);
+
+        AssertRefused(dir, "missing-field", "case.json", "title");
+    }
+
+    [Fact]
+    public void Missing_script_file_is_refused_naming_file()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "missing-script", writeScript: false);
+
+        AssertRefused(dir, "missing-script", "script.pine", "missing");
+    }
+
+    [Fact]
+    public void Missing_capture_file_is_refused_naming_file()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "missing-capture", writeCapture: false);
+
+        AssertRefused(dir, "missing-capture", "capture.csv", "missing");
+    }
+
+    [Fact]
+    public void Negative_tolerance_is_refused_naming_field()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "bad-tol", json: DefaultJson("bad-tol", tolerance: "-1"));
+
+        AssertRefused(dir, "bad-tol", "case.json", "tolerance");
+    }
+
+    [Fact]
+    public void Empty_plots_list_is_refused_naming_field()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "empty-plots", json: DefaultJson("empty-plots", plots: "[]"));
+
+        AssertRefused(dir, "empty-plots", "case.json", "plots");
+    }
+
+    [Fact]
+    public void Duplicate_plot_title_is_refused_naming_field()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "dup-plots", json: DefaultJson("dup-plots", plots: "[\"p\", \"p\"]"));
+
+        AssertRefused(dir, "dup-plots", "case.json", "plots", "p");
+    }
+
+    [Fact]
+    public void Header_that_does_not_match_is_refused_naming_file_and_header()
+    {
+        using var tmp = new TempTree();
+        string csv = DefaultCsv.Replace("volume,p", "volume,q");
+        string dir = WriteCase(tmp.Root, "bad-header", capture: csv);
+
+        AssertRefused(dir, "bad-header", "capture.csv", "header", "row 1");
+    }
+
+    [Fact]
+    public void Header_with_plot_titles_in_a_different_order_is_refused()
+    {
+        using var tmp = new TempTree();
+        string csv =
+            "time,open,high,low,close,volume,b,a\n" +
+            "1704067200,10,11,9,10.5,100,2,1\n";
+        string dir = WriteCase(tmp.Root, "order-header",
+            json: DefaultJson("order-header", plots: "[\"a\", \"b\"]"),
+            capture: csv);
+
+        AssertRefused(dir, "order-header", "capture.csv", "header", "row 1", "a");
+    }
+
+    [Fact]
+    public void Row_with_the_wrong_number_of_cells_is_refused_naming_row()
+    {
+        using var tmp = new TempTree();
+        string csv =
+            "time,open,high,low,close,volume,p\n" +
+            "1704067200,10,11,9,10.5,100\n";
+        string dir = WriteCase(tmp.Root, "bad-cells", capture: csv);
+
+        AssertRefused(dir, "bad-cells", "capture.csv", "row 2");
+    }
+
+    [Fact]
+    public void Cell_that_is_not_a_number_is_refused_naming_row_and_field()
+    {
+        using var tmp = new TempTree();
+        string csv =
+            "time,open,high,low,close,volume,p\n" +
+            "1704067200,10,11,9,10.5,100,abc\n";
+        string dir = WriteCase(tmp.Root, "bad-number", capture: csv);
+
+        AssertRefused(dir, "bad-number", "capture.csv", "row 2", "field 'p'", "abc");
+    }
+
+    [Fact]
+    public void Empty_ohlc_cell_is_refused_naming_row_and_field()
+    {
+        using var tmp = new TempTree();
+        string csv =
+            "time,open,high,low,close,volume,p\n" +
+            "1704067200,,11,9,10.5,100,1\n";
+        string dir = WriteCase(tmp.Root, "empty-open", capture: csv);
+
+        AssertRefused(dir, "empty-open", "capture.csv", "row 2", "field 'open'");
+    }
+
+    [Fact]
+    public void Equal_consecutive_times_are_refused_naming_row_and_field()
+    {
+        using var tmp = new TempTree();
+        string csv =
+            "time,open,high,low,close,volume,p\n" +
+            "1704067200,10,11,9,10.5,100,1\n" +
+            "1704067200,10.5,11.5,10,11,200,2\n";
+        string dir = WriteCase(tmp.Root, "equal-times", capture: csv);
+
+        AssertRefused(dir, "equal-times", "capture.csv", "row 3", "field 'time'");
+    }
+
+    [Fact]
+    public void Zero_bars_is_refused_naming_file()
+    {
+        using var tmp = new TempTree();
+        string csv = "time,open,high,low,close,volume,p\n";
+        string dir = WriteCase(tmp.Root, "zero-bars", capture: csv);
+
+        AssertRefused(dir, "zero-bars", "capture.csv", "zero bars");
+    }
+
+    [Fact]
+    public void Id_that_differs_from_folder_name_is_refused_naming_field()
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "folder-name", json: DefaultJson("other-id"));
+
+        AssertRefused(dir, "folder-name", "case.json", "id", "other-id");
+    }
+
+    [Fact]
+    public void Discover_sorts_ids_and_skips_a_missing_root()
+    {
+        using var tmp = new TempTree();
+        string root = Path.Combine(tmp.Root, "root");
+        Directory.CreateDirectory(root);
+        WriteCase(root, "b-case");
+        WriteCase(root, "a-case");
+        string missingRoot = Path.Combine(tmp.Root, "does-not-exist");
+
+        var cases = PineCaseLoader.Discover([root, missingRoot]);
+
+        Assert.Equal(new[] { "a-case", "b-case" }, cases.Select(c => c.Id).ToArray());
+    }
+
+    [Fact]
+    public void Discover_refuses_duplicate_ids_across_roots()
+    {
+        using var tmp = new TempTree();
+        string root1 = Path.Combine(tmp.Root, "root1");
+        string root2 = Path.Combine(tmp.Root, "root2");
+        WriteCase(root1, "same-id");
+        WriteCase(root2, "same-id");
+
+        PineCaseException ex = Assert.Throws<PineCaseException>(
+            () => PineCaseLoader.Discover([root1, root2]));
+        Assert.Contains("same-id", ex.Message);
+    }
+}
