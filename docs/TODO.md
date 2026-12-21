@@ -429,7 +429,10 @@ needed: "don't worry about the custom scripts on the hosted vps".
   chart's memory on a spare free account (proven 2026-12-21, see CHANGES). Questions 2 to 7 go with
   the plan's recommendations until Cody says otherwise. **Next: phase 0, the bank and harness**, with
   long runs handed to DeepSeek (Cody, 2026-12-20). Free-plan limits (two indicators, a calculation
-  time limit) may block the heaviest bank scripts.
+  time limit) may block the heaviest bank scripts. Sources evaluated 2026-12-21 (plan, "Sources and
+  existing engines"): direction unchanged (own C# runtime); PineTS joins phase 0 as a development-only
+  second reference; pynescript's LGPL grammar is the parser's spec. Not yet tried: a crypto or
+  intraday capture, real community scripts, PineTS's live-update path.
 - [ ] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
   2026-12-20): RSI with a plain average instead of Wilder's, ATR with a simple average instead of
   `ta.rma`, every input cast to a whole number, MACD, Bollinger Bands and Stochastic keep only their

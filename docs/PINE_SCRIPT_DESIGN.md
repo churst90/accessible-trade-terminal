@@ -176,6 +176,84 @@ spoken once, and nothing is deleted.
 The "Transpile from Pine Script v5" box and `PineTranspiler.cs` are removed when the new import
 covers what it claimed. Its 8 tests go with it. The C# script editor and `.atpkg` stay.
 
+## Sources and existing engines (evaluated 2026-12-21)
+
+Cody asked (2026-12-21) whether a public language reference or library could do some of this without
+working through TradingView's page. Four exist. Each was installed and run, not only read; the runs used
+the captured cases under `strategy-lab-data/pine-bank/`, outside the repository.
+
+| Source | What it is | Licence | What it is used for |
+| --- | --- | --- | --- |
+| TradingView's Pine Script v6 Reference Manual (tradingview.com/pine-script-reference/v6/) and User Manual (tradingview.com/pine-script-docs/) | The language definition: every built-in's signature and description; the User Manual gives Pine versions of many `ta.*` functions | TradingView's terms; read, not copied | The source for `pine-builtins.json` and for the built-in self-checks. It does not settle edge cases; the bank does (D4). |
+| pynescript 0.3.0 (github.com/elbakramer/pynescript) | An ANTLR4 grammar of Pine v5 and v6, and a Python parser built from it | LGPL-3.0-or-later | The written spec of the syntax, and a second parser to compare ours with (phase 1). It parsed every v6 feature tried (enums, user types, methods, `import`, tuples, `switch`, `for ... in`, `while`, generic types, maps) and wrapped lines, and rejected broken code, with poor messages. |
+| hoox-pyne 0.7.9 | A fork of pynescript | AGPL-3.0-or-later; installing it **overwrites** pynescript's own files | Not used; the original LGPL package is. |
+| PyneCore 6.18 (github.com/PyneSys/pynecore) | A Python runtime with Pine's meaning | Apache-2.0 | It runs its own Python form of a script; turning Pine into that form needs PyneSys's paid online compiler, so it cannot run pasted Pine offline. Read for behaviour only. |
+| PineTS 0.13.1 (github.com/LuxAlgo/PineTS) | A Pine to JavaScript transpiler and runtime, the most complete open one | AGPL-3.0-only (LuxAlgo also sells a commercial licence) | A second reference engine in the harness, never shipped (below). |
+
+### PineTS against TradingView's captured values
+
+On BATS:AEP 1D (16,345 bars), with the comparison rule from Verification (relative 1e-9, `na` must
+match `na`):
+
+- **probe** (4 plots): all 4 match.
+- **stress1** (46 plots: `var` state, history references, `nz`, `fixnan`, pivots, 8 moving averages,
+  MACD, Bollinger, stoch, CCI, MFI, DMI and ADX, SAR, Supertrend, TSI and other oscillators,
+  `crossover`, `barssince`, `valuewhen`, `percentrank`, `correlation`, an array window in a `for` loop,
+  time functions): **42 match**. PineTS rounds its output to 10 decimal places, which the tolerance
+  absorbs. The four that do not:
+  - `ta.mfi`: first wrong on 2005-05-26, the first bar where `hlc3` does not change at all
+    (TradingView 53.642, PineTS 49.651); 56 bars over tolerance.
+  - `ta.dmi`, ADX: drifts from 2004-12-08; 268 bars over tolerance, worst 0.02.
+  - `ta.supertrend`, both outputs: on the first bar TradingView gives the line as 0 and the direction
+    as 1 (direction 1 on bars 0 to 8); PineTS gives `na`.
+- **What it reports besides values:** each plot's title, colour, width and style; `hline` levels with
+  their line style; which two plots a `fill` joins; `plotshape` markers; background colours; and the
+  labels, lines, boxes and tables a script draws. That is what the outputs table (below) needs.
+- **Speed for stress1:** 1.8 s in Node; 2.1 s inside .NET through ClearScript (V8), of which 0.15 s is
+  loading PineTS; 49 s through Jint (a JavaScript engine written in C#), with the same values.
+
+The four misses are exactly the kind of rule only a capture finds. Each becomes a bank case of its own.
+
+### Does this change the direction? Partly
+
+**Embedding PineTS in place of our own runtime (D1) was weighed and is not recommended:**
+
+- **It cannot meet goal 6.** ClearScript's V8 (7.5) ships for Windows, Linux and macOS only, with no
+  Android, iOS or Mac Catalyst build, and the native Mac app is a Mac Catalyst build. Jint runs
+  everywhere but took 49 s on stress1, ten times the 5 s budget (D6).
+- **Size:** V8's library adds 57 MB (unpacked, Linux x64) to every desktop download.
+- **Correctness we could not own:** it already differs from TradingView on 4 of 46 plots, and fixing
+  that means carrying a fork of someone else's fast-moving code.
+- **Safety we could not state:** a pasted script would become JavaScript running inside the terminal.
+  Whether its transpiler can be made to emit arbitrary JavaScript was not checked, and D1's promise
+  ("a script has no way to reach anything") would rest on code we do not write.
+- **Not checked:** its live-update path on a forming bar.
+- **Licence is not the blocker.** AGPL-3.0 and the terminal's GPL-3.0 may be combined (section 13 of
+  each), and the terminal's source is already public, which is what the network clause asks of the demo.
+
+A quicker preview (PineTS on the desktop now, our runtime later) was also weighed and is not
+recommended: phases 5 to 7 (chart, speech, inputs) could be shared, but it would ship values already
+known to differ from TradingView, against D5, and would not run on the Mac app or mobile.
+
+**What changes:**
+
+1. **A second reference engine.** PineTS joins the harness as a development tool only, run with Node
+   from `strategy-lab-data/`, never in the terminal or its tests. TradingView's captures stay the truth
+   (D4). PineTS adds: a check of scripts the free plan cannot capture (two indicators per chart, the
+   calculation time limit), reported as "agrees with PineTS", never as "matches TradingView"; and,
+   when our runtime and TradingView disagree, a third opinion on which rule is involved.
+2. **The parser has a written spec.** Phase 1 follows pynescript's grammar, and runs its Python parser
+   over the bank and the public scripts beside ours: any script one accepts and the other rejects is
+   looked at. Ours is still written by hand in C#, because users hear its error messages and ANTLR's
+   generated ones ("mismatched input ... expecting ...") are poor for that, and because generating
+   would need Java in the build. If the hand-written parser stalls, the fallback is generating C# from
+   the grammar (ANTLR's C# runtime is BSD-licensed; the grammar's indentation lexer, about 300 lines
+   of Python, would be ported).
+3. **Read, never copy.** PineTS and PyneCore are read to understand behaviour; none of their code goes
+   into the terminal, so its licence stays GPL-3.0 alone.
+4. **Phase 0 scores engines.** The harness prints a scorecard per engine (ours, PineTS) per case. Phase 4
+   is done only when ours matches TradingView everywhere PineTS does, and on PineTS's four misses too.
+
 ## How it is built
 
 All in `AccessibleTrader.Core/PineScript/`, in these parts (folder names are a proposal):
@@ -436,6 +514,8 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   - scripts written for this bank to pin one rule each (per-call-site state, rollback, `na` rules,
     v5 against v6 booleans, `request.security` lookahead, drawing limits, `str.format` patterns,
     time zones and sessions);
+  - one case for each of PineTS's misses (Sources, above): MFI on a bar where `hlc3` does not change,
+    ADX over a long history, Supertrend's first bars;
   - each on at least two markets: a crypto pair (24/7, UTC) and a US stock (sessions, early closes,
     time zone), on two or three timeframes.
 - **What each case holds.** The Pine source; the captured CSV (bars and every plot); the version; the
@@ -491,8 +571,8 @@ relative (S, M, L, XL), not promises.
 
 | Phase | Delivers | Done when | Size |
 | --- | --- | --- | --- |
-| 0. Bank and harness | the case format, the harness, the first 15 cases captured, licence notes | the harness runs, and fails each case honestly with "not implemented" | M (needs TradingView exports from Cody or a helper) |
-| 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; fuzz green | L |
+| 0. Bank and harness | the case format, the harness, the first 15 cases captured (Claude captures them), PineTS as a second reference with a scorecard per engine, licence notes | the harness runs, fails each case honestly with "not implemented" for ours, and prints PineTS's score | M |
+| 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L |
 | 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L |
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL |

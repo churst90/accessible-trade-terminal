@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Pine plan: public sources and existing engines evaluated, 2026-12-21.** Cody asked whether a public
+reference or library could replace some of the work. Four were installed and run: TradingView's v6
+Reference and User Manuals (the spec for the built-in catalogue); pynescript 0.3.0, an LGPL ANTLR4
+grammar and parser that handled every v6 feature tried (its AGPL fork hoox-pyne overwrites its files
+on install and is not used); PyneCore, which needs PyneSys's paid online compiler to run pasted Pine
+and so is reference only; and PineTS 0.13.1 (AGPL-3.0), a Pine to JavaScript runtime. Against
+TradingView's captured AEP 1D values PineTS matched 4 of 4 probe plots and 42 of 46 stress plots; it
+misses MFI on a bar where `hlc3` does not change, ADX over long history (worst 0.02) and Supertrend's
+first bars. It ran stress1 in 2.1 s inside .NET through ClearScript V8 and 49 s through Jint.
+`docs/PINE_SCRIPT_DESIGN.md` gains a "Sources and existing engines" section: the direction stays an
+own C# runtime (V8 for .NET has no Android, iOS or Mac Catalyst build, Jint is ten times over budget,
+and PineTS already differs from TradingView), PineTS becomes a development-only second reference with
+a scorecard per engine in phase 0, the parser follows pynescript's grammar and is compared with its
+parser in phase 1, and the bank gains one case per PineTS miss. Caveats: one symbol and timeframe;
+no real community script, crypto or intraday case tried; PineTS's live-update path and whether its
+transpiler can be made to emit arbitrary JavaScript were not checked; the evaluation scripts live
+outside the repository.
+
 **Pine plan: TradingView's values can be captured without a sighted helper, 2026-12-21.** Cody cannot
 use TradingView with a screen reader, and "Export chart data" needs a paid plan. A Brave window driven
 over the DevTools Protocol, logged in to a spare free account, pasted a four-plot probe script into the
