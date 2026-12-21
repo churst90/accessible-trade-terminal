@@ -420,14 +420,23 @@ needed: "don't worry about the custom scripts on the hosted vps".
 - [ ] **Formula charts** (BTC/ETH, spreads, baskets): a "Formula" source with a builder and a typed form
   (`Bitstamp:"BTC/USD" / Bitstamp:"ETH/USD"`); legs matched by time, last value held when one market is
   closed; high and low approximate; no volume; never tradeable.
-- [ ] **Full Pine Script in the script editor** (Cody, 2026-11-19: later). Today's
-  `Core/PineScript/PineTranspiler.cs` is regex rewriting and cannot follow blocks, user functions,
-  types, collections, `var`/`varip` or tuples. The order: (1) a conformance bank of 30–50 open-source
-  indicators against TradingView's exports; (2) a real parser and bar-by-bar engine; (3) the built-in
-  library; (4) `request.security` without lookahead; (5) drawings with spoken forms; (6) a strategy
-  emulator. Never possible, and to be said when met: protected scripts, imported libraries without
-  source, TradingView-only data, tick-exact live bars. Describe it as "runs Pine Script v5/v6
-  indicators" (TradingView's trademark).
+- [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
+  paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
+  a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class
+  indicator (heard like a built-in), TradingView's own exported values as the test, unsupported
+  things refused by name. 13 phases; the first release line is after phase 7. **Waiting on Cody's
+  answers to its 7 open questions** (first: can he export chart data from TradingView with a screen
+  reader, or is a sighted helper needed). Phase 0 (the bank and harness) starts when he says.
+- [ ] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
+  2026-12-20): RSI with a plain average instead of Wilder's, ATR with a simple average instead of
+  `ta.rma`, every input cast to a whole number, MACD, Bollinger Bands and Stochastic keep only their
+  first line. Not fixed: the transpiler is removed in phase 7 of the Pine plan. Until then the manual's
+  "read the generated C#" advice stands.
+- [ ] **Custom C# scripts may compute nothing after a restart** (inferred 2026-12-20, not seen at
+  runtime): the only caller of `CompileIndicatorAsync` is the script panel's Compile button
+  (`CustomScriptsModal.razor:372`), and nothing compiles enabled scripts at startup, so a saved custom
+  series probably stays empty until the user compiles again. Demonstrate first, then fix (compile
+  enabled scripts at load, or say on the chart that the script must be compiled).
 - [ ] **Other drawings in other panes**: only text labels and horizontal lines can leave the price pane.
 - [ ] **Indicator templates**: an "add to this chart" mode (today they only replace); volume is not
   included.

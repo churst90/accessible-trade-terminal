@@ -1,0 +1,555 @@
+# Pine Script import: design and plan for the next stage
+
+Written 2026-12-20 at Cody's request ("fully and properly implement pinescript such that users can
+import pinescript indicators right from trading view by copy pasting their code"). It replaces the
+six-step outline in `docs/TODO.md` ("Full Pine Script in the script editor", Cody 2026-11-19).
+**Status: plan only, nothing built.** The open questions at the end need Cody's answers before
+phase 0 starts; the recommendations beside them are what this plan assumes until he says otherwise.
+
+"Pine Script" is TradingView's trademark. The terminal describes this feature as "runs Pine Script
+v5 and v6 indicators" and never suggests it is made or endorsed by TradingView.
+
+## The goal, stated as a test
+
+A user opens an open-source indicator on TradingView, copies its source, opens the terminal's script
+panel (Alt+Comma), pastes it and presses one button. Then:
+
+1. The indicator is on the chart, with every plot, level, fill, background colour, marker, label and
+   table the script draws, in the pane TradingView would put it in.
+2. On the same bars, every value it computes equals TradingView's, within a stated tolerance, on
+   every bar, including the bars where it is `na`.
+3. It updates live as the forming bar changes, and settles when the bar closes, the way TradingView's
+   runtime does.
+4. It is **heard** like a built-in indicator: arrowing, bar-close speech, near-level speech, its
+   markers as signals, colour changes named, alerts on its lines and on its own `alertcondition`s,
+   and its tables readable as tables.
+5. Its inputs are in the Properties dialog as proper controls, named as the script names them.
+6. It survives a restart, and works on every platform the terminal runs on, including the native
+   Mac app and the public demo if Cody allows it there.
+7. When a script uses something that cannot work (below), the terminal says so by name and line at
+   import, before anything is drawn. It never runs a quietly different calculation.
+
+"Fully" in this plan means: every part of the language, and every built-in function and variable in
+TradingView's reference manual for v5 and v6, except the short list under **What can never work**.
+The conformance bank (verification, below) is what proves it, not reading the manual.
+
+## What exists today, and why it cannot be extended
+
+Checked 2026-12-20 by reading the code (two independent searches, then the points below re-read by
+hand). Nothing here was run unless it says so.
+
+- **`AccessibleTrader.Core/PineScript/PineTranspiler.cs`** (645 lines) rewrites Pine into C# with
+  regular expressions. It has no parser, so it cannot follow `if`/`for` blocks, user functions,
+  tuples, `switch`, types, methods, arrays or maps. The C# it emits implements `ICustomIndicator`
+  and goes through the normal Roslyn compile in the sandbox worker. It is reachable from the scripts
+  panel's "Transpile from Pine Script v5" box (`CustomScriptsModal.razor:155-164`, `:510-536`).
+- Its formulas are not TradingView's, read from the code it emits (not run): RSI averages gains and
+  losses with a plain mean where `ta.rsi` uses Wilder's smoothing (`ta.rma`); ATR uses a simple
+  average where `ta.atr` uses `ta.rma`; every input is cast to `int`, so a `1.5` multiplier becomes
+  `1`; `ta.macd`, `ta.bb` and `ta.stoch` keep only their first output; `var` is deleted, not kept;
+  `request.security` becomes `NaN`; `overlay=` is read and then ignored. Its 8 tests
+  (`PineTranspilerWarningsTests.cs`) check warnings only; none compiles the output or checks a value.
+- **`ICustomIndicator`** (`AccessibleTrader.Sdk/Interfaces/ICustomIndicator.cs`) returns only
+  `double[][]`, one array per named component, from numeric parameters. It cannot say a colour, a
+  colour per bar, a pane, a level, a fill, a marker, a style, a bool, string, colour or source
+  input, or an alert. The host also ignores its `DisplayTypes` and guesses each component's type,
+  colour and speech from its name (`IndicatorModelFactory.cs:33-75`) and its pane from its id
+  (`PaneAssignmentService.cs:85-113`). Arrays past `ComponentNames.Length` are dropped
+  (`IndicatorEngine.cs:87-99`).
+- **Custom indicators are not heard like built-ins.** `IndicatorEngine.GetProvider` searches only
+  `IIndicatorProvider`s, so a custom series gets the generic speech template, no detail fact, no
+  default levels, and is not offered to the strategy builder (`SignalCatalog` walks providers only).
+- **Every live tick recomputes the whole history** for a custom indicator and keeps the last value
+  (`IndicatorEngine.cs:101-122`). There is no per-bar state, so `var` and `varip` cannot mean what
+  they mean in Pine.
+- **Nothing compiles a saved script at startup.** The only caller of `CompileIndicatorAsync` is the
+  scripts panel's Compile button (`CustomScriptsModal.razor:372`, checked by grep). A custom series
+  saved in a workspace therefore probably computes nothing after a restart until the user opens the
+  panel and compiles again. Inferred from the code, **not seen at runtime**; filed in TODO separately.
+- **The native Mac app and iOS refuse all scripts** (`RoslynScriptingService.CreateDefaultLauncher`,
+  `RefusingScriptWorkerLauncher`), because they cannot start the sandbox worker.
+
+Building on the transpiler would mean writing a real parser anyway and then fighting C#'s semantics
+for every Pine rule (series, `na`, history on any expression, per-call-site state, rollback). The
+plan below replaces it. The C# scripting path stays, for C#.
+
+What the plan reuses: the chart's series model and renderers (`ChartSeries.cs`: line, step line,
+histogram, area, cloud, dots, arrows, triangles, value labels, `MarkerAnchor`, `BackgroundTint`,
+`LevelDescriptor`, `CloudFillConfig`, companion arrays for labels, paths and boxes), the speech
+system (`IIndicatorProvider` speech hooks, `IndicatorMetadata` templates, `DrawingSpeech`), alerts
+(`AlertEvaluator`, `AlertScope`), other-timeframe data (`IMultiTimeframeDataService`,
+`ResamplerService`, the Cipher B higher-timeframe mapping as a model), `AtomicFile` and the corrupt-file
+quarantine, and the strategy contract (`ITradingStrategy`) for the strategy phase.
+
+## The decisions
+
+### D1. An interpreter inside Core, not a translation to C#
+
+Pine source is parsed, type-checked and run by a Pine runtime written in C# in
+`AccessibleTrader.Core`. The script is data to that runtime, not code the computer runs.
+
+- **Why it is safe without the sandbox worker.** The runtime gives a script no way to reach files,
+  the network, reflection or the rest of the terminal: Pine itself has none, and every built-in is
+  our own code. What a hostile or careless script can still do is use time, memory or stack, so the
+  runtime enforces budgets (D6). The worker sandbox exists because C# can do anything; Pine cannot.
+- **Why it is better for users.** No compile step; errors point at the Pine line and column, not at
+  generated C#; it runs on the native Mac app and iOS, where Roslyn scripts are refused; the source
+  re-loads in milliseconds at startup, which removes the restart gap above for Pine scripts.
+- **Speed.** The parsed script is lowered once into a tree of pre-bound C# delegates over fixed slots
+  (no dictionary lookups, no boxing on the hot path), then run once per bar. Targets in phase 3.
+  If a script turns out too slow, compiling the same lowered form with `System.Linq.Expressions` is
+  a later option on platforms that allow it; the design does not depend on it.
+
+### D2. TradingView's execution model, exactly
+
+A Pine script is run once per bar, from the first bar to the last, with every variable a series
+that remembers its past values. On the forming bar the script is run again on every update, and
+everything it did on that bar is rolled back before each re-run, except `varip` variables. When
+the bar closes, its last run is committed. The terminal's live path already separates "forming bar
+updated" from "bar closed" (`IndicatorOrchestrator.RecalculateLastAsync` settles the closed bar,
+then updates the forming one), so a Pine indicator gets true incremental updates: one bar's run per
+tick, not the whole history.
+
+Where TradingView's documentation and its behaviour differ, its behaviour wins, as recorded by the
+conformance bank.
+
+### D3. A Pine indicator is a first-class indicator
+
+The runtime's host implements the same contract built-in indicators use (`IIndicatorProvider` with
+full `IndicatorMetadata`), created per imported script, not `ICustomIndicator`. The script itself
+declares what the metadata needs: plot titles become component names, plot styles become display
+types, `hline`s become levels, `fill`s become clouds, `overlay=true` chooses the price pane. So a Pine
+indicator gets the same arrowing, bar-close speech, levels, near-level speech, detail facts, alerts
+and strategy-builder entries as a built-in, through the same code, with no second path to keep in
+step.
+
+### D4. The ground truth is TradingView's own numbers on TradingView's own bars
+
+TradingView's "Export chart data" writes a CSV of the chart's bars together with every plotted value
+of every indicator on it. Running our runtime on exactly those bars and comparing plot by plot
+removes every difference in data (venue, session, adjustments) and leaves only differences in the
+runtime. That bank, not the manual, decides every question of meaning.
+
+### D5. Refuse by name, never approximate silently
+
+At import the runtime knows every function and variable the script uses. If one is not supported
+yet, or can never be (below), import stops and says which, where, and why, for example:
+*"Cannot run this script: line 42 uses request.financial, which is TradingView's own data and is not
+available here."* There are no `NaN` stubs.
+
+One exception, and only for display: if a script uses an output the terminal cannot show yet (for
+example a `polyline` before phase 10), it runs, and the import report says what was left out. That
+is allowed only where leaving it out changes no value the script computes or plots.
+
+### D6. Budgets instead of a process sandbox
+
+The runtime counts work and refuses to exceed limits. Each limit, when hit, stops that script with
+a spoken error naming the limit; the terminal and other indicators carry on.
+
+| What | Limit (starting point, tuned in phase 3) | Why |
+| --- | --- | --- |
+| Source size | 1 MB, 20,000 lines | Paste size; parse time |
+| Nesting depth while parsing and binding | 200 | A stack overflow ends a .NET process and cannot be caught |
+| Work per bar | a step budget, about 2 million steps | TradingView stops loops that run too long |
+| Whole calculation | 5 s for the history, 100 ms per live update | Matches the C# worker's 5 s |
+| History kept per series | `max_bars_back`, inferred, at most 5,000 | TradingView's own limit |
+| Collections | 100,000 elements per array, matrix or map | TradingView's own limit |
+| Drawings | TradingView's per-type limits (`max_lines_count` and the rest) | Same behaviour as TradingView |
+| Strings | 4,096 characters per string | TradingView's own limit |
+
+The figures marked as TradingView's are from memory and are checked in phase 3.
+
+Pine has no recursion (a function may not call itself), and the binder enforces that, so the
+runtime never recurses on the script's behalf. The runtime runs on a thread pool thread with a
+cancellation token, never on the UI thread.
+
+### D7. The source is what is stored
+
+The imported script's source, its name and its inputs' values are saved; nothing generated is. On
+load the source is parsed and bound again (milliseconds). If an update to the terminal ever fails to
+load a script that loaded before, the series stays on the chart marked "not running", the error is
+spoken once, and nothing is deleted.
+
+### D8. The regex transpiler goes when phase 7 ships
+
+The "Transpile from Pine Script v5" box and `PineTranspiler.cs` are removed when the new import
+covers what it claimed. Its 8 tests go with it. The C# script editor and `.atpkg` stay.
+
+## How it is built
+
+All in `AccessibleTrader.Core/PineScript/`, in these parts (folder names are a proposal):
+
+1. **Syntax** (`Syntax/`): lexer and parser producing a syntax tree with exact line and column for
+   every node. Pine's rules to get right: indentation blocks (4 spaces or a tab), line continuation
+   (a wrapped line must be indented by something other than a multiple of 4), comments and the
+   `//@version=`, `//@description`, `//@function`, `//@param` annotations, tuples on both sides of `=`,
+   `=>` single-line and block functions, generic type arguments (`array<float>`, `map<string, int>`).
+   It recovers after an error so a user hears every error at once, not one per attempt.
+2. **Semantics** (`Semantics/`): name binding, types (int, float, bool, color, string, and the
+   reference types line, label, box, table, linefill, polyline, chart.point, array, matrix, map, user
+   types and enums), the four qualifiers (const, input, simple, series) and their promotion rules,
+   implicit casts, overload resolution, and every compile-time rule TradingView enforces (for example
+   a `simple` argument where a `series` value is passed). The built-in signatures come from one
+   machine-readable catalogue, `pine-builtins.json`, which also drives the coverage report.
+3. **Runtime** (`Runtime/`): the lowered program, the bar loop, series storage as ring buffers sized
+   by the inferred history each series needs, `var` and `varip`, rollback and commit on the forming
+   bar, `barstate.*`, and **per-call-site state**: every call to a stateful function (`ta.ema`, a user
+   function containing one, `ta.valuewhen` and so on) keeps its own history at its own place in the
+   source, including inside user functions called from two places. This rule is the most common
+   source of wrong values in Pine clones and gets its own tests.
+4. **Library** (`Library/`): every built-in namespace (below), each function written once in its own
+   file with its TradingView definition cited, sharing a new `PineTa` math core (RMA, stdev, highest
+   and lowest with their `bars` forms, pivots and the rest), since today's RMA exists only as private
+   copies inside two providers.
+5. **Outputs** (`Outputs/`): records what the script plots, draws and raises on each bar and turns it
+   into the chart's series model (D3).
+6. **Host** (`Host/`): `PineIndicatorProvider` (one per imported script), data requests for
+   `request.*`, budgets, the store of imported scripts, and the bridge to the alert and strategy
+   systems.
+
+**Performance targets** (desktop, measured in phase 3 on the conformance bank and kept as tests with
+generous ceilings so CI on a slow runner does not flake): a typical 100-line indicator over 20,000
+bars in under 300 ms; one live update in under 5 ms; parse and bind of a 2,000-line script in under
+100 ms.
+
+## Language scope
+
+Versions 5 and 6. A script with `//@version=4` or older, or none, is refused. Spoken: *"This script is
+version 4; only versions 5 and 6 run here."* The report adds: TradingView's editor can convert it;
+open it there, choose Convert to v5, then copy it again. (Converting v4 here could come later; it is not
+in this stage.)
+
+Everything below is in scope.
+
+- Declarations: `indicator()` with all its arguments (`overlay`, `format`, `precision`, `scale`,
+  `max_bars_back`, `timeframe` and `timeframe_gaps`, `max_lines_count` and the other drawing
+  limits, `explicit_plot_zorder`, `dynamic_requests`), `strategy()` (phase 12),
+  `library()` (phase 8).
+- Statements and expressions: `var`, `varip`, `=`, `:=`, compound assignment, `if`/`else if`/`else` and
+  `switch` both as statements and as expressions, `for`, `for ... in` (with index tuple), `while`,
+  `break`, `continue`, the ternary operator, history `[n]` on any expression, tuples and tuple
+  returns, user functions with default arguments and named arguments, `method`, `type` with defaults
+  and `.new()`/`.copy()`, `enum`, `export`, `import`.
+- Types, qualifiers and `na` rules as above, including v5 `na` booleans.
+- **Version 6 differences** each become their own conformance cases, among them: booleans can no
+  longer be `na`; `and` and `or` evaluate lazily; `request.*` calls are dynamic by default; the
+  `when` argument of `strategy.*` is gone; arrays take negative indexes; `timeframe.period` always
+  includes its multiplier. This list is from memory of TradingView's v6 migration guide; phase 2
+  starts by checking it against the guide itself.
+
+## Built-in library scope
+
+Every function and variable in these namespaces, as TradingView's reference manual lists them for v5
+and v6. The exact list lives in `pine-builtins.json`; a generated coverage report (phase 4) says,
+for each entry, "verified by the bank", "verified by unit tests only", or "not yet".
+
+- `ta.*`: every moving average, oscillator, band, pivot, cross, rank, regression, volume and
+  cumulative function, and the `ta.*` variables (`ta.tr`, `ta.vwap`, `ta.obv` and the rest).
+- `math.*`, `str.*` (including `str.format`'s number and date patterns and `str.tostring` with
+  `format.*`), `color.*` (with named constants and `color.from_gradient`), `array.*`, `matrix.*`,
+  `map.*`.
+- Time: `time`, `time_close`, `timenow`, `timestamp`, the calendar functions and variables with
+  time zones (IANA names and `GMT+n`), `time()` and `time_close()` with session strings, `session.*`,
+  `timeframe.*` (`timeframe.change`, `timeframe.in_seconds`, `timeframe.from_seconds`).
+- Bar state and symbol: `bar_index`, `last_bar_index`, `last_bar_time`, `barstate.*`, `syminfo.*`
+  (filled from the provider's symbol metadata; where a venue has no answer, for example
+  `syminfo.employees`, the value is `na`, as on TradingView for a symbol without it, and the import
+  report lists it).
+- Inputs: `input()`, `input.int`, `input.float`, `input.bool`, `input.string`, `input.color`,
+  `input.source`, `input.timeframe`, `input.symbol`, `input.session`, `input.price`, `input.time`,
+  `input.text_area`, `input.enum`, with `options`, `minval`, `maxval`, `step`, `group`, `inline`,
+  `tooltip`, `confirm` and `display`.
+- Plotting: `plot`, `plotshape`, `plotchar`, `plotarrow`, `plotcandle`, `plotbar`, `hline`, `fill`,
+  `bgcolor`, `barcolor`, with `display.*`, `force_overlay` and `editable`.
+- Drawings and tables (phase 10): `line.*`, `label.*`, `box.*`, `table.*`, `linefill.*`,
+  `polyline.*`, `chart.point.*`, `chart.*`.
+- Requests (phase 9): `request.security`, `request.security_lower_tf`, `request.currency_rate`;
+  `ticker.*` (`ticker.new`, `ticker.heikinashi`, `ticker.renko` and the rest, as far as the terminal
+  can build the same bars; any it cannot are refused by name).
+- Alerts (phase 11): `alertcondition`, `alert`, `alert.freq_*`.
+- Diagnostics: `runtime.error` (spoken), `log.info`, `log.warning`, `log.error` (a script log the
+  user can read, phase 7).
+- Strategies (phase 12): `strategy.*`.
+
+## What can never work, and what the terminal says
+
+Said at import in one sentence each: the reason first, the line last, the function named exactly as
+the script writes it so the user can search for it; what to do about it goes in the report list, not
+the spoken line. Draft wording (reviewed by the accessibility lead, 2026-12-20):
+
+| Case | What the user hears |
+| --- | --- |
+| Protected or invite-only script (no source to copy; Market Cipher is one) | Nothing can be pasted, so it is said before: the manual and the Pine section's description say "A protected script's source cannot be copied. For Market Cipher, use the terminal's Cipher A, Cipher B and SR indicators." |
+| `import` of a library whose source the user has not pasted (phase 8 adds pasting libraries) | "The library LuxAlgo/MathHelpers version 2 is not in your library list (line 3)." The report adds: copy that library's source from TradingView, add it with Add library, then Check again. |
+| TradingView-only data: `request.financial`, `request.economic`, `request.quandl`, `request.seed`; `request.earnings`, `request.dividends` and `request.splits` unless a provider here has them (an open question) | "request.financial is TradingView's own data and is not available here (line 42)." |
+| A symbol on an exchange the terminal has no feed for | "This terminal has no data from NYSE, which NYSE:GE needs (line 18)." The report offers choosing a symbol to use instead. (See symbol mapping, phase 9.) |
+| Tick-exact live parity | Not said per script; the manual says live values on the forming bar follow the terminal's own feed, so they can differ from TradingView's in the moment and match once the bar closes. |
+
+## Outputs: how each is seen and heard
+
+Every row is reviewed by the accessibility lead before it is built (phase 5).
+
+| Pine | On the chart | Heard |
+| --- | --- | --- |
+| `plot` (line, step, histogram, columns, area, circles, cross) | the matching display type, in the script's pane, with its colour | a component named by its `title` ("Plot" and "Plot 2" if untitled, as TradingView does); arrowing and bar-close speech like a built-in line |
+| colour per bar on a plot (`color=cond ? color.green : color.red`) | as drawn | the colour **named** when its name changes at bar close ("Histogram turned dark red"), because many scripts carry their signal only in colour. Rules: names come from the script's own colour constants where it uses them (`color.green` is "green"), otherwise the nearest name from the ColorField list; transparency is ignored when naming, so shades of one colour are one name; a gradient (`color.from_gradient`) is never spoken per bar, the report says "colour varies smoothly" and arrowing reads the nearest name; where a marker's text or a title already carries the meaning, that is spoken instead; at most one colour change per component per bar close, inside the "And N more items" ladder; per component on/off, on by default only where the colour takes a few distinct names; the import report lists, per plot, whether its colour is spoken |
+| fully transparent colour, `na` colour, `display.none` | not drawn | treated as no value when arrowing; `display.data_window` and `display.status_line` values are in the detail fact |
+| `plotshape`, `plotchar`, `plotarrow` | markers above or below the bar, or at a price | a signal at bar close, said with the marker's `text` or `title` ("Buy"); an emoji is said by its name, never as the glyph, and a setting turns emoji names off for scripts that use them as decoration; marker-to-marker navigation like built-in signals |
+| `hline` | a level | a level named by its `title` with its price ("Overbought, 70"), with near-level speech |
+| `fill` between plots or hlines | a cloud | "between Upper and Lower" when arrowing inside it; changes of fill colour named like plot colours |
+| `bgcolor` | background tint | the tint named when it starts, changes or ends at bar close (setting, on by default) |
+| `barcolor`, `plotcandle`, `plotbar` | coloured candles; the script's own candles in its pane | the candle colour named on arrowing; a script candle series reads open, high, low, close like the price series |
+| `label.*` | labels | a list of the script's labels (key in phase 10); a new label on the last bar is spoken at bar close ("Label: Bullish divergence at 43,210"); several new labels on one bar are one summary ("3 new labels"), with the list on demand |
+| `line.*`, `box.*`, `linefill.*`, `polyline.*` | as drawn, read-only, never saved as user drawings | listed with the user's drawings under the script's name; arrowing relations ("price is above Resistance line") through `DrawingSpeech` |
+| `table.*` | the table in its screen corner | a **Script tables** view (below) |
+| `alertcondition` | nothing | listed in the alert dialog under the script's name as named conditions (phase 11) |
+| `alert()` | nothing | delivered through the alert channels, muted by Shift+F2 like other alerts (phase 11) |
+| `runtime.error`, budget stops | the series stops | the message spoken once, as an error, with the script's name |
+| `log.*` | nothing | the script log, readable in the script panel; never spoken by itself |
+
+The speech ladder (`ladder per indicator`, 2026-12-02) applies: a script with 12 plots speaks only
+the components the user keeps on at bar close, with the same "And N more items" rule. Components
+from `display.none` plots start off, and Properties lists them as "off by default" so they can be
+found. Script speech, markers and alerts obey F2 and Shift+F2 exactly as built-ins do. A script
+stopped by `runtime.error` is spoken as an ordinary error; only the budget stops are Critical.
+
+### The Script tables view
+
+Pine tables have no header cells: scripts place text by row and column, and use the first row or
+column as headings only by habit. So the view does not guess silently:
+
+- Every table is a plain data table with a caption: the script's name and the table's position
+  ("Squeeze Dashboard, top right").
+- If every cell of the first row is text and none is a number, the first row is marked as column
+  headers; otherwise there are none and the table reads row by row. The view says which it chose
+  ("First row treated as headers"), and the user can switch it per table.
+- Merged cells (`table.merge_cells`) become column and row spans. An empty cell reads "blank", never
+  skipped.
+- At bar close the view updates in place and never moves focus; focus stays on the same row and
+  column. One polite "Table updated" per bar close, off by default, never per cell.
+- Reached with a key (chosen against `docs/SHORTCUTS.md` in phase 10) and the Go bar (`TABLES`).
+
+## Inputs in the Properties dialog
+
+Each `input.*` becomes a control in the indicator's Properties, in the script's order, under its
+`group` as a labelled group, with its `tooltip` as the control's description, and with the type the
+script asked for: a number field with its minimum, maximum and step; a checkbox; a choice list for
+`options` and enums; ColorField for colours; a source list (open, high, low, close, hl2, hlc3, ohlc4,
+hlcc4, and the outputs of other indicators on the chart, as TradingView allows); a timeframe list;
+a symbol field using the Go bar's symbol search; a session field; a multi-line text field. Inputs
+that share an `inline` id sit on one row visually, inside a group named by the first input's label;
+each field keeps its own full label, and the visual row never changes the reading or Tab order from
+the script's order. A `group` is a fieldset with its legend; with more than about 10 inputs the groups
+can be collapsed, say "collapsed" or "expanded", and work from the keyboard. A `tooltip` is a
+persistent description of its field, never hover-only. A number outside `minval` or `maxval` gets a
+text error tied to its field. A changed input recomputes the script and says "Squeeze Momentum
+recalculated" once (polite, after typing pauses); if the recompute fails, the failure is spoken as an
+error instead.
+
+`confirm=true` inputs are asked for when the script is first added, in a dialog titled "Set inputs for
+Squeeze Momentum": focus goes to its first field; it shows the same controls and groups as Properties,
+built from the same component; its buttons are "Add to chart" (Enter) and Cancel; Escape cancels the
+add and says so; focus then returns to Add to chart.
+
+Today the Properties dialog shows numeric parameters only, so this is new dialog code and goes to the
+accessibility lead before it is written.
+
+## The import flow
+
+In the script panel (Alt+Comma), a **Pine Script** section replaces the transpile box:
+
+1. A labelled multi-line field, "Paste Pine Script source", and a **Check** button.
+2. Check parses and binds (no data needed). Focus stays on Check. One polite status line is updated
+   once per Check, never per problem, with one sentence: *"Squeeze Momentum, version 5 indicator: 4
+   inputs, 2 plots, 1 background colour. Ready to add."* or *"3 problems. Press Tab to reach the
+   list."* Below it, not a live region, is the full report under a heading: problems first, then what
+   the script draws, then anything left out (D5). When a Check passes, the problem list is removed,
+   not left empty.
+   - Each problem is a button whose name is the whole problem, reason first, then the place, then the
+     source line's own text (trimmed to about 80 characters): *"ema is not defined. Did you mean
+     ta.ema? Line 12, column 9: `basis = ema(close, 20)`"*. The source text matters because "line 12"
+     is hard to find in a large field by ear.
+   - Activating a problem focuses the field with the caret at that line and column and says once,
+     politely, "Line 12, column 9". Inside the field, two keys (F8 and Shift+F8, checked against
+     `docs/SHORTCUTS.md` first) go to the next and previous problem the same way, so the user need not
+     leave the field.
+3. **Add to chart** is reachable at all times but marked unavailable (`aria-disabled`, with a
+   description saying "Check the script first") until a Check passes. On success it adds the script
+   to the focused chart (overlay or own pane as the script says) and saves it in the list of imported
+   scripts; the panel closes, focus returns to the chart, and the chart speaks the usual
+   indicator-added line once. If adding fails (a budget stop on the first calculation, for example),
+   the panel stays open, focus stays on Add to chart, and the error is put in the status line and
+   spoken once.
+4. The list of imported scripts: name, version, where used, with Edit source, Add to chart, Export,
+   and Delete (Delete asks first and says which charts use it).
+5. **Add library** (phase 8) takes a pasted library the same way, keyed by its author, name and
+   version as `import` statements spell them.
+
+The Go bar gets `PINE` to open the section. The same parser serves a later "Pine editor" with
+autocomplete; that editor is not in this stage.
+
+## Requests, other timeframes and symbols (phase 9)
+
+- **The expression runs in the requested context.** `request.security(sym, tf, ta.rsi(close, 14))`
+  computes the RSI on the requested bars, not on the chart's, so the runtime runs a sub-program per
+  distinct request over that symbol's and timeframe's bars, with its own series state, and maps the
+  results onto chart bars. TradingView's rules for `lookahead`, `gaps`, the forming higher-timeframe bar
+  on live bars, and lower timeframes (`request.security_lower_tf` returning arrays) are each pinned by
+  conformance cases.
+- **Fetching.** Requests whose symbol and timeframe are known before the run are fetched first, through
+  `IMultiTimeframeDataService`. Dynamic requests (v6's default) are found by a first run, fetched, and
+  the script is run again, at most a few rounds, with a budget on the number of distinct requests (as
+  TradingView caps them).
+- **Symbol mapping.** TradingView spells symbols `EXCHANGE:TICKER` (`BINANCE:BTCUSDT`,
+  `NASDAQ:AAPL`). A mapping table turns its exchange prefixes into the terminal's providers. Where the
+  user cannot use that exchange (Cody, US: no Binance), the import asks once which venue to use instead
+  and remembers the answer per prefix, and the import report says the values will be that venue's, not
+  that exchange's.
+- **Chart symbol requests** (`syminfo.tickerid`) need no mapping.
+
+## Strategies (phase 12)
+
+`strategy()` scripts run through a **broker emulator that follows TradingView's Strategy Tester
+rules**, not through `StrategyBacktester`, whose fill model differs (next-bar open with spread and
+slippage, funding): market orders at the next bar's open unless `process_orders_on_close`, limit and
+stop fills from the bar's assumed path (TradingView assumes the open, then whichever of high or low is
+nearer, then the other, then the close), `pyramiding`, commission and slippage types, `strategy.exit`
+with profit, loss, trailing and partial quantities, OCA groups, `strategy.risk.*`, margin calls,
+`calc_on_order_fills`, and the bar magnifier refused by name. Checked against TradingView's exported
+"List of trades".
+
+Results are read in the existing strategy results dialog, with a line saying they follow TradingView's
+fill rules. Running a Pine strategy on paper or live accounts is **not in this stage**; it needs its own
+decision from Cody, the dead-man's switch and the trading safety rules applied, and its own plan.
+
+## Verification
+
+### The conformance bank (phase 0, grows every phase)
+
+- **What is in it.** 40 to 60 scripts, chosen to cover the language and the library, not only to be
+  popular:
+  - TradingView's own built-in indicators whose source it publishes (RSI, MACD, Bollinger Bands,
+    Supertrend, Ichimoku, anchored VWAP);
+  - the most used open-source community indicators (Cody's picks first; then by TradingView's
+    popularity);
+  - scripts written for this bank to pin one rule each (per-call-site state, rollback, `na` rules,
+    v5 against v6 booleans, `request.security` lookahead, drawing limits, `str.format` patterns,
+    time zones and sessions);
+  - each on at least two markets: a crypto pair (24/7, UTC) and a US stock (sessions, early closes,
+    time zone), on two or three timeframes.
+- **What each case holds.** The Pine source; the exported CSV (bars and every plot); the version; the
+  date exported; the tolerance; and notes. Bars come from the CSV, so no fetching in tests.
+- **Licences.** A script goes into the public repository only if its licence allows it (many
+  open-source TradingView scripts are under the Mozilla Public License 2.0; each is checked and its
+  notice kept). Any other case lives in `strategy-lab-data/pine-bank/` (not committed), and CI runs
+  only the committed cases. The bank's README lists which is which.
+- **Tolerance.** By default a relative difference of 1e-9 (or absolute 1e-9 near zero); `na` must
+  match `na` exactly, bar for bar. A case may loosen it only with a written reason (for example
+  long recursive smoothing over 20,000 bars). Booleans, strings and colours match exactly.
+- **Exporting.** Someone with a TradingView account adds the script to a chart, sets inputs to
+  defaults, and uses Export chart data with times as UNIX timestamps. Whether Cody can do this with
+  a screen reader, or a sighted helper must, is an open question. The harness checks each CSV has the
+  columns the script plots and refuses a case otherwise.
+- **The harness.** `PineConformanceTests` runs every committed case; a StrategyLab command
+  (`pine-bank`) runs every case including local ones and prints per case, per plot: bars compared,
+  first mismatch (bar time, ours, TradingView's), largest difference.
+
+### Other tests
+
+- **Language unit tests** with hand-worked expected values, one rule per test (what each statement,
+  qualifier and `na` rule does).
+- **Built-in self-checks.** TradingView's manual gives a Pine version of many `ta.*` functions
+  (`pine_rma`, `pine_rsi` and so on). Running both through our runtime and requiring equal output on
+  real bars checks the C# built-in against TradingView's own definition, independently of exports.
+- **Rollback tests.** Synthetic tick sequences on the forming bar: the result after N updates and a
+  close must equal a history run over the closed bar, for every bank script; `varip` must keep its
+  updates.
+- **Parser robustness.** A fuzz test in CI (random mutations of bank scripts, a time cap) that the
+  parser and binder never throw anything but a reported error, never hang, and never exceed the
+  nesting budget.
+- **Accessibility.** bUnit tests of the import section, the report list, the Properties controls and
+  the Script tables view (names, roles, descriptions, focus moves); speech tests for each row of the
+  outputs table.
+- **Sabotages.** Every guard is shown to fail first (the project rule). The standing list for the
+  runtime: per-call-site state shared between call sites; `var` re-initialised each bar; rollback
+  keeping a non-`varip` change; `na` comparisons returning true; `ta.rma` seeded wrongly; `lookahead`
+  ignored; drawing limit not deleting the oldest; a budget not enforced; a colour change not spoken.
+- **Silent.** All of it runs with `NO_AT_BRIDGE=1` and no audio, as every test here does.
+
+## The phases
+
+Each phase ends merged to local main with its tests, sabotages, CHANGES and TODO entries, and the
+manual where users see it. Nothing ships in a release until Cody has heard what it adds. Sizes are
+relative (S, M, L, XL), not promises.
+
+| Phase | Delivers | Done when | Size |
+| --- | --- | --- | --- |
+| 0. Bank and harness | the case format, the harness, the first 15 cases exported, licence notes | the harness runs, and fails each case honestly with "not implemented" | M (needs TradingView exports from Cody or a helper) |
+| 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; fuzz green | L |
+| 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L |
+| 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
+| 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL |
+| 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L |
+| 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |
+| 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M |
+| 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
+| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L |
+| 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |
+| 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M |
+| 12. Strategies | the broker emulator and results | bank strategy cases match TradingView's List of trades | XL |
+
+**The first release line is after phase 7.** From then on the manual says, truthfully, what runs: "Pine
+Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or
+alerts", and each later phase widens it. "Fully" is reached at phase 11 for indicators and phase 12 for
+strategies.
+
+**How the work is done.** Each phase splits into handoffs of a size DeepSeek has done well (one namespace
+of the library, one output type, the parser's expressions then statements), each with its own tests and
+sabotages; Claude writes the handoffs, reviews every result, runs its own sabotage and merges. The bank
+and the decisions about meaning stay with Claude and Cody.
+
+## Risks
+
+- **Size.** Pine is a large language, and TradingView changes it most months. The catalogue and coverage
+  report make what is missing visible, and an unknown name is refused by name (D5), so a new TradingView
+  function fails clearly rather than wrongly. Keeping up is ongoing work after phase 12.
+- **Undocumented behaviour.** Ties in `ta.highestbars`, `na` inside `ta.*` windows, rounding in
+  `str.tostring`, session edges on early-close days. Only the bank finds these; it should keep growing
+  as users report differences.
+- **Exports depend on someone with a TradingView account**, and on TradingView keeping Export chart data
+  available on that account's plan.
+- **Stock sessions and time zones** depend on each provider's symbol metadata, some of which may not
+  exist yet (unknown; checked in phase 4).
+- **Floating point** in long recursive filters can drift in the last digits; the tolerance rule handles
+  it, and a loosened case must say why.
+- **Licences of pasted scripts.** Users paste scripts for their own use, stored on their own machine. A
+  later sharing feature (shared charts) must not publish a pasted script's source without respecting its
+  licence; noted for that design.
+
+## Open questions for Cody, with recommendations
+
+1. **TradingView exports.** Can you export chart data from your TradingView account with a screen reader,
+   or do we need a sighted helper? *Recommendation:* try one export together at the start of phase 0;
+   if the dialog is not usable, a helper exports a batch at once.
+2. **Which indicators first?** *Recommendation:* you name up to ten you use or want, and I fill the rest
+   of the bank to cover the language.
+3. **The public demo.** Allow Pine import there? The runtime needs no sandbox (D1), but a visitor's script
+   uses server time within the budgets. *Recommendation:* yes, with tighter budgets, after phase 7 has
+   run on the desktop for a release.
+4. **Strategies on accounts.** Backtest only in this stage, as above? *Recommendation:* yes; paper and live
+   later, as their own plan.
+5. **Exchange prefixes.** For `BINANCE:` symbols, use your saved venue (MEXC) without asking each time?
+   *Recommendation:* ask once per prefix and remember.
+6. **Earnings, dividends and splits.** Map `request.earnings` and friends to the terminal's own EDGAR and
+   Finnhub data where it has them? *Recommendation:* not in this stage; refuse by name, revisit after
+   phase 11.
+7. **Version 4 scripts.** Refuse with the "convert it in TradingView" message (above)? *Recommendation:*
+   yes for now.
+
+## Docs to keep in step
+
+As phases land: `docs/USER_MANUAL.md` (the "From PineScript" paragraph is replaced by a Pine Script
+chapter: importing, what runs, what never can, inputs, tables, the script log), `docs/SHORTCUTS.md` (any new
+keys), `docs/SDK_GUIDE.md` (the PineScript references), `docs/SANDBOX_DESIGN.md` (that Pine scripts run in
+the interpreter under budgets, not the worker, and why), `docs/CODEBASE_KNOWLEDGE_BASE.md` (the iOS
+paragraph), the website's feature list at the release, and CHANGES, TODO and WHATSNEW with every phase.

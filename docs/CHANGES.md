@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**A plan for Pine Script import, 2026-12-20.** `docs/PINE_SCRIPT_DESIGN.md`, written at Cody's
+request, replaces TODO's six-step outline: a Pine Script v5 and v6 interpreter in Core (the script
+is data, run under budgets, so it needs no sandbox worker and runs on the native Mac app), TradingView's
+execution model (once per bar, rollback on the forming bar), each imported script a first-class
+indicator with full metadata so it is heard like a built-in, TradingView's exported chart data as the
+ground truth, unsupported things refused by name at import, and 13 phases with what "done" means for
+each. Two code searches and a hand check of today's state found: the transpiler's RSI and ATR are not
+TradingView's and its inputs are cast to whole numbers (read, not run); custom C# scripts are compiled
+only by the Compile button, so they probably compute nothing after a restart (inferred, not seen).
+Both are in TODO. Plan only, nothing built. The accessibility lead reviewed its UI and speech sections; its four blocking points (what Check announces and where focus goes, problem buttons and the caret, Add to chart failures, header rows in script tables) and its colour-speech rules are in the plan.
+
 **The kept headline list survives a restart, 2026-12-19.** The Go bar's NEWS list and the chart's
 headline placements lived in memory only: a restart emptied them and only the focused chart's own
 symbol came back through the backfill. The list is now saved to `headlines.json` in the user's
