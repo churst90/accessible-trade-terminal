@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Pine plan: TradingView's values can be captured without a sighted helper, 2026-12-21.** Cody cannot
+use TradingView with a screen reader, and "Export chart data" needs a paid plan. A Brave window driven
+over the DevTools Protocol, logged in to a spare free account, pasted a four-plot probe script into the
+Pine editor, added it to the chart, scrolled back to the first bar and read every bar and plot value
+from the chart's memory: BATS:AEP 1D, 16,345 bars. Recomputed outside TradingView on the same bars,
+`ta.rsi(close, 14)` and `ta.atr(14)` match exactly (Wilder smoothing) and `ta.ema(close, 20)` within
+7.6e-16 (SMA seed). `docs/PINE_SCRIPT_DESIGN.md` now describes this capture in place of exports, marks
+open question 1 answered, and lists two new risks: TradingView's page internals can change, and the
+free plan allows two indicators per chart and limits calculation time. Caveats: one symbol and one
+timeframe only; no crypto pair, no intraday, no script with inputs, strings or colours captured yet;
+the capture tools live in `strategy-lab-data/` and are not in the repository.
+
 **A plan for Pine Script import, 2026-12-20.** `docs/PINE_SCRIPT_DESIGN.md`, written at Cody's
 request, replaces TODO's six-step outline: a Pine Script v5 and v6 interpreter in Core (the script
 is data, run under budgets, so it needs no sandbox worker and runs on the native Mac app), TradingView's

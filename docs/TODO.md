@@ -423,10 +423,13 @@ needed: "don't worry about the custom scripts on the hosted vps".
 - [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
   paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
   a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class
-  indicator (heard like a built-in), TradingView's own exported values as the test, unsupported
-  things refused by name. 13 phases; the first release line is after phase 7. **Waiting on Cody's
-  answers to its 7 open questions** (first: can he export chart data from TradingView with a screen
-  reader, or is a sighted helper needed). Phase 0 (the bank and harness) starts when he says.
+  indicator (heard like a built-in), TradingView's own values as the test, unsupported things
+  refused by name. 13 phases; the first release line is after phase 7. Question 1 is answered: Cody
+  cannot use TradingView with a screen reader, so Claude captures TradingView's values from the
+  chart's memory on a spare free account (proven 2026-12-21, see CHANGES). Questions 2 to 7 go with
+  the plan's recommendations until Cody says otherwise. **Next: phase 0, the bank and harness**, with
+  long runs handed to DeepSeek (Cody, 2026-12-20). Free-plan limits (two indicators, a calculation
+  time limit) may block the heaviest bank scripts.
 - [ ] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
   2026-12-20): RSI with a plain average instead of Wilder's, ATR with a simple average instead of
   `ta.rma`, every input cast to a whole number, MACD, Bollinger Bands and Stochastic keep only their

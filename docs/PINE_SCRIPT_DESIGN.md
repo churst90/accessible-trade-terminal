@@ -125,8 +125,9 @@ step.
 
 ### D4. The ground truth is TradingView's own numbers on TradingView's own bars
 
-TradingView's "Export chart data" writes a CSV of the chart's bars together with every plotted value
-of every indicator on it. Running our runtime on exactly those bars and comparing plot by plot
+TradingView keeps the chart's bars and every plotted value of every indicator in the page's memory,
+and a script driving the browser can read them all (the "Export chart data" menu writes the same
+values to a CSV, but only on paid plans). Running our runtime on exactly those bars and comparing plot by plot
 removes every difference in data (venue, session, adjustments) and leaves only differences in the
 runtime. That bank, not the manual, decides every question of meaning.
 
@@ -415,7 +416,7 @@ slippage, funding): market orders at the next bar's open unless `process_orders_
 stop fills from the bar's assumed path (TradingView assumes the open, then whichever of high or low is
 nearer, then the other, then the close), `pyramiding`, commission and slippage types, `strategy.exit`
 with profit, loss, trailing and partial quantities, OCA groups, `strategy.risk.*`, margin calls,
-`calc_on_order_fills`, and the bar magnifier refused by name. Checked against TradingView's exported
+`calc_on_order_fills`, and the bar magnifier refused by name. Checked against TradingView's captured
 "List of trades".
 
 Results are read in the existing strategy results dialog, with a line saying they follow TradingView's
@@ -437,8 +438,8 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
     time zones and sessions);
   - each on at least two markets: a crypto pair (24/7, UTC) and a US stock (sessions, early closes,
     time zone), on two or three timeframes.
-- **What each case holds.** The Pine source; the exported CSV (bars and every plot); the version; the
-  date exported; the tolerance; and notes. Bars come from the CSV, so no fetching in tests.
+- **What each case holds.** The Pine source; the captured CSV (bars and every plot); the version; the
+  date captured; the tolerance; and notes. Bars come from the CSV, so no fetching in tests.
 - **Licences.** A script goes into the public repository only if its licence allows it (many
   open-source TradingView scripts are under the Mozilla Public License 2.0; each is checked and its
   notice kept). Any other case lives in `strategy-lab-data/pine-bank/` (not committed), and CI runs
@@ -446,10 +447,16 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
 - **Tolerance.** By default a relative difference of 1e-9 (or absolute 1e-9 near zero); `na` must
   match `na` exactly, bar for bar. A case may loosen it only with a written reason (for example
   long recursive smoothing over 20,000 bars). Booleans, strings and colours match exactly.
-- **Exporting.** Someone with a TradingView account adds the script to a chart, sets inputs to
-  defaults, and uses Export chart data with times as UNIX timestamps. Whether Cody can do this with
-  a screen reader, or a sighted helper must, is an open question. The harness checks each CSV has the
-  columns the script plots and refuses a case otherwise.
+- **Capturing.** Cody cannot use TradingView with his screen reader (2026-12-20), so Claude captures.
+  A Brave window with its own profile, logged in to a free TradingView account kept only for this, is
+  driven over the Chrome DevTools Protocol: the script is pasted into the Pine editor, added to the
+  chart with inputs at their defaults, the chart is scrolled back until no more history loads, and
+  every bar (UNIX time, open, high, low, close, volume) and every plot value is read from the chart's
+  memory into the case's CSV. Proven 2026-12-21 on BATS:AEP 1D: 16,345 bars; TradingView's
+  `ta.rsi(close, 14)` and `ta.atr(14)` equal a plain Wilder computation on those bars exactly, and
+  `ta.ema(close, 20)` within 7.6e-16. The capture tools stay outside the repository
+  (`strategy-lab-data/`). The harness checks each CSV has the columns the script plots and refuses a
+  case otherwise.
 - **The harness.** `PineConformanceTests` runs every committed case; a StrategyLab command
   (`pine-bank`) runs every case including local ones and prints per case, per plot: bars compared,
   first mismatch (bar time, ours, TradingView's), largest difference.
@@ -460,7 +467,7 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   qualifier and `na` rule does).
 - **Built-in self-checks.** TradingView's manual gives a Pine version of many `ta.*` functions
   (`pine_rma`, `pine_rsi` and so on). Running both through our runtime and requiring equal output on
-  real bars checks the C# built-in against TradingView's own definition, independently of exports.
+  real bars checks the C# built-in against TradingView's own definition, independently of captures.
 - **Rollback tests.** Synthetic tick sequences on the forming bar: the result after N updates and a
   close must equal a history run over the closed bar, for every bank script; `varip` must keep its
   updates.
@@ -484,7 +491,7 @@ relative (S, M, L, XL), not promises.
 
 | Phase | Delivers | Done when | Size |
 | --- | --- | --- | --- |
-| 0. Bank and harness | the case format, the harness, the first 15 cases exported, licence notes | the harness runs, and fails each case honestly with "not implemented" | M (needs TradingView exports from Cody or a helper) |
+| 0. Bank and harness | the case format, the harness, the first 15 cases captured, licence notes | the harness runs, and fails each case honestly with "not implemented" | M (needs TradingView exports from Cody or a helper) |
 | 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; fuzz green | L |
 | 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L |
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
@@ -516,8 +523,11 @@ and the decisions about meaning stay with Claude and Cody.
 - **Undocumented behaviour.** Ties in `ta.highestbars`, `na` inside `ta.*` windows, rounding in
   `str.tostring`, session edges on early-close days. Only the bank finds these; it should keep growing
   as users report differences.
-- **Exports depend on someone with a TradingView account**, and on TradingView keeping Export chart data
-  available on that account's plan.
+- **Captures depend on TradingView's page internals**, which it can change at any time; the cases
+  already captured stay valid, only new captures would need the tools fixed.
+- **The free plan's limits:** two indicators per chart (the probe takes one slot), and a calculation
+  time limit that heavy scripts exceed (Cipher-sized scripts did). A case that hits the limit is
+  captured on fewer bars or a shorter timeframe, or marked "not captured" with the reason.
 - **Stock sessions and time zones** depend on each provider's symbol metadata, some of which may not
   exist yet (unknown; checked in phase 4).
 - **Floating point** in long recursive filters can drift in the last digits; the tolerance rule handles
@@ -528,9 +538,9 @@ and the decisions about meaning stay with Claude and Cody.
 
 ## Open questions for Cody, with recommendations
 
-1. **TradingView exports.** Can you export chart data from your TradingView account with a screen reader,
-   or do we need a sighted helper? *Recommendation:* try one export together at the start of phase 0;
-   if the dialog is not usable, a helper exports a batch at once.
+1. **TradingView exports.** *Answered 2026-12-20:* Cody cannot use TradingView with a screen reader, so
+   Claude captures the values itself from the chart's memory (see Capturing, under Verification).
+   The account is a spare free one; anything on it may be removed.
 2. **Which indicators first?** *Recommendation:* you name up to ten you use or want, and I fill the rest
    of the bank to cover the language.
 3. **The public demo.** Allow Pine import there? The runtime needs no sandbox (D1), but a visitor's script
