@@ -63,7 +63,7 @@ public class PineBinderMessageTests
     [InlineData("29-string-plus-number.pine", "The plus sign cannot be used between text, string and a whole number, int.")]
     [InlineData("31-if-number-condition-v6.pine", "This needs true or false, but it is a whole number, int. In version 6, numbers are not true or false by themselves; compare it, for example with not equal to (!=) zero.")]
     [InlineData("43-when-removed-v6.pine", "The when argument was removed in version 6. Put the call inside an if block instead.")]
-    [InlineData("48-if-branches-differ.pine", "The branches give different types, a whole number, int and text, string.")]
+    [InlineData("48-if-branches-differ.pine", "One branch gives a whole number, int, and another gives text, string.")]
     [InlineData("51-variable-called.pine", "x is a variable, not a function.")]
     [InlineData("58-missing-declaration.pine", "The script needs an indicator, strategy or library declaration, for example indicator(\"My script\").")]
     [InlineData("60-request-in-block-v5.pine", "In version 5, request.security cannot be inside an if, for, while or switch block unless dynamic_requests is on. Move it to the top level, or turn on dynamic_requests in the declaration.")]

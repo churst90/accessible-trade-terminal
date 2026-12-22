@@ -392,7 +392,7 @@ public sealed partial class PineBinder
             else
             {
                 Report(PineDiagnosticCodes.RequestInBlock,
-                    $"{function.Name} cannot be inside an if, for, while or switch block here. Move it to the top level, or leave dynamic_requests on.",
+                    $"{function.Name} cannot be inside an if, for, while or switch block while dynamic_requests is off. Move it to the top level, or turn on dynamic_requests in the declaration.",
                     call.Span);
             }
         }

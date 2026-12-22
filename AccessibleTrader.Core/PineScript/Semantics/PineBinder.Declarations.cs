@@ -329,16 +329,8 @@ public sealed partial class PineBinder
         if (rightType.Kind == PineTypeKind.Na) return PineValueType.With(leftType, qualifier);
         bool leftFloat = leftType.Kind == PineTypeKind.Float;
         bool rightFloat = rightType.Kind == PineTypeKind.Float;
-        if (baseOp == "/")
-        {
-            if (!leftFloat && !rightFloat)
-            {
-                if (_version == 5 && qualifier == PineQualifier.Const)
-                    return PineValueType.Int(PineQualifier.Const);
-                return PineValueType.Float(qualifier);
-            }
-            return PineValueType.Float(qualifier);
-        }
+        // int / int stays int in both versions, whatever the qualifier: TradingView accepts
+        // int x = 5 / 2 and int u = bar_index / 2 (checked 2026-12-21). v6 only changed the value.
         if (leftFloat || rightFloat) return PineValueType.Float(qualifier);
         return PineValueType.Int(qualifier);
     }

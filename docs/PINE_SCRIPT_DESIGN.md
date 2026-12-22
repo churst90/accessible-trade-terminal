@@ -310,11 +310,26 @@ Everything below is in scope.
   returns, user functions with default arguments and named arguments, `method`, `type` with defaults
   and `.new()`/`.copy()`, `enum`, `export`, `import`.
 - Types, qualifiers and `na` rules as above, including v5 `na` booleans.
-- **Version 6 differences** each become their own conformance cases, among them: booleans can no
-  longer be `na`; `and` and `or` evaluate lazily; `request.*` calls are dynamic by default; the
-  `when` argument of `strategy.*` is gone; arrays take negative indexes; `timeframe.period` always
-  includes its multiplier. This list is from memory of TradingView's v6 migration guide; phase 2
-  starts by checking it against the guide itself.
+- **Version 6 differences** each become their own conformance cases. Checked against TradingView's
+  migration guide ("To Pine Script version 6") on 2026-12-21, which lists 22. Found when the script
+  is checked (phase 2): no implicit number-to-bool cast; a bool can never be `na` (an `na` default,
+  `na()`, `nz()` and `fixnan()` on a bool are errors); unique-type parameters reject `na`; a variable
+  changed with `:=` is `series` (v5 could leave it `const`); `[]` on a literal, a built-in constant or
+  a user-type field is an error; a duplicate argument is an error (a warning in v5); `offset` must be
+  `simple`; a `linewidth` below 1 is an error; `when` is gone from `strategy.entry`, `order`, `exit`,
+  `close`, `close_all`, `cancel` and `cancel_all`; `transp` is gone from `bgcolor`, `fill`, `plot`,
+  `plotarrow`, `plotchar` and `plotshape`; `request.*` calls are dynamic by default (with
+  `dynamic_requests = false` a call inside a loop or conditional is an error, also inside a
+  function). Found when it runs (phase 3 on): `int / int` gives a fraction (`5 / 2` is 2.5), but
+  its type stays `int` (TradingView compiles `int x = 5 / 2` and `int u = bar_index / 2` in both
+  versions, checked 2026-12-21; what such a variable then holds is for phase 3 to check); `and`
+  and `or` are lazy; an unspecified bool `if`/`switch` result and a bool `[]` before bar 0 are
+  `false`; negative array indexes count from the end; the `to` bound of a `for` loop is re-evaluated
+  on every iteration; `timeframe.period` always has its multiplier; `strategy()`'s `margin_long` and
+  `margin_short` default to 100; more than 9,000 orders are trimmed; `strategy.exit` with both a
+  relative and an absolute level uses the one reached first; `label.new`'s text defaults to white;
+  `color.red`, `color.teal` and `color.yellow` changed value (#F23645, #089981, #FDD835). The guide
+  does not cover `study()` and `security()`, which went in v5.
 
 ## Built-in library scope
 

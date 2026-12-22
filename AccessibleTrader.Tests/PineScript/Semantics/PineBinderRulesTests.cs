@@ -91,8 +91,6 @@ public class PineBinderRulesTests
             ("input enum compared with member", "enum E\n    A = \"a\"\ns = input.enum(E.A)\nv = s == E.A", 6, "indicator(\"t\")"),
             ("array sort one argument", "a = array.new_float(0)\narray.sort(a)", 6, "indicator(\"t\")"),
             ("array fill two arguments", "a = array.new_float(0)\narray.fill(a, 1.0)", 6, "indicator(\"t\")"),
-            ("math isfinite", "v = math.isfinite(close)", 6, "indicator(\"t\")"),
-            ("ta highest with bool", "v = ta.highest(close > open, 4)", 5, "indicator(\"t\")"),
             ("matrix get returns element", "var m = matrix.new<string>(0, 1, na)\nv = matrix.get(m, 0, 0)", 6, "indicator(\"t\")"),
             ("strategy close when v5", "strategy.close(\"L\", when = close > open)", 5, "strategy(\"s\")"),
         };
@@ -123,7 +121,7 @@ public class PineBinderRulesTests
     {
         var d = PineBinderTestSupport.Single("plot(close, title = \"a\", title = \"b\")");
         Assert.Equal(PineDiagnosticCodes.DuplicateArgument, d.Code);
-        Assert.Equal("In version 6, the same argument cannot be given twice, title.", d.Message);
+        Assert.Equal("In version 6, the title argument cannot be given twice.", d.Message);
     }
 
     [Fact]
@@ -149,7 +147,7 @@ public class PineBinderRulesTests
         var d = PineBinderTestSupport.Single(
             "if close > open\n    v = request.security(syminfo.tickerid, \"D\", close)", 6, "indicator(\"t\", dynamic_requests = false)");
         Assert.Equal(PineDiagnosticCodes.RequestInBlock, d.Code);
-        Assert.Equal("request.security cannot be inside an if, for, while or switch block here. Move it to the top level, or leave dynamic_requests on.", d.Message);
+        Assert.Equal("request.security cannot be inside an if, for, while or switch block while dynamic_requests is off. Move it to the top level, or turn on dynamic_requests in the declaration.", d.Message);
     }
 
 
@@ -167,4 +165,43 @@ public class PineBinderRulesTests
         var d = PineBinderTestSupport.Diagnostics("type S\n    int a\n    float b\ns = S.new(b = 1.0)");
         Assert.Empty(d);
     }
+
+    // Taken from scripts TradingView compiles (checked 2026-12-21).
+    [Theory]
+    [InlineData("int u = bar_index / 2")]
+    [InlineData("int x = 5 / 2")]
+    [InlineData("int u = bar_index\nu /= 2")]
+    [InlineData("f(int a) => a\nv = f(bar_index / 3)")]
+    public void IntDivisionCanBeStoredAsInt(string body) => PineBinderTestSupport.Clean(body);
+
+    [Theory]
+    [InlineData("k(simple array<float> w) => array.size(w)\nv = k(close > open ? array.from(1.0) : array.from(2.0))")]
+    [InlineData("k(simple matrix<float> m) => matrix.rows(m)\nv = k(close > open ? matrix.new<float>(1, 1) : matrix.new<float>(2, 2))")]
+    [InlineData("k(simple map<string, float> m) => m.size()\nv = k(close > open ? map.new<string, float>() : map.new<string, float>())")]
+    [InlineData("k(simple label l) => label.get_x(l)\nv = k(label.new(bar_index, close, \"x\"))")]
+    [InlineData("k(simple chart.point p) => p.price\nv = k(chart.point.now(close))")]
+    public void ReferenceValuesAreNotQualifierChecked(string body) => PineBinderTestSupport.Clean(body);
+
+    [Fact]
+    public void ValueParametersAreStillQualifierChecked()
+    {
+        var d = PineBinderTestSupport.Single("k(simple color c) => c\nv = k(close > open ? color.red : color.blue)");
+        Assert.Equal(PineDiagnosticCodes.ArgumentQualifier, d.Code);
+    }
+
+    // Corpus scripts use these, but TradingView rejects them in both versions (checked 2026-12-21).
+    [Theory]
+    [InlineData("v = math.isfinite(close)", 6, PineDiagnosticCodes.UnknownFunction)]
+    [InlineData("v = math.isfinite(close)", 5, PineDiagnosticCodes.UnknownFunction)]
+    [InlineData("v = ta.highest(close > open, 4)", 5, PineDiagnosticCodes.ArgumentType)]
+    [InlineData("v = ta.lowest(close > open, 4)", 6, PineDiagnosticCodes.ArgumentType)]
+    public void TradingViewRejectsTheseToo(string body, int version, string code) =>
+        Assert.Equal(code, PineBinderTestSupport.Single(body, version).Code);
+
+    // Not in the v6 reference, but TradingView compiles them (checked 2026-12-21); halftrend.pine uses them.
+    [Theory]
+    [InlineData("a = ta.highest(5)")]
+    [InlineData("b = ta.highestbars(5)")]
+    [InlineData("c = ta.lowest(5)")]
+    public void OneArgumentHighestAndLowestBind(string body) => PineBinderTestSupport.Clean(body);
 }

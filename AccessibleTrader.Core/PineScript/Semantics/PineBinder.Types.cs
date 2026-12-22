@@ -204,6 +204,11 @@ public sealed partial class PineBinder
     {
         failure = TypeFailure.None;
         if (expected.Qualifier is not { } expectedQualifier) return true;
+        // TradingView does not check qualifiers on reference values: a series array, matrix, map, label or
+        // chart.point passes a simple parameter (checked 2026-12-21). Values (int, float, bool, color, string)
+        // are checked.
+        if (expected.Kind is PineTypeKind.Reference or PineTypeKind.Array or PineTypeKind.Matrix
+            or PineTypeKind.Map or PineTypeKind.User) return true;
         var actualQualifier = actual.Qualifier ?? PineQualifier.Series;
         if (actualQualifier > expectedQualifier)
         {

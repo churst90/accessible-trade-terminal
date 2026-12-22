@@ -54,25 +54,32 @@ public class PineBinderTypeTests
         Assert.Equal(PineQualifier.Const, t.Qualifier);
     }
 
-    [Fact]
-    public void V6IntDivisionIsFloat()
+    // int / int stays int in both versions (TradingView accepts int x = 5 / 2 and int u = bar_index / 2,
+    // checked 2026-12-21); v6 changed only the value, which is the runtime's business.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void ConstIntDivisionIsConstInt(int version)
     {
-        var t = TypeOf("v = 1 / 2", version: 6);
-        Assert.Equal(PineTypeKind.Float, t.Kind);
-    }
-
-    [Fact]
-    public void V5ConstIntDivisionIsConstInt()
-    {
-        var t = TypeOf("v = 1 / 2", version: 5);
+        var t = TypeOf("v = 1 / 2", version: version);
         Assert.Equal(PineTypeKind.Int, t.Kind);
         Assert.Equal(PineQualifier.Const, t.Qualifier);
     }
 
-    [Fact]
-    public void V5VariableIntDivisionIsFloat()
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void SeriesIntDivisionIsSeriesInt(int version)
     {
-        var t = TypeOf("n = input.int(2)\nv = n / 2", version: 5);
+        var t = TypeOf("v = bar_index / 2", version: version);
+        Assert.Equal(PineTypeKind.Int, t.Kind);
+        Assert.Equal(PineQualifier.Series, t.Qualifier);
+    }
+
+    [Fact]
+    public void IntDividedByFloatIsFloat()
+    {
+        var t = TypeOf("v = bar_index / 2.0");
         Assert.Equal(PineTypeKind.Float, t.Kind);
     }
 
@@ -114,6 +121,15 @@ public class PineBinderTypeTests
         var t = TypeOf("v = math.abs(1)");
         Assert.Equal(PineTypeKind.Int, t.Kind);
         Assert.Equal(PineQualifier.Const, t.Qualifier);
+    }
+
+    // math.round's const form takes a simple precision but returns const; a simple argument must still make the result simple.
+    [Fact]
+    public void ReturnIsNoWeakerThanTheStrongestArgument()
+    {
+        var t = TypeOf("v = math.round(1.5, timeframe.multiplier)");
+        Assert.Equal(PineTypeKind.Float, t.Kind);
+        Assert.Equal(PineQualifier.Simple, t.Qualifier);
     }
 
     [Fact]
@@ -264,14 +280,6 @@ public class PineBinderTypeTests
     public void MathMaxJoinsSeriesAndConst()
     {
         var t = TypeOf("v = math.max(1, close)");
-        Assert.Equal(PineTypeKind.Float, t.Kind);
-        Assert.Equal(PineQualifier.Series, t.Qualifier);
-    }
-
-    [Fact]
-    public void TaHighestBoolSourceReturnsSeriesFloat()
-    {
-        var t = TypeOf("v = ta.highest(close > open, 4)", version: 5);
         Assert.Equal(PineTypeKind.Float, t.Kind);
         Assert.Equal(PineQualifier.Series, t.Qualifier);
     }

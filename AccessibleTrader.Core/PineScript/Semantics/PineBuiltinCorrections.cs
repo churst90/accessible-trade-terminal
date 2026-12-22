@@ -10,10 +10,7 @@ public sealed record PineBuiltinCorrection(
     string? AddOverloadParameter = null,
     string? AddOverloadReturns = null,
     string? AddParameter = null,
-    string? AddParameterVersions = null,
-    string? AddFunctionParameter = null,
-    string? AddFunctionReturns = null,
-    string? AddFunctionVersions = null);
+    string? AddParameterVersions = null);
 
 /// <summary>
 /// Corrections to the generated catalogue, applied when it loads. The JSON is never edited.
@@ -31,11 +28,7 @@ internal static class PineBuiltinCorrections
         new PineBuiltinCorrection("array.fill", "index_to", MakeOptional: true,
             Reason: "QuanTAlib__lib_trends_IIR_rgma_rgma.pine: index_to is optional"),
         new PineBuiltinCorrection("matrix.get", null, NewReturns: "series T",
-            Reason: "PineScript__-_RSI_Directional_Momentum_Scanner...pine: matrix.get returns the cell value, not the matrix"),
-        new PineBuiltinCorrection("ta.highest", "source", NewType: "series int|float|bool",
-            Reason: "pinescript-s__strategies_trend_EMA_Moving_away_Strategy_Alorse_.pine: ta.highest takes a bool series"),
-        new PineBuiltinCorrection("ta.lowest", "source", NewType: "series int|float|bool",
-            Reason: "corpus: ta.lowest mirrors ta.highest"),
+            Reason: "the reference gives the return as <matrix_type> with no qualifier; array.get's is series <type>"),
         new PineBuiltinCorrection("plot", null, AddParameter: "transp:input int|float",
             AddParameterVersions: "5", Reason: "version 5 plot family has transp; removed in version 6"),
         new PineBuiltinCorrection("bgcolor", null, AddParameter: "transp:input int|float",
@@ -62,9 +55,6 @@ internal static class PineBuiltinCorrections
             AddParameterVersions: "5", Reason: "pinescript-s__strategies_MTF_RSI.pine: version 5 has when"),
         new PineBuiltinCorrection("strategy.order", null, AddParameter: "when:series bool",
             AddParameterVersions: "5", Reason: "pinescript-s__strategies_MTF_RSI.pine: version 5 has when"),
-        new PineBuiltinCorrection("math.isfinite", null, AddFunctionParameter: "x:series int|float",
-            AddFunctionReturns: "series bool", AddFunctionVersions: "5,6",
-            Reason: "QuanTAlib__lib_volatility_jvoltyn_jvoltyn.pine: math.isfinite is a built-in"),
         new PineBuiltinCorrection("input.int", "options", MakeOptional: true,
             Reason: "alligator.pine: options is optional"),
         new PineBuiltinCorrection("input.int", "minval", MakeOptional: true,

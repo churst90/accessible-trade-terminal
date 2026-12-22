@@ -123,7 +123,7 @@ public sealed partial class PineBinder
                 if (!seenNames.Add(arg.Name))
                 {
                     Report(PineDiagnosticCodes.DuplicateArgument,
-                        $"In version 6, the same argument cannot be given twice, {arg.Name}.",
+                        $"In version 6, the {arg.Name} argument cannot be given twice.",
                         arg.ArgSpan);
                     return null;
                 }
@@ -146,7 +146,7 @@ public sealed partial class PineBinder
                     "plot" or "bgcolor" or "fill" or "plotarrow" or "plotchar" or "plotshape")
                 {
                     Report(PineDiagnosticCodes.RemovedArgument,
-                        "The transp argument was removed in version 6. Use color dot new with the colour and the transparency instead.",
+                        "The transp argument was removed in version 6. Use color.new with the colour and the transparency instead.",
                         arg.ArgSpan);
                     return null;
                 }
@@ -261,7 +261,9 @@ public sealed partial class PineBinder
             var first = mapped[0];
             var missing = first.Missing[0];
             Report(PineDiagnosticCodes.MissingArgument,
-                $"{displayName} needs the {missing.Name} argument, which is {PineTypeWords.Describe(missing.Type)}.",
+                missing.Type.Kind == PineTypeKind.Any
+                    ? $"{displayName} needs the {missing.Name} argument."
+                    : $"{displayName} needs the {missing.Name} argument, which is {PineTypeWords.Describe(missing.Type)}.",
                 calleeNode.Span);
             return null;
         }

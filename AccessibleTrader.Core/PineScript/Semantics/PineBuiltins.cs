@@ -323,42 +323,6 @@ public sealed class PineBuiltins
             };
         }
 
-        foreach (var correction in corrections)
-        {
-            if (correction.AddFunctionParameter is null) continue;
-            string fnName = correction.Function;
-            if (functions.ContainsKey(fnName)) continue;
-            var versionsList = (correction.AddFunctionVersions ?? "5,6").Split(',')
-                .Select(s => int.Parse(s.Trim())).ToList();
-            var fnParts = correction.AddFunctionParameter.Split(':', 2);
-            string pname = fnParts[0];
-            string ptype = fnParts.Length > 1 ? fnParts[1] : "any";
-            string rtype = correction.AddFunctionReturns ?? "any";
-            var fnOverload = new PineBuiltinOverload
-            {
-                Versions = versionsList,
-                Parameters = new List<PineBuiltinParameter>
-                {
-                    new()
-                    {
-                        Name = pname,
-                        TypeText = ptype,
-                        Type = ParseType(ptype, $"{fnName}.{pname}"),
-                        Optional = false,
-                        Variadic = false,
-                    },
-                },
-                ReturnsText = rtype,
-                Returns = ParseType(rtype, $"{fnName} return"),
-            };
-            functions[fnName] = new PineBuiltinFunction
-            {
-                Name = fnName,
-                Versions = versionsList,
-                Overloads = new List<PineBuiltinOverload> { fnOverload },
-            };
-        }
-
         PineBuiltinValue ParseValue(RawValue v)
         {
             string typeText = v.Type ?? "any";
