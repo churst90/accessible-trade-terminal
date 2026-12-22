@@ -31,6 +31,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly IEventBus? _eventBus;
     private readonly IJournalService? _journal;
     private readonly Dictionary<string, ChartState> _charts = new(StringComparer.Ordinal);
+    private readonly object _sync = new();
+    internal object SyncRoot => _sync; // tests hold it to prove every entry point waits
     private readonly HashSet<string> _reportedCauses = new(StringComparer.Ordinal);
 
     public PineIndicatorProvider(string? source = null,

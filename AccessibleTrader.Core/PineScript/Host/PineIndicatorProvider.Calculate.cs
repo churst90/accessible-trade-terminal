@@ -12,7 +12,16 @@ public sealed partial class PineIndicatorProvider
 {
     internal int CalculateRuns { get; private set; }
 
+    // The orchestrator runs full recalculations and live ticks on pool threads, and one
+    // provider serves every chart the script is on; _charts and each Runner are not
+    // thread-safe, so every entry point holds _sync.
     public void Calculate(string code, ReadOnlySpan<Ohlcv> data,
+        Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
+    {
+        lock (_sync) CalculateLocked(code, data, parameters, buffer);
+    }
+
+    private void CalculateLocked(string code, ReadOnlySpan<Ohlcv> data,
         Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
     {
         if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase) || _metadata.Count == 0) return;
@@ -71,6 +80,12 @@ public sealed partial class PineIndicatorProvider
     public void UpdateLast(string code, ReadOnlySpan<Ohlcv> data,
         Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
     {
+        lock (_sync) UpdateLastLocked(code, data, parameters, buffer);
+    }
+
+    private void UpdateLastLocked(string code, ReadOnlySpan<Ohlcv> data,
+        Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
+    {
         if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase) || _metadata.Count == 0) return;
         parameters ??= new();
         int bars = data.Length;
@@ -84,7 +99,7 @@ public sealed partial class PineIndicatorProvider
         if (bars == 0) return;
         if (state.Runner is null || state.SeenCount == 0 || state.FirstBarDate != data[0].Date)
         {
-            Calculate(code, data, parameters, buffer);
+            CalculateLocked(code, data, parameters, buffer);
             return;
         }
 
@@ -103,7 +118,7 @@ public sealed partial class PineIndicatorProvider
         }
         else
         {
-            Calculate(code, data, parameters, buffer);
+            CalculateLocked(code, data, parameters, buffer);
             return;
         }
 
@@ -149,17 +164,23 @@ public sealed partial class PineIndicatorProvider
              + Get(parameters, "__timeframe") + "|" + Get(parameters, "__market");
     }
 
-    internal string? StoppedChartKey => _charts.Where(kv => kv.Value.Stopped).Select(kv => kv.Key).FirstOrDefault();
+    internal string? StoppedChartKey
+    {
+        get { lock (_sync) return _charts.Where(kv => kv.Value.Stopped).Select(kv => kv.Key).FirstOrDefault(); }
+    }
     public bool TryGetStopped(string code, IReadOnlyDictionary<string, object> parameters,
         out string? reason, out int barIndex)
     {
         reason = null;
         barIndex = -1;
         if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase)) return false;
-        if (!_charts.TryGetValue(ChartKey(parameters), out var state) || !state.Stopped) return false;
-        reason = state.StopReason;
-        barIndex = state.StopBarIndex;
-        return true;
+        lock (_sync)
+        {
+            if (!_charts.TryGetValue(ChartKey(parameters), out var state) || !state.Stopped) return false;
+            reason = state.StopReason;
+            barIndex = state.StopBarIndex;
+            return true;
+        }
     }
 
     private PineRuntimeOptions BuildOptions(Dictionary<string, object> parameters)

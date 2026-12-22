@@ -28,15 +28,17 @@ namespace AccessibleTrader.Core.Services.Indicators
     {
         private readonly ConcurrentDictionary<string, IIndicatorProvider> _byCode =
             new(StringComparer.OrdinalIgnoreCase);
-        private readonly ConcurrentDictionary<string, IIndicatorProvider> _all =
-            new(StringComparer.Ordinal);
+        // Keyed by the provider itself, not its Name: two imported scripts may share a title
+        // ("My script"), and a title key would let one overwrite or unregister the other.
+        private readonly ConcurrentDictionary<IIndicatorProvider, byte> _all =
+            new(ReferenceEqualityComparer.Instance);
 
         public event Action? Changed;
 
         public void Register(IIndicatorProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
-            _all[provider.Name] = provider;
+            _all[provider] = 0;
             foreach (var meta in provider.GetIndicators())
             {
                 if (!string.IsNullOrEmpty(meta.Code))
@@ -50,7 +52,7 @@ namespace AccessibleTrader.Core.Services.Indicators
             if (string.IsNullOrEmpty(code)) return;
             if (!_byCode.TryRemove(code, out var provider)) return;
             if (!_byCode.Values.Any(p => ReferenceEquals(p, provider)))
-                _all.TryRemove(provider.Name, out _);
+                _all.TryRemove(provider, out _);
             Changed?.Invoke();
         }
 
@@ -64,6 +66,6 @@ namespace AccessibleTrader.Core.Services.Indicators
             return _byCode.TryGetValue(code, out provider);
         }
 
-        public IReadOnlyCollection<IIndicatorProvider> All => _all.Values.ToList();
+        public IReadOnlyCollection<IIndicatorProvider> All => _all.Keys.ToList();
     }
 }

@@ -118,6 +118,22 @@ public class RuntimeIndicatorRegistryTests
     }
 
     [Fact]
+    public void TwoScriptsWithTheSameTitleAreBothListedAndUnregisterOnlyDropsOne()
+    {
+        // Both stubs are named "Pine Stub": two imported scripts may share a title.
+        var registry = new RuntimeIndicatorRegistry();
+        var a = Provider("PINE_AAAA0001");
+        var b = Provider("PINE_BBBB0002");
+        registry.Register(a);
+        registry.Register(b);
+        Assert.Equal(2, registry.All.Count);
+        registry.Unregister("PINE_AAAA0001");
+        Assert.Same(b, Assert.Single(registry.All));
+        Assert.True(registry.TryGet("PINE_BBBB0002", out var left));
+        Assert.Same(b, left);
+    }
+
+    [Fact]
     public void RegisterRaisesChangedAndUnregisterRaisesItAgain()
     {
         var registry = new RuntimeIndicatorRegistry();

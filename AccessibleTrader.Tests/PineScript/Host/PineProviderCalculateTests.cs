@@ -202,4 +202,123 @@ public class PineProviderCalculateTests
             if (i % 4 == 1) Assert.Equal(1, r["p1"][i]); else Assert.True(double.IsNaN(r["p1"][i]));
         }
     }
+
+    [Fact]
+    public void FormingBarRevisedSeveralTimesThenClosedEqualsPlainRun()
+    {
+        // The live bar changes on every tick before it closes; the runner must roll each
+        // forming update back, so state (ta.cum, var) never counts a revision twice.
+        var source = """
+            //@version=6
+            indicator("Revisions")
+            var float total = 0.0
+            total += close
+            plot(ta.cum(close), "Cum", color=close > open ? color.green : color.red)
+            plot(total, "Var")
+            """;
+        var bars = Alternating(30);
+        var plain = new PineIndicatorProvider(source);
+        var code = plain.GetIndicators().Single().Code;
+        var expected = Run(plain, code, bars).Dict;
+
+        var live = new PineIndicatorProvider(source);
+        Dictionary<string, double[]> current = Run(live, code, bars.Take(10).ToList()).Dict;
+        for (int n = 10; n <= bars.Count; n++)
+        {
+            var real = bars[n - 1];
+            var revisions = new[]
+            {
+                real with { Close = real.Close + 7 },
+                real with { Close = real.Close - 5 },
+                real,
+            };
+            foreach (var forming in revisions)
+            {
+                var slice = bars.Take(n - 1).Append(forming).ToArray();
+                var buffer = new IndicatorResultBuffer(new Dictionary<string, double[]>(), n);
+                foreach (var kv in current)
+                {
+                    var span = buffer.GetComponentSpan(kv.Key);
+                    kv.Value.AsSpan(0, Math.Min(kv.Value.Length, span.Length)).CopyTo(span);
+                }
+                live.UpdateLast(code, slice.AsSpan(), new(), buffer);
+                current = buffer.GetResults();
+            }
+        }
+
+        foreach (var key in expected.Keys)
+            for (int i = 0; i < bars.Count; i++)
+            {
+                double e = expected[key][i], a = current[key][i];
+                if (double.IsNaN(e)) Assert.True(double.IsNaN(a), $"{key}[{i}] expected NaN, got {a}");
+                else Assert.True(Math.Abs(e - a) < 1e-9, $"{key}[{i}] expected {e}, got {a}");
+            }
+    }
+
+    [Fact]
+    public void ParallelFullAndLiveRecalculationsOnManyChartsDoNotCorruptState()
+    {
+        // One provider serves every chart the script is on, and the orchestrator calls it
+        // from pool threads; without the provider lock this throws or tears a runner.
+        var source = """
+            //@version=6
+            indicator("Shared")
+            plot(ta.sma(close, 5), "SMA", color=close > open ? color.green : color.red)
+            """;
+        var bars = Alternating(300).ToArray();
+        var p = new PineIndicatorProvider(source);
+        var code = p.GetIndicators().Single().Code;
+        var expected = Run(p, code, bars).Dict["p0"];
+        var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.For(0, 400, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+        {
+            var prm = new Dictionary<string, object> { ["__symbol"] = "S" + (i % 16), ["__timeframe"] = "1h" };
+            var buffer = new IndicatorResultBuffer(new Dictionary<string, double[]>(), bars.Length);
+            try
+            {
+                if (i % 3 == 0) p.Calculate(code, bars.AsSpan(), prm, buffer);
+                else p.UpdateLast(code, bars.AsSpan(), prm, buffer);
+                var got = buffer.GetResults()["p0"];
+                for (int k = 0; k < bars.Length; k++)
+                {
+                    bool same = double.IsNaN(expected[k]) ? double.IsNaN(got[k]) : Math.Abs(expected[k] - got[k]) < 1e-9;
+                    if (!same) { failures.Add($"run {i} bar {k}: {got[k]} vs {expected[k]}"); break; }
+                }
+            }
+            catch (Exception ex) { failures.Add($"run {i}: {ex.GetType().Name} {ex.Message}"); }
+        });
+        Assert.Empty(failures);
+    }
+
+    [Fact]
+    public void EveryEntryPointWaitsForTheProviderLock()
+    {
+        // The parallel test above may pass by luck; this one cannot: while the lock is held,
+        // no entry point may finish.
+        var p = new PineIndicatorProvider("//@version=6\nindicator(\"Locked\")\nplot(close)");
+        var code = p.GetIndicators().Single().Code;
+        var bars = Alternating(20).ToArray();
+        var prm = new Dictionary<string, object> { ["__symbol"] = "L", ["__timeframe"] = "1h" };
+        var calls = new (string Name, Action Call)[]
+        {
+            ("Calculate", () => p.Calculate(code, bars.AsSpan(), prm,
+                new IndicatorResultBuffer(new Dictionary<string, double[]>(), bars.Length))),
+            ("UpdateLast", () => p.UpdateLast(code, bars.AsSpan(), prm,
+                new IndicatorResultBuffer(new Dictionary<string, double[]>(), bars.Length))),
+            ("TryGetStopped", () => p.TryGetStopped(code, prm, out _, out _)),
+            ("StoppedChartKey", () => _ = p.StoppedChartKey),
+        };
+        foreach (var (name, call) in calls)
+        {
+            // A plain thread and an event, not a Task: the lock is a Monitor held on this thread.
+            using var done = new ManualResetEventSlim();
+            var thread = new Thread(() => { call(); done.Set(); }) { IsBackground = true };
+            lock (p.SyncRoot)
+            {
+                thread.Start();
+                Assert.False(done.Wait(300), name + " finished while the provider lock was held");
+            }
+            Assert.True(done.Wait(10_000), name + " never finished after the lock was released");
+        }
+    }
 }

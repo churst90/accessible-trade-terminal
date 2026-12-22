@@ -219,6 +219,34 @@ public class PineProviderErrorTests
     }
 
     [Fact]
+    public async Task RestoreBatchThatIsNeverFlushedStillSpeaksOneLine()
+    {
+        // The recalculation that follows a restore runs on pool threads and may never reach
+        // the orchestrator's Flush (another flow, or a throw). The stops must still be heard.
+        var bus = new SpyEventBus();
+        var journal = Substitute.For<IJournalService>();
+        string Script(string title) => $"//@version=6\nindicator(\"{title}\")\nplot(close, \"c\")\nruntime.error(\"boom\")";
+        PineStopBatch.BeginRestore();
+        var providers = new[] { new PineIndicatorProvider(Script("Gamma"), bus, journal),
+                                new PineIndicatorProvider(Script("Delta"), bus, journal) };
+        await Task.WhenAll(providers.Select(p => Task.Run(() =>
+            Calc(p, p.GetIndicators().Single().Code, Bars(3)))));
+        Assert.Empty(bus.Log.OfType<FeedbackRequestEvent>());
+
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!bus.Log.OfType<FeedbackRequestEvent>().Any() && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        var said = Assert.Single(bus.Log.OfType<FeedbackRequestEvent>());
+        Assert.Equal(SpeechChannel.Interface, said.Channel);
+        Assert.StartsWith("2 imported scripts stopped: ", said.Message);
+        Assert.Contains("Gamma", said.Message);
+        Assert.Contains("Delta", said.Message);
+
+        PineStopBatch.Flush();   // the late orchestrator flush must not repeat it
+        Assert.Single(bus.Log.OfType<FeedbackRequestEvent>());
+    }
+
+    [Fact]
     public void CompileErrorSentenceHasCountAndFirstLine()
     {
         var p = new PineIndicatorProvider("//@version=6\nindicator(\"Broken\")\nplot(\nplot(\n");
