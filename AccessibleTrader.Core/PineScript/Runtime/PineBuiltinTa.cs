@@ -1,36 +1,104 @@
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
-internal sealed class SeriesState : IPineRollbackState
+/// <summary>
+/// A stateful built-in keeps one value per bar, as a Pine series does: every call on a bar overwrites the
+/// bar's pending value, and the frame's commit at the end of the bar moves it into the history. A call made
+/// three times in a loop therefore sees the previous BARS, never its own earlier calls on this bar, and a call
+/// skipped on a bar adds nothing for that bar (TradingView, probe v6f).
+/// </summary>
+internal interface IPineBarState
 {
+    void CommitBar();
+}
+
+internal sealed class SeriesState : IPineRollbackState, IPineBarState
+{
+    // Committed source values, one per bar the call ran on, oldest first.
     public List<double> Values { get; set; } = new();
+    // The committed previous result (ta.rma, ta.ema).
     public double Prev = double.NaN;
+    private bool _pending;
+    private double _pendingValue;
+    private double _pendingPrev;
+
+    /// <summary>The number of values including the current one.</summary>
+    public int Count => Values.Count + 1;
+
+    /// <summary>The value <paramref name="back"/> calls ago; 0 is the current one.</summary>
+    public double At(int back, double current) => back == 0 ? current : Values[Values.Count - back];
+
+    public void SetCurrent(double value, double result)
+    {
+        _pending = true;
+        _pendingValue = value;
+        _pendingPrev = result;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        Values.Add(_pendingValue);
+        // Trim in batches so a long run does not shift the list on every bar.
+        if (Values.Count > 2 * PineLimits.MaxHistory)
+            Values.RemoveRange(0, Values.Count - PineLimits.MaxHistory);
+        Prev = _pendingPrev;
+        _pending = false;
+    }
 
     public object Snapshot() => new SeriesState
     {
         Values = new List<double>(Values),
         Prev = Prev,
+        _pending = _pending,
+        _pendingValue = _pendingValue,
+        _pendingPrev = _pendingPrev,
     };
 
     public void Restore(object snapshot)
     {
         var other = (SeriesState)snapshot;
         Prev = other.Prev;
+        _pending = other._pending;
+        _pendingValue = other._pendingValue;
+        _pendingPrev = other._pendingPrev;
         Values.Clear();
         Values.AddRange(other.Values);
     }
 }
 
-internal sealed class CrossState : IPineRollbackState
+internal sealed class CrossState : IPineRollbackState, IPineBarState
 {
     public bool HasPrev;
     public double PrevA = double.NaN;
     public double PrevB = double.NaN;
+    private bool _pending;
+    private double _pendingA;
+    private double _pendingB;
+
+    public void SetCurrent(double a, double b)
+    {
+        _pending = true;
+        _pendingA = a;
+        _pendingB = b;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        PrevA = _pendingA;
+        PrevB = _pendingB;
+        HasPrev = true;
+        _pending = false;
+    }
 
     public object Snapshot() => new CrossState
     {
         HasPrev = HasPrev,
         PrevA = PrevA,
         PrevB = PrevB,
+        _pending = _pending,
+        _pendingA = _pendingA,
+        _pendingB = _pendingB,
     };
 
     public void Restore(object snapshot)
@@ -39,17 +107,14 @@ internal sealed class CrossState : IPineRollbackState
         HasPrev = other.HasPrev;
         PrevA = other.PrevA;
         PrevB = other.PrevB;
+        _pending = other._pending;
+        _pendingA = other._pendingA;
+        _pendingB = other._pendingB;
     }
 }
 
 public static partial class PineBuiltinRegistry
 {
-    private static void TrimHistory(List<double> values)
-    {
-        if (values.Count <= PineLimits.MaxHistory) return;
-        values.RemoveRange(0, values.Count - PineLimits.MaxHistory);
-    }
-
     private static bool TryLength(PineValue[] args, int index, double fallback, out int length, bool allowZero = false)
     {
         double raw = fallback;
@@ -65,84 +130,69 @@ public static partial class PineBuiltinRegistry
         return true;
     }
 
-    private static double SmaOfLast(List<double> values, int length)
+    /// <summary>The mean of the last <paramref name="length"/> values, the current one included.</summary>
+    private static double SmaOfLast(SeriesState state, double current, int length)
     {
-        if (length <= 0 || values.Count < length) return double.NaN;
+        if (length <= 0 || state.Count < length) return double.NaN;
         double sum = 0;
-        int start = values.Count - length;
-        for (int i = start; i < values.Count; i++)
+        for (int back = 0; back < length; back++)
         {
-            double value = values[i];
+            double value = state.At(back, current);
             if (double.IsNaN(value)) return double.NaN;
             sum += value;
         }
         return sum / length;
     }
 
+    private static PineValue Sma(SeriesState state, double source, PineValue[] args)
+    {
+        state.SetCurrent(source, double.NaN);
+        if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
+        return PineValue.NumberValue(SmaOfLast(state, source, length));
+    }
+
+    // ta.rma and ta.ema: while the previous result is na, the SMA of the call's values; then
+    // alpha * source + (1 - alpha) * previous.
+    private static PineValue Smoothed(SeriesState state, double source, PineValue[] args, bool wilder)
+    {
+        if (!TryLength(args, 1, double.NaN, out int length))
+        {
+            state.SetCurrent(source, double.NaN);
+            return PineValue.Na;
+        }
+        double result;
+        if (double.IsNaN(state.Prev))
+            result = SmaOfLast(state, source, length);
+        else
+        {
+            double alpha = wilder ? 1.0 / length : 2.0 / (length + 1.0);
+            result = alpha * source + (1.0 - alpha) * state.Prev;
+        }
+        state.SetCurrent(source, result);
+        return PineValue.NumberValue(result);
+    }
+
     private static void RegisterTa()
     {
-        Register("ta.sma", (ctx, args) =>
-        {
-            var state = (SeriesState)ctx.State!;
-            double source = NumberOrNa(args, 0);
-            state.Values.Add(source);
-            TrimHistory(state.Values);
-            if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
-            double sma = SmaOfLast(state.Values, length);
-            return PineValue.NumberValue(sma);
-        }, stateful: true, createState: () => new SeriesState());
+        Register("ta.sma", (ctx, args) => Sma((SeriesState)ctx.State!, NumberOrNa(args, 0), args),
+            stateful: true, createState: () => new SeriesState());
 
-        Register("ta.rma", (ctx, args) =>
-        {
-            var state = (SeriesState)ctx.State!;
-            double source = NumberOrNa(args, 0);
-            state.Values.Add(source);
-            TrimHistory(state.Values);
-            if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
-            if (double.IsNaN(state.Prev))
-            {
-                double sma = SmaOfLast(state.Values, length);
-                if (double.IsNaN(sma)) return PineValue.Na;
-                state.Prev = sma;
-                return PineValue.NumberValue(sma);
-            }
-            double alpha = 1.0 / length;
-            double next = alpha * source + (1.0 - alpha) * state.Prev;
-            state.Prev = next;
-            return PineValue.NumberValue(next);
-        }, stateful: true, createState: () => new SeriesState());
+        Register("ta.rma", (ctx, args) => Smoothed((SeriesState)ctx.State!, NumberOrNa(args, 0), args, wilder: true),
+            stateful: true, createState: () => new SeriesState());
 
-        Register("ta.ema", (ctx, args) =>
-        {
-            var state = (SeriesState)ctx.State!;
-            double source = NumberOrNa(args, 0);
-            state.Values.Add(source);
-            TrimHistory(state.Values);
-            if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
-            if (double.IsNaN(state.Prev))
-            {
-                double sma = SmaOfLast(state.Values, length);
-                if (double.IsNaN(sma)) return PineValue.Na;
-                state.Prev = sma;
-                return PineValue.NumberValue(sma);
-            }
-            double alpha = 2.0 / (length + 1.0);
-            double next = alpha * source + (1.0 - alpha) * state.Prev;
-            state.Prev = next;
-            return PineValue.NumberValue(next);
-        }, stateful: true, createState: () => new SeriesState());
+        Register("ta.ema", (ctx, args) => Smoothed((SeriesState)ctx.State!, NumberOrNa(args, 0), args, wilder: false),
+            stateful: true, createState: () => new SeriesState());
 
         Register("ta.change", (ctx, args) =>
         {
             var state = (SeriesState)ctx.State!;
             double source = NumberOrNa(args, 0);
-            state.Values.Add(source);
-            TrimHistory(state.Values);
+            state.SetCurrent(source, double.NaN);
             if (!TryLength(args, 1, 1, out int length, allowZero: true)) return PineValue.Na;
             if (length == 0)
                 return double.IsNaN(source) ? PineValue.Na : PineValue.NumberValue(0);
-            if (state.Values.Count <= length) return PineValue.Na;
-            double previous = state.Values[state.Values.Count - 1 - length];
+            if (state.Count <= length) return PineValue.Na;
+            double previous = state.At(length, source);
             if (double.IsNaN(previous) || double.IsNaN(source)) return PineValue.Na;
             return PineValue.NumberValue(source - previous);
         }, stateful: true, createState: () => new SeriesState());
@@ -152,41 +202,29 @@ public static partial class PineBuiltinRegistry
         Register("ta.lowest", (ctx, args) => HighestLowest(ctx, args, false),
             stateful: true, createState: () => new SeriesState());
 
-        Register("ta.crossover", (ctx, args) =>
-        {
-            var state = (CrossState)ctx.State!;
-            double a = NumberOrNa(args, 0);
-            double b = NumberOrNa(args, 1);
-            var aValue = PineValue.NumberValue(a);
-            var bValue = PineValue.NumberValue(b);
-            var prevA = PineValue.NumberValue(state.PrevA);
-            var prevB = PineValue.NumberValue(state.PrevB);
-            bool crossed = state.HasPrev &&
-                PineOps.GreaterThan(aValue, bValue, ArgType(ctx, 0), ArgType(ctx, 1)) &&
-                PineOps.LessOrEqual(prevA, prevB, ArgType(ctx, 0), ArgType(ctx, 1));
-            state.PrevA = a;
-            state.PrevB = b;
-            state.HasPrev = true;
-            return PineValue.BoolValue(crossed);
-        }, stateful: true, createState: () => new CrossState());
+        Register("ta.crossover", (ctx, args) => Cross(ctx, args, over: true),
+            stateful: true, createState: () => new CrossState());
+        Register("ta.crossunder", (ctx, args) => Cross(ctx, args, over: false),
+            stateful: true, createState: () => new CrossState());
+    }
 
-        Register("ta.crossunder", (ctx, args) =>
-        {
-            var state = (CrossState)ctx.State!;
-            double a = NumberOrNa(args, 0);
-            double b = NumberOrNa(args, 1);
-            var aValue = PineValue.NumberValue(a);
-            var bValue = PineValue.NumberValue(b);
-            var prevA = PineValue.NumberValue(state.PrevA);
-            var prevB = PineValue.NumberValue(state.PrevB);
-            bool crossed = state.HasPrev &&
-                PineOps.LessThan(aValue, bValue, ArgType(ctx, 0), ArgType(ctx, 1)) &&
-                PineOps.GreaterOrEqual(prevA, prevB, ArgType(ctx, 0), ArgType(ctx, 1));
-            state.PrevA = a;
-            state.PrevB = b;
-            state.HasPrev = true;
-            return PineValue.BoolValue(crossed);
-        }, stateful: true, createState: () => new CrossState());
+    // ta.crossover: a > b now and a[1] <= b[1]; ta.crossunder the mirror.
+    private static PineValue Cross(in PineCallContext ctx, PineValue[] args, bool over)
+    {
+        var state = (CrossState)ctx.State!;
+        double a = NumberOrNa(args, 0);
+        double b = NumberOrNa(args, 1);
+        var aValue = PineValue.NumberValue(a);
+        var bValue = PineValue.NumberValue(b);
+        var prevA = PineValue.NumberValue(state.PrevA);
+        var prevB = PineValue.NumberValue(state.PrevB);
+        var typeA = ArgType(ctx, 0);
+        var typeB = ArgType(ctx, 1);
+        bool crossed = state.HasPrev && (over
+            ? PineOps.GreaterThan(aValue, bValue, typeA, typeB) && PineOps.LessOrEqual(prevA, prevB, typeA, typeB)
+            : PineOps.LessThan(aValue, bValue, typeA, typeB) && PineOps.GreaterOrEqual(prevA, prevB, typeA, typeB));
+        state.SetCurrent(a, b);
+        return PineValue.BoolValue(crossed);
     }
 
     private static PineValue HighestLowest(in PineCallContext ctx, PineValue[] args, bool highest)
@@ -204,16 +242,14 @@ public static partial class PineBuiltinRegistry
             source = ctx.Run.ReadBarSeries(highest ? "high" : "low", 0).Number;
             lengthIndex = 0;
         }
-        state.Values.Add(source);
-        TrimHistory(state.Values);
+        state.SetCurrent(source, double.NaN);
         if (!TryLength(args, lengthIndex, double.NaN, out int length)) return PineValue.Na;
-        if (state.Values.Count < length) return PineValue.Na;
+        if (state.Count < length) return PineValue.Na;
         bool any = false;
         double result = highest ? double.NegativeInfinity : double.PositiveInfinity;
-        int start = state.Values.Count - length;
-        for (int i = start; i < state.Values.Count; i++)
+        for (int back = 0; back < length; back++)
         {
-            double value = state.Values[i];
+            double value = state.At(back, source);
             if (double.IsNaN(value)) continue;
             any = true;
             result = highest ? Math.Max(result, value) : Math.Min(result, value);

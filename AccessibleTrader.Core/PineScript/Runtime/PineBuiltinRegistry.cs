@@ -138,11 +138,10 @@ public static partial class PineBuiltinRegistry
         Register("fixnan", (ctx, args) =>
         {
             var state = (FixnanState)ctx.State!;
-            if (!Present(args, 0, out var source)) return state.Last;
+            if (!Present(args, 0, out var source)) return state.HasValue ? state.Last : PineOps.Default(ctx.ResultType, ctx.Version);
             if (!IsNa(ctx, 0, source))
             {
-                state.Last = source;
-                state.HasValue = true;
+                state.SetCurrent(source);
                 return source;
             }
             return state.HasValue ? state.Last : PineOps.Default(ctx.ResultType, ctx.Version);
@@ -340,17 +339,39 @@ public static partial class PineBuiltinRegistry
     internal static PineValue IntToValue(int i) => PineValue.NumberValue(i);
 }
 
-internal sealed class FixnanState : IPineRollbackState
+internal sealed class FixnanState : IPineRollbackState, IPineBarState
 {
+    // The last committed non-na value; a call on this bar sees only earlier bars (see IPineBarState).
     public PineValue Last;
     public bool HasValue;
+    private bool _pending;
+    private PineValue _pendingValue;
 
-    public object Snapshot() => new FixnanState { Last = Last, HasValue = HasValue };
+    public void SetCurrent(PineValue value)
+    {
+        _pending = true;
+        _pendingValue = value;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        Last = _pendingValue;
+        HasValue = true;
+        _pending = false;
+    }
+
+    public object Snapshot() => new FixnanState
+    {
+        Last = Last, HasValue = HasValue, _pending = _pending, _pendingValue = _pendingValue,
+    };
 
     public void Restore(object snapshot)
     {
         var other = (FixnanState)snapshot;
         Last = other.Last;
         HasValue = other.HasValue;
+        _pending = other._pending;
+        _pendingValue = other._pendingValue;
     }
 }

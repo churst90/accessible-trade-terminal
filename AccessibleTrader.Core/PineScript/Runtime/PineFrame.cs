@@ -196,6 +196,8 @@ internal sealed class PineFrame
                 value = PineValue.ReferenceValue(new PineArray(new List<PineValue>(array.Items)));
             buffer.Push(value);
         }
+        for (int i = 0; i < States.Length; i++)
+            if (States[i] is IPineBarState state) state.CommitBar();
         for (int i = 0; i < Children.Length; i++)
             Children[i]?.PushSeries();
     }
