@@ -169,6 +169,15 @@ namespace AccessibleTrader.Sdk.Models
         /// Cody, 2026-11-19: "shouldn't there be a component/sonification type for these bricks?"
         /// </summary>
         Brick,
+        /// <summary>Pine bgcolor(): a full-height column in the script's pane on each bar the
+        /// script colours, painted behind the data from the component's _argb companion.</summary>
+        BackgroundColor,
+        /// <summary>Pine barcolor(): a colour painted over the price candles on each bar whose
+        /// _argb companion is not NaN.</summary>
+        BarColor,
+        /// <summary>Pine plotbar(): an open-high-low-close bar in the script's pane from the
+        /// component's value (close) and _open, _high, _low companions.</summary>
+        OhlcBar,
     }
     
     /// <summary>
@@ -296,6 +305,9 @@ namespace AccessibleTrader.Sdk.Models
 
         // ── Logic ──────────────────────────────────────────────────────────
         public bool IsDrawing => Drawing != null && Drawing.Type != DrawingType.None;
+        public bool IsScriptStopped => Data.ScriptStopped;
+        public string? ScriptStopReason => Data.ScriptStopReason;
+        public int ScriptStopBarIndex => Data.ScriptStopBarIndex;
         [ObservableProperty] private DrawingData? _drawing;
         [ObservableProperty] private bool _isProfile;
         [ObservableProperty] private int _focusedBinIndex = -1;

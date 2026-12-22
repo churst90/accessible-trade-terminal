@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AccessibleTrader.Sdk.Models
@@ -192,6 +193,11 @@ namespace AccessibleTrader.Sdk.Models
         /// </summary>
         public DateTime? FirstBarDate { get; set; }
 
+        /// <summary>Runtime only: the script stopped and must not be retried until a new Calculate.</summary>
+        [JsonIgnore] public bool ScriptStopped { get; set; }
+        [JsonIgnore] public string? ScriptStopReason { get; set; }
+        [JsonIgnore] public int ScriptStopBarIndex { get; set; } = -1;
+
         // Component data arrays (parallel to SeriesConfig.Components)
         public Dictionary<string, double[]> ComponentData { get; set; } = new();
         
@@ -205,6 +211,9 @@ namespace AccessibleTrader.Sdk.Models
             {
                 SeriesId = SeriesId,
                 FirstBarDate = FirstBarDate,
+                ScriptStopped = ScriptStopped,
+                ScriptStopReason = ScriptStopReason,
+                ScriptStopBarIndex = ScriptStopBarIndex,
                 ComponentData = ComponentData.ToDictionary(k => k.Key, v => (double[])v.Value.Clone()),
                 ProfileBins = ProfileBins.ToList(),
                 HeatmapData = HeatmapData.Select(l => l.ToList()).ToList()

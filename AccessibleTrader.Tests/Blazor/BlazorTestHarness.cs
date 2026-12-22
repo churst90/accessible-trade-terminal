@@ -270,6 +270,8 @@ public sealed class BlazorTestHarness : IDisposable
         Ctx.Services.AddSingleton(Substitute.For<AccessibleTrader.Core.Services.Analysis.IMaRespectRanker>());
         Ctx.Services.AddSingleton(Substitute.For<IAlertOrchestrator>());
         Ctx.Services.AddSingleton(Substitute.For<IRoslynScriptingService>());
+        Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Indicators.IRuntimeIndicatorRegistry,
+            AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry>();
         Ctx.Services.AddSingleton(Substitute.For<IAIAnalystService>());
         Ctx.Services.AddSingleton(Substitute.For<IWorkspaceInitializer>());
         Ctx.Services.AddSingleton(Substitute.For<IAudioDriver>());
