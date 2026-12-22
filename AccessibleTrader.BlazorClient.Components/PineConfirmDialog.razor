@@ -1,0 +1,149 @@
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Sdk.Models
+@inject IEventBus EventBus
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+<div class="modal-overlay" role="none">
+    <div class="modal-content" role="dialog" data-modal-name="Set Pine inputs"
+         aria-modal="true" aria-labelledby="pine-confirm-title"
+         aria-describedby="@(OtherInputCount > 0 ? "pine-confirm-note" : null)"
+         style="max-width:560px;" @onkeydown:stopPropagation="true">
+        <h2 id="pine-confirm-title" tabindex="-1">Set inputs for @Name</h2>
+        @if (OtherInputCount > 0)
+        {
+            <p id="pine-confirm-note">The other @OtherInputCount inputs use their defaults. Change them later in Properties.</p>
+        }
+
+        <PineInputList @ref="_inputList"
+                       Inputs="_inputs"
+                       Numbers="_numbers"
+                       Texts="_texts"
+                       IdPrefix="pine-confirm"
+                       OnChanged="OnInputChanged"
+                       OnFieldKeyDown="OnFieldKeyDown" />
+
+        <div style="display:flex; gap:8px; margin-top:12px; justify-content:flex-end;">
+            <button type="button" id="pine-confirm-add" class="primary" @onclick="AddAsync">Add to chart</button>
+            <button type="button" id="pine-confirm-cancel" aria-label="@($"Cancel adding {Name}")" @onclick="CancelAsync">Cancel</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public IReadOnlyList<IndicatorParameterMetadata> Inputs { get; set; } =
+        Array.Empty<IndicatorParameterMetadata>();
+    [Parameter] public int OtherInputCount { get; set; }
+    [Parameter] public EventCallback<Dictionary<string, object>> OnAdd { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback<(FeedbackType Type, string Text)> OnSay { get; set; }
+
+    private PineInputList? _inputList;
+    private readonly Dictionary<string, double> _numbers = new();
+    private readonly Dictionary<string, string> _texts = new();
+    private IReadOnlyList<IndicatorParameterMetadata> _inputs = Array.Empty<IndicatorParameterMetadata>();
+    private IDisposable? _closeSub;
+    private bool _closed;
+
+    protected override void OnInitialized()
+    {
+        _inputs = Inputs.Where(p => p.Confirm).ToList();
+        _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
+        {
+            if (e.ModalName == "Set Pine inputs") InvokeAsync(CancelAsync);
+        });
+        EventBus.Publish(new ModalStateChangedEvent(true, "Set Pine inputs"));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Task.Yield();
+        int firstActive = _inputs.ToList().FindIndex(i => i.IsActive);
+        if (firstActive >= 0 && _inputList != null)
+        {
+            await _inputList.FocusField($"pine-confirm-{firstActive}");
+            return;
+        }
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "pine-confirm-add"); }
+        catch { }
+    }
+
+    private Task OnInputChanged()
+    {
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task OnFieldKeyDown((KeyboardEventArgs Args, bool CtrlRequired, bool Allowed) field)
+    {
+        if (!field.Allowed || field.Args.Key != "Enter") return;
+        if (field.CtrlRequired && !field.Args.CtrlKey) return;
+        await AddAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (_closed) return;
+        string? first = _inputList?.Validate();
+        if (_inputList != null && _inputList.InvalidCount > 0)
+        {
+            int n = _inputList.InvalidCount;
+            string sentence = $"Not added. {_inputList.FirstErrorText}" + (n > 1 ? $" and {n - 1} more" : "");
+            await OnSay.InvokeAsync((FeedbackType.Error, sentence));
+            if (first != null) await _inputList.FocusField(first);
+            return;
+        }
+        var parameters = BuildParameters();
+        await CloseStackAsync();
+        await OnAdd.InvokeAsync(parameters);
+    }
+
+    private Dictionary<string, object> BuildParameters()
+    {
+        var result = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var meta in _inputs)
+        {
+            if (PineInputFormat.UsesNumbers(meta))
+            {
+                double value = _numbers.TryGetValue(meta.Name, out var v)
+                    ? v : PineInputFormat.DefaultNumber(meta);
+                result[meta.Name] = value;
+            }
+            else
+            {
+                string value = _texts.TryGetValue(meta.Name, out var t)
+                    ? t ?? "" : PineInputFormat.DefaultText(meta);
+                result[meta.Name] = value;
+            }
+        }
+        return result;
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_closed) return;
+        await CloseStackAsync();
+        await OnCancel.InvokeAsync();
+    }
+
+    private Task CloseStackAsync()
+    {
+        if (_closed) return Task.CompletedTask;
+        _closed = true;
+        EventBus.Publish(new ModalStateChangedEvent(false, "Set Pine inputs"));
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        _closeSub?.Dispose();
+        if (!_closed)
+        {
+            _closed = true;
+            EventBus.Publish(new ModalStateChangedEvent(false, "Set Pine inputs"));
+        }
+    }
+}

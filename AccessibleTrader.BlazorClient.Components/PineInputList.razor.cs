@@ -4,6 +4,7 @@ using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Sdk.Models;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 namespace AccessibleTrader.BlazorClient.Components;
@@ -26,6 +27,9 @@ public partial class PineInputList : ComponentBase
     /// <summary>Where focus goes after a reset when no input can take it (every input is
     /// inactive, so disabled): the host's own element, such as its Inputs tab.</summary>
     [Parameter] public string? FallbackFocusId { get; set; }
+    /// <summary>Optional host hook for Enter / Ctrl+Enter on a field. The tuple says whether the
+    /// key may act here (not a select or button) and whether Ctrl is required (textarea).</summary>
+    [Parameter] public EventCallback<(KeyboardEventArgs Args, bool CtrlRequired, bool Allowed)> OnFieldKeyDown { get; set; }
 
     [Inject] private IEventBus EventBus { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
@@ -54,6 +58,9 @@ public partial class PineInputList : ComponentBase
     }
 
     // ── public API ───────────────────────────────────────────────────────────
+
+    private void FieldKeyDown(KeyboardEventArgs e, bool ctrlRequired, bool allowed) =>
+        _ = OnFieldKeyDown.InvokeAsync((e, ctrlRequired, allowed));
 
     /// <summary>Validates every active field, shows every error and returns the first invalid
     /// field id in script order, or null. Never speaks: Apply owns the "Not applied" sentence.</summary>

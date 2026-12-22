@@ -75,6 +75,8 @@ public class ModalFocusTargetContractTests
             "the series/object tree; the heading names it before the tree"),
         new("OrderBookModal",        "orderbook-title",
             "depth of market — a live readout, nothing to type"),
+        new("PineConfirmDialog",     "pine-confirm-add",
+            "collects input values for a Pine script being added; the first field or Add is the next action"),
         new("PropertiesModal",       "props-title",
             "properties of the focused series; the heading says which dialog opened"),
         // Reads like the exception below (it exists to collect a name) but is not: it also

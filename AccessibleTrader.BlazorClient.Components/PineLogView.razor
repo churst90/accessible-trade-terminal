@@ -1,0 +1,130 @@
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.PineScript.Host
+@using AccessibleTrader.Core.PineScript.Runtime
+@using AccessibleTrader.Core.Services.Accessibility
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+<section id="pine-log" aria-labelledby="pine-log-h"
+         @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true">
+    <h4 id="pine-log-h" tabindex="-1" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true">Log for @Name</h4>
+    <button type="button" id="pine-log-close" @onclick="CloseAsync" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true">Close log</button>
+
+    <div style="display:flex; gap:8px; align-items:center; margin-top:8px;">
+        <label for="pine-log-level">Show</label>
+        <select id="pine-log-level" value="@_level" @onchange="OnLevelChanged" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true">
+            <option value="all" selected="@(_level == "all")">All</option>
+            <option value="warn" selected="@(_level == "warn")">Warnings and errors</option>
+            <option value="error" selected="@(_level == "error")">Errors</option>
+        </select>
+        <button type="button" id="pine-log-clear" @onclick="ClearAsync" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true">Clear log</button>
+    </div>
+
+    <table style="width:100%; border-collapse:collapse; margin-top:8px;">
+        <caption>Log for @Name, newest first</caption>
+        <thead>
+            <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Chart</th>
+                <th scope="col">Level</th>
+                <th scope="col">Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var entry in FilteredEntries)
+            {
+                <tr>
+                    <td>@FormatTime(entry.BarTimeUtc)</td>
+                    <td>@entry.Chart</td>
+                    <td>@LevelWord(entry.Level)</td>
+                    <td>@entry.Message</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public PineScriptLog Log { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<(FeedbackType Type, string Text)> OnSay { get; set; }
+
+    private string _level = "all";
+    private bool _spokeOpen;
+
+    private IReadOnlyList<PineLogEntry> FilteredEntries
+    {
+        get
+        {
+            var entries = Log.Entries;
+            if (_level == "warn") return entries.Where(e => e.Level != PineLogLevel.Info).ToList();
+            if (_level == "error") return entries.Where(e => e.Level == PineLogLevel.Error).ToList();
+            return entries;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Log.Changed += OnLogChanged;
+    }
+
+    private void OnLogChanged() => _ = InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _spokeOpen) return;
+        _spokeOpen = true;
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "pine-log-h"); } catch { }
+        await OnSay.InvokeAsync((FeedbackType.StateChange, OpenSentence()));
+    }
+
+    private string OpenSentence()
+    {
+        var entries = Log.Entries;
+        if (entries.Count == 0) return $"Log for {Name}: no entries.";
+        int errors = entries.Count(e => e.Level == PineLogLevel.Error);
+        string count = entries.Count == 1 ? "1 entry" : $"{entries.Count} entries";
+        string errorPart = errors == 0 ? "" : errors == 1 ? ", 1 error" : $", {errors} errors";
+        return $"Log for {Name}: {count}{errorPart}.";
+    }
+
+    private static string FormatTime(DateTime utc) =>
+        SpeechTimeFormatter.Format(utc, SpeechTimeFormatter.DateTimeFormat);
+
+    private static string LevelWord(PineLogLevel level) => level switch
+    {
+        PineLogLevel.Error => "Error",
+        PineLogLevel.Warning => "Warning",
+        _ => "Info",
+    };
+
+    private void OnLevelChanged(ChangeEventArgs e) => _level = e.Value?.ToString() ?? "all";
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        int n = Log.Entries.Count;
+        Log.Clear();
+        string sentence = n == 1
+            ? "Log cleared. 1 entry removed."
+            : $"Log cleared. {n} entries removed.";
+        await OnSay.InvokeAsync((FeedbackType.StateChange, sentence));
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "pine-log-clear"); } catch { }
+    }
+
+    public void Dispose()
+    {
+        Log.Changed -= OnLogChanged;
+    }
+}

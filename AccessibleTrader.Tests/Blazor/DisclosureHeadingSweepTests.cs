@@ -109,7 +109,8 @@ public class DisclosureHeadingSweepTests
     /// The sweep above is a per-dialog assertion and every one of them passes vacuously on a
     /// dialog that renders no &lt;details&gt; at all. This is the floor: the six dialogs that
     /// carried the defect must still be rendering disclosure sections for the sweep to mean
-    /// anything. 25 is the pre-fix rendered count (27) minus ObjectTree's two exempt tree nodes.
+    /// anything. 24 is the pre-fix rendered count (27) minus ObjectTree's two exempt tree nodes
+    /// and the old Pine Script disclosure that moved into the Pine tab in phase 7.
     /// </summary>
     [Fact]
     public void TheSweepActuallyReachesTheDisclosureSectionsItGuards()
@@ -125,10 +126,10 @@ public class DisclosureHeadingSweepTests
             if (swept > 0) perDialog.Add($"{name}={swept}");
         }
 
-        Assert.True(total >= 25,
+        Assert.True(total >= 24,
             $"The disclosure sweep saw only {total} non-tree <summary> elements across every "
-            + $"catalog dialog ({string.Join(", ", perDialog)}). It saw 25 when the guard was "
-            + "written. A dialog that has stopped rendering its sections makes the sweep above "
+            + $"catalog dialog ({string.Join(", ", perDialog)}). It saw 24 when the guard was "
+            + "updated. A dialog that has stopped rendering its sections makes the sweep above "
             + "pass without measuring anything.");
     }
 

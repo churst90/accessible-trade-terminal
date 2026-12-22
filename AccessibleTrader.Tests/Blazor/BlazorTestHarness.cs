@@ -78,6 +78,9 @@ public sealed class BlazorTestHarness : IDisposable
     public IMarketOrchestrator MarketOrchestrator { get; }
     public IJournalService JournalService { get; }
     public PineScriptLibrary PineLibrary { get; }
+    public string PineRoot => _pineRoot;
+    public void SeedPineStore(IReadOnlyList<PineScriptRecord> records) =>
+        new PineScriptStore(new HarnessPaths(_pineRoot)).Save(records);
     private readonly string _pineRoot;
 
     private sealed class HarnessPaths : IPlatformPathService
@@ -327,6 +330,7 @@ public sealed class BlazorTestHarness : IDisposable
         Ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();
         Ctx.JSInterop.SetupVoid("accessibleTrader.setSelectionRange", _ => true).SetVoidResult();
         Ctx.JSInterop.Setup<int>("accessibleTrader.getSelectionStart", _ => true).SetResult(0);
+        Ctx.JSInterop.SetupVoid("accessibleTrader.downloadBlob", _ => true).SetVoidResult();
         // `accessibleTrader.isDisclosureOpen` is deliberately NOT stubbed here. ObjectTreeModal
         // asks it what a <details> really holds after a `toggle`, and bUnit has no browser to
         // move that state — so a blanket default would be this harness inventing an answer.

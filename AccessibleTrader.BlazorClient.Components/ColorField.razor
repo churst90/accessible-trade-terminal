@@ -37,7 +37,7 @@
            aria-invalid="@((Invalid || _error != null) ? "true" : "false")"
            readonly="@Disabled"
            aria-disabled="@DisabledAttr"
-           value="@_text" @onchange="OnHex" />
+           value="@_text" @onchange="OnHex" @onkeydown="OnHexKeyDown" />
     <span id="@(Id)-hex-hint" class="color-hint">Six hex digits, like #FF9800.</span>
     @if (_error != null)
     {
@@ -59,6 +59,8 @@
     [Parameter] public bool Invalid { get; set; }
     /// <summary>A Pine input the script marks active=false: shown, not edited now.</summary>
     [Parameter] public bool Disabled { get; set; }
+    /// <summary>Optional host hook for Enter in the hex field (a host dialog acting on Enter).</summary>
+    [Parameter] public EventCallback<KeyboardEventArgs> OnHexKeyDown { get; set; }
 
     private const string CurrentValue = "current";
     private string? _shown;

@@ -87,6 +87,7 @@ public static class ModalCatalog
         new("MyDataModal",           c => c.RenderComponent<MyDataModal>(),           b => b.Publish(new OpenMyDataEvent())),
         new("ObjectTreeModal",       c => c.RenderComponent<ObjectTreeModal>(),       b => b.Publish(new OpenObjectTreeEvent()), SeedChartState),
         new("OrderBookModal",        c => c.RenderComponent<OrderBookModal>(),        b => b.Publish(new OpenOrderBookEvent()), SeedChartState),
+        new("PineConfirmDialog",     c => c.RenderComponent<PineConfirmDialog>(),     _ => { }),
         new("PropertiesModal",       c => c.RenderComponent<PropertiesModal>(),       b => b.Publish(new OpenPropertiesEvent()), SeedChartState),
         new("SaveWorkspaceModal",    c => c.RenderComponent<SaveWorkspaceModal>(),    b => b.Publish(new OpenSaveWorkspaceEvent()), SeedWorkspaceProfiles),
         new("SettingsModal",         c => c.RenderComponent<SettingsModal>(),         b => b.Publish(new OpenSettingsEvent())),
