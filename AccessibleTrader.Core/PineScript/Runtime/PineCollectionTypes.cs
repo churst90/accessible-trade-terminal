@@ -56,30 +56,63 @@ internal readonly struct PineMapKey : IEquatable<PineMapKey>
 internal sealed class PineMap
 {
     private readonly List<PineValue> _keys = new();
+    private readonly int _maxElements;
+
+    public PineMap(int maxElements = PineLimits.MaxCollectionElements)
+    {
+        _maxElements = Math.Max(1, maxElements);
+    }
+
+    public int MaxElements => _maxElements;
     private readonly List<PineValue> _values = new();
     private readonly Dictionary<PineMapKey, int> _index = new();
+
+    public bool IsVarip { get; set; }
 
     public int Count => _keys.Count;
 
     public IReadOnlyList<PineValue> KeysList => _keys;
     public IReadOnlyList<PineValue> ValuesList => _values;
 
-    public PineValue Put(PineValue key, PineValue value)
+    public PineValue Put(PineValue key, PineValue value, PineRunContext? run = null)
     {
         var wrapped = new PineMapKey(key);
         if (_index.TryGetValue(wrapped, out int existing))
         {
             var previous = _values[existing];
+            if (run is { JournalActive: true } && !IsVarip)
+                run.RecordUndo(this, () => _values[existing] = previous);
             _values[existing] = value;
             return previous;
         }
-        if (_keys.Count >= PineLimits.MaxCollectionElements)
-            throw new PineRuntimeException(
-                $"The map would hold more than {PineLimits.MaxCollectionElements:N0} items.");
-        _index[wrapped] = _keys.Count;
+        if (_keys.Count >= _maxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The map would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        int newIndex = _keys.Count;
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () => RemoveDirect(newIndex));
+        _index[wrapped] = newIndex;
         _keys.Add(key);
         _values.Add(value);
         return PineValue.Na;
+    }
+
+    private void RemoveDirect(int index)
+    {
+        _keys.RemoveAt(index);
+        _values.RemoveAt(index);
+        _index.Clear();
+        for (int i = 0; i < _keys.Count; i++)
+            _index[new PineMapKey(_keys[i])] = i;
+    }
+
+    private void InsertDirect(int index, PineValue key, PineValue value)
+    {
+        _keys.Insert(index, key);
+        _values.Insert(index, value);
+        _index.Clear();
+        for (int i = 0; i < _keys.Count; i++)
+            _index[new PineMapKey(_keys[i])] = i;
     }
 
     public bool TryGet(PineValue key, out PineValue value)
@@ -97,21 +130,35 @@ internal sealed class PineMap
 
     public bool ContainsKey(PineValue key) => _index.ContainsKey(new PineMapKey(key));
 
-    public PineValue Remove(PineValue key)
+    public PineValue Remove(PineValue key, PineRunContext? run = null)
     {
         var wrapped = new PineMapKey(key);
         if (!_index.TryGetValue(wrapped, out int index)) return PineValue.Na;
         var removed = _values[index];
-        _keys.RemoveAt(index);
-        _values.RemoveAt(index);
-        _index.Clear();
-        for (int i = 0; i < _keys.Count; i++)
-            _index[new PineMapKey(_keys[i])] = i;
+        var removedKey = _keys[index];
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () => InsertDirect(index, removedKey, removed));
+        RemoveDirect(index);
         return removed;
     }
 
-    public void Clear()
+    public void Clear(PineRunContext? run = null)
     {
+        if (run is { JournalActive: true } && !IsVarip && _keys.Count > 0)
+        {
+            var keys = new List<PineValue>(_keys);
+            var values = new List<PineValue>(_values);
+            run.RecordUndo(this, () =>
+            {
+                _keys.Clear();
+                _values.Clear();
+                _keys.AddRange(keys);
+                _values.AddRange(values);
+                _index.Clear();
+                for (int i = 0; i < _keys.Count; i++)
+                    _index[new PineMapKey(_keys[i])] = i;
+            });
+        }
         _keys.Clear();
         _values.Clear();
         _index.Clear();
@@ -119,31 +166,37 @@ internal sealed class PineMap
 
     public PineMap Copy()
     {
-        var copy = new PineMap();
+        var copy = new PineMap(_maxElements);
         for (int i = 0; i < _keys.Count; i++)
             copy.Put(_keys[i], _values[i]);
         return copy;
     }
 
-    public void PutAll(PineMap other)
+    public void PutAll(PineMap other, PineRunContext? run = null)
     {
         for (int i = 0; i < other._keys.Count; i++)
-            Put(other._keys[i], other._values[i]);
+            Put(other._keys[i], other._values[i], run);
     }
 }
 
 internal sealed class PineMatrix
 {
     private readonly List<List<PineValue>> _rows = new();
+    private readonly int _maxElements;
     private int _cols;
 
-    public PineMatrix(int rows, int cols, PineValue initial)
+    public bool IsVarip { get; set; }
+    public int MaxElements => _maxElements;
+
+    public PineMatrix(int rows, int cols, PineValue initial, int maxElements = PineLimits.MaxCollectionElements)
     {
+        _maxElements = Math.Max(1, maxElements);
         if (rows < 0 || cols < 0)
-            throw new PineRuntimeException("A matrix size cannot be negative.");
-        if ((long)rows * cols > PineLimits.MaxCollectionElements)
-            throw new PineRuntimeException(
-                $"The matrix would hold more than {PineLimits.MaxCollectionElements:N0} items.");
+            throw new PineRuntimeException(PineErrorCodes.MatrixSizeNegative,
+                "A matrix size cannot be negative");
+        if ((long)rows * cols > _maxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The matrix would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
         _cols = cols;
         for (int r = 0; r < rows; r++)
         {
@@ -153,8 +206,9 @@ internal sealed class PineMatrix
         }
     }
 
-    public PineMatrix()
+    public PineMatrix(int maxElements = PineLimits.MaxCollectionElements)
     {
+        _maxElements = Math.Max(1, maxElements);
     }
 
     public int Rows => _rows.Count;
@@ -168,43 +222,60 @@ internal sealed class PineMatrix
         return _rows[row][col];
     }
 
-    public void Set(int row, int col, PineValue value)
+    public void Set(int row, int col, PineValue value, PineRunContext? run = null)
     {
         CheckRow(row, nameof(row));
         CheckCol(col, nameof(col));
+        var previous = _rows[row][col];
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () => _rows[row][col] = previous);
         _rows[row][col] = value;
     }
 
-    public void AddRow(int index, IReadOnlyList<PineValue>? values)
+    public void AddRow(int index, IReadOnlyList<PineValue>? values, PineRunContext? run = null)
     {
         if (index < 0 || index > _rows.Count)
-            throw new PineRuntimeException($"Matrix row index {index} is out of range.");
+            throw new PineRuntimeException(PineErrorCodes.MatrixIndexOutOfRange,
+                $"Matrix row index {index.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} is out of range for a matrix of {_rows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} rows");
         if (_rows.Count == 0 && _cols == 0 && values is { Count: > 0 })
             _cols = values.Count;
         var row = new List<PineValue>(_cols);
         for (int c = 0; c < _cols; c++)
             row.Add(values is not null && c < values.Count ? values[c] : PineValue.Na);
-        if ((long)(_rows.Count + 1) * _cols > PineLimits.MaxCollectionElements)
-            throw new PineRuntimeException(
-                $"The matrix would hold more than {PineLimits.MaxCollectionElements:N0} items.");
+        if ((long)(_rows.Count + 1) * _cols > _maxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The matrix would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        int oldCols = _cols;
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () => { _rows.RemoveAt(index); _cols = oldCols; });
         _rows.Insert(index, row);
     }
 
-    public List<PineValue> RemoveRow(int index)
+    public List<PineValue> RemoveRow(int index, PineRunContext? run = null)
     {
         CheckRow(index, nameof(index));
         var removed = _rows[index];
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () => _rows.Insert(index, removed));
         _rows.RemoveAt(index);
         return removed;
     }
 
-    public void AddCol(int index, IReadOnlyList<PineValue>? values)
+    public void AddCol(int index, IReadOnlyList<PineValue>? values, PineRunContext? run = null)
     {
         if (index < 0 || index > _cols)
-            throw new PineRuntimeException($"Matrix column index {index} is out of range.");
-        if ((long)_rows.Count * (_cols + 1) > PineLimits.MaxCollectionElements)
-            throw new PineRuntimeException(
-                $"The matrix would hold more than {PineLimits.MaxCollectionElements:N0} items.");
+            throw new PineRuntimeException(PineErrorCodes.MatrixIndexOutOfRange,
+                $"Matrix column index {index.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} is out of range for a matrix of {_cols.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} columns");
+        if ((long)_rows.Count * (_cols + 1) > _maxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The matrix would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        int oldCols = _cols;
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () =>
+            {
+                for (int r = 0; r < _rows.Count; r++) _rows[r].RemoveAt(index);
+                _cols = oldCols;
+            });
         for (int r = 0; r < _rows.Count; r++)
         {
             var value = values is not null && r < values.Count ? values[r] : PineValue.Na;
@@ -213,15 +284,19 @@ internal sealed class PineMatrix
         _cols++;
     }
 
-    public List<PineValue> RemoveCol(int index)
+    public List<PineValue> RemoveCol(int index, PineRunContext? run = null)
     {
         CheckCol(index, nameof(index));
         var removed = new List<PineValue>(_rows.Count);
         for (int r = 0; r < _rows.Count; r++)
-        {
             removed.Add(_rows[r][index]);
-            _rows[r].RemoveAt(index);
-        }
+        if (run is { JournalActive: true } && !IsVarip)
+            run.RecordUndo(this, () =>
+            {
+                for (int r = 0; r < _rows.Count; r++) _rows[r].Insert(index, removed[r]);
+                _cols++;
+            });
+        for (int r = 0; r < _rows.Count; r++) _rows[r].RemoveAt(index);
         _cols--;
         return removed;
     }
@@ -242,19 +317,30 @@ internal sealed class PineMatrix
 
     public PineMatrix Copy()
     {
-        var copy = new PineMatrix();
+        var copy = new PineMatrix(_maxElements);
         copy._cols = _cols;
         foreach (var row in _rows) copy._rows.Add(new List<PineValue>(row));
         return copy;
     }
 
-    public void Fill(PineValue value, int fromRow, int toRow, int fromCol, int toCol)
+    public void Fill(PineValue value, int fromRow, int toRow, int fromCol, int toCol,
+        PineRunContext? run = null)
     {
         if (_rows.Count == 0 || _cols == 0) return;
         fromRow = Math.Max(0, fromRow);
         toRow = Math.Min(_rows.Count - 1, toRow);
         fromCol = Math.Max(0, fromCol);
         toCol = Math.Min(_cols - 1, toCol);
+        if (run is { JournalActive: true } && !IsVarip)
+        {
+            var saved = new List<List<PineValue>>(_rows.Count);
+            foreach (var row in _rows) saved.Add(new List<PineValue>(row));
+            run.RecordUndo(this, () =>
+            {
+                _rows.Clear();
+                _rows.AddRange(saved);
+            });
+        }
         for (int r = fromRow; r <= toRow; r++)
             for (int c = fromCol; c <= toCol; c++)
                 _rows[r][c] = value;
@@ -263,14 +349,14 @@ internal sealed class PineMatrix
     private void CheckRow(int row, string name)
     {
         if (row < 0 || row >= _rows.Count)
-            throw new PineRuntimeException(
-                $"Matrix row index {row} is out of range for a matrix with {_rows.Count} rows.");
+            throw new PineRuntimeException(PineErrorCodes.MatrixIndexOutOfRange,
+                $"Matrix row index {row.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} is out of range for a matrix of {_rows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} rows");
     }
 
     private void CheckCol(int col, string name)
     {
         if (col < 0 || col >= _cols)
-            throw new PineRuntimeException(
-                $"Matrix column index {col} is out of range for a matrix with {_cols} columns.");
+            throw new PineRuntimeException(PineErrorCodes.MatrixIndexOutOfRange,
+                $"Matrix column index {col.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} is out of range for a matrix of {_cols.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} columns");
     }
 }

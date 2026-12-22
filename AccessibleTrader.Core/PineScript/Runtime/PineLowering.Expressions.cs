@@ -172,13 +172,16 @@ public sealed partial class PineLowering
         }
         var targetEval = LowerExpression(member.Target, scope);
         int field = ResolveFieldIndex(member);
+        string fieldName = member.Name;
         if (field < 0)
-            return _ => throw new PineRuntimeException($"There is no field called {member.Name}.");
+            return _ => throw new PineRuntimeException(PineErrorCodes.NaObjectField,
+                $"There is no field called {fieldName}");
         return frame =>
         {
             var target = targetEval(frame);
             if (target.Reference is not PineObject obj)
-                throw new PineRuntimeException("Reading a field on an na object.");
+                throw new PineRuntimeException(PineErrorCodes.NaObjectField,
+                    $"Reading the field {fieldName} on an object that is na");
             return obj.Fields[field];
         };
     }
@@ -391,6 +394,7 @@ public sealed partial class PineLowering
         int childSite = scope.Layout.AddChildLayout(plan.Layout);
         return frame =>
         {
+            frame.Run.Step();
             var child = frame.GetChild(childSite, plan.Layout);
             for (int i = 0; i < argumentEvals.Length; i++)
                 child.Slots[plan.ParameterSlots[i]] = argumentEvals[i](frame);
@@ -446,6 +450,8 @@ public sealed partial class PineLowering
 
         return frame =>
         {
+            frame.Run.SourceLine = call.Span.Line;
+            frame.Run.SourceColumn = call.Span.Column;
             var args = new PineValue[totalArgs];
             for (int i = 0; i < fixedCount; i++)
                 args[i] = fixedEvals[i] is { } eval ? eval(frame) : PineValue.Missing;
@@ -490,7 +496,9 @@ public sealed partial class PineLowering
                 else
                     fields[i] = PineOps.Default(plan.FieldTypes[i], _version);
             }
-            return PineValue.ReferenceValue(new PineObject(fields));
+            for (int i = 0; i < fieldCount; i++)
+                if (plan.FieldVarip[i]) PineRunContext.MarkVaripValue(fields[i]);
+            return PineValue.ReferenceValue(new PineObject(fields, (bool[])plan.FieldVarip.ToArray().Clone()));
         };
     }
 
@@ -503,8 +511,10 @@ public sealed partial class PineLowering
         {
             var value = eval(frame);
             if (value.Reference is not PineObject obj)
-                throw new PineRuntimeException("Copying an na object.");
-            return PineValue.ReferenceValue(new PineObject((PineValue[])obj.Fields.Clone()));
+                throw new PineRuntimeException(PineErrorCodes.NaObjectField,
+                    "Copying an object that is na");
+            return PineValue.ReferenceValue(new PineObject((PineValue[])obj.Fields.Clone(),
+                (bool[])obj.VaripFields.Clone()));
         };
     }
 
@@ -591,6 +601,7 @@ public sealed partial class PineLowering
         var body = LowerStatement(forTo.Body, scope);
         var fallback = PineOps.Default(_bound.TypeOf(forTo), _version);
         int version = _version;
+        var span = forTo.Span;
         return frame =>
         {
             double from = fromEval(frame).Number;
@@ -604,7 +615,6 @@ public sealed partial class PineLowering
             PineValue loopValue = fallback;
             double bound = initialTo;
             bool firstIteration = true;
-            int guard = 0;
             while (true)
             {
                 if (!firstIteration)
@@ -614,6 +624,9 @@ public sealed partial class PineLowering
                 }
                 bool proceed = downward ? current >= bound : current <= bound;
                 if (!proceed) break;
+                frame.Run.SourceLine = span.Line;
+                frame.Run.SourceColumn = span.Column;
+                frame.Run.Step();
                 frame.Slots[iteratorSlot] = PineValue.NumberValue(current);
                 var bodyValue = body(frame);
                 var completion = frame.Run.PendingCompletion;
@@ -632,8 +645,6 @@ public sealed partial class PineLowering
                 }
                 current += downward ? -step : step;
                 firstIteration = false;
-                if (++guard > 10_000_000)
-                    throw new PineRuntimeException("The loop ran too many times.");
             }
             return loopValue;
         };
@@ -648,15 +659,20 @@ public sealed partial class PineLowering
         var collectionEval = LowerExpression(forIn.Collection, scope);
         var body = LowerStatement(forIn.Body, scope);
         var fallback = PineOps.Default(_bound.TypeOf(forIn), _version);
+        var span = forIn.Span;
         return frame =>
         {
             var collection = collectionEval(frame);
             if (collection.Reference is not PineArray array)
-                throw new PineRuntimeException("The value after in is na, or is not an array.");
+                throw new PineRuntimeException(PineErrorCodes.NaCollection,
+                    "The value after in is na or is not an array");
             var snapshot = array.Items.ToArray();
             PineValue loopValue = fallback;
             for (int index = 0; index < snapshot.Length; index++)
             {
+                frame.Run.SourceLine = span.Line;
+                frame.Run.SourceColumn = span.Column;
+                frame.Run.Step();
                 if (slots.Length >= 2)
                 {
                     frame.Slots[slots[0]] = PineValue.NumberValue(index);
@@ -691,12 +707,15 @@ public sealed partial class PineLowering
         var condition = LowerExpression(whileExpr.Condition, scope);
         var body = LowerStatement(whileExpr.Body, scope);
         var fallback = PineOps.Default(_bound.TypeOf(whileExpr), _version);
+        var span = whileExpr.Span;
         return frame =>
         {
             PineValue loopValue = fallback;
-            int guard = 0;
             while (PineOps.Truthy(condition(frame)))
             {
+                frame.Run.SourceLine = span.Line;
+                frame.Run.SourceColumn = span.Column;
+                frame.Run.Step();
                 var bodyValue = body(frame);
                 var completion = frame.Run.PendingCompletion;
                 if (completion == PineCompletion.Break)
@@ -712,8 +731,6 @@ public sealed partial class PineLowering
                 {
                     loopValue = bodyValue;
                 }
-                if (++guard > 10_000_000)
-                    throw new PineRuntimeException("The loop ran too many times.");
             }
             return loopValue;
         };

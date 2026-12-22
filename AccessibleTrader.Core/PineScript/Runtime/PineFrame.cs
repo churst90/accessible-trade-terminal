@@ -12,11 +12,14 @@ internal sealed class PineSeriesBuffer
 {
     private PineValue[] _values;
     private readonly bool _dynamic;
+    private readonly int _maxHistory;
     private int _next;
     private int _count;
 
-    public PineSeriesBuffer(int capacity, bool dynamic)
+    public PineSeriesBuffer(int capacity, bool dynamic, int maxHistory)
     {
+        _maxHistory = Math.Max(1, maxHistory);
+        capacity = Math.Min(capacity, _maxHistory + 1);
         _values = new PineValue[Math.Max(1, capacity)];
         _dynamic = dynamic;
     }
@@ -25,7 +28,7 @@ internal sealed class PineSeriesBuffer
     {
         if (_count == _values.Length)
         {
-            if (_dynamic && _values.Length < PineLimits.MaxHistory)
+            if (_dynamic && _values.Length < _maxHistory)
                 Grow();
             else
             {
@@ -43,8 +46,12 @@ internal sealed class PineSeriesBuffer
     {
         if (offset <= 0) return defaultValue;
         if (offset > _count) return defaultValue;
+        if (offset > _maxHistory)
+            throw new PineRuntimeException(PineErrorCodes.HistoryTooDeep,
+                $"History of {offset.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} bars back is more than the limit of {_maxHistory.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
         if (offset > _values.Length)
-            throw new PineRuntimeException($"History of {offset} bars is more than the limit of {PineLimits.MaxHistory} bars.");
+            throw new PineRuntimeException(PineErrorCodes.HistoryTooDeep,
+                $"History of {offset.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} bars back is more than the limit of {_maxHistory.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
         int index = _next - offset;
         while (index < 0) index += _values.Length;
         return _values[index];
@@ -52,7 +59,7 @@ internal sealed class PineSeriesBuffer
 
     private void Grow()
     {
-        int newLength = Math.Min(PineLimits.MaxHistory, _values.Length * 2);
+        int newLength = Math.Min(_maxHistory, _values.Length * 2);
         var grown = new PineValue[newLength];
         int oldest = _next - _count;
         while (oldest < 0) oldest += _values.Length;
@@ -160,7 +167,7 @@ internal sealed class PineFrame
             var spec = layout.SeriesSpecs[i];
             if (spec is null) continue;
             int capacity = spec.Dynamic ? 16 : spec.MaxLiteralOffset + 1;
-            Series[i] = new PineSeriesBuffer(capacity, spec.Dynamic);
+            Series[i] = new PineSeriesBuffer(capacity, spec.Dynamic, Run.Options.MaxHistory);
         }
         States = new object?[layout.StateCount];
         Children = new PineFrame?[layout.ChildLayouts.Count];
@@ -224,6 +231,7 @@ internal sealed class PineFrame
 
     public void Restore(FrameSnapshot snapshot)
     {
+        if (ReferenceEquals(this, Root)) Run.UndoJournal();
         for (int i = 0; i < Slots.Length; i++)
         {
             if (Layout.Varip[i]) continue;

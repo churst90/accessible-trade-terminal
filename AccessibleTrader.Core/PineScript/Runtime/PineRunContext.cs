@@ -1,13 +1,56 @@
+using System.Diagnostics;
+
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
 internal sealed class PineRunContext
 {
+    private readonly List<Action> _undo = new();
+    private Stopwatch? _clock;
+    private TimeSpan _timeBudget;
+    private string _timeMessage = string.Empty;
+
     public required int Version { get; init; }
     public required PineRuntimeOptions Options { get; init; }
     public required PinePlotRecorder Plots { get; init; }
     public required PineRunner Runner { get; init; }
 
     public int BarIndex { get; set; }
+    public int SourceLine { get; set; }
+    public int SourceColumn { get; set; }
+    public int StepsThisBar { get; set; }
+
+    public void BeginTiming(Stopwatch clock, TimeSpan budget, bool history)
+    {
+        _clock = clock;
+        _timeBudget = budget;
+        _timeMessage = PineTimeWords.Describe(budget, history);
+    }
+
+    public void ResetBarSteps()
+    {
+        StepsThisBar = 0;
+    }
+
+    public void Step()
+    {
+        StepsThisBar++;
+        if (StepsThisBar > Options.MaxStepsPerBar)
+            throw new PineRuntimeException(PineErrorCodes.StepBudget,
+                $"The script ran more than {Options.MaxStepsPerBar.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} steps on one bar");
+        if ((StepsThisBar & 1023) == 0) CheckTimeBudget();
+    }
+
+    public void CheckTimeBudget()
+    {
+        if (_clock is null) return;
+        if (_clock.Elapsed >= _timeBudget)
+            throw new PineRuntimeException(PineErrorCodes.TimeBudget, _timeMessage);
+    }
+
+    public void ResetTiming()
+    {
+        _clock = null;
+    }
     public PineBar CurrentBar { get; set; }
     public bool IsHistory { get; set; }
     public bool IsNew { get; set; }
@@ -15,6 +58,52 @@ internal sealed class PineRunContext
     public bool IsLast { get; set; }
     public bool IsLastConfirmedHistory { get; set; }
     public PineCompletion PendingCompletion { get; set; }
+
+    public bool JournalActive { get; private set; }
+
+    public void BeginJournal()
+    {
+        JournalActive = true;
+        _undo.Clear();
+    }
+
+    public void EndJournal()
+    {
+        _undo.Clear();
+        JournalActive = false;
+    }
+
+    public void UndoJournal()
+    {
+        for (int i = _undo.Count - 1; i >= 0; i--) _undo[i]();
+        _undo.Clear();
+    }
+
+    public void RecordUndo(object target, Action undo)
+    {
+        if (!JournalActive || IsVaripObject(target)) return;
+        _undo.Add(undo);
+    }
+
+    public static bool IsVaripObject(object? obj) => obj switch
+    {
+        PineArray array => array.IsVarip,
+        PineMap map => map.IsVarip,
+        PineMatrix matrix => matrix.IsVarip,
+        PineObject userObject => userObject.IsVarip,
+        _ => false,
+    };
+
+    public static void MarkVaripValue(PineValue value)
+    {
+        switch (value.Reference)
+        {
+            case PineArray array: array.IsVarip = true; break;
+            case PineMap map: map.IsVarip = true; break;
+            case PineMatrix matrix: matrix.IsVarip = true; break;
+            case PineObject userObject: userObject.IsVarip = true; break;
+        }
+    }
 
     public string? IndicatorTitle { get; set; }
     public bool Overlay { get; set; }
@@ -27,6 +116,9 @@ internal sealed class PineRunContext
         int index = BarIndex - offset;
         var committed = Runner.CommittedBars;
         if (index < 0 || index >= committed.Count) return PineValue.Na;
+        if (offset > Options.MaxHistory)
+            throw new PineRuntimeException(PineErrorCodes.HistoryTooDeep,
+                $"History of {offset.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} bars back is more than the limit of {Options.MaxHistory.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
         return FromBar(name, committed[index]);
     }
 

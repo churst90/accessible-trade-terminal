@@ -158,15 +158,18 @@ public class PineRuntimeCollectionTests
     [Fact]
     public void MatrixOutOfRangeIndexesAreRuntimeErrors()
     {
-        Assert.Throws<PineRuntimeException>(() => Run(
-            "m = matrix.new<float>(2, 2, 0)\nplot(m.get(2, 0), \"x\")", 1));
-        Assert.Throws<PineRuntimeException>(() => Run(
-            "m = matrix.new<float>(2, 2, 0)\nm.set(0, -1, 1.0)", 1));
-        Assert.Throws<PineRuntimeException>(() => Run(
-            "m = matrix.new<float>(2, 2, 0)\nm.remove_row(5)", 1));
-        Assert.Throws<PineRuntimeException>(() => Run(
-            "m = matrix.new<float>(2, 2, 0)\nm.remove_col(5)", 1));
-        Assert.Throws<PineRuntimeException>(() => Run(
-            "m = matrix.new<float>(2, 2, 0)\nm.add_row(5, array.from(1.0, 2.0))", 1));
+        foreach (string body in new[]
+                 {
+                     "m = matrix.new<float>(2, 2, 0)\nplot(m.get(2, 0), \"x\")",
+                     "m = matrix.new<float>(2, 2, 0)\nm.set(0, -1, 1.0)",
+                     "m = matrix.new<float>(2, 2, 0)\nm.remove_row(5)",
+                     "m = matrix.new<float>(2, 2, 0)\nm.remove_col(5)",
+                     "m = matrix.new<float>(2, 2, 0)\nm.add_row(5, array.from(1.0, 2.0))",
+                 })
+        {
+            var runner = Run(body, 1);
+            Assert.NotNull(runner.Error);
+            Assert.Equal(PineErrorCodes.MatrixIndexOutOfRange, runner.Error!.Code);
+        }
     }
 }

@@ -175,6 +175,7 @@ public sealed partial class PineBinder
                 TypeRef = f.Type,
                 Type = fieldType,
                 HasDefault = hasDefault,
+                Varip = f.Varip,
                 Default = defaultExpr,
                 NameSpan = f.NameSpan,
             };

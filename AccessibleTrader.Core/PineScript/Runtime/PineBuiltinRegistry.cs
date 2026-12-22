@@ -149,6 +149,14 @@ public static partial class PineBuiltinRegistry
             return state.HasValue ? state.Last : PineOps.Default(ctx.ResultType, ctx.Version);
         }, stateful: true, createState: () => new FixnanState());
 
+        Register("runtime.error", (ctx, args) =>
+        {
+            string message = Present(args, 0, out var value)
+                ? value.AsString ?? "na"
+                : "runtime dot error was called with no message";
+            throw new PineRuntimeException(PineErrorCodes.ScriptError, message);
+        });
+
         Register("int", (ctx, args) =>
         {
             if (!Present(args, 0, out var value)) return PineValue.Na;

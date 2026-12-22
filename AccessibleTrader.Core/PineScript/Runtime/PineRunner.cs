@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AccessibleTrader.Core.PineScript.Semantics;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
@@ -13,6 +14,7 @@ public sealed class PineRunner
     private FrameSnapshot? _snapshot;
     private bool _formingStarted;
     private int _formingBarIndex = -1;
+    private bool _failed;
 
     internal List<PineBar> CommittedBars => _committedBars;
 
@@ -40,67 +42,150 @@ public sealed class PineRunner
 
     public IReadOnlyList<PineUnsupported> Unsupported => _unsupported;
     public IReadOnlyList<PinePlotSeries> Plots => _plots.Series;
+    public PineRuntimeError? Error { get; private set; }
 
     public void RunHistory(IReadOnlyList<PineBar> bars)
     {
-        if (_program is null || _context is null || _globalFrame is null) return;
+        if (_program is null || _context is null || _globalFrame is null || _failed) return;
         ArgumentNullException.ThrowIfNull(bars);
+        var clock = Stopwatch.StartNew();
+        _context.BeginTiming(clock, _context.Options.HistoryTimeBudget, history: true);
         for (int i = 0; i < bars.Count; i++)
         {
+            if (_failed) break;
             var bar = bars[i];
-            _context.BarIndex = _committedBars.Count;
-            _context.CurrentBar = bar;
-            _context.IsHistory = true;
-            _context.IsNew = true;
-            _context.IsConfirmed = true;
-            _context.IsLast = i == bars.Count - 1;
-            _context.IsLastConfirmedHistory = i == bars.Count - 1;
-            _context.PendingCompletion = PineCompletion.None;
-            _program.GlobalBody(_globalFrame);
-            _context.PendingCompletion = PineCompletion.None;
+            try
+            {
+                _context.BarIndex = _committedBars.Count;
+                _context.SourceLine = 1;
+                _context.SourceColumn = 1;
+                CheckCancellation();
+                _context.ResetBarSteps();
+                _context.CheckTimeBudget();
+                _context.CurrentBar = bar;
+                _context.IsHistory = true;
+                _context.IsNew = true;
+                _context.IsConfirmed = true;
+                _context.IsLast = i == bars.Count - 1;
+                _context.IsLastConfirmedHistory = i == bars.Count - 1;
+                _context.PendingCompletion = PineCompletion.None;
+                _program.GlobalBody(_globalFrame);
+                _context.PendingCompletion = PineCompletion.None;
+                _context.CheckTimeBudget();
+            }
+            catch (PineRuntimeException ex)
+            {
+                Fail(ex);
+                return;
+            }
             Commit(bar);
         }
+        _context.ResetTiming();
     }
 
     public void UpdateForming(PineBar bar)
     {
-        if (_program is null || _context is null || _globalFrame is null) return;
+        if (_program is null || _context is null || _globalFrame is null || _failed) return;
+        _context.BarIndex = _committedBars.Count;
+        _context.SourceLine = 1;
+        _context.SourceColumn = 1;
+        if (Cancelled())
+        {
+            Fail(new PineRuntimeException(PineErrorCodes.Cancelled, "The script was cancelled"));
+            return;
+        }
         EnsureSnapshot();
-        _globalFrame.Restore(_snapshot!);
-        int barIndex = _committedBars.Count;
-        bool newBar = !_formingStarted || _formingBarIndex != barIndex;
-        _context.BarIndex = barIndex;
-        _context.CurrentBar = bar;
-        _context.IsHistory = false;
-        _context.IsNew = newBar;
-        _context.IsConfirmed = false;
-        _context.IsLast = true;
-        _context.IsLastConfirmedHistory = false;
-        _context.PendingCompletion = PineCompletion.None;
-        _program.GlobalBody(_globalFrame);
-        _context.PendingCompletion = PineCompletion.None;
+        var clock = Stopwatch.StartNew();
+        _context.BeginTiming(clock, _context.Options.UpdateTimeBudget, history: false);
+        try
+        {
+            _context.ResetBarSteps();
+            _context.CheckTimeBudget();
+            _globalFrame.Restore(_snapshot!);
+            int barIndex = _committedBars.Count;
+            bool newBar = !_formingStarted || _formingBarIndex != barIndex;
+            _context.BarIndex = barIndex;
+            _context.CurrentBar = bar;
+            _context.IsHistory = false;
+            _context.IsNew = newBar;
+            _context.IsConfirmed = false;
+            _context.IsLast = true;
+            _context.IsLastConfirmedHistory = false;
+            _context.PendingCompletion = PineCompletion.None;
+            _program.GlobalBody(_globalFrame);
+            _context.PendingCompletion = PineCompletion.None;
+            _context.CheckTimeBudget();
+        }
+        catch (PineRuntimeException ex)
+        {
+            Fail(ex);
+            return;
+        }
         _formingStarted = true;
-        _formingBarIndex = barIndex;
+        _formingBarIndex = _context.BarIndex;
     }
 
     public void CloseBar(PineBar bar)
     {
-        if (_program is null || _context is null || _globalFrame is null) return;
+        if (_program is null || _context is null || _globalFrame is null || _failed) return;
+        _context.BarIndex = _committedBars.Count;
+        _context.SourceLine = 1;
+        _context.SourceColumn = 1;
+        if (Cancelled())
+        {
+            Fail(new PineRuntimeException(PineErrorCodes.Cancelled, "The script was cancelled"));
+            return;
+        }
         EnsureSnapshot();
-        _globalFrame.Restore(_snapshot!);
-        int barIndex = _committedBars.Count;
-        bool newBar = !_formingStarted || _formingBarIndex != barIndex;
-        _context.BarIndex = barIndex;
-        _context.CurrentBar = bar;
-        _context.IsHistory = false;
-        _context.IsNew = newBar;
-        _context.IsConfirmed = true;
-        _context.IsLast = true;
-        _context.IsLastConfirmedHistory = false;
-        _context.PendingCompletion = PineCompletion.None;
-        _program.GlobalBody(_globalFrame);
-        _context.PendingCompletion = PineCompletion.None;
+        var clock = Stopwatch.StartNew();
+        _context.BeginTiming(clock, _context.Options.UpdateTimeBudget, history: false);
+        try
+        {
+            _context.ResetBarSteps();
+            _context.CheckTimeBudget();
+            _globalFrame.Restore(_snapshot!);
+            int barIndex = _committedBars.Count;
+            bool newBar = !_formingStarted || _formingBarIndex != barIndex;
+            _context.BarIndex = barIndex;
+            _context.CurrentBar = bar;
+            _context.IsHistory = false;
+            _context.IsNew = newBar;
+            _context.IsConfirmed = true;
+            _context.IsLast = true;
+            _context.IsLastConfirmedHistory = false;
+            _context.PendingCompletion = PineCompletion.None;
+            _program.GlobalBody(_globalFrame);
+            _context.PendingCompletion = PineCompletion.None;
+            _context.CheckTimeBudget();
+        }
+        catch (PineRuntimeException ex)
+        {
+            Fail(ex);
+            return;
+        }
         Commit(bar);
+        _context.EndJournal();
+        _context.ResetTiming();
+        _snapshot = null;
+        _formingStarted = false;
+        _formingBarIndex = -1;
+    }
+
+    private bool Cancelled() => _context!.Options.CancellationToken.IsCancellationRequested;
+
+    private void CheckCancellation()
+    {
+        if (Cancelled())
+            throw new PineRuntimeException(PineErrorCodes.Cancelled, "The script was cancelled");
+    }
+
+    private void Fail(PineRuntimeException ex)
+    {
+        ex.Locate(_context!.BarIndex, _context.SourceLine, _context.SourceColumn);
+        Error = new PineRuntimeError(ex.Code, ex.Message, ex.BarIndex, ex.Line, ex.Column);
+        _failed = true;
+        _context.EndJournal();
+        _context.ResetTiming();
         _snapshot = null;
         _formingStarted = false;
         _formingBarIndex = -1;
@@ -108,7 +193,9 @@ public sealed class PineRunner
 
     private void EnsureSnapshot()
     {
-        _snapshot ??= _globalFrame!.Capture();
+        if (_snapshot is not null) return;
+        _snapshot = _globalFrame!.Capture();
+        _context!.BeginJournal();
     }
 
     private void Commit(PineBar bar)

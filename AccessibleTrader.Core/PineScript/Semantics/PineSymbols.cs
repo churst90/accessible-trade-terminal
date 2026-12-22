@@ -49,6 +49,7 @@ public sealed class PineFieldInfo
     public required PineTypeRef TypeRef { get; init; }
     public required PineValueType Type { get; init; }
     public required bool HasDefault { get; init; }
+    public bool Varip { get; init; }
     public PineExpression? Default { get; init; }
     public SourceSpan NameSpan { get; init; }
     public PineSymbol? Symbol { get; set; }

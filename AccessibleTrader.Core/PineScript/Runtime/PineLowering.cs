@@ -463,10 +463,12 @@ public sealed partial class PineLowering
             var names = new List<string>();
             var types = new List<PineValueType>();
             var defaults = new List<PineEval?>();
+            var varips = new List<bool>();
             foreach (var field in symbol.Fields)
             {
                 names.Add(field.Name);
                 types.Add(field.Type);
+                varips.Add(field.Varip);
                 defaults.Add(field.Default is null ? null : LowerExpression(field.Default, _globalScope));
             }
             _types[typeDecl.Name] = new PineTypePlan
@@ -475,6 +477,7 @@ public sealed partial class PineLowering
                 FieldNames = names,
                 FieldTypes = types,
                 FieldDefaults = defaults,
+                FieldVarip = varips,
             };
         }
     }

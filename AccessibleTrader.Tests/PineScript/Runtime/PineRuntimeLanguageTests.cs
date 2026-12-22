@@ -466,14 +466,18 @@ public class PineRuntimeLanguageTests
     public void ArrayNegativeIndexIsRuntimeErrorInV5()
     {
         var script = "//@version=5\nindicator(\"t\")\na = array.from(1.0, 2.0)\nx = array.get(a, -1)\nplot(x, \"x\")";
-        Assert.Throws<PineRuntimeException>(() => PineRuntimeTestSupport.Run(script, 1));
+        var runner = PineRuntimeTestSupport.Run(script, 1);
+        Assert.NotNull(runner.Error);
+        Assert.Equal(PineErrorCodes.ArrayIndexOutOfRange, runner.Error!.Code);
     }
 
     [Fact]
     public void ArrayIndexOutOfRangeIsRuntimeError()
     {
         var script = "//@version=6\nindicator(\"t\")\na = array.from(1.0)\nx = array.get(a, 5)\nplot(x, \"x\")";
-        Assert.Throws<PineRuntimeException>(() => PineRuntimeTestSupport.Run(script, 1));
+        var runner = PineRuntimeTestSupport.Run(script, 1);
+        Assert.NotNull(runner.Error);
+        Assert.Equal(PineErrorCodes.ArrayIndexOutOfRange, runner.Error!.Code);
     }
 
     [Fact]

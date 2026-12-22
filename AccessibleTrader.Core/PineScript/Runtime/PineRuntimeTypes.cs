@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
 public sealed class PineRuntimeOptions
@@ -6,14 +8,63 @@ public sealed class PineRuntimeOptions
     public string TimeframePeriod { get; init; } = "60";
     public IReadOnlyDictionary<string, object?>? InputOverrides { get; init; }
     public CancellationToken CancellationToken { get; init; }
+    public int MaxStepsPerBar { get; init; } = 2_000_000;
+    public int MaxCollectionElements { get; init; } = 100_000;
+    public int MaxHistory { get; init; } = 5_000;
+    public TimeSpan HistoryTimeBudget { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan UpdateTimeBudget { get; init; } = TimeSpan.FromMilliseconds(100);
+}
+
+public static class PineErrorCodes
+{
+    public const string ArrayIndexOutOfRange = "PINE3001";
+    public const string ArrayIndexNa = "PINE3002";
+    public const string MatrixIndexOutOfRange = "PINE3003";
+    public const string CollectionTooLarge = "PINE3004";
+    public const string HistoryTooDeep = "PINE3005";
+    public const string ScriptError = "PINE3006";
+    public const string StepBudget = "PINE3007";
+    public const string TimeBudget = "PINE3008";
+    public const string Cancelled = "PINE3009";
+    public const string NaObjectField = "PINE3010";
+    public const string NaCollection = "PINE3011";
+    public const string MatrixSizeNegative = "PINE3012";
 }
 
 public sealed class PineRuntimeException : Exception
 {
-    public PineRuntimeException(string message) : base(message)
+    private readonly string _baseMessage;
+
+    public PineRuntimeException(string code, string message) : base(message)
     {
+        Code = code;
+        _baseMessage = message;
+    }
+
+    public string Code { get; }
+    public int BarIndex { get; internal set; } = -1;
+    public int Line { get; internal set; } = -1;
+    public int Column { get; internal set; } = -1;
+
+    public override string Message
+    {
+        get
+        {
+            if (BarIndex < 0) return _baseMessage;
+            string text = _baseMessage.TrimEnd('.');
+            return $"{text}, on bar {BarIndex.ToString("N0", CultureInfo.InvariantCulture)}.";
+        }
+    }
+
+    internal void Locate(int barIndex, int line, int column)
+    {
+        if (BarIndex < 0) BarIndex = barIndex;
+        if (Line < 0) Line = line;
+        if (Column < 0) Column = column;
     }
 }
+
+public sealed record PineRuntimeError(string Code, string Message, int BarIndex, int Line, int Column);
 
 public sealed class PineUnsupported
 {
@@ -66,5 +117,16 @@ public sealed class PinePlotRecorder
         var values = series.InternalValues;
         while (values.Count <= barIndex) values.Add(double.NaN);
         values[barIndex] = value;
+    }
+}
+
+internal static class PineTimeWords
+{
+    public static string Describe(TimeSpan span, bool history)
+    {
+        string what = history ? "The history run" : "The update";
+        if (span.TotalSeconds >= 1)
+            return $"{what} took more than {(long)Math.Round(span.TotalSeconds)} seconds";
+        return $"{what} took more than {(long)Math.Round(span.TotalMilliseconds)} milliseconds";
     }
 }

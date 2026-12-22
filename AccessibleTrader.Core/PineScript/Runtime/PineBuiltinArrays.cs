@@ -4,17 +4,22 @@ namespace AccessibleTrader.Core.PineScript.Runtime;
 
 internal sealed class PineArray
 {
-    public PineArray()
+    public PineArray(int maxElements = PineLimits.MaxCollectionElements)
     {
         Items = new List<PineValue>();
+        MaxElements = Math.Max(1, maxElements);
     }
 
-    public PineArray(List<PineValue> items)
+    public PineArray(List<PineValue> items, int maxElements = PineLimits.MaxCollectionElements)
     {
         Items = items;
+        MaxElements = Math.Max(1, maxElements);
     }
 
     public List<PineValue> Items { get; }
+    public int MaxElements { get; }
+
+    public bool IsVarip { get; set; }
 }
 
 public static partial class PineBuiltinRegistry
@@ -34,7 +39,7 @@ public static partial class PineBuiltinRegistry
             {
                 if (!arg.IsMissing) items.Add(arg);
             }
-            return PineValue.ReferenceValue(new PineArray(items));
+            return PineValue.ReferenceValue(new PineArray(items, ctx.Options.MaxCollectionElements));
         });
 
         Register("array.get", (ctx, args) =>
@@ -48,6 +53,10 @@ public static partial class PineBuiltinRegistry
         {
             var array = ArrayAt(args, 0);
             int index = IndexOf(array, args, 1, ctx.Version);
+            var previous = array.Items[index];
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items[index] = previous);
             array.Items[index] = args[2];
             return PineValue.Na;
         });
@@ -55,6 +64,11 @@ public static partial class PineBuiltinRegistry
         Register("array.push", (ctx, args) =>
         {
             var array = ArrayAt(args, 0);
+            EnsureCapacity(array, 1);
+            int newIndex = array.Items.Count;
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items.RemoveAt(newIndex));
             array.Items.Add(args[1]);
             return PineValue.Na;
         });
@@ -65,6 +79,9 @@ public static partial class PineBuiltinRegistry
             if (array.Items.Count == 0) return PineValue.Na;
             int last = array.Items.Count - 1;
             var value = array.Items[last];
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items.Add(value));
             array.Items.RemoveAt(last);
             return value;
         });
@@ -78,6 +95,16 @@ public static partial class PineBuiltinRegistry
         Register("array.clear", (ctx, args) =>
         {
             var array = ArrayAt(args, 0);
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip && array.Items.Count > 0)
+            {
+                var saved = new List<PineValue>(array.Items);
+                run.RecordUndo(array, () =>
+                {
+                    array.Items.Clear();
+                    array.Items.AddRange(saved);
+                });
+            }
             array.Items.Clear();
             return PineValue.Na;
         });
@@ -86,6 +113,10 @@ public static partial class PineBuiltinRegistry
         {
             var array = ArrayAt(args, 0);
             int index = InsertIndex(array, args, 1, ctx.Version);
+            EnsureCapacity(array, 1);
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items.RemoveAt(index));
             array.Items.Insert(index, args[2]);
             return PineValue.Na;
         });
@@ -95,6 +126,9 @@ public static partial class PineBuiltinRegistry
             var array = ArrayAt(args, 0);
             int index = IndexOf(array, args, 1, ctx.Version);
             var value = array.Items[index];
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items.Insert(index, value));
             array.Items.RemoveAt(index);
             return value;
         });
@@ -104,6 +138,9 @@ public static partial class PineBuiltinRegistry
             var array = ArrayAt(args, 0);
             if (array.Items.Count == 0) return PineValue.Na;
             var value = array.Items[0];
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items.Insert(0, value));
             array.Items.RemoveAt(0);
             return value;
         });
@@ -111,6 +148,10 @@ public static partial class PineBuiltinRegistry
         Register("array.unshift", (ctx, args) =>
         {
             var array = ArrayAt(args, 0);
+            EnsureCapacity(array, 1);
+            var run = ctx.Run;
+            if (run.JournalActive && !array.IsVarip)
+                run.RecordUndo(array, () => array.Items.RemoveAt(0));
             array.Items.Insert(0, args[1]);
             return PineValue.Na;
         });
@@ -130,7 +171,7 @@ public static partial class PineBuiltinRegistry
         Register("array.copy", (ctx, args) =>
         {
             var array = ArrayAt(args, 0);
-            return PineValue.ReferenceValue(new PineArray(new List<PineValue>(array.Items)));
+            return PineValue.ReferenceValue(new PineArray(new List<PineValue>(array.Items), array.MaxElements));
         });
     }
 
@@ -148,6 +189,9 @@ public static partial class PineBuiltinRegistry
             };
         int size = IntParam(args, 0, 0);
         if (size < 0) size = 0;
+        if (size > ctx.Options.MaxCollectionElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The array would hold more than {ctx.Options.MaxCollectionElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
         PineValue initial;
         if (Present(args, 1, out var supplied))
         {
@@ -165,13 +209,21 @@ public static partial class PineBuiltinRegistry
         }
         var items = new List<PineValue>(size);
         for (int i = 0; i < size; i++) items.Add(initial);
-        return PineValue.ReferenceValue(new PineArray(items));
+        return PineValue.ReferenceValue(new PineArray(items, ctx.Options.MaxCollectionElements));
+    }
+
+    private static void EnsureCapacity(PineArray array, int added)
+    {
+        if ((long)array.Items.Count + added > array.MaxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The array would hold more than {array.MaxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
     }
 
     private static PineArray ArrayAt(PineValue[] args, int index)
     {
         if (index >= args.Length || args[index].IsMissing || args[index].Reference is not PineArray array)
-            throw new PineRuntimeException("The array is na, or this value is not an array.");
+            throw new PineRuntimeException(PineErrorCodes.NaCollection,
+                "The array is na or this value is not an array");
         return array;
     }
 
@@ -179,11 +231,13 @@ public static partial class PineBuiltinRegistry
     {
         double raw = indexArg < args.Length && !args[indexArg].IsMissing ? args[indexArg].Number : double.NaN;
         if (double.IsNaN(raw))
-            throw new PineRuntimeException("The array index is na.");
-        int index = (int)Math.Truncate(raw);
+            throw new PineRuntimeException(PineErrorCodes.ArrayIndexNa, "The array index is na");
+        int rawIndex = (int)Math.Truncate(raw);
+        int index = rawIndex;
         if (version == 6 && index < 0) index += array.Items.Count;
         if (index < 0 || index >= array.Items.Count)
-            throw new PineRuntimeException("The array index is out of range.");
+            throw new PineRuntimeException(PineErrorCodes.ArrayIndexOutOfRange,
+                $"Index {rawIndex.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} is out of range for an array of {array.Items.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
         return index;
     }
 
@@ -191,11 +245,13 @@ public static partial class PineBuiltinRegistry
     {
         double raw = indexArg < args.Length && !args[indexArg].IsMissing ? args[indexArg].Number : double.NaN;
         if (double.IsNaN(raw))
-            throw new PineRuntimeException("The array index is na.");
-        int index = (int)Math.Truncate(raw);
+            throw new PineRuntimeException(PineErrorCodes.ArrayIndexNa, "The array index is na");
+        int rawIndex = (int)Math.Truncate(raw);
+        int index = rawIndex;
         if (version == 6 && index < 0) index += array.Items.Count;
         if (index < 0 || index > array.Items.Count)
-            throw new PineRuntimeException("The array index is out of range.");
+            throw new PineRuntimeException(PineErrorCodes.ArrayIndexOutOfRange,
+                $"Index {rawIndex.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} is out of range for an array of {array.Items.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
         return index;
     }
 }

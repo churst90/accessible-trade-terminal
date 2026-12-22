@@ -15,12 +15,15 @@ internal delegate PineValue PineExec(PineFrame frame);
 
 internal sealed class PineObject
 {
-    public PineObject(PineValue[] fields)
+    public PineObject(PineValue[] fields, bool[]? varipFields = null)
     {
         Fields = fields;
+        VaripFields = varipFields ?? new bool[fields.Length];
     }
 
     public PineValue[] Fields { get; }
+    public bool[] VaripFields { get; }
+    public bool IsVarip { get; set; }
 }
 
 internal sealed class PineTypePlan
@@ -29,6 +32,7 @@ internal sealed class PineTypePlan
     public required IReadOnlyList<string> FieldNames { get; init; }
     public required IReadOnlyList<PineValueType> FieldTypes { get; init; }
     public required IReadOnlyList<PineEval?> FieldDefaults { get; init; }
+    public required IReadOnlyList<bool> FieldVarip { get; init; }
 
     public int FieldIndex(string name)
     {

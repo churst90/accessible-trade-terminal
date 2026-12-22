@@ -25,6 +25,18 @@ public sealed partial class PineLowering
 
     private PineExec LowerStatement(PineStatement statement, LowerScope scope)
     {
+        var inner = LowerStatementCore(statement, scope);
+        var span = statement.Span;
+        return frame =>
+        {
+            frame.Run.SourceLine = span.Line;
+            frame.Run.SourceColumn = span.Column;
+            return inner(frame);
+        };
+    }
+
+    private PineExec LowerStatementCore(PineStatement statement, LowerScope scope)
+    {
         switch (statement)
         {
             case PineVariableDeclaration decl:
@@ -59,6 +71,30 @@ public sealed partial class PineLowering
         }
     }
 
+    private static void WriteSlot(PineFrame frame, bool isGlobal, int slot, PineValue value)
+    {
+        var layout = isGlobal ? frame.Root.Layout : frame.Layout;
+        if (slot >= 0 && slot < layout.Varip.Count && layout.Varip[slot])
+            PineRunContext.MarkVaripValue(value);
+        if (isGlobal) frame.Root.Slots[slot] = value;
+        else frame.Slots[slot] = value;
+    }
+
+    private static void SetField(PineFrame frame, PineObject obj, int field, PineValue value)
+    {
+        if (obj.IsVarip || obj.VaripFields[field])
+        {
+            PineRunContext.MarkVaripValue(value);
+            obj.Fields[field] = value;
+            return;
+        }
+        var previous = obj.Fields[field];
+        var run = frame.Run;
+        if (run.JournalActive)
+            run.RecordUndo(obj, () => obj.Fields[field] = previous);
+        obj.Fields[field] = value;
+    }
+
     private int DeclarationSlot(LowerScope scope, PineSymbol? symbol, PineValueType? type,
         bool varip, string? name)
     {
@@ -81,14 +117,14 @@ public sealed partial class PineLowering
                 if (!frame.VarInitialized[slot])
                 {
                     var value = valueEval(frame);
-                    frame.Slots[slot] = value;
+                    WriteSlot(frame, false, slot, value);
                     frame.VarInitialized[slot] = true;
                     return value;
                 }
                 return frame.Slots[slot];
             }
             var result = valueEval(frame);
-            frame.Slots[slot] = result;
+            WriteSlot(frame, false, slot, result);
             return result;
         };
     }
@@ -124,8 +160,7 @@ public sealed partial class PineLowering
             return frame =>
             {
                 var value = valueEval(frame);
-                if (isGlobal) frame.Root.Slots[slot] = value;
-                else frame.Slots[slot] = value;
+                WriteSlot(frame, isGlobal, slot, value);
                 return value;
             };
         }
@@ -133,13 +168,15 @@ public sealed partial class PineLowering
         {
             var objectEval = LowerExpression(member.Target, scope);
             int field = ResolveFieldIndex(member);
+            string fieldName = member.Name;
             return frame =>
             {
                 var target = objectEval(frame);
                 if (target.Reference is not PineObject obj)
-                    throw new PineRuntimeException("Changing a field on an na object.");
+                    throw new PineRuntimeException(PineErrorCodes.NaObjectField,
+                        $"Changing the field {fieldName} on an object that is na");
                 var value = valueEval(frame);
-                obj.Fields[field] = value;
+                SetField(frame, obj, field, value);
                 return value;
             };
         }
@@ -164,8 +201,7 @@ public sealed partial class PineLowering
                 var left = isGlobal ? frame.Root.Slots[slot] : frame.Slots[slot];
                 var right = valueEval(frame);
                 var result = ApplyBinary(op, left, right, leftType, rightType);
-                if (isGlobal) frame.Root.Slots[slot] = result;
-                else frame.Slots[slot] = result;
+                WriteSlot(frame, isGlobal, slot, result);
                 return result;
             };
         }
@@ -173,15 +209,17 @@ public sealed partial class PineLowering
         {
             var objectEval = LowerExpression(member.Target, scope);
             int field = ResolveFieldIndex(member);
+            string fieldName = member.Name;
             return frame =>
             {
                 var target = objectEval(frame);
                 if (target.Reference is not PineObject obj)
-                    throw new PineRuntimeException("Changing a field on an na object.");
+                    throw new PineRuntimeException(PineErrorCodes.NaObjectField,
+                        $"Changing the field {fieldName} on an object that is na");
                 var left = obj.Fields[field];
                 var right = valueEval(frame);
                 var result = ApplyBinary(op, left, right, leftType, rightType);
-                obj.Fields[field] = result;
+                SetField(frame, obj, field, result);
                 return result;
             };
         }
