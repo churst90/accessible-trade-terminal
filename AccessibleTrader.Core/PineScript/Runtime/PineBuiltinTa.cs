@@ -147,8 +147,10 @@ public static partial class PineBuiltinRegistry
             return PineValue.NumberValue(source - previous);
         }, stateful: true, createState: () => new SeriesState());
 
-        Register("ta.highest", (ctx, args) => HighestLowest(ctx, args, true));
-        Register("ta.lowest", (ctx, args) => HighestLowest(ctx, args, false));
+        Register("ta.highest", (ctx, args) => HighestLowest(ctx, args, true),
+            stateful: true, createState: () => new SeriesState());
+        Register("ta.lowest", (ctx, args) => HighestLowest(ctx, args, false),
+            stateful: true, createState: () => new SeriesState());
 
         Register("ta.crossover", (ctx, args) =>
         {
