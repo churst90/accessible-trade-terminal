@@ -410,7 +410,9 @@ The speech ladder (`ladder per indicator`, 2026-12-02) applies: a script with 12
 the components the user keeps on at bar close, with the same "And N more items" rule. Components
 from `display.none` plots start off, and Properties lists them as "off by default" so they can be
 found. Script speech, markers and alerts obey F2 and Shift+F2 exactly as built-ins do. A script
-stopped by `runtime.error` is spoken as an ordinary error; only the budget stops are Critical.
+stopped by `runtime.error` or by a budget is spoken once as an error on the Interface channel (never
+muted, not Critical, so it does not lock speech for 4 seconds; the accessibility review of 2026-12-22
+overrode the earlier plan to put budget stops on Critical, following the 2.18.0 startup finding).
 
 ### The Script tables view
 
@@ -742,6 +744,41 @@ reviewed, re-run and sabotaged by Claude. Every bank case matches TradingView an
   a chart can fill `syminfo.tickerid`, `prefix`, `ticker`, `main_tickerid` and `description`; `type`,
   `currency`, `timezone`, `session`, `mintick`, `pointvalue` and fundamentals stay na or empty unless the
   caller supplies them. Phase 5 decides where the chart gets them.
+
+### Phase 5 part A result (2026-12-22)
+
+The runtime now records every output TradingView draws, bar by bar, so the chart side (part B) only has
+to read it. Checked against five TradingView probes (o1 to o5 on BATS:AEP 1D, built only from
+`bar_index` and literals, so the committed fixtures hold no TradingView price data) and by unit tests.
+
+- **What is recorded.** Every `plot` (style, width, line style, display, offset, trackprice, histbase,
+  join, show_last, format, precision, force_overlay), `plotshape`, `plotchar`, `plotarrow` (up and down
+  colours, min and max height), `alertcondition` (its message, only when given), `hline` (title, price,
+  colour, line style, width, display), `fill` (between two plots or two levels, plain or gradient, per-bar
+  colour), `bgcolor`, `barcolor`, `plotcandle` and `plotbar` (open, high, low, close and body colour per
+  bar, wick and border colours). The `indicator()` title, short title, overlay, format and precision.
+- **Default names are TradingView's**, read from its own output: an untitled plot is "Plot" (two untitled
+  plots are both "Plot"; the chart numbers them), an hline "Level" (not "Hline"), a fill between plots
+  "Plots Background" and between levels "Hlines Background", bgcolor "Background Color", barcolor
+  "Bar Color", plotshape "Shapes", plotchar "Chars", plotarrow "Arrows", alertcondition "Alert" with the
+  message "Alert Fired!". Default looks: hline dashed, fill #2962FF, plotarrow up #00FF00 and down
+  #FF0000, plotcandle wick #737375 and border #000000, plotshape "xcross" above the bar.
+- **`display.*` are flags** that add and subtract: none 0, pane 1, data_window 2, price_scale 4,
+  status_line 8, pine_screener 16, all is every bit set. `display.all - display.status_line` works as in
+  TradingView.
+- **`color.from_gradient`**: the alpha is `trunc(fromA * (1 - r) + toA * r)` on the 0 to 255 scale; the
+  red, green and blue mix keeps its fraction until the colour is stored. Found by probe, not documented.
+- **Known differences.** TradingView's `math.sin` differs from .NET's by one unit in the last place on
+  some inputs, so one colour in probe o1 (Circles #1, bar 49) sits on the other side of a gradient step;
+  the test lists it as explained. Colours TradingView reports as `rgba()` text have a rounded alpha, so
+  those compare within 1. plotcandle and plotbar take their wick and border colours from the first bar
+  only (TradingView shows one static colour for each; a script that changes them per bar is not modelled).
+- **Coverage.** `barcolor`, `bgcolor`, `fill`, the colour constants, `display.*`, `format.price`,
+  `hline.style_*` and `location.*` now show as matching a TradingView capture; `plotbar` and `plotcandle`
+  as named in unit tests only.
+- **Sabotages.** 17 (display arithmetic, gradient alpha, default titles, fill sides, arrow defaults, the
+  colour flag, candle wick, plotbar's open, level line style, the display argument, the alert message,
+  shape location, indicator precision, the status-line flag value); all red.
 
 ### Other tests
 

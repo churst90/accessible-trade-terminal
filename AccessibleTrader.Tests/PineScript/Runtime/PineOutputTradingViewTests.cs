@@ -119,6 +119,7 @@ public class PineOutputTradingViewTests
         "bordercolour" => Hex(series.Style.BorderColour ?? PineOutputDefaults.CandleBorderColour),
         "colourup" => Hex(series.Style.ColourUp ?? PineOutputDefaults.ArrowUpColour),
         "colourdown" => Hex(series.Style.ColourDown ?? PineOutputDefaults.ArrowDownColour),
+        "message" => series.AlertMessage ?? "none",
         _ => throw new InvalidOperationException("unknown style field " + field),
     };
 
