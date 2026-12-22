@@ -62,6 +62,13 @@ namespace AccessibleTrader.Core.Services
         /// a workspace load keeps it, and drops a stale saved-height ratio for a pane left empty.
         /// </summary>
         string MoveSeriesToPane(string seriesId, string? pane = null);
+
+        /// <summary>
+        /// Rebuilds every series of <paramref name="indicatorCode"/> on the active chart against the
+        /// provider now registered for it, then recalculates. For an imported Pine script after an
+        /// edit or a delete. Returns how many series it touched.
+        /// </summary>
+        int RebuildSeriesOf(string indicatorCode);
     }
 
     public class SeriesManagementService : ISeriesManagementService
@@ -430,6 +437,102 @@ namespace AccessibleTrader.Core.Services
         }
 
         /// <summary>
+        /// <b>An imported script was edited or deleted: the series on the chart follow it.</b>
+        ///
+        /// <para>The series were built from the old script's plots and levels. An edit can add,
+        /// drop or rename plots and hlines, so each series is rebuilt through
+        /// <see cref="MaterializeSaved"/> against the new metadata, as a restart would: the id, pane,
+        /// parameters, the five switches, colours and sound the user set on a plot that is still
+        /// there, and the levels the user placed are kept. A level the old script declared and the
+        /// new one does not is dropped; a plot that is gone goes with its settings.</para>
+        ///
+        /// <para>With no provider registered (the script was deleted, or its edit no longer runs)
+        /// nothing is rebuilt: the series stay as they are and the recalculation marks them not
+        /// running (<see cref="IndicatorOrchestrator"/>), so nothing the user set is lost.</para>
+        ///
+        /// <para>Only the active chart's series are in the store. Another tab rebuilds from its
+        /// saved config against the new script when it is next opened (<see cref="RestoreSeriesFromSaved"/>).</para>
+        /// </summary>
+        public int RebuildSeriesOf(string indicatorCode)
+        {
+            var targets = _store.State.ActiveSeries
+                .Where(s => !s.IsDrawing
+                         && string.Equals(s.Config.IndicatorCode, indicatorCode, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (targets.Count == 0) return 0;
+
+            var provider = _indicatorEngine.GetProvider(indicatorCode);
+            var meta = provider?.GetIndicators()
+                .FirstOrDefault(m => string.Equals(m.Code, indicatorCode, StringComparison.OrdinalIgnoreCase));
+            if (provider != null && meta != null)
+            {
+                string codeUp = indicatorCode.ToUpperInvariant();
+                var declared = provider.GetDefaultLevels(codeUp).Select(d => d.Name).ToHashSet(StringComparer.Ordinal);
+                var ids = targets.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var rebuilt = _store.State.ActiveSeries.Select(s =>
+                {
+                    if (!ids.Contains(s.Id)) return s;
+                    var fresh = MaterializeSaved(FollowingEdit(s.Config), meta, _modelFactory,
+                        SiblingParameterSets(indicatorCode, exceptSeriesId: s.Id), _indicatorEngine, _indicatorPrefs);
+                    foreach (var gone in fresh.Config.Levels
+                                 .Where(l => !l.IsUserDefined && l.ProviderDefaults != null && !declared.Contains(l.Name)).ToList())
+                        fresh.Config.Levels.Remove(gone);
+                    return fresh;
+                }).ToImmutableList();
+                _store.Dispatch(new UpdateSeriesAction(rebuilt));
+                RenameCohort(indicatorCode, meta);
+
+                var state = _store.State;
+                var focused = state.ActiveSeries.FirstOrDefault(s => s.Id == state.FocusedSeriesId);
+                if (focused != null && ids.Contains(focused.Id)
+                    && focused.ClampComponent(state.FocusedComponentIndex) != state.FocusedComponentIndex)
+                    _store.Dispatch(new SelectComponentAction(focused.ClampComponent(state.FocusedComponentIndex)));
+                PersistWorkspace();
+            }
+
+            _eventBus.Publish(new IndicatorUpdatedEvent(targets[0].Id));
+            return targets.Count;
+        }
+
+        /// <summary>
+        /// The config an edited script's series is rebuilt from: fills and bands are left to the new
+        /// script, since an edit can change them and the user's fill colours are not kept across
+        /// one. <see cref="MaterializeSaved"/> matches the parts by title.
+        /// </summary>
+        internal static SeriesConfig FollowingEdit(SeriesConfig config)
+        {
+            var copy = config.Clone();
+            copy.CloudFills.Clear();
+            copy.ZoneBands.Clear();
+            return copy;
+        }
+
+        /// <summary>
+        /// A Pine part is keyed by its position (<c>p0</c>, <c>p1</c>), so an edit that inserts or
+        /// removes a plot shifts every key after it; matched by key, the user's settings would land
+        /// on another plot. Each saved part takes the key of the part with the same title in
+        /// <paramref name="meta"/>; a part whose title is gone is dropped with its settings (a
+        /// renamed plot is a new plot). Returns true when anything moved or went.
+        /// </summary>
+        internal static bool MatchPinePartsByTitle(SeriesConfig config, IndicatorMetadata meta)
+        {
+            var keyByTitle = meta.Components
+                .Where(m => !string.IsNullOrEmpty(m.DisplayName))
+                .GroupBy(m => m.DisplayName!, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.Ordinal);
+            bool changed = false;
+            foreach (var parts in new[] { config.Components, config.ExcludedComponents })
+            {
+                foreach (var c in parts.ToList())
+                {
+                    if (!keyByTitle.TryGetValue(c.DisplayName ?? "", out var key)) { parts.Remove(c); changed = true; }
+                    else if (c.Name != key) { c.Name = key; changed = true; }
+                }
+            }
+            return changed;
+        }
+
+        /// <summary>
         /// A saved config as a series, EXACTLY as saved: colours, levels, parameters, anchors.
         /// The component arrays start empty; whoever owns the data recomputes them.
         /// </summary>
@@ -470,6 +573,19 @@ namespace AccessibleTrader.Core.Services
             IIndicatorPreferencesService indicatorPrefs,
             int ordinal = 0)
         {
+            // A Pine script edited since this was saved (another tab, the background monitor, a
+            // restart before the workspace was written): its parts are matched by title, and if any
+            // moved, the saved fills and bands name the old keys and give way to the script's own.
+            if (config.IndicatorCode.StartsWith(PineScript.Host.PineIndicatorProvider.CodePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                config = config.Clone();
+                if (MatchPinePartsByTitle(config, meta))
+                {
+                    config.CloudFills.Clear();
+                    config.ZoneBands.Clear();
+                }
+            }
+
             // Convert saved parameters to the factory's tuple list format. Both dictionaries:
             // restoring only the numeric half would silently reset every string parameter
             // (comparison symbol, MA type, pivot period, threshold mode) to its metadata
