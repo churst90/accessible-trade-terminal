@@ -117,4 +117,20 @@ public class PineParserGoldenTests
         Assert.Equal(2, reassign.Span.Column);
         Assert.Equal(3, reassign.Span.Line);
     }
+
+    [Fact]
+    public void SwitchValueStatementFollowedByTupleDeclaration()
+    {
+        string source =
+            "//@version=6\n" +
+            "mode := switch flag\n" +
+            "    \"A\" => 1\n" +
+            "\n" +
+            "[a, b] = ta.macd(close, 12, 26, 9)";
+        var tree = PineParser.Parse(source);
+        Assert.Empty(tree.Diagnostics);
+        Assert.Equal(
+            "(:= mode (switch flag (case \"A\" 1)))\n(tdecl (a b) (call (member ta macd) close 12 26 9))",
+            PineSyntaxDump.Statements(tree));
+    }
 }

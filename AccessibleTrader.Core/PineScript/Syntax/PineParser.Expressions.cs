@@ -153,6 +153,9 @@ public sealed partial class PineParser
     {
         var first = Current;
         var expr = ParsePrimary();
+        if (first.Kind is PineTokenKind.If or PineTokenKind.Switch
+            or PineTokenKind.For or PineTokenKind.While)
+            return expr;
         while (true)
         {
             if (Current.Kind == PineTokenKind.Dot)

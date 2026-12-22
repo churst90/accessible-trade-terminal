@@ -1,6 +1,7 @@
 using System.Globalization;
 using AccessibleTrader.StrategyLab;
 using AccessibleTrader.StrategyLab.PineBank;
+using AccessibleTrader.StrategyLab.PineParse;
 
 // Research numbers must not vary with the OS locale — CLI flags like --fit 0.6 parse with the
 // ambient culture (15 sites below), and every CSV/JSON the lab writes must round-trip. Same
@@ -331,6 +332,7 @@ try
             HasFlag(args.Skip(1).ToArray(), "--counts-only"),
             GetFlag(args.Skip(1).ToArray(), "--priors") ?? "10-18"),
         "pine-bank" => PineBankCommand.Run(args.Skip(1).ToArray()),
+        "pine-parse" => PineParseCommand.Run(args.Skip(1).ToArray()),
         "spec-variants" => await SpecVariantsCommand.RunAsync(
             GetFlag(args.Skip(1).ToArray(), "--snapshots") ?? "../strategy-lab-data",
             all: HasFlag(args.Skip(1).ToArray(), "--all")),
@@ -370,6 +372,7 @@ static int PrintUsage()
     Console.WriteLine("  StrategyLab catalogue export --out <file.json> [--id <spec-id>]  # bundle for the terminal to import");
     Console.WriteLine("  StrategyLab pine-bank [--cases <folder>]... [--case <id>] [--engine att|pinets|all] [--pinets <folder>]");
     Console.WriteLine("           [--node <path>] [--json <out file>] [--verbose]   # Pine conformance bank report");
+    Console.WriteLine("  StrategyLab pine-parse <file or folder>... [--tsv <out>] [--compare <pyne-verdicts.tsv>] [--verbose]");
     Console.WriteLine("  StrategyLab edges list [--class crypto] [--evidence ControlTested]  # what we have MEASURED");
     Console.WriteLine("  StrategyLab edges show <edge-id> | scorable | overlaps | stale | validate");
     Console.WriteLine();
