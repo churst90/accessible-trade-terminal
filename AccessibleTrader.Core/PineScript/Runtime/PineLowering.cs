@@ -91,6 +91,9 @@ public sealed partial class PineLowering
     private readonly List<PineFunctionPlan> _planList = new();
     private readonly Dictionary<PineCallExpression, int> _plotIds =
         new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PineCallExpression, int> _levelIds =
+        new(ReferenceEqualityComparer.Instance);
+    private int _nextLevelId;
     private readonly List<PineUnsupported> _unsupported = new();
     private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
     private int _nextPlotId;
@@ -161,7 +164,9 @@ public sealed partial class PineLowering
         }
         if (symbol.BuiltinValue is { } value)
         {
-            if (!SupportedValues.Contains(value.Name))
+            if (!SupportedValues.Contains(value.Name) &&
+                !PineBuiltinRegistry.IsSupportedConstant(value.Name) &&
+                !PineBuiltinRegistry.IsSupportedTaVariable(value.Name))
                 RecordUnsupported(value.Name, node.Span);
         }
     }
@@ -213,8 +218,11 @@ public sealed partial class PineLowering
             case PineCallExpression call:
                 CheckBuiltins(call);
                 if (!ReferenceEquals(call.Callee, call)) ScanExpression(call.Callee);
-                if (_bound.CallOf(call)?.Builtin?.Name == "plot")
+                string? outputName = _bound.CallOf(call)?.Builtin?.Name;
+                if (outputName is "plot" or "plotshape" or "plotchar" or "plotarrow" or "alertcondition")
                     _plotIds[call] = _nextPlotId++;
+                else if (outputName == "hline")
+                    _levelIds[call] = _nextLevelId++;
                 foreach (var arg in call.Arguments) ScanExpression(arg.Value);
                 break;
             case PineNameExpression name:

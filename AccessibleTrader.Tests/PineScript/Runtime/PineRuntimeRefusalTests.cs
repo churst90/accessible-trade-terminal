@@ -9,14 +9,14 @@ public class PineRuntimeRefusalTests
     [Fact]
     public void UnseededBuiltinIsRefusedByNameLineAndColumnWithNothingRun()
     {
-        string source = "//@version=6\nindicator(\"t\")\nx = ta.vwma(close, 20)\nplot(x, \"x\")";
+        string source = "//@version=6\nindicator(\"t\")\nx = str.upper(\"a\")\nplot(close, \"x\")";
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0);
         var runner = PineRunner.Create(bound, new PineRuntimeOptions());
         Assert.Single(runner.Unsupported);
         var unsupported = runner.Unsupported[0];
-        Assert.Equal("ta.vwma", unsupported.Name);
-        Assert.Equal("ta.vwma is not available in the terminal yet.", unsupported.Message);
+        Assert.Equal("str.upper", unsupported.Name);
+        Assert.Equal("str.upper is not available in the terminal yet.", unsupported.Message);
         Assert.Equal(3, unsupported.Span.Line);
         Assert.Equal(5, unsupported.Span.Column);
         runner.RunHistory(PineRuntimeTestSupport.MakeBars(3));
@@ -28,11 +28,11 @@ public class PineRuntimeRefusalTests
     [Fact]
     public void LoweringListsEachDistinctUnsupportedNameOnceAtFirstUse()
     {
-        string source = "//@version=6\nindicator(\"t\")\na = ta.vwma(close, 2)\nb = ta.ema(close, 2)\nc = ta.vwma(close, 3)\nplot(a + b + c, \"x\")";
+        string source = "//@version=6\nindicator(\"t\")\na = str.upper(\"a\")\nb = ta.ema(close, 2)\nc = str.lower(\"b\")\nplot(b, \"x\")";
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0);
         var result = PineLowering.Lower(bound, new PineRuntimeOptions());
-        Assert.Equal(new[] { "ta.vwma" }, result.Unsupported.Select(u => u.Name).ToArray());
+        Assert.Equal(new[] { "str.upper", "str.lower" }, result.Unsupported.Select(u => u.Name).ToArray());
         Assert.Equal(3, result.Unsupported[0].Span.Line);
         Assert.False(result.Succeeded);
     }

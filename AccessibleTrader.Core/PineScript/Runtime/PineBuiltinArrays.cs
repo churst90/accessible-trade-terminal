@@ -56,6 +56,44 @@ public static partial class PineBuiltinRegistry
         Register("array.unshift", (ctx, args) => ArrayUnshift(Arg(args, 0), Arg(args, 1), ctx.Run));
         Register("array.first", (ctx, args) => ArrayFirst(Arg(args, 0)));
         Register("array.last", (ctx, args) => ArrayLast(Arg(args, 0)));
+        Register("array.median", (ctx, args) =>
+        {
+            var array = ArrayAt(Arg(args, 0));
+            var values = new List<double>();
+            foreach (var item in array.Items)
+                if (!double.IsNaN(item.Number)) values.Add(item.Number);
+            if (values.Count == 0) return PineValue.Na;
+            values.Sort();
+            int count = values.Count;
+            double median = count % 2 == 1 ? values[count / 2]
+                : (values[count / 2 - 1] + values[count / 2]) / 2.0;
+            return PineValue.NumberValue(median);
+        });
+        Register("array.stdev", (ctx, args) =>
+        {
+            var array = ArrayAt(Arg(args, 0));
+            bool biased = !Present(args, 1, out var flag) || PineOps.Truthy(flag);
+            double sum = 0;
+            int count = 0;
+            foreach (var item in array.Items)
+            {
+                if (double.IsNaN(item.Number)) continue;
+                sum += item.Number;
+                count++;
+            }
+            if (count == 0) return PineValue.Na;
+            double mean = sum / count;
+            double squares = 0;
+            foreach (var item in array.Items)
+            {
+                if (double.IsNaN(item.Number)) continue;
+                double diff = item.Number - mean;
+                squares += diff * diff;
+            }
+            double divisor = biased ? count : count - 1;
+            if (divisor <= 0) return PineValue.Na;
+            return PineValue.NumberValue(Math.Sqrt(squares / divisor));
+        });
         Register("array.copy", (ctx, args) =>
         {
             var array = ArrayAt(Arg(args, 0));

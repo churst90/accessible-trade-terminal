@@ -87,8 +87,8 @@ public sealed partial class PineLowering
                 bool flag = literal.Value is bool b && b;
                 return _ => PineValue.BoolValue(flag);
             case PineLiteralKind.Colour:
-                double colour = literal.Value is uint c ? c : 0;
-                return _ => PineValue.NumberValue(colour);
+                uint colour = literal.Value is uint c ? c : 0;
+                return _ => PineValue.ColourValue(colour);
             default:
                 return _ => PineValue.Na;
         }
@@ -99,7 +99,7 @@ public sealed partial class PineLowering
         var symbol = _bound.SymbolOf(name);
         if (symbol is null) return _ => PineValue.Na;
         if (symbol.BuiltinValue is { } builtin)
-            return LowerBuiltinValue(builtin.Name);
+            return LowerBuiltinValue(builtin.Name, scope);
         if (symbol.Kind is PineSymbolKind.Variable or PineSymbolKind.Parameter or PineSymbolKind.LoopVariable)
         {
             if (!scope.TryResolve(symbol, out bool isGlobal, out int slot))
@@ -109,8 +109,18 @@ public sealed partial class PineLowering
         return _ => PineValue.Na;
     }
 
-    private PineEval LowerBuiltinValue(string name)
+    private PineEval LowerTaVariableValue(string name, LowerScope scope) =>
+        PineBuiltinRegistry.BuildTaVariable(name, scope);
+
+    private PineEval LowerBuiltinValue(string name, LowerScope scope)
     {
+        if (PineBuiltinRegistry.IsSupportedConstant(name))
+        {
+            var constant = PineBuiltinRegistry.ConstantValue(name);
+            return _ => constant;
+        }
+        if (PineBuiltinRegistry.IsSupportedTaVariable(name))
+            return LowerTaVariableValue(name, scope);
         switch (name)
         {
             case "na":
@@ -163,7 +173,7 @@ public sealed partial class PineLowering
     {
         var symbol = _bound.SymbolOf(member);
         if (symbol?.BuiltinValue is { } builtin)
-            return LowerBuiltinValue(builtin.Name);
+            return LowerBuiltinValue(builtin.Name, scope);
         if (symbol?.Kind == PineSymbolKind.EnumMember && symbol.EnumName is { } enumName &&
             _enumValues.TryGetValue(enumName + "." + symbol.Name, out var enumValue))
         {
@@ -557,7 +567,8 @@ public sealed partial class PineLowering
         var impl = PineBuiltinRegistry.Find(name);
         if (impl is null) return _ => PineValue.Na;
         var resultType = _bound.TypeOf(call);
-        int plotIdFast = name == "plot" && _plotIds.TryGetValue(call, out int idFast) ? idFast : -1;
+        int plotIdFast = _plotIds.TryGetValue(call, out int idFast) ? idFast : -1;
+        int levelId = _levelIds.TryGetValue(call, out int idLevel) ? idLevel : -1;
         int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
         if (!_options.DisableFastPaths &&
             LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)
@@ -621,7 +632,7 @@ public sealed partial class PineLowering
                     frame.States[stateIndex] = state;
                 }
             }
-            var ctx = new PineCallContext(frame.Run, state, overload, resultType, argTypes, plotId);
+            var ctx = new PineCallContext(frame.Run, state, overload, resultType, argTypes, plotId, levelId);
             return PineBuiltinRegistry.Invoke(impl, ctx, args);
         };
     }

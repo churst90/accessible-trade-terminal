@@ -11,6 +11,8 @@ public sealed class PineRunner
     private readonly PineRunContext? _context;
     private readonly PineFrame? _globalFrame;
     private readonly List<PineBar> _committedBars = new();
+    private readonly List<PineLevel> _levels = new();
+    private readonly HashSet<int> _levelSites = new();
     private FrameSnapshot? _snapshot;
     private bool _formingStarted;
     private int _formingBarIndex = -1;
@@ -42,7 +44,15 @@ public sealed class PineRunner
 
     public IReadOnlyList<PineUnsupported> Unsupported => _unsupported;
     public IReadOnlyList<PinePlotSeries> Plots => _plots.Series;
+    public IReadOnlyList<PineLevel> Levels => _levels;
     public PineRuntimeError? Error { get; private set; }
+
+    internal void RecordLevel(int levelId, string title, double price)
+    {
+        int key = levelId >= 0 ? levelId : -1 - (_levels.Count + 1);
+        if (levelId >= 0 && !_levelSites.Add(key)) return;
+        _levels.Add(new PineLevel(title, price));
+    }
 
     public void RunHistory(IReadOnlyList<PineBar> bars)
     {

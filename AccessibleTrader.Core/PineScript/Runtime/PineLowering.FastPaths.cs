@@ -93,20 +93,29 @@ public sealed partial class PineLowering
             var seriesEval = LowerExpression(seriesExpr, scope);
             string? fixedTitle = null;
             PineEval? titleEval = null;
-            if (binding.Arguments.Count > 1 && binding.Arguments[1] is { } titleExpr)
+            int count = binding.Arguments.Count;
+            var extraEvals = new PineEval?[count];
+            for (int i = 1; i < count; i++)
             {
-                if (titleExpr is AccessibleTrader.Core.PineScript.Syntax.PineLiteralExpression
+                var argExpr = binding.Arguments[i];
+                if (argExpr is null) continue;
+                if (i == 1 && argExpr is AccessibleTrader.Core.PineScript.Syntax.PineLiteralExpression
                     { Kind: AccessibleTrader.Core.PineScript.Syntax.PineLiteralKind.String, Value: string literal })
+                {
                     fixedTitle = literal;
-                else
-                    titleEval = LowerExpression(titleExpr, scope);
+                    continue;
+                }
+                var eval = LowerExpression(argExpr, scope);
+                if (i == 1) titleEval = eval;
+                else extraEvals[i] = eval;
             }
             return frame =>
             {
                 var series = seriesEval(frame);
                 double value = series.IsMissing ? double.NaN : series.Number;
                 string? title = titleEval is null ? fixedTitle : titleEval(frame).AsString;
-                frame.Run.Plots.Record(plotId, title, frame.Run.BarIndex, value);
+                for (int i = 2; i < count; i++) extraEvals[i]?.Invoke(frame);
+                frame.Run.Plots.Record(plotId, title, frame.Run.BarIndex, value, PinePlotKind.Line);
                 return PineValue.Na;
             };
         }
@@ -177,7 +186,7 @@ public sealed partial class PineLowering
                 bool isSma = name == "ta.sma";
                 return frame =>
                 {
-                    var state = (SeriesState)(frame.States[stateIndex] ??= new SeriesState());
+                    var state = (SeriesState)(frame.States[stateIndex] ??= new SeriesState { SkipNa = !isSma });
                     double source = sourceEval(frame).Number;
                     double length = lengthEval is null ? double.NaN : lengthEval(frame).Number;
                     if (isSma) return PineBuiltinRegistry.TaSma(state, source, length);

@@ -19,6 +19,8 @@ internal sealed class SeriesState : IPineRollbackState, IPineBarState
     public List<double> Values { get; set; } = new();
     // The committed previous result (ta.rma, ta.ema).
     public double Prev = double.NaN;
+    // ta.rma and ta.ema ignore na source values; ta.sma and the rest keep them.
+    public bool SkipNa;
     private bool _pending;
     private double _pendingValue;
     private double _pendingPrev;
@@ -39,18 +41,20 @@ internal sealed class SeriesState : IPineRollbackState, IPineBarState
     public void CommitBar()
     {
         if (!_pending) return;
+        _pending = false;
+        if (SkipNa && double.IsNaN(_pendingValue)) return;
         Values.Add(_pendingValue);
         // Trim in batches so a long run does not shift the list on every bar.
         if (Values.Count > 2 * PineLimits.MaxHistory)
             Values.RemoveRange(0, Values.Count - PineLimits.MaxHistory);
         Prev = _pendingPrev;
-        _pending = false;
     }
 
     public object Snapshot() => new SeriesState
     {
         Values = new List<double>(Values),
         Prev = Prev,
+        SkipNa = SkipNa,
         _pending = _pending,
         _pendingValue = _pendingValue,
         _pendingPrev = _pendingPrev,
@@ -60,6 +64,7 @@ internal sealed class SeriesState : IPineRollbackState, IPineBarState
     {
         var other = (SeriesState)snapshot;
         Prev = other.Prev;
+        SkipNa = other.SkipNa;
         _pending = other._pending;
         _pendingValue = other._pendingValue;
         _pendingPrev = other._pendingPrev;
@@ -159,8 +164,16 @@ public static partial class PineBuiltinRegistry
         return PineValue.NumberValue(SmaOfLast(state, source, length));
     }
 
+    // ta.rma and ta.ema ignore na values in the source: an na bar advances neither the seeding count
+    // nor the recursion, and reports the previous result (na before it is seeded).
     internal static PineValue TaSmoothed(SeriesState state, double source, double rawLength, bool wilder)
     {
+        state.SkipNa = true;
+        if (double.IsNaN(source))
+        {
+            state.SetCurrent(source, state.Prev);
+            return PineValue.NumberValue(state.Prev);
+        }
         if (!TryLengthRaw(rawLength, false, out int length))
         {
             state.SetCurrent(source, double.NaN);
@@ -168,7 +181,7 @@ public static partial class PineBuiltinRegistry
         }
         double result;
         if (double.IsNaN(state.Prev))
-            result = SmaOfLast(state, source, length);
+            result = SmaOfLastSkippingCurrent(state, source, length);
         else
         {
             double alpha = wilder ? 1.0 / length : 2.0 / (length + 1.0);
@@ -176,6 +189,18 @@ public static partial class PineBuiltinRegistry
         }
         state.SetCurrent(source, result);
         return PineValue.NumberValue(result);
+    }
+
+    private static double SmaOfLastSkippingCurrent(SeriesState state, double current, int length)
+    {
+        if (length <= 0) return double.NaN;
+        var values = state.Values;
+        if (values.Count < length - 1) return double.NaN;
+        double sum = current;
+        int index = values.Count - 1;
+        for (int back = 1; back < length; back++, index--)
+            sum += values[index];
+        return sum / length;
     }
 
     internal static PineValue TaChangeValue(SeriesState state, double source, double rawLength)
@@ -240,6 +265,12 @@ public static partial class PineBuiltinRegistry
     // alpha * source + (1 - alpha) * previous.
     private static PineValue Smoothed(SeriesState state, double source, PineValue[] args, bool wilder)
     {
+        state.SkipNa = true;
+        if (double.IsNaN(source))
+        {
+            state.SetCurrent(source, state.Prev);
+            return PineValue.NumberValue(state.Prev);
+        }
         if (!TryLength(args, 1, double.NaN, out int length))
         {
             state.SetCurrent(source, double.NaN);
@@ -247,7 +278,7 @@ public static partial class PineBuiltinRegistry
         }
         double result;
         if (double.IsNaN(state.Prev))
-            result = SmaOfLast(state, source, length);
+            result = SmaOfLastSkippingCurrent(state, source, length);
         else
         {
             double alpha = wilder ? 1.0 / length : 2.0 / (length + 1.0);
@@ -263,10 +294,10 @@ public static partial class PineBuiltinRegistry
             stateful: true, createState: () => new SeriesState());
 
         Register("ta.rma", (ctx, args) => Smoothed((SeriesState)ctx.State!, NumberOrNa(args, 0), args, wilder: true),
-            stateful: true, createState: () => new SeriesState());
+            stateful: true, createState: () => new SeriesState { SkipNa = true });
 
         Register("ta.ema", (ctx, args) => Smoothed((SeriesState)ctx.State!, NumberOrNa(args, 0), args, wilder: false),
-            stateful: true, createState: () => new SeriesState());
+            stateful: true, createState: () => new SeriesState { SkipNa = true });
 
         Register("ta.change", (ctx, args) =>
         {

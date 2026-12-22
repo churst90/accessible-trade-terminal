@@ -6,6 +6,8 @@ public sealed class PineRuntimeOptions
 {
     public int TimeframeMultiplier { get; init; } = 60;
     public string TimeframePeriod { get; init; } = "60";
+    public double MinTick { get; init; } = double.NaN;
+    public string TimeZone { get; init; } = "Etc/UTC";
     public IReadOnlyDictionary<string, object?>? InputOverrides { get; init; }
     public CancellationToken CancellationToken { get; init; }
     public int MaxStepsPerBar { get; init; } = 2_000_000;
@@ -94,11 +96,23 @@ public sealed class PineLoweringResult
     public bool Succeeded => Unsupported.Count == 0 && Program is not null;
 }
 
+public enum PinePlotKind
+{
+    Line,
+    Shape,
+    Character,
+    Arrow,
+    AlertCondition,
+}
+
+public sealed record PineLevel(string Title, double Price);
+
 public sealed class PinePlotSeries
 {
     internal readonly List<double> InternalValues = new();
 
     public string Title { get; internal set; } = string.Empty;
+    public PinePlotKind Kind { get; internal set; } = PinePlotKind.Line;
     public IReadOnlyList<double> Values => InternalValues;
 }
 
@@ -109,11 +123,13 @@ public sealed class PinePlotRecorder
     public IReadOnlyList<PinePlotSeries> Series => _series;
     public int PlotCount => _series.Count;
 
-    internal void Record(int plotId, string? title, int barIndex, double value)
+    internal void Record(int plotId, string? title, int barIndex, double value,
+        PinePlotKind kind = PinePlotKind.Line)
     {
         while (_series.Count <= plotId)
-            _series.Add(new PinePlotSeries { Title = $"Plot {_series.Count + 1}" });
+            _series.Add(new PinePlotSeries { Title = $"Plot {_series.Count + 1}", Kind = kind });
         var series = _series[plotId];
+        series.Kind = kind;
         if (!string.IsNullOrEmpty(title) && series.Title.StartsWith("Plot ", StringComparison.Ordinal))
             series.Title = title!;
         var values = series.InternalValues;

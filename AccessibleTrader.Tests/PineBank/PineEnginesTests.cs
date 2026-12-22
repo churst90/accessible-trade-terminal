@@ -153,14 +153,14 @@ public class PineEnginesTests
             Id = c.Id, Title = c.Title, ScriptFile = c.ScriptFile, CaptureFile = c.CaptureFile,
             Symbol = c.Symbol, IntervalSeconds = c.IntervalSeconds, Captured = c.Captured,
             Source = c.Source, Licence = c.Licence, Plots = c.Plots,
-            Script = "//@version=6\nindicator(\"test\")\nplot(ta.vwma(close, 5), \"p\")",
+            Script = "//@version=6\nindicator(\"test\")\nplot(str.upper(\"a\") == \"A\" ? close : close, \"p\")",
             Bars = c.Bars, PlotValues = c.PlotValues,
         };
         PineEngineResult result = new AttPineEngine().Run(unsupported, CancellationToken.None);
 
         Assert.Equal(PineEngineStatus.NotImplemented, result.Status);
         Assert.StartsWith("Not available yet: ", result.Message);
-        Assert.Contains("ta.vwma", result.Message);
+        Assert.Contains("str.upper", result.Message);
         Assert.Null(result.Plots);
     }
 

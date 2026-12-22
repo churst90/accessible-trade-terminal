@@ -1,0 +1,282 @@
+using AccessibleTrader.Core.PineScript.Semantics;
+
+namespace AccessibleTrader.Core.PineScript.Runtime;
+
+internal readonly record struct PineColour(double R, double G, double B, double T)
+{
+    public uint ToArgb()
+    {
+        byte r = (byte)Math.Clamp(Math.Round(R, MidpointRounding.AwayFromZero), 0, 255);
+        byte g = (byte)Math.Clamp(Math.Round(G, MidpointRounding.AwayFromZero), 0, 255);
+        byte b = (byte)Math.Clamp(Math.Round(B, MidpointRounding.AwayFromZero), 0, 255);
+        double t = Math.Clamp(T, 0, 100);
+        byte a = (byte)Math.Clamp(Math.Round((100 - t) * 255 / 100, MidpointRounding.AwayFromZero), 0, 255);
+        return ((uint)a << 24) | ((uint)r << 16) | ((uint)g << 8) | b;
+    }
+}
+
+internal sealed class RandomState : IPineRollbackState
+{
+    public bool Seeded;
+    public ulong Rng;
+    public long Seed;
+
+    public void SeedWith(long seed)
+    {
+        Seeded = true;
+        Seed = seed;
+        ulong x = (ulong)seed + 0x9E3779B97F4A7C15UL;
+        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+        x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
+        Rng = x ^ (x >> 31);
+        if (Rng == 0) Rng = 0x2545F4914F6CDD1DUL;
+    }
+
+    public double Next()
+    {
+        Rng ^= Rng >> 12;
+        Rng ^= Rng << 25;
+        Rng ^= Rng >> 27;
+        ulong result = Rng * 0x2545F4914F6CDD1DUL;
+        return (result >> 11) * (1.0 / 9007199254740992.0);
+    }
+
+    public object Snapshot() => new RandomState { Seeded = Seeded, Rng = Rng, Seed = Seed };
+
+    public void Restore(object snapshot)
+    {
+        var other = (RandomState)snapshot;
+        Seeded = other.Seeded;
+        Rng = other.Rng;
+        Seed = other.Seed;
+    }
+}
+
+public static partial class PineBuiltinRegistry
+{
+    private static readonly Dictionary<string, double> MathConstants = new(StringComparer.Ordinal)
+    {
+        ["math.pi"] = 3.1415926535897932,
+        ["math.e"] = 2.7182818284590452,
+        ["math.phi"] = 1.6180339887498948,
+        ["math.rphi"] = 0.6180339887498948,
+    };
+
+    private static readonly Dictionary<string, uint> ColourConstants = new(StringComparer.Ordinal)
+    {
+        ["color.aqua"] = 0xFF00BCD4,
+        ["color.black"] = 0xFF363A45,
+        ["color.blue"] = 0xFF2962FF,
+        ["color.fuchsia"] = 0xFFE040FB,
+        ["color.gray"] = 0xFF787B86,
+        ["color.green"] = 0xFF4CAF50,
+        ["color.lime"] = 0xFF00E676,
+        ["color.maroon"] = 0xFF880E4F,
+        ["color.navy"] = 0xFF311B92,
+        ["color.olive"] = 0xFF808000,
+        ["color.orange"] = 0xFFFF9800,
+        ["color.purple"] = 0xFF9C27B0,
+        ["color.red"] = 0xFFF23645,
+        ["color.silver"] = 0xFFB2B5BE,
+        ["color.teal"] = 0xFF089981,
+        ["color.white"] = 0xFFFFFFFF,
+        ["color.yellow"] = 0xFFFDD835,
+    };
+
+    private static readonly string[] OutputConstantPrefixes =
+    {
+        "shape.", "location.", "size.", "plot.", "hline.", "display.", "format.",
+    };
+
+    private static readonly Lazy<Dictionary<string, int>> OtherConstantIds = new(() =>
+    {
+        var names = PineBuiltins.Instance.Constants.Keys
+            .Where(n => OutputConstantPrefixes.Any(p => n.StartsWith(p, StringComparison.Ordinal)))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+        var ids = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < names.Count; i++) ids[names[i]] = i + 1;
+        return ids;
+    });
+
+    internal static bool IsSupportedConstant(string name) =>
+        MathConstants.ContainsKey(name) || ColourConstants.ContainsKey(name) || OtherConstantIds.Value.ContainsKey(name);
+
+    internal static PineValue ConstantValue(string name)
+    {
+        if (MathConstants.TryGetValue(name, out double number)) return PineValue.NumberValue(number);
+        if (ColourConstants.TryGetValue(name, out uint argb)) return PineValue.ColourValue(argb);
+        if (OtherConstantIds.Value.TryGetValue(name, out int id)) return PineValue.NumberValue(id);
+        return PineValue.Na;
+    }
+
+    internal static PineColour DecodeColour(PineValue value)
+    {
+        if (value.Reference is PineColour colour) return colour;
+        uint argb = (uint)value.Number;
+        byte a = (byte)(argb >> 24);
+        byte r = (byte)(argb >> 16);
+        byte g = (byte)(argb >> 8);
+        byte b = (byte)argb;
+        double t = (255 - a) * 100.0 / 255.0;
+        return new PineColour(r, g, b, t);
+    }
+
+    private static PineValue EncodeColour(PineColour colour) =>
+        new(colour.ToArgb(), colour);
+
+    private static void RegisterLibraryMathColor()
+    {
+        Register("math.acos", (ctx, args) => Unary(args, Math.Acos));
+        Register("math.asin", (ctx, args) => Unary(args, Math.Asin));
+        Register("math.atan", (ctx, args) => Unary(args, Math.Atan));
+        Register("math.cos", (ctx, args) => Unary(args, Math.Cos));
+        Register("math.sin", (ctx, args) => Unary(args, Math.Sin));
+        Register("math.tan", (ctx, args) => Unary(args, Math.Tan));
+        Register("math.exp", (ctx, args) => Unary(args, Math.Exp));
+        Register("math.todegrees", (ctx, args) => Unary(args, x => x * 180.0 / Math.PI));
+        Register("math.toradians", (ctx, args) => Unary(args, x => x * Math.PI / 180.0));
+        Register("math.log10", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value) || value.Number <= 0) return PineValue.Na;
+            return PineValue.NumberValue(Math.Log10(value.Number));
+        });
+        Register("math.round_to_mintick", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value) || IsNa(ctx, 0, value)) return PineValue.Na;
+            double tick = ctx.Options.MinTick;
+            if (double.IsNaN(tick) || tick <= 0 || double.IsInfinity(tick)) return PineValue.Na;
+            return PineValue.NumberValue(
+                Math.Round(value.Number / tick, MidpointRounding.AwayFromZero) * tick);
+        });
+        Register("math.avg", (ctx, args) =>
+        {
+            double sum = 0;
+            int count = 0;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (!Present(args, i, out var value)) continue;
+                if (IsNa(ctx, i, value)) return PineValue.Na;
+                sum += value.Number;
+                count++;
+            }
+            return count == 0 ? PineValue.Na : PineValue.NumberValue(sum / count);
+        });
+        Register("math.sum", (ctx, args) =>
+        {
+            var state = (NonNaState)ctx.State!;
+            double source = NumberOrNa(args, 0);
+            state.SetCurrent(source);
+            if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
+            double sum = SumOfLast(state, source, length);
+            return double.IsNaN(sum) ? PineValue.Na : PineValue.NumberValue(sum);
+        }, stateful: true, createState: () => new NonNaState());
+        Register("math.random", (ctx, args) =>
+        {
+            var state = (RandomState)ctx.State!;
+            if (!state.Seeded)
+            {
+                long seed = 1;
+                if (Present(args, 2, out var seedValue) && !double.IsNaN(seedValue.Number))
+                    seed = (long)Math.Truncate(seedValue.Number);
+                state.SeedWith(seed);
+            }
+            double min = Present(args, 0, out var minValue) && !double.IsNaN(minValue.Number) ? minValue.Number : 0;
+            double max = Present(args, 1, out var maxValue) && !double.IsNaN(maxValue.Number) ? maxValue.Number : 1;
+            if (double.IsNaN(min) || double.IsNaN(max) || max <= min) return PineValue.Na;
+            return PineValue.NumberValue(min + state.Next() * (max - min));
+        }, stateful: true, createState: () => new RandomState());
+
+        Register("color.r", (ctx, args) => ColourPart(ctx, args, 0));
+        Register("color.g", (ctx, args) => ColourPart(ctx, args, 1));
+        Register("color.b", (ctx, args) => ColourPart(ctx, args, 2));
+        Register("color.t", (ctx, args) => ColourPart(ctx, args, 3));
+        Register("color.new", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var colourValue) || IsNa(ctx, 0, colourValue)) return PineValue.Na;
+            double transp = 0;
+            if (Present(args, 1, out var transpValue))
+            {
+                if (double.IsNaN(transpValue.Number)) return PineValue.Na;
+                transp = transpValue.Number;
+            }
+            var colour = DecodeColour(colourValue);
+            return EncodeColour(colour with { T = transp });
+        });
+        Register("color.rgb", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var r) || !Present(args, 1, out var g) || !Present(args, 2, out var b))
+                return PineValue.Na;
+            if (double.IsNaN(r.Number) || double.IsNaN(g.Number) || double.IsNaN(b.Number))
+                return PineValue.Na;
+            double transp = 0;
+            if (Present(args, 3, out var t))
+            {
+                if (double.IsNaN(t.Number)) return PineValue.Na;
+                transp = t.Number;
+            }
+            return EncodeColour(new PineColour(
+                Math.Clamp(r.Number, 0, 255), Math.Clamp(g.Number, 0, 255),
+                Math.Clamp(b.Number, 0, 255), transp));
+        });
+        Register("color.from_gradient", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value) || !Present(args, 1, out var bottom) ||
+                !Present(args, 2, out var top) || !Present(args, 3, out var bottomColour) ||
+                !Present(args, 4, out var topColour))
+                return PineValue.Na;
+            if (double.IsNaN(value.Number) || double.IsNaN(bottom.Number) || double.IsNaN(top.Number) ||
+                IsNa(ctx, 3, bottomColour) || IsNa(ctx, 4, topColour))
+                return PineValue.Na;
+            double span = top.Number - bottom.Number;
+            double ratio;
+            if (span == 0)
+                ratio = value.Number > bottom.Number ? 1.0 : 0.0;
+            else
+                ratio = Math.Clamp((value.Number - bottom.Number) / span, 0.0, 1.0);
+            var from = DecodeColour(bottomColour);
+            var to = DecodeColour(topColour);
+            return EncodeColour(new PineColour(
+                from.R + (to.R - from.R) * ratio,
+                from.G + (to.G - from.G) * ratio,
+                from.B + (to.B - from.B) * ratio,
+                from.T + (to.T - from.T) * ratio));
+        });
+    }
+
+    private static PineValue Unary(PineValue[] args, Func<double, double> function)
+    {
+        if (!Present(args, 0, out var value)) return PineValue.Na;
+        if (double.IsNaN(value.Number)) return PineValue.Na;
+        double result = function(value.Number);
+        return double.IsNaN(result) ? PineValue.Na : PineValue.NumberValue(result);
+    }
+
+    private static PineValue ColourPart(in PineCallContext ctx, PineValue[] args, int part)
+    {
+        if (!Present(args, 0, out var value) || IsNa(ctx, 0, value)) return PineValue.Na;
+        var colour = DecodeColour(value);
+        return part switch
+        {
+            0 => PineValue.NumberValue(colour.R),
+            1 => PineValue.NumberValue(colour.G),
+            2 => PineValue.NumberValue(colour.B),
+            _ => PineValue.NumberValue(colour.T),
+        };
+    }
+
+    // The sum of the last length non-na values, the current call's value included when it is not na.
+    internal static double SumOfLast(NonNaState state, double current, int length)
+    {
+        if (length <= 0) return double.NaN;
+        bool currentValid = !double.IsNaN(current);
+        int available = state.Values.Count + (currentValid ? 1 : 0);
+        if (available < length) return double.NaN;
+        double sum = currentValid ? current : 0;
+        int need = currentValid ? length - 1 : length;
+        int index = state.Values.Count - 1;
+        for (int i = 0; i < need; i++, index--) sum += state.Values[index];
+        return sum;
+    }
+}

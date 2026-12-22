@@ -10,7 +10,8 @@ public readonly struct PineCallContext
         PineBuiltinOverload? overload,
         PineValueType? resultType,
         PineValueType?[] argumentTypes,
-        int plotId)
+        int plotId,
+        int levelId = -1)
     {
         Run = run;
         State = state;
@@ -18,6 +19,7 @@ public readonly struct PineCallContext
         ResultType = resultType;
         ArgumentTypes = argumentTypes;
         PlotId = plotId;
+        LevelId = levelId;
     }
 
     internal PineRunContext Run { get; }
@@ -26,6 +28,7 @@ public readonly struct PineCallContext
     internal PineValueType? ResultType { get; }
     internal PineValueType?[] ArgumentTypes { get; }
     internal int PlotId { get; }
+    internal int LevelId { get; }
 
     public int Version => Run.Version;
     public PineRuntimeOptions Options => Run.Options;
@@ -52,6 +55,9 @@ public static partial class PineBuiltinRegistry
         RegisterMaps();
         RegisterMatrices();
         RegisterTa();
+        RegisterLibraryMathColor();
+        RegisterLibraryOutput();
+        RegisterLibraryTaCore();
     }
 
     public static bool Has(string name) => Registry.ContainsKey(name);
@@ -343,7 +349,7 @@ public static partial class PineBuiltinRegistry
             double value = double.NaN;
             if (Present(args, 0, out var series))
                 value = series.Number;
-            ctx.Run.Plots.Record(ctx.PlotId, title, ctx.Run.BarIndex, value);
+            ctx.Run.Plots.Record(ctx.PlotId, title, ctx.Run.BarIndex, value, PinePlotKind.Line);
             return PineValue.Na;
         });
     }
