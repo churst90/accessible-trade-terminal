@@ -1,0 +1,35 @@
+//@version=6
+indicator("ATT probe v6g")
+enum Dir
+    up = "Going up"
+    flat
+    down
+type Counter
+    int v = 0
+method bump(Counter this, int n) =>
+    this.v += n
+    this.v
+method sm(float x, int n) =>
+    ta.sma(x, n)
+method total(array<float> a) =>
+    float s = 0
+    for x in a
+        s += x
+    s
+Dir d = bar_index % 3 == 0 ? Dir.up : bar_index % 3 == 1 ? Dir.flat : Dir.down
+plot(d == Dir.up ? 1 : d == Dir.flat ? 2 : 3, "e01 enum value")
+plot(d[1] == Dir.down ? 1 : 0, "e02 enum history")
+var Dir last = Dir.flat
+if d == Dir.down
+    last := Dir.down
+plot(last == Dir.down ? 1 : 0, "e03 var enum")
+plot(str.length(str.tostring(d)), "e04 enum tostring length")
+var c = Counter.new()
+plot(c.bump(2), "e05 method on var object")
+plot(Counter.new(5).bump(1), "e06 method on fresh object")
+float src = bar_index
+plot(src.sm(2), "e07 method with ta site 1")
+plot((src * 2).sm(3), "e08 method with ta site 2")
+arr = array.from(1.0, 2.0, bar_index)
+plot(arr.total(), "e09 method on array")
+plot(bump(c, 1), "e10 method called as function")

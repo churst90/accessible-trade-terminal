@@ -1,0 +1,12 @@
+# TradingView's plotted values for the first 13 bars of v6g.pine (BITSTAMP:BTCUSD, 240 minutes, captured 2026-12-21).
+# Every value depends only on bar_index (and timeframe.multiplier = 240), so any 13 bars reproduce it. na = no value.
+e01 enum value	1.0	2.0	3.0	1.0	2.0	3.0	1.0	2.0	3.0	1.0	2.0	3.0	1.0
+e02 enum history	0.0	0.0	0.0	1.0	0.0	0.0	1.0	0.0	0.0	1.0	0.0	0.0	1.0
+e03 var enum	0.0	0.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0
+e04 enum tostring length	8.0	4.0	4.0	8.0	4.0	4.0	8.0	4.0	4.0	8.0	4.0	4.0	8.0
+e05 method on var object	2.0	5.0	8.0	11.0	14.0	17.0	20.0	23.0	26.0	29.0	32.0	35.0	38.0
+e06 method on fresh object	6.0	6.0	6.0	6.0	6.0	6.0	6.0	6.0	6.0	6.0	6.0	6.0	6.0
+e07 method with ta site 1	na	0.5	1.5	2.5	3.5	4.5	5.5	6.5	7.5	8.5	9.5	10.5	11.5
+e08 method with ta site 2	na	na	2.0	4.0	6.0	8.0	10.0	12.0	14.0	16.0	18.0	20.0	22.0
+e09 method on array	3.0	4.0	5.0	6.0	7.0	8.0	9.0	10.0	11.0	12.0	13.0	14.0	15.0
+e10 method called as function	3.0	6.0	9.0	12.0	15.0	18.0	21.0	24.0	27.0	30.0	33.0	36.0	39.0

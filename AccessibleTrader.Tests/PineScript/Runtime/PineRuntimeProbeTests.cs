@@ -33,14 +33,14 @@ public class PineRuntimeProbeTests
             .Select(f => new object[] { Path.GetFileNameWithoutExtension(f) });
 
     [Fact]
-    public void VacuityNineFilesAndOneHundredThirtyThreePlotLines()
+    public void VacuityTwelveFilesAndOneHundredSixtyOnePlotLines()
     {
         var files = Directory.GetFiles(ProbesDir(), "*.pine");
-        Assert.Equal(9, files.Length);
+        Assert.Equal(12, files.Length);
         int lines = files.Sum(f =>
             File.ReadAllLines(Path.ChangeExtension(f, ".expected.tsv"))
                 .Count(l => !string.IsNullOrWhiteSpace(l) && !l.StartsWith("#", StringComparison.Ordinal)));
-        Assert.Equal(133, lines);
+        Assert.Equal(161, lines);
     }
 
     [Theory]

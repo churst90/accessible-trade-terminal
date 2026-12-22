@@ -1,0 +1,12 @@
+# TradingView's plotted values for the first 13 bars of v6h.pine (BITSTAMP:BTCUSD, 240 minutes, captured 2026-12-21).
+# Every value depends only on bar_index (and timeframe.multiplier = 240), so any 13 bars reproduce it. na = no value.
+m01 put returns previous	na	0.0	1.0	2.0	3.0	4.0	5.0	6.0	7.0	8.0	9.0	10.0	11.0
+m02 size	1.0	1.0	1.0	2.0	2.0	3.0	3.0	4.0	4.0	5.0	5.0	6.0	6.0
+m03 get missing	na	na	na	na	na	na	na	na	na	na	na	na	na
+m04 size after puts	2.0	1.0	2.0	2.0	3.0	3.0	4.0	4.0	5.0	5.0	6.0	6.0	7.0
+m05 last value	0.0	1.0	20.0	20.0	40.0	40.0	60.0	60.0	80.0	80.0	100.0	100.0	120.0
+m06 contains after remove	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+m07 map is reference	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0
+m08 copy is separate	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0	99.0
+m09 key order	100.0	100.0	100.0	100.0	100.0	100.0	100.0	100.0	100.0	100.0	100.0	100.0	100.0
+m10 re-put keeps place	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0

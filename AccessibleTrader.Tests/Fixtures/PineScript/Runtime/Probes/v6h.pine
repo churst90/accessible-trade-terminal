@@ -1,0 +1,33 @@
+//@version=6
+indicator("ATT probe v6h")
+var m = map.new<string, float>()
+prev = m.put("a", bar_index)
+plot(prev, "m01 put returns previous")
+plot(m.size(), "m02 size")
+plot(m.get("zz"), "m03 get missing")
+if bar_index % 2 == 0 and bar_index < 20
+    m.put("b" + str.tostring(bar_index), bar_index * 10)
+plot(m.size(), "m04 size after puts")
+v = m.values()
+plot(v.size() > 0 ? v.get(v.size() - 1) : -1, "m05 last value")
+if bar_index % 4 == 0 and m.contains("b0")
+    m.remove("b0")
+plot(m.contains("b0") ? 1 : 0, "m06 contains after remove")
+m2 = map.new<int, int>()
+m2.put(1, bar_index)
+m3 = m2
+m3.put(1, 99)
+plot(m2.get(1), "m07 map is reference")
+m4 = m2.copy()
+m4.put(1, 7)
+plot(m2.get(1), "m08 copy is separate")
+var mk = map.new<int, int>()
+if bar_index < 20
+    mk.put(100 - bar_index, bar_index)
+plot(mk.keys().get(0), "m09 key order")
+var mo = map.new<int, int>()
+if bar_index == 0
+    mo.put(1, 0)
+    mo.put(2, 0)
+mo.put(1, bar_index)
+plot(mo.keys().get(0), "m10 re-put keeps place")

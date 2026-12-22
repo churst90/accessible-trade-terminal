@@ -1,0 +1,21 @@
+//@version=6
+indicator("ATT probe v6i")
+mx = matrix.new<float>(2, 3, 0)
+mx.set(1, 2, bar_index)
+plot(mx.get(1, 2), "x01 set get")
+plot(mx.get(0, 0), "x02 initial")
+plot(mx.rows() * 10 + mx.columns(), "x03 shape")
+var acc = matrix.new<float>(0, 2)
+acc.add_row(acc.rows(), array.from(float(bar_index), bar_index * 2.0))
+if acc.rows() > 3
+    acc.remove_row(0)
+plot(acc.rows(), "x04 var rows")
+plot(acc.get(0, 1), "x05 oldest row col1")
+mr = mx
+mr.set(0, 0, 5)
+plot(mx.get(0, 0), "x06 matrix is reference")
+mc = mx.copy()
+mc.set(0, 1, 9)
+plot(mx.get(0, 1), "x07 copy is separate")
+r = acc.row(acc.rows() - 1)
+plot(r.get(1), "x08 row array")
