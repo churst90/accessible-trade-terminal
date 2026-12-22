@@ -75,7 +75,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "array<int>"
@@ -103,7 +103,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -156,16 +156,15 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<T>"
       },
       {
        "name": "val",
-       "type": "series int|float"
+       "type": "series int|float|string"
       },
       {
        "name": "sort_field",
-       "type": "any",
-       "optional": true
+       "type": "const int|string"
       }
      ],
      "returns": "series int"
@@ -218,16 +217,15 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<T>"
       },
       {
        "name": "val",
-       "type": "series int|float"
+       "type": "series int|float|string"
       },
       {
        "name": "sort_field",
-       "type": "any",
-       "optional": true
+       "type": "const int|string"
       }
      ],
      "returns": "series int"
@@ -280,16 +278,15 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<T>"
       },
       {
        "name": "val",
-       "type": "series int|float"
+       "type": "series int|float|string"
       },
       {
        "name": "sort_field",
-       "type": "any",
-       "optional": true
+       "type": "const int|string"
       }
      ],
      "returns": "series int"
@@ -480,11 +477,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series enum"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series enum",
        "variadic": true
       }
      ],
@@ -494,11 +491,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series label"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series label",
        "variadic": true
       }
      ],
@@ -508,11 +505,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series line"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series line",
        "variadic": true
       }
      ],
@@ -522,11 +519,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series box"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series box",
        "variadic": true
       }
      ],
@@ -536,11 +533,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series table"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series table",
        "variadic": true
       }
      ],
@@ -550,11 +547,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series linefill"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series linefill",
        "variadic": true
       }
      ],
@@ -564,11 +561,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series string"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series string",
        "variadic": true
       }
      ],
@@ -578,11 +575,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series color"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series color",
        "variadic": true
       }
      ],
@@ -592,11 +589,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series int"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series int",
        "variadic": true
       }
      ],
@@ -606,11 +603,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series int|float"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series int|float",
        "variadic": true
       }
      ],
@@ -620,11 +617,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series bool"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series bool",
        "variadic": true
       }
      ],
@@ -657,11 +654,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series enum"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series enum",
        "variadic": true
       }
      ],
@@ -671,11 +668,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series label"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series label",
        "variadic": true
       }
      ],
@@ -685,11 +682,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series line"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series line",
        "variadic": true
       }
      ],
@@ -699,11 +696,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series box"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series box",
        "variadic": true
       }
      ],
@@ -713,11 +710,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series table"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series table",
        "variadic": true
       }
      ],
@@ -727,11 +724,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series linefill"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series linefill",
        "variadic": true
       }
      ],
@@ -741,11 +738,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series string"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series string",
        "variadic": true
       }
      ],
@@ -755,11 +752,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series color"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series color",
        "variadic": true
       }
      ],
@@ -769,11 +766,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series int"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series int",
        "variadic": true
       }
      ],
@@ -783,11 +780,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series int|float"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series int|float",
        "variadic": true
       }
      ],
@@ -797,11 +794,11 @@
      "params": [
       {
        "name": "arg0",
-       "type": "any"
+       "type": "series bool"
       },
       {
        "name": "arg1",
-       "type": "any",
+       "type": "series bool",
        "variadic": true
       }
      ],
@@ -990,7 +987,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -1003,8 +1000,7 @@
       },
       {
        "name": "nth",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series float"
@@ -1013,12 +1009,11 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "nth",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -1051,7 +1046,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "nth",
@@ -1085,7 +1080,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -1112,7 +1107,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -1125,8 +1120,7 @@
       },
       {
        "name": "nth",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series float"
@@ -1135,12 +1129,11 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "nth",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -1173,7 +1166,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "nth",
@@ -1207,7 +1200,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -1560,7 +1553,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "percentage",
@@ -1596,7 +1589,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "percentage",
@@ -1632,7 +1625,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "index",
@@ -1706,7 +1699,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -1912,7 +1905,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float|string>"
+       "type": "array<T>"
       },
       {
        "name": "order",
@@ -1920,8 +1913,7 @@
       },
       {
        "name": "sort_field",
-       "type": "any",
-       "optional": true
+       "type": "const int|string"
       }
      ],
      "returns": "void"
@@ -1978,7 +1970,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float|string>"
+       "type": "array<T>"
       },
       {
        "name": "order",
@@ -1988,7 +1980,7 @@
       },
       {
        "name": "sort_field",
-       "type": "any",
+       "type": "const int|string",
        "optional": true
       }
      ],
@@ -2017,7 +2009,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "array<int>"
@@ -2051,7 +2043,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "biased",
@@ -2085,7 +2077,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       }
      ],
      "returns": "series int"
@@ -2142,7 +2134,7 @@
      "params": [
       {
        "name": "id",
-       "type": "array<int|float>"
+       "type": "array<int>"
       },
       {
        "name": "biased",
@@ -2368,7 +2360,7 @@
      "params": [
       {
        "name": "x",
-       "type": "simple int|float|bool"
+       "type": "input bool"
       }
      ],
      "returns": "input bool"
@@ -2377,7 +2369,7 @@
      "params": [
       {
        "name": "x",
-       "type": "simple int|float|bool"
+       "type": "simple bool"
       }
      ],
      "returns": "simple bool"
@@ -2386,7 +2378,7 @@
      "params": [
       {
        "name": "x",
-       "type": "simple int|float|bool"
+       "type": "series int|float|bool"
       }
      ],
      "returns": "series bool"
@@ -3633,7 +3625,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const color"
+       "type": "input color"
       }
      ],
      "returns": "input color"
@@ -3642,7 +3634,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const color"
+       "type": "simple color"
       }
      ],
      "returns": "simple color"
@@ -3651,7 +3643,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const color"
+       "type": "series color"
       }
      ],
      "returns": "series color"
@@ -3678,7 +3670,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "input color"
       }
      ],
      "returns": "input float"
@@ -3687,7 +3679,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "simple color"
       }
      ],
      "returns": "simple float"
@@ -3696,7 +3688,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "series color"
       }
      ],
      "returns": "series float"
@@ -3757,7 +3749,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "input color"
       }
      ],
      "returns": "input float"
@@ -3766,7 +3758,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "simple color"
       }
      ],
      "returns": "simple float"
@@ -3775,7 +3767,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "series color"
       }
      ],
      "returns": "series float"
@@ -3806,11 +3798,11 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "input color"
       },
       {
        "name": "transp",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input color"
@@ -3819,11 +3811,11 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "simple color"
       },
       {
        "name": "transp",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple color"
@@ -3832,11 +3824,11 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "series color"
       },
       {
        "name": "transp",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series color"
@@ -3863,7 +3855,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "input color"
       }
      ],
      "returns": "input float"
@@ -3872,7 +3864,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "simple color"
       }
      ],
      "returns": "simple float"
@@ -3881,7 +3873,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "series color"
       }
      ],
      "returns": "series float"
@@ -3922,19 +3914,19 @@
      "params": [
       {
        "name": "red",
-       "type": "const int|float"
+       "type": "input int|float"
       },
       {
        "name": "green",
-       "type": "const int|float"
+       "type": "input int|float"
       },
       {
        "name": "blue",
-       "type": "const int|float"
+       "type": "input int|float"
       },
       {
        "name": "transp",
-       "type": "const int|float",
+       "type": "input int|float",
        "optional": true,
        "default": "0"
       }
@@ -3945,19 +3937,19 @@
      "params": [
       {
        "name": "red",
-       "type": "const int|float"
+       "type": "simple int|float"
       },
       {
        "name": "green",
-       "type": "const int|float"
+       "type": "simple int|float"
       },
       {
        "name": "blue",
-       "type": "const int|float"
+       "type": "simple int|float"
       },
       {
        "name": "transp",
-       "type": "const int|float",
+       "type": "simple int|float",
        "optional": true,
        "default": "0"
       }
@@ -3968,19 +3960,19 @@
      "params": [
       {
        "name": "red",
-       "type": "const int|float"
+       "type": "series int|float"
       },
       {
        "name": "green",
-       "type": "const int|float"
+       "type": "series int|float"
       },
       {
        "name": "blue",
-       "type": "const int|float"
+       "type": "series int|float"
       },
       {
        "name": "transp",
-       "type": "const int|float",
+       "type": "series int|float",
        "optional": true,
        "default": "0"
       }
@@ -4009,7 +4001,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "input color"
       }
      ],
      "returns": "input float"
@@ -4018,7 +4010,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "simple color"
       }
      ],
      "returns": "simple float"
@@ -4027,7 +4019,7 @@
      "params": [
       {
        "name": "color",
-       "type": "const color"
+       "type": "series color"
       }
      ],
      "returns": "series float"
@@ -4057,8 +4049,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -4111,8 +4102,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -4192,11 +4182,11 @@
      "params": [
       {
        "name": "plot1",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "plot2",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "color",
@@ -4237,11 +4227,11 @@
      "params": [
       {
        "name": "plot1",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "plot2",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "top_value",
@@ -4336,11 +4326,11 @@
      "params": [
       {
        "name": "plot1",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "plot2",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "color",
@@ -4381,11 +4371,11 @@
      "params": [
       {
        "name": "plot1",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "plot2",
-       "type": "plot|hline"
+       "type": "plot"
       },
       {
        "name": "top_value",
@@ -4449,7 +4439,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series color"
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -4458,7 +4448,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series color"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -4467,7 +4457,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series color"
+       "type": "series bool"
       }
      ],
      "returns": "series bool"
@@ -4493,7 +4483,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series color"
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -4502,7 +4492,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series color"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -4529,7 +4519,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -4538,7 +4528,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -4547,7 +4537,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -4834,8 +4824,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -5926,18 +5915,15 @@
       },
       {
        "name": "minval",
-       "type": "const int|float",
-       "optional": true
+       "type": "const int|float"
       },
       {
        "name": "maxval",
-       "type": "const int|float",
-       "optional": true
+       "type": "const int|float"
       },
       {
        "name": "step",
-       "type": "const int|float",
-       "optional": true
+       "type": "const int|float"
       },
       {
        "name": "tooltip",
@@ -6041,18 +6027,15 @@
       },
       {
        "name": "minval",
-       "type": "const int|float",
-       "optional": true
+       "type": "const int|float"
       },
       {
        "name": "maxval",
-       "type": "const int|float",
-       "optional": true
+       "type": "const int|float"
       },
       {
        "name": "step",
-       "type": "const int|float",
-       "optional": true
+       "type": "const int|float"
       },
       {
        "name": "tooltip",
@@ -6156,18 +6139,15 @@
       },
       {
        "name": "minval",
-       "type": "const int",
-       "optional": true
+       "type": "const int"
       },
       {
        "name": "maxval",
-       "type": "const int",
-       "optional": true
+       "type": "const int"
       },
       {
        "name": "step",
-       "type": "const int",
-       "optional": true
+       "type": "const int"
       },
       {
        "name": "tooltip",
@@ -6271,18 +6251,15 @@
       },
       {
        "name": "minval",
-       "type": "const int",
-       "optional": true
+       "type": "const int"
       },
       {
        "name": "maxval",
-       "type": "const int",
-       "optional": true
+       "type": "const int"
       },
       {
        "name": "step",
-       "type": "const int",
-       "optional": true
+       "type": "const int"
       },
       {
        "name": "tooltip",
@@ -7188,7 +7165,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input int"
@@ -7197,7 +7174,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple int"
@@ -7206,7 +7183,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series int"
@@ -8819,14 +8796,12 @@
       },
       {
        "name": "arg0",
-       "type": "any",
-       "optional": true
+       "type": "series int|float|bool|string|array<int|float|bool|string>"
       },
       {
        "name": "arg1",
-       "type": "any",
-       "variadic": true,
-       "optional": true
+       "type": "series int|float|bool|string|array<int|float|bool|string>",
+       "variadic": true
       }
      ],
      "returns": "void"
@@ -8857,14 +8832,12 @@
       },
       {
        "name": "arg0",
-       "type": "any",
-       "optional": true
+       "type": "series int|float|bool|string|array<int|float|bool|string>"
       },
       {
        "name": "arg1",
-       "type": "any",
-       "variadic": true,
-       "optional": true
+       "type": "series int|float|bool|string|array<int|float|bool|string>",
+       "variadic": true
       }
      ],
      "returns": "void"
@@ -8895,14 +8868,12 @@
       },
       {
        "name": "arg0",
-       "type": "any",
-       "optional": true
+       "type": "series int|float|bool|string|array<int|float|bool|string>"
       },
       {
        "name": "arg1",
-       "type": "any",
-       "variadic": true,
-       "optional": true
+       "type": "series int|float|bool|string|array<int|float|bool|string>",
+       "variadic": true
       }
      ],
      "returns": "void"
@@ -9160,7 +9131,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "input int"
       }
      ],
      "returns": "input int"
@@ -9169,7 +9140,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "const int|float"
       }
      ],
      "returns": "const float"
@@ -9178,7 +9149,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -9187,7 +9158,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9196,7 +9167,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -9205,7 +9176,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9214,7 +9185,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9241,7 +9212,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9250,7 +9221,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9259,7 +9230,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9286,7 +9257,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9295,7 +9266,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9304,7 +9275,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9331,7 +9302,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9340,7 +9311,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9349,7 +9320,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9381,11 +9352,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "simple int|float"
+       "type": "series int|float"
       },
       {
        "name": "number1",
-       "type": "simple int|float",
+       "type": "series int|float",
        "variadic": true
       }
      ],
@@ -9413,7 +9384,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input int"
@@ -9422,7 +9393,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple int"
@@ -9431,7 +9402,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series int"
@@ -9458,7 +9429,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9467,7 +9438,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9476,7 +9447,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9503,7 +9474,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9512,7 +9483,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9521,7 +9492,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9548,7 +9519,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input int"
@@ -9557,7 +9528,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple int"
@@ -9566,7 +9537,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series int"
@@ -9593,7 +9564,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9602,7 +9573,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9611,7 +9582,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9638,7 +9609,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9647,7 +9618,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9656,7 +9627,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -9688,11 +9659,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "const int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "const int|float",
        "variadic": true
       }
      ],
@@ -9702,11 +9673,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "input int"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "input int",
        "variadic": true
       }
      ],
@@ -9716,11 +9687,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "simple int"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "simple int",
        "variadic": true
       }
      ],
@@ -9730,11 +9701,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "input int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "input int|float",
        "variadic": true
       }
      ],
@@ -9744,11 +9715,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "series int"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "series int",
        "variadic": true
       }
      ],
@@ -9758,11 +9729,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "simple int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "simple int|float",
        "variadic": true
       }
      ],
@@ -9772,11 +9743,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "series int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "series int|float",
        "variadic": true
       }
      ],
@@ -9809,11 +9780,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "const int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "const int|float",
        "variadic": true
       }
      ],
@@ -9823,11 +9794,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "input int"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "input int",
        "variadic": true
       }
      ],
@@ -9837,11 +9808,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "simple int"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "simple int",
        "variadic": true
       }
      ],
@@ -9851,11 +9822,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "input int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "input int|float",
        "variadic": true
       }
      ],
@@ -9865,11 +9836,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "series int"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "series int",
        "variadic": true
       }
      ],
@@ -9879,11 +9850,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "simple int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "simple int|float",
        "variadic": true
       }
      ],
@@ -9893,11 +9864,11 @@
      "params": [
       {
        "name": "number0",
-       "type": "const int"
+       "type": "series int|float"
       },
       {
        "name": "number1",
-       "type": "const int",
+       "type": "series int|float",
        "variadic": true
       }
      ],
@@ -9929,11 +9900,11 @@
      "params": [
       {
        "name": "base",
-       "type": "const int|float"
+       "type": "input int|float"
       },
       {
        "name": "exponent",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -9942,11 +9913,11 @@
      "params": [
       {
        "name": "base",
-       "type": "const int|float"
+       "type": "simple int|float"
       },
       {
        "name": "exponent",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -9955,11 +9926,11 @@
      "params": [
       {
        "name": "base",
-       "type": "const int|float"
+       "type": "series int|float"
       },
       {
        "name": "exponent",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -10017,7 +9988,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input int"
@@ -10026,7 +9997,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple int"
@@ -10035,7 +10006,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series int"
@@ -10048,8 +10019,7 @@
       },
       {
        "name": "precision",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "const float"
@@ -10058,12 +10028,11 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       },
       {
        "name": "precision",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "input float"
@@ -10072,12 +10041,11 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       },
       {
        "name": "precision",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple float"
@@ -10086,12 +10054,11 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       },
       {
        "name": "precision",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series float"
@@ -10118,7 +10085,7 @@
      "params": [
       {
        "name": "number",
-       "type": "simple int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -10145,7 +10112,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -10154,7 +10121,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -10163,7 +10130,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -10190,7 +10157,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -10199,7 +10166,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -10208,7 +10175,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -10235,7 +10202,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -10244,7 +10211,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -10253,7 +10220,7 @@
      "params": [
       {
        "name": "number",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -10302,7 +10269,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "input int|float"
       }
      ],
      "returns": "input float"
@@ -10311,7 +10278,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -10320,7 +10287,7 @@
      "params": [
       {
        "name": "angle",
-       "type": "const int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -10525,7 +10492,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -10637,7 +10604,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -10669,11 +10636,11 @@
      "params": [
       {
        "name": "id1",
-       "type": "matrix<int>"
+       "type": "matrix<int|float>"
       },
       {
        "name": "id2",
-       "type": "series int|float|matrix<int>"
+       "type": "series int|float|matrix<int|float>"
       }
      ],
      "returns": "matrix<float>"
@@ -10701,7 +10668,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "array<int>"
@@ -10729,7 +10696,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "matrix<int>"
@@ -10895,7 +10862,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "matrix<int>"
@@ -11117,11 +11084,11 @@
      "params": [
       {
        "name": "id1",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       },
       {
        "name": "id2",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "matrix<int>"
@@ -11149,7 +11116,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -11177,7 +11144,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -11205,7 +11172,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -11233,7 +11200,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -11265,11 +11232,11 @@
      "params": [
       {
        "name": "id1",
-       "type": "matrix<int>"
+       "type": "matrix<int|float>"
       },
       {
        "name": "id2",
-       "type": "array<int>"
+       "type": "array<int|float>"
       }
      ],
      "returns": "array<float>"
@@ -11282,7 +11249,7 @@
       },
       {
        "name": "id2",
-       "type": "array<int>"
+       "type": "series int|float|matrix<int>"
       }
      ],
      "returns": "matrix<int>"
@@ -11291,11 +11258,11 @@
      "params": [
       {
        "name": "id1",
-       "type": "matrix<int>"
+       "type": "matrix<int|float>"
       },
       {
        "name": "id2",
-       "type": "array<int>"
+       "type": "series int|float|matrix<int|float>"
       }
      ],
      "returns": "matrix<float>"
@@ -11358,7 +11325,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "matrix<int>"
@@ -11390,7 +11357,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       },
       {
        "name": "power",
@@ -11695,7 +11662,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float|string>"
+       "type": "matrix<T>"
       },
       {
        "name": "column",
@@ -11710,7 +11677,7 @@
       },
       {
        "name": "sort_field",
-       "type": "any",
+       "type": "const int|string",
        "optional": true
       }
      ],
@@ -11827,11 +11794,11 @@
      "params": [
       {
        "name": "id1",
-       "type": "matrix<int>"
+       "type": "matrix<int|float>"
       },
       {
        "name": "id2",
-       "type": "series int|float|matrix<int>"
+       "type": "series int|float|matrix<int|float>"
       }
      ],
      "returns": "matrix<float>"
@@ -11913,7 +11880,7 @@
      "params": [
       {
        "name": "id",
-       "type": "matrix<int|float>"
+       "type": "matrix<int>"
       }
      ],
      "returns": "series int"
@@ -12005,8 +11972,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -12059,8 +12025,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -12109,7 +12074,7 @@
      "params": [
       {
        "name": "x",
-       "type": "any"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple bool"
@@ -12135,7 +12100,7 @@
      "params": [
       {
        "name": "x",
-       "type": "simple int|float"
+       "type": "series int|float|color|string|label|line|box|table|linefill|polyline|array<T>|matrix<T>|map<K,V>"
       }
      ],
      "returns": "series bool"
@@ -12161,7 +12126,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -12170,7 +12135,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series color"
       }
      ],
      "returns": "series color"
@@ -12179,7 +12144,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -12188,7 +12153,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -12197,7 +12162,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -12210,8 +12175,7 @@
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "simple color"
       }
      ],
      "returns": "simple color"
@@ -12220,12 +12184,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple int"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -12234,12 +12197,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series color"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "series color"
       }
      ],
      "returns": "series color"
@@ -12248,12 +12210,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series int"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -12262,12 +12223,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple int|float"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "simple int|float"
       }
      ],
      "returns": "simple float"
@@ -12276,12 +12236,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series int|float"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -12290,7 +12249,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple bool"
       }
      ],
      "returns": "simple bool"
@@ -12299,7 +12258,7 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series bool"
       }
      ],
      "returns": "series bool"
@@ -12308,12 +12267,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple bool"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "simple bool"
       }
      ],
      "returns": "simple bool"
@@ -12322,12 +12280,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series bool"
       },
       {
        "name": "replacement",
-       "type": "series T",
-       "optional": true
+       "type": "series bool"
       }
      ],
      "returns": "series bool"
@@ -12358,11 +12315,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple int"
       },
       {
        "name": "replacement",
-       "type": "simple color",
+       "type": "simple int",
        "optional": true
       }
      ],
@@ -12372,11 +12329,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series color"
       },
       {
        "name": "replacement",
-       "type": "simple color",
+       "type": "series color",
        "optional": true
       }
      ],
@@ -12386,11 +12343,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series int"
       },
       {
        "name": "replacement",
-       "type": "simple color",
+       "type": "series int",
        "optional": true
       }
      ],
@@ -12400,11 +12357,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "simple int|float"
       },
       {
        "name": "replacement",
-       "type": "simple color",
+       "type": "simple int|float",
        "optional": true
       }
      ],
@@ -12414,11 +12371,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple color"
+       "type": "series int|float"
       },
       {
        "name": "replacement",
-       "type": "simple color",
+       "type": "series int|float",
        "optional": true
       }
      ],
@@ -14182,8 +14139,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -14237,11 +14193,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple bool"
@@ -14250,11 +14206,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series bool"
@@ -14286,11 +14242,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple bool"
@@ -14299,11 +14255,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series bool"
@@ -14340,15 +14296,15 @@
      "params": [
       {
        "name": "formatString",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "arg0",
-       "type": "simple int|float|bool|string"
+       "type": "series int|float|bool|string|array<int|float|bool|string>"
       },
       {
        "name": "arg1",
-       "type": "simple int|float|bool|string",
+       "type": "series int|float|bool|string|array<int|float|bool|string>",
        "variadic": true
       }
      ],
@@ -14408,7 +14364,7 @@
      "params": [
       {
        "name": "string",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple int"
@@ -14417,7 +14373,7 @@
      "params": [
       {
        "name": "string",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -14445,7 +14401,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple string"
@@ -14454,7 +14410,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -14486,11 +14442,11 @@
      "params": [
       {
        "name": "source",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "regex",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -14522,11 +14478,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple int"
@@ -14535,11 +14491,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -14577,15 +14533,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "input string"
       },
       {
        "name": "repeat",
-       "type": "const int"
+       "type": "input int"
       },
       {
        "name": "separator",
-       "type": "const string",
+       "type": "input string",
        "optional": true,
        "default": "\"\""
       }
@@ -14596,15 +14552,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "repeat",
-       "type": "const int"
+       "type": "simple int"
       },
       {
        "name": "separator",
-       "type": "const string",
+       "type": "simple string",
        "optional": true,
        "default": "\"\""
       }
@@ -14615,15 +14571,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "repeat",
-       "type": "const int"
+       "type": "series int"
       },
       {
        "name": "separator",
-       "type": "const string",
+       "type": "series string",
        "optional": true,
        "default": "\"\""
       }
@@ -14667,19 +14623,19 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "target",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "replacement",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "occurrence",
-       "type": "const int",
+       "type": "simple int",
        "optional": true,
        "default": "0"
       }
@@ -14690,19 +14646,19 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "target",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "replacement",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "occurrence",
-       "type": "const int",
+       "type": "series int",
        "optional": true,
        "default": "0"
       }
@@ -14740,15 +14696,15 @@
      "params": [
       {
        "name": "source",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "target",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "replacement",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -14803,11 +14759,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple bool"
@@ -14816,11 +14772,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "str",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series bool"
@@ -14851,11 +14807,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "begin_pos",
-       "type": "const int"
+       "type": "simple int"
       }
      ],
      "returns": "simple string"
@@ -14864,11 +14820,11 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "begin_pos",
-       "type": "const int"
+       "type": "series int"
       }
      ],
      "returns": "series string"
@@ -14885,8 +14841,7 @@
       },
       {
        "name": "end_pos",
-       "type": "series int",
-       "optional": true
+       "type": "const int"
       }
      ],
      "returns": "const string"
@@ -14895,16 +14850,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "begin_pos",
-       "type": "const int"
+       "type": "simple int"
       },
       {
        "name": "end_pos",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple string"
@@ -14913,16 +14867,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "begin_pos",
-       "type": "const int"
+       "type": "series int"
       },
       {
        "name": "end_pos",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series string"
@@ -14958,15 +14911,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       },
       {
        "name": "begin_pos",
-       "type": "const int"
+       "type": "simple int"
       },
       {
        "name": "end_pos",
-       "type": "const int",
+       "type": "simple int",
        "optional": true
       }
      ],
@@ -14976,15 +14929,15 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       },
       {
        "name": "begin_pos",
-       "type": "const int"
+       "type": "series int"
       },
       {
        "name": "end_pos",
-       "type": "const int",
+       "type": "series int",
        "optional": true
       }
      ],
@@ -15013,7 +14966,7 @@
      "params": [
       {
        "name": "string",
-       "type": "const string"
+       "type": "input string"
       }
      ],
      "returns": "input float"
@@ -15022,7 +14975,7 @@
      "params": [
       {
        "name": "string",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple float"
@@ -15031,7 +14984,7 @@
      "params": [
       {
        "name": "string",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series float"
@@ -15063,11 +15016,11 @@
      "params": [
       {
        "name": "value",
-       "type": "simple int|float"
+       "type": "series int|float|array<int|float>|matrix<int|float>"
       },
       {
        "name": "format",
-       "type": "simple string",
+       "type": "series string",
        "optional": true
       }
      ],
@@ -15077,7 +15030,7 @@
      "params": [
       {
        "name": "value",
-       "type": "simple int|float"
+       "type": "simple int|float|bool|string"
       }
      ],
      "returns": "simple string"
@@ -15086,7 +15039,7 @@
      "params": [
       {
        "name": "value",
-       "type": "simple int|float"
+       "type": "series int|float|bool|string|array<int|float|bool|string>|matrix<int|float|bool|string>"
       }
      ],
      "returns": "series string"
@@ -15113,12 +15066,11 @@
      "params": [
       {
        "name": "value",
-       "type": "const enum"
+       "type": "simple int|float"
       },
       {
        "name": "format",
-       "type": "series string",
-       "optional": true
+       "type": "simple string"
       }
      ],
      "returns": "simple string"
@@ -15127,12 +15079,11 @@
      "params": [
       {
        "name": "value",
-       "type": "const enum"
+       "type": "series int|float|array<int|float>|matrix<int|float>"
       },
       {
        "name": "format",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -15141,7 +15092,7 @@
      "params": [
       {
        "name": "value",
-       "type": "const enum"
+       "type": "simple int|float|bool|string|enum"
       }
      ],
      "returns": "simple string"
@@ -15150,7 +15101,7 @@
      "params": [
       {
        "name": "value",
-       "type": "const enum"
+       "type": "series int|float|bool|string|enum|array<int|float|bool|string>|matrix<int|float|bool|string>"
       }
      ],
      "returns": "series string"
@@ -15178,7 +15129,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "input string"
       }
      ],
      "returns": "input string"
@@ -15187,7 +15138,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple string"
@@ -15196,7 +15147,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -15224,7 +15175,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple string"
@@ -15233,7 +15184,7 @@
      "params": [
       {
        "name": "source",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -16875,7 +16826,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const string"
+       "type": "input string"
       }
      ],
      "returns": "input string"
@@ -16884,7 +16835,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const string"
+       "type": "simple string"
       }
      ],
      "returns": "simple string"
@@ -16893,7 +16844,7 @@
      "params": [
       {
        "name": "x",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -16920,7 +16871,7 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -16947,7 +16898,7 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -17001,8 +16952,7 @@
       },
       {
        "name": "floor",
-       "type": "simple bool",
-       "optional": true
+       "type": "simple bool"
       }
      ],
      "returns": "series float"
@@ -17173,7 +17123,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series int|float"
       }
      ],
      "returns": "series float"
@@ -17186,8 +17136,7 @@
       },
       {
        "name": "length",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -17196,12 +17145,11 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series int|float"
       },
       {
        "name": "length",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series float"
@@ -17210,7 +17158,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series bool"
       }
      ],
      "returns": "series bool"
@@ -17219,12 +17167,11 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series bool"
       },
       {
        "name": "length",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series bool"
@@ -17256,7 +17203,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series int|float"
       },
       {
        "name": "length",
@@ -17271,7 +17218,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series bool"
       },
       {
        "name": "length",
@@ -17689,8 +17636,7 @@
       },
       {
        "name": "useTrueRange",
-       "type": "simple bool",
-       "optional": true
+       "type": "simple bool"
       }
      ],
      "returns": "[series float, series float, series float]"
@@ -17765,8 +17711,7 @@
       },
       {
        "name": "useTrueRange",
-       "type": "simple bool",
-       "optional": true
+       "type": "simple bool"
       }
      ],
      "returns": "series float"
@@ -18002,7 +17947,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series int|float"
       },
       {
        "name": "length",
@@ -18077,7 +18022,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series int|float"
       },
       {
        "name": "length",
@@ -18314,7 +18259,7 @@
      "params": [
       {
        "name": "source",
-       "type": "series int"
+       "type": "series int|float"
       },
       {
        "name": "length",
@@ -18656,7 +18601,7 @@
       },
       {
        "name": "source",
-       "type": "series color"
+       "type": "series int"
       },
       {
        "name": "occurrence",
@@ -18673,7 +18618,7 @@
       },
       {
        "name": "source",
-       "type": "series color"
+       "type": "series int|float"
       },
       {
        "name": "occurrence",
@@ -18690,7 +18635,7 @@
       },
       {
        "name": "source",
-       "type": "series color"
+       "type": "series bool"
       },
       {
        "name": "occurrence",
@@ -18752,8 +18697,7 @@
       },
       {
        "name": "anchor",
-       "type": "series bool",
-       "optional": true
+       "type": "series bool"
       }
      ],
      "returns": "series float"
@@ -18766,13 +18710,11 @@
       },
       {
        "name": "anchor",
-       "type": "series bool",
-       "optional": true
+       "type": "series bool"
       },
       {
        "name": "stdev_mult",
-       "type": "series int|float",
-       "optional": true
+       "type": "series int|float"
       }
      ],
      "returns": "[series float, series float, series float]"
@@ -19783,7 +19725,7 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -19834,11 +19776,11 @@
      "params": [
       {
        "name": "from_tickerid",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -19889,11 +19831,11 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "reversal",
-       "type": "simple int|float"
+       "type": "series int|float"
       }
      ],
      "returns": "series string"
@@ -19910,7 +19852,7 @@
       },
       {
        "name": "style",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "simple string"
@@ -19919,15 +19861,15 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "param",
-       "type": "simple int|float"
+       "type": "series int|float"
       },
       {
        "name": "style",
-       "type": "simple string"
+       "type": "series string"
       }
      ],
      "returns": "series string"
@@ -19978,11 +19920,11 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "number_of_lines",
-       "type": "simple int"
+       "type": "series int"
       }
      ],
      "returns": "series string"
@@ -20069,16 +20011,16 @@
      "params": [
       {
        "name": "tickerid",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "session",
-       "type": "simple string",
+       "type": "series string",
        "optional": true
       },
       {
        "name": "adjustment",
-       "type": "simple string",
+       "type": "series string",
        "optional": true
       },
       {
@@ -20186,20 +20128,20 @@
      "params": [
       {
        "name": "prefix",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "ticker",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "session",
-       "type": "simple string",
+       "type": "series string",
        "optional": true
       },
       {
        "name": "adjustment",
-       "type": "simple string",
+       "type": "series string",
        "optional": true
       },
       {
@@ -20287,23 +20229,23 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "source",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "style",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "param",
-       "type": "simple int|float"
+       "type": "series int|float"
       },
       {
        "name": "reversal",
-       "type": "simple int"
+       "type": "series int"
       }
      ],
      "returns": "series string"
@@ -20386,25 +20328,25 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "style",
-       "type": "simple string"
+       "type": "series string"
       },
       {
        "name": "param",
-       "type": "simple int|float"
+       "type": "series int|float"
       },
       {
        "name": "request_wicks",
-       "type": "simple bool",
+       "type": "series bool",
        "optional": true,
        "default": "false"
       },
       {
        "name": "source",
-       "type": "simple string",
+       "type": "series string",
        "optional": true,
        "default": "\"Close\""
       }
@@ -20453,7 +20395,7 @@
      "params": [
       {
        "name": "symbol",
-       "type": "simple string",
+       "type": "series string",
        "optional": true,
        "default": "syminfo.tickerid"
       }
@@ -20653,8 +20595,7 @@
       },
       {
        "name": "color",
-       "type": "series color",
-       "optional": true
+       "type": "series color"
       }
      ],
      "returns": "void"
@@ -20870,8 +20811,7 @@
       },
       {
        "name": "session",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "bars_back",
@@ -20890,13 +20830,11 @@
       },
       {
        "name": "session",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "bars_back",
@@ -21003,8 +20941,7 @@
       },
       {
        "name": "session",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "bars_back",
@@ -21023,13 +20960,11 @@
       },
       {
        "name": "session",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "bars_back",
@@ -21145,7 +21080,7 @@
      "params": [
       {
        "name": "seconds",
-       "type": "simple int"
+       "type": "series int"
       }
      ],
      "returns": "series string"
@@ -21174,7 +21109,7 @@
      "params": [
       {
        "name": "timeframe",
-       "type": "simple string",
+       "type": "series string",
        "optional": true,
        "default": "timeframe.period"
       }
@@ -21202,28 +21137,27 @@
      "params": [
       {
        "name": "year",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "month",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "day",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "hour",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "minute",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -21252,8 +21186,7 @@
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -21262,33 +21195,31 @@
      "params": [
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "simple string"
       },
       {
        "name": "year",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "month",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "day",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "hour",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "minute",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -21297,8 +21228,7 @@
      "params": [
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "year",
@@ -21322,8 +21252,7 @@
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -21349,7 +21278,7 @@
      "params": [
       {
        "name": "dateString",
-       "type": "const string"
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -21358,28 +21287,27 @@
      "params": [
       {
        "name": "year",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "month",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "day",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "hour",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "minute",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -21408,8 +21336,7 @@
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -21418,33 +21345,31 @@
      "params": [
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "simple string"
       },
       {
        "name": "year",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "month",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "day",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "hour",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "minute",
-       "type": "series int"
+       "type": "simple int"
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "simple int"
       }
      ],
      "returns": "simple int"
@@ -21453,8 +21378,7 @@
      "params": [
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       },
       {
        "name": "year",
@@ -21478,8 +21402,7 @@
       },
       {
        "name": "second",
-       "type": "series int",
-       "optional": true
+       "type": "series int"
       }
      ],
      "returns": "series int"
@@ -21645,8 +21568,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
@@ -21699,8 +21621,7 @@
       },
       {
        "name": "timezone",
-       "type": "series string",
-       "optional": true
+       "type": "series string"
       }
      ],
      "returns": "series int"
