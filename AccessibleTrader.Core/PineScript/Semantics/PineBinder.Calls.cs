@@ -445,7 +445,26 @@ public sealed partial class PineBinder
         }
         var outcomes = MatchForms(forms, allArgs, calleeNode, displayName);
         if (outcomes is null) return PineValueType.ErrorType;
-        return ChooseBuiltinReturn(outcomes, allArgs);
+        var returnType = ChooseBuiltinReturn(outcomes, allArgs, out var chosen);
+        var chosenOverload = chosen.Form.Payload as PineBuiltinOverload;
+        int overloadIndex = -1;
+        if (chosenOverload is not null)
+        {
+            int index = 0;
+            foreach (var overload in function.OverloadsFor(_version))
+            {
+                if (ReferenceEquals(overload, chosenOverload))
+                {
+                    overloadIndex = index;
+                    break;
+                }
+                index++;
+            }
+        }
+        RecordCallBinding(call,
+            receiver is not null ? PineCallBindingKind.BuiltinMethod : PineCallBindingKind.Builtin,
+            null, function, overloadIndex, receiver?.Expr, chosen.Form, chosen);
+        return returnType;
     }
 
     private PineValueType BindUserFunctionCall(
@@ -497,6 +516,20 @@ public sealed partial class PineBinder
         var info = (PineFunctionInfo)outcome.Form.Payload!;
         SetSymbol(calleeNode, info.Symbol);
         SetSymbol(call, info.Symbol);
+        int userOverloadIndex = -1;
+        for (int i = 0; i < infos.Count; i++)
+        {
+            if (ReferenceEquals(infos[i], info))
+            {
+                userOverloadIndex = i;
+                break;
+            }
+        }
+        RecordCallBinding(call,
+            info.Method ? PineCallBindingKind.UserMethod : PineCallBindingKind.UserFunction,
+            info, null, userOverloadIndex,
+            info.Method ? (call.Callee as PineMemberExpression)?.Target : null,
+            outcome.Form, outcome);
 
         if (_bindingStack.Contains(info))
         {
@@ -535,6 +568,7 @@ public sealed partial class PineBinder
             var functionScope = new PineScope(_global);
             _scopes.Add(functionScope);
 
+            var parameterSymbols = new List<PineSymbol>();
             for (int i = 0; i < info.Parameters.Count; i++)
             {
                 var p = info.Parameters[i];
@@ -551,7 +585,9 @@ public sealed partial class PineBinder
                     IsGlobal = false,
                 };
                 Declare(functionScope, p.Name, symbol, p.NameSpan);
+                parameterSymbols.Add(symbol);
             }
+            SetDeclarationSymbols(info.Declaration, parameterSymbols);
 
             var result = BindStatements(info.Body, topLevel: false, captureLastValue: true);
             return result.Type;
@@ -598,6 +634,7 @@ public sealed partial class PineBinder
         if (member.Target is PineNameExpression targetName) SetSymbol(targetName, typeSymbol);
         var outcomes = MatchForms(new[] { form }, args, member, displayName);
         if (outcomes is null) return PineValueType.ErrorType;
+        RecordCallBinding(call, PineCallBindingKind.TypeNew, null, null, -1, null, form, outcomes[0]);
         return PineValueType.User(typeSymbol.Name, PineQualifier.Series);
     }
 
@@ -626,6 +663,7 @@ public sealed partial class PineBinder
         if (member.Target is PineNameExpression targetName) SetSymbol(targetName, typeSymbol);
         var outcomes = MatchForms(new[] { form }, args, member, displayName);
         if (outcomes is null) return PineValueType.ErrorType;
+        RecordCallBinding(call, PineCallBindingKind.TypeCopy, null, null, -1, null, form, outcomes[0]);
         return PineValueType.User(typeSymbol.Name, PineQualifier.Series);
     }
 

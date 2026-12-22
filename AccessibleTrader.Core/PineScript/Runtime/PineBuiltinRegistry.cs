@@ -1,0 +1,356 @@
+using AccessibleTrader.Core.PineScript.Semantics;
+
+namespace AccessibleTrader.Core.PineScript.Runtime;
+
+public readonly struct PineCallContext
+{
+    internal PineCallContext(
+        PineRunContext run,
+        object? state,
+        PineBuiltinOverload? overload,
+        PineValueType? resultType,
+        PineValueType?[] argumentTypes,
+        int plotId)
+    {
+        Run = run;
+        State = state;
+        Overload = overload;
+        ResultType = resultType;
+        ArgumentTypes = argumentTypes;
+        PlotId = plotId;
+    }
+
+    internal PineRunContext Run { get; }
+    internal object? State { get; }
+    internal PineBuiltinOverload? Overload { get; }
+    internal PineValueType? ResultType { get; }
+    internal PineValueType?[] ArgumentTypes { get; }
+    internal int PlotId { get; }
+
+    public int Version => Run.Version;
+    public PineRuntimeOptions Options => Run.Options;
+    public int BarIndex => Run.BarIndex;
+    public PineBar Bar => Run.CurrentBar;
+}
+
+internal sealed class PineBuiltinImpl
+{
+    public required string Name { get; init; }
+    public bool Stateful { get; init; }
+    public Func<object>? CreateState { get; init; }
+    public required Func<PineCallContext, PineValue[], PineValue> InvokeArray { get; init; }
+}
+
+public static partial class PineBuiltinRegistry
+{
+    private static readonly Dictionary<string, PineBuiltinImpl> Registry = new(StringComparer.Ordinal);
+
+    static PineBuiltinRegistry()
+    {
+        RegisterCore();
+        RegisterArrays();
+        RegisterTa();
+    }
+
+    public static bool Has(string name) => Registry.ContainsKey(name);
+    internal static PineBuiltinImpl? Find(string name) =>
+        Registry.TryGetValue(name, out var impl) ? impl : null;
+
+    private static void Register(string name, Func<PineCallContext, PineValue[], PineValue> invoke,
+        bool stateful = false, Func<object>? createState = null)
+    {
+        Registry[name] = new PineBuiltinImpl
+        {
+            Name = name,
+            Stateful = stateful,
+            CreateState = createState,
+            InvokeArray = invoke,
+        };
+    }
+
+    internal static PineValue Invoke(PineBuiltinImpl impl, in PineCallContext ctx, ReadOnlySpan<PineValue> args)
+    {
+        var copy = args.Length == 0 ? Array.Empty<PineValue>() : args.ToArray();
+        return impl.InvokeArray(ctx, copy);
+    }
+
+    private static PineValueType? ArgType(in PineCallContext ctx, int index) =>
+        index >= 0 && index < ctx.ArgumentTypes.Length ? ctx.ArgumentTypes[index] : null;
+
+    private static bool IsNa(in PineCallContext ctx, int index, PineValue value) =>
+        PineOps.IsNa(value, ArgType(ctx, index));
+
+    private static bool Present(PineValue[] args, int index, out PineValue value)
+    {
+        if (index >= 0 && index < args.Length && !args[index].IsMissing)
+        {
+            value = args[index];
+            return true;
+        }
+        value = PineValue.Na;
+        return false;
+    }
+
+    private static double NumberOrNa(PineValue[] args, int index) =>
+        Present(args, index, out var value) ? value.Number : double.NaN;
+
+    private static int IntParam(PineValue[] args, int index, int fallback)
+    {
+        if (!Present(args, index, out var value)) return fallback;
+        if (double.IsNaN(value.Number)) return fallback;
+        return (int)Math.Truncate(value.Number);
+    }
+
+    private static int ParameterIndex(in PineCallContext ctx, string name, int fallback)
+    {
+        var overload = ctx.Overload;
+        if (overload is null) return fallback;
+        for (int i = 0; i < overload.Parameters.Count; i++)
+        {
+            if (overload.Parameters[i].Name == name) return i;
+        }
+        return fallback;
+    }
+
+    private static void RegisterCore()
+    {
+        Register("na", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            return PineValue.BoolValue(IsNa(ctx, 0, value));
+        });
+
+        Register("nz", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var source)) return PineValue.Na;
+            if (!IsNa(ctx, 0, source)) return source;
+            if (Present(args, 1, out var replacement)) return replacement;
+            var kind = PineOps.KindOf(ctx.ResultType);
+            return kind switch
+            {
+                PineTypeKind.Int or PineTypeKind.Float or PineTypeKind.Color => PineValue.NumberValue(0),
+                PineTypeKind.Bool => PineValue.BoolValue(false),
+                PineTypeKind.String => PineValue.StringValue(string.Empty),
+                _ => PineValue.Na,
+            };
+        });
+
+        Register("fixnan", (ctx, args) =>
+        {
+            var state = (FixnanState)ctx.State!;
+            if (!Present(args, 0, out var source)) return state.Last;
+            if (!IsNa(ctx, 0, source))
+            {
+                state.Last = source;
+                state.HasValue = true;
+                return source;
+            }
+            return state.HasValue ? state.Last : PineOps.Default(ctx.ResultType, ctx.Version);
+        }, stateful: true, createState: () => new FixnanState());
+
+        Register("int", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            return PineOps.TruncateToInt(value, ArgType(ctx, 0));
+        });
+
+        Register("float", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            return PineOps.ToFloat(value, ArgType(ctx, 0));
+        });
+
+        Register("bool", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            return PineOps.ToBool(value, ArgType(ctx, 0), ctx.Version);
+        });
+
+        RegisterMath();
+        RegisterStrings();
+        RegisterInputs();
+        RegisterOutputs();
+    }
+
+    private static void RegisterMath()
+    {
+        Register("math.abs", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value)) return PineValue.Na;
+            return PineValue.NumberValue(Math.Abs(value.Number));
+        });
+        Register("math.max", (ctx, args) => MaxMin(ctx, args, true));
+        Register("math.min", (ctx, args) => MaxMin(ctx, args, false));
+        Register("math.round", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value)) return PineValue.Na;
+            int precision = IntParam(args, 1, 0);
+            return PineOps.Round(value.Number, precision);
+        });
+        Register("math.floor", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value)) return PineValue.Na;
+            return PineValue.NumberValue(Math.Floor(value.Number));
+        });
+        Register("math.ceil", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value)) return PineValue.Na;
+            return PineValue.NumberValue(Math.Ceiling(value.Number));
+        });
+        Register("math.sqrt", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value)) return PineValue.Na;
+            return PineValue.NumberValue(Math.Sqrt(value.Number));
+        });
+        Register("math.pow", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var baseValue) || !Present(args, 1, out var exponent)) return PineValue.Na;
+            if (IsNa(ctx, 0, baseValue) || IsNa(ctx, 1, exponent)) return PineValue.Na;
+            return PineValue.NumberValue(Math.Pow(baseValue.Number, exponent.Number));
+        });
+        Register("math.sign", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value)) return PineValue.Na;
+            return PineValue.NumberValue(value.Number > 0 ? 1 : value.Number < 0 ? -1 : 0);
+        });
+        Register("math.log", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.Na;
+            if (IsNa(ctx, 0, value) || value.Number <= 0) return PineValue.Na;
+            return PineValue.NumberValue(Math.Log(value.Number));
+        });
+    }
+
+    private static PineValue MaxMin(in PineCallContext ctx, PineValue[] args, bool max)
+    {
+        bool any = false;
+        double result = max ? double.NegativeInfinity : double.PositiveInfinity;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (!Present(args, i, out var value)) continue;
+            any = true;
+            if (IsNa(ctx, i, value)) return PineValue.Na;
+            result = max ? Math.Max(result, value.Number) : Math.Min(result, value.Number);
+        }
+        return any ? PineValue.NumberValue(result) : PineValue.Na;
+    }
+
+    private static void RegisterStrings()
+    {
+        Register("str.length", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.NumberValue(0);
+            string s = value.AsString ?? string.Empty;
+            return PineValue.NumberValue(s.Length);
+        });
+        Register("str.tostring", (ctx, args) =>
+        {
+            if (!Present(args, 0, out var value)) return PineValue.StringValue("na");
+            var kind = PineOps.KindOf(ArgType(ctx, 0));
+            if (kind == PineTypeKind.String)
+                return PineValue.StringValue(value.AsString ?? string.Empty);
+            if (kind == PineTypeKind.Bool)
+                return PineValue.StringValue(double.IsNaN(value.Number) ? "na" : value.Number != 0 ? "true" : "false");
+            if (double.IsNaN(value.Number)) return PineValue.StringValue("NaN");
+            if (value.Number == Math.Truncate(value.Number) && Math.Abs(value.Number) < 1e15)
+                return PineValue.StringValue(((long)value.Number).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return PineValue.StringValue(value.Number.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        });
+    }
+
+    private static void RegisterInputs()
+    {
+        foreach (string name in new[]
+                 {
+                     "input", "input.int", "input.float", "input.bool", "input.string", "input.source",
+                 })
+        {
+            Register(name, (ctx, args) =>
+            {
+                int titleIndex = ParameterIndex(ctx, "title", 1);
+                string? title = null;
+                if (Present(args, titleIndex, out var titleValue))
+                    title = titleValue.AsString;
+                var overrides = ctx.Options.InputOverrides;
+                if (title is not null && overrides is not null && overrides.TryGetValue(title, out var raw))
+                {
+                    var converted = ConvertOverride(raw, ctx.ResultType, ctx.Version);
+                    if (converted is { } value) return value;
+                }
+                if (Present(args, 0, out var defval)) return defval;
+                return PineOps.Default(ctx.ResultType, ctx.Version);
+            });
+        }
+    }
+
+    private static PineValue? ConvertOverride(object? raw, PineValueType? resultType, int version)
+    {
+        if (raw is PineValue pine) return pine;
+        var kind = PineOps.KindOf(resultType);
+        switch (raw)
+        {
+            case bool b:
+                return kind == PineTypeKind.Bool ? PineValue.BoolValue(b) : PineValue.NumberValue(b ? 1 : 0);
+            case string s:
+                return kind == PineTypeKind.String ? PineValue.StringValue(s) : PineValue.StringValue(s);
+            case byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal:
+                double d = Convert.ToDouble(raw, System.Globalization.CultureInfo.InvariantCulture);
+                return PineValue.NumberValue(d);
+            default:
+                return null;
+        }
+    }
+
+    private static void RegisterOutputs()
+    {
+        Register("indicator", (ctx, args) =>
+        {
+            int titleIndex = ParameterIndex(ctx, "title", 0);
+            if (Present(args, titleIndex, out var title))
+                ctx.Run.IndicatorTitle = title.AsString;
+            int overlayIndex = ParameterIndex(ctx, "overlay", 2);
+            if (Present(args, overlayIndex, out var overlay))
+                ctx.Run.Overlay = PineOps.Truthy(overlay);
+            int maxBarsIndex = ParameterIndex(ctx, "max_bars_back", 6);
+            if (Present(args, maxBarsIndex, out var maxBars) && !double.IsNaN(maxBars.Number))
+                ctx.Run.MaxBarsBack = (int)Math.Truncate(maxBars.Number);
+            return PineValue.Na;
+        });
+
+        Register("plot", (ctx, args) =>
+        {
+            int titleIndex = ParameterIndex(ctx, "title", 1);
+            string? title = null;
+            if (Present(args, titleIndex, out var titleValue))
+                title = titleValue.AsString;
+            double value = double.NaN;
+            if (Present(args, 0, out var series))
+                value = series.Number;
+            ctx.Run.Plots.Record(ctx.PlotId, title, ctx.Run.BarIndex, value);
+            return PineValue.Na;
+        });
+    }
+
+    internal static PineValue IntToValue(int i) => PineValue.NumberValue(i);
+}
+
+internal sealed class FixnanState : IPineRollbackState
+{
+    public PineValue Last;
+    public bool HasValue;
+
+    public object Snapshot() => new FixnanState { Last = Last, HasValue = HasValue };
+
+    public void Restore(object snapshot)
+    {
+        var other = (FixnanState)snapshot;
+        Last = other.Last;
+        HasValue = other.HasValue;
+    }
+}

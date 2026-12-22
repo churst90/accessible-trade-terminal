@@ -1,0 +1,474 @@
+using AccessibleTrader.Core.PineScript.Semantics;
+using AccessibleTrader.Core.PineScript.Syntax;
+
+namespace AccessibleTrader.Core.PineScript.Runtime;
+
+internal sealed class LowerScope
+{
+    public LowerScope(PineFrameLayout layout, bool isFunction, LowerScope? global = null)
+    {
+        Layout = layout;
+        IsFunction = isFunction;
+        Global = global ?? this;
+    }
+
+    public PineFrameLayout Layout { get; }
+    public bool IsFunction { get; }
+    public LowerScope Global { get; }
+    public Dictionary<PineSymbol, int> Slots { get; } = new();
+
+    public int Allocate(PineSymbol? symbol, PineValueType? type, bool varip = false, string? name = null)
+    {
+        if (symbol is not null && Slots.TryGetValue(symbol, out int existing)) return existing;
+        int slot = Layout.AddSlot(type, varip, name ?? symbol?.Name);
+        if (symbol is not null) Slots[symbol] = slot;
+        return slot;
+    }
+
+    public bool TryResolve(PineSymbol symbol, out bool isGlobal, out int slot)
+    {
+        if (Slots.TryGetValue(symbol, out slot))
+        {
+            isGlobal = false;
+            return true;
+        }
+        if (IsFunction && Global.Slots.TryGetValue(symbol, out slot))
+        {
+            isGlobal = true;
+            return true;
+        }
+        int byName = FindByName(Layout, symbol.Name);
+        if (byName >= 0)
+        {
+            slot = byName;
+            isGlobal = false;
+            return true;
+        }
+        if (IsFunction)
+        {
+            byName = FindByName(Global.Layout, symbol.Name);
+            if (byName >= 0)
+            {
+                slot = byName;
+                isGlobal = true;
+                return true;
+            }
+        }
+        slot = -1;
+        isGlobal = false;
+        return false;
+    }
+
+    private static int FindByName(PineFrameLayout layout, string name)
+    {
+        for (int i = layout.SlotNames.Count - 1; i >= 0; i--)
+            if (layout.SlotNames[i] == name) return i;
+        return -1;
+    }
+}
+
+public sealed partial class PineLowering
+{
+    private static readonly HashSet<string> SupportedValues = new(StringComparer.Ordinal)
+    {
+        "na", "timeframe.multiplier", "timeframe.period", "bar_index",
+        "open", "high", "low", "close", "volume", "time", "hl2", "hlc3", "ohlc4", "hlcc4",
+        "barstate.isfirst", "barstate.islast", "barstate.ishistory", "barstate.isrealtime",
+        "barstate.isnew", "barstate.isconfirmed", "barstate.islastconfirmedhistory",
+    };
+
+    private readonly PineBoundScript _bound;
+    private readonly PineRuntimeOptions _options;
+    private readonly int _version;
+    private readonly PineFrameLayout _globalLayout;
+    private readonly LowerScope _globalScope;
+    private readonly Dictionary<string, PineTypePlan> _types = new(StringComparer.Ordinal);
+    private readonly Dictionary<PineFunctionInfo, PineFunctionPlan> _plans =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PineFunctionInfo, LowerScope> _planScopes =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly List<PineFunctionPlan> _planList = new();
+    private readonly Dictionary<PineCallExpression, int> _plotIds =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly List<PineUnsupported> _unsupported = new();
+    private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
+    private int _nextPlotId;
+
+    private PineLowering(PineBoundScript bound, PineRuntimeOptions options)
+    {
+        _bound = bound;
+        _options = options;
+        _version = bound.Version;
+        _globalLayout = new PineFrameLayout(_version);
+        _globalScope = new LowerScope(_globalLayout, isFunction: false);
+    }
+
+    public static PineLoweringResult Lower(PineBoundScript bound, PineRuntimeOptions options)
+    {
+        options ??= new PineRuntimeOptions();
+        var lowering = new PineLowering(bound, options);
+        return lowering.Run();
+    }
+
+    private PineLoweringResult Run()
+    {
+        foreach (var statement in _bound.Tree.Statements)
+            ScanStatement(statement);
+        if (_unsupported.Count > 0)
+            return new PineLoweringResult(null, _unsupported);
+
+        foreach (var statement in _bound.Tree.Statements)
+            CollectStatement(statement, _globalScope, skipFunctions: true);
+
+        CreateFunctionPlans();
+        BuildTypes();
+
+        foreach (var plan in _planList)
+            LowerFunctionPlan(plan);
+
+        var globalBody = LowerStatements(_bound.Tree.Statements, _globalScope);
+
+        _globalLayout.BuildDefaults();
+        foreach (var plan in _planList)
+            plan.Layout.BuildDefaults();
+
+        var program = new PineProgram
+        {
+            GlobalLayout = _globalLayout,
+            GlobalBody = globalBody,
+            Types = _types,
+            PlotCount = _nextPlotId,
+        };
+        return new PineLoweringResult(program, Array.Empty<PineUnsupported>());
+    }
+
+    private void RecordUnsupported(string name, SourceSpan span)
+    {
+        if (!_unsupportedNames.Add(name)) return;
+        _unsupported.Add(new PineUnsupported(name, span));
+    }
+
+    private void CheckBuiltins(PineNode node)
+    {
+        var symbol = _bound.SymbolOf(node);
+        if (symbol is null) return;
+        if (symbol.BuiltinFunction is { } function)
+        {
+            if (!PineBuiltinRegistry.Has(function.Name))
+                RecordUnsupported(function.Name, node.Span);
+        }
+        if (symbol.BuiltinValue is { } value)
+        {
+            if (!SupportedValues.Contains(value.Name))
+                RecordUnsupported(value.Name, node.Span);
+        }
+    }
+
+    private void ScanStatement(PineStatement statement)
+    {
+        switch (statement)
+        {
+            case PineVariableDeclaration decl:
+                ScanExpression(decl.Value);
+                break;
+            case PineTupleDeclaration tuple:
+                ScanExpression(tuple.Value);
+                break;
+            case PineReassignment reassign:
+                ScanExpression(reassign.Target);
+                ScanExpression(reassign.Value);
+                break;
+            case PineCompoundAssignment compound:
+                ScanExpression(compound.Target);
+                ScanExpression(compound.Value);
+                break;
+            case PineExpressionStatement exprStmt:
+                ScanExpression(exprStmt.Expression);
+                break;
+            case PineBlockStatement block:
+                foreach (var child in block.Statements) ScanStatement(child);
+                break;
+            case PineFunctionDeclaration func:
+                foreach (var p in func.Parameters)
+                    if (p.Default is not null) ScanExpression(p.Default);
+                ScanStatement(func.Body);
+                break;
+            case PineTypeDeclaration typeDecl:
+                foreach (var f in typeDecl.Fields)
+                    if (f.Default is not null) ScanExpression(f.Default);
+                break;
+            case PineEnumDeclaration enumDecl:
+                foreach (var m in enumDecl.Members)
+                    if (m.Value is not null) ScanExpression(m.Value);
+                break;
+        }
+    }
+
+    private void ScanExpression(PineExpression expression)
+    {
+        switch (expression)
+        {
+            case PineCallExpression call:
+                CheckBuiltins(call);
+                if (!ReferenceEquals(call.Callee, call)) ScanExpression(call.Callee);
+                if (_bound.CallOf(call)?.Builtin?.Name == "plot")
+                    _plotIds[call] = _nextPlotId++;
+                foreach (var arg in call.Arguments) ScanExpression(arg.Value);
+                break;
+            case PineNameExpression name:
+                CheckBuiltins(name);
+                break;
+            case PineMemberExpression member:
+                CheckBuiltins(member);
+                ScanExpression(member.Target);
+                break;
+            case PineHistoryExpression history:
+                ScanExpression(history.Target);
+                ScanExpression(history.Index);
+                break;
+            case PineUnaryExpression unary:
+                ScanExpression(unary.Operand);
+                break;
+            case PineBinaryExpression binary:
+                ScanExpression(binary.Left);
+                ScanExpression(binary.Right);
+                break;
+            case PineTernaryExpression ternary:
+                ScanExpression(ternary.Condition);
+                ScanExpression(ternary.WhenTrue);
+                ScanExpression(ternary.WhenFalse);
+                break;
+            case PineTupleExpression tuple:
+                foreach (var item in tuple.Items) ScanExpression(item);
+                break;
+            case PineIfExpression ifExpr:
+                ScanExpression(ifExpr.Condition);
+                ScanStatement(ifExpr.Then);
+                foreach (var elif in ifExpr.ElseIfs)
+                {
+                    ScanExpression(elif.Condition);
+                    ScanStatement(elif.Body);
+                }
+                if (ifExpr.Else is not null) ScanStatement(ifExpr.Else);
+                break;
+            case PineSwitchExpression switchExpr:
+                if (switchExpr.Subject is not null) ScanExpression(switchExpr.Subject);
+                foreach (var c in switchExpr.Cases)
+                {
+                    if (c.Pattern is not null) ScanExpression(c.Pattern);
+                    ScanStatement(c.Body);
+                }
+                if (switchExpr.Default is not null) ScanStatement(switchExpr.Default.Body);
+                break;
+            case PineForToExpression forTo:
+                ScanExpression(forTo.From);
+                ScanExpression(forTo.To);
+                if (forTo.By is not null) ScanExpression(forTo.By);
+                ScanStatement(forTo.Body);
+                break;
+            case PineForInExpression forIn:
+                ScanExpression(forIn.Collection);
+                ScanStatement(forIn.Body);
+                break;
+            case PineWhileExpression whileExpr:
+                ScanExpression(whileExpr.Condition);
+                ScanStatement(whileExpr.Body);
+                break;
+        }
+    }
+
+    private void CollectStatement(PineStatement statement, LowerScope scope, bool skipFunctions)
+    {
+        switch (statement)
+        {
+            case PineVariableDeclaration decl:
+            {
+                var symbols = _bound.DeclarationSymbolsOf(decl);
+                if (symbols.Count > 0)
+                {
+                    var symbol = symbols[0];
+                    scope.Allocate(symbol, symbol.Type ?? _bound.TypeOf(decl.Value),
+                        decl.Mode == PineDeclarationMode.Varip, decl.Name);
+                }
+                CollectExpression(decl.Value, scope, skipFunctions);
+                break;
+            }
+            case PineTupleDeclaration tuple:
+            {
+                foreach (var symbol in _bound.DeclarationSymbolsOf(tuple))
+                    scope.Allocate(symbol, symbol.Type, name: symbol.Name);
+                CollectExpression(tuple.Value, scope, skipFunctions);
+                break;
+            }
+            case PineReassignment reassign:
+                CollectExpression(reassign.Target, scope, skipFunctions);
+                CollectExpression(reassign.Value, scope, skipFunctions);
+                break;
+            case PineCompoundAssignment compound:
+                CollectExpression(compound.Target, scope, skipFunctions);
+                CollectExpression(compound.Value, scope, skipFunctions);
+                break;
+            case PineExpressionStatement exprStmt:
+                CollectExpression(exprStmt.Expression, scope, skipFunctions);
+                break;
+            case PineBlockStatement block:
+                foreach (var child in block.Statements) CollectStatement(child, scope, skipFunctions);
+                break;
+            case PineFunctionDeclaration:
+                break;
+        }
+    }
+
+    private void CollectExpression(PineExpression expression, LowerScope scope, bool skipFunctions)
+    {
+        switch (expression)
+        {
+            case PineCallExpression call:
+                foreach (var arg in call.Arguments) CollectExpression(arg.Value, scope, skipFunctions);
+                break;
+            case PineMemberExpression member:
+                CollectExpression(member.Target, scope, skipFunctions);
+                break;
+            case PineHistoryExpression history:
+                CollectExpression(history.Target, scope, skipFunctions);
+                CollectExpression(history.Index, scope, skipFunctions);
+                break;
+            case PineUnaryExpression unary:
+                CollectExpression(unary.Operand, scope, skipFunctions);
+                break;
+            case PineBinaryExpression binary:
+                CollectExpression(binary.Left, scope, skipFunctions);
+                CollectExpression(binary.Right, scope, skipFunctions);
+                break;
+            case PineTernaryExpression ternary:
+                CollectExpression(ternary.Condition, scope, skipFunctions);
+                CollectExpression(ternary.WhenTrue, scope, skipFunctions);
+                CollectExpression(ternary.WhenFalse, scope, skipFunctions);
+                break;
+            case PineTupleExpression tuple:
+                foreach (var item in tuple.Items) CollectExpression(item, scope, skipFunctions);
+                break;
+            case PineIfExpression ifExpr:
+                CollectExpression(ifExpr.Condition, scope, skipFunctions);
+                CollectStatement(ifExpr.Then, scope, skipFunctions);
+                foreach (var elif in ifExpr.ElseIfs)
+                {
+                    CollectExpression(elif.Condition, scope, skipFunctions);
+                    CollectStatement(elif.Body, scope, skipFunctions);
+                }
+                if (ifExpr.Else is not null) CollectStatement(ifExpr.Else, scope, skipFunctions);
+                break;
+            case PineSwitchExpression switchExpr:
+                if (switchExpr.Subject is not null)
+                    CollectExpression(switchExpr.Subject, scope, skipFunctions);
+                foreach (var c in switchExpr.Cases)
+                {
+                    if (c.Pattern is not null) CollectExpression(c.Pattern, scope, skipFunctions);
+                    CollectStatement(c.Body, scope, skipFunctions);
+                }
+                if (switchExpr.Default is not null)
+                    CollectStatement(switchExpr.Default.Body, scope, skipFunctions);
+                break;
+            case PineForToExpression forTo:
+            {
+                var symbols = _bound.DeclarationSymbolsOf(forTo);
+                if (symbols.Count > 0)
+                    scope.Allocate(symbols[0], symbols[0].Type ?? PineValueType.Int(PineQualifier.Series),
+                        name: forTo.Iterator);
+                CollectExpression(forTo.From, scope, skipFunctions);
+                CollectExpression(forTo.To, scope, skipFunctions);
+                if (forTo.By is not null) CollectExpression(forTo.By, scope, skipFunctions);
+                CollectStatement(forTo.Body, scope, skipFunctions);
+                break;
+            }
+            case PineForInExpression forIn:
+            {
+                foreach (var symbol in _bound.DeclarationSymbolsOf(forIn))
+                    scope.Allocate(symbol, symbol.Type, name: symbol.Name);
+                CollectExpression(forIn.Collection, scope, skipFunctions);
+                CollectStatement(forIn.Body, scope, skipFunctions);
+                break;
+            }
+            case PineWhileExpression whileExpr:
+                CollectExpression(whileExpr.Condition, scope, skipFunctions);
+                CollectStatement(whileExpr.Body, scope, skipFunctions);
+                break;
+        }
+    }
+
+    private void CreateFunctionPlans()
+    {
+        foreach (var statement in _bound.Tree.Statements)
+        {
+            if (statement is not PineFunctionDeclaration func) continue;
+            var symbol = _bound.SymbolOf(func);
+            if (symbol is null) continue;
+            foreach (var info in symbol.Functions)
+            {
+                if (!ReferenceEquals(info.Declaration, func)) continue;
+                if (_plans.ContainsKey(info)) continue;
+                var layout = new PineFrameLayout(_version);
+                var scope = new LowerScope(layout, isFunction: true, _globalScope);
+                var paramSymbols = _bound.DeclarationSymbolsOf(func);
+                var parameterSlots = new int[info.Parameters.Count];
+                for (int i = 0; i < info.Parameters.Count; i++)
+                {
+                    var p = info.Parameters[i];
+                    PineSymbol? paramSymbol = i < paramSymbols.Count ? paramSymbols[i] : null;
+                    var type = p.DeclaredType ?? paramSymbol?.Type ?? PineValueType.AnyType;
+                    int slot = scope.Allocate(paramSymbol, type, name: p.Name);
+                    parameterSlots[i] = slot;
+                }
+                CollectStatement(info.Body, scope, skipFunctions: true);
+                var plan = new PineFunctionPlan
+                {
+                    Info = info,
+                    Layout = layout,
+                    ParameterSlots = parameterSlots,
+                    ParameterDefaults = new PineEval?[info.Parameters.Count],
+                };
+                _plans[info] = plan;
+                _planScopes[info] = scope;
+                _planList.Add(plan);
+            }
+        }
+    }
+
+    private void BuildTypes()
+    {
+        foreach (var statement in _bound.Tree.Statements)
+        {
+            if (statement is not PineTypeDeclaration typeDecl) continue;
+            var symbol = _bound.SymbolOf(typeDecl);
+            if (symbol is null) continue;
+            var names = new List<string>();
+            var types = new List<PineValueType>();
+            var defaults = new List<PineEval?>();
+            foreach (var field in symbol.Fields)
+            {
+                names.Add(field.Name);
+                types.Add(field.Type);
+                defaults.Add(field.Default is null ? null : LowerExpression(field.Default, _globalScope));
+            }
+            _types[typeDecl.Name] = new PineTypePlan
+            {
+                Name = typeDecl.Name,
+                FieldNames = names,
+                FieldTypes = types,
+                FieldDefaults = defaults,
+            };
+        }
+    }
+
+    private void LowerFunctionPlan(PineFunctionPlan plan)
+    {
+        var scope = _planScopes[plan.Info];
+        for (int i = 0; i < plan.Info.Parameters.Count; i++)
+        {
+            var defaultExpr = plan.Info.Parameters[i].Default;
+            if (defaultExpr is not null)
+                plan.ParameterDefaults[i] = LowerExpression(defaultExpr, _globalScope);
+        }
+        plan.Body = LowerStatement(plan.Info.Body, scope);
+    }
+}

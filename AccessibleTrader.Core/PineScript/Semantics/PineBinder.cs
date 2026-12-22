@@ -13,6 +13,10 @@ public sealed partial class PineBinder
         new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PineNode, PineSymbol> _symbols =
         new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PineCallExpression, PineCallBinding> _callBindings =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PineNode, IReadOnlyList<PineSymbol>> _declarationSymbols =
+        new(ReferenceEqualityComparer.Instance);
     private readonly PineScope _global = new(null);
     private readonly List<PineScope> _scopes = new();
     private readonly HashSet<string> _everAssigned = new(StringComparer.Ordinal);
@@ -63,7 +67,7 @@ public sealed partial class PineBinder
         BindUncalledFunctions();
 
         var ordered = _diagnostics.OrderBy(d => d.Span.Start).ThenBy(d => d.Code, StringComparer.Ordinal).ToList();
-        return new PineBoundScript(_types, _symbols)
+        return new PineBoundScript(_types, _symbols, _callBindings, _declarationSymbols)
         {
             Tree = _tree,
             Version = _version,
@@ -274,6 +278,44 @@ public sealed partial class PineBinder
         _types.TryGetValue(expression, out var type) ? type : PineValueType.ErrorType;
 
     private void SetSymbol(PineNode node, PineSymbol symbol) => _symbols[node] = symbol;
+
+    internal void SetDeclarationSymbols(PineNode node, IReadOnlyList<PineSymbol> symbols) =>
+        _declarationSymbols[node] = symbols;
+
+    internal void RecordCallBinding(
+        PineCallExpression call,
+        PineCallBindingKind kind,
+        PineFunctionInfo? function,
+        PineBuiltinFunction? builtin,
+        int overloadIndex,
+        PineExpression? receiver,
+        CallableForm form,
+        MatchOutcome outcome)
+    {
+        var arguments = new PineExpression?[form.Parameters.Count];
+        var variadic = new List<PineExpression>();
+        foreach (var (arg, param, _, paramIndex) in outcome.Pairs)
+        {
+            if (param.Variadic)
+            {
+                if (arg.Expr is not null) variadic.Add(arg.Expr);
+            }
+            else if (paramIndex >= 0 && paramIndex < arguments.Length)
+            {
+                arguments[paramIndex] = arg.Expr;
+            }
+        }
+        _callBindings[call] = new PineCallBinding
+        {
+            Kind = kind,
+            Function = function,
+            Builtin = builtin,
+            OverloadIndex = overloadIndex,
+            Receiver = receiver,
+            Arguments = arguments,
+            VariadicArguments = variadic,
+        };
+    }
 
     private void PushScope()
     {

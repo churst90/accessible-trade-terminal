@@ -422,9 +422,14 @@ public sealed partial class PineBinder
         return false;
     }
 
-    internal PineValueType ChooseBuiltinReturn(List<MatchOutcome> outcomes, List<BoundArgument> args)
+    internal PineValueType ChooseBuiltinReturn(
+        List<MatchOutcome> outcomes, List<BoundArgument> args, out MatchOutcome chosen)
     {
-        if (outcomes.Count == 1) return outcomes[0].SubstitutedReturn;
+        if (outcomes.Count == 1)
+        {
+            chosen = outcomes[0];
+            return outcomes[0].SubstitutedReturn;
+        }
 
         var maxQualifier = PineQualifier.Const;
         foreach (var arg in args)
@@ -442,7 +447,11 @@ public sealed partial class PineBinder
         var weakest = withQualifier
             .Where(o => (int)(o.SubstitutedReturn.Qualifier ?? PineQualifier.Series) == minQualifier)
             .ToList();
-        if (weakest.Count == 1) return weakest[0].SubstitutedReturn;
+        if (weakest.Count == 1)
+        {
+            chosen = weakest[0];
+            return weakest[0].SubstitutedReturn;
+        }
 
         var preferred = PreferredReturnKind(args);
         if (preferred is not null)
@@ -458,8 +467,13 @@ public sealed partial class PineBinder
                     best = outcome;
                 }
             }
-            if (best is not null) return best.SubstitutedReturn;
+            if (best is not null)
+            {
+                chosen = best;
+                return best.SubstitutedReturn;
+            }
         }
+        chosen = weakest[0];
         return weakest[0].SubstitutedReturn;
     }
 

@@ -256,6 +256,7 @@ public sealed partial class PineBinder
         }
 
         PineSymbol? first = null;
+        var tupleSymbols = new List<PineSymbol>();
         for (int i = 0; i < nameCount; i++)
         {
             var span = i < tuple.NameSpans.Count ? tuple.NameSpans[i] : tuple.Span;
@@ -269,8 +270,10 @@ public sealed partial class PineBinder
                 IsGlobal = CurrentScope == _global,
             };
             var declared = Declare(CurrentScope, tuple.Names[i], symbol, span);
+            tupleSymbols.Add(declared);
             first ??= declared;
         }
+        SetDeclarationSymbols(tuple, tupleSymbols);
         if (first is not null) SetSymbol(tuple, first);
     }
 

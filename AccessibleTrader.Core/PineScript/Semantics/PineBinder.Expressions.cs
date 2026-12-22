@@ -745,6 +745,7 @@ public sealed partial class PineBinder
                 DeclarationNode = forTo,
             };
             Declare(CurrentScope, forTo.Iterator, symbol, forTo.Span);
+            SetDeclarationSymbols(forTo, new[] { symbol });
             var result = BindStatements(forTo.Body, topLevel: false, captureLastValue: true);
             return result.Type;
         }
@@ -765,6 +766,7 @@ public sealed partial class PineBinder
         _loopDepth++;
         try
         {
+            var forInSymbols = new List<PineSymbol>();
             for (int i = 0; i < forIn.Variables.Count; i++)
             {
                 var symbol = new PineSymbol
@@ -775,8 +777,9 @@ public sealed partial class PineBinder
                     DeclarationSpan = forIn.Span,
                     DeclarationNode = forIn,
                 };
-                Declare(CurrentScope, forIn.Variables[i], symbol, forIn.Span);
+                forInSymbols.Add(Declare(CurrentScope, forIn.Variables[i], symbol, forIn.Span));
             }
+            SetDeclarationSymbols(forIn, forInSymbols);
             var result = BindStatements(forIn.Body, topLevel: false, captureLastValue: true);
             return result.Type;
         }

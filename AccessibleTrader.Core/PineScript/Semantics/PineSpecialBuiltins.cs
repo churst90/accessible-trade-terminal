@@ -26,16 +26,16 @@ internal static class PineSpecialBuiltins
 
         switch (name)
         {
-            case "na": return BindNa(binder, allArgs, calleeNode, displayName, out result);
-            case "nz": return BindNz(binder, allArgs, calleeNode, displayName, out result);
-            case "fixnan": return BindFixnan(binder, allArgs, calleeNode, displayName, out result);
-            case "input": return BindInput(binder, function, allArgs, calleeNode, displayName, out result);
+            case "na": return BindNa(binder, function, call, allArgs, calleeNode, displayName, out result);
+            case "nz": return BindNz(binder, function, call, allArgs, calleeNode, displayName, out result);
+            case "fixnan": return BindFixnan(binder, function, call, allArgs, calleeNode, displayName, out result);
+            case "input": return BindInput(binder, function, call, allArgs, calleeNode, displayName, out result);
             case "max_bars_back": return BindMaxBarsBack(binder, function, allArgs, calleeNode, displayName, out result);
             case "request.security":
             case "request.seed":
             case "request.security_lower_tf":
                 return BindRequest(binder, name, function, allArgs, calleeNode, displayName, out result);
-            case "array.from": return BindArrayFrom(binder, allArgs, calleeNode, displayName, out result);
+            case "array.from": return BindArrayFrom(binder, function, call, allArgs, calleeNode, displayName, out result);
             case "array.new":
             case "matrix.new":
             case "map.new":
@@ -84,7 +84,8 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindNa(
-        PineBinder binder, List<PineBinder.BoundArgument> args, PineExpression callee,
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args, PineExpression callee,
         string display, out PineValueType result)
     {
         result = PineValueType.ErrorType;
@@ -98,6 +99,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, -1, null, form, outcomes[0]);
         var x = ArgFor(outcomes[0], "x");
         if (x is null) return true;
         if (binder.Version == 6 && x.Type.Kind == PineTypeKind.Bool)
@@ -118,7 +120,8 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindNz(
-        PineBinder binder, List<PineBinder.BoundArgument> args, PineExpression callee,
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args, PineExpression callee,
         string display, out PineValueType result)
     {
         result = PineValueType.ErrorType;
@@ -136,6 +139,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, -1, null, form, outcomes[0]);
         var source = ArgFor(outcomes[0], "source");
         if (source is null) return true;
         if (binder.Version == 6 && source.Type.Kind == PineTypeKind.Bool)
@@ -190,7 +194,8 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindFixnan(
-        PineBinder binder, List<PineBinder.BoundArgument> args, PineExpression callee,
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args, PineExpression callee,
         string display, out PineValueType result)
     {
         result = PineValueType.ErrorType;
@@ -204,6 +209,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, -1, null, form, outcomes[0]);
         var source = ArgFor(outcomes[0], "source");
         if (source is null) return true;
         if (binder.Version == 6 && source.Type.Kind == PineTypeKind.Bool)
@@ -219,7 +225,8 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindInput(
-        PineBinder binder, PineBuiltinFunction function, List<PineBinder.BoundArgument> args,
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args,
         PineExpression callee, string display, out PineValueType result)
     {
         result = PineValueType.ErrorType;
@@ -231,6 +238,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, 0, null, form, outcomes[0]);
         var defval = ArgFor(outcomes[0], "defval");
         if (defval is null) return true;
         var type = defval.Type;
@@ -299,7 +307,8 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindArrayFrom(
-        PineBinder binder, List<PineBinder.BoundArgument> args, PineExpression callee,
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args, PineExpression callee,
         string display, out PineValueType result)
     {
         result = PineValueType.ErrorType;
@@ -317,6 +326,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, 0, null, form, outcomes[0]);
         PineValueType? common = null;
         foreach (var (arg, _, _, _) in outcomes[0].Pairs)
         {
@@ -388,6 +398,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, 0, null, form, outcomes[0]);
         result = name switch
         {
             "array.new" => PineValueType.Array(element),

@@ -16,15 +16,25 @@ public sealed class PineBoundScript
         new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PineNode, PineSymbol> _symbols =
         new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PineCallExpression, PineCallBinding> _callBindings =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<PineNode, IReadOnlyList<PineSymbol>> _declarationSymbols =
+        new(ReferenceEqualityComparer.Instance);
 
     internal PineBoundScript(
         Dictionary<PineExpression, PineValueType>? types = null,
-        Dictionary<PineNode, PineSymbol>? symbols = null)
+        Dictionary<PineNode, PineSymbol>? symbols = null,
+        Dictionary<PineCallExpression, PineCallBinding>? callBindings = null,
+        Dictionary<PineNode, IReadOnlyList<PineSymbol>>? declarationSymbols = null)
     {
         if (types is not null)
             foreach (var pair in types) _types[pair.Key] = pair.Value;
         if (symbols is not null)
             foreach (var pair in symbols) _symbols[pair.Key] = pair.Value;
+        if (callBindings is not null)
+            foreach (var pair in callBindings) _callBindings[pair.Key] = pair.Value;
+        if (declarationSymbols is not null)
+            foreach (var pair in declarationSymbols) _declarationSymbols[pair.Key] = pair.Value;
     }
 
     public required PineSyntaxTree Tree { get; init; }
@@ -38,9 +48,25 @@ public sealed class PineBoundScript
     public PineSymbol? SymbolOf(PineNode node) =>
         _symbols.TryGetValue(node, out var symbol) ? symbol : null;
 
+    public PineCallBinding? CallOf(PineCallExpression call) =>
+        _callBindings.TryGetValue(call, out var binding) ? binding : null;
+
+    public IReadOnlyList<PineSymbol> DeclarationSymbolsOf(PineNode node)
+    {
+        if (_declarationSymbols.TryGetValue(node, out var symbols)) return symbols;
+        var symbol = SymbolOf(node);
+        return symbol is null ? Array.Empty<PineSymbol>() : new[] { symbol };
+    }
+
     internal void SetType(PineExpression expression, PineValueType type) => _types[expression] = type;
 
     internal void SetSymbol(PineNode node, PineSymbol symbol) => _symbols[node] = symbol;
+
+    internal void SetCallBinding(PineCallExpression call, PineCallBinding binding) =>
+        _callBindings[call] = binding;
+
+    internal void SetDeclarationSymbols(PineNode node, IReadOnlyList<PineSymbol> symbols) =>
+        _declarationSymbols[node] = symbols;
 }
 
 public static class PineCompiler
