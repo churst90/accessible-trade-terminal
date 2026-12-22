@@ -5642,6 +5642,49 @@ set the environment variable `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS=1`; the
 terminal will honour it, and it records a security event every time a script runs that
 way so the decision is never invisible.
 
+### Pine Script: the Inputs tab
+
+A Pine Script's inputs are its settings: a number, a checkbox, a list of choices, a colour, a
+source, a timeframe, a symbol, a session, a price, a time or a block of text, with the names,
+groups and tooltips the script gave them. They live on their own **Inputs** tab in Properties
+(P). For a script with inputs that tab is first, named "Inputs (4)" for a script with four
+inputs, and Properties opens on it; built-in indicators keep their usual tabs.
+
+- **What you hear.** Each control is named by its input's title. A tooltip and a range hint
+  ("From 1 to 50, step 1") are read with the field, not only shown on hover. Groups are
+  fieldsets with a heading ("Average, 2 inputs"); inputs that share an inline id share a visual
+  row but keep the script's order for reading and Tab. Choices of five or fewer are a radio
+  group; more than five are a list. A timeframe list starts with "Same as chart", names its
+  entries in words ("1 hour", "4 hours", "1 day") and has a "Custom" entry with a text field.
+- **When a value is refused.** Validation runs when you leave a field or press Enter, never on
+  every keystroke. An invalid field is marked invalid, its error is read first with the field,
+  and the app says one sentence: "Length: must be between 1 and 50". A field that becomes valid
+  clears its error silently. The messages are "must be a number", "must be a whole number",
+  "must be between {min} and {max}", "must be at least {min}", "must be at most {max}",
+  "cannot be empty", "use hours and minutes like 0930-1600", "use a date like 2026-12-22 14:30"
+  and "use a timeframe like 60 or 1D". A file's step is a hint only and is never enforced.
+- **Apply.** Nothing recalculates while you type. Save validates every active field first. If
+  any field is invalid, nothing is applied, the dialog stays open, focus moves to the first
+  invalid field and you hear one sentence: "Not applied. Length: must be between 1 and 50",
+  with "and 1 more" when more fields are invalid. If it is valid, the dialog closes and, once
+  the new values are in, you hear "{Name} recalculated." or the sentence saying where the
+  script stopped. A script does not say "{Name} properties applied".
+- **Not used right now.** An input the script marks `active=false` stays on the tab with the
+  first line of its description "Not used right now.". Text fields are read-only and boxes and
+  lists are disabled; its value is still saved.
+- **Colour and opacity.** A colour uses the same named list and hex field as the rest of the
+  terminal. When the script's default colour is not fully opaque, an Opacity field (0 to 100,
+  percent opaque, named "{Label} opacity") is shown. When the default is fully opaque, a chosen
+  colour is stored opaque and the description says "Opacity is not used by this script.".
+- **Reset.** A Reset button appears after an input only when its value differs from the
+  default. It says "{Label} reset to {default}" and puts focus back on the field. "Reset all
+  inputs" appears at the top of the tab when anything differs and says "2 inputs reset" ("1
+  input reset" for one). Neither applies anything until you press Save. The built-in "Reset to
+  Defaults" button works as before.
+- **Time is in UTC. This is a known simplification.** A time input is shown and typed as
+  `yyyy-MM-dd HH:mm` in UTC, with the hint "Date and time, like 2026-12-22 14:30, in UTC."; a
+  date on its own means midnight UTC.
+
 ### The Strategy Lab
 
 The Strategy Lab, the command-line research tool this project tests strategy ideas in, is not

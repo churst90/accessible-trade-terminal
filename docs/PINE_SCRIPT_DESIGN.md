@@ -990,6 +990,81 @@ separately. Everything confirmed was fixed in branch `att-pine-outputs` with a t
 - **Owner decisions (in "Open questions for Cody", 8 to 16).** These are listed below.
 
 
+### Phase 6 result (2026-12-22)
+
+Phase 6 part A was the runtime and provider side: every `input.*` call is recorded with its id
+`in_0`, `in_1` and so on in script order, kind, title, fallback name, default, bounds, step,
+options, group, inline, tooltip, active flag and confirm flag, and offered as parameter metadata.
+A value that does not fit keeps the default, the chart key includes the values, and a valid Apply
+asks the orchestrator to say "{Name} recalculated." once the new values are in.
+
+Phase 6 part B is the Inputs tab in Properties:
+
+- **Component.** `AccessibleTrader.BlazorClient.Components/PineInputList.razor` (with
+  `PineInputList.razor.cs`, `PineInputList.razor.css`, `PineInputFormat.cs` and the small
+  `PineFieldMessages.razor`) takes the input metadata, the numbers and text dictionaries, an
+  `OnChanged` callback and an id prefix. It has no reference to PropertiesModal, a series or
+  Apply, ready for phase 7's "Set inputs" dialog. Its public API is `Validate()` (returns the
+  first invalid field id in script order), `InvalidCount`, `FirstErrorText` and
+  `Task FocusField(string id)`.
+- **Controls.** int, float and price are text inputs with `inputmode="decimal"`, a range hint
+  built from the given bounds and step, and the exact number messages (empty, not a number,
+  whole number, between, at least, at most). bool is a checkbox. string, symbol and session are
+  text inputs; text_area is a four-row textarea. source lists the eight chart sources named by
+  the spec plus Volume. time is typed and shown as `yyyy-MM-dd HH:mm` in UTC and stored as epoch
+  milliseconds. Choices (any kind with options, and enums) are a radiogroup up to five options
+  and a select above five, with an unknown stored value kept as a first "Custom: {value}"
+  option. Timeframe offers "Same as chart", the script's options or the standard list spoken in
+  words, then Custom with a text field validated by the timeframe parser. Colours reuse
+  ColorField, converting between Pine's `#RRGGBBAA` and ColorField's ARGB text; Opacity (0 to
+  100, percent opaque) appears only when the default colour is not opaque, and otherwise the
+  description says "Opacity is not used by this script.".
+- **Layout.** Groups are a fieldset with a legend holding an h3, at the first appearance of the
+  group, and every later input of that group joins it in script order; a group of two or more
+  says "{group}, {N} inputs". Ungrouped inputs are in a leading block. Consecutive inputs with
+  one inline id share a visual row through CSS only, with DOM order kept in script order and no
+  ARIA group. Tooltips are visible paragraphs tied by aria-describedby; errors are the `-err`
+  suffix and are first there.
+- **Validation and speech.** Validation runs on change only. An invalid change marks the field
+  `aria-invalid="true"`, shows the message and publishes exactly one `FeedbackType.Error` on
+  `SpeechChannel.Interface`; a field that becomes valid clears silently. `active=false` fields
+  are read only (text) or disabled (checkbox, radio, select), stay in the document, put "Not used
+  right now." as the first description line, keep their value and skip validation. No live
+  region is added in the list; ColorField's existing status and error spans are the one stated
+  exception.
+- **Reset.** Reset is rendered only when a value differs from its default, with aria-label
+  "Reset {Label} to {default text}" (numbers, options, on/off for bool, colour name from
+  ColorChoices). It speaks "{Label} reset to {default text}" and focuses the field. "Reset all
+  inputs" at the top speaks "{N} inputs reset" ("1 input reset" for one) and focuses the first
+  field. Neither applies anything; Save does.
+- **PropertiesModal.** A Pine series with at least one input gets "Inputs (N)", id
+  `props-tab-inputs`, first in the tab row and in `TabKeys`/`TabIds`, with panel
+  `props-panel-inputs`; it opens on that tab while focus still goes to `props-title`. Built-ins
+  have no Inputs tab. Pine keys are skipped by `ParameterRows` and `HasParameters` on General
+  and Advanced. Invalid Save calls `Validate()`, publishes one "Not applied. {Label}: {message}"
+  sentence plus " and {N} more", switches to Inputs when needed, focuses the first invalid field,
+  publishes no `IndicatorUpdatedEvent`, applies nothing and keeps the dialog open. A valid Save
+  on a Pine series publishes `IndicatorUpdatedEvent(id, AnnounceAs: FriendlyName)` and not
+  "{Name} properties applied"; built-ins keep their sentence and plain event.
+- **Tests and sabotages.** New `PineInputListTests` and `PineInputsPropertiesTests` (45 cases,
+  covering the 13 bUnit assertions and the extra component rules), plus one FormControlNameSweep
+  test rendering PropertiesModal on a Pine series with every input kind. The full WIDE filter was
+  run before and after; counts are in the handoff report. 17 sabotages, each built, restored and
+  checked with `cmp`: Inputs tab not first, tab shown for a built-in, in_* back on General,
+  radio/select threshold 5 to 6, Custom option dropped, timeframe 60 name, group legend count,
+  inline breaking DOM order, describedby err not first, two Error sentences on one change,
+  aria-live added, invalid Apply publishing IndicatorUpdatedEvent, invalid Apply closing the
+  dialog, "properties applied" said for Pine, Reset shown at default, active=false not read
+  only, time read as local time. All 17 went red.
+
+- **Not done and caveats.** Time is shown and typed in UTC only (a known simplification). Other
+  indicators' plots are not offered as sources. Symbol is plain text; the Go bar search comes
+  later. Inputs inside functions that are never called are not listed (part A behaviour). There
+  is no live recompute; Apply only. Colour, source, timeframe and opacity error messages were
+  chosen for this screen because the spec fixes no wording for them. A custom timeframe outside
+  the standard list displays as "Custom: {raw}". `confirm=true` stays in metadata for phase 7's
+  dialog. Still open: the accessibility lead's final review, and hearing it. Next is phase 7.
+
 ## The phases
 
 Each phase ends merged to local main with its tests, sabotages, CHANGES and TODO entries, and the

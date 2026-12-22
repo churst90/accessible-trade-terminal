@@ -10,6 +10,7 @@
 
 Not released yet, and not heard by Cody.
 
+- **A Pine Script's inputs have their own Inputs tab in Properties.** Numbers, checkboxes, choices, colours with opacity when used, source lists, timeframes with Custom, symbols, sessions, prices, times in UTC and text fields, grouped and described, with validation on change, per-input Reset, and "Reset all inputs". Save says "Not applied. ..." when a field is invalid, or says "{Name} recalculated." once the new values are in.
 - **The chart you are on now says its name when a bar closes.** Other tabs already started their
   bar close with the chart, as in "ETHUSDT 4h: close ...", but the tab you were on did not. Now it
   does too: "BTCUSDT 1h: close 95,000.00 at 14:00. New bar: Open 95,010.00 at 15:00." Each tab is
