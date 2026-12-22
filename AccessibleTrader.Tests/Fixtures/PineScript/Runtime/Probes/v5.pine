@@ -1,0 +1,36 @@
+//@version=5
+indicator("ATT probe v5")
+int a = 5 / 2
+plot(a, "q01 int a = 5/2")
+int b = bar_index / 2
+plot(b, "q02 int b = bar_index/2")
+c = 7 / 2
+plot(c, "q03 c = 7/2")
+plot(bar_index / 4, "q04 bar_index/4")
+float n = na
+plot(n == n ? 1 : 0, "q05 na==na")
+plot(bar_index > n ? 1 : 0, "q07 bi>na")
+b1 = if bar_index % 2 == 0
+    true
+plot(b1 ? 1 : 0, "q11 if bool no else")
+plot(na(b1) ? 1 : 0, "q11b na(bool)")
+bool t = bar_index > -1
+plot(t[1] ? 1 : 0, "q13 bool[1] bar0")
+plot(na(t[1]) ? 1 : 0, "q13b na(bool[1])")
+nn = 0
+lim = 3
+for i = 0 to lim
+    lim := 1
+    nn += 1
+plot(nn, "q19 for to re-eval")
+var log = array.new<float>()
+mark() =>
+    array.push(log, 1)
+    true
+lz = bar_index % 2 == 0 and mark()
+plot(array.size(log), "q22 lazy and")
+plot(-7 / 2, "q29 -7/2")
+int d = -7 / 2
+plot(d, "q30 int d=-7/2")
+plot(bar_index % 2 == 0 ? 1 : 0, "q40 int as bool") 
+plot(bar_index % 2 ? 1 : 0, "q41 number as cond")

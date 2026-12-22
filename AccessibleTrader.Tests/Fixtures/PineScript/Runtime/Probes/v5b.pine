@@ -1,0 +1,18 @@
+//@version=5
+indicator("ATT probe v5b")
+si = timeframe.multiplier
+plot(si / 7, "t01 simple int / 7")
+ii = input.int(5, "n")
+plot(ii / 2, "t02 input int / 2")
+plot(int(bar_index * 0 + 7) / 2, "t03 series int / 2")
+const int ci = 9
+plot(ci / 2, "t04 const int / 2")
+s = if bar_index % 2 == 0
+    "a"
+plot(na(s) ? 1 : 0, "t05 na(str no else)")
+var lg = array.new<float>()
+mk() =>
+    array.push(lg, 1)
+    true
+lz = bar_index % 2 == 0 or mk()
+plot(array.size(lg), "t06 lazy or v5")

@@ -1,0 +1,47 @@
+//@version=6
+indicator("ATT probe v6c")
+float o = bar_index * 0 + 1.0
+plot(o + 1e-10 == 1.0 ? 1 : 0, "u01 1+1e-10==1")
+plot(o + 1e-11 == 1.0 ? 1 : 0, "u02 1+1e-11==1")
+plot(o * 1e6 + 1e-7 == 1e6 ? 1 : 0, "u03 1e6+1e-7==1e6")
+plot(o * 1e6 + 1e-5 == 1e6 ? 1 : 0, "u04 1e6+1e-5==1e6")
+plot(o * 1e-12 == 2e-12 ? 1 : 0, "u05 1e-12==2e-12")
+plot(o * 1e-12 == 1.5e-12 ? 1 : 0, "u06 1e-12==1.5e-12")
+plot(o + 1e-15 > 1.0 ? 1 : 0, "u07 1+1e-15>1")
+plot(o + 1e-15 >= 1.0 ? 1 : 0, "u08 1+1e-15>=1")
+plot(o - 1e-15 >= 1.0 ? 1 : 0, "u09 1-1e-15>=1")
+plot(o + 1e-15 != 1.0 ? 1 : 0, "u10 1+1e-15!=1")
+plot(o * 1e9 + 1e-3 == 1e9 ? 1 : 0, "u11 1e9+1e-3==1e9")
+plot(o * 1e9 + 1e-1 == 1e9 ? 1 : 0, "u12 1e9+0.1==1e9")
+plot(o * 0 == 1e-11 ? 1 : 0, "u13 0==1e-11")
+plot(o * 0 == 1e-9 ? 1 : 0, "u14 0==1e-9")
+a3 = array.from(1.0, 2.0, 3.0)
+c4 = 0
+s4 = 0.0
+for x in a3
+    if array.size(a3) < 5
+        array.push(a3, 10.0)
+    c4 += 1
+    s4 += x
+plot(c4, "u15 for-in grow count")
+plot(s4, "u16 for-in grow sum")
+a4 = array.from(1.0, 2.0, 3.0, 4.0)
+c5 = 0
+s5 = 0.0
+nac = 0
+for x in a4
+    if array.size(a4) > 2
+        array.pop(a4)
+    c5 += 1
+    s5 += nz(x)
+    nac += na(x) ? 1 : 0
+plot(c5, "u17 for-in shrink count")
+plot(s5, "u18 for-in shrink sum")
+plot(nac, "u19 for-in shrink na x")
+a5 = array.from(1.0, 2.0, 3.0)
+s6 = 0.0
+for [i, x] in a5
+    if i == 0
+        array.set(a5, 2, 100.0)
+    s6 += x
+plot(s6, "u20 for-in set later elem")

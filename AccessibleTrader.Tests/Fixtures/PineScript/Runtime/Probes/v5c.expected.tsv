@@ -1,0 +1,7 @@
+# TradingView's plotted values for the first 13 bars of v5c.pine (BITSTAMP:BTCUSD, 240 minutes, captured 2026-12-21).
+# Every value depends only on bar_index (and timeframe.multiplier = 240), so any 13 bars reproduce it. na = no value.
+y01 na and true	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+y02 na or true	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0
+y03 not na	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0	1.0
+y04 na(not na)	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0	0.0
+y05 for count	4.0	4.0	4.0	4.0	4.0	4.0	4.0	4.0	4.0	4.0	4.0	4.0	4.0

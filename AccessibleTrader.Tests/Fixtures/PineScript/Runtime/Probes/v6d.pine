@@ -1,0 +1,14 @@
+//@version=6
+indicator("ATT probe v6d")
+float z = bar_index * 0.0
+plot(z == 1e-10 ? 1 : 0, "w01 0==1e-10")
+plot(z == 9.99e-11 ? 1 : 0, "w02 0==9.99e-11")
+plot(z == 1.01e-10 ? 1 : 0, "w03 0==1.01e-10")
+plot(z + 5e-11 > 0 ? 1 : 0, "w04 5e-11>0")
+plot(z + 2e-10 > 0 ? 1 : 0, "w05 2e-10>0")
+plot(z + 5e-11 < 1e-10 ? 1 : 0, "w06 5e-11<1e-10")
+plot(z - 5e-11 < 0 ? 1 : 0, "w07 -5e-11<0")
+plot(z - 5e-11 <= 0 ? 1 : 0, "w08 -5e-11<=0")
+int i0 = bar_index * 0
+plot(i0 == 0 ? 1 : 0, "w09 int==")
+plot(math.max(z + 5e-11, z) * 1e12, "w10 max uses raw")

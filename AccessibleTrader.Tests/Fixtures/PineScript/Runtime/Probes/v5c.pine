@@ -1,0 +1,13 @@
+//@version=5
+indicator("ATT probe v5c")
+bool bn = na
+plot(bn and true ? 1 : 0, "y01 na and true")
+plot(bn or true ? 1 : 0, "y02 na or true")
+plot(not bn ? 1 : 0, "y03 not na")
+plot(na(not bn) ? 1 : 0, "y04 na(not na)")
+nn = 0
+lim = 3
+for i = 0 to lim
+    nn += 1
+plot(nn, "y05 for count")
+arr = array.from(1.0, 2.0, 3.0)

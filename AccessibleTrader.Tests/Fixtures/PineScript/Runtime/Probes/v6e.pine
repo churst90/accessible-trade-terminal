@@ -1,0 +1,27 @@
+//@version=6
+indicator("ATT probe v6e")
+string sn = na
+plot(sn == sn ? 1 : 0, "x01 na str == na str")
+plot(sn == "" ? 1 : 0, "x02 na str == empty")
+plot(str.length(sn), "x03 len na str")
+float z = bar_index * 0.0
+sw = switch z + 0.1 + 0.2
+    0.3 => 1
+    => 0
+plot(sw, "x04 switch tolerance")
+int nb = na
+cn = 0
+for i = 0 to nb
+    cn += 1
+plot(cn, "x05 for na bound count")
+cs = 0
+for i = 0 to 10 by 3
+    cs += 1
+plot(cs, "x06 for by 3")
+cd = 0
+for i = 10 to 0 by 3
+    cd += 1
+plot(cd, "x07 for 10 to 0 by 3")
+color cc = na
+plot(na(cc) ? 1 : 0, "x08 na color")
+plot(sn + "b" == "b" ? 1 : 0, "x10 na str + b")

@@ -1,0 +1,89 @@
+//@version=6
+indicator("ATT probe v6")
+int a = 5 / 2
+plot(a, "p01 int a = 5/2")
+int b = bar_index / 2
+plot(b, "p02 int b = bar_index/2")
+c = 7 / 2
+plot(c, "p03 c = 7/2")
+plot(bar_index / 4, "p04 bar_index/4")
+float n = na
+plot(n == n ? 1 : 0, "p05 na==na")
+plot(n != n ? 1 : 0, "p06 na!=na")
+plot(bar_index > n ? 1 : 0, "p07 bi>na")
+plot(n < 5 ? 1 : 0, "p08 na<5")
+f1 = if bar_index % 2 == 0
+    1.5
+plot(f1, "p09 if float no else")
+i1 = if bar_index % 2 == 0
+    7
+plot(i1, "p10 if int no else")
+b1 = if bar_index % 2 == 0
+    true
+plot(b1 ? 1 : 0, "p11 if bool no else")
+s1 = switch
+    bar_index % 3 == 0 => 3.0
+plot(s1, "p12 switch no default")
+bool t = bar_index > -1
+plot(t[1] ? 1 : 0, "p13 bool[1] bar0")
+float lv = na
+if bar_index % 3 == 0
+    q = bar_index * 10
+    lv := q[1]
+plot(lv, "p14 local q[1]")
+f(x) => x[1]
+g = bar_index % 2 == 0 ? f(bar_index) : -1
+plot(g, "p15 f(x)=x[1] even bars")
+plot(f(bar_index * 100), "p16 f second site")
+cnt() =>
+    var c = 0
+    c += 1
+    c
+k1 = cnt()
+k2 = bar_index % 2 == 0 ? cnt() : 0
+plot(k1, "p17 var cnt site1")
+plot(k2, "p18 var cnt site2 even")
+nn = 0
+lim = 3
+for i = 0 to lim
+    lim := 1
+    nn += 1
+plot(nn, "p19 for to re-eval")
+lp = for i = 0 to 3
+    i * 2
+plot(lp, "p20 for value")
+arr = array.from(1.0, 2.0, 3.0)
+plot(array.get(arr, -1), "p21 neg index")
+var log = array.new<float>()
+mark() =>
+    array.push(log, 1)
+    true
+lz = bar_index % 2 == 0 and mark()
+plot(array.size(log), "p22 lazy and")
+var log2 = array.new<float>()
+mark2() =>
+    array.push(log2, 1)
+    true
+lz2 = bar_index % 2 == 0 or mark2()
+plot(array.size(log2), "p23 lazy or")
+plot(-7 % 3, "p24 -7%3")
+plot(7 % -3, "p25 7%-3")
+plot(0.1 + 0.2 == 0.3 ? 1 : 0, "p26 0.1+0.2==0.3")
+plot(int(2.7), "p27 int(2.7)")
+plot(int(-2.7), "p28 int(-2.7)")
+plot(-7 / 2, "p29 -7/2")
+int d = -7 / 2
+plot(d, "p30 int d=-7/2")
+lb = for i = 0 to -1
+    5.0
+plot(lb, "p33 for none runs")
+cntd = 0
+for i = 3 to 0
+    cntd += 1
+plot(cntd, "p34 for 3 to 0 count")
+lv2 = 0.0
+if bar_index % 4 == 0
+    lv2 := bar_index
+plot(lv2[1], "p35 lv2[1]")
+w = bar_index % 5 == 0 ? bar_index : na
+plot(w[2], "p36 w[2]")
