@@ -95,12 +95,14 @@ public static partial class PineBuiltinRegistry
         }, stateful: true, createState: () => new TsiState());
         Register("ta.cog", (ctx, args) =>
         {
-            var state = (NonNaState)ctx.State!;
+            var state = (SeriesState)ctx.State!;
             double source = NumberOrNa(args, 0);
-            state.SetCurrent(source);
+            state.SetCurrent(source, double.NaN);
             if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
             var window = new double[length];
-            if (!FillNonNaWindow(state, source, length, window)) return PineValue.Na;
+            if (!FillAllWindow(state, source, length, window)) return PineValue.Na;
+            for (int i = 0; i < length; i++)
+                if (double.IsNaN(window[i])) return PineValue.Na;
             double weightSum = 0, weighted = 0;
             for (int i = 0; i < length; i++)
             {
@@ -110,7 +112,7 @@ public static partial class PineBuiltinRegistry
             }
             if (weightSum == 0) return PineValue.Na;
             return PineValue.NumberValue(-weighted / weightSum);
-        }, stateful: true, createState: () => new NonNaState());
+        }, stateful: true, createState: () => new SeriesState());
         Register("ta.rci", (ctx, args) => TaRci((NonNaState)ctx.State!, args),
             stateful: true, createState: () => new NonNaState());
         Register("ta.dmi", (ctx, args) => TaDmi((DmiState)ctx.State!, ctx, args),
@@ -167,6 +169,8 @@ public static partial class PineBuiltinRegistry
         state.SetCurrent(source);
         if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
         if (length < 2) return PineValue.Na;
+        int available = state.Values.Count + (double.IsNaN(source) ? 0 : 1);
+        if (available <= length) return PineValue.Na;
         var window = new double[length];
         if (!FillNonNaWindow(state, source, length, window)) return PineValue.Na;
         int[] order = Enumerable.Range(0, length).OrderBy(i => window[i]).ToArray();

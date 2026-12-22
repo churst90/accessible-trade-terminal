@@ -39,24 +39,30 @@ public static partial class PineBuiltinRegistry
             return TryMeanStdev(state, source, length, biased, out _, out double stdev)
                 ? PineValue.NumberValue(stdev * stdev) : PineValue.Na;
         }, stateful: true, createState: () => new NonNaState());
-        Register("ta.dev", (ctx, args) => TaDeviation((NonNaState)ctx.State!, args),
-            stateful: true, createState: () => new NonNaState());
+        Register("ta.dev", (ctx, args) => TaDeviation((SeriesState)ctx.State!, args),
+            stateful: true, createState: () => new SeriesState());
         Register("ta.cci", (ctx, args) =>
         {
             var state = (CciState)ctx.State!;
             double source = NumberOrNa(args, 0);
-            state.Values.SetCurrent(source);
+            state.Values.SetCurrent(source, double.NaN);
             if (!TryLength(args, 1, double.NaN, out int length))
             {
                 state.SetResult(false, double.NaN);
                 return PineValue.Na;
             }
             var window = new double[length];
-            if (!FillNonNaWindow(state.Values, source, length, window) || double.IsNaN(source))
+            if (!FillAllWindow(state.Values, source, length, window))
             {
                 state.SetResult(false, double.NaN);
                 return PineValue.Na;
             }
+            for (int i = 0; i < length; i++)
+                if (double.IsNaN(window[i]))
+                {
+                    state.SetResult(false, double.NaN);
+                    return PineValue.Na;
+                }
             double mean = Mean(window);
             double md = 0;
             for (int i = 0; i < length; i++) md += Math.Abs(window[i] - mean);
@@ -113,9 +119,9 @@ public static partial class PineBuiltinRegistry
             return PineValue.NumberValue(state.BarsSince + 1);
         }, stateful: true, createState: () => new BarsSinceState());
         Register("ta.highestbars", (ctx, args) => TaHighestLowestBars(ctx, args, highest: true),
-            stateful: true, createState: () => new SeriesState());
+            stateful: true, createState: () => new BarIndexedNonNaState());
         Register("ta.lowestbars", (ctx, args) => TaHighestLowestBars(ctx, args, highest: false),
-            stateful: true, createState: () => new SeriesState());
+            stateful: true, createState: () => new BarIndexedNonNaState());
         Register("ta.linreg", (ctx, args) => TaLinreg((SeriesState)ctx.State!, args),
             stateful: true, createState: () => new SeriesState());
         Register("ta.median", (ctx, args) =>
@@ -132,8 +138,8 @@ public static partial class PineBuiltinRegistry
             return PineValue.NumberValue(median);
         }, stateful: true, createState: () => new NonNaState());
 
-        Register("ta.wma", (ctx, args) => TaWma((NonNaState)ctx.State!, args),
-            stateful: true, createState: () => new NonNaState());
+        Register("ta.wma", (ctx, args) => TaWma((SeriesState)ctx.State!, args),
+            stateful: true, createState: () => new SeriesState());
         Register("ta.vwma", (ctx, args) =>
         {
             var state = (PairNonNaState)ctx.State!;
@@ -169,14 +175,14 @@ public static partial class PineBuiltinRegistry
         {
             var state = (HmaState)ctx.State!;
             double source = NumberOrNa(args, 0);
-            state.Source.SetCurrent(source);
+            state.Source.SetCurrent(source, double.NaN);
             if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
             int half = Math.Max(1, length / 2);
             int root = Math.Max(1, (int)Math.Floor(Math.Sqrt(length)));
             double wHalf = WmaCalc(state.Source, source, half);
             double wFull = WmaCalc(state.Source, source, length);
             double diff = double.IsNaN(wHalf) || double.IsNaN(wFull) ? double.NaN : 2 * wHalf - wFull;
-            state.Outer.SetCurrent(diff);
+            state.Outer.SetCurrent(diff, double.NaN);
             double result = WmaCalc(state.Outer, diff, root);
             return double.IsNaN(result) ? PineValue.Na : PineValue.NumberValue(result);
         }, stateful: true, createState: () => new HmaState());
@@ -299,13 +305,15 @@ public static partial class PineBuiltinRegistry
         return true;
     }
 
-    private static PineValue TaDeviation(NonNaState state, PineValue[] args)
+    private static PineValue TaDeviation(SeriesState state, PineValue[] args)
     {
         double source = NumberOrNa(args, 0);
-        state.SetCurrent(source);
+        state.SetCurrent(source, double.NaN);
         if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
         var window = new double[length];
-        if (!FillNonNaWindow(state, source, length, window)) return PineValue.Na;
+        if (!FillAllWindow(state, source, length, window)) return PineValue.Na;
+        for (int i = 0; i < length; i++)
+            if (double.IsNaN(window[i])) return PineValue.Na;
         double mean = Mean(window);
         double sum = 0;
         for (int i = 0; i < length; i++) sum += Math.Abs(window[i] - mean);
@@ -334,7 +342,7 @@ public static partial class PineBuiltinRegistry
 
     private static PineValue TaHighestLowestBars(in PineCallContext ctx, PineValue[] args, bool highest)
     {
-        var state = (SeriesState)ctx.State!;
+        var state = (BarIndexedNonNaState)ctx.State!;
         double source;
         int lengthIndex;
         if (Present(args, 1, out _))
@@ -347,25 +355,39 @@ public static partial class PineBuiltinRegistry
             source = ctx.Run.ReadBarSeries(highest ? "high" : "low", 0).Number;
             lengthIndex = 0;
         }
-        state.SetCurrent(source, double.NaN);
+        int bar = ctx.Run.BarIndex;
+        state.SetCurrent(source, bar);
         if (!TryLength(args, lengthIndex, double.NaN, out int length)) return PineValue.Na;
+        bool currentValid = !double.IsNaN(source);
         int n = state.Values.Count;
-        if (n + 1 < length) return PineValue.Na;
+        if (n + (currentValid ? 1 : 0) < length) return PineValue.Na;
         bool any = false;
         double best = double.NaN;
-        int bestBack = 0;
-        for (int back = 0; back < length; back++)
+        int bestBar = 0;
+        for (int k = 0; k < length; k++)
         {
-            double value = back == 0 ? source : state.Values[n - back];
-            if (double.IsNaN(value)) continue;
+            double value;
+            int valueBar;
+            if (currentValid && k == 0)
+            {
+                value = source;
+                valueBar = bar;
+            }
+            else
+            {
+                int index = currentValid ? n - k : n - 1 - k;
+                if (index < 0) return PineValue.Na;
+                value = state.Values[index];
+                valueBar = state.Bars[index];
+            }
             if (!any || (highest ? value > best : value < best))
             {
                 any = true;
                 best = value;
-                bestBack = back;
+                bestBar = valueBar;
             }
         }
-        return any ? PineValue.NumberValue(-bestBack) : PineValue.Na;
+        return any ? PineValue.NumberValue(-(bar - bestBar)) : PineValue.Na;
     }
 
     private static PineValue TaLinreg(SeriesState state, PineValue[] args)
@@ -395,20 +417,43 @@ public static partial class PineBuiltinRegistry
         return PineValue.NumberValue(intercept + slope * x);
     }
 
-    private static double WmaCalc(NonNaState state, double current, int length)
+    private static double WmaCalc(SeriesState state, double current, int length)
     {
         if (length <= 0) return double.NaN;
+        int n = state.Values.Count;
+        if (n + 1 < length) return double.NaN;
+        if (double.IsNaN(current)) return double.NaN;
         var window = new double[length];
-        if (!FillNonNaWindow(state, current, length, window)) return double.NaN;
+        int start = n - (length - 1);
+        for (int i = 0; i < length - 1; i++) window[i] = state.Values[start + i];
+        window[length - 1] = current;
+        double lastValid = double.NaN;
+        for (int j = start - 1; j >= 0 && double.IsNaN(lastValid); j--)
+        {
+            double value = state.Values[j];
+            if (!double.IsNaN(value)) lastValid = value;
+        }
+        for (int i = 0; i < length; i++)
+        {
+            if (double.IsNaN(window[i]))
+            {
+                if (double.IsNaN(lastValid)) return double.NaN;
+                window[i] = lastValid;
+            }
+            else
+            {
+                lastValid = window[i];
+            }
+        }
         double sum = 0;
         for (int i = 0; i < length; i++) sum += window[i] * (i + 1);
         return sum / (length * (length + 1) / 2.0);
     }
 
-    private static PineValue TaWma(NonNaState state, PineValue[] args)
+    private static PineValue TaWma(SeriesState state, PineValue[] args)
     {
         double source = NumberOrNa(args, 0);
-        state.SetCurrent(source);
+        state.SetCurrent(source, double.NaN);
         if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
         double value = WmaCalc(state, source, length);
         return double.IsNaN(value) ? PineValue.Na : PineValue.NumberValue(value);

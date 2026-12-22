@@ -2,16 +2,26 @@ using AccessibleTrader.Core.PineScript.Semantics;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
-internal readonly record struct PineColour(double R, double G, double B, double T)
+internal readonly record struct PineColour(byte R, byte G, byte B, byte A)
 {
-    public uint ToArgb()
+    public uint ToArgb() => ((uint)A << 24) | ((uint)R << 16) | ((uint)G << 8) | B;
+
+    public int Transparency() => (int)Math.Round((255 - A) * 100.0 / 255.0,
+        MidpointRounding.AwayFromZero);
+
+    public static PineColour FromArgb(uint argb) => new(
+        (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, (byte)(argb >> 24));
+
+    public static PineColour FromChannels(double r, double g, double b, double transparency)
     {
-        byte r = (byte)Math.Clamp(Math.Round(R, MidpointRounding.AwayFromZero), 0, 255);
-        byte g = (byte)Math.Clamp(Math.Round(G, MidpointRounding.AwayFromZero), 0, 255);
-        byte b = (byte)Math.Clamp(Math.Round(B, MidpointRounding.AwayFromZero), 0, 255);
-        double t = Math.Clamp(T, 0, 100);
-        byte a = (byte)Math.Clamp(Math.Round((100 - t) * 255 / 100, MidpointRounding.AwayFromZero), 0, 255);
-        return ((uint)a << 24) | ((uint)r << 16) | ((uint)g << 8) | b;
+        double clamped = Math.Clamp(transparency, 0, 100);
+        byte a = (byte)Math.Clamp(Math.Round((100 - clamped) * 255 / 100.0,
+            MidpointRounding.AwayFromZero), 0, 255);
+        return new PineColour(
+            (byte)Math.Clamp(Math.Truncate(r), 0, 255),
+            (byte)Math.Clamp(Math.Truncate(g), 0, 255),
+            (byte)Math.Clamp(Math.Truncate(b), 0, 255),
+            a);
     }
 }
 
@@ -113,13 +123,7 @@ public static partial class PineBuiltinRegistry
     internal static PineColour DecodeColour(PineValue value)
     {
         if (value.Reference is PineColour colour) return colour;
-        uint argb = (uint)value.Number;
-        byte a = (byte)(argb >> 24);
-        byte r = (byte)(argb >> 16);
-        byte g = (byte)(argb >> 8);
-        byte b = (byte)argb;
-        double t = (255 - a) * 100.0 / 255.0;
-        return new PineColour(r, g, b, t);
+        return PineColour.FromArgb((uint)value.Number);
     }
 
     private static PineValue EncodeColour(PineColour colour) =>
@@ -200,9 +204,13 @@ public static partial class PineBuiltinRegistry
             {
                 if (double.IsNaN(transpValue.Number)) return PineValue.Na;
                 transp = transpValue.Number;
+                var qualifier = ArgType(ctx, 1)?.Qualifier;
+                if (qualifier is null or PineQualifier.Const or PineQualifier.Simple)
+                    transp = Math.Truncate(transp);
             }
             var colour = DecodeColour(colourValue);
-            return EncodeColour(colour with { T = transp });
+            return EncodeColour(new PineColour(colour.R, colour.G, colour.B,
+                PineColour.FromChannels(0, 0, 0, transp).A));
         });
         Register("color.rgb", (ctx, args) =>
         {
@@ -216,9 +224,7 @@ public static partial class PineBuiltinRegistry
                 if (double.IsNaN(t.Number)) return PineValue.Na;
                 transp = t.Number;
             }
-            return EncodeColour(new PineColour(
-                Math.Clamp(r.Number, 0, 255), Math.Clamp(g.Number, 0, 255),
-                Math.Clamp(b.Number, 0, 255), transp));
+            return EncodeColour(PineColour.FromChannels(r.Number, g.Number, b.Number, transp));
         });
         Register("color.from_gradient", (ctx, args) =>
         {
@@ -226,9 +232,10 @@ public static partial class PineBuiltinRegistry
                 !Present(args, 2, out var top) || !Present(args, 3, out var bottomColour) ||
                 !Present(args, 4, out var topColour))
                 return PineValue.Na;
-            if (double.IsNaN(value.Number) || double.IsNaN(bottom.Number) || double.IsNaN(top.Number) ||
-                IsNa(ctx, 3, bottomColour) || IsNa(ctx, 4, topColour))
-                return PineValue.Na;
+            if (IsNa(ctx, 3, bottomColour) || IsNa(ctx, 4, topColour)) return PineValue.Na;
+            if (double.IsNaN(value.Number))
+                return EncodeColour(new PineColour(0, 0, 0, 0));
+            if (double.IsNaN(bottom.Number) || double.IsNaN(top.Number)) return PineValue.Na;
             double span = top.Number - bottom.Number;
             double ratio;
             if (span == 0)
@@ -237,11 +244,19 @@ public static partial class PineBuiltinRegistry
                 ratio = Math.Clamp((value.Number - bottom.Number) / span, 0.0, 1.0);
             var from = DecodeColour(bottomColour);
             var to = DecodeColour(topColour);
+            double a0 = from.A, a1 = to.A;
+            double alphaValue = a0 * (1 - ratio) + a1 * ratio;
+            byte alpha = (byte)Math.Clamp(Math.Truncate(alphaValue), 0, 255);
+            if (alpha == 0)
+                return EncodeColour(new PineColour(0, 0, 0, 0));
+            double rValue = (from.R * a0 * (1 - ratio) + to.R * a1 * ratio) / alphaValue;
+            double gValue = (from.G * a0 * (1 - ratio) + to.G * a1 * ratio) / alphaValue;
+            double bValue = (from.B * a0 * (1 - ratio) + to.B * a1 * ratio) / alphaValue;
             return EncodeColour(new PineColour(
-                from.R + (to.R - from.R) * ratio,
-                from.G + (to.G - from.G) * ratio,
-                from.B + (to.B - from.B) * ratio,
-                from.T + (to.T - from.T) * ratio));
+                (byte)Math.Clamp(Math.Truncate(rValue), 0, 255),
+                (byte)Math.Clamp(Math.Truncate(gValue), 0, 255),
+                (byte)Math.Clamp(Math.Truncate(bValue), 0, 255),
+                alpha));
         });
     }
 
@@ -262,7 +277,7 @@ public static partial class PineBuiltinRegistry
             0 => PineValue.NumberValue(colour.R),
             1 => PineValue.NumberValue(colour.G),
             2 => PineValue.NumberValue(colour.B),
-            _ => PineValue.NumberValue(colour.T),
+            _ => PineValue.NumberValue(colour.Transparency()),
         };
     }
 

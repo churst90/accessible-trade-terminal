@@ -202,8 +202,8 @@ internal sealed class BarsSinceState : IPineRollbackState, IPineBarState
 
 internal sealed class HmaState : IPineRollbackState, IPineBarState
 {
-    public NonNaState Source = new();
-    public NonNaState Outer = new();
+    public SeriesState Source = new();
+    public SeriesState Outer = new();
 
     public void CommitBar()
     {
@@ -248,7 +248,7 @@ internal sealed class KcState : IPineRollbackState, IPineBarState
 
 internal sealed class CciState : IPineRollbackState, IPineBarState
 {
-    public NonNaState Values = new();
+    public SeriesState Values = new();
     public double Prev = double.NaN;
     private bool _pending;
     private double _pendingPrev;
@@ -701,7 +701,7 @@ internal sealed class PivotState : IPineRollbackState, IPineBarState
     public double CurLow;
     public double CurClose;
     public double CurOpen;
-    public double[] LastLevels = new double[11];
+    public double[] LastLevels = Enumerable.Repeat(double.NaN, 11).ToArray();
     private bool _pending;
     private PivotState? _pendingState;
 
@@ -747,4 +747,78 @@ internal sealed class PivotState : IPineRollbackState, IPineBarState
     }
 
     private sealed record PivotSnapshot(PivotState State, bool Pending, PivotState? PendingState);
+}
+
+
+internal sealed class BarIndexedNonNaState : IPineRollbackState, IPineBarState
+{
+    public List<double> Values = new();
+    public List<int> Bars = new();
+    private bool _pendingValid;
+    private double _pendingValue;
+    private int _pendingBar;
+
+    public void SetCurrent(double value, int barIndex)
+    {
+        _pendingValid = !double.IsNaN(value);
+        _pendingValue = value;
+        _pendingBar = barIndex;
+    }
+
+    public void CommitBar()
+    {
+        if (_pendingValid)
+        {
+            Values.Add(_pendingValue);
+            Bars.Add(_pendingBar);
+            if (Values.Count > 2 * PineLimits.MaxHistory)
+            {
+                int remove = Values.Count - PineLimits.MaxHistory;
+                Values.RemoveRange(0, remove);
+                Bars.RemoveRange(0, remove);
+            }
+        }
+        _pendingValid = false;
+    }
+
+    public object Snapshot() => new BarIndexedSnapshot(Values.ToList(), Bars.ToList(),
+        _pendingValid, _pendingValue, _pendingBar);
+
+    public void Restore(object snapshot)
+    {
+        var other = (BarIndexedSnapshot)snapshot;
+        Values.Clear(); Values.AddRange(other.Values);
+        Bars.Clear(); Bars.AddRange(other.Bars);
+        _pendingValid = other.PendingValid;
+        _pendingValue = other.PendingValue;
+        _pendingBar = other.PendingBar;
+    }
+
+    private sealed record BarIndexedSnapshot(List<double> Values, List<int> Bars,
+        bool PendingValid, double PendingValue, int PendingBar);
+}
+
+internal sealed class CorrelationState : IPineRollbackState, IPineBarState
+{
+    public NonNaState X = new();
+    public NonNaState Y = new();
+    public NonNaState XX = new();
+    public NonNaState YY = new();
+    public NonNaState XY = new();
+
+    public void CommitBar()
+    {
+        X.CommitBar(); Y.CommitBar(); XX.CommitBar(); YY.CommitBar(); XY.CommitBar();
+    }
+
+    public object Snapshot() => new CorrelationSnapshot(
+        X.Snapshot(), Y.Snapshot(), XX.Snapshot(), YY.Snapshot(), XY.Snapshot());
+
+    public void Restore(object snapshot)
+    {
+        var o = (CorrelationSnapshot)snapshot;
+        X.Restore(o.X); Y.Restore(o.Y); XX.Restore(o.XX); YY.Restore(o.YY); XY.Restore(o.XY);
+    }
+
+    private sealed record CorrelationSnapshot(object X, object Y, object XX, object YY, object XY);
 }

@@ -89,6 +89,8 @@ internal static class PineBuiltinCorrections
             Reason: "corpus: options is optional"),
         new PineBuiltinCorrection("input.timeframe", "options", MakeOptional: true,
             Reason: "corpus: options is optional"),
+        new PineBuiltinCorrection("plotchar", "char", MakeOptional: true,
+            Reason: "ta4 probe calls plotchar(series, title) in version 6 without a char"),
         new PineBuiltinCorrection("ta.kc", "useTrueRange", MakeOptional: true,
             Reason: "TradingView's version 6 reference marks useTrueRange optional (default true); the ta-ohlcv bank script calls ta.kc with three arguments"),
         new PineBuiltinCorrection("ta.kcw", "useTrueRange", MakeOptional: true,

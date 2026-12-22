@@ -186,10 +186,16 @@ public sealed partial class PineLowering
                 bool isSma = name == "ta.sma";
                 return frame =>
                 {
-                    var state = (SeriesState)(frame.States[stateIndex] ??= new SeriesState { SkipNa = !isSma });
+                    if (isSma)
+                    {
+                        var nonNa = (NonNaState)(frame.States[stateIndex] ??= new NonNaState());
+                        double sourceSma = sourceEval(frame).Number;
+                        double lengthSma = lengthEval is null ? double.NaN : lengthEval(frame).Number;
+                        return PineBuiltinRegistry.TaSma(nonNa, sourceSma, lengthSma);
+                    }
+                    var state = (SeriesState)(frame.States[stateIndex] ??= new SeriesState { SkipNa = true });
                     double source = sourceEval(frame).Number;
                     double length = lengthEval is null ? double.NaN : lengthEval(frame).Number;
-                    if (isSma) return PineBuiltinRegistry.TaSma(state, source, length);
                     return PineBuiltinRegistry.TaSmoothed(state, source, length, wilder);
                 };
             }
@@ -218,7 +224,7 @@ public sealed partial class PineLowering
                     var lengthEval = LowerExpression(binding.Arguments[0]!, scope);
                     return frame =>
                     {
-                        var state = (SeriesState)(frame.States[stateIndex] ??= new SeriesState());
+                        var state = (NonNaState)(frame.States[stateIndex] ??= new NonNaState());
                         double source = frame.Run.ReadBarSeries(highest ? "high" : "low", 0).Number;
                         double length = lengthEval(frame).Number;
                         return PineBuiltinRegistry.TaHighestLowest(state, source, length, highest);
@@ -230,7 +236,7 @@ public sealed partial class PineLowering
                 var lengthEval2 = LowerExpression(binding.Arguments[1]!, scope);
                 return frame =>
                 {
-                    var state = (SeriesState)(frame.States[stateIndex] ??= new SeriesState());
+                    var state = (NonNaState)(frame.States[stateIndex] ??= new NonNaState());
                     double source = sourceEval(frame).Number;
                     double length = lengthEval2(frame).Number;
                     return PineBuiltinRegistry.TaHighestLowest(state, source, length, highest);

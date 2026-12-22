@@ -58,13 +58,19 @@ public static partial class PineBuiltinRegistry
             double source = NumberOrNa(args, 0);
             state.SetCurrent(source, double.NaN);
             if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.Na;
-            var window = new double[length];
-            if (!FillAllWindow(state, source, length, window)) return PineValue.Na;
-            for (int i = 0; i < length; i++)
-                if (double.IsNaN(window[i])) return PineValue.Na;
+            var values = state.Values;
+            if (values.Count < length) return PineValue.Na;
             int lessOrEqual = 0;
-            for (int i = 0; i < length; i++)
-                if (window[i] <= source) lessOrEqual++;
+            int start = values.Count - length;
+            if (!double.IsNaN(source))
+            {
+                for (int i = 0; i < length; i++)
+                {
+                    double value = values[start + i];
+                    if (!double.IsNaN(value) && value <= source + PineOps.ComparisonTolerance)
+                        lessOrEqual++;
+                }
+            }
             return PineValue.NumberValue(100.0 * lessOrEqual / length);
         }, stateful: true, createState: () => new SeriesState());
         Register("ta.percentile_linear_interpolation", (ctx, args) =>
@@ -82,6 +88,7 @@ public static partial class PineBuiltinRegistry
             Array.Sort(window);
             double clamped = Math.Clamp(percentage, 0, 100);
             double index = clamped / 100.0 * (length - 1);
+            if (ArgType(ctx, 2)?.Kind == PineTypeKind.Int) index = Math.Truncate(index);
             int lower = (int)Math.Floor(index);
             int upper = Math.Min(lower + 1, length - 1);
             double fraction = index - lower;
@@ -105,26 +112,29 @@ public static partial class PineBuiltinRegistry
         }, stateful: true, createState: () => new NonNaState());
         Register("ta.correlation", (ctx, args) =>
         {
-            var state = (PairNonNaState)ctx.State!;
+            var state = (CorrelationState)ctx.State!;
             double first = NumberOrNa(args, 0);
             double second = NumberOrNa(args, 1);
-            state.SetCurrent(first, second);
+            double product = double.IsNaN(first) || double.IsNaN(second) ? double.NaN : first * second;
+            state.X.SetCurrent(first);
+            state.Y.SetCurrent(second);
+            state.XX.SetCurrent(double.IsNaN(first) ? double.NaN : first * first);
+            state.YY.SetCurrent(double.IsNaN(second) ? double.NaN : second * second);
+            state.XY.SetCurrent(product);
             if (!TryLength(args, 2, double.NaN, out int length)) return PineValue.Na;
-            var xs = new double[length];
-            var ys = new double[length];
-            if (!FillPairWindow(state, first, second, length, xs, ys)) return PineValue.Na;
-            double meanX = Mean(xs), meanY = Mean(ys);
-            double cov = 0, varX = 0, varY = 0;
-            for (int i = 0; i < length; i++)
-            {
-                double dx = xs[i] - meanX, dy = ys[i] - meanY;
-                cov += dx * dy;
-                varX += dx * dx;
-                varY += dy * dy;
-            }
-            if (varX <= 0 || varY <= 0) return PineValue.Na;
-            return PineValue.NumberValue(cov / Math.Sqrt(varX * varY));
-        }, stateful: true, createState: () => new PairNonNaState());
+            double sx = SumOfLast(state.X, first, length);
+            double sy = SumOfLast(state.Y, second, length);
+            double sxx = SumOfLast(state.XX, double.IsNaN(first) ? double.NaN : first * first, length);
+            double syy = SumOfLast(state.YY, double.IsNaN(second) ? double.NaN : second * second, length);
+            double sxy = SumOfLast(state.XY, product, length);
+            if (double.IsNaN(sx) || double.IsNaN(sy) || double.IsNaN(sxx) ||
+                double.IsNaN(syy) || double.IsNaN(sxy)) return PineValue.Na;
+            double n = length;
+            double numerator = n * sxy - sx * sy;
+            double varianceProduct = (n * sxx - sx * sx) * (n * syy - sy * sy);
+            if (varianceProduct <= 0) return PineValue.Na;
+            return PineValue.NumberValue(numerator / Math.Sqrt(varianceProduct));
+        }, stateful: true, createState: () => new CorrelationState());
         Register("ta.rising", (ctx, args) => TaRisingFalling((SeriesState)ctx.State!, args, rising: true),
             stateful: true, createState: () => new SeriesState());
         Register("ta.falling", (ctx, args) => TaRisingFalling((SeriesState)ctx.State!, args, rising: false),
@@ -136,7 +146,7 @@ public static partial class PineBuiltinRegistry
             var state = (CumulativeState)ctx.State!;
             double source = NumberOrNa(args, 0);
             state.SetCurrent(source);
-            if (double.IsNaN(source)) return state.HasValue ? PineValue.NumberValue(state.Sum) : PineValue.Na;
+            if (double.IsNaN(source)) return PineValue.Na;
             return PineValue.NumberValue((state.HasValue ? state.Sum : 0) + source);
         }, stateful: true, createState: () => new CumulativeState());
         Register("ta.pivothigh", (ctx, args) => TaPivot(ctx, args, high: true),
@@ -160,24 +170,43 @@ public static partial class PineBuiltinRegistry
     private static PineValue TaRisingFalling(SeriesState state, PineValue[] args, bool rising)
     {
         double source = NumberOrNa(args, 0);
-        state.SetCurrent(source, double.NaN);
-        if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.BoolValue(false);
-        if (state.Values.Count < length || double.IsNaN(source)) return PineValue.BoolValue(false);
-        int index = state.Values.Count - 1;
-        bool any = false;
-        double extreme = double.NaN;
-        for (int i = 0; i < length; i++, index--)
+        int length = 1;
+        if (!TryLength(args, 1, double.NaN, out length))
         {
-            double value = state.Values[index];
-            if (double.IsNaN(value)) continue;
-            any = true;
-            if (double.IsNaN(extreme))
-                extreme = value;
-            else
-                extreme = rising ? Math.Max(extreme, value) : Math.Min(extreme, value);
+            state.SetCurrent(source, 0);
+            return PineValue.BoolValue(false);
         }
-        if (!any) return PineValue.BoolValue(false);
-        return PineValue.BoolValue(rising ? source > extreme : source < extreme);
+        var values = state.Values;
+        int n = values.Count;
+        double result;
+        if (n < length)
+        {
+            result = 0;
+        }
+        else if (double.IsNaN(source) || double.IsNaN(values[n - 1]))
+        {
+            result = double.IsNaN(state.Prev) ? 0 : state.Prev;
+        }
+        else
+        {
+            bool any = false;
+            double extreme = rising ? double.NegativeInfinity : double.PositiveInfinity;
+            for (int i = 0; i < length; i++)
+            {
+                double value = values[n - length + i];
+                if (double.IsNaN(value)) continue;
+                any = true;
+                extreme = rising ? Math.Max(extreme, value) : Math.Min(extreme, value);
+            }
+            if (!any)
+                result = 1;
+            else if (rising)
+                result = source > extreme + PineOps.ComparisonTolerance ? 1 : 0;
+            else
+                result = source < extreme - PineOps.ComparisonTolerance ? 1 : 0;
+        }
+        state.SetCurrent(source, result);
+        return PineValue.BoolValue(result != 0);
     }
 
     private static PineValue TaValueWhen(ValueWhenState state, PineValue[] args)
@@ -230,17 +259,31 @@ public static partial class PineBuiltinRegistry
             return PineValue.Na;
         int left = (int)Math.Truncate(rawLeft);
         int right = (int)Math.Truncate(rawRight);
-        int n = state.Values.Count;
-        if (n < left + right) return PineValue.Na;
-        double candidate = right == 0 ? source : state.Values[n - right];
+        int windowLength = left + right + 1;
+        var values = state.Values;
+        int n = values.Count;
+        if (windowLength <= 0 || n < right) return PineValue.Na;
+        double candidate = right == 0 ? source : values[n - right];
         if (double.IsNaN(candidate)) return PineValue.Na;
-        for (int offset = 0; offset <= left + right; offset++)
+        bool any = false;
+        double extreme = high ? double.NegativeInfinity : double.PositiveInfinity;
+        int got = 0;
+        if (!double.IsNaN(source))
         {
-            if (offset == right) continue;
-            double value = offset == 0 ? source : state.Values[n - offset];
-            if (double.IsNaN(value)) continue;
-            if (high ? value > candidate : value < candidate) return PineValue.Na;
+            extreme = source;
+            any = true;
+            got = 1;
         }
-        return PineValue.NumberValue(candidate);
+        for (int i = n - 1; i >= 0 && got < windowLength; i--)
+        {
+            double value = values[i];
+            if (double.IsNaN(value)) continue;
+            any = true;
+            extreme = high ? Math.Max(extreme, value) : Math.Min(extreme, value);
+            got++;
+        }
+        if (!any || got < windowLength) return PineValue.Na;
+        return Math.Abs(candidate - extreme) <= PineOps.ComparisonTolerance ? PineValue.NumberValue(candidate) : PineValue.Na;
     }
+
 }
