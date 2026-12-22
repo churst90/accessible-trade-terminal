@@ -152,6 +152,15 @@ public class PineBinderRulesTests
         Assert.Equal("request.security cannot be inside an if, for, while or switch block here. Move it to the top level, or leave dynamic_requests on.", d.Message);
     }
 
+
+    [Fact]
+    public void FunctionBodyCannotUseGlobalDeclaredAfterTheFunction()
+    {
+        var d = PineBinderTestSupport.Single("f() => later\nlater = 1\nv = f()");
+        Assert.Equal(PineDiagnosticCodes.UnknownName, d.Code);
+        Assert.StartsWith("later is used before it is declared on line", d.Message);
+    }
+
     [Fact]
     public void UserTypeConstructorAcceptsNamedFieldsAndOmitsOthers()
     {

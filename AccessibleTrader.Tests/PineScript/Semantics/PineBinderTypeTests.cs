@@ -311,6 +311,20 @@ public class PineBinderTypeTests
         Assert.Equal("plot_display", t.Name);
     }
 
+
+    [Fact]
+    public void TypeOfRequiresTheSameSyntaxNodeInstance()
+    {
+        var tree = AccessibleTrader.Core.PineScript.Syntax.PineParser.Parse("//@version=6\nindicator(\"t\")\nx = close");
+        var bound = PineBinder.Bind(tree);
+        Assert.Empty(bound.Diagnostics);
+        var decl = Assert.IsType<AccessibleTrader.Core.PineScript.Syntax.PineVariableDeclaration>(tree.Statements[1]);
+        var name = Assert.IsType<AccessibleTrader.Core.PineScript.Syntax.PineNameExpression>(decl.Value);
+        Assert.NotNull(bound.TypeOf(name));
+        var equalButDifferent = new AccessibleTrader.Core.PineScript.Syntax.PineNameExpression(name.Span, name.Name);
+        Assert.Null(bound.TypeOf(equalButDifferent));
+    }
+
     [Fact]
     public void MatrixGetReturnsElementType()
     {

@@ -44,6 +44,17 @@ public class PineBinderMessageTests
     }
 
 
+
+    [Fact]
+    public void ArrayTypeIsSpokenWithOfNotAngleBrackets()
+    {
+        var d = PineBinderTestSupport.Single("a = array.new_float(0)\nplot(a)");
+        Assert.Equal(PineDiagnosticCodes.ArgumentType, d.Code);
+        Assert.Contains("an array of float", d.Message);
+        Assert.DoesNotContain("<", d.Message);
+        Assert.DoesNotContain(">", d.Message);
+    }
+
     [Theory]
     [InlineData("01-unknown-name.pine", "There is no variable called foo. Did you mean low?")]
     [InlineData("10-redeclared-global.pine", "x is already declared on line 5. To change its value, use the colon-equals sign (:=).")]
