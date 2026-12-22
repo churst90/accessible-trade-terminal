@@ -22,7 +22,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
     public class NavigationFeedbackManager : INavigationFeedbackManager
     {
         internal static string SeriesNameForSpeech(ChartSeries s) =>
-            s.IsScriptStopped ? s.Name + ", stopped" : s.Name;
+            s.IsScriptNotRunning ? s.Name + ", not running"
+            : s.IsScriptStopped ? s.Name + ", stopped" : s.Name;
 
         // Two dependencies, and that is the whole point of the class: it turns a
         // WorkspaceState into a sentence and hands it to the router. It used to also take an

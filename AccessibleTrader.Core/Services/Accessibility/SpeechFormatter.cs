@@ -1098,6 +1098,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
         public string Format(ComponentFormatContext ctx)
         {
             string name = ctx.Comp.DisplayName ?? ctx.Comp.Name;
+            // Not loaded at all: there is no bar it stopped on, only a script that is not running.
+            if (ctx.Series.Data.ScriptNotRunning) return $"{name}: not running.";
             if (ctx.DataIndex == ctx.Series.Data.ScriptStopBarIndex)
             {
                 string reason = (ctx.Series.Data.ScriptStopReason ?? "runtime error").TrimEnd().TrimEnd('.');

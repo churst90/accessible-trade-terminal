@@ -312,6 +312,7 @@ namespace AccessibleTrader.Sdk.Models
         public bool IsScriptStopped => Data.ScriptStopped;
         public string? ScriptStopReason => Data.ScriptStopReason;
         public int ScriptStopBarIndex => Data.ScriptStopBarIndex;
+        public bool IsScriptNotRunning => Data.ScriptNotRunning;
         [ObservableProperty] private DrawingData? _drawing;
         [ObservableProperty] private bool _isProfile;
         [ObservableProperty] private int _focusedBinIndex = -1;

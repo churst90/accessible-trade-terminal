@@ -33,6 +33,8 @@ namespace AccessibleTrader.Core.Services
         private readonly IWorkspaceStore _store;
         private readonly INotificationHub _notificationHub;
         private readonly ILogger<IndicatorOrchestrator> _logger;
+        // Null on a head without imported scripts (the lab) and in tests that need none.
+        private readonly PineScript.Host.PineScriptLibrary? _pineLibrary;
         private readonly IEventBus? _eventBus;
         // Series whose next finished full recalculation is announced, by id. A class, so a run takes
         // away only the request it started with: an Apply pressed during the run waits for the next.
@@ -49,9 +51,11 @@ namespace AccessibleTrader.Core.Services
             INotificationHub notificationHub,
             ILogger<IndicatorOrchestrator> logger,
             IIndicatorModelFactory? modelFactory = null,
-            IEventBus? eventBus = null)
+            IEventBus? eventBus = null,
+            PineScript.Host.PineScriptLibrary? pineLibrary = null)
         {
             _eventBus = eventBus;
+            _pineLibrary = pineLibrary;
             _modelFactory = modelFactory;
             _engine = engine;
             _mapper = mapper;
@@ -579,6 +583,29 @@ namespace AccessibleTrader.Core.Services
 
         private void ApplyScriptStopState(ChartSeries s, SeriesDataBuffer buffer, Dictionary<string, object> parameters)
         {
+            // D7: a series whose script is not loaded (it failed after an update, was deleted, or
+            // came in a layout from elsewhere) stays on the chart and says it is not running,
+            // where before it computed nothing and said nothing.
+            if (PineScript.Host.PineSpeech.IsPineCode(s.IndicatorCode) && _engine.GetProvider(s.IndicatorCode) is null)
+            {
+                string notLoaded = "the script is not loaded";
+                if (_pineLibrary is not null && _pineLibrary.TryGetNotRunning(s.IndicatorCode, out var why))
+                    notLoaded = why;
+                buffer.ScriptStopped = true;
+                buffer.ScriptNotRunning = true;
+                buffer.ScriptStopReason = notLoaded;
+                buffer.ScriptStopBarIndex = 0;
+                return;
+            }
+            // Loaded again (pasted back, or its file fixed): a tick's cloned buffer must not keep
+            // saying it is not running.
+            if (buffer.ScriptNotRunning)
+            {
+                buffer.ScriptNotRunning = false;
+                buffer.ScriptStopped = false;
+                buffer.ScriptStopReason = null;
+                buffer.ScriptStopBarIndex = -1;
+            }
             if (_engine.GetProvider(s.IndicatorCode) is PineScript.Host.PineIndicatorProvider pine
                 && pine.TryGetStopped(s.IndicatorCode, parameters, out var reason, out int barIndex))
             {

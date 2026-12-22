@@ -197,6 +197,9 @@ namespace AccessibleTrader.Sdk.Models
         [JsonIgnore] public bool ScriptStopped { get; set; }
         [JsonIgnore] public string? ScriptStopReason { get; set; }
         [JsonIgnore] public int ScriptStopBarIndex { get; set; } = -1;
+        /// <summary>Runtime only: the series' script is not loaded at all, so it has no value on
+        /// any bar. Set together with <see cref="ScriptStopped"/>, which keeps it out of narration.</summary>
+        [JsonIgnore] public bool ScriptNotRunning { get; set; }
 
         // Component data arrays (parallel to SeriesConfig.Components)
         public Dictionary<string, double[]> ComponentData { get; set; } = new();
@@ -214,6 +217,7 @@ namespace AccessibleTrader.Sdk.Models
                 ScriptStopped = ScriptStopped,
                 ScriptStopReason = ScriptStopReason,
                 ScriptStopBarIndex = ScriptStopBarIndex,
+                ScriptNotRunning = ScriptNotRunning,
                 ComponentData = ComponentData.ToDictionary(k => k.Key, v => (double[])v.Value.Clone()),
                 ProfileBins = ProfileBins.ToList(),
                 HeatmapData = HeatmapData.Select(l => l.ToList()).ToList()
