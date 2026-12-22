@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Pine Script outputs (phase 5), part A, 2026-12-22.** The runtime now records everything a script
+draws, bar by bar, ready for the chart: every `plot` style and its width, line style, display flags,
+offset and format; `plotshape`, `plotchar` and `plotarrow` with their looks; `alertcondition` and its
+message; `hline`; `fill` between plots or levels, plain or gradient; `bgcolor`; `barcolor`; and
+`plotcandle` and `plotbar` with all four prices. Nothing is on the chart yet (part B).
+
+- **Checked against TradingView.** Five probe scripts (o1 to o5, built from `bar_index` and literals
+  only) captured on AEP daily; their per-bar values, colours and styles are committed as fixtures and
+  match, apart from one colour where TradingView's `math.sin` differs by one unit in the last place.
+- **Default names and looks are TradingView's**, taken from its output: an untitled hline is "Level",
+  two untitled plots are both "Plot", fills are "Plots Background" or "Hlines Background", an
+  untitled alertcondition says "Alert Fired!"; hlines are dashed; fills #2962FF.
+- **`display.*` add and subtract** as flags (`display.all - display.status_line` works).
+- **`color.from_gradient` alpha** truncates on the 0 to 255 scale, found by probe.
+- **Sabotages:** 17, all red. The alert-message sabotage first survived (the fixtures did not carry
+  the text); the captured message is now a fixture row.
+- **Caveats.** plotcandle and plotbar take wick and border colours from the first bar only. Colours
+  TradingView reports as `rgba()` text compare within 1 on alpha. Speech, drawing and the import are
+  parts B and phase 7.
+
 **Pine Script library (phase 4), part B review; phase 4 done, 2026-12-22.** Claude reviewed, re-ran and sabotaged DeepSeek's part B. Every local bank case now matches TradingView and the self-check passes (`docs/PINE_SCRIPT_DESIGN.md`, "Phase 4 result").
 
 - **Bank.** 37 of 37 local cases, 361 of 361 plots (32 earlier cases, 172 plots; 5 part B cases, 189 plots). Self-check: 12 same, 0 different, 3 explained.

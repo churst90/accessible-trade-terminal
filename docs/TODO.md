@@ -441,7 +441,15 @@ needed: "don't worry about the custom scripts on the hosted vps".
   library (`ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`,
   `timeframe`, `barstate`); 37 of 37 local bank cases match TradingView (361 plots), 15 probe files
   (439 lines) committed as fixtures, self-check 12 same and 3 explained; coverage in
-  `docs/PINE_COVERAGE.md`. **Next: phase 5, chart outputs and speech.** Left from phase 4: 18
+  `docs/PINE_COVERAGE.md`. **Phase 5 in progress (2026-12-22):** part A done (the runtime records
+  every output, checked against 5 TradingView probes; plan, "Phase 5 part A result"); part B1 (the
+  script on the chart: provider, run-time registry, per-bar colours, errors, dev hook) running on
+  DeepSeek; part B2 (colour, marker, level, fill and tint speech) after it. Left from part A:
+  plotcandle/plotbar wick and border colours from the first bar only; TradingView's `math.sin`
+  one-ulp difference (one o1 colour). Cody to decide the 10 questions in the plan's accessibility
+  review (narrate only after N, colour words, gate thresholds, arrowing colour, emoji names, budget
+  stops not Critical, stopped scripts stay stopped, browser-closed watching, playback, the manual
+  row). Left from phase 4: 18
   `color.from_gradient` values a third of the way along are one lower on TradingView (rounding not
   found); `ta.lowest` not captured on its own; non-symmetric `matrix.eigenvalues`/`eigenvectors` not
   captured; US stock early closes only from the captured dates (2019, 2021 onward), not an exchange
