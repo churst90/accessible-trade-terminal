@@ -263,11 +263,6 @@ public sealed partial class PineIndicatorProvider
             && tfObj is string tf && !string.IsNullOrWhiteSpace(tf))
         {
             long ms = AccessibleTrader.Sdk.Models.TimeframeUtility.ToMilliseconds(tf);
-            if (ms <= 0)
-            {
-                int secs = AccessibleTrader.Sdk.Configuration.TimeframeUtility.ToSeconds(tf);
-                if (secs > 0) ms = secs * 1000L;
-            }
             if (ms > 0)
             {
                 long seconds = ms / 1000L;

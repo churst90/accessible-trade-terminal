@@ -25,8 +25,8 @@ namespace AccessibleTrader.Sdk.Models
         public string? MarkerText { get; set; }
 
         /// <summary>For a plotshape whose display type is an approximation (flag, labelup and
-        /// labeldown draw as dots for now): the Pine shape/style name the script asked for, kept
-        /// for the speech layer. Null = not a substituted shape.</summary>
+        /// labeldown draw as dots for now): the Pine shape/style name the script asked for. A record
+        /// only: speech names the marker through <c>PineFallbackName</c>. Null = not a substituted shape.</summary>
         public string? ShapeName { get; set; }
 
         /// <summary>Wick colour for a script candle (Pine plotcandle's wickcolor). Null = theme.</summary>

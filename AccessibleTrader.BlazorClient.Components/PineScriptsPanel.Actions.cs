@@ -57,7 +57,6 @@ public partial class PineScriptsPanel
         _leftOut.Clear();
         _status = "";
         _deleteArmId = null;
-        _lastMovedOffset = 0;
         StateHasChanged();
         await Task.Yield();
         try
@@ -84,7 +83,6 @@ public partial class PineScriptsPanel
         _drawItems.Clear();
         _leftOut.Clear();
         _deleteArmId = null;
-        _lastMovedOffset = 0;
         StateHasChanged();
         await Task.Yield();
         await FocusAsync("pine-source");
@@ -153,9 +151,13 @@ public partial class PineScriptsPanel
         await FocusAsync("pine-delete");
     }
 
-    private async Task OnDeleteConfirmKeyDown(KeyboardEventArgs e)
+    /// <summary>Escape (CloseTopModalEvent for the panel): cancels an armed delete, else closes
+    /// the log. False when neither is open, and the panel itself closes.</summary>
+    public async Task<bool> BackOutAsync()
     {
-        if (e.Key == "Escape") await CancelDeleteAsync();
+        if (_deleteArmId != null) { await CancelDeleteAsync(); return true; }
+        if (_logEntryId != null) { await CloseLogAsync(); return true; }
+        return false;
     }
 
     private async Task ConfirmDeleteAsync()
@@ -195,6 +197,11 @@ public partial class PineScriptsPanel
     private async Task OpenLogAsync()
     {
         if (SelectedEntry is not { } entry) return;
+        if (_logEntryId == entry.Id && _logView != null)
+        {
+            await _logView.AnnounceAsync();
+            return;
+        }
         _logEntryId = entry.Id;
         StateHasChanged();
         await Task.Yield();

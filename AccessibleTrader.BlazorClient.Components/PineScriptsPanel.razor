@@ -20,10 +20,13 @@
     }
 
     <label for="pine-source">@SourceLabel</label>
+    @* value, not child text: once the user has typed, a browser stops showing changes to a
+       textarea's child text, so Edit source and Stop editing would leave the old text on screen. *@
     <textarea id="pine-source" rows="14"
               style="width:100%; font-family:monospace;"
+              value="@_source"
               @oninput="OnSourceInput" @onchange="OnSourceInput"
-              @onkeydown="OnSourceKeyDown">@_source</textarea>
+              @onkeydown="OnSourceKeyDown"></textarea>
 
     <button type="button" id="pine-check" @onclick="CheckAsync">Check</button>
 
@@ -88,8 +91,8 @@
                            OnAdd="ConfirmAddAsync" OnCancel="ConfirmCancelAsync" OnSay="ChildSayAsync" />
     }
 
-    <section aria-label="Imported Pine scripts">
-        <h4>Imported scripts (@Scripts.Count)</h4>
+    <section aria-labelledby="pine-list-h">
+        <h4 id="pine-list-h">Imported scripts (@Scripts.Count)</h4>
         @if (Scripts.Count == 0)
         {
             <p>No Pine scripts imported yet. Paste one above, press Check, then Add to chart.</p>
@@ -97,7 +100,6 @@
         else
         {
             <div role="listbox" aria-label="Imported Pine scripts"
-                 aria-activedescendant="@(SelectedEntry != null ? $"pine-opt-{SelectedEntry.Id}" : null)"
                  @onkeydown="OnListKeyDown"
                  style="border:1px solid var(--border-color); border-radius:4px; max-height:180px; overflow-y:auto;">
                 @foreach (var entry in Scripts)
@@ -106,7 +108,7 @@
                     <div role="option" id="pine-opt-@e.Id"
                          tabindex="@(e.Id == SelectedEntry?.Id ? "0" : "-1")"
                          aria-selected="@(e.Id == SelectedEntry?.Id ? "true" : "false")"
-                         style="padding:6px 10px; cursor:pointer; background:@(e.Id == SelectedEntry?.Id ? "#334" : "transparent");"
+                         style="padding:6px 10px; cursor:pointer; @(e.Id == SelectedEntry?.Id ? "background:color-mix(in srgb, var(--accent-color) 26%, transparent); font-weight:bold; border-left:4px solid currentColor;" : "border-left:4px solid transparent;")"
                          @onclick="() => SelectEntry(e.Id)">@OptionText(e)</div>
                 }
             </div>
@@ -124,12 +126,11 @@
 
                 @if (_deleteArmId == sel.Id)
                 {
-                    <div id="pine-delete-confirm-box"
-                         @onkeydown="OnDeleteConfirmKeyDown" @onkeydown:stopPropagation="true"
-                         style="margin-top:8px; border:1px solid #666; border-radius:4px; padding:8px;">
-                        <p>@_deleteArmSentence</p>
-                        <button type="button" id="pine-delete-confirm" @onclick="ConfirmDeleteAsync" @onkeydown="OnDeleteConfirmKeyDown" @onkeydown:stopPropagation="true">Confirm delete</button>
-                        <button type="button" id="pine-delete-cancel" aria-label="@($"Cancel deleting {sel.Name}")" @onclick="CancelDeleteAsync" @onkeydown="OnDeleteConfirmKeyDown" @onkeydown:stopPropagation="true">Cancel</button>
+                    <div id="pine-delete-confirm-box" role="group" aria-label="@($"Confirm deleting {sel.Name}")"
+                         style="margin-top:8px; border:1px solid var(--border-color); border-radius:4px; padding:8px;">
+                        <p id="pine-delete-question">@_deleteArmSentence</p>
+                        <button type="button" id="pine-delete-confirm" aria-describedby="pine-delete-question" @onclick="ConfirmDeleteAsync">Confirm delete</button>
+                        <button type="button" id="pine-delete-cancel" aria-label="@($"Cancel deleting {sel.Name}")" @onclick="CancelDeleteAsync">Cancel</button>
                     </div>
                 }
             }
@@ -138,7 +139,7 @@
 
     @if (_logEntryId != null && LogEntry is { } logEntry)
     {
-        <PineLogView @key="_logEntryId" Name="@logEntry.Name" Log="@Library.LogFor(logEntry.Id)"
+        <PineLogView @ref="_logView" @key="_logEntryId" Name="@logEntry.Name" Log="@Library.LogFor(logEntry.Id)"
                      OnClose="CloseLogAsync" OnSay="ChildSayAsync" />
     }
 </div>

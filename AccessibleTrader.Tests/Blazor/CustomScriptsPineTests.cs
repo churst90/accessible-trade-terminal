@@ -228,6 +228,28 @@ public class CustomScriptsPineTests
     }
 
     [Fact]
+    public void F8_starts_from_where_the_caret_is_now()
+    {
+        // The caret is the user's: after F8 reached problem 2, Ctrl+Home puts it at the top, and
+        // F8 goes to problem 1 again rather than on from where F8 last left it.
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        InputSource(cut, "//@version=6\nindicator(\"Two\")\nplot(nope)\nplot(alpha)\n");
+        cut.Find("#pine-check").Click();
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.StartsWith("Problem 1 of 2.", feedback.Last().Message));
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.StartsWith("Problem 2 of 2.", feedback.Last().Message));
+
+        h.SetCaret(0);
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.StartsWith("Problem 1 of 2.", feedback.Last().Message));
+    }
+
+    [Fact]
     public void F8_before_a_check_or_after_an_edit_says_check_first()
     {
         using var h = new BlazorTestHarness();

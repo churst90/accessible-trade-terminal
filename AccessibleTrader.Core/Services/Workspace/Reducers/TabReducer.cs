@@ -53,10 +53,7 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
 
         private static string TabsOpen(int count) => count == 1 ? "1 tab open" : $"{count} tabs open";
 
-        public static string GetTabLabel(ChartIdentity identity) =>
-            string.IsNullOrEmpty(identity.Symbol)   ? "New Tab" :
-            string.IsNullOrEmpty(identity.Provider) ? $"{identity.Symbol} {identity.Timeframe}" :
-            $"{identity.Symbol} {identity.Timeframe} on {identity.Provider}";
+        public static string GetTabLabel(ChartIdentity identity) => TabLabel.For(identity);
 
         /// <summary>
         /// Captures all per-tab fields from a WorkspaceState into a frozen TabSnapshot.

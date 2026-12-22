@@ -154,4 +154,24 @@ public sealed class PineSpeechLoadedGateTests
         Assert.True(PineSpeech.IsContinuous(s, comp));
         Assert.False(PineSpeech.IsPineMarkerKind(s, comp));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Before_bars_load_the_provider_defaults_answer(bool fromProvider)
+    {
+        // No values and no colour companion yet: the provider's guesses from its probe answer,
+        // because there are no loaded bars to measure. DeclaredKnobObservabilityTests exempts
+        // both knobs on the strength of this.
+        var series = new ChartSeries(new SeriesConfig { Id = "pine-empty", IndicatorCode = PineIndicatorProvider.CodePrefix + "x" },
+            new SeriesDataBuffer { SeriesId = "pine-empty" });
+        var dots = new ComponentConfig
+        {
+            Name = "dots", PineKind = "plot", DisplayType = ComponentDisplayType.Dot,
+            PineIsContinuous = fromProvider, SayColourChanges = fromProvider,
+        };
+        series.Config.Components.Add(dots);
+        Assert.Equal(fromProvider, PineSpeech.IsContinuous(series, dots));
+        Assert.Equal(fromProvider, PineSpeech.SaysColourChanges(series, dots));
+    }
 }

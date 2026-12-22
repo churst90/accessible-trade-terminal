@@ -1,3 +1,4 @@
+using AccessibleTrader.Core.PineScript.Host;
 using System.Collections.Immutable;
 using System.Reflection;
 using AccessibleTrader.Core.Services;
@@ -155,6 +156,31 @@ public sealed class DeclaredKnobObservabilityTests
             + "of line by line. Like ConfirmedBy it is a scan across bars on the price axis, which none "
             + "of these single-bar channels sees; RibbonNarrationTests pins it. Not a user knob either: "
             + "the factory copies it from the indicator's metadata on every load.",
+
+        // Two Pine provider defaults that stand in only until the chart has bars. Every frame
+        // this sweep renders has bars, so the loaded data always answers first.
+        ["PineIsContinuous"] =
+            "Read by PineSpeech.IsContinuous only while the component has NO values: the probe's "
+            + "guess at whether a circles or cross plot is a dotted line. Once bars load, the "
+            + "density measured on them answers instead. PineSpeechLoadedGateTests "
+            + "(Before_bars_load_the_provider_defaults_answer) pins the fallback.",
+
+        ["SayColourChanges"] =
+            "Read by PineSpeech.SaysColourChanges only when there is neither a user choice nor a "
+            + "colour companion to measure: the probe's noise gate before any bars load. Once bars "
+            + "load, the gate measured on them answers instead. PineSpeechLoadedGateTests "
+            + "(Before_bars_load_the_provider_defaults_answer) pins the fallback.",
+
+        // Two Pine notes printed in the Properties dialog, which is not one of these channels.
+        ["ScriptOutputName"] =
+            "Read by PropertiesModal, which prints which kind of script output a part is "
+            + "(\"Plots\", \"Shapes\") beside its colour checkbox. No frame, sound or reading "
+            + "carries it. PineSpeechPropertiesTests pins it.",
+
+        ["SpeechNote"] =
+            "Read by PineSpeech.LoadedSpeechNote for the Properties dialog, and only before bars "
+            + "load: once they do, the note measured on them replaces it. PineSpeechPropertiesTests "
+            + "pins the dialog's note.",
     };
 
     // ── The channels ────────────────────────────────────────────────────────
@@ -271,6 +297,14 @@ public sealed class DeclaredKnobObservabilityTests
         };
         variant(comp);     // the cell
         configure(comp);   // the knob under test — applied last, so a perturbation always wins
+        if (comp.PineKind != null)
+        {
+            // A script's series (PineSpeech.IsPine), never the price candles.
+            config.Id = "pine";
+            config.Name = "Script";
+            config.IndicatorCode = PineIndicatorProvider.CodePrefix + "test";
+            config.Pane = "Indicator";
+        }
         config.Components.Add(comp);
 
         // TWO COMPANION COMPONENTS, and they are not decoration.
@@ -331,6 +365,17 @@ public sealed class DeclaredKnobObservabilityTests
         boxStart[^1] = -10; boxEnd[^1] = 0;
         buffer.ComponentData[canonicalName + ComponentCompanions.BoxStart] = boxStart;
         buffer.ComponentData[canonicalName + ComponentCompanions.BoxEnd] = boxEnd;
+        // A Pine output: the series is a script's, its colour changes every bar (so the noise gate
+        // is off and only the user's "say colour changes" can turn the colour words on), and
+        // plotbar and plotcandle draw from the component's own open, high and low.
+        if (comp.PineKind != null)
+        {
+            buffer.ComponentData[canonicalName + ComponentCompanions.Argb] =
+                TheBars.Select((_, i) => (double)(i % 2 == 0 ? 0xFF00BCD4u : 0xFFF23645u)).ToArray();
+            buffer.ComponentData[canonicalName + ComponentCompanions.Open] = TheBars.Select(b => b.Open).ToArray();
+            buffer.ComponentData[canonicalName + ComponentCompanions.High] = TheBars.Select(b => b.High).ToArray();
+            buffer.ComponentData[canonicalName + ComponentCompanions.Low] = TheBars.Select(b => b.Low).ToArray();
+        }
         return new ChartSeries(config, buffer);
     }
 
@@ -501,6 +546,9 @@ public sealed class DeclaredKnobObservabilityTests
         // UserDrawPath likewise (null = draw the path when there is one).
         if (t == typeof(bool) && prop.Name is "UserShowAxisLabel" or "UserDrawPath" && current is null) return false;
         if (t == typeof(bool)) return !(bool)(current ?? false);
+        // Decimal places: 500 would print a 500-digit reading, which is "read" but not legal, and 2
+        // prints a reading near 50 exactly as the plain price format does.
+        if (t == typeof(int) && prop.Name == "PinePrecision") return (int?)current == 4 ? 1 : 4;
         if (t == typeof(int)) return (int)(current ?? 0) + 500;
 
         if (t == typeof(float))
@@ -528,7 +576,7 @@ public sealed class DeclaredKnobObservabilityTests
                 "ColorHex" or "ColorHexSecondary" => s == "#FF00FF" ? "#00FFFF" : "#FF00FF",
                 // A parseable colour: an unparseable one falls back to the line colour, which
                 // reads as "nothing observed it".
-                "FillColorHex" or "PathColorHex" => s == "#80FF00FF" ? "#8000FFFF" : "#80FF00FF",
+                "FillColorHex" or "PathColorHex" or "BorderColorHex" or "WickColorHex" => s == "#80FF00FF" ? "#8000FFFF" : "#80FF00FF",
                 "BadgeWords" => s == "ONE|TWO" ? "TWO|ONE" : "ONE|TWO",
                 // A sibling this series has: a name with nothing behind it stacks under nothing.
                 "MarkerStacksUnder" => s == "upper" ? "lower" : "upper",
@@ -550,6 +598,9 @@ public sealed class DeclaredKnobObservabilityTests
                 // component behind it is looked up, missed and skipped, which again reads as
                 // "nothing observed it".
                 "UpperComponentName" or "LowerComponentName" => s == "upper" ? "lower" : "upper",
+                "PineFillUpperName" or "PineFillLowerName" => s == "upper" ? "lower" : "upper",
+                // A format Pine has: an unknown one prints the plain price, as no format does.
+                "PineFormat" => s == "percent" ? "volume" : "percent",
                 _ => s + "-perturbed",
             };
         }
@@ -650,6 +701,26 @@ public sealed class DeclaredKnobObservabilityTests
         // A dot above the bar, where a stack slot (MarkerStackSlot) moves it from centred on its
         // padded place to standing on it (Cipher A's symbols; MarkerStackTests has the stacking).
         (ComponentDisplayType.Dot, "dot above the bar", c => c.MarkerAnchor = MarkerAnchor.AboveBar),
+        // Pine Script outputs (phase 5), whose names, text, number format and fill sides are read
+        // only for a component a script declared (PineKind set): a titled plot, a shape with
+        // text, a fill between the two companions, and plotbar's bars with their own border.
+        (ComponentDisplayType.Line, "Pine plot", c => { c.PineKind = "plot"; c.PineTitle = "Value"; }),
+        (ComponentDisplayType.TriangleUp, "Pine shape", c =>
+        {
+            c.PineKind = "shape"; c.PineText = "Buy"; c.PineFallbackName = "Triangle up";
+        }),
+        // The same shape with no title or text, which is said by the name its shape gives it.
+        (ComponentDisplayType.TriangleUp, "Pine shape, no text", c =>
+        {
+            c.PineKind = "shape"; c.PineFallbackName = "Triangle up";
+        }),
+        (ComponentDisplayType.Line, "Pine fill", c =>
+        {
+            c.PineKind = "fill"; c.PineFillUpperName = "upper"; c.PineFillLowerName = "lower";
+        }),
+        (ComponentDisplayType.OhlcBar, "Pine bars", c => c.PineKind = "ohlcbar"),
+        // plotcandle, with its own wick and border colours (not the price candles).
+        (ComponentDisplayType.Candle, "Pine candles", c => c.PineKind = "candle"),
     };
 
     private static IEnumerable<(ComponentDisplayType Shape, string Audio, Action<ComponentConfig> Tweak)> Cells()

@@ -29,26 +29,26 @@
 
             <h2 id="scripts-title" tabindex="-1">Custom Scripts</h2>
 
-            <div role="tablist" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
-                 style="display:flex; border-bottom:1px solid #333; margin-bottom:12px;">
+            <div role="tablist" aria-label="Script types" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
+                 style="display:flex; border-bottom:1px solid var(--border-color); margin-bottom:12px;">
                 <button type="button" role="tab" id="pine-tab"
                         class="@(_activeTab == "pine" ? "active" : "")"
                         aria-selected="@(_activeTab == "pine" ? "true" : "false")"
                         aria-controls="pine-tabpanel"
-                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "pine" ? "#0078d4" : "transparent"); color:@(_activeTab == "pine" ? "#0078d4" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
+                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "pine" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "pine" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
                         @onclick='() => _activeTab = "pine"'>Pine Script</button>
                 <button type="button" role="tab" id="cs-tab"
                         class="@(_activeTab == "cs" ? "active" : "")"
                         aria-selected="@(_activeTab == "cs" ? "true" : "false")"
                         aria-controls="cs-tabpanel"
-                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "cs" ? "#0078d4" : "transparent"); color:@(_activeTab == "cs" ? "#0078d4" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
+                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "cs" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "cs" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
                         @onclick='() => _activeTab = "cs"'>C# scripts</button>
             </div>
 
             <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab"
                  hidden="@(_activeTab != "pine")"
                  style="overflow-y:auto; @(_activeTab != "pine" ? "display:none;" : "")">
-                <PineScriptsPanel OnClose="Close" />
+                <PineScriptsPanel @ref="_pinePanel" OnClose="Close" />
             </div>
 
             <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab"
@@ -67,7 +67,7 @@
                             <div role="option"
                                  aria-selected="@(s.Id == _selectedId ? "true" : "false")"
                                  tabindex="0"
-                                 style="padding:6px 10px; cursor:pointer; background:@(s.Id == _selectedId ? "#334" : "transparent");"
+                                 style="padding:6px 10px; cursor:pointer; @(s.Id == _selectedId ? "background:color-mix(in srgb, var(--accent-color) 26%, transparent); font-weight:bold; border-left:4px solid currentColor;" : "border-left:4px solid transparent;")"
                                  @onclick="() => SelectScript(sid)"
                                  @onkeydown="e => OnScriptKeyDown(e, sid)">
                                 <div style="font-size:0.9rem;">@s.Name</div>
@@ -194,6 +194,7 @@
 
     private bool _isVisible;
     private bool _hasOpenedBefore;
+    private PineScriptsPanel? _pinePanel;
     private string _activeTab = "pine";
     private IDisposable? _eventSub;
     private IDisposable? _closeSub;
@@ -278,7 +279,15 @@
         _eventSub = EventBus.Subscribe<OpenCustomScriptsEvent>(e => InvokeAsync(() => ShowAsync(e)));
         _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
         {
-            if (_isVisible && e.ModalName == "Custom scripts") InvokeAsync(Close);
+            // Escape backs out of the Pine panel's open question or log first, then closes the
+            // panel, the SettingsModal way: keyboard.js sends Escape to the dispatcher from the
+            // window, so a component's own Escape handler would never get to it first.
+            if (!_isVisible || e.ModalName != "Custom scripts") return;
+            InvokeAsync(async () =>
+            {
+                if (_activeTab == "pine" && _pinePanel != null && await _pinePanel.BackOutAsync()) return;
+                Close();
+            });
         });
     }
 

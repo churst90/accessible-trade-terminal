@@ -144,7 +144,9 @@ public class PinePanelActionsTests
         var cut = Open(h);
 
         var list = cut.Find("[role='listbox']");
-        Assert.Equal($"pine-opt-{first.Id}", list.GetAttribute("aria-activedescendant"));
+        // Focus sits on the option itself (roving tabindex), so the list carries no active descendant.
+        Assert.Null(list.GetAttribute("aria-activedescendant"));
+        Assert.Equal("true", cut.Find($"#pine-opt-{first.Id}").GetAttribute("aria-selected"));
         var options = cut.FindAll("[role='option']");
         Assert.Equal(2, options.Count);
         Assert.Single(options, o => o.GetAttribute("tabindex") == "0");
@@ -154,15 +156,15 @@ public class PinePanelActionsTests
         Assert.Contains("not on a chart", options[1].TextContent);
 
         list.KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
-        cut.WaitForAssertion(() => Assert.Equal($"pine-opt-{second.Id}", cut.Find("[role='listbox']").GetAttribute("aria-activedescendant")));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find($"#pine-opt-{second.Id}").GetAttribute("aria-selected")));
         h.WaitForFocus($"pine-opt-{second.Id}");
         Assert.Equal("0", cut.Find($"#pine-opt-{second.Id}").GetAttribute("tabindex"));
         Assert.Equal("-1", cut.Find($"#pine-opt-{first.Id}").GetAttribute("tabindex"));
 
         cut.Find("[role='listbox']").KeyDown(new KeyboardEventArgs { Key = "Home" });
-        cut.WaitForAssertion(() => Assert.Equal($"pine-opt-{first.Id}", cut.Find("[role='listbox']").GetAttribute("aria-activedescendant")));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find($"#pine-opt-{first.Id}").GetAttribute("aria-selected")));
         cut.Find("[role='listbox']").KeyDown(new KeyboardEventArgs { Key = "End" });
-        cut.WaitForAssertion(() => Assert.Equal($"pine-opt-{second.Id}", cut.Find("[role='listbox']").GetAttribute("aria-activedescendant")));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find($"#pine-opt-{second.Id}").GetAttribute("aria-selected")));
     }
 
     [Fact]
@@ -181,7 +183,8 @@ public class PinePanelActionsTests
         Assert.Contains("Editing Tiny Test. Save changes keeps the script and recalculates its charts.",
             cut.Find("#pine-editing").TextContent);
         Assert.Contains("Source of Tiny Test", cut.Find("label[for='pine-source']").TextContent);
-        Assert.Contains("tiny test", cut.Find("#pine-source").TextContent.ToLowerInvariant());
+        Assert.Contains("tiny test", (cut.Find("#pine-source").GetAttribute("value") ?? "").ToLowerInvariant());
+        Assert.Equal("", cut.Find("#pine-source").TextContent);
         h.WaitForFocus("pine-source");
         Assert.Contains(h.Ctx.JSInterop.Invocations, i =>
             i.Identifier == "accessibleTrader.setSelectionRange" && i.Arguments.SequenceEqual(new object?[] { "pine-source", 0, 0 }));
@@ -204,7 +207,7 @@ public class PinePanelActionsTests
             feedback.Select(f => f.Message)));
         Assert.Empty(cut.FindAll("#pine-editing"));
         Assert.Equal("Paste Pine Script source", cut.Find("label[for='pine-source']").TextContent.Trim());
-        Assert.Equal("", cut.Find("#pine-source").TextContent.Trim());
+        Assert.Equal("", cut.Find("#pine-source").GetAttribute("value"));
         h.WaitForFocus("pine-source");
     }
 
@@ -259,13 +262,6 @@ public class PinePanelActionsTests
 
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-delete-confirm")));
-        cut.Find("#pine-delete-confirm-box").KeyDown(new KeyboardEventArgs { Key = "Escape" });
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-delete-confirm")));
-        Assert.Single(h.PineLibrary.Scripts);
-        Assert.NotEmpty(cut.FindAll("[role='dialog']"));
-
-        cut.Find("#pine-delete").Click();
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-delete-confirm")));
         feedback.Clear();
         cut.Find("#pine-delete-confirm").Click();
 
@@ -315,7 +311,7 @@ public class PinePanelActionsTests
     }
 
     [Fact]
-    public void Log_view_speaks_filters_newest_first_clears_and_escape_closes_only_log()
+    public void Log_view_speaks_filters_newest_first_clears_and_close_returns_to_view_log()
     {
         using var h = new BlazorTestHarness();
         SeedChart(h);
@@ -364,7 +360,7 @@ public class PinePanelActionsTests
         Assert.Empty(log.Entries);
         h.WaitForFocus("pine-log-clear");
 
-        cut.Find("#pine-log").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        cut.Find("#pine-log-close").Click();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-log")));
         Assert.NotEmpty(cut.FindAll("[role='dialog']"));
         h.WaitForFocus("pine-view-log");

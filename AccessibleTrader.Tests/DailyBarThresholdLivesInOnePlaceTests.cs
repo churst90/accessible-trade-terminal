@@ -45,6 +45,9 @@ namespace AccessibleTrader.Tests
                     if (rel.Contains("/obj/") || rel.Contains("/bin/")) continue;
                     scanned++;
                     if (rel.EndsWith("/SpeechTimeFormatter.cs")) continue;
+                    // Pine's timeframe.from_seconds: TradingView's rule for naming a period
+                    // ("1D" from 86400 up), not whether a bar is spoken by date.
+                    if (rel == "AccessibleTrader.Core/PineScript/Runtime/PineSessions.cs") continue;
                     string[] lines = File.ReadAllLines(file);
                     for (int i = 0; i < lines.Length; i++)
                         if (System.Text.RegularExpressions.Regex.IsMatch(lines[i], @">=\s*86_?400\b"))

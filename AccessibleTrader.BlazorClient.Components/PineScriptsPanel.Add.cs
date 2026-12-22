@@ -19,6 +19,7 @@ public partial class PineScriptsPanel
     private string? _deleteArmId;
     private string _deleteArmSentence = "";
     private string? _logEntryId;
+    private PineLogView? _logView;
     private PineScriptEntry? _pendingEntry;
     private IndicatorMetadata? _pendingMeta;
     private List<IndicatorParameterMetadata> _confirmInputs = new();
@@ -84,7 +85,7 @@ public partial class PineScriptsPanel
             {
                 if (s.IsDrawing) continue;
                 if (!string.Equals(s.Config?.IndicatorCode, code, StringComparison.OrdinalIgnoreCase)) continue;
-                names.Add(ChartLabel(id));
+                names.Add(AccessibleTrader.Core.Services.Workspace.TabLabel.For(id));
                 break;
             }
         }
@@ -95,11 +96,6 @@ public partial class PineScriptsPanel
         return names;
     }
 
-    private static string ChartLabel(ChartIdentity id) =>
-        string.IsNullOrEmpty(id.Symbol) ? "New Tab"
-        : string.IsNullOrEmpty(id.Provider) ? $"{id.Symbol} {id.Timeframe}"
-        : $"{id.Symbol} {id.Timeframe} on {id.Provider}";
-
     private string? RowAddGate()
     {
         var entry = SelectedEntry;
@@ -109,8 +105,12 @@ public partial class PineScriptsPanel
         return null;
     }
 
+    // The button the add started from, so a cancel or a failure puts focus back where the user was.
+    private string _addOrigin = "pine-add";
+
     private async Task AddClickAsync()
     {
+        _addOrigin = "pine-add";
         bool savedInEdit = false;
         PineScriptEntry? entry = null;
         if (_editingId != null)
@@ -128,7 +128,7 @@ public partial class PineScriptsPanel
                 string fail = $"Could not add {entry.Name}: {entry.LoadError}";
                 JournalError(fail);
                 Speak(FeedbackType.Error, fail);
-                await FocusAsync("pine-add");
+                await FocusAsync(_addOrigin);
                 return;
             }
             await StartAddAsync(entry, entry.Record.Source, savedInEdit);
@@ -147,6 +147,7 @@ public partial class PineScriptsPanel
     {
         var entry = SelectedEntry;
         if (entry == null || entry.Provider == null) return;
+        _addOrigin = "pine-row-add";
         await AddKnownEntryAsync(entry, savedInEdit: false);
     }
 
@@ -167,7 +168,7 @@ public partial class PineScriptsPanel
                     string fail = $"Could not add {name}: {result.Error}";
                     JournalError(fail);
                     Speak(FeedbackType.Error, fail);
-                    await FocusAsync("pine-add");
+                    await FocusAsync(_addOrigin);
                     return;
                 }
                 entry = result.Entry!;
@@ -179,7 +180,7 @@ public partial class PineScriptsPanel
             string fail = $"Could not add {entry.Name}: {entry.LoadError}";
             JournalError(fail);
             Speak(FeedbackType.Error, fail);
-            await FocusAsync("pine-add");
+            await FocusAsync(_addOrigin);
             return;
         }
         await AddKnownEntryAsync(entry, savedInEdit, addedNew, source);
@@ -196,7 +197,7 @@ public partial class PineScriptsPanel
             string fail = $"Could not add {entry.Name}: {entry.LoadError}";
             JournalError(fail);
             Speak(FeedbackType.Error, fail);
-            await FocusAsync("pine-add");
+            await FocusAsync(_addOrigin);
             return;
         }
         var confirm = meta.Parameters.Where(p => p.Confirm).ToList();
@@ -240,7 +241,7 @@ public partial class PineScriptsPanel
         if (entry != null && addedNew) Library.Delete(entry.Id);
         string name = entry?.Name ?? "The script";
         Speak(FeedbackType.StateChange, $"Cancelled. {name} was not added.");
-        await FocusAsync("pine-add");
+        await FocusAsync(_addOrigin);
     }
 
     private async Task FinishAddAsync(PineScriptEntry entry, IndicatorMetadata meta,
@@ -257,7 +258,7 @@ public partial class PineScriptsPanel
             string fail = $"Could not add {entry.Name}: {ex.Message}";
             JournalError(fail);
             Speak(FeedbackType.Error, fail);
-            await FocusAsync("pine-add");
+            await FocusAsync(_addOrigin);
             return;
         }
         string sentence = savedInEdit

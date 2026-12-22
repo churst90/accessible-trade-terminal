@@ -1120,15 +1120,28 @@ transpiler. Part B is the Pine tab of the Custom Scripts panel.
   `ModalFocusTargetContractTests`, `DisclosureHeadingSweepTests` (floor 25 to 24 after the old
   Pine disclosure was removed), `Phase5KeyboardScopeTests`. 25 sabotages all went red, each
   built, restored and checked with `cmp`.
-- **Not done and Unsure.** The accessibility lead's final review has not happened, Cody has not
-  heard it, and the native Mac app export check has not been done. The "Left out" branch is
-  unreachable with the current provider; it is kept for a future provider that can run with
-  skipped outputs. The log's cap note is not shown because `PineScriptLog` exposes only the
-  capped entries and no original total; adding that would change the shared log service. The
-  bUnit keyboard test reads the last moved problem offset when the JS selection start is 0;
-  a real browser uses its own selectionStart first.
-  The confirm dialog wording was not checked against TradingView. Delete keeps series on charts
-  marked not running by design.
+- **Review (Claude and the accessibility lead, 2026-12-22).** Escape in the log or with Delete
+  armed closed the whole panel. keyboard.js's window listener turns Escape into
+  `CloseTopModalEvent` before any component handler, so the panel's own Escape handlers (and
+  the tests that pressed Escape on them) never ran in a browser. `CustomScriptsModal` now asks
+  `PineScriptsPanel.BackOutAsync()` first; the tests dispatch `SystemCommand.CloseModal`. F8's
+  "last moved offset" fallback, there only for the test harness, broke Ctrl+Home then F8; it is
+  removed and `BlazorTestHarness` keeps a caret (`SetCaret`). The source textarea used child
+  text, which a browser ignores once typed in (shown in headless Chromium); it now sets
+  `value`. The lead's other fixes: theme colours for the selection, tabs and Delete box, a
+  bold edge on the selected option, focus back to the Add button the add began from, the
+  Delete question as the Confirm button's description in a named group, a spoken count when
+  the log filter changes and a sentence for an empty level, View log on an open log speaks
+  again, F8 after a strategy check, a named tablist, no `aria-activedescendant` beside the
+  roving tabindex. 9 tests; 18 sabotages, all red.
+- **Not done and Unsure.** Cody has not heard it, and the native Mac app has not been tried. The
+  "Left out" branch is unreachable with the current provider; it is kept for a future provider
+  that can run with skipped outputs. The log's cap note is not shown because `PineScriptLog`
+  exposes only the capped entries and no original total. Not done from the review (TODO): a
+  redraw of the whole log table on every change; a pasted script lost when the panel closes;
+  Edit source dropping unsaved text silently; F8 on a Mac laptop may need Fn; a problem at
+  offset 0 cannot be reached with F8. The confirm dialog wording was not checked against
+  TradingView. Delete keeps series on charts marked not running by design.
 
 ## The phases
 
@@ -1145,7 +1158,7 @@ relative (S, M, L, XL), not promises.
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL, **done 2026-12-22** (Phase 4 result, above) |
 | 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L, **done in tests 2026-12-22, not yet heard by Cody** (Phase 5 results, above) |
 | 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |
-| 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built in tests 2026-12-22, not yet heard or reviewed; Mac untested** (Phase 7 result, above) |
+| 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built and reviewed in tests 2026-12-22 (accessibility lead signed off after fixes); not yet heard; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
 | 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |

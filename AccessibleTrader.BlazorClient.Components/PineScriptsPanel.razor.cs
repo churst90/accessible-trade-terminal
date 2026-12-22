@@ -25,7 +25,6 @@ public partial class PineScriptsPanel
     private readonly List<Problem> _problems = new();
     private readonly List<string> _drawItems = new();
     private readonly List<string> _leftOut = new();
-    private int _lastMovedOffset;
 
     private string SourceLabel => _editingId != null && _editingName != null
         ? $"Source of {_editingName}"
@@ -70,7 +69,6 @@ public partial class PineScriptsPanel
             _status = "";
             _checkedPass = false;
             _stale = true;
-            _lastMovedOffset = 0;
         }
     }
 
@@ -83,7 +81,6 @@ public partial class PineScriptsPanel
         _checkedPass = false;
         _checkedProvider = null;
         _stale = true;
-        _lastMovedOffset = 0;
 
         if (string.IsNullOrWhiteSpace(_source))
         {
@@ -97,6 +94,7 @@ public partial class PineScriptsPanel
         if (kind == PineScriptKind.Strategy)
         {
             _hasChecked = true;
+            _stale = false;
             Speak(FeedbackType.Error, "Strategies are not supported yet.");
             return;
         }
@@ -186,7 +184,6 @@ public partial class PineScriptsPanel
     private async Task MoveCaretAsync(int line, int column)
     {
         int offset = OffsetFor(line, column);
-        _lastMovedOffset = offset;
         try
         {
             await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "pine-source");
@@ -213,7 +210,6 @@ public partial class PineScriptsPanel
         int caret = 0;
         try { caret = await JSRuntime.InvokeAsync<int>("accessibleTrader.getSelectionStart", new object?[] { "pine-source" }); }
         catch { }
-        if (caret == 0 && _lastMovedOffset > 0) caret = _lastMovedOffset;
 
         if (e.ShiftKey)
         {

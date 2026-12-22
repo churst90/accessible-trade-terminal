@@ -12,6 +12,8 @@ using Xunit;
 
 namespace AccessibleTrader.Tests.PineScript.Host;
 
+// Polls the monitor through HeadlessMonitorHarness, which reads the process-global circuit registries.
+[Collection("CircuitCoverage")]
 public sealed class PineSpeechHeadlessTests
 {
     private static readonly ChartIdentity Btc = new("Spot", "Bitstamp", "BTC/USD", "1h");

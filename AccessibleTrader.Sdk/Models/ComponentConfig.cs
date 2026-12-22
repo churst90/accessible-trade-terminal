@@ -35,8 +35,6 @@ namespace AccessibleTrader.Sdk.Models
         /// the chart and in the status line. The suffix is visual only and is not spoken.
         /// </summary>
         public string? MarkerText { get; set; }
-        /// <summary>Pine shape name for a substituted marker (flag/labelup/labeldown drawn as a dot).</summary>
-        public string? ShapeName { get; set; }
         /// <summary>Pine plotcandle wick colour; null = theme.</summary>
         public string? WickColorHex { get; set; }
         /// <summary>Pine plotcandle/plotbar border colour; null = theme/default.</summary>
@@ -448,7 +446,7 @@ namespace AccessibleTrader.Sdk.Models
         {
             return new ComponentConfig
             {
-                Name = Name, DisplayName = DisplayName, DisplayType = DisplayType, ShapeName = ShapeName,
+                Name = Name, DisplayName = DisplayName, DisplayType = DisplayType,
                 WickColorHex = WickColorHex, BorderColorHex = BorderColorHex,
                 MarkerAnchor = MarkerAnchor, MarkerText = MarkerText, IsCount = IsCount,
                 PathName = PathName, RibbonName = RibbonName, IsHindsight = IsHindsight, ConfirmedBy = ConfirmedBy, UserDrawPath = UserDrawPath,

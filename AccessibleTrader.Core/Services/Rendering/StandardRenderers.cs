@@ -908,7 +908,6 @@ namespace AccessibleTrader.Core.Services.Rendering
             float halfBar = barWidth / 2f;
             float tick = Math.Max(1f, (float)Math.Floor(barWidth * 0.35f));
             SKColor own = StaticColor(comp);
-            SKColor border = SKColor.TryParse(comp.BorderColorHex, out var bd) ? bd : own;
             using var paint = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1f, 1.5f * ctx.Density) };
             for (int i = 0; i < ctx.ViewportLength; i++)
             {

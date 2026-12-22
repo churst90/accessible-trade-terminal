@@ -82,6 +82,10 @@ public sealed class BlazorTestHarness : IDisposable
     public void SeedPineStore(IReadOnlyList<PineScriptRecord> records) =>
         new PineScriptStore(new HarnessPaths(_pineRoot)).Save(records);
     private readonly string _pineRoot;
+    private readonly Bunit.JSRuntimeInvocationHandler<int> _caret;
+
+    /// <summary>Puts the text caret at <paramref name="offset"/> (Ctrl+Home is 0).</summary>
+    public void SetCaret(int offset) => _caret.SetResult(offset);
 
     private sealed class HarnessPaths : IPlatformPathService
     {
@@ -328,8 +332,15 @@ public sealed class BlazorTestHarness : IDisposable
         // (TradingDashboardModalTests, TradingDashboardDecouplingTests); doing it here makes the
         // await behave the way it does in a browser for every test at once.
         Ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();
-        Ctx.JSInterop.SetupVoid("accessibleTrader.setSelectionRange", _ => true).SetVoidResult();
-        Ctx.JSInterop.Setup<int>("accessibleTrader.getSelectionStart", _ => true).SetResult(0);
+        // A caret for text fields: setSelectionRange moves it and getSelectionStart reads it back,
+        // as a browser does, so a test can also put it somewhere (SetCaret) the way a user would.
+        _caret = Ctx.JSInterop.Setup<int>("accessibleTrader.getSelectionStart", _ => true);
+        _caret.SetResult(0);
+        Ctx.JSInterop.SetupVoid("accessibleTrader.setSelectionRange", inv =>
+        {
+            _caret.SetResult(Convert.ToInt32(inv.Arguments[1], System.Globalization.CultureInfo.InvariantCulture));
+            return true;
+        }).SetVoidResult();
         Ctx.JSInterop.SetupVoid("accessibleTrader.downloadBlob", _ => true).SetVoidResult();
         // `accessibleTrader.isDisclosureOpen` is deliberately NOT stubbed here. ObjectTreeModal
         // asks it what a <details> really holds after a `toggle`, and bUnit has no browser to

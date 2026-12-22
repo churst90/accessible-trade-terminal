@@ -464,7 +464,6 @@ namespace AccessibleTrader.Core.Services
                 BoxAlpha     = meta.BoxAlpha,
                 MarkLineAlpha = meta.MarkLineAlpha,
                 PathColorHex = meta.PathColorHex,
-                ShapeName = meta.ShapeName,
                 WickColorHex = meta.DefaultWickColorHex,
                 BorderColorHex = meta.DefaultBorderColorHex,
                 MarkerStacksUnder = meta.MarkerStacksUnder,
