@@ -19,7 +19,7 @@
             @onchange="OnSeriesChanged">
         @foreach (var s in Store.State.ActiveSeries)
         {
-            <option value="@s.Id">@s.FriendlyName</option>
+            <option value="@s.Id">@(s.IsScriptNotRunning ? s.FriendlyName + " (not running)" : s.FriendlyName)</option>
         }
     </select>
 

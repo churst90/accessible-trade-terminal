@@ -24,6 +24,7 @@ namespace AccessibleTrader.Core.Models
         OpenDrawingTools,
         OpenStrategies,     // Alt+S
         OpenCustomScripts,  // Alt+,
+        OpenPineScript,     // Go bar PINE: the Pine Script tab of the custom scripts panel
         OpenSoundDesigner,  // Alt+W
         OpenJournal,        // Ctrl+Alt+Shift+J: open the alert / speech journal modal
         OpenMyData,         // Ctrl+Alt+Shift+I: import/manage My Data CSV datasets

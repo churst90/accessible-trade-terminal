@@ -153,6 +153,7 @@ namespace AccessibleTrader.Tests
         [InlineData(SystemCommand.OpenDrawingTools)]
         [InlineData(SystemCommand.OpenStrategies)]
         [InlineData(SystemCommand.OpenCustomScripts)]
+        [InlineData(SystemCommand.OpenPineScript)]
         [InlineData(SystemCommand.OpenSoundDesigner)]
         [InlineData(SystemCommand.OpenJournal)]
         [InlineData(SystemCommand.OpenAIAnalyst)]
@@ -298,7 +299,7 @@ namespace AccessibleTrader.Tests
                 SystemCommand.OpenOrderBook, SystemCommand.OpenApiKeys,
                 SystemCommand.OpenAlerts, SystemCommand.OpenIndicators,
                 SystemCommand.OpenDrawingTools, SystemCommand.OpenStrategies,
-                SystemCommand.OpenCustomScripts, SystemCommand.OpenSoundDesigner,
+                SystemCommand.OpenCustomScripts, SystemCommand.OpenPineScript, SystemCommand.OpenSoundDesigner,
                 SystemCommand.OpenJournal, SystemCommand.OpenAIAnalyst,
                 SystemCommand.ToggleSpeech, SystemCommand.ToggleSonification,
                 SystemCommand.VolCompUp, SystemCommand.VolCompDown,

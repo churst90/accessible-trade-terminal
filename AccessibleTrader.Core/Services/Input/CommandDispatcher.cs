@@ -367,6 +367,7 @@ namespace AccessibleTrader.Core.Services.Input
                 case SystemCommand.OpenDrawingTools: _eventBus.Publish(new OpenDrawingToolsEvent()); return;
                 case SystemCommand.OpenStrategies: _eventBus.Publish(new OpenStrategiesEvent()); return;
                 case SystemCommand.OpenCustomScripts: _eventBus.Publish(new OpenCustomScriptsEvent()); return;
+                case SystemCommand.OpenPineScript: _eventBus.Publish(new OpenCustomScriptsEvent("pine")); return;
                 case SystemCommand.OpenSoundDesigner: _eventBus.Publish(new OpenSoundDesignerEvent()); return;
                 case SystemCommand.OpenAIAnalyst: _eventBus.Publish(new OpenAIAnalystEvent()); return;
                 case SystemCommand.OpenJournal: _eventBus.Publish(new OpenJournalEvent()); return;
