@@ -194,7 +194,7 @@ public class PineSeriesRebuildTests
             .Select(s => s.FriendlyName).ToArray();
         Assert.Equal(2, Names().Distinct().Count());
 
-        Assert.Equal(2, rig.Edit(ThreePlots));
+        Assert.Equal(1, rig.Edit(ThreePlots));
 
         Assert.Equal(2, Names().Distinct().Count());
         Assert.All(rig.Store.State.ActiveSeries.Where(s => s.IndicatorCode == rig.Entry.Code),
@@ -256,6 +256,44 @@ public class PineSeriesRebuildTests
         var fill = Assert.Single(restored.Config.CloudFills);
         Assert.Equal("upper", restored.Components.Single(c => c.Name == fill.UpperComponentName).DisplayName);
         Assert.Equal("middle", restored.Components.Single(c => c.Name == fill.LowerComponentName).DisplayName);
+    }
+
+    [Fact]
+    public void A_chart_on_another_tab_is_rebuilt_and_counted()
+    {
+        var rig = new Rig();
+        string id = rig.Pine.Id;
+        rig.Store.Dispatch(new SelectSeriesAction(id));
+        rig.Store.Dispatch(new SelectComponentAction(1));
+        rig.Store.Dispatch(new AddTabAction());
+        Assert.DoesNotContain(rig.Store.State.ActiveSeries, s => s.IndicatorCode == rig.Entry.Code);
+        int recalcs = rig.Recalcs;
+
+        Assert.Equal(1, rig.Edit(OnePlot.Replace("\"fast\")", "\"fast\")\nplot(close, \"price\")")));
+
+        // Nothing on this tab to recalculate; the other tab calculates when it is opened.
+        Assert.Equal(recalcs, rig.Recalcs);
+        rig.Store.Dispatch(new SwitchTabAction(0));
+        Assert.Equal(id, rig.Pine.Id);
+        Assert.Equal(new[] { "fast", "price" }, rig.Parts);
+        Assert.Equal(id, rig.Store.State.FocusedSeriesId);
+        Assert.Equal(1, rig.Store.State.FocusedComponentIndex);
+
+        rig.Store.Dispatch(new AddTabAction());
+        rig.Edit(OnePlot);
+        rig.Store.Dispatch(new SwitchTabAction(0));
+        Assert.Equal(new[] { "fast" }, rig.Parts);
+        Assert.Equal(0, rig.Store.State.FocusedComponentIndex);
+    }
+
+    [Fact]
+    public void Two_charts_count_as_two()
+    {
+        var rig = new Rig();
+        rig.Store.Dispatch(new AddTabAction());
+        rig.Series.RegisterSeriesFromMetadata(rig.Entry.Provider!.GetIndicators().Single());
+        Assert.Equal(2, rig.Edit(ThreePlots));
+        Assert.Equal(new[] { "fast", "slow", "price" }, rig.Parts);
     }
 
     [Fact]

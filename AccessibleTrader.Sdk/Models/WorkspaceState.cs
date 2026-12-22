@@ -829,4 +829,8 @@ namespace AccessibleTrader.Sdk.Models
     public record CloseTabAction(int TabIndex) : WorkspaceAction;
     /// <summary>Switches to the tab at <paramref name="TargetIndex"/>. Saves the current tab's state as a snapshot first.</summary>
     public record SwitchTabAction(int TargetIndex) : WorkspaceAction;
+    /// <summary>Replaces the series an inactive tab keeps, as rebuilt after an imported script
+    /// changed. Its focused part is clamped to the parts the focused series still has. Ignored
+    /// for the active tab, whose series are <see cref="WorkspaceState.ActiveSeries"/>.</summary>
+    public record ReplaceTabSeriesAction(int TabIndex, ImmutableList<ChartSeries> Series) : WorkspaceAction;
 }

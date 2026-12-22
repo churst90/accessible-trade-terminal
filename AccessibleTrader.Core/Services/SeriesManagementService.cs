@@ -66,7 +66,8 @@ namespace AccessibleTrader.Core.Services
         /// <summary>
         /// Rebuilds every series of <paramref name="indicatorCode"/> on the active chart against the
         /// provider now registered for it, then recalculates. For an imported Pine script after an
-        /// edit or a delete. Returns how many series it touched.
+        /// edit or a delete. Every open tab's series are rebuilt, not only the active chart's.
+        /// Returns how many open charts carry the script.
         /// </summary>
         int RebuildSeriesOf(string indicatorCode);
     }
@@ -379,7 +380,12 @@ namespace AccessibleTrader.Core.Services
                          && string.Equals(s.Config.IndicatorCode, indicatorCode, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             if (cohort.Count == 0) return;
+            if (NameCohort(cohort, meta)) _store.Dispatch(new UpdateSeriesAction(_store.State.ActiveSeries));
+        }
 
+        // Names each instance against the others, in place. True when a name changed.
+        private static bool NameCohort(IReadOnlyList<ChartSeries> cohort, IndicatorMetadata meta)
+        {
             bool changed = false;
             for (int i = 0; i < cohort.Count; i++)
             {
@@ -394,8 +400,7 @@ namespace AccessibleTrader.Core.Services
                 s.Config.FriendlyName = name;
                 changed = true;
             }
-
-            if (changed) _store.Dispatch(new UpdateSeriesAction(_store.State.ActiveSeries));
+            return changed;
         }
 
         public void RegisterSeriesFromConfig(SeriesConfig config)
@@ -437,7 +442,7 @@ namespace AccessibleTrader.Core.Services
         }
 
         /// <summary>
-        /// <b>An imported script was edited or deleted: the series on the chart follow it.</b>
+        /// <b>An imported script was edited or deleted: the series on every open chart follow it.</b>
         ///
         /// <para>The series were built from the old script's plots and levels. An edit can add,
         /// drop or rename plots and hlines, so each series is rebuilt through
@@ -446,52 +451,73 @@ namespace AccessibleTrader.Core.Services
         /// there, and the levels the user placed are kept. A level the old script declared and the
         /// new one does not is dropped; a plot that is gone goes with its settings.</para>
         ///
+        /// <para>The other open tabs are rebuilt too (<see cref="ReplaceTabSeriesAction"/>): a tab
+        /// switch puts a tab's kept series back as they were, without rebuilding them, so a tab left
+        /// alone would show the new script's values under the old script's parts.</para>
+        ///
         /// <para>With no provider registered (the script was deleted, or its edit no longer runs)
         /// nothing is rebuilt: the series stay as they are and the recalculation marks them not
         /// running (<see cref="IndicatorOrchestrator"/>), so nothing the user set is lost.</para>
-        ///
-        /// <para>Only the active chart's series are in the store. Another tab rebuilds from its
-        /// saved config against the new script when it is next opened (<see cref="RestoreSeriesFromSaved"/>).</para>
         /// </summary>
         public int RebuildSeriesOf(string indicatorCode)
         {
-            var targets = _store.State.ActiveSeries
-                .Where(s => !s.IsDrawing
-                         && string.Equals(s.Config.IndicatorCode, indicatorCode, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (targets.Count == 0) return 0;
+            bool Uses(ImmutableList<ChartSeries> list) => list.Any(s => IsInstance(s, indicatorCode));
+            var tabs = (_store.State.TabSnapshots ?? ImmutableList<TabSnapshot>.Empty)
+                .Where(t => Uses(t.ActiveSeries)).ToList();
+            bool onActive = Uses(_store.State.ActiveSeries);
+            int charts = tabs.Count + (onActive ? 1 : 0);
+            if (charts == 0) return 0;
 
             var provider = _indicatorEngine.GetProvider(indicatorCode);
             var meta = provider?.GetIndicators()
                 .FirstOrDefault(m => string.Equals(m.Code, indicatorCode, StringComparison.OrdinalIgnoreCase));
             if (provider != null && meta != null)
             {
-                string codeUp = indicatorCode.ToUpperInvariant();
-                var declared = provider.GetDefaultLevels(codeUp).Select(d => d.Name).ToHashSet(StringComparer.Ordinal);
-                var ids = targets.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var rebuilt = _store.State.ActiveSeries.Select(s =>
-                {
-                    if (!ids.Contains(s.Id)) return s;
-                    var fresh = MaterializeSaved(FollowingEdit(s.Config), meta, _modelFactory,
-                        SiblingParameterSets(indicatorCode, exceptSeriesId: s.Id), _indicatorEngine, _indicatorPrefs);
-                    foreach (var gone in fresh.Config.Levels
-                                 .Where(l => !l.IsUserDefined && l.ProviderDefaults != null && !declared.Contains(l.Name)).ToList())
-                        fresh.Config.Levels.Remove(gone);
-                    return fresh;
-                }).ToImmutableList();
-                _store.Dispatch(new UpdateSeriesAction(rebuilt));
-                RenameCohort(indicatorCode, meta);
+                var declared = provider.GetDefaultLevels(indicatorCode.ToUpperInvariant())
+                    .Select(d => d.Name).ToHashSet(StringComparer.Ordinal);
+                foreach (var tab in tabs)
+                    _store.Dispatch(new ReplaceTabSeriesAction(tab.TabIndex,
+                        Rebuilt(tab.ActiveSeries, indicatorCode, meta, declared)));
 
-                var state = _store.State;
-                var focused = state.ActiveSeries.FirstOrDefault(s => s.Id == state.FocusedSeriesId);
-                if (focused != null && ids.Contains(focused.Id)
-                    && focused.ClampComponent(state.FocusedComponentIndex) != state.FocusedComponentIndex)
-                    _store.Dispatch(new SelectComponentAction(focused.ClampComponent(state.FocusedComponentIndex)));
+                if (onActive)
+                {
+                    _store.Dispatch(new UpdateSeriesAction(Rebuilt(_store.State.ActiveSeries, indicatorCode, meta, declared)));
+                    var state = _store.State;
+                    var focused = state.ActiveSeries.FirstOrDefault(s => s.Id == state.FocusedSeriesId);
+                    if (focused != null && IsInstance(focused, indicatorCode)
+                        && focused.ClampComponent(state.FocusedComponentIndex) != state.FocusedComponentIndex)
+                        _store.Dispatch(new SelectComponentAction(focused.ClampComponent(state.FocusedComponentIndex)));
+                }
                 PersistWorkspace();
             }
 
-            _eventBus.Publish(new IndicatorUpdatedEvent(targets[0].Id));
-            return targets.Count;
+            if (onActive)
+                _eventBus.Publish(new IndicatorUpdatedEvent(
+                    _store.State.ActiveSeries.First(s => IsInstance(s, indicatorCode)).Id));
+            return charts;
+        }
+
+        private static bool IsInstance(ChartSeries s, string indicatorCode) =>
+            !s.IsDrawing && string.Equals(s.Config.IndicatorCode, indicatorCode, StringComparison.OrdinalIgnoreCase);
+
+        // One chart's series with every instance of the script rebuilt and the cohort renamed
+        // against each other, as RenameCohort does for the active chart.
+        private ImmutableList<ChartSeries> Rebuilt(ImmutableList<ChartSeries> list, string indicatorCode,
+            IndicatorMetadata meta, HashSet<string> declared)
+        {
+            var rebuilt = list.Select(s =>
+            {
+                if (!IsInstance(s, indicatorCode)) return s;
+                // No siblings: NameCohort names the whole cohort below.
+                var fresh = MaterializeSaved(FollowingEdit(s.Config), meta, _modelFactory,
+                    Array.Empty<IReadOnlyDictionary<string, object>>(), _indicatorEngine, _indicatorPrefs);
+                foreach (var gone in fresh.Config.Levels
+                             .Where(l => !l.IsUserDefined && l.ProviderDefaults != null && !declared.Contains(l.Name)).ToList())
+                    fresh.Config.Levels.Remove(gone);
+                return fresh;
+            }).ToImmutableList();
+            NameCohort(rebuilt.Where(s => IsInstance(s, indicatorCode)).ToList(), meta);
+            return rebuilt;
         }
 
         /// <summary>

@@ -20,6 +20,7 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
             AddTabAction            => AddTab(state),
             CloseTabAction a        => CloseTab(state, a.TabIndex),
             SwitchTabAction a       => SwitchTab(state, a.TargetIndex),
+            ReplaceTabSeriesAction a => ReplaceTabSeries(state, a.TabIndex, a.Series),
 
             // Pane layout
             ResizePaneAction a      => ResizePane(state, a.PaneName, a.Delta),
@@ -219,6 +220,19 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
             {
                 TabSnapshots = newSnapshots,
                 ActiveTabIndex = newIndex
+            };
+        }
+
+        private static WorkspaceState ReplaceTabSeries(WorkspaceState state, int tabIndex, ImmutableList<ChartSeries> series)
+        {
+            var snapshots = state.TabSnapshots ?? ImmutableList<TabSnapshot>.Empty;
+            var target = snapshots.FirstOrDefault(t => t.TabIndex == tabIndex);
+            if (target == null || tabIndex == state.ActiveTabIndex) return state;
+            var focused = series.FirstOrDefault(s => s.Id == target.FocusedSeriesId);
+            int component = focused?.ClampComponent(target.FocusedComponentIndex) ?? target.FocusedComponentIndex;
+            return state with
+            {
+                TabSnapshots = snapshots.Replace(target, target with { ActiveSeries = series, FocusedComponentIndex = component }),
             };
         }
 
