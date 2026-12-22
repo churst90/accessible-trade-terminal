@@ -25,6 +25,8 @@ public sealed class PineCase
     public required IReadOnlyList<string> Plots { get; init; }
     public string Notes { get; init; } = "";
     public AccessibleTrader.Core.PineScript.Runtime.PineSymbolInfo? SymbolInfo { get; init; }
+    // The capture's last bar was still forming, so TradingView had run it as live updates.
+    public bool LastBarForming { get; init; }
     public required string Script { get; init; }
     public required IReadOnlyList<PineBar> Bars { get; init; }
     public required IReadOnlyDictionary<string, double[]> PlotValues { get; init; }

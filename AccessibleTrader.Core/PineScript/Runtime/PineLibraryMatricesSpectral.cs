@@ -143,7 +143,7 @@ public static partial class PineBuiltinRegistry
         bool symmetric = true;
         for (int r = 0; r < n && symmetric; r++)
             for (int c = r + 1; c < n; c++)
-                if (Math.Abs(a[r, c] - a[c, r]) > 1e-9 * Math.Max(1.0, Math.Max(Math.Abs(a[r, c]), Math.Abs(a[c, r]))))
+                if (Math.Abs(a[r, c] - a[c, r]) > 10 * n * n * CommonsEpsilon * Math.Max(Math.Abs(a[r, c]), Math.Abs(a[c, r])))
                 {
                     symmetric = false; break;
                 }
@@ -151,61 +151,173 @@ public static partial class PineBuiltinRegistry
         return GeneralEigen(a, n);
     }
 
+    // TradingView's eigenvectors for a symmetric matrix carry the signs of Apache Commons Math 3's
+    // EigenDecomposition (the m1 probe matched on all 60 bars), so this follows that algorithm: a Householder
+    // reduction to tridiagonal form from the top-left, then implicit QL, then a descending sort.
+    // Ported from Apache Commons Math 3 (TriDiagonalTransformer and EigenDecomposition.findEigenVectors),
+    // Copyright The Apache Software Foundation, Apache License 2.0.
+    private const double CommonsEpsilon = 1.1102230246251565e-16; // 2^-53, Commons Math's Precision.EPSILON
+
     private static (double[] Values, double[,] Vectors) SymmetricEigen(double[,] source, int n)
     {
-        var a = new double[n, n];
-        var v = new double[n, n];
-        for (int r = 0; r < n; r++)
+        if (n == 0) return (Array.Empty<double>(), new double[0, 0]);
+        var (main, secondary, z) = Tridiagonalize(source, n);
+        var real = (double[])main.Clone();
+        var e = new double[n];
+        for (int i = 0; i < n - 1; i++) e[i] = secondary[i];
+        double largest = 0;
+        for (int i = 0; i < n; i++) largest = Math.Max(largest, Math.Max(Math.Abs(real[i]), Math.Abs(e[i])));
+        if (largest != 0)
         {
-            v[r, r] = 1;
-            for (int c = 0; c < n; c++) a[r, c] = source[r, c];
-        }
-        double scale = 0;
-        for (int r = 0; r < n; r++)
-            for (int c = 0; c < n; c++) scale = Math.Max(scale, Math.Abs(a[r, c]));
-        double tolerance = 1e-14 * Math.Max(1.0, scale);
-        for (int iteration = 0; iteration < 100 * n * n; iteration++)
-        {
-            int p = 0, q = 1;
-            double max = 0;
-            for (int r = 0; r < n; r++)
-                for (int c = r + 1; c < n; c++)
-                    if (Math.Abs(a[r, c]) > max) { max = Math.Abs(a[r, c]); p = r; q = c; }
-            if (max <= tolerance) break;
-            double app = a[p, p], aqq = a[q, q], apq = a[p, q];
-            double tau = (aqq - app) / (2.0 * apq);
-            double t = tau >= 0
-                ? 1.0 / (tau + Math.Sqrt(1.0 + tau * tau))
-                : -1.0 / (-tau + Math.Sqrt(1.0 + tau * tau));
-            double cs = 1.0 / Math.Sqrt(1.0 + t * t), s = cs * t;
-            a[p, p] = app - t * apq;
-            a[q, q] = aqq + t * apq;
-            a[p, q] = a[q, p] = 0;
-            for (int k = 0; k < n; k++)
+            for (int i = 0; i < n; i++)
             {
-                if (k == p || k == q) continue;
-                double akp = a[k, p], akq = a[k, q];
-                a[k, p] = a[p, k] = cs * akp - s * akq;
-                a[k, q] = a[q, k] = s * akp + cs * akq;
-            }
-            for (int k = 0; k < n; k++)
-            {
-                double vkp = v[k, p], vkq = v[k, q];
-                v[k, p] = cs * vkp - s * vkq;
-                v[k, q] = s * vkp + cs * vkq;
+                if (Math.Abs(real[i]) <= CommonsEpsilon * largest) real[i] = 0;
+                if (Math.Abs(e[i]) <= CommonsEpsilon * largest) e[i] = 0;
             }
         }
-        var values = new double[n];
-        for (int i = 0; i < n; i++) values[i] = a[i, i];
-        var order = Enumerable.Range(0, n).OrderByDescending(i => values[i]).ToArray();
-        var sortedValues = new double[n];
-        var sortedVectors = new double[n, n];
         for (int j = 0; j < n; j++)
         {
-            sortedValues[j] = values[order[j]];
-            for (int r = 0; r < n; r++) sortedVectors[r, j] = v[r, order[j]];
+            int iterations = 0;
+            int m;
+            do
+            {
+                for (m = j; m < n - 1; m++)
+                {
+                    double delta = Math.Abs(real[m]) + Math.Abs(real[m + 1]);
+                    if (Math.Abs(e[m]) + delta == delta) break;
+                }
+                if (m == j) continue;
+                if (iterations++ == 30)
+                    throw new PineRuntimeException(PineErrorCodes.ScriptError, "The eigenvalues did not converge");
+                double q = (real[j + 1] - real[j]) / (2 * e[j]);
+                double t = Math.Sqrt(1 + q * q);
+                q = real[m] - real[j] + e[j] / (q < 0 ? q - t : q + t);
+                double u = 0, s = 1, c = 1;
+                int i;
+                for (i = m - 1; i >= j; i--)
+                {
+                    double p = s * e[i];
+                    double h = c * e[i];
+                    if (Math.Abs(p) >= Math.Abs(q))
+                    {
+                        c = q / p;
+                        t = Math.Sqrt(c * c + 1);
+                        e[i + 1] = p * t;
+                        s = 1 / t;
+                        c *= s;
+                    }
+                    else
+                    {
+                        s = p / q;
+                        t = Math.Sqrt(s * s + 1);
+                        e[i + 1] = q * t;
+                        c = 1 / t;
+                        s *= c;
+                    }
+                    if (e[i + 1] == 0)
+                    {
+                        real[i + 1] -= u;
+                        e[m] = 0;
+                        break;
+                    }
+                    q = real[i + 1] - u;
+                    t = (real[i] - q) * s + 2 * c * h;
+                    u = s * t;
+                    real[i + 1] = q + u;
+                    q = c * t - h;
+                    for (int row = 0; row < n; row++)
+                    {
+                        p = z[row, i + 1];
+                        z[row, i + 1] = s * z[row, i] + c * p;
+                        z[row, i] = c * z[row, i] - s * p;
+                    }
+                }
+                if (t == 0 && i >= j) continue;
+                real[j] -= u;
+                e[j] = q;
+                e[m] = 0;
+            } while (m != j);
         }
-        return (sortedValues, sortedVectors);
+        for (int i = 0; i < n; i++)
+        {
+            int k = i;
+            double p = real[i];
+            for (int j = i + 1; j < n; j++)
+                if (real[j] > p) { k = j; p = real[j]; }
+            if (k == i) continue;
+            real[k] = real[i];
+            real[i] = p;
+            for (int row = 0; row < n; row++) (z[row, i], z[row, k]) = (z[row, k], z[row, i]);
+        }
+        double largestValue = 0;
+        for (int i = 0; i < n; i++) largestValue = Math.Max(largestValue, Math.Abs(real[i]));
+        if (largestValue != 0)
+            for (int i = 0; i < n; i++)
+                if (Math.Abs(real[i]) < CommonsEpsilon * largestValue) real[i] = 0;
+        return (real, z);
+    }
+
+    // Returns the tridiagonal's main and secondary diagonals and Q, with source = Q T Q^T.
+    private static (double[] Main, double[] Secondary, double[,] Q) Tridiagonalize(double[,] source, int n)
+    {
+        var h = (double[,])source.Clone();
+        var main = new double[n];
+        var secondary = new double[Math.Max(0, n - 1)];
+        var z = new double[n];
+        for (int k = 0; k < n - 1; k++)
+        {
+            main[k] = h[k, k];
+            double normSquared = 0;
+            for (int j = k + 1; j < n; j++) normSquared += h[k, j] * h[k, j];
+            double a = h[k, k + 1] > 0 ? -Math.Sqrt(normSquared) : Math.Sqrt(normSquared);
+            secondary[k] = a;
+            if (a == 0) continue;
+            h[k, k + 1] -= a;
+            double beta = -1 / (a * h[k, k + 1]);
+            Array.Clear(z, k + 1, n - k - 1);
+            for (int i = k + 1; i < n; i++)
+            {
+                double hKI = h[k, i];
+                double zI = h[i, i] * hKI;
+                for (int j = i + 1; j < n; j++)
+                {
+                    zI += h[i, j] * h[k, j];
+                    z[j] += h[i, j] * hKI;
+                }
+                z[i] = beta * (z[i] + zI);
+            }
+            double gamma = 0;
+            for (int i = k + 1; i < n; i++) gamma += z[i] * h[k, i];
+            gamma *= beta / 2;
+            for (int i = k + 1; i < n; i++) z[i] -= gamma * h[k, i];
+            for (int i = k + 1; i < n; i++)
+                for (int j = i; j < n; j++)
+                    h[i, j] -= h[k, i] * z[j] + z[i] * h[k, j];
+        }
+        main[n - 1] = h[n - 1, n - 1];
+        var qt = new double[n, n];
+        for (int k = n - 1; k >= 1; k--)
+        {
+            qt[k, k] = 1;
+            if (h[k - 1, k] == 0) continue;
+            double inverse = 1 / (secondary[k - 1] * h[k - 1, k]);
+            double beta = 1 / secondary[k - 1];
+            qt[k, k] = 1 + beta * h[k - 1, k];
+            for (int i = k + 1; i < n; i++) qt[k, i] = beta * h[k - 1, i];
+            for (int j = k + 1; j < n; j++)
+            {
+                beta = 0;
+                for (int i = k + 1; i < n; i++) beta += qt[j, i] * h[k - 1, i];
+                beta *= inverse;
+                qt[j, k] = beta * h[k - 1, k];
+                for (int i = k + 1; i < n; i++) qt[j, i] += beta * h[k - 1, i];
+            }
+        }
+        qt[0, 0] = 1;
+        var q = new double[n, n];
+        for (int r = 0; r < n; r++)
+            for (int c = 0; c < n; c++) q[r, c] = qt[c, r];
+        return (main, secondary, q);
     }
 
     private static (double[] Values, double[,] Vectors) GeneralEigen(double[,] source, int n)

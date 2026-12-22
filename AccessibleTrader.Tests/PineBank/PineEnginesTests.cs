@@ -113,6 +113,30 @@ public class PineEnginesTests
     }
 
     [Fact]
+    public void Att_engine_runs_a_forming_last_bar_as_live_updates()
+    {
+        var b = MakeCase();
+        string script = "//@version=6\nindicator(\"test\")\nplot(barstate.isnew ? 1 : 0, \"new\")\n"
+            + "plot(barstate.isrealtime ? 1 : 0, \"rt\")\n";
+        PineCase With(bool forming) => new()
+        {
+            Id = b.Id, Title = b.Title, ScriptFile = b.ScriptFile, CaptureFile = b.CaptureFile,
+            Symbol = b.Symbol, Captured = b.Captured, Source = b.Source, Licence = b.Licence,
+            IntervalSeconds = b.IntervalSeconds, Plots = ["new", "rt"], Bars = b.Bars,
+            PlotValues = b.PlotValues, Script = script, LastBarForming = forming,
+        };
+        PineEngineResult history = new AttPineEngine().Run(With(false), CancellationToken.None);
+        PineEngineResult live = new AttPineEngine().Run(With(true), CancellationToken.None);
+
+        Assert.Equal(PineEngineStatus.Ok, history.Status);
+        Assert.Equal(PineEngineStatus.Ok, live.Status);
+        Assert.Equal(new[] { 1.0, 1.0 }, history.Plots!["new"]);
+        Assert.Equal(new[] { 0.0, 0.0 }, history.Plots!["rt"]);
+        Assert.Equal(new[] { 1.0, 0.0 }, live.Plots!["new"]);
+        Assert.Equal(new[] { 0.0, 1.0 }, live.Plots!["rt"]);
+    }
+
+    [Fact]
     public void Att_engine_runs_a_supported_script_and_returns_plots()
     {
         var engine = new AttPineEngine();

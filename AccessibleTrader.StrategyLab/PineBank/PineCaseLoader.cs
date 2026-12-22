@@ -46,6 +46,7 @@ public static class PineCaseLoader
             var plots = RequirePlots(root, folderName, fullFolder);
             string notes = OptionalString(root, "notes", folderName, fullFolder, "case.json");
             var symbolInfo = OptionalSymbolInfo(root, folderName, fullFolder);
+            bool lastBarForming = OptionalBool(root, "last_bar_forming", folderName, fullFolder, "case.json");
 
             if (!string.Equals(id, folderName, StringComparison.Ordinal))
                 throw Error(folderName, fullFolder, "case.json",
@@ -152,6 +153,7 @@ public static class PineCaseLoader
                 Plots = plots,
                 Notes = notes,
                 SymbolInfo = symbolInfo,
+                LastBarForming = lastBarForming,
                 Script = script,
                 Bars = bars,
                 PlotValues = plotValues,
@@ -202,6 +204,15 @@ public static class PineCaseLoader
         if (el.ValueKind != JsonValueKind.String)
             throw Error(folderName, fullFolder, file, $"field '{name}' must be a string");
         return el.GetString() ?? "";
+    }
+
+    private static bool OptionalBool(JsonElement root, string name, string folderName, string fullFolder, string file)
+    {
+        if (!root.TryGetProperty(name, out JsonElement el) || el.ValueKind == JsonValueKind.Null)
+            return false;
+        if (el.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw Error(folderName, fullFolder, file, $"field '{name}' must be true or false");
+        return el.GetBoolean();
     }
 
     private static long RequireInterval(JsonElement root, string folderName, string fullFolder)

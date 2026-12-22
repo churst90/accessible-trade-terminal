@@ -1,0 +1,12 @@
+//@version=6
+indicator("ATT a2")
+n = bar_index % 10 + 1
+a = array.new<float>()
+for i = 1 to n
+    array.push(a, i * 1.0)
+plot(array.percentile_nearest_rank(a, 50), "n50")
+plot(array.percentile_nearest_rank(a, 25), "n25")
+plot(array.percentile_nearest_rank(a, 75), "n75")
+plot(array.percentile_nearest_rank(a, (bar_index * 7) % 101), "sweep")
+plot(array.percentile_nearest_rank(array.from(1.0, na, 3.0), 50), "na50")
+plot(array.percentile_nearest_rank(array.from(5.0, 1.0, 4.0, 2.0, 3.0, 6.0), 50), "unsorted50")

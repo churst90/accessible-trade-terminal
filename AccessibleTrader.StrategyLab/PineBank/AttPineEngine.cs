@@ -49,7 +49,18 @@ public sealed class AttPineEngine : IPineBankEngine
         foreach (var bar in c.Bars)
             bars.Add(new AccessibleTrader.Core.PineScript.Runtime.PineBar(
                 bar.Time * 1000L, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume));
-        runner.RunHistory(bars);
+        if (c.LastBarForming && bars.Count > 1)
+        {
+            // TradingView ran the forming bar once per update; two updates leave barstate.isnew false,
+            // as it was after the first tick.
+            runner.RunHistory(bars.Take(bars.Count - 1).ToList());
+            runner.UpdateForming(bars[^1]);
+            runner.UpdateForming(bars[^1]);
+        }
+        else
+        {
+            runner.RunHistory(bars);
+        }
         if (runner.Error is { } error)
             return new PineEngineResult(PineEngineStatus.Error, null, error.Message, stopwatch.Elapsed);
 

@@ -437,26 +437,28 @@ needed: "don't worry about the custom scripts on the hosted vps".
   **Phase 3 done 2026-12-21** (plan, "Phase 3 result"): the runtime in `Core/PineScript/Runtime/`,
   161 of 161 TradingView probe lines match, rollback matches a plain history run, performance under
   target; the bank's ATT engine matches 6 of 30 cases exactly and refuses the rest by name. Not wired
-  to the app yet. **Next: phase 4, the library**; its first list is the bank's refusals: `color.*`,
-  `ta.atr` (8 cases), `math.sum`, `hline`, `ta.stdev`, `ta.tr`, `plotshape` with `shape.*` and
-  `location.*`, `alertcondition`, `array.median` and `array.stdev`, `math.exp`, `math.pi`, `math.cos`,
-  `math.avg`, `ta.macd`, `ta.cci`, `ta.highestbars`, `ta.lowestbars`, `ta.rsi`, `ta.cross`,
-  `ta.linreg`, `ta.barssince`, `plot.style_histogram`. Left from phase 3: the binder misses two
+  to the app yet. **Phase 4 done 2026-12-22** (plan, "Phase 4 result"): the
+  library (`ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`,
+  `timeframe`, `barstate`); 37 of 37 local bank cases match TradingView (361 plots), 15 probe files
+  (439 lines) committed as fixtures, self-check 12 same and 3 explained; coverage in
+  `docs/PINE_COVERAGE.md`. **Next: phase 5, chart outputs and speech.** Left from phase 4: 18
+  `color.from_gradient` values a third of the way along are one lower on TradingView (rounding not
+  found); `ta.lowest` not captured on its own; non-symmetric `matrix.eigenvalues`/`eigenvectors` not
+  captured; US stock early closes only from the captured dates (2019, 2021 onward), not an exchange
+  calendar; unscheduled closures in `time("W")`/`time("M")`; `array.slice` copies rather than views;
+  `matrix.sort` ignores object fields; where a chart gets `syminfo.type`, `currency`, `timezone`,
+  `session`, `mintick` and `pointvalue` (providers give only the symbol, provider and display name;
+  phase 5 decides). Left from phase 3: the binder misses two
   compile errors TradingView gives (a literal `== na`, a literal division by zero); removing from a
   map rebuilds its index (slow for large maps); unconfirmed choices (error wording and codes, the
   step budget's unit, wall-clock time budgets, 1 and 1.0 as one map key, `map.keys` and `map.values`
-  returning new arrays) are listed in the plan's result. Phase 4 part B done 2026-12-22 (plan, "Phase 4
-  part B result"): strings, arrays, matrices, time and sessions, syminfo, chart values and inputs are in
-  the runtime; coverage is in `docs/PINE_COVERAGE.md` (120 bank, 344 unit tests only, 419 not yet). Left:
-  eigenvector signs on the m1 probe, the final real-time BTCUSD `barstate.isnew` value, complete exchange
-  early-close calendars, object matrix sort fields and slice aliasing remain Unsure or open as listed in
-  the plan. Left from phase 2: `simple` on a user-type parameter is not
+  returning new arrays) are listed in the plan's result. Left from phase 2: `simple` on a user-type parameter is not
   rejected (TradingView says "use series"); v5 duplicate-argument warnings not reported.
   Left from phase 1: `b = (` at a line end before a new statement loses that statement; pynescript's 2
   timeouts not compared; a column-0 named argument inside parentheses not confirmed on TradingView.
   Left from phase 0: the three PineTS-miss cases the plan names (MFI, ADX, Supertrend's
   first bars) are not captured yet; real community scripts; a second US stock with early closes;
-  the `bar_index`-only route to committed cases; confirm the `ta.cci` zero-deviation rule. Sources evaluated 2026-12-21 (plan, "Sources and
+  confirm the `ta.cci` zero-deviation rule. Sources evaluated 2026-12-21 (plan, "Sources and
   existing engines"): direction unchanged (own C# runtime); PineTS joins phase 0 as a development-only
   second reference; pynescript's LGPL grammar is the parser's spec. Not yet tried: PineTS's
   live-update path.

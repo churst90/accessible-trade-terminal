@@ -242,14 +242,17 @@ public static partial class PineBuiltinRegistry
 
     private static PineValue PercentileNearest(PineValue arrayValue, PineValue percentageValue)
     {
+        // TradingView (captured 2026-12-22, 147,105 values): the nearest rank ceil(p / 100 * size)
+        // counts every item, na included, with na sorted last, so a high percentage can give na.
+        int size = ArrayAt(arrayValue).Items.Count;
         var values = NumericValues(arrayValue);
         if (values.Count == 0) return PineValue.Na;
         double p = percentageValue.IsMissing ? double.NaN : percentageValue.Number;
         if (double.IsNaN(p)) return PineValue.Na;
         values.Sort();
-        int index = (int)Math.Round(p / 100.0 * (values.Count - 1), MidpointRounding.AwayFromZero);
-        index = Math.Clamp(index, 0, values.Count - 1);
-        return PineValue.NumberValue(values[index]);
+        int index = (int)Math.Ceiling(p / 100.0 * size) - 1;
+        index = Math.Clamp(index, 0, size - 1);
+        return index < values.Count ? PineValue.NumberValue(values[index]) : PineValue.Na;
     }
 
     private static PineValue PercentRank(PineValue[] args)

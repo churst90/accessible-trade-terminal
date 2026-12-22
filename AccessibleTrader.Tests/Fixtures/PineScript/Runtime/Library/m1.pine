@@ -1,0 +1,123 @@
+//@version=6
+indicator("ATT ta probe m1")
+mk(int n, float shift) =>
+    mm = matrix.new<float>(n, n, 0.0)
+    for i = 0 to n - 1
+        for j = 0 to n - 1
+            matrix.set(mm, i, j, ((bar_index + i * n + j) * 37) % 11 + (i == j ? shift : 0.0))
+    mm
+float r0 = na
+float r1 = na
+float r2 = na
+float r3 = na
+float r4 = na
+float r5 = na
+float r6 = na
+float r7 = na
+float r8 = na
+float r9 = na
+float r10 = na
+float r11 = na
+float r12 = na
+float r13 = na
+float r14 = na
+float r15 = na
+float r16 = na
+float r17 = na
+float r18 = na
+float r19 = na
+float r20 = na
+float r21 = na
+float r22 = na
+float r23 = na
+float r24 = na
+float r25 = na
+float r26 = na
+float r27 = na
+float r28 = na
+float r29 = na
+float r30 = na
+float r31 = na
+float r32 = na
+float r33 = na
+if bar_index < 100
+    m = mk(3, 0.5)
+    q = mk(4, 0.0)
+    sing = matrix.new<float>(2, 2, 1.0)
+    sym = matrix.mult(m, matrix.transpose(m))
+    inv = matrix.inv(m)
+    pinv = matrix.pinv(q)
+    ev = matrix.eigenvalues(sym)
+    evec = matrix.eigenvectors(sym)
+    p3 = matrix.pow(m, 3)
+    srt = matrix.copy(m)
+    matrix.sort(srt, 1, order.descending)
+    k = matrix.kron(m, sing)
+    r0 := matrix.det(m)
+    r1 := matrix.det(q)
+    r2 := matrix.det(sing)
+    r3 := matrix.rank(m)
+    r4 := matrix.rank(q)
+    r5 := matrix.rank(sing)
+    r6 := matrix.trace(m)
+    r7 := matrix.get(inv, 0, 0)
+    r8 := matrix.get(inv, 1, 2)
+    r9 := matrix.get(pinv, 0, 1)
+    r10 := matrix.get(pinv, 3, 3)
+    r11 := array.get(ev, 0)
+    r12 := array.get(ev, 1)
+    r13 := array.get(ev, 2)
+    r14 := matrix.get(evec, 0, 0)
+    r15 := matrix.get(evec, 1, 0)
+    r16 := matrix.get(evec, 2, 2)
+    r17 := matrix.get(p3, 0, 1)
+    r18 := matrix.get(srt, 0, 0)
+    r19 := matrix.get(srt, 2, 1)
+    r20 := matrix.rows(k)
+    r21 := matrix.get(k, 3, 1)
+    r22 := matrix.avg(m)
+    r23 := matrix.median(m)
+    r24 := matrix.mode(m)
+    r25 := matrix.max(q)
+    r26 := matrix.is_symmetric(sym) ? 1 : 0
+    r27 := matrix.is_square(k) ? 1 : 0
+    r28 := matrix.is_diagonal(m) ? 1 : 0
+    r29 := matrix.elements_count(k)
+    r30 := matrix.get(matrix.sum(m, m), 1, 1)
+    r31 := matrix.get(matrix.diff(m, 2.5), 2, 0)
+    r32 := array.sum(matrix.col(m, 1))
+    r33 := array.avg(matrix.row(q, 2))
+plot(r0, "j01 det3")
+plot(r1, "j02 det4")
+plot(r2, "j03 det_sing")
+plot(r3, "j04 rank3")
+plot(r4, "j05 rank4")
+plot(r5, "j06 rank_sing")
+plot(r6, "j07 trace")
+plot(r7, "j08 inv00")
+plot(r8, "j09 inv12")
+plot(r9, "j11 pinv01")
+plot(r10, "j12 pinv33")
+plot(r11, "j13 ev0")
+plot(r12, "j14 ev1")
+plot(r13, "j15 ev2")
+plot(r14, "j16 evec00")
+plot(r15, "j17 evec10")
+plot(r16, "j18 evec22")
+plot(r17, "j19 pow3_01")
+plot(r18, "j20 sort_00")
+plot(r19, "j21 sort_21")
+plot(r20, "j22 kron_rows")
+plot(r21, "j23 kron_31")
+plot(r22, "j24 avg")
+plot(r23, "j25 median")
+plot(r24, "j26 mode")
+plot(r25, "j27 max")
+plot(r26, "j28 is_sym")
+plot(r27, "j29 is_square")
+plot(r28, "j30 is_diag")
+plot(r29, "j31 elsum")
+plot(r30, "j32 sumel")
+plot(r31, "j33 diffel")
+plot(r32, "j34 col_sum")
+plot(r33, "j35 row_avg")

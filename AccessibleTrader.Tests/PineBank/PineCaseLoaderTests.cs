@@ -181,6 +181,21 @@ public class PineCaseLoaderTests
     }
 
     [Fact]
+    public void Last_bar_forming_loads_and_defaults_to_false()
+    {
+        using var tmp = new TempTree();
+        string plain = WriteCase(tmp.Root, "plain");
+        string forming = WriteCase(tmp.Root, "forming",
+            json: DefaultJson("forming").Replace("\"interval_seconds\": 60,", "\"interval_seconds\": 60, \"last_bar_forming\": true,"));
+        string bad = WriteCase(tmp.Root, "bad-forming",
+            json: DefaultJson("bad-forming").Replace("\"interval_seconds\": 60,", "\"interval_seconds\": 60, \"last_bar_forming\": \"yes\","));
+
+        Assert.False(PineCaseLoader.Load(plain).LastBarForming);
+        Assert.True(PineCaseLoader.Load(forming).LastBarForming);
+        AssertRefused(bad, "bad-forming", "case.json", "last_bar_forming");
+    }
+
+    [Fact]
     public void Negative_tolerance_is_refused_naming_field()
     {
         using var tmp = new TempTree();

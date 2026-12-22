@@ -117,6 +117,28 @@ public class PineRuntimeCollectionTests
     }
 
     [Fact]
+    public void MapClearAndPutAllWorkAsFunctions()
+    {
+        var runner = Run(
+            "a = map.new<int, int>()\nmap.put(a, 1, 10)\nmap.put(a, 2, 20)\nb = map.new<int, int>()\nmap.put(b, 2, 5)\n" +
+            "map.put_all(b, a)\nmap.clear(a)\nplot(map.size(a), \"as\")\nplot(map.size(b), \"bs\")\nplot(map.get(b, 2), \"b2\")", 1);
+        Assert.Equal(new[] { 0.0 }, PineRuntimeTestSupport.Plot(runner, "as"));
+        Assert.Equal(new[] { 2.0 }, PineRuntimeTestSupport.Plot(runner, "bs"));
+        Assert.Equal(new[] { 20.0 }, PineRuntimeTestSupport.Plot(runner, "b2"));
+    }
+
+    [Fact]
+    public void MaxBarsBackChangesNoValue()
+    {
+        var runner = Run("max_bars_back(close, 500)\nplot(close[2], \"c\")", 4);
+        Assert.Null(runner.Error);
+        Assert.Empty(runner.Unsupported);
+        var plain = Run("plot(close[2], \"c\")", 4);
+        Assert.Equal(PineRuntimeTestSupport.Plot(plain, "c"), PineRuntimeTestSupport.Plot(runner, "c"));
+        Assert.Equal(2, PineRuntimeTestSupport.Plot(runner, "c").Count(v => !double.IsNaN(v)));
+    }
+
+    [Fact]
     public void MatrixSeededFunctionsWork()
     {
         var runner = Run(

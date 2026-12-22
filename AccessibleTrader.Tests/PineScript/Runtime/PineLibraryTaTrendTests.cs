@@ -107,6 +107,26 @@ plot(ta.vwap(close), "v")
             PineLibraryTestSupport.Plot(source, "v", bars, new PineRuntimeOptions { TimeZone = "Etc/UTC" }));
     }
 
+    // Bar times are milliseconds; times near 1970 are small but still milliseconds (the AEP daily bank
+    // case failed from 1966-10-31 when they were taken for seconds).
+    [Fact]
+    public void VwapResetsEachDayOnDailyBarsNear1970()
+    {
+        var bars = new List<PineBar>();
+        for (int i = 0; i < 4; i++)
+        {
+            long time = new DateTimeOffset(1967, 3, 6 + i, 14, 30, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+            bars.Add(new PineBar(time, 10 + i, 10 + i, 10 + i, 10 + i, 100 + i));
+        }
+        string source = """
+//@version=6
+indicator("vwap 1967")
+plot(ta.vwap(close), "v")
+""";
+        PineLibraryTestSupport.AssertSeries(new[] { 10.0, 11.0, 12.0, 13.0 },
+            PineLibraryTestSupport.Plot(source, "v", bars, new PineRuntimeOptions { TimeZone = "America/New_York" }));
+    }
+
     [Fact]
     public void PivotPointLevelsUsePreviousPeriodAndReturnAnArray()
     {

@@ -191,6 +191,7 @@ the captured cases under `strategy-lab-data/pine-bank/`, outside the repository.
 | pynescript 0.3.0 (github.com/elbakramer/pynescript) | An ANTLR4 grammar of Pine v5 and v6, and a Python parser built from it | LGPL-3.0-or-later | The written spec of the syntax, and a second parser to compare ours with (phase 1). It parsed every v6 feature tried (enums, user types, methods, `import`, tuples, `switch`, `for ... in`, `while`, generic types, maps) and wrapped lines, and rejected broken code, with poor messages. |
 | hoox-pyne 0.7.9 | A fork of pynescript | AGPL-3.0-or-later; installing it **overwrites** pynescript's own files | Not used; the original LGPL package is. |
 | PyneCore 6.18 (github.com/PyneSys/pynecore) | A Python runtime with Pine's meaning | Apache-2.0 | It runs its own Python form of a script; turning Pine into that form needs PyneSys's paid online compiler, so it cannot run pasted Pine offline. Read for behaviour only. |
+| Apache Commons Math 3 (commons.apache.org/proper/commons-math/) | The JVM maths library whose symmetric eigen-decomposition TradingView's eigenvector signs follow (found 2026-12-22) | Apache-2.0 | Its tridiagonal reduction and QL algorithm are ported into `PineLibraryMatricesSpectral.cs`, attributed in the source. |
 | PineTS 0.13.1 (github.com/LuxAlgo/PineTS) | A Pine to JavaScript transpiler and runtime, the most complete open one | AGPL-3.0-only (LuxAlgo also sells a commercial licence) | A second reference engine in the harness, never shipped (below). |
 
 ### PineTS against TradingView's captured values
@@ -337,8 +338,9 @@ Everything below is in scope.
 ## Built-in library scope
 
 Every function and variable in these namespaces, as TradingView's reference manual lists them for v5
-and v6. The exact list lives in `pine-builtins.json`; a generated coverage report (phase 4) says,
-for each entry, "verified by the bank", "verified by unit tests only", or "not yet".
+and v6. The exact list lives in `pine-builtins.json`; a generated coverage report (`docs/PINE_COVERAGE.md`) says,
+for each entry, "matches a TradingView capture", "named in unit tests only", "built, not checked" or
+"not yet (phase N)".
 
 - `ta.*`: every moving average, oscillator, band, pivot, cross, rank, regression, volume and
   cumulative function, and the `ta.*` variables (`ta.tr`, `ta.vwap`, `ta.obv` and the rest).
@@ -682,14 +684,64 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   allows it). The binder does not yet report a literal `== na` or a literal division by zero, which
   TradingView rejects at compile time.
 
-### Phase 4 part B result (2026-12-22)
+### Phase 4 result (2026-12-22)
 
-- **Built.** `str.*` (formatting, number patterns, date/time patterns and Java MessageFormat placeholders), the remaining `array.*` statistics, sorting, searching and ordering functions, every `matrix.*` algebra function, time and sessions (`time`, `time_close`, `time_tradingday`, calendar functions and variables with IANA, `GMT+n` and DST rules, `session.*`, `timeframe.*`), `income` and calendar constants, `syminfo.*` fields, chart values and `input.*`. `PineRuntimeOptions` now carries `PineSymbolInfo` and `PineChartOptions`; missing symbol fields read na or empty text and are listed once in `PineRunner.MissingSymbolInfo`. `AttPineEngine` reads the bank case's `syminfo` block and converts case bar seconds to milliseconds.
-- **Rules pinned by captures.** Number rounding is half up on the shortest round-trip decimal text, with pattern formatting, `format.percent`, `format.volume`, `format.mintick` and MessageFormat rules as captured. Time strings without a zone are UTC, gap times move forward, repeated hour times take the first daylight offset in this runtime (the `t1` probe expected value is the standard offset; see Unsure below), fields roll over, `GMT+5:30` and IANA zones work, and `str.format_time` follows Java SimpleDateFormat letters. Arrays skip na in statistics except the linear percentile which gives na, sort puts na last, search misses give minus one, and percentile linear uses `p/100*n - 0.5` while nearest rank rounds `p/100*(n-1)`. Matrices invert singular input as the spoken runtime error `PINE3013`; eigenvalues and unit eigenvectors come in descending order. Sessions default to the US stock regular session for stock, fund and dr types, 24 hours for crypto and otherwise 24 hours; `time(tf, session)` anchors intraday bars to the explicit session start. Daily US stock closes move to 13:00 New York on the early-close dates present in the local captures (the 2019 and 2021 onward July 3, day-after-Thanksgiving and Christmas Eve dates, not 2020); weekly `time` uses Monday unless Monday is a US market holiday.
-- **Bank and probes.** All five part B bank cases match with the ATT engine except the final BTCUSD 4h bar's `barstate.isnew` value (4 of 5 cases, 188 of 189 plots); the last capture bar was real-time during capture, which the case metadata does not record. The local `t1`, `s1`, `s2` and `a1` probes match fully; `m1` matches every value except the signs of three eigenvector entries (j16 to j18) on some bars.
-- **Coverage.** `StrategyLab pine-coverage --out docs/PINE_COVERAGE.md` scans the committed bank/probe scripts by binding them and scans test sources by name. `docs/PINE_COVERAGE.md` has 883 catalogue names: 120 verified by the bank, 344 by unit tests only and 419 not yet. `PineCoverageReportTests` fails when the committed report is stale.
-- **Syminfo today.** The app's data providers expose a symbol, the provider name and a display name. `AttPineEngine` and a future chart provider can therefore fill `tickerid`, `prefix`, `ticker`, `main_tickerid` and `description`; the exchange-style `type`, `currency`, `timezone`, `session`, `mintick`, `pointvalue` and company fundamentals are not provided by the current provider interface and stay na or empty unless the bank case or a caller supplies them.
-- **Unsure.** Eigenvector signs did not match TradingView for `m1` j16 to j18; the implementation keeps its own unit-column sign convention and this is listed as Unsure rather than special-casing the probe. The final real-time bar's `barstate.isnew` in the BTCUSD capture cannot be inferred from the case file. The time `t1` capture expected the standard offset in a repeated daylight-saving hour while the handoff prose said daylight first; the capture was followed. Early-close dates are inferred from the captured dates rather than a complete exchange calendar, so years before 2019 and 2020 keep 16:00 New York. `time("W")` and `time("M")` scan actual bars for known holidays but use Monday for unscheduled weekday closures such as the 2012 hurricane closure. Arrays and matrices accept numeric and string element sorts; `array.slice` returns a copy rather than an aliasing view, and `matrix.sort` ignores object sort fields.
+Phase 4 was two DeepSeek handoffs (part A: `math`, `color`, the output calls and all of `ta`; part B:
+`str`, the rest of `array` and `matrix`, time and sessions, `syminfo`, `timeframe` and inputs), each
+reviewed, re-run and sabotaged by Claude. Every bank case matches TradingView and the self-check passes.
+
+- **The bank.** 37 of 37 local cases match (361 of 361 plots): the 32 earlier cases and 5 new ones for
+  strings, arrays, matrices, time and sessions on AEP daily and BTCUSD 4h.
+- **Probes committed as fixtures.** 15 probe files, 439 plot lines (`ta1` to `ta4`, `tunsure`, `tcolor`,
+  `tcolor2`, `tmap`, `a1` to `a3`, `m1`, `s1`, `s2`, `t1`), built from `bar_index` or literals only, so any bars
+  reproduce TradingView's values. The part B files were captured on both symbols and agreed.
+- **Self-check.** TradingView's own reference examples: 12 same, 0 different, 3 explained (the manual's
+  `ta.ema`, `ta.mfi` and `ta.stdev` examples differ from the real built-ins for reasons in their own code).
+- **Rules captured on TradingView** (each was a guess before the capture). `ta.rising` and `ta.falling`
+  count consecutive moves; `ta.highest`, `ta.highestbars` and `ta.lowestbars` answer from bar length minus
+  1 over the non-na values so far; pivots answer from bar left plus right; the linear percentile reads
+  position `n * p / 100 - 0.5`; `color.from_gradient`
+  weights channels by alpha and treats an na end as the other colour fully transparent. Number text
+  rounds half up on the shortest round-trip decimal; `str.format` follows Java's DecimalFormat and
+  MessageFormat. Arrays skip na in statistics (`array.percentile_linear_interpolation` gives na instead), sort na last and give minus one for a missed search.
+  `array.percentile_nearest_rank` takes item `ceil(size * p / 100)` of the array sorted with na last,
+  counting na in the size, so a high percentage can give na (`a2`, `a3`: 147,105 values, 1010 bars
+  each). The rule part B shipped, rounding `(count - 1) * p / 100` half up over the non-na values, was
+  a guess that `a1` happened to agree with; a surviving sabotage in review exposed it, and it was wrong
+  on about a quarter of size and percentage pairs.
+  Time strings without a zone are UTC; a time in a spring-forward gap moves forward; a time in the
+  repeated autumn hour takes the **standard offset**, the later of the two instants (`t1`; part B's
+  prose said the daylight offset, which was wrong, and the code had followed the capture).
+- **Eigenvectors are Apache Commons Math 3's.** For a symmetric matrix TradingView's eigenvector signs
+  are those of Commons Math 3's `EigenDecomposition` (Pine runs on the JVM): a Householder reduction to
+  tridiagonal form from the top-left, implicit QL, then a descending sort. Plain JAMA matched the `m1`
+  probe on 5 of 60 bars, a port of Commons Math 3 on 60 of 60, so that algorithm is ported (Apache-2.0,
+  attributed in the source). Eigenvalues below `2^-53` times the largest are zero, as in Commons Math.
+- **Three bugs found in review.** The `array.percentile_nearest_rank` rule above. Part B also made the bank engine feed bar times in milliseconds, as Pine
+  does, but `ta.vwap`'s day key still guessed seconds for any time within about three years of 1970,
+  so the AEP daily case (from 1966) broke; the guess is gone and `PineBar.Time` is documented as
+  milliseconds. And the BTCUSD 4h capture's last bar was still forming, so TradingView had run it as
+  live updates (`barstate.isnew` false); a case can now say `last_bar_forming` and the harness replays
+  that bar as two updates after the history.
+- **Coverage report.** `StrategyLab pine-coverage --out docs/PINE_COVERAGE.md` reads only committed
+  files (the probe fixtures, and test sources by name), so anyone can regenerate it and the guard test
+  compares it. Each catalogue name is "matches a TradingView capture", "named in unit tests only",
+  "built, not checked" or "not yet (phase N)". Today: 203 capture, 267 unit tests only, 42 built but
+  not checked, and the rest not yet, every one in a later phase (outputs 5, inputs 6, requests 9,
+  drawings 10, alerts 11, strategies 12); nothing is left for phase 4. `--bank <folder>` adds the local
+  bank as "matches a local bank case", for looking, never for committing.
+- **Still unsure, not captured.** `color.from_gradient` exactly a third of the way along is one lower
+  on some channels in TradingView (18 values, listed in the probe test as known differences that must
+  still differ). `ta.lowest` follows `ta.highest` by symmetry. Eigen-decomposition of a non-symmetric
+  matrix (a separate Commons Math path) was not captured. US stock early closes are the dates seen in
+  the captures (2019 and 2021 onward), not an exchange calendar; `time("W")` and `time("M")` know the
+  scheduled holidays, not unscheduled closures. `array.slice` returns a copy, not a view;
+  `matrix.sort` on objects ignores their fields. How many live updates TradingView ran on the forming
+  bar is unknown; two is the smallest number that gives its `barstate.isnew`.
+- **Symbol information.** The app's data providers give a symbol, the provider and a display name, so
+  a chart can fill `syminfo.tickerid`, `prefix`, `ticker`, `main_tickerid` and `description`; `type`,
+  `currency`, `timezone`, `session`, `mintick`, `pointvalue` and fundamentals stay na or empty unless the
+  caller supplies them. Phase 5 decides where the chart gets them.
 
 ### Other tests
 
@@ -725,7 +777,7 @@ relative (S, M, L, XL), not promises.
 | 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L, **done 2026-12-21** (Phase 1 result, above) |
 | 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L, **done 2026-12-21** (Phase 2 result, above) |
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL, **done 2026-12-21** (Phase 3 result, above) |
-| 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL |
+| 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL, **done 2026-12-22** (Phase 4 result, above) |
 | 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L |
 | 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |
 | 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M |
@@ -759,7 +811,7 @@ and the decisions about meaning stay with Claude and Cody.
   time limit that heavy scripts exceed (Cipher-sized scripts did). A case that hits the limit is
   captured on fewer bars or a shorter timeframe, or marked "not captured" with the reason.
 - **Stock sessions and time zones** depend on each provider's symbol metadata, some of which may not
-  exist yet (unknown; checked in phase 4).
+  exist yet (checked in phase 4: providers give the symbol, provider and display name only; Phase 4 result).
 - **Floating point** in long recursive filters can drift in the last digits; the tolerance rule handles
   it, and a loosened case must say why.
 - **Licences of pasted scripts.** Users paste scripts for their own use, stored on their own machine. A

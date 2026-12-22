@@ -19,6 +19,12 @@ script, and the capture CSV.
 - `tolerance`: optional; a number >= 0, defaulting to 1e-9 when absent.
 - `plots`: a non-empty list of unique plot titles in column order.
 - `notes`: optional free text.
+- `syminfo`: optional object with the symbol's `syminfo.*` values as TradingView showed them, for
+  example `tickerid`, `timezone`, `session`, `type`, `currency`, `mintick` and `pointvalue`. Its
+  `timezone` is also the chart's time zone. Fields left out read as na or empty text.
+- `last_bar_forming`: optional, default false. True when the capture's last bar was still forming,
+  so TradingView had run it as live updates; the harness replays that bar as two updates after the
+  history, which leaves `barstate.isnew` false on it, as the BTCUSD 4h capture showed.
 - Unknown fields are ignored.
 
 The capture CSV is RFC 4180, comma separated, with a header row. The header is

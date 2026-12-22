@@ -151,6 +151,8 @@ public static partial class PineBuiltinRegistry
             };
         });
 
+        // History depth here is the one MaxHistory budget, not a buffer per series, so the size asked for changes nothing.
+        Register("max_bars_back", (ctx, args) => PineValue.Na);
         Register("fixnan", (ctx, args) =>
         {
             var state = (FixnanState)ctx.State!;

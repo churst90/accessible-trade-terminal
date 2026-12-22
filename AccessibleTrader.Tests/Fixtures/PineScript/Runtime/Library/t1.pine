@@ -1,0 +1,45 @@
+//@version=6
+indicator("ATT ta probe t1")
+ALPHA = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+enc(string s, int k) =>
+    float v = 0.0
+    n = str.length(s)
+    for i = 0 to 5
+        j = k * 6 + i
+        if j < n
+            p = str.pos(ALPHA, str.substring(s, j, j + 1))
+            v += (na(p) ? 99 : p + 1) * math.pow(100, i)
+    v
+int t = 1704067200000 + bar_index * 5 * 37 * 3600000 + bar_index * 61000
+plot(timestamp("America/New_York", 2024, 3, 10, bar_index % 6, 30), "h01 dst_gap")
+plot(timestamp("America/New_York", 2024, 11, 3, bar_index % 4, 30), "h02 dst_overlap")
+plot(timestamp("GMT+5:30", 2024, 1, 1 + bar_index, 0, 0), "h03 gmt_offset")
+plot(timestamp("UTC", 2024, 1 + bar_index % 14, 31, 12, 0), "h04 utc")
+plot(timestamp("UTC", 2023, 12 + bar_index % 3, 29 + bar_index % 5, 25, 61, 61), "h05 overflow")
+plot(timestamp("Europe/London", 2024, 6, 30, 23, 59, 59), "h06 seconds")
+plot(timestamp("2024-03-10T02:30:00+02:00"), "h07 string_iso")
+plot(timestamp("01 Feb 2020 22:10:05"), "h08 string_date")
+plot(hour(t, "America/New_York"), "h09 hour_ny")
+plot(minute(t, "Asia/Kathmandu"), "h10 minute_kath")
+plot(dayofweek(t, "Asia/Kolkata"), "h11 dow_kolkata")
+plot(dayofmonth(t, "Asia/Tokyo"), "h12 dom_tokyo")
+plot(month(t, "America/Los_Angeles"), "h13 month_la")
+plot(year(t, "UTC"), "h14 year_utc")
+plot(weekofyear(t, "America/New_York"), "h15 week_ny")
+plot(second(t), "h16 second")
+plot(hour(t, "GMT-3"), "h17 gmtminus")
+plot(hour(t, "Etc/GMT+3"), "h18 etcgmt")
+string v_h19_fmt_ny = str.format_time(t, "yyyy-MM-dd HH:mm EEE", "America/New_York")
+plot(str.length(v_h19_fmt_ny), "h19 fmt_ny len")
+plot(enc(v_h19_fmt_ny, 0), "h19 fmt_ny c0")
+plot(enc(v_h19_fmt_ny, 1), "h19 fmt_ny c1")
+plot(enc(v_h19_fmt_ny, 2), "h19 fmt_ny c2")
+string v_h21_fmt_misc = str.format_time(t, "dd MMM yy hh:mm a z", "Asia/Kolkata")
+plot(str.length(v_h21_fmt_misc), "h21 fmt_misc len")
+plot(enc(v_h21_fmt_misc, 0), "h21 fmt_misc c0")
+plot(enc(v_h21_fmt_misc, 1), "h21 fmt_misc c1")
+plot(enc(v_h21_fmt_misc, 2), "h21 fmt_misc c2")
+string v_h22_fmt_week = str.format_time(t, "D w u", "UTC")
+plot(str.length(v_h22_fmt_week), "h22 fmt_week len")
+plot(enc(v_h22_fmt_week, 0), "h22 fmt_week c0")
+plot(enc(v_h22_fmt_week, 1), "h22 fmt_week c1")

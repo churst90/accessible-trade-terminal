@@ -206,10 +206,8 @@ public static partial class PineBuiltinRegistry
 
     private static int DayKey(PineRunContext run)
     {
-        long time = run.CurrentBar.Time;
-        long milliseconds = Math.Abs(time) < 100_000_000_000L ? time * 1000 : time;
         DateTimeOffset instant;
-        try { instant = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds); }
+        try { instant = DateTimeOffset.FromUnixTimeMilliseconds(run.CurrentBar.Time); }
         catch { return 0; }
         string id = run.Options.TimeZone ?? "Etc/UTC";
         TimeZoneInfo zone;

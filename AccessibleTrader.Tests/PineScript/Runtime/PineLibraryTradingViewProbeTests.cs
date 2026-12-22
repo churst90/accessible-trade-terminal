@@ -5,9 +5,13 @@ using Xunit;
 
 namespace AccessibleTrader.Tests;
 
-// TradingView's own values for the ta library on inputs built from bar_index alone
-// (captured 2026-12-22; ta1 to ta4 on two symbols, which agreed), so any bars reproduce them.
-// Each line holds one plot's values for the file's first bars (60, or 1001 for tmap).
+// TradingView's own values for the library on inputs built from bar_index alone
+// or literals (captured 2026-12-22; ta1 to ta4 and the part B files on two symbols, which agreed,
+// the others on one), so any bars reproduce them:
+// ta1 to ta4 and tunsure for ta, tcolor and tcolor2 for color, tmap for map, a1 to a3 for array,
+// m1 for matrix, s1 and s2 for str, t1 for time.
+// Each line holds one plot's values for the file's first bars (60, 1001 for tmap, 1010 for a2 and a3,
+// whose sizes and percentages cycle through every pairing in that many bars).
 public class PineLibraryTradingViewProbeTests
 {
     internal static string LibraryDir()
@@ -38,14 +42,16 @@ public class PineLibraryTradingViewProbeTests
     };
 
     [Fact]
-    public void VacuityEightFilesTwoHundredFivePlotLines()
+    public void VacuityFifteenFilesFourHundredThirtyNinePlotLines()
     {
         var files = Directory.GetFiles(LibraryDir(), "*.pine");
-        Assert.Equal(8, files.Length);
+        Assert.Equal(15, files.Length);
         var lines = files.SelectMany(f => ExpectedLines(Path.GetFileNameWithoutExtension(f))).ToList();
-        Assert.Equal(205, lines.Count);
+        Assert.Equal(439, lines.Count);
         Assert.All(lines, l => Assert.True(l.Split('\t').Length - 1 >= 60, l[..Math.Min(20, l.Length)]));
         Assert.Equal(1001, ExpectedLines("tmap")[0].Split('\t').Length - 1);
+        Assert.Equal(1010, ExpectedLines("a2")[0].Split('\t').Length - 1);
+        Assert.Equal(1010, ExpectedLines("a3")[0].Split('\t').Length - 1);
     }
 
     [Theory]
