@@ -55,19 +55,9 @@ public sealed partial class PineBinder
         BindStatements(_tree.Statements, topLevel: true);
         if (!_sawDeclaration)
         {
-            SourceSpan span;
-            if (_tree.Statements.Count > 0)
-            {
-                var first = _tree.Statements[0].Span;
-                span = SourceSpan.EmptyAt(first.Start, first.Line, first.Column);
-            }
-            else
-            {
-                span = SourceSpan.EmptyAt(0, 1, 1);
-            }
             Report(PineDiagnosticCodes.MissingDeclaration,
                 "The script needs an indicator, strategy or library declaration, for example indicator(\"My script\").",
-                span);
+                SourceSpan.EmptyAt(0, 1, 1));
         }
 
         BindUncalledFunctions();
@@ -102,6 +92,7 @@ public sealed partial class PineBinder
                 "strategy" => PineScriptKind.Strategy,
                 _ => PineScriptKind.Library,
             };
+            _dynamicRequests = _version == 6;
             foreach (var arg in call.Arguments)
             {
                 if (arg.Name == "dynamic_requests" && arg.Value is PineLiteralExpression
@@ -300,6 +291,18 @@ public sealed partial class PineBinder
         {
             var scope = _scopes[i];
             if (!scope.Symbols.TryGetValue(name, out var symbol)) continue;
+            if (scope == _global && symbol.DeclarationOffset > _lookupLimit) continue;
+            return symbol;
+        }
+        return null;
+    }
+
+    private PineSymbol? LookupFunctionSymbol(string name)
+    {
+        for (int i = _scopes.Count - 1; i >= 0; i--)
+        {
+            var scope = _scopes[i];
+            if (!scope.Functions.TryGetValue(name, out var symbol)) continue;
             if (scope == _global && symbol.DeclarationOffset > _lookupLimit) continue;
             return symbol;
         }

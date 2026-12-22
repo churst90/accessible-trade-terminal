@@ -259,6 +259,9 @@ public sealed partial class PineBinder
             case PineTypeKind.Reference:
             case PineTypeKind.Unique:
                 if (actual.Kind == expected.Kind && actual.Name == expected.Name) return true;
+                if (expected.Kind == PineTypeKind.Unique && expected.Name == "plot_display" &&
+                    actual.Kind == PineTypeKind.Unique && actual.Name == "plot_simple_display")
+                    return true;
                 failure = TypeFailure.Type;
                 return false;
             case PineTypeKind.Array:

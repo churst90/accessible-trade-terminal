@@ -52,7 +52,7 @@ public sealed partial class PineBinder
             parameters.Add(info);
         }
 
-        var existing = CurrentScope.Symbols.TryGetValue(func.Name, out var existingSymbol)
+        var existing = CurrentScope.Functions.TryGetValue(func.Name, out var existingSymbol)
             ? existingSymbol
             : null;
         if (existing is not null && existing.Kind != PineSymbolKind.Function)
@@ -86,7 +86,7 @@ public sealed partial class PineBinder
                 DeclarationNode = func,
                 IsGlobal = true,
             };
-            CurrentScope.Symbols[func.Name] = symbol;
+            CurrentScope.Functions[func.Name] = symbol;
         }
 
         var functionInfo = new PineFunctionInfo

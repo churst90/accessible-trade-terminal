@@ -36,17 +36,23 @@ public sealed partial class PineBinder
         switch (statement)
         {
             case PineVariableDeclaration decl:
-                BindVariableDeclaration(decl);
-                return (PineValueType.VoidType, decl.Span);
+            {
+                var declaredType = BindVariableDeclaration(decl);
+                return (declaredType, decl.Span);
+            }
             case PineTupleDeclaration tuple:
                 BindTupleDeclaration(tuple);
                 return (PineValueType.VoidType, tuple.Span);
             case PineReassignment reassign:
-                BindReassignment(reassign);
-                return (PineValueType.VoidType, reassign.Span);
+            {
+                var type = BindReassignment(reassign);
+                return (type, reassign.Span);
+            }
             case PineCompoundAssignment compound:
-                BindCompoundAssignment(compound);
-                return (PineValueType.VoidType, compound.Span);
+            {
+                var type = BindCompoundAssignment(compound);
+                return (type, compound.Span);
+            }
             case PineExpressionStatement exprStmt:
             {
                 var type = BindExpression(exprStmt.Expression, valueContext: false);
@@ -91,7 +97,7 @@ public sealed partial class PineBinder
         }
     }
 
-    private void BindVariableDeclaration(PineVariableDeclaration decl)
+    private PineValueType BindVariableDeclaration(PineVariableDeclaration decl)
     {
         PineValueType? declared = null;
         if (decl.Type is not null)
@@ -169,6 +175,7 @@ public sealed partial class PineBinder
         };
         var declaredSymbol = Declare(CurrentScope, decl.Name, symbol, decl.NameSpan);
         SetSymbol(decl, declaredSymbol);
+        return declaredSymbol.Type ?? variableType;
     }
 
     private PineValueType DeclaredVariableType(PineValueType declared, PineValueType valueType,
@@ -267,31 +274,33 @@ public sealed partial class PineBinder
         if (first is not null) SetSymbol(tuple, first);
     }
 
-    private void BindReassignment(PineReassignment reassign)
+    private PineValueType BindReassignment(PineReassignment reassign)
     {
         var targetInfo = BindAssignmentTarget(reassign.Target);
         var valueType = BindExpression(reassign.Value);
         CheckAssignedValue(reassign.Value, valueType, targetInfo);
+        return targetInfo.Type;
     }
 
-    private void BindCompoundAssignment(PineCompoundAssignment compound)
+    private PineValueType BindCompoundAssignment(PineCompoundAssignment compound)
     {
         var targetInfo = BindAssignmentTarget(compound.Target);
         var valueType = BindExpression(compound.Value);
-        if (targetInfo.Type.Kind == PineTypeKind.Error) return;
-        if (valueType.Kind is PineTypeKind.Error or PineTypeKind.Any) return;
+        if (targetInfo.Type.Kind == PineTypeKind.Error) return targetInfo.Type;
+        if (valueType.Kind is PineTypeKind.Error or PineTypeKind.Any) return targetInfo.Type;
         if (valueType.Kind == PineTypeKind.Void)
         {
             CheckAssignedValue(compound.Value, valueType, targetInfo);
-            return;
+            return targetInfo.Type;
         }
         string baseOp = compound.Operator.Length > 1
             ? compound.Operator[..1]
             : compound.Operator;
         var resultType = ApplyCompoundOperator(baseOp, compound.Operator,
             targetInfo.Type, valueType, compound.Span);
-        if (resultType.Kind == PineTypeKind.Error) return;
+        if (resultType.Kind == PineTypeKind.Error) return targetInfo.Type;
         CheckAssignedValue(compound.Value, resultType, targetInfo);
+        return targetInfo.Type;
     }
 
     private PineValueType ApplyCompoundOperator(string baseOp, string operatorText,

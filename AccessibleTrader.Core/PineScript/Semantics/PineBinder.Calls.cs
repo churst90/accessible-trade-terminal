@@ -29,6 +29,25 @@ public sealed partial class PineBinder
 
     private PineValueType BindNameCall(PineCallExpression call, PineNameExpression name, bool valueContext)
     {
+        var functionSymbol = LookupFunctionSymbol(name.Name);
+        if (functionSymbol is not null)
+        {
+            SetSymbol(name, functionSymbol);
+            var functionArgs = BindArguments(call);
+            return BindUserFunctionCall(call, name, functionSymbol, functionSymbol.Functions, functionArgs, name.Name);
+        }
+        if (_builtins.FindFunction(name.Name) is { } function)
+        {
+            var args = BindArguments(call);
+            SetSymbol(name, BuiltinFunctionSymbol(function));
+            if (!function.Versions.Contains(_version))
+            {
+                ReportVersionOnly(name.Name, function.Versions, name.Span);
+                return PineValueType.ErrorType;
+            }
+            return BindBuiltinCall(call, name.Name, function, receiver: null, name, args);
+        }
+
         var symbol = LookupSymbol(name.Name);
         if (symbol is not null)
         {
@@ -61,18 +80,6 @@ public sealed partial class PineBinder
                     BindArguments(call);
                     return PineValueType.AnyType;
             }
-        }
-
-        if (_builtins.FindFunction(name.Name) is { } function)
-        {
-            var args = BindArguments(call);
-            SetSymbol(name, BuiltinFunctionSymbol(function));
-            if (!function.Versions.Contains(_version))
-            {
-                ReportVersionOnly(name.Name, function.Versions, name.Span);
-                return PineValueType.ErrorType;
-            }
-            return BindBuiltinCall(call, name.Name, function, receiver: null, name, args);
         }
 
         if (_builtins.FindValue(name.Name) is { } value)
@@ -156,6 +163,18 @@ public sealed partial class PineBinder
                     case PineSymbolKind.Field:
                     case PineSymbolKind.EnumMember:
                     {
+                        if (_builtins.FindFunction(full) is { } namespaceFunction &&
+                            ShouldUseBuiltinNamespace(full, namespaceFunction, call))
+                        {
+                            var namespaceArgs = BindArguments(call);
+                            SetSymbol(member, BuiltinFunctionSymbol(namespaceFunction));
+                            if (!namespaceFunction.Versions.Contains(_version))
+                            {
+                                ReportVersionOnly(full, namespaceFunction.Versions, member.Span);
+                                return PineValueType.ErrorType;
+                            }
+                            return BindBuiltinCall(call, full, namespaceFunction, receiver: null, member, namespaceArgs);
+                        }
                         var targetType = BindExpression(member.Target);
                         var args = BindArguments(call);
                         return BindMethodCall(call, member, targetType, args);
@@ -236,6 +255,33 @@ public sealed partial class PineBinder
         return BindMethodCall(call, member, target, boundArgs);
     }
 
+
+    private bool ShouldUseBuiltinNamespace(string full, PineBuiltinFunction function, PineCallExpression call)
+    {
+        int supplied = call.Arguments.Count;
+        int minRequired = int.MaxValue;
+        int maxParams = 0;
+        bool anyVariadic = false;
+        bool anyOverload = false;
+        foreach (var overload in function.OverloadsFor(_version))
+        {
+            anyOverload = true;
+            int required = 0;
+            foreach (var p in overload.Parameters)
+                if (!p.Optional && !p.Variadic) required++;
+            if (required < minRequired) minRequired = required;
+            if (overload.Parameters.Count > maxParams) maxParams = overload.Parameters.Count;
+            if (overload.Parameters.Count > 0 && overload.Parameters[^1].Variadic) anyVariadic = true;
+        }
+        if (!anyOverload) return false;
+        if (minRequired == int.MaxValue) minRequired = 0;
+        bool NamespaceFits(int count) =>
+            count >= minRequired && (anyVariadic || count <= maxParams);
+        bool namespaceFits = NamespaceFits(supplied);
+        bool methodFits = NamespaceFits(supplied + 1);
+        return namespaceFits && !methodFits;
+    }
+
     private PineValueType BindMethodCall(
         PineCallExpression call,
         PineMemberExpression member,
@@ -295,7 +341,7 @@ public sealed partial class PineBinder
     private List<PineFunctionInfo> FindVisibleMethods(string name, PineValueType receiverType)
     {
         var result = new List<PineFunctionInfo>();
-        foreach (var symbol in _global.Symbols.Values)
+        foreach (var symbol in _global.Functions.Values)
         {
             if (symbol.Kind != PineSymbolKind.Function) continue;
             if (symbol.DeclarationOffset > _lookupLimit) continue;
@@ -334,13 +380,13 @@ public sealed partial class PineBinder
         }
 
         if (function.Name.StartsWith("request.", StringComparison.Ordinal) &&
-            (_blockDepth > 0 || _functionDepth > 0) &&
-            (_version == 5 || !_dynamicRequests))
+            _blockDepth > 0 &&
+            !_dynamicRequests)
         {
             if (_version == 5)
             {
                 Report(PineDiagnosticCodes.RequestInBlock,
-                    $"In version 5, {function.Name} cannot be inside an if, for, while or switch block. Move it to the top level, or move the script to version 6.",
+                    $"In version 5, {function.Name} cannot be inside an if, for, while or switch block unless dynamic_requests is on. Move it to the top level, or turn on dynamic_requests in the declaration.",
                     call.Span);
             }
             else
@@ -535,7 +581,7 @@ public sealed partial class PineBinder
             {
                 Name = field.Name,
                 Type = field.Type,
-                Optional = field.HasDefault,
+                Optional = true,
                 Index = i,
             });
         }

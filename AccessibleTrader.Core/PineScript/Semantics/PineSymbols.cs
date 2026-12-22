@@ -97,4 +97,5 @@ internal sealed class PineScope
 
     public PineScope? Parent { get; }
     public Dictionary<string, PineSymbol> Symbols { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, PineSymbol> Functions { get; } = new(StringComparer.Ordinal);
 }

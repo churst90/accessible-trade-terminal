@@ -98,6 +98,15 @@ public sealed partial class PineBinder
             return builtin.Type;
         }
 
+        if (LookupFunctionSymbol(name.Name) is { } userFunction)
+        {
+            SetSymbol(name, userFunction);
+            Report(PineDiagnosticCodes.WrongKind,
+                $"{name.Name} is a function. Call it with round brackets after the name.",
+                name.Span);
+            return PineValueType.ErrorType;
+        }
+
         if (_builtins.FindFunction(name.Name) is { } function)
         {
             if (!function.Versions.Contains(_version))
@@ -161,6 +170,16 @@ public sealed partial class PineBinder
                 if (rootSymbol.Kind is PineSymbolKind.Variable or PineSymbolKind.Parameter
                     or PineSymbolKind.LoopVariable or PineSymbolKind.Field or PineSymbolKind.EnumMember)
                 {
+                    if (_builtins.FindValue(full) is { } fullBuiltinValue)
+                    {
+                        if (!fullBuiltinValue.Versions.Contains(_version))
+                        {
+                            ReportVersionOnly(full, fullBuiltinValue.Versions, member.Span);
+                            return PineValueType.ErrorType;
+                        }
+                        SetSymbol(member, BuiltinValueSymbol(fullBuiltinValue));
+                        return fullBuiltinValue.Type;
+                    }
                     var targetType = BindExpression(member.Target);
                     return MemberOnValue(member, targetType, member.Name);
                 }
@@ -472,6 +491,10 @@ public sealed partial class PineBinder
             return PineValueType.String(Strongest(leftType.Qualifier ?? PineQualifier.Const,
                 rightType.Qualifier ?? PineQualifier.Const));
 
+        if (op is "+" or "-" && IsDisplayType(leftType) && IsDisplayType(rightType))
+            return PineValueType.Unique("plot_display",
+                Strongest(leftType.Qualifier ?? PineQualifier.Const, rightType.Qualifier ?? PineQualifier.Const));
+
         if (!IsArithmeticOperand(leftType) || !IsArithmeticOperand(rightType))
         {
             ReportOperatorBinary(binary, leftType, rightType);
@@ -503,6 +526,9 @@ public sealed partial class PineBinder
         return PineValueType.Int(qualifier);
     }
 
+    private static bool IsDisplayType(PineValueType type) =>
+        type.Kind == PineTypeKind.Unique && type.Name is "plot_display" or "plot_simple_display";
+
     private static bool IsBoolLike(PineValueType type) =>
         type.Kind is PineTypeKind.Bool or PineTypeKind.Int or PineTypeKind.Float or PineTypeKind.Na;
 
@@ -513,6 +539,8 @@ public sealed partial class PineBinder
     {
         if (a.Kind == PineTypeKind.Na || b.Kind == PineTypeKind.Na) return true;
         if (a.IsNumeric && b.IsNumeric) return true;
+        if (a.Kind == PineTypeKind.AnyEnum && b.Kind is PineTypeKind.Enum or PineTypeKind.AnyEnum) return true;
+        if (b.Kind == PineTypeKind.AnyEnum && a.Kind is PineTypeKind.Enum or PineTypeKind.AnyEnum) return true;
         if (a.Kind != b.Kind) return false;
         return a.Kind switch
         {
@@ -541,7 +569,7 @@ public sealed partial class PineBinder
         var trueType = BindExpression(ternary.WhenTrue);
         var falseType = BindExpression(ternary.WhenFalse);
         return JoinBranches(
-            new[] { (trueType, ternary.WhenTrue.Span), (falseType, ternary.WhenFalse.Span) });
+            new[] { (trueType, ternary.WhenTrue.Span), (falseType, ternary.WhenFalse.Span) }, reportErrors: true);
     }
 
     internal void CheckCondition(PineExpression condition, PineValueType type)
@@ -558,7 +586,8 @@ public sealed partial class PineBinder
             operand.Span);
     }
 
-    internal PineValueType JoinBranches(IReadOnlyList<(PineValueType Type, SourceSpan Span)> branches)
+    internal PineValueType JoinBranches(
+        IReadOnlyList<(PineValueType Type, SourceSpan Span)> branches, bool reportErrors)
     {
         if (branches.Count == 0) return PineValueType.VoidType;
         var firstType = branches[0].Type;
@@ -568,10 +597,14 @@ public sealed partial class PineBinder
             var joined = JoinTypes(accumulator, type);
             if (joined is null)
             {
-                Report(PineDiagnosticCodes.BranchTypes,
-                    $"The branches give different types: {PineTypeWords.Describe(firstType)} and {PineTypeWords.Describe(type)}.",
-                    span);
-                return PineValueType.ErrorType;
+                if (reportErrors)
+                {
+                    Report(PineDiagnosticCodes.BranchTypes,
+                        $"The branches give different types: {PineTypeWords.Describe(firstType)} and {PineTypeWords.Describe(type)}.",
+                        span);
+                    return PineValueType.ErrorType;
+                }
+                return PineValueType.VoidType;
             }
             accumulator = joined;
         }
@@ -657,7 +690,7 @@ public sealed partial class PineBinder
         {
             branches.Add((PineValueType.NaType, ifExpr.Span));
         }
-        return JoinBranches(branches);
+        return JoinBranches(branches, reportErrors: valueContext);
     }
 
     private (PineValueType Type, SourceSpan Span) BindBranch(PineStatement body)
@@ -689,7 +722,7 @@ public sealed partial class PineBinder
             branches.Add(BindBranch(switchExpr.Default.Body));
         else
             branches.Add((PineValueType.NaType, switchExpr.Span));
-        return JoinBranches(branches);
+        return JoinBranches(branches, reportErrors: valueContext);
     }
 
     private PineValueType BindForTo(PineForToExpression forTo)
@@ -711,7 +744,8 @@ public sealed partial class PineBinder
                 DeclarationNode = forTo,
             };
             Declare(CurrentScope, forTo.Iterator, symbol, forTo.Span);
-            BindStatements(forTo.Body, topLevel: false, captureLastValue: false);
+            var result = BindStatements(forTo.Body, topLevel: false, captureLastValue: true);
+            return result.Type;
         }
         finally
         {
@@ -719,7 +753,6 @@ public sealed partial class PineBinder
             _blockDepth--;
             PopScope();
         }
-        return PineValueType.VoidType;
     }
 
     private PineValueType BindForIn(PineForInExpression forIn)
@@ -743,7 +776,8 @@ public sealed partial class PineBinder
                 };
                 Declare(CurrentScope, forIn.Variables[i], symbol, forIn.Span);
             }
-            BindStatements(forIn.Body, topLevel: false, captureLastValue: false);
+            var result = BindStatements(forIn.Body, topLevel: false, captureLastValue: true);
+            return result.Type;
         }
         finally
         {
@@ -751,7 +785,6 @@ public sealed partial class PineBinder
             _blockDepth--;
             PopScope();
         }
-        return PineValueType.VoidType;
     }
 
     private static IReadOnlyList<PineValueType> ForInVariableTypes(PineValueType collection, int count)
@@ -802,7 +835,8 @@ public sealed partial class PineBinder
         _loopDepth++;
         try
         {
-            BindStatements(whileExpr.Body, topLevel: false, captureLastValue: false);
+            var result = BindStatements(whileExpr.Body, topLevel: false, captureLastValue: true);
+            return result.Type;
         }
         finally
         {
@@ -810,6 +844,5 @@ public sealed partial class PineBinder
             _blockDepth--;
             PopScope();
         }
-        return PineValueType.VoidType;
     }
 }

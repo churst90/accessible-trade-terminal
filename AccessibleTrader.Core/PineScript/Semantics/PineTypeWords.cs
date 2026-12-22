@@ -124,10 +124,10 @@ public static class PineTypeWords
         if (kind is not null)
         {
             string? name = PineSpokenText.SymbolName(kind.Value);
-            if (name is not null) return "the " + name;
+            if (name is not null) return name;
         }
-        if (op is "and" or "or" or "not") return "the word " + op;
-        return "the operator " + op;
+        if (op is "and" or "or" or "not") return "word " + op;
+        return "operator " + op;
     }
 }
 
