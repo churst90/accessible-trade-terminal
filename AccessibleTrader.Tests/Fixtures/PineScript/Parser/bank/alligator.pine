@@ -1,0 +1,17 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Williams Alligator", overlay = true)
+jawLen = input.int(13, "Jaw length")
+teethLen = input.int(8, "Teeth length")
+lipsLen = input.int(5, "Lips length")
+smma(float src, int len) =>
+    var float s = na
+    s := na(s) ? ta.sma(src, len) : (s * (len - 1) + src) / len
+    s
+jaw = smma(hl2, jawLen)
+teeth = smma(hl2, teethLen)
+lips = smma(hl2, lipsLen)
+plot(jaw, "Jaw", color.blue, offset = 8)
+plot(teeth, "Teeth", color.red, offset = 5)
+plot(lips, "Lips", color.green, offset = 3)
+plot(jaw, "Jaw unshifted", color.gray)

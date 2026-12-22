@@ -1,0 +1,12 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Relative Volatility Index")
+length = input.int(10, "StdDev length")
+len = input.int(14, "Smoothing length")
+stddev = ta.stdev(close, length)
+upper = ta.ema(ta.change(close) <= 0 ? 0 : stddev, len)
+lower = ta.ema(ta.change(close) > 0 ? 0 : stddev, len)
+rvi = upper / (upper + lower) * 100
+plot(rvi, "RVI")
+hline(80, "Upper")
+hline(20, "Lower")

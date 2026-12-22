@@ -1,0 +1,23 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT ATR Trailing Stop", overlay = true)
+keyValue = input.float(1.0, "Key value")
+atrPeriod = input.int(10, "ATR period")
+xATR = ta.atr(atrPeriod)
+nLoss = keyValue * xATR
+src = close
+var float trail = 0.0
+prev = nz(trail[1], 0)
+trail := src > prev and src[1] > prev ? math.max(prev, src - nLoss) : src < prev and src[1] < prev ? math.min(prev, src + nLoss) : src > prev ? src - nLoss : src + nLoss
+pos = 0
+pos := src[1] < prev and src > prev ? 1 : src[1] > prev and src < prev ? -1 : nz(pos[1], 0)
+ema1 = ta.ema(src, 1)
+above = ta.crossover(ema1, trail)
+below = ta.crossover(trail, ema1)
+buy = src > trail and above
+sell = src < trail and below
+plot(trail, "Trailing stop")
+plot(pos, "Position")
+plotshape(buy, "Buy", shape.labelup, location.belowbar, color.green, text = "Buy")
+plotshape(sell, "Sell", shape.labeldown, location.abovebar, color.red, text = "Sell")
+alertcondition(buy, "ATT trail buy", "Buy")

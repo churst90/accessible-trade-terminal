@@ -1,0 +1,11 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Volume Oscillator and Chaikin Volatility")
+shortLen = input.int(5, "Short length")
+longLen = input.int(10, "Long length")
+cvLen = input.int(10, "Chaikin length")
+vShort = ta.ema(volume, shortLen)
+vLong = ta.ema(volume, longLen)
+plot(100 * (vShort - vLong) / vLong, "Volume Oscillator")
+hl = ta.ema(high - low, cvLen)
+plot((hl - hl[cvLen]) / hl[cvLen] * 100, "Chaikin Volatility")

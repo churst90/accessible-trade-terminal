@@ -1,0 +1,28 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Ehlers filters")
+len = input.int(10, "Super Smoother length")
+cgLen = input.int(10, "Center of Gravity length")
+superSmoother(float src, int n) =>
+    a1 = math.exp(-math.sqrt(2) * math.pi / n)
+    b1 = 2 * a1 * math.cos(math.sqrt(2) * math.pi / n)
+    c3 = -a1 * a1
+    c1 = 1 - b1 - c3
+    float filt = 0.0
+    filt := c1 * (src + nz(src[1])) / 2 + b1 * nz(filt[1]) + c3 * nz(filt[2])
+    filt
+itrend(float src, float alpha) =>
+    float it = 0.0
+    it := bar_index < 7 ? (src + 2 * nz(src[1]) + nz(src[2])) / 4 : (alpha - alpha * alpha / 4) * src + 0.5 * alpha * alpha * src[1] - (alpha - 0.75 * alpha * alpha) * src[2] + 2 * (1 - alpha) * nz(it[1]) - (1 - alpha) * (1 - alpha) * nz(it[2])
+    it
+cog(float src, int n) =>
+    float num = 0.0
+    float den = 0.0
+    for i = 0 to n - 1
+        num += (1 + i) * src[i]
+        den += src[i]
+    den != 0 ? -num / den : na
+plot(superSmoother(close, len), "Super Smoother")
+plot(superSmoother(close, len * 2), "Super Smoother slow")
+plot(itrend(hl2, 0.07), "Instantaneous Trendline")
+plot(cog(hl2, cgLen), "Center of Gravity")

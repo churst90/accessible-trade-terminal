@@ -1,0 +1,14 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Balance of Power, Qstick and Disparity")
+smooth = input.int(14, "Smoothing")
+qLen = input.int(8, "Qstick length")
+dLen = input.int(14, "Disparity length")
+bop = high == low ? 0.0 : (close - open) / (high - low)
+plot(bop, "BOP")
+plot(ta.sma(bop, smooth), "BOP average")
+raw = (close - open) / (high - low)
+plot(raw, "BOP raw")
+plot(ta.sma(close - open, qLen), "Qstick")
+ma = ta.sma(close, dLen)
+plot(100 * (close - ma) / ma, "Disparity")

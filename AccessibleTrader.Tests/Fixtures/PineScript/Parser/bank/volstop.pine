@@ -1,0 +1,23 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Volatility Stop", overlay = true)
+length = input.int(20, "Length", minval = 2)
+factor = input.float(2.0, "Multiplier", step = 0.1)
+volStop(float src, int atrlen, float atrfactor) =>
+    var float max = src
+    var float min = src
+    var bool uptrend = true
+    var float stop = na
+    float atrM = nz(ta.atr(atrlen) * atrfactor, ta.tr)
+    max := math.max(max, src)
+    min := math.min(min, src)
+    stop := nz(uptrend ? math.max(stop, max - atrM) : math.min(stop, min + atrM), src)
+    uptrend := src - stop >= 0.0
+    if uptrend != uptrend[1] and not barstate.isfirst
+        max := src
+        min := src
+        stop := uptrend ? max - atrM : min + atrM
+    [stop, uptrend]
+[vStop, isUp] = volStop(close, length, factor)
+plot(vStop, "Volatility Stop", isUp ? color.teal : color.red)
+plot(isUp ? 1 : -1, "Direction")

@@ -1,0 +1,26 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT QQE")
+rsiLen = input.int(14, "RSI length")
+sf = input.int(5, "RSI smoothing")
+qqeFactor = input.float(4.236, "Fast QQE factor")
+wildersLen = rsiLen * 2 - 1
+rsiMa = ta.ema(ta.rsi(close, rsiLen), sf)
+atrRsi = math.abs(rsiMa[1] - rsiMa)
+maAtrRsi = ta.ema(atrRsi, wildersLen)
+dar = ta.ema(maAtrRsi, wildersLen) * qqeFactor
+var float longband = 0.0
+var float shortband = 0.0
+var int trend = 0
+newshortband = rsiMa + dar
+newlongband = rsiMa - dar
+longband := rsiMa[1] > longband[1] and rsiMa > longband[1] ? math.max(longband[1], newlongband) : newlongband
+shortband := rsiMa[1] < shortband[1] and rsiMa < shortband[1] ? math.min(shortband[1], newshortband) : newshortband
+crossDown = ta.cross(longband[1], rsiMa)
+trend := ta.cross(rsiMa, shortband[1]) ? 1 : crossDown ? -1 : nz(trend[1], 1)
+fastTL = trend == 1 ? longband : shortband
+plot(rsiMa, "QQE RSI")
+plot(fastTL, "Fast trailing line")
+plot(trend, "Trend")
+plot(longband, "Long band")
+plot(shortband, "Short band")

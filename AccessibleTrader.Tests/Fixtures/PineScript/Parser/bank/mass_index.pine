@@ -1,0 +1,13 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Mass Index")
+len = input.int(25, "Length")
+span = high - low
+e1 = ta.ema(span, 9)
+e2 = ta.ema(e1, 9)
+ratio = e1 / e2
+mi = math.sum(ratio, len)
+plot(mi, "Mass Index")
+plot(ratio, "Ratio")
+hline(27, "Reversal bulge")
+hline(26.5, "Bulge exit")

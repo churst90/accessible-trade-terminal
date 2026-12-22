@@ -1,0 +1,20 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT Elder Impulse and Woodies CCI")
+emaLen = input.int(13, "EMA length")
+cciLen = input.int(14, "CCI length")
+turboLen = input.int(6, "Turbo CCI length")
+e = ta.ema(close, emaLen)
+[macdLine, signalLine, hist] = ta.macd(close, 12, 26, 9)
+impulse = switch
+    e > e[1] and hist > hist[1] => 1
+    e < e[1] and hist < hist[1] => -1
+    => 0
+plot(impulse, "Impulse")
+cci = ta.cci(hlc3, cciLen)
+turbo = ta.cci(hlc3, turboLen)
+plot(cci, "CCI")
+plot(turbo, "Turbo CCI")
+var int streak = 0
+streak := cci > 0 ? (streak > 0 ? streak + 1 : 1) : cci < 0 ? (streak < 0 ? streak - 1 : -1) : 0
+plot(streak, "Side streak")

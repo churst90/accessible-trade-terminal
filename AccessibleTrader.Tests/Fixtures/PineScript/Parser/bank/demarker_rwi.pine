@@ -1,0 +1,28 @@
+//@version=6
+// Written for the Accessible Trade Terminal's Pine bank. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("ATT DeMarker and Random Walk Index")
+dmLen = input.int(14, "DeMarker length")
+rwiLen = input.int(14, "RWI length")
+type Pair
+    float hi
+    float lo
+method spread(Pair p) =>
+    p.hi - p.lo
+deMax = high > high[1] ? high - high[1] : 0.0
+deMin = low < low[1] ? low[1] - low : 0.0
+smax = ta.sma(deMax, dmLen)
+smin = ta.sma(deMin, dmLen)
+plot(smax / (smax + smin), "DeMarker")
+atr = ta.atr(rwiLen)
+rwiHigh = (high - low[rwiLen]) / (atr * math.sqrt(rwiLen))
+rwiLow = (high[rwiLen] - low) / (atr * math.sqrt(rwiLen))
+r = Pair.new(rwiHigh, rwiLow)
+plot(r.hi, "RWI high")
+plot(r.lo, "RWI low")
+plot(r.spread(), "RWI spread")
+var array<float> closes = array.new<float>()
+closes.push(close)
+if closes.size() > 20
+    closes.shift()
+plot(closes.size() == 20 ? closes.median() : na, "Median of 20")
+plot(closes.size() == 20 ? closes.stdev() : na, "Array stdev")
