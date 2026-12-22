@@ -1,0 +1,17 @@
+.pine-reset-all-row { margin-bottom: 10px; }
+.pine-group { border: 1px solid #333; border-radius: 4px; padding: 10px; margin-bottom: 15px; }
+.pine-group > legend { padding: 0 5px; text-transform: none; }
+.pine-group > legend h3 { margin: 0; font-size: 0.95rem; font-weight: bold; }
+.pine-row { display: flex; flex-direction: column; gap: 4px; }
+.pine-inline-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.pine-inline-row > .pine-field { flex: 1 1 12em; }
+.pine-field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; min-width: 0; }
+.pine-field > label { font-size: 0.9rem; }
+.pine-field input[type="text"], .pine-field select, .pine-field textarea {
+    background: #222; border: 1px solid var(--border-color); color: #fff; padding: 4px; border-radius: 2px;
+}
+.pine-choice { border: 1px solid #333; border-radius: 4px; padding: 6px 10px; margin: 0; }
+.pine-choice label { display: block; font-size: 0.9rem; }
+::deep .pine-desc, ::deep .pine-hint { margin: 2px 0; font-size: 0.78rem; color: var(--text-muted); white-space: pre-line; }
+::deep .pine-error { margin: 2px 0; font-size: 0.82rem; color: #f44; }
+.pine-reset { align-self: flex-start; font-size: 0.75rem; padding: 2px 8px; margin-top: 2px; }

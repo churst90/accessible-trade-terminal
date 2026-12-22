@@ -20,6 +20,8 @@
     <select id="@Id" aria-label="@Label" value="@SelectValue"
             aria-describedby="@DescribedBy"
             aria-invalid="@SelectInvalidAttr"
+            disabled="@Disabled"
+            aria-disabled="@DisabledAttr"
             @onchange="OnPick">
         @if (ColorChoices.Find(Value) < 0)
         {
@@ -33,6 +35,8 @@
     <input id="@(Id)-hex" type="text" autocomplete="off" spellcheck="false" style="width:7em;"
            aria-label="@Label, hex value" aria-describedby="@HexDescribedBy"
            aria-invalid="@((Invalid || _error != null) ? "true" : "false")"
+           readonly="@Disabled"
+           aria-disabled="@DisabledAttr"
            value="@_text" @onchange="OnHex" />
     <span id="@(Id)-hex-hint" class="color-hint">Six hex digits, like #FF9800.</span>
     @if (_error != null)
@@ -53,6 +57,8 @@
     [Parameter] public string? DescribedBy { get; set; }
     /// <summary>Mark the whole colour invalid, for a dialog that blocks on this value.</summary>
     [Parameter] public bool Invalid { get; set; }
+    /// <summary>A Pine input the script marks active=false: shown, not edited now.</summary>
+    [Parameter] public bool Disabled { get; set; }
 
     private const string CurrentValue = "current";
     private string? _shown;
@@ -61,6 +67,8 @@
     private string _status = "";
 
     private string SelectValue => ColorChoices.Find(Value) is int i and >= 0 ? ColorChoices.Named[i].Hex : CurrentValue;
+
+    private string? DisabledAttr => Disabled ? "true" : null;
 
     private string CurrentWords
     {

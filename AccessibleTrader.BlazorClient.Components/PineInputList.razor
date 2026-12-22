@@ -1,0 +1,229 @@
+@using AccessibleTrader.Sdk.Models
+
+@if (ChangedCount() > 0)
+{
+    <div class="pine-reset-all-row">
+        <button type="button" class="pine-reset-all" @onclick="ResetAll">Reset all inputs</button>
+    </div>
+}
+
+@foreach (var block in Blocks())
+{
+    RenderFragment body = @<text>
+        @foreach (var row in InlineRows(block.Indices))
+        {
+            <div class="@RowClass(row)">
+                @foreach (var index in row)
+                {
+                    var meta = Inputs[index];
+                    var id = FieldId(index);
+                    var active = meta.IsActive;
+                    var kind = meta.InputKind ?? "";
+                    string? editRaw = _rawEdits.TryGetValue(id, out var er) ? er : null;
+
+                    <div class="pine-field" @key="meta.Name">
+                        @if (kind == "bool")
+                        {
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <input id="@id" type="checkbox" checked="@(NumberValue(index) != 0)"
+                                   disabled="@(!active)"
+                                   aria-disabled="@AriaDisabledAttr(active)"
+                                   aria-describedby="@DescribedBy(index, meta, id)"
+                                   @onchange="e => OnBoolChange(index, meta, e.Value is bool b && b)" />
+                        }
+                        else if (IsChoice(meta))
+                        {
+                            var options = ChoiceOptions(index, meta);
+                            var current = ChoiceValueText(index, meta);
+                            @if (IsRadio(meta))
+                            {
+                                <fieldset id="@id" role="radiogroup" class="pine-choice"
+                                          aria-describedby="@DescribedBy(index, meta, id)"
+                                          aria-invalid="@InvalidAttr(index, id)">
+                                    <legend>@LabelFor(index, meta)</legend>
+                                    @for (int oi = 0; oi < options.Count; oi++)
+                                    {
+                                        var opt = options[oi];
+                                        <label>
+                                            <input id="@($"{id}-{oi}")" type="radio" name="@id"
+                                                   value="@opt.Value"
+                                                   checked="@(current == opt.Value)"
+                                                   disabled="@(!active)"
+                                                   aria-disabled="@AriaDisabledAttr(active)"
+                                                   @onchange="e => OnChoiceChange(index, meta, opt.Value)" />
+                                            @opt.Label
+                                        </label>
+                                    }
+                                    <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                                       Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                                </fieldset>
+                            }
+                            else
+                            {
+                                <label for="@id">@LabelFor(index, meta)</label>
+                                <select id="@id" value="@current"
+                                        disabled="@(!active)"
+                                        aria-disabled="@AriaDisabledAttr(active)"
+                                        aria-describedby="@DescribedBy(index, meta, id)"
+                                        aria-invalid="@InvalidAttr(index, id)"
+                                        @onchange="e => OnChoiceChange(index, meta, e.Value?.ToString())">
+                                    @foreach (var opt in options)
+                                    {
+                                        <option value="@opt.Value" selected="@(current == opt.Value)">@opt.Label</option>
+                                    }
+                                </select>
+                                <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                                   Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                            }
+                        }
+                        else if (kind == "color")
+                        {
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <ColorField Id="@id" Label="@LabelFor(index, meta)"
+                                        Value="@ColorFieldValue(index)"
+                                        ValueChanged="@(hex => OnColorChange(index, meta, hex))"
+                                        DescribedBy="@DescribedBy(index, meta, id)"
+                                        Invalid="@(_errors.TryGetValue(id, out var ce) && ce.TargetId == id)"
+                                        Disabled="@(!active)" />
+                            @if (PineInputFormat.HasOpacity(meta))
+                            {
+                                var opacityId = id + "-opacity";
+                                <label for="@opacityId">@LabelFor(index, meta) opacity</label>
+                                <input id="@opacityId" type="text" inputmode="decimal"
+                                       value="@OpacityText(index)"
+                                       readonly="@(!active)"
+                                       aria-disabled="@AriaDisabledAttr(active)"
+                                       aria-invalid="@InvalidAttr(index, opacityId)"
+                                       aria-describedby="@DescribedBy(index, meta, opacityId)"
+                                       @onchange="e => OnOpacityChange(index, meta, e.Value?.ToString())" />
+                            }
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                            @* ColorField's own role="alert" and role="status" spans are its existing
+                               behaviour and the one allowed exception to this component having no live region. *@
+                        }
+                        else if (kind == "source")
+                        {
+                            var current = SourceValue(index);
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <select id="@id" value="@current"
+                                    disabled="@(!active)"
+                                    aria-disabled="@AriaDisabledAttr(active)"
+                                    aria-describedby="@DescribedBy(index, meta, id)"
+                                    aria-invalid="@InvalidAttr(index, id)"
+                                    @onchange="e => OnSourceChange(index, meta, e.Value?.ToString())">
+                                @foreach (var opt in SourceList(index))
+                                {
+                                    <option value="@opt.Value" selected="@(current == opt.Value)">@opt.Label</option>
+                                }
+                            </select>
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                        }
+                        else if (kind == "timeframe")
+                        {
+                            var current = TimeframeSelectValue(index, meta);
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <select id="@id" value="@current"
+                                    disabled="@(!active)"
+                                    aria-disabled="@AriaDisabledAttr(active)"
+                                    aria-describedby="@DescribedBy(index, meta, id)"
+                                    aria-invalid="@InvalidAttr(index, id)"
+                                    @onchange="e => OnTimeframeSelectChange(index, meta, e.Value?.ToString())">
+                                <option value="" selected="@(current == "")">Same as chart</option>
+                                @foreach (var tf in TimeframeOptions(meta))
+                                {
+                                    <option value="@tf" selected="@(current == tf)">@PineInputFormat.TimeframeOptionLabel(tf)</option>
+                                }
+                                <option value="__custom__" selected="@(current == "__custom__")">@CustomTimeframeLabel(index, meta)</option>
+                            </select>
+                            @if (IsCustomTimeframe(index, meta))
+                            {
+                                var customId = id + "-custom";
+                                <label for="@customId">@LabelFor(index, meta), custom timeframe</label>
+                                <input id="@customId" type="text"
+                                       value="@CustomTimeframeText(index, meta)"
+                                       readonly="@(!active)"
+                                       aria-disabled="@AriaDisabledAttr(active)"
+                                       aria-invalid="@InvalidAttr(index, customId)"
+                                       aria-describedby="@DescribedBy(index, meta, customId)"
+                                       @onchange="e => OnCustomTimeframeChange(index, meta, e.Value?.ToString())" />
+                            }
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                        }
+                        else if (kind is "int" or "float" or "price")
+                        {
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <input id="@id" type="text" inputmode="decimal"
+                                   value="@NumberText(index, meta)"
+                                   readonly="@(!active)"
+                                   aria-disabled="@AriaDisabledAttr(active)"
+                                   aria-invalid="@InvalidAttr(index, id)"
+                                   aria-describedby="@DescribedBy(index, meta, id)"
+                                   @onchange="e => OnNumberChange(index, meta, e.Value?.ToString())" />
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                        }
+                        else if (kind == "time")
+                        {
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <input id="@id" type="text"
+                                   value="@TimeText(index)"
+                                   readonly="@(!active)"
+                                   aria-disabled="@AriaDisabledAttr(active)"
+                                   aria-invalid="@InvalidAttr(index, id)"
+                                   aria-describedby="@DescribedBy(index, meta, id)"
+                                   @onchange="e => OnTimeChange(index, meta, e.Value?.ToString())" />
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                        }
+                        else if (kind == "text_area")
+                        {
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <textarea id="@id" rows="4"
+                                      readonly="@(!active)"
+                                      aria-disabled="@AriaDisabledAttr(active)"
+                                      aria-invalid="@InvalidAttr(index, id)"
+                                      aria-describedby="@DescribedBy(index, meta, id)"
+                                      @onchange="e => OnTextChange(index, meta, e.Value?.ToString())">@(editRaw ?? TextValue(index))</textarea>
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                        }
+                        else
+                        {
+                            <label for="@id">@LabelFor(index, meta)</label>
+                            <input id="@id" type="text"
+                                   value="@(editRaw ?? TextValue(index))"
+                                   readonly="@(!active)"
+                                   aria-disabled="@AriaDisabledAttr(active)"
+                                   aria-invalid="@InvalidAttr(index, id)"
+                                   aria-describedby="@DescribedBy(index, meta, id)"
+                                   @onchange="e => OnTextChange(index, meta, e.Value?.ToString())" />
+                            <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                               Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
+                        }
+                        @if (ShowReset(index, meta))
+                        {
+                            <button type="button" class="pine-reset"
+                                    aria-label="@ResetAriaLabel(index, meta)"
+                                    @onclick="() => ResetOne(index)">Reset</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </text>;
+
+    @if (block.Group != null)
+    {
+        <fieldset class="pine-group">
+            <legend><h3>@LegendFor(block)</h3></legend>
+            @body
+        </fieldset>
+    }
+    else
+    {
+        @body
+    }
+}

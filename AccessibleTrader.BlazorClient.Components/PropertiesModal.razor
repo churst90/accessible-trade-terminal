@@ -29,6 +29,14 @@
             <h2 id="props-title" tabindex="-1">Properties — @_series.FriendlyName</h2>
 
             <div class="tabs-header" role="tablist" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown">
+                @if (HasInputs)
+                {
+                    <button role="tab" id="props-tab-inputs"
+                            class="@(_activeTab == "Inputs" ? "active" : "")"
+                            aria-selected="@(_activeTab == "Inputs" ? "true" : "false")"
+                            aria-controls="props-panel-inputs"
+                            @onclick='() => _activeTab = "Inputs"'>Inputs (@PineInputsList.Count)</button>
+                }
                 <button role="tab" id="props-tab-general"
                         class="@(_activeTab == "General" ? "active" : "")"
                         aria-selected="@(_activeTab == "General" ? "true" : "false")"
@@ -64,6 +72,23 @@
                 }
             </div>
 
+            @if (HasInputs)
+            {
+                <div class="tab-content" role="tabpanel"
+                     id="props-panel-inputs"
+                     aria-labelledby="props-tab-inputs"
+                     hidden="@(_activeTab != "Inputs")">
+                    <div class="scroll-area">
+                        <PineInputList @ref="_pineInputList"
+                                       Inputs="@PineInputsList"
+                                       Numbers="@_params"
+                                       Texts="@_stringParams"
+                                       OnChanged="OnPineInputsChanged" />
+                    </div>
+                </div>
+            }
+            @if (!HasInputs || _activeTab != "Inputs")
+            {
             <div class="tab-content" role="tabpanel"
                  id="props-tabpanel"
                  aria-labelledby="@ActiveTabId">
@@ -976,6 +1001,7 @@
                         break;
                 }
             </div>
+            }
 
             <div class="modal-footer">
                 <button @onclick="Close" aria-label="Cancel, close the properties dialog">Cancel</button>
@@ -1029,20 +1055,31 @@
 
     // Tab ids in visual order, so the arrow handler and the markup cannot drift apart.
     // The Advanced tab is last, and only there when the indicator has a setting for it.
-    private string[] TabIds => HasAdvanced
+    private string[] TabIds => WithInputs(HasAdvanced
         ? new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech", "props-tab-advanced" }
-        : new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech" };
-    private string[] TabKeys => HasAdvanced
+        : new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech" });
+    private string[] TabKeys => WithInputs(HasAdvanced
         ? new[] { "General", "Appearance", "Levels", "Sonification", "Speech", "Advanced" }
-        : new[] { "General", "Appearance", "Levels", "Sonification", "Speech" };
+        : new[] { "General", "Appearance", "Levels", "Sonification", "Speech" });
+    private string[] WithInputs(string[] keys) => HasInputs
+        ? new[] { "props-tab-inputs" }.Concat(keys).ToArray()
+        : keys;
+
+    /// <summary>A Pine script's inputs (InputKind set). They have their own tab and never appear
+    /// on General or Advanced.</summary>
+    private List<IndicatorParameterMetadata> PineInputsList =>
+        _paramMeta.Where(p => p.InputKind != null).ToList();
+    private bool HasInputs => _paramMeta.Any(p => p.InputKind != null);
+    private bool IsPineParam(string key) =>
+        _paramMeta.Any(p => p.InputKind != null && p.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Whether <paramref name="key"/> is a setting the original indicator has no input for
     /// (<see cref="IndicatorParameterMetadata.IsAdvanced"/>). A key the metadata no longer declares is not.</summary>
     private bool IsAdvancedParam(string key) =>
-        _paramMeta.Any(p => p.IsAdvanced && p.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
+        !IsPineParam(key) && _paramMeta.Any(p => p.IsAdvanced && p.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     private bool HasParameters(bool advanced) =>
-        _params.Keys.Concat(_stringParams.Keys).Any(k => IsAdvancedParam(k) == advanced);
+        _params.Keys.Concat(_stringParams.Keys).Any(k => !IsPineParam(k) && IsAdvancedParam(k) == advanced);
 
     private bool HasAdvanced => HasParameters(advanced: true);
 
@@ -1056,7 +1093,7 @@
                                        period, threshold mode. Same text input AddIndicatorModal
                                        uses, so a parameter reads and edits the same way whether
                                        the series is being created or adjusted. *@
-        foreach (var key in _stringParams.Keys.Where(k => IsAdvancedParam(k) == advanced).ToList())
+        foreach (var key in _stringParams.Keys.Where(k => !IsPineParam(k) && IsAdvancedParam(k) == advanced).ToList())
                                     {
                                         var spm = _paramMeta.FirstOrDefault(p =>
                                             p.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
@@ -1074,7 +1111,7 @@
                                             <p style="margin:-4px 0 8px 0; font-size:0.78rem; color:var(--text-muted);">@spm.Description</p>
                                         }
                                     }
-        foreach (var key in _params.Keys.Where(k => IsAdvancedParam(k) == advanced).ToList())
+        foreach (var key in _params.Keys.Where(k => !IsPineParam(k) && IsAdvancedParam(k) == advanced).ToList())
                                     {
                                         var pm = _paramMeta.FirstOrDefault(p =>
                                             p.Name.Equals(key, StringComparison.OrdinalIgnoreCase));
@@ -1133,6 +1170,7 @@
 
     private string ActiveTabId => _activeTab switch
     {
+        "Inputs"       => "props-tab-inputs",
         "General"      => "props-tab-general",
         "Appearance"   => "props-tab-appearance",
         "Levels"       => "props-tab-levels",
@@ -1219,6 +1257,7 @@
     }
     private Dictionary<string, string> _stringParams = new();
     private List<IndicatorParameterMetadata> _paramMeta = new();
+    private PineInputList? _pineInputList;
     /// <summary>The indicator's component names in its own order (the Parts list and where an included part goes back).</summary>
     private List<string> _componentOrder = new();
     private IndicatorMetadata? _indicatorMeta;
@@ -1279,7 +1318,7 @@
         }
 
         _error = null;
-        _activeTab = "General";
+        _activeTab = HasInputs ? "Inputs" : "General";
         _selectedComponentName = "";
 
         _isVisible = true;
@@ -1472,9 +1511,31 @@
             level.Value = v;
     }
 
-    private void Apply()
+    private async Task Apply()
     {
         if (_series == null) return;
+
+        if (HasInputs && _pineInputList != null)
+        {
+            string? firstInvalid = _pineInputList.Validate();
+            if (firstInvalid != null)
+            {
+                int invalid = _pineInputList.InvalidCount;
+                string text = _pineInputList.FirstErrorText ?? "";
+                string sentence = "Not applied. " + text + (invalid > 1 ? $" and {invalid - 1} more" : "");
+                EventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error, sentence,
+                    Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+                if (_activeTab != "Inputs")
+                {
+                    _activeTab = "Inputs";
+                    StateHasChanged();
+                    await Task.Yield();
+                }
+                await _pineInputList.FocusField(firstInvalid);
+                StateHasChanged();
+                return;
+            }
+        }
 
         _series.Parameters.Clear();
         foreach (var kvp in _params) _series.Parameters[kvp.Key] = kvp.Value;
@@ -1492,14 +1553,25 @@
         Store.Dispatch(new UpdateSeriesAction(updatedList));
         SeriesManager.PersistWorkspace();
 
-        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
-            $"{_series.FriendlyName} properties applied", Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
-        
-        // Trigger a recalculation if parameters changed
-        EventBus.Publish(new IndicatorUpdatedEvent(_series.Id));
-        
+        bool isPine = _series.Config?.IndicatorCode?.StartsWith(
+            AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.CodePrefix,
+            StringComparison.OrdinalIgnoreCase) == true;
+        if (!isPine)
+        {
+            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
+                $"{_series.FriendlyName} properties applied", Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        }
+
+        // Trigger a recalculation if parameters changed. A Pine script's recalculation says
+        // "{Name} recalculated." (or the stop sentence) once its new values are in.
+        EventBus.Publish(isPine
+            ? new IndicatorUpdatedEvent(_series.Id, AnnounceAs: _series.FriendlyName)
+            : new IndicatorUpdatedEvent(_series.Id));
+
         Close();
     }
+
+    private void OnPineInputsChanged() => StateHasChanged();
 
     /// <summary>
     /// Puts the indicator back to what it ships with — parameters and modes included, since

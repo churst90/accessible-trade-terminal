@@ -307,4 +307,80 @@ public class FormControlNameSweepTests
         Assert.Contains(unnamed, d => d.StartsWith("<textarea>", StringComparison.Ordinal));
         Assert.Contains(unnamed, d => d.Contains("<input type=\"range\">") && d.Contains("orphan label \"Thickness\""));
     }
+    // ── the Pine Inputs tab renders the shared PineInputList ──────────────────
+
+    private static IndicatorMetadata PineEveryKindMeta()
+    {
+        var meta = new IndicatorMetadata
+        {
+            Code = "PINE_EVERY_KIND", Name = "Every kind", DefaultPane = "Main",
+        };
+        void Add(string kind, string label, object def, Type type, string[]? options = null,
+            bool active = true, string? desc = null)
+        {
+            meta.Parameters.Add(new IndicatorParameterMetadata
+            {
+                Name = $"in_{meta.Parameters.Count}", DisplayName = label, InputKind = kind,
+                DataType = type, DefaultValue = def, Options = options, IsActive = active,
+                Description = desc ?? "", MinValue = kind == "int" ? 1 : null, MaxValue = kind == "int" ? 50 : null,
+            });
+        }
+        Add("int", "Length", 3, typeof(int), desc: "Bars");
+        Add("bool", "Show", true, typeof(bool));
+        Add("string", "Title", "Hi", typeof(string));
+        Add("text_area", "Notes", "line", typeof(string));
+        Add("source", "Source", "close", typeof(string));
+        Add("symbol", "Symbol", "NASDAQ:AAPL", typeof(string));
+        Add("session", "Session", "0930-1600", typeof(string));
+        Add("price", "Level", 100.5, typeof(double));
+        Add("time", "When", 0.0, typeof(double));
+        Add("timeframe", "TF", "60", typeof(string));
+        Add("color", "Colour", "#FF000080", typeof(string));
+        Add("enum", "Mode", "A", typeof(string), options: new[] { "A", "B" });
+        Add("string", "Many", "A", typeof(string), options: new[] { "A", "B", "C", "D", "E", "F" });
+        Add("float", "Idle", 1.5, typeof(double), active: false);
+        return meta;
+    }
+
+    private static ChartSeries PineEveryKindSeries(IndicatorMetadata meta)
+    {
+        var config = new SeriesConfig
+        {
+            Id = "pine-rich", Name = "Every kind", FriendlyName = "Every kind",
+            IndicatorCode = meta.Code, Pane = "Main",
+        };
+        foreach (var p in meta.Parameters)
+        {
+            if (p.DataType == typeof(string))
+                config.StringParameters[p.Name] = p.DefaultValue?.ToString() ?? "";
+            else if (p.DataType == typeof(bool))
+                config.Parameters[p.Name] = p.DefaultValue is bool b && b ? 1 : 0;
+            else
+                config.Parameters[p.Name] = Convert.ToDouble(p.DefaultValue ?? 0.0,
+                    System.Globalization.CultureInfo.InvariantCulture);
+        }
+        config.Components.Add(new ComponentConfig
+        {
+            Name = "out", DisplayName = "out", DisplayType = ComponentDisplayType.Line,
+            IsVisible = true, IsEnabled = true,
+        });
+        return new ChartSeries(config, new SeriesDataBuffer { SeriesId = "pine-rich" });
+    }
+
+    [Fact]
+    public void PropertiesModal_OnAPineSeriesWithEveryInputKind_EveryFormControlHasAName()
+    {
+        using var h = new BlazorTestHarness();
+        var meta = PineEveryKindMeta();
+        SeedFocused(h, PineEveryKindSeries(meta));
+        h.IndicatorService.GetAvailableIndicators().Returns(new List<IndicatorMetadata> { meta });
+        var cut = h.OpenModal<AccessibleTrader.BlazorClient.Components.PropertiesModal>(
+            b => b.Publish(new OpenPropertiesEvent()));
+        Assert.NotEmpty(cut.FindAll("[role='dialog']"));
+
+        var (unnamed, swept) = SweepAllTabs("PropertiesModal(pine)", cut);
+        AssertNoneUnnamed("PropertiesModal(pine)", unnamed);
+        Assert.True(swept >= 14, $"Only {swept} controls swept; the Inputs tab did not render.");
+    }
+
 }

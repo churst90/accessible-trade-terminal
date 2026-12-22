@@ -1,0 +1,21 @@
+@* The error, description and hint paragraphs under one Pine input. Their ids are the field
+   id's -err, -desc and -hint suffixes; the control names them in that order in aria-describedby. *@
+@if (!string.IsNullOrEmpty(Error))
+{
+    <p id="@(Id)-err" class="pine-error">@Error</p>
+}
+@if (!string.IsNullOrEmpty(Description))
+{
+    <p id="@(Id)-desc" class="pine-desc">@Description</p>
+}
+@if (!string.IsNullOrEmpty(Hint))
+{
+    <p id="@(Id)-hint" class="pine-hint">@Hint</p>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? Hint { get; set; }
+}
