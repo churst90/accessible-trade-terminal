@@ -146,7 +146,8 @@ public sealed partial class PineParser
             Error(PineDiagnosticCodes.ExpectedName,
                 $"Expected a function name here, but found {TokenWord(Current)}.", Current.Span);
         }
-        string name = Take().Text;
+        var nameTok = Take();
+        string name = nameTok.Text;
         if (Current.Kind != PineTokenKind.LParen)
         {
             Error(PineDiagnosticCodes.UnexpectedToken,
@@ -162,13 +163,16 @@ public sealed partial class PineParser
                 var pfirst = Current;
                 PineTypeRef? ptype = null;
                 string pname;
+                SourceSpan pnameSpan = default;
                 if (TryParseTypeRefAt(_pos, out var t, out int np) &&
                     np + 1 < _tokens.Count && _tokens[np].Kind == PineTokenKind.Name &&
                     _tokens[np + 1].Kind is PineTokenKind.Comma or PineTokenKind.RParen or PineTokenKind.Assign)
                 {
                     ptype = t;
                     _pos = np;
-                    pname = Take().Text;
+                    var pnameTok = Take();
+                    pname = pnameTok.Text;
+                    pnameSpan = pnameTok.Span;
                 }
                 else
                 {
@@ -177,7 +181,9 @@ public sealed partial class PineParser
                         Error(PineDiagnosticCodes.ExpectedName,
                             $"Expected a parameter name, but found {TokenWord(Current)}.", Current.Span);
                     }
-                    pname = Take().Text;
+                    var pnameTok = Take();
+                    pname = pnameTok.Text;
+                    pnameSpan = pnameTok.Span;
                 }
                 PineExpression? def = null;
                 if (Current.Kind == PineTokenKind.Assign)
@@ -190,7 +196,10 @@ public sealed partial class PineParser
                     }
                     def = ParseExpression();
                 }
-                parameters.Add(new PineParameter(SpanFrom(pfirst), ptype, pname, def));
+                parameters.Add(new PineParameter(SpanFrom(pfirst), ptype, pname, def)
+                {
+                    NameSpan = pnameSpan,
+                });
                 if (Current.Kind == PineTokenKind.Comma)
                 {
                     Advance();
@@ -210,7 +219,10 @@ public sealed partial class PineParser
         var arrow = Take();
         var body = ParseLocalBlock(arrow, PineDiagnosticCodes.MissingFunctionBody,
             "This function has nothing after the arrow (=>).");
-        return new PineFunctionDeclaration(SpanFrom(firstToken), export, method, name, parameters, body);
+        return new PineFunctionDeclaration(SpanFrom(firstToken), export, method, name, parameters, body)
+        {
+            NameSpan = nameTok.Span,
+        };
     }
 
     private PineStatement ParseTypeDeclaration(bool export, PineToken firstToken)
@@ -221,7 +233,8 @@ public sealed partial class PineParser
             Error(PineDiagnosticCodes.ExpectedName,
                 $"Expected a type name after type, but found {TokenWord(Current)}.", Current.Span);
         }
-        string name = Take().Text;
+        var typeNameTok = Take();
+        string name = typeNameTok.Text;
         if (Current.Kind != PineTokenKind.Newline)
         {
             Error(PineDiagnosticCodes.MissingBlock,
@@ -232,7 +245,10 @@ public sealed partial class PineParser
         {
             Report(PineDiagnosticCodes.MissingBlock,
                 "This type has no fields. Indent the next line by 4 spaces.", typeTok.Span);
-            return new PineTypeDeclaration(SpanFrom(firstToken), export, name, Array.Empty<PineField>());
+            return new PineTypeDeclaration(SpanFrom(firstToken), export, name, Array.Empty<PineField>())
+            {
+                NameSpan = typeNameTok.Span,
+            };
         }
         Advance();
         var fields = new List<PineField>();
@@ -258,7 +274,8 @@ public sealed partial class PineParser
                 Error(PineDiagnosticCodes.ExpectedName,
                     $"Expected a field name, but found {TokenWord(Current)}.", Current.Span);
             }
-            string fieldName = Take().Text;
+            var fieldNameTok = Take();
+            string fieldName = fieldNameTok.Text;
             PineExpression? def = null;
             if (Current.Kind == PineTokenKind.Assign)
             {
@@ -270,7 +287,10 @@ public sealed partial class PineParser
                 }
                 def = ParseExpression();
             }
-            fields.Add(new PineField(SpanFrom(ffirst), varip, fieldType, fieldName, def));
+            fields.Add(new PineField(SpanFrom(ffirst), varip, fieldType, fieldName, def)
+            {
+                NameSpan = fieldNameTok.Span,
+            });
             if (Current.Kind == PineTokenKind.Newline) Advance();
             else if (Current.Kind is PineTokenKind.Dedent or PineTokenKind.Eof) continue;
             else
@@ -279,7 +299,10 @@ public sealed partial class PineParser
                     "There is extra text after this field.", Current.Span);
             }
         }
-        return new PineTypeDeclaration(SpanFrom(firstToken), export, name, fields);
+        return new PineTypeDeclaration(SpanFrom(firstToken), export, name, fields)
+        {
+            NameSpan = typeNameTok.Span,
+        };
     }
 
     private PineStatement ParseEnumDeclaration(bool export, PineToken firstToken)
@@ -290,7 +313,8 @@ public sealed partial class PineParser
             Error(PineDiagnosticCodes.ExpectedName,
                 $"Expected a name after enum, but found {TokenWord(Current)}.", Current.Span);
         }
-        string name = Take().Text;
+        var enumNameTok = Take();
+        string name = enumNameTok.Text;
         if (Current.Kind != PineTokenKind.Newline)
         {
             Error(PineDiagnosticCodes.MissingBlock,
@@ -301,7 +325,10 @@ public sealed partial class PineParser
         {
             Report(PineDiagnosticCodes.MissingBlock,
                 "This enum has no members. Indent the next line by 4 spaces.", enumTok.Span);
-            return new PineEnumDeclaration(SpanFrom(firstToken), export, name, Array.Empty<PineEnumMember>());
+            return new PineEnumDeclaration(SpanFrom(firstToken), export, name, Array.Empty<PineEnumMember>())
+            {
+                NameSpan = enumNameTok.Span,
+            };
         }
         Advance();
         var members = new List<PineEnumMember>();
@@ -320,7 +347,8 @@ public sealed partial class PineParser
                 Error(PineDiagnosticCodes.ExpectedName,
                     $"Expected a member name, but found {TokenWord(Current)}.", Current.Span);
             }
-            string memberName = Take().Text;
+            var memberNameTok = Take();
+            string memberName = memberNameTok.Text;
             PineExpression? value = null;
             if (Current.Kind == PineTokenKind.Assign)
             {
@@ -332,7 +360,10 @@ public sealed partial class PineParser
                 }
                 value = ParseExpression();
             }
-            members.Add(new PineEnumMember(SpanFrom(mfirst), memberName, value));
+            members.Add(new PineEnumMember(SpanFrom(mfirst), memberName, value)
+            {
+                NameSpan = memberNameTok.Span,
+            });
             if (Current.Kind == PineTokenKind.Newline) Advance();
             else if (Current.Kind is PineTokenKind.Dedent or PineTokenKind.Eof) continue;
             else
@@ -341,7 +372,10 @@ public sealed partial class PineParser
                     "There is extra text after this enum member.", Current.Span);
             }
         }
-        return new PineEnumDeclaration(SpanFrom(firstToken), export, name, members);
+        return new PineEnumDeclaration(SpanFrom(firstToken), export, name, members)
+        {
+            NameSpan = enumNameTok.Span,
+        };
     }
 
     private PineStatement ParseImportStatement()

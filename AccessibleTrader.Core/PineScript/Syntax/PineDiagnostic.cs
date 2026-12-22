@@ -89,4 +89,79 @@ public static class PineDiagnosticCodes
 
     /// <summary>An else starts a line with no if at the same indentation above it.</summary>
     public const string ElseWithoutIf = "PINE1029";
+
+    /// <summary>A name is not declared above or built in.</summary>
+    public const string UnknownName = "PINE2001";
+    /// <summary>A call names something that is not a function.</summary>
+    public const string UnknownFunction = "PINE2002";
+    /// <summary>A field, enum member or method does not exist on the value's type.</summary>
+    public const string UnknownMember = "PINE2003";
+    /// <summary>A name is declared twice in one scope.</summary>
+    public const string AlreadyDeclared = "PINE2004";
+    /// <summary>An assignment changes a name that was never declared.</summary>
+    public const string NotDeclared = "PINE2005";
+    /// <summary>An argument has the wrong type.</summary>
+    public const string ArgumentType = "PINE2006";
+    /// <summary>An argument's qualifier is too strong.</summary>
+    public const string ArgumentQualifier = "PINE2007";
+    /// <summary>A required parameter is not given.</summary>
+    public const string MissingArgument = "PINE2008";
+    /// <summary>More positional arguments are given than the function takes.</summary>
+    public const string TooManyArguments = "PINE2009";
+    /// <summary>A named argument is not a parameter of the function.</summary>
+    public const string UnknownArgument = "PINE2010";
+    /// <summary>The same parameter is given twice in version 6.</summary>
+    public const string DuplicateArgument = "PINE2011";
+    /// <summary>Several overloads exist and none fits the arguments.</summary>
+    public const string NoMatchingForm = "PINE2012";
+    /// <summary>An operator is applied to types it does not take.</summary>
+    public const string OperatorTypes = "PINE2013";
+    /// <summary>A condition or logical operand is not true or false in version 6.</summary>
+    public const string NeedsBool = "PINE2014";
+    /// <summary>A function calls itself.</summary>
+    public const string Recursion = "PINE2015";
+    /// <summary>A function, type or enum is declared inside a block or function.</summary>
+    public const string FunctionNotGlobal = "PINE2016";
+    /// <summary>A declaration or assignment gives a value of another type.</summary>
+    public const string ValueType = "PINE2017";
+    /// <summary>A variable set to na has no type written before its name.</summary>
+    public const string NaNeedsType = "PINE2018";
+    /// <summary>Version 6 does not allow na for a true or false value.</summary>
+    public const string BoolNotNa = "PINE2019";
+    /// <summary>Version 6 does not allow history on a literal or built-in constant.</summary>
+    public const string HistoryOnConstant = "PINE2020";
+    /// <summary>Version 6 does not allow history directly on a user-type field.</summary>
+    public const string HistoryOnField = "PINE2021";
+    /// <summary>An argument was removed in version 6.</summary>
+    public const string RemovedArgument = "PINE2022";
+    /// <summary>A tuple declaration or use does not match the tuple's size.</summary>
+    public const string TupleMismatch = "PINE2023";
+    /// <summary>break or continue is used outside a loop.</summary>
+    public const string LoopOnly = "PINE2024";
+    /// <summary>The branches of an if, switch or ternary give types that cannot be joined.</summary>
+    public const string BranchTypes = "PINE2025";
+    /// <summary>A call that gives no value is used as a value.</summary>
+    public const string NoValue = "PINE2026";
+    /// <summary>A variable is called as a function, or a function is used as a value.</summary>
+    public const string WrongKind = "PINE2027";
+    /// <summary>A type name does not exist.</summary>
+    public const string UnknownType = "PINE2028";
+    /// <summary>A built-in exists only in the other Pine version.</summary>
+    public const string VersionOnly = "PINE2029";
+    /// <summary>A built-in variable is changed.</summary>
+    public const string ReadOnly = "PINE2030";
+    /// <summary>A script that is not a library uses export.</summary>
+    public const string ExportOutsideLibrary = "PINE2031";
+    /// <summary>The script has no indicator, strategy or library declaration.</summary>
+    public const string MissingDeclaration = "PINE2032";
+    /// <summary>A script has a second declaration call.</summary>
+    public const string SecondDeclaration = "PINE2033";
+    /// <summary>A request call is inside a block when requests are not dynamic.</summary>
+    public const string RequestInBlock = "PINE2034";
+    /// <summary>A function that can only be called at the top level is inside a block.</summary>
+    public const string GlobalOnly = "PINE2035";
+    /// <summary>A function changes a global variable.</summary>
+    public const string GlobalChangedInFunction = "PINE2036";
+    /// <summary>A strategy function is called in an indicator.</summary>
+    public const string StrategyOnly = "PINE2037";
 }

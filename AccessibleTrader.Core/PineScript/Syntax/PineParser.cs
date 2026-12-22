@@ -364,12 +364,15 @@ public sealed partial class PineParser
         {
             Advance();
             var names = new List<string>();
+            var nameSpans = new List<SourceSpan>();
             while (true)
             {
                 if (Current.Kind != PineTokenKind.Name)
                     Error(PineDiagnosticCodes.ExpectedName,
                         $"Expected a name in the tuple, but found {TokenWord(Current)}.", Current.Span);
-                names.Add(Take().Text);
+                var tupleNameTok = Take();
+                names.Add(tupleNameTok.Text);
+                nameSpans.Add(tupleNameTok.Span);
                 if (Current.Kind == PineTokenKind.Comma)
                 {
                     Advance();
@@ -383,21 +386,29 @@ public sealed partial class PineParser
             var assignTok = Expect(PineTokenKind.Assign, PineDiagnosticCodes.UnexpectedToken,
                 $"Expected an equals sign after the tuple, but found {TokenWord(Current)}.");
             var tupleValue = ParseValueAfter(assignTok);
-            return new PineTupleDeclaration(SpanFrom(first), names, tupleValue);
+            return new PineTupleDeclaration(SpanFrom(first), names, tupleValue)
+            {
+                NameSpans = nameSpans,
+            };
         }
 
         PineTypeRef? type = null;
         string name;
+        SourceSpan nameSpan = default;
         if (Current.Kind == PineTokenKind.Name && _pos + 1 == opIndex)
         {
-            name = Take().Text;
+            var declNameTok = Take();
+            name = declNameTok.Text;
+            nameSpan = declNameTok.Span;
         }
         else if (TryParseTypeRefAt(_pos, out var parsedType, out int nextPos) &&
                  nextPos + 1 == opIndex && _tokens[nextPos].Kind == PineTokenKind.Name)
         {
             type = parsedType;
             _pos = nextPos;
-            name = Take().Text;
+            var declNameTok = Take();
+            name = declNameTok.Text;
+            nameSpan = declNameTok.Span;
         }
         else
         {
@@ -409,7 +420,10 @@ public sealed partial class PineParser
         Expect(PineTokenKind.Assign, PineDiagnosticCodes.UnexpectedToken,
             $"Expected an equals sign after {name}, but found {TokenWord(Current)}.");
         var value = ParseValueAfter(_tokens[_pos - 1]);
-        return new PineVariableDeclaration(SpanFrom(first), mode, type, name, value);
+        return new PineVariableDeclaration(SpanFrom(first), mode, type, name, value)
+        {
+            NameSpan = nameSpan,
+        };
     }
 
     private PineStatement ParseAssignment(int opIndex)
