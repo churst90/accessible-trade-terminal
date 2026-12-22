@@ -713,14 +713,14 @@ public class PineInputListTests
     }
 
     [Fact]
-    public void FocusField_goes_to_the_checked_radio_in_a_radiogroup()
+    public async Task FocusField_goes_to_the_checked_radio_in_a_radiogroup()
     {
         using var f = new Fixture();
         var cut = f.Render(new[]
         {
             Meta("string", "Kind", "in_0", "B", options: new[] { "A", "B", "C" }),
         });
-        cut.InvokeAsync(() => cut.Instance.FocusField("pine-in-0"));
+        await cut.InvokeAsync(() => cut.Instance.FocusField("pine-in-0"));
         f.WaitForFocus("pine-in-0-1");
     }
 }

@@ -134,6 +134,19 @@ public class PineInputsPropertiesTests
     }
 
     [Fact]
+    public void Home_from_the_tablist_lands_on_Inputs_because_its_tab_is_first()
+    {
+        using var o = Open(PineMeta());
+        o.Cut.Find("#props-tab-general").Click();
+        o.Cut.WaitForAssertion(() =>
+            Assert.Equal("true", o.Cut.Find("#props-tab-general").GetAttribute("aria-selected")));
+        o.Cut.Find("[role='tablist']").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Home" });
+        o.Cut.WaitForAssertion(() =>
+            Assert.Equal("true", o.Cut.Find("#props-tab-inputs").GetAttribute("aria-selected")));
+        o.Harness.WaitForFocus("props-tab-inputs");
+    }
+
+    [Fact]
     public void A_built_in_has_no_Inputs_tab_and_keeps_its_old_apply_sentence()
     {
         using var o = Open(PlainMeta());

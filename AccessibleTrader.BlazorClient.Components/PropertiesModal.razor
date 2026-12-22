@@ -1058,9 +1058,12 @@
     private string[] TabIds => WithInputs(HasAdvanced
         ? new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech", "props-tab-advanced" }
         : new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech" });
-    private string[] TabKeys => WithInputs(HasAdvanced
+    private string[] TabKeys => HasInputs
+        ? new[] { "Inputs" }.Concat(BaseTabKeys).ToArray()
+        : BaseTabKeys;
+    private string[] BaseTabKeys => HasAdvanced
         ? new[] { "General", "Appearance", "Levels", "Sonification", "Speech", "Advanced" }
-        : new[] { "General", "Appearance", "Levels", "Sonification", "Speech" });
+        : new[] { "General", "Appearance", "Levels", "Sonification", "Speech" };
     private string[] WithInputs(string[] keys) => HasInputs
         ? new[] { "props-tab-inputs" }.Concat(keys).ToArray()
         : keys;
