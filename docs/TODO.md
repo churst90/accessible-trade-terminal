@@ -50,6 +50,7 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
      sender domain is likely authenticated (the password emails arrived 11-20) but unchecked.
   6. Tell me: I run `confirm-pending`, send you a test issue, and after you have read it, the first
      real issue goes out with `send ISSUE.md --confirm` (Markdown, starting with a `Subject: ...` line).
+- **Approve the draft manual row for Pine colour changes.** `docs/USER_MANUAL.md` "What speaks when" has a draft sentence and switch wording for a Pine script changing a plot, tint or bar colour at bar close; confirm or change the words.
 - **Screen-reader pass of the Windows setup** (NVDA or JAWS). The runner installs, upgrades and
   uninstalls it silently and checks every file; nobody has gone through its screens.
 
@@ -446,8 +447,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   (plan, "Phase 5, part B1 result": `PineIndicatorProvider` draws imported indicators through the
   runtime registry and all four consumers, with per-bar colours, fills, backgrounds, bar colours,
   script candles and OHLC bars, stopped-state speech, restored-workspace combined notices and a
-  script-panel dev hook); **next: part B2** (colour naming and marker, level, fill, background and
-  tint speech). Left from part A: plotcandle/plotbar wick and border colours from the first bar only;
+  script-panel dev hook); part B2 done (plan, "Phase 5, part B2 result": spoken names, Pine colour
+  names and the noise gate, bar-close colour clauses and brake, arrowing, markers and emoji setting,
+  overlay and sub-pane hlines, fills, script candles, the Properties checkboxes and the headless
+  skip notice; 18 sabotages red; filtered suite 4637 tests, 4636 passed plus the known flaky brick test). **Next: phase 6** (inputs, the
+  settings dialog and per-script styling). Left from part A: plotcandle/plotbar wick and border colours from the first bar only;
   TradingView's `math.sin` one-ulp difference (one o1 colour). Left from part B1: marker top/bottom
   locations use value placement; fill na bands leave gaps; `force_overlay`, per-plot precision and
   format not mapped. A full recalculation re-runs a stopped script (budget stops may pass the second time; decision 7

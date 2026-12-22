@@ -378,7 +378,7 @@ linefill.set_color	not yet (phase 10)
 location.abovebar	matches a TradingView capture
 location.absolute	matches a TradingView capture
 location.belowbar	matches a TradingView capture
-location.bottom	built, not checked
+location.bottom	named in unit tests only
 location.top	matches a TradingView capture
 log.error	not yet (phase 7)
 log.info	not yet (phase 7)
@@ -548,8 +548,8 @@ shape.arrowdown	built, not checked
 shape.arrowup	built, not checked
 shape.circle	matches a TradingView capture
 shape.cross	built, not checked
-shape.diamond	built, not checked
-shape.flag	built, not checked
+shape.diamond	named in unit tests only
+shape.flag	named in unit tests only
 shape.labeldown	matches a TradingView capture
 shape.labelup	named in unit tests only
 shape.square	built, not checked
@@ -910,7 +910,7 @@ input: 13 entries, TradingView capture 2, unit tests only 11, built not checked 
 label: 43 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 43
 line: 28 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 28
 linefill: 6 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 6
-location: 5 entries, TradingView capture 4, unit tests only 0, built not checked 1, not yet 0
+location: 5 entries, TradingView capture 4, unit tests only 1, built not checked 0, not yet 0
 log: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 map: 11 entries, TradingView capture 9, unit tests only 2, built not checked 0, not yet 0
 math: 28 entries, TradingView capture 21, unit tests only 7, built not checked 0, not yet 0
@@ -924,7 +924,7 @@ runtime: 4 entries, TradingView capture 0, unit tests only 2, built not checked 
 scale: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 session: 9 entries, TradingView capture 0, unit tests only 9, built not checked 0, not yet 0
 settlement_as_close: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
-shape: 12 entries, TradingView capture 4, unit tests only 1, built not checked 7, not yet 0
+shape: 12 entries, TradingView capture 4, unit tests only 3, built not checked 5, not yet 0
 size: 6 entries, TradingView capture 3, unit tests only 1, built not checked 2, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0

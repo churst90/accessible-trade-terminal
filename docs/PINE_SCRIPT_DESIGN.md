@@ -390,14 +390,14 @@ Every row is reviewed by the accessibility lead before it is built (phase 5).
 
 | Pine | On the chart | Heard |
 | --- | --- | --- |
-| `plot` (line, step, histogram, columns, area, circles, cross) | the matching display type, in the script's pane, with its colour | a component named by its `title` ("Plot" and "Plot 2" if untitled, as TradingView does); arrowing and bar-close speech like a built-in line |
-| colour per bar on a plot (`color=cond ? color.green : color.red`) | as drawn | the colour **named** when its name changes at bar close ("Histogram turned dark red"), because many scripts carry their signal only in colour. Rules: names come from the script's own colour constants where it uses them (`color.green` is "green"), otherwise the nearest name from the ColorField list; transparency is ignored when naming, so shades of one colour are one name; a gradient (`color.from_gradient`) is never spoken per bar, the report says "colour varies smoothly" and arrowing reads the nearest name; where a marker's text or a title already carries the meaning, that is spoken instead; at most one colour change per component per bar close, inside the "And N more items" ladder; per component on/off, on by default only where the colour takes a few distinct names; the import report lists, per plot, whether its colour is spoken |
-| fully transparent colour, `na` colour, `display.none` | not drawn | treated as no value when arrowing; `display.data_window` and `display.status_line` values are in the detail fact |
-| `plotshape`, `plotchar`, `plotarrow` | markers above or below the bar, or at a price | a signal at bar close, said with the marker's `text` or `title` ("Buy"); an emoji is said by its name, never as the glyph, and a setting turns emoji names off for scripts that use them as decoration; marker-to-marker navigation like built-in signals |
-| `hline` | a level | a level named by its `title` with its price ("Overbought, 70"), with near-level speech |
-| `fill` between plots or hlines | a cloud | "between Upper and Lower" when arrowing inside it; changes of fill colour named like plot colours |
-| `bgcolor` | background tint | the tint named when it starts, changes or ends at bar close (setting, on by default) |
-| `barcolor`, `plotcandle`, `plotbar` | coloured candles; the script's own candles in its pane | the candle colour named on arrowing; a script candle series reads open, high, low, close like the price series |
+| `plot` (line, step, histogram, columns, area, circles, cross) | the matching display type, in the script's pane, with its colour | a component named by its `title`; untitled plots are "Plot 1", "Plot 2" counting plot calls in script order; duplicates get " 2", " 3"; arrowing says "{Name}: {value}, {colour}." on arrival and the colour again only when its name changes; untitled components read their script line on first arrival and in the detail key; a sparse Dot or Cross plot (more than 25% of bars) is a continuous line, never a signal |
+| colour per bar on a plot (`color=cond ? color.green : color.red`) | as drawn | the colour named at bar close as "{Component} turned {colour}." and on arrowing as above. Names come from Pine's 17 colour constants by exact RGB, otherwise the opaque ColorField name; alpha is ignored and Pine never says "faint"; a gradient (`color.from_gradient`) or more than 12 names is "Colour varies smoothly." on arrival and never named per bar. Defaults on only when the colour takes at most 3 names and changes on at most 20% of drawn bars; the Properties checkbox "Say colour changes" overrides it. Gaps are skipped, seed scans are silent, and three changes in a row trip a brake until three stable closes |
+| fully transparent colour, `na` colour, `display.none` | not drawn | `display.none` is hidden and muted; a transparent or `na` colour says "{Name}: not drawn." on arrowing and "not drawn; value ..." in the detail key; an `na` value says "{Name}: no value." |
+| `plotshape`, `plotchar`, `plotarrow` | markers above or below the bar, at the top or bottom of the pane, or at a price | a signal at bar close: "{Name} at {close}.", or "{Title}: {text} at {price}." when the text adds words; plotarrow adds "up arrow" or "down arrow"; a marker is named by its title, else text of 3 or more letters, else "{shape} {location}" (duplicates " 2", " 3"); emoji and symbols are said by a bundled CLDR short name, behind Settings > Speech > "Say emoji names in scripts" (default on; off drops them and falls back to the shape); markers firing on more than 25% of loaded bars start muted with the note "Fires on N% of bars."; hindsight says "N bars ago on {date}" and is silent while forming |
+| `hline` | a level | a level named by its `title` or "Level {price}"; on an overlay script it joins near-level, and in a sub-pane it speaks the script's own level cross, never near-level; an untitled 0 level, and 50 on a 0 to 100 script, is Neutral; hidden or muted levels are silent |
+| `fill` between plots or hlines | a cloud | on arrival "{Fill name}: between {Upper} {price} and {Lower} {price}, {colour}."; later moves give the two values only, with the colour when it changes; an untitled fill is "Fill between {Upper} and {Lower}"; never "inside", bullish or bearish; colour clauses are suppressed when the same script has a cross clause on that bar |
+| `bgcolor` | background tint | at bar close: "turned", "changed from X to Y", and "cleared" only after 3 or more tinted bars; gate and Properties checkbox "Say tint changes" as for plots; arrowing reads "{Name}: {colour}" or "{Name}: none" |
+| `barcolor`, `plotcandle`, `plotbar` | coloured candles; the script's own candles in its pane | at bar close "{Name} turned {colour}."; arrowing reads "{Name}: {colour}", and on the candle series adds "Painted {colour} by {Script}." on arrival and change only when it differs from the app's own candle; script candles read "Open ..., high ..., low ..., close ..., rising or falling" with body colour on change, no pattern names and "no value" for na |
 | `label.*` | labels | a list of the script's labels (key in phase 10); a new label on the last bar is spoken at bar close ("Label: Bullish divergence at 43,210"); several new labels on one bar are one summary ("3 new labels"), with the list on demand |
 | `line.*`, `box.*`, `linefill.*`, `polyline.*` | as drawn, read-only, never saved as user drawings | listed with the user's drawings under the script's name; arrowing relations ("price is above Resistance line") through `DrawingSpeech` |
 | `table.*` | the table in its screen corner | a **Script tables** view (below) |
@@ -413,6 +413,12 @@ found. Script speech, markers and alerts obey F2 and Shift+F2 exactly as built-i
 stopped by `runtime.error` or by a budget is spoken once as an error on the Interface channel (never
 muted, not Critical, so it does not lock speech for 4 seconds; the accessibility review of 2026-12-22
 overrode the earlier plan to put budget stops on Critical, following the 2.18.0 startup finding).
+
+For a Pine script's own outputs, discrete markers are signal clauses (TierSignal), hline crosses,
+overlay hlines and fills are cross clauses, and per-bar colour changes are oscillator-tier clauses
+(TierOscillator), at most one per component per close. Fill colour is skipped when the same script
+has a cross clause that bar, and the three-close brake suppresses a colour that changes every bar
+until three stable closes. Playback says markers only, never colour.
 
 ### The Script tables view
 
@@ -868,6 +874,70 @@ and sabotaged by Claude; the full filtered suite finished at 3860 passing and 0 
   drawing/tables phase 10. `syminfo` chart fields beyond `__symbol`/`__timeframe` options are still
   supplied only where a caller provides them. The provider performance test runs in the same
   serialized class as the other Pine performance ceilings.
+
+### Phase 5, part B2 result (2026-12-22)
+
+Part B2 makes a Pine script's chart outputs heard like built-in indicators: spoken names, colour
+names and the noise gate, bar-close colour clauses, arrowing, markers, hlines, fills, script
+candles, the Properties checkbox, the emoji setting and the headless watch notice. Built and run on
+branch `att-pine-outputs-b` with the full filtered suite and 18 sabotages.
+
+- **Spoken names.** Untitled plots are "Plot 1", "Plot 2" counting plot calls in script order;
+  untitled hlines are "Level {price}"; markers take their title, else text of 3 or more letters,
+  else "{shape} {location}" ("Up triangle below bar"), never "Shapes"/"Chars"/"Arrows", which stay
+  as the Properties description; duplicate names get " 2", " 3"; text is trimmed and capped at 60
+  characters. Untitled components read their script line on first arrival and in the detail key.
+- **Colours and the gate.** Pine names use the runtime's 17 colour constants by exact RGB, else the
+  opaque ColorField name, with alpha ignored and never "faint". Gradients (`color.from_gradient` or
+  more than 12 names) are never named per bar and say "Colour varies smoothly." on arrival.
+  Defaults: colour speech on only at most 3 names and at most 20% changes of drawn bars, kept as
+  named constants in `PineSpeech`; the description gives the numbers. Markers use more than 25% of
+  loaded bars and start muted with "Fires on N% of bars.".
+- **Bar close.** Colour clauses say "{Component} turned {colour}.", "changed from X to Y" for
+  `bgcolor` and "cleared" after at least 3 tinted bars, "turned" for `barcolor`, and fill colour
+  changes; gaps and seed scans are silent, three consecutive changes trip the brake until three
+  stable closes, and a fill clause is suppressed when its script crosses on that bar. Stopped,
+  hidden or muted components and series say nothing; F2 silences it and Shift+F2 does not.
+- **Arrowing and detail.** Plots read "{Name}: {value}, {colour}." on arrival, then the colour only
+  when it changes; multi-name plots ignore DescribeSignalLooks and single-colour plots follow it;
+  transparent or `na` colour says "not drawn." and `na` value says "no value."; the detail key
+  includes "not drawn; value ..." and the script line. `format.percent` reads "12.5 percent" and
+  `format.volume` uses the app's quantity wording. Fills have their own strategy; script candles
+  read OHLC rising or falling with no pattern names; `barcolor` adds "Painted {colour} by {Script}."
+  on the candle series on arrival and change only when it differs from the app's candle.
+- **Markers, hlines and emoji.** `plotshape`/`plotchar`/`plotarrow` speak at bar close with title,
+  text or fallback name and plotarrow direction; emoji and common symbols use a bundled CLDR table
+  of about 200 names (unknown: "emoji" or "symbol") behind Settings > Speech > "Say emoji names in
+  scripts" (default on); continuous Dot/Cross plots are never signal clauses; hindsight reads
+  "N bars ago on {date}" and has no forming speech. Overlay hlines join near-level by title;
+  sub-pane hlines feed only their own cross clause; level 0, and 50 on a 0 to 100 script, is
+  Neutral; hidden or muted levels are silent.
+- **Properties and settings.** Each Pine component on the Speech tab has one checkbox, "Say colour
+  changes" (or "Say tint changes" for `bgcolor`), defaulted from the gate with a description and
+  aria-describedby carrying its numbers, script line and output description. The global emoji
+  setting is in WorkspaceState, IAppSettings, PreferencePersistenceService and SettingsModal.
+- **VERIFY (B8).** `_contextAnalyzer.AnalyzeAll` is skipped for a Pine series; a sub-pane plot
+  crossing a script hline speaks the hline cross and never "entered overbought". A dedicated test
+  checks the cross; the scanner does not ask the context analyzer for Pine series.
+- **VERIFY (B9).** A saved Pine series cannot be rebuilt reliably in the headless path, so
+  `HeadlessChartFactory` now skips it, records its title in `PineScriptsNotWatched`, and
+  `LocalBackgroundMonitor` speaks once per watch: "Imported scripts are not watched while the
+  browser is closed: {names}."
+- **Tests and sabotages.** New provider-script tests in `AccessibleTrader.Tests/PineScript/Host/`
+  cover spoken names, all 17 constants, alpha, gate edges, gradient, not drawn versus no value,
+  bar-close clauses, gaps, seed silence, the brake, bgcolor and barcolor, fill suppression, script
+  candles and barcolor painting, markers, emoji on/off/unknown, density, continuous dots, hindsight,
+  hline near-level versus sub-pane cross, fills, arrowing, the Properties checkbox, F2/Shift+F2,
+  hidden, muted, stopped, playback and both VERIFY items; `PreferenceRoundTripTests` covers the new
+  setting. The filtered suite ran 4637 tests: 4636 passed and the known flaky `StaleIndicatorOnAssetChangeTests.A_new_brick_is_a_full_recalculation_on_the_bricks_and_the_feed_does_not_start_one` failed under load and passed alone. All 18 sabotages (a to r in the handoff) went red, with failing-test counts: a 1, b 1,
+  c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1, l 2, m 1, n 1, o 1, p 1, q 1, r 18 (the built-in
+  MarkerLook colour tests).
+- **Not done and Unsure.** No What's New entry (import is phase 7). The manual's new Pine row is
+  draft wording for Cody to approve. The manual's browser-closed sentence says imported scripts are
+  skipped rather than watched, which is the implemented behaviour. Drawing and tables, persistence,
+  `alertcondition` UI and chart `syminfo` fields beyond symbol and timeframe remain in their later
+  phases.
+
 
 ## The phases
 
