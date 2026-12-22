@@ -83,15 +83,86 @@ public class PineEnginesTests
     }
 
     [Fact]
-    public void Att_engine_returns_not_implemented_and_does_not_throw()
+    public void Att_engine_runs_a_supported_script_and_returns_plots()
     {
         var engine = new AttPineEngine();
         PineEngineResult result = engine.Run(MakeCase(), CancellationToken.None);
 
         Assert.Equal("ATT", engine.Name);
-        Assert.Equal(PineEngineStatus.NotImplemented, result.Status);
+        Assert.Equal(PineEngineStatus.Ok, result.Status);
+        Assert.Null(result.Message);
+        Assert.NotNull(result.Plots);
+        Assert.Equal(new[] { 10.0, 11.0 }, result.Plots!["p"]);
+    }
+
+    [Fact]
+    public void Att_engine_returns_error_with_binder_messages()
+    {
+        PineCase c = MakeCase();
+        var bad = new PineCase
+        {
+            Id = c.Id, Title = c.Title, ScriptFile = c.ScriptFile, CaptureFile = c.CaptureFile,
+            Symbol = c.Symbol, IntervalSeconds = c.IntervalSeconds, Captured = c.Captured,
+            Source = c.Source, Licence = c.Licence, Plots = c.Plots,
+            Script = "//@version=6\nindicator(\"test\")\nx = notDeclared\nplot(x, \"p\")",
+            Bars = c.Bars, PlotValues = c.PlotValues,
+        };
+        PineEngineResult result = new AttPineEngine().Run(bad, CancellationToken.None);
+
+        Assert.Equal(PineEngineStatus.Error, result.Status);
+        Assert.Contains("PINE2001", result.Message);
         Assert.Null(result.Plots);
-        Assert.Equal("The Pine runtime is not built yet (phase 3 onwards)", result.Message);
+    }
+
+    [Fact]
+    public void Att_engine_returns_not_implemented_with_unsupported_names()
+    {
+        PineCase c = MakeCase();
+        var unsupported = new PineCase
+        {
+            Id = c.Id, Title = c.Title, ScriptFile = c.ScriptFile, CaptureFile = c.CaptureFile,
+            Symbol = c.Symbol, IntervalSeconds = c.IntervalSeconds, Captured = c.Captured,
+            Source = c.Source, Licence = c.Licence, Plots = c.Plots,
+            Script = "//@version=6\nindicator(\"test\")\nplot(ta.vwma(close, 5), \"p\")",
+            Bars = c.Bars, PlotValues = c.PlotValues,
+        };
+        PineEngineResult result = new AttPineEngine().Run(unsupported, CancellationToken.None);
+
+        Assert.Equal(PineEngineStatus.NotImplemented, result.Status);
+        Assert.StartsWith("Not available yet: ", result.Message);
+        Assert.Contains("ta.vwma", result.Message);
+        Assert.Null(result.Plots);
+    }
+
+    [Fact]
+    public void Att_engine_returns_error_with_runtime_message()
+    {
+        PineCase c = MakeCase();
+        var failing = new PineCase
+        {
+            Id = c.Id, Title = c.Title, ScriptFile = c.ScriptFile, CaptureFile = c.CaptureFile,
+            Symbol = c.Symbol, IntervalSeconds = c.IntervalSeconds, Captured = c.Captured,
+            Source = c.Source, Licence = c.Licence, Plots = c.Plots,
+            Script = "//@version=6\nindicator(\"test\")\nruntime.error(\"stop here\")\nplot(close, \"p\")",
+            Bars = c.Bars, PlotValues = c.PlotValues,
+        };
+        PineEngineResult result = new AttPineEngine().Run(failing, CancellationToken.None);
+
+        Assert.Equal(PineEngineStatus.Error, result.Status);
+        Assert.Contains("stop here", result.Message);
+        Assert.Null(result.Plots);
+    }
+
+    [Fact]
+    public void Att_engine_honours_cancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        PineEngineResult result = new AttPineEngine().Run(MakeCase(), cts.Token);
+
+        Assert.Equal(PineEngineStatus.Error, result.Status);
+        Assert.Contains("cancel", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(result.Plots);
     }
 
     [Fact]

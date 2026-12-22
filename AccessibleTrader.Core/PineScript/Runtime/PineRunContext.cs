@@ -2,6 +2,20 @@ using System.Diagnostics;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
+internal enum PineBarSeriesKind
+{
+    Open,
+    High,
+    Low,
+    Close,
+    Volume,
+    Time,
+    Hl2,
+    Hlc3,
+    Ohlc4,
+    Hlcc4,
+}
+
 internal sealed class PineRunContext
 {
     private readonly List<Action> _undo = new();
@@ -34,10 +48,14 @@ internal sealed class PineRunContext
     public void Step()
     {
         StepsThisBar++;
-        if (StepsThisBar > Options.MaxStepsPerBar)
-            throw new PineRuntimeException(PineErrorCodes.StepBudget,
-                $"The script ran more than {Options.MaxStepsPerBar.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} steps on one bar");
+        if (StepsThisBar > Options.MaxStepsPerBar) ThrowStepBudget(Options.MaxStepsPerBar);
         if ((StepsThisBar & 1023) == 0) CheckTimeBudget();
+    }
+
+    internal void ThrowStepBudget(int limit)
+    {
+        throw new PineRuntimeException(PineErrorCodes.StepBudget,
+            $"The script ran more than {limit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} steps on one bar");
     }
 
     public void CheckTimeBudget()
@@ -109,31 +127,52 @@ internal sealed class PineRunContext
     public bool Overlay { get; set; }
     public int? MaxBarsBack { get; set; }
 
-    public PineValue ReadBarSeries(string name, int offset)
+    public PineValue ReadBarSeries(PineBarSeriesKind kind, int offset)
     {
         if (offset < 0) return PineValue.Na;
-        if (offset == 0) return FromBar(name, CurrentBar);
+        if (offset == 0) return FromBar(kind, CurrentBar);
         int index = BarIndex - offset;
         var committed = Runner.CommittedBars;
         if (index < 0 || index >= committed.Count) return PineValue.Na;
         if (offset > Options.MaxHistory)
             throw new PineRuntimeException(PineErrorCodes.HistoryTooDeep,
                 $"History of {offset.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} bars back is more than the limit of {Options.MaxHistory.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
-        return FromBar(name, committed[index]);
+        return FromBar(kind, committed[index]);
     }
 
-    private static PineValue FromBar(string name, PineBar bar) => name switch
+    public PineValue ReadBarSeries(string name, int offset) =>
+        TryBarSeriesName(name, out var kind) ? ReadBarSeries(kind, offset) : PineValue.Na;
+
+    internal static bool TryBarSeriesName(string name, out PineBarSeriesKind kind)
     {
-        "open" => PineValue.NumberValue(bar.Open),
-        "high" => PineValue.NumberValue(bar.High),
-        "low" => PineValue.NumberValue(bar.Low),
-        "close" => PineValue.NumberValue(bar.Close),
-        "volume" => PineValue.NumberValue(bar.Volume),
-        "time" => PineValue.NumberValue(bar.Time),
-        "hl2" => PineValue.NumberValue((bar.High + bar.Low) / 2),
-        "hlc3" => PineValue.NumberValue((bar.High + bar.Low + bar.Close) / 3),
-        "ohlc4" => PineValue.NumberValue((bar.Open + bar.High + bar.Low + bar.Close) / 4),
-        "hlcc4" => PineValue.NumberValue((bar.High + bar.Low + bar.Close + bar.Close) / 4),
+        switch (name)
+        {
+            case "open": kind = PineBarSeriesKind.Open; return true;
+            case "high": kind = PineBarSeriesKind.High; return true;
+            case "low": kind = PineBarSeriesKind.Low; return true;
+            case "close": kind = PineBarSeriesKind.Close; return true;
+            case "volume": kind = PineBarSeriesKind.Volume; return true;
+            case "time": kind = PineBarSeriesKind.Time; return true;
+            case "hl2": kind = PineBarSeriesKind.Hl2; return true;
+            case "hlc3": kind = PineBarSeriesKind.Hlc3; return true;
+            case "ohlc4": kind = PineBarSeriesKind.Ohlc4; return true;
+            case "hlcc4": kind = PineBarSeriesKind.Hlcc4; return true;
+            default: kind = PineBarSeriesKind.Close; return false;
+        }
+    }
+
+    private static PineValue FromBar(PineBarSeriesKind kind, PineBar bar) => kind switch
+    {
+        PineBarSeriesKind.Open => PineValue.NumberValue(bar.Open),
+        PineBarSeriesKind.High => PineValue.NumberValue(bar.High),
+        PineBarSeriesKind.Low => PineValue.NumberValue(bar.Low),
+        PineBarSeriesKind.Close => PineValue.NumberValue(bar.Close),
+        PineBarSeriesKind.Volume => PineValue.NumberValue(bar.Volume),
+        PineBarSeriesKind.Time => PineValue.NumberValue(bar.Time),
+        PineBarSeriesKind.Hl2 => PineValue.NumberValue((bar.High + bar.Low) / 2),
+        PineBarSeriesKind.Hlc3 => PineValue.NumberValue((bar.High + bar.Low + bar.Close) / 3),
+        PineBarSeriesKind.Ohlc4 => PineValue.NumberValue((bar.Open + bar.High + bar.Low + bar.Close) / 4),
+        PineBarSeriesKind.Hlcc4 => PineValue.NumberValue((bar.High + bar.Low + bar.Close + bar.Close) / 4),
         _ => PineValue.Na,
     };
 

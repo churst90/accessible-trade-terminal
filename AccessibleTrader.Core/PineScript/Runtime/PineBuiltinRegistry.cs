@@ -70,10 +70,9 @@ public static partial class PineBuiltinRegistry
         };
     }
 
-    internal static PineValue Invoke(PineBuiltinImpl impl, in PineCallContext ctx, ReadOnlySpan<PineValue> args)
+    internal static PineValue Invoke(PineBuiltinImpl impl, in PineCallContext ctx, PineValue[] args)
     {
-        var copy = args.Length == 0 ? Array.Empty<PineValue>() : args.ToArray();
-        return impl.InvokeArray(ctx, copy);
+        return impl.InvokeArray(ctx, args);
     }
 
     private static PineValueType? ArgType(in PineCallContext ctx, int index) =>

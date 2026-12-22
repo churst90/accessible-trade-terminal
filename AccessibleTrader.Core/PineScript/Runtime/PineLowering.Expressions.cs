@@ -132,8 +132,8 @@ public sealed partial class PineLowering
             case "ohlc4":
             case "hlcc4":
             {
-                string seriesName = name;
-                return frame => frame.Run.ReadBarSeries(seriesName, 0);
+                PineRunContext.TryBarSeriesName(name, out var kind);
+                return frame => frame.Run.ReadBarSeries(kind, 0);
             }
             default:
                 if (name.StartsWith("barstate.", StringComparison.Ordinal))
@@ -218,6 +218,143 @@ public sealed partial class PineLowering
         }
     }
 
+    private static bool IsNumericType(PineValueType? type) =>
+        type is not null && type.Kind is PineTypeKind.Int or PineTypeKind.Float;
+
+    private static Func<PineValue, PineValue, PineValue>? NumericApply(string op,
+        PineValueType? leftType, PineValueType? rightType, bool truncateDiv)
+    {
+        if (!IsNumericType(leftType) || !IsNumericType(rightType)) return null;
+        switch (op)
+        {
+            case "+":
+                return (a, b) => double.IsNaN(a.Number) || double.IsNaN(b.Number)
+                    ? PineValue.Na : PineValue.NumberValue(a.Number + b.Number);
+            case "-":
+                return (a, b) => double.IsNaN(a.Number) || double.IsNaN(b.Number)
+                    ? PineValue.Na : PineValue.NumberValue(a.Number - b.Number);
+            case "*":
+                return (a, b) => double.IsNaN(a.Number) || double.IsNaN(b.Number)
+                    ? PineValue.Na : PineValue.NumberValue(a.Number * b.Number);
+            case "/":
+                return truncateDiv
+                    ? (a, b) => double.IsNaN(a.Number) || double.IsNaN(b.Number) || b.Number == 0
+                        ? PineValue.Na : PineValue.NumberValue(Math.Truncate(a.Number / b.Number))
+                    : (a, b) => double.IsNaN(a.Number) || double.IsNaN(b.Number) || b.Number == 0
+                        ? PineValue.Na : PineValue.NumberValue(a.Number / b.Number);
+            case "%":
+                return (a, b) => double.IsNaN(a.Number) || double.IsNaN(b.Number) || b.Number == 0
+                    ? PineValue.Na : PineValue.NumberValue(a.Number % b.Number);
+            default:
+                return null;
+        }
+    }
+
+    private static bool TryNumericLiteral(PineExpression expression, out double value)
+    {
+        if (expression is PineLiteralExpression literal)
+        {
+            if (literal.Kind == PineLiteralKind.Int)
+            {
+                value = literal.Value switch { long l => l, int i => i, double d => d, _ => 0 };
+                return true;
+            }
+            if (literal.Kind == PineLiteralKind.Float)
+            {
+                value = literal.Value is double d ? d : 0;
+                return true;
+            }
+        }
+        value = 0;
+        return false;
+    }
+
+    private static PineEval? NumericRightConstEval(PineEval leftEval, string op, double right,
+        bool truncateDiv)
+    {
+        switch (op)
+        {
+            case "+":
+                return frame => { var left = leftEval(frame); return double.IsNaN(left.Number) ? PineValue.Na : PineValue.NumberValue(left.Number + right); };
+            case "-":
+                return frame => { var left = leftEval(frame); return double.IsNaN(left.Number) ? PineValue.Na : PineValue.NumberValue(left.Number - right); };
+            case "*":
+                return frame => { var left = leftEval(frame); return double.IsNaN(left.Number) ? PineValue.Na : PineValue.NumberValue(left.Number * right); };
+            case "/":
+                if (right == 0) return _ => PineValue.Na;
+                return truncateDiv
+                    ? frame => { var left = leftEval(frame); return double.IsNaN(left.Number) ? PineValue.Na : PineValue.NumberValue(Math.Truncate(left.Number / right)); }
+                    : frame => { var left = leftEval(frame); return double.IsNaN(left.Number) ? PineValue.Na : PineValue.NumberValue(left.Number / right); };
+            case "%":
+                if (right == 0) return _ => PineValue.Na;
+                return frame => { var left = leftEval(frame); return double.IsNaN(left.Number) ? PineValue.Na : PineValue.NumberValue(left.Number % right); };
+            default:
+                return null;
+        }
+    }
+
+    private static PineEval? NumericBinaryEval(PineEval leftEval, PineEval rightEval, string op,
+        PineValueType? leftType, PineValueType? rightType, bool truncateDiv)
+    {
+        if (!IsNumericType(leftType) || !IsNumericType(rightType)) return null;
+        switch (op)
+        {
+            case "+":
+                return frame =>
+                {
+                    var left = leftEval(frame);
+                    var right = rightEval(frame);
+                    if (double.IsNaN(left.Number) || double.IsNaN(right.Number)) return PineValue.Na;
+                    return PineValue.NumberValue(left.Number + right.Number);
+                };
+            case "-":
+                return frame =>
+                {
+                    var left = leftEval(frame);
+                    var right = rightEval(frame);
+                    if (double.IsNaN(left.Number) || double.IsNaN(right.Number)) return PineValue.Na;
+                    return PineValue.NumberValue(left.Number - right.Number);
+                };
+            case "*":
+                return frame =>
+                {
+                    var left = leftEval(frame);
+                    var right = rightEval(frame);
+                    if (double.IsNaN(left.Number) || double.IsNaN(right.Number)) return PineValue.Na;
+                    return PineValue.NumberValue(left.Number * right.Number);
+                };
+            case "/":
+                return truncateDiv
+                    ? frame =>
+                    {
+                        var left = leftEval(frame);
+                        var right = rightEval(frame);
+                        if (double.IsNaN(left.Number) || double.IsNaN(right.Number) || right.Number == 0)
+                            return PineValue.Na;
+                        return PineValue.NumberValue(Math.Truncate(left.Number / right.Number));
+                    }
+                    : frame =>
+                    {
+                        var left = leftEval(frame);
+                        var right = rightEval(frame);
+                        if (double.IsNaN(left.Number) || double.IsNaN(right.Number) || right.Number == 0)
+                            return PineValue.Na;
+                        return PineValue.NumberValue(left.Number / right.Number);
+                    };
+            case "%":
+                return frame =>
+                {
+                    var left = leftEval(frame);
+                    var right = rightEval(frame);
+                    if (double.IsNaN(left.Number) || double.IsNaN(right.Number) || right.Number == 0)
+                        return PineValue.Na;
+                    return PineValue.NumberValue(left.Number % right.Number);
+                };
+            default:
+                return null;
+        }
+    }
+
     private PineEval LowerBinary(PineBinaryExpression binary, LowerScope scope)
     {
         var leftEval = LowerExpression(binary.Left, scope);
@@ -255,6 +392,13 @@ public sealed partial class PineLowering
                 return PineValue.BoolValue(result);
             };
         }
+        bool truncateDiv = _version == 5 && PineOps.IsConstInt(leftType) && PineOps.IsConstInt(rightType);
+        if (IsNumericType(leftType) && IsNumericType(rightType) &&
+            TryNumericLiteral(binary.Right, out double rightConstant) &&
+            NumericRightConstEval(leftEval, op, rightConstant, truncateDiv) is { } rightConst)
+            return rightConst;
+        if (NumericBinaryEval(leftEval, rightEval, op, leftType, rightType, truncateDiv) is { } numeric)
+            return numeric;
         return frame =>
         {
             var left = leftEval(frame);
@@ -300,12 +444,12 @@ public sealed partial class PineLowering
             var symbol = _bound.SymbolOf(nameExpr);
             if (symbol?.BuiltinValue is { } builtin && PineRunContext.IsBarSeriesName(builtin.Name))
             {
-                string seriesName = builtin.Name;
+                PineRunContext.TryBarSeriesName(builtin.Name, out var seriesKind);
                 return frame =>
                 {
                     int offset = literal ? literalOffset : ReadOffset(indexEval!, frame);
                     if (offset < 0) return PineValue.Na;
-                    return frame.Run.ReadBarSeries(seriesName, offset);
+                    return frame.Run.ReadBarSeries(seriesKind, offset);
                 };
             }
             if (symbol is not null &&
@@ -392,9 +536,13 @@ public sealed partial class PineLowering
             }
         }
         int childSite = scope.Layout.AddChildLayout(plan.Layout);
+        int stepLimit = _options.MaxStepsPerBar;
         return frame =>
         {
-            frame.Run.Step();
+            var run = frame.Run;
+            int steps = ++run.StepsThisBar;
+            if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
+            else if ((steps & 1023) == 0) run.CheckTimeBudget();
             var child = frame.GetChild(childSite, plan.Layout);
             for (int i = 0; i < argumentEvals.Length; i++)
                 child.Slots[plan.ParameterSlots[i]] = argumentEvals[i](frame);
@@ -408,6 +556,11 @@ public sealed partial class PineLowering
         if (name is null) return _ => PineValue.Na;
         var impl = PineBuiltinRegistry.Find(name);
         if (impl is null) return _ => PineValue.Na;
+        var resultType = _bound.TypeOf(call);
+        int plotIdFast = name == "plot" && _plotIds.TryGetValue(call, out int idFast) ? idFast : -1;
+        int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
+        if (LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)
+            return fast;
 
         int paramCount = binding.Arguments.Count;
         bool hasVariadic = binding.VariadicArguments.Count > 0;
@@ -429,7 +582,6 @@ public sealed partial class PineLowering
             argTypes[fixedCount + i] = _bound.TypeOf(expr);
         }
 
-        int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
         PineBuiltinOverload? overload = null;
         if (binding.Builtin is not null && binding.OverloadIndex >= 0)
         {
@@ -444,15 +596,16 @@ public sealed partial class PineLowering
                 index++;
             }
         }
-        var resultType = _bound.TypeOf(call);
-        int plotId = name == "plot" && _plotIds.TryGetValue(call, out int id) ? id : -1;
+        int plotId = plotIdFast;
         int totalArgs = fixedCount + variadicEvals.Length;
+        var args = new PineValue[totalArgs];
+        int callLine = call.Span.Line;
+        int callColumn = call.Span.Column;
 
         return frame =>
         {
-            frame.Run.SourceLine = call.Span.Line;
-            frame.Run.SourceColumn = call.Span.Column;
-            var args = new PineValue[totalArgs];
+            frame.Run.SourceLine = callLine;
+            frame.Run.SourceColumn = callColumn;
             for (int i = 0; i < fixedCount; i++)
                 args[i] = fixedEvals[i] is { } eval ? eval(frame) : PineValue.Missing;
             for (int i = 0; i < variadicEvals.Length; i++)
@@ -597,11 +750,25 @@ public sealed partial class PineLowering
         int iteratorSlot = DeclarationSlot(scope, symbol, type, false, forTo.Iterator);
         var fromEval = LowerExpression(forTo.From, scope);
         var toEval = LowerExpression(forTo.To, scope);
+        bool toIsLiteral = forTo.To is PineLiteralExpression;
         PineEval? byEval = forTo.By is null ? null : LowerExpression(forTo.By, scope);
-        var body = LowerStatement(forTo.Body, scope);
+        PineExec body;
+        SourceSpan bodySpan;
+        if (forTo.Body is PineBlockStatement singleBlock && singleBlock.Statements.Count == 1)
+        {
+            body = LowerStatementCore(singleBlock.Statements[0], scope);
+            bodySpan = singleBlock.Statements[0].Span;
+        }
+        else
+        {
+            body = LowerStatement(forTo.Body, scope);
+            bodySpan = forTo.Body.Span;
+        }
         var fallback = PineOps.Default(_bound.TypeOf(forTo), _version);
         int version = _version;
         var span = forTo.Span;
+        bool checkCompletion = ContainsCompletion(forTo.Body);
+        int stepLimit = _options.MaxStepsPerBar;
         return frame =>
         {
             double from = fromEval(frame).Number;
@@ -619,25 +786,37 @@ public sealed partial class PineLowering
             {
                 if (!firstIteration)
                 {
-                    bound = version == 6 ? toEval(frame).Number : initialTo;
+                    bound = version == 6 && !toIsLiteral ? toEval(frame).Number : initialTo;
                     if (double.IsNaN(bound)) break;
                 }
                 bool proceed = downward ? current >= bound : current <= bound;
                 if (!proceed) break;
-                frame.Run.SourceLine = span.Line;
-                frame.Run.SourceColumn = span.Column;
-                frame.Run.Step();
+                var run = frame.Run;
+                run.SourceLine = span.Line;
+                run.SourceColumn = span.Column;
+                int steps = ++run.StepsThisBar;
+                if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
+                else if ((steps & 1023) == 0) run.CheckTimeBudget();
                 frame.Slots[iteratorSlot] = PineValue.NumberValue(current);
+                run.SourceLine = bodySpan.Line;
+                run.SourceColumn = bodySpan.Column;
                 var bodyValue = body(frame);
-                var completion = frame.Run.PendingCompletion;
-                if (completion == PineCompletion.Break)
+                if (checkCompletion)
                 {
-                    frame.Run.PendingCompletion = PineCompletion.None;
-                    break;
-                }
-                if (completion == PineCompletion.Continue)
-                {
-                    frame.Run.PendingCompletion = PineCompletion.None;
+                    var completion = frame.Run.PendingCompletion;
+                    if (completion == PineCompletion.Break)
+                    {
+                        frame.Run.PendingCompletion = PineCompletion.None;
+                        break;
+                    }
+                    if (completion == PineCompletion.Continue)
+                    {
+                        frame.Run.PendingCompletion = PineCompletion.None;
+                    }
+                    else
+                    {
+                        loopValue = bodyValue;
+                    }
                 }
                 else
                 {
@@ -657,9 +836,22 @@ public sealed partial class PineLowering
         for (int i = 0; i < symbols.Count; i++)
             slots[i] = DeclarationSlot(scope, symbols[i], symbols[i].Type, false, symbols[i].Name);
         var collectionEval = LowerExpression(forIn.Collection, scope);
-        var body = LowerStatement(forIn.Body, scope);
+        PineExec body;
+        SourceSpan bodySpan;
+        if (forIn.Body is PineBlockStatement singleBlock && singleBlock.Statements.Count == 1)
+        {
+            body = LowerStatementCore(singleBlock.Statements[0], scope);
+            bodySpan = singleBlock.Statements[0].Span;
+        }
+        else
+        {
+            body = LowerStatement(forIn.Body, scope);
+            bodySpan = forIn.Body.Span;
+        }
         var fallback = PineOps.Default(_bound.TypeOf(forIn), _version);
         var span = forIn.Span;
+        bool checkCompletion = ContainsCompletion(forIn.Body);
+        int stepLimit = _options.MaxStepsPerBar;
         return frame =>
         {
             var collection = collectionEval(frame);
@@ -670,9 +862,14 @@ public sealed partial class PineLowering
             PineValue loopValue = fallback;
             for (int index = 0; index < snapshot.Length; index++)
             {
-                frame.Run.SourceLine = span.Line;
-                frame.Run.SourceColumn = span.Column;
-                frame.Run.Step();
+                var run = frame.Run;
+                run.SourceLine = span.Line;
+                run.SourceColumn = span.Column;
+                int steps = ++run.StepsThisBar;
+                if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
+                else if ((steps & 1023) == 0) run.CheckTimeBudget();
+                run.SourceLine = bodySpan.Line;
+                run.SourceColumn = bodySpan.Column;
                 if (slots.Length >= 2)
                 {
                     frame.Slots[slots[0]] = PineValue.NumberValue(index);
@@ -683,15 +880,22 @@ public sealed partial class PineLowering
                     frame.Slots[slots[0]] = snapshot[index];
                 }
                 var bodyValue = body(frame);
-                var completion = frame.Run.PendingCompletion;
-                if (completion == PineCompletion.Break)
+                if (checkCompletion)
                 {
-                    frame.Run.PendingCompletion = PineCompletion.None;
-                    break;
-                }
-                if (completion == PineCompletion.Continue)
-                {
-                    frame.Run.PendingCompletion = PineCompletion.None;
+                    var completion = frame.Run.PendingCompletion;
+                    if (completion == PineCompletion.Break)
+                    {
+                        frame.Run.PendingCompletion = PineCompletion.None;
+                        break;
+                    }
+                    if (completion == PineCompletion.Continue)
+                    {
+                        frame.Run.PendingCompletion = PineCompletion.None;
+                    }
+                    else
+                    {
+                        loopValue = bodyValue;
+                    }
                 }
                 else
                 {
@@ -705,27 +909,52 @@ public sealed partial class PineLowering
     private PineEval LowerWhile(PineWhileExpression whileExpr, LowerScope scope)
     {
         var condition = LowerExpression(whileExpr.Condition, scope);
-        var body = LowerStatement(whileExpr.Body, scope);
+        PineExec body;
+        SourceSpan bodySpan;
+        if (whileExpr.Body is PineBlockStatement singleBlock && singleBlock.Statements.Count == 1)
+        {
+            body = LowerStatementCore(singleBlock.Statements[0], scope);
+            bodySpan = singleBlock.Statements[0].Span;
+        }
+        else
+        {
+            body = LowerStatement(whileExpr.Body, scope);
+            bodySpan = whileExpr.Body.Span;
+        }
         var fallback = PineOps.Default(_bound.TypeOf(whileExpr), _version);
         var span = whileExpr.Span;
+        bool checkCompletion = ContainsCompletion(whileExpr.Body);
+        int stepLimit = _options.MaxStepsPerBar;
         return frame =>
         {
             PineValue loopValue = fallback;
             while (PineOps.Truthy(condition(frame)))
             {
-                frame.Run.SourceLine = span.Line;
-                frame.Run.SourceColumn = span.Column;
-                frame.Run.Step();
+                var run = frame.Run;
+                run.SourceLine = span.Line;
+                run.SourceColumn = span.Column;
+                int steps = ++run.StepsThisBar;
+                if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
+                else if ((steps & 1023) == 0) run.CheckTimeBudget();
+                run.SourceLine = bodySpan.Line;
+                run.SourceColumn = bodySpan.Column;
                 var bodyValue = body(frame);
-                var completion = frame.Run.PendingCompletion;
-                if (completion == PineCompletion.Break)
+                if (checkCompletion)
                 {
-                    frame.Run.PendingCompletion = PineCompletion.None;
-                    break;
-                }
-                if (completion == PineCompletion.Continue)
-                {
-                    frame.Run.PendingCompletion = PineCompletion.None;
+                    var completion = frame.Run.PendingCompletion;
+                    if (completion == PineCompletion.Break)
+                    {
+                        frame.Run.PendingCompletion = PineCompletion.None;
+                        break;
+                    }
+                    if (completion == PineCompletion.Continue)
+                    {
+                        frame.Run.PendingCompletion = PineCompletion.None;
+                    }
+                    else
+                    {
+                        loopValue = bodyValue;
+                    }
                 }
                 else
                 {

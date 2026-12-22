@@ -1,3 +1,5 @@
+using AccessibleTrader.Core.PineScript.Semantics;
+
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
 /// <summary>
@@ -66,6 +68,21 @@ internal sealed class SeriesState : IPineRollbackState, IPineBarState
     }
 }
 
+internal static class PineTaFast
+{
+    public static PineValue Cross(CrossState state, PineValue aValue, PineValue bValue,
+        PineValueType? typeA, PineValueType? typeB, bool over)
+    {
+        var prevA = PineValue.NumberValue(state.PrevA);
+        var prevB = PineValue.NumberValue(state.PrevB);
+        bool crossed = state.HasPrev && (over
+            ? PineOps.GreaterThan(aValue, bValue, typeA, typeB) && PineOps.LessOrEqual(prevA, prevB, typeA, typeB)
+            : PineOps.LessThan(aValue, bValue, typeA, typeB) && PineOps.GreaterOrEqual(prevA, prevB, typeA, typeB));
+        state.SetCurrent(aValue.Number, bValue.Number);
+        return PineValue.BoolValue(crossed);
+    }
+}
+
 internal sealed class CrossState : IPineRollbackState, IPineBarState
 {
     public bool HasPrev;
@@ -119,6 +136,11 @@ public static partial class PineBuiltinRegistry
     {
         double raw = fallback;
         if (Present(args, index, out var value)) raw = value.Number;
+        return TryLengthRaw(raw, allowZero, out length);
+    }
+
+    internal static bool TryLengthRaw(double raw, bool allowZero, out int length)
+    {
         if (double.IsNaN(raw) || double.IsInfinity(raw)) { length = 0; return false; }
         double truncated = Math.Truncate(raw);
         if (truncated < (allowZero ? 0 : 1) || truncated > PineLimits.MaxHistory)
@@ -130,14 +152,77 @@ public static partial class PineBuiltinRegistry
         return true;
     }
 
+    internal static PineValue TaSma(SeriesState state, double source, double rawLength)
+    {
+        state.SetCurrent(source, double.NaN);
+        if (!TryLengthRaw(rawLength, false, out int length)) return PineValue.Na;
+        return PineValue.NumberValue(SmaOfLast(state, source, length));
+    }
+
+    internal static PineValue TaSmoothed(SeriesState state, double source, double rawLength, bool wilder)
+    {
+        if (!TryLengthRaw(rawLength, false, out int length))
+        {
+            state.SetCurrent(source, double.NaN);
+            return PineValue.Na;
+        }
+        double result;
+        if (double.IsNaN(state.Prev))
+            result = SmaOfLast(state, source, length);
+        else
+        {
+            double alpha = wilder ? 1.0 / length : 2.0 / (length + 1.0);
+            result = alpha * source + (1.0 - alpha) * state.Prev;
+        }
+        state.SetCurrent(source, result);
+        return PineValue.NumberValue(result);
+    }
+
+    internal static PineValue TaChangeValue(SeriesState state, double source, double rawLength)
+    {
+        state.SetCurrent(source, double.NaN);
+        if (!TryLengthRaw(rawLength, true, out int length)) return PineValue.Na;
+        if (length == 0)
+            return double.IsNaN(source) ? PineValue.Na : PineValue.NumberValue(0);
+        if (state.Count <= length) return PineValue.Na;
+        double previous = state.At(length, source);
+        if (double.IsNaN(previous) || double.IsNaN(source)) return PineValue.Na;
+        return PineValue.NumberValue(source - previous);
+    }
+
+    internal static PineValue TaHighestLowest(SeriesState state, double source, double rawLength, bool highest)
+    {
+        state.SetCurrent(source, double.NaN);
+        if (!TryLengthRaw(rawLength, false, out int length)) return PineValue.Na;
+        var values = state.Values;
+        int n = values.Count;
+        if (n + 1 < length) return PineValue.Na;
+        bool any = false;
+        double result = highest ? double.NegativeInfinity : double.PositiveInfinity;
+        int start = n - (length - 1);
+        for (int back = 0; back < length; back++)
+        {
+            double value = back == 0 ? source : values[start + back - 1];
+            if (double.IsNaN(value)) continue;
+            any = true;
+            result = highest ? Math.Max(result, value) : Math.Min(result, value);
+        }
+        return any ? PineValue.NumberValue(result) : PineValue.Na;
+    }
+
     /// <summary>The mean of the last <paramref name="length"/> values, the current one included.</summary>
     private static double SmaOfLast(SeriesState state, double current, int length)
     {
-        if (length <= 0 || state.Count < length) return double.NaN;
-        double sum = 0;
-        for (int back = 0; back < length; back++)
+        if (length <= 0) return double.NaN;
+        var values = state.Values;
+        int n = values.Count;
+        if (n + 1 < length) return double.NaN;
+        if (double.IsNaN(current)) return double.NaN;
+        double sum = current;
+        int index = n - 1;
+        for (int back = 1; back < length; back++, index--)
         {
-            double value = state.At(back, current);
+            double value = values[index];
             if (double.IsNaN(value)) return double.NaN;
             sum += value;
         }
@@ -244,12 +329,15 @@ public static partial class PineBuiltinRegistry
         }
         state.SetCurrent(source, double.NaN);
         if (!TryLength(args, lengthIndex, double.NaN, out int length)) return PineValue.Na;
-        if (state.Count < length) return PineValue.Na;
+        var values = state.Values;
+        int n = values.Count;
+        if (n + 1 < length) return PineValue.Na;
         bool any = false;
         double result = highest ? double.NegativeInfinity : double.PositiveInfinity;
+        int start = n - (length - 1);
         for (int back = 0; back < length; back++)
         {
-            double value = state.At(back, source);
+            double value = back == 0 ? source : values[start + back - 1];
             if (double.IsNaN(value)) continue;
             any = true;
             result = highest ? Math.Max(result, value) : Math.Min(result, value);

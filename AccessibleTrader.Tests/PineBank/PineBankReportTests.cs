@@ -256,7 +256,7 @@ public class PineBankReportTests
         Assert.False(string.IsNullOrWhiteSpace(text));
         Assert.DoesNotContain("\u2014", text);
         Assert.Contains("Case harness-selftest: Harness selftest, SYNTHETIC, 1 day, 60 bars, 3 plots", text);
-        Assert.Contains("  ATT: not implemented", text);
+        Assert.Contains("  ATT: 3 of 3 plots match", text);
         Assert.Contains("Scorecard, ATT:", text);
     }
 }
