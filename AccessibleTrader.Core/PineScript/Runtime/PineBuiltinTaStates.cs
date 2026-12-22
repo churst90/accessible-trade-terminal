@@ -282,3 +282,469 @@ internal sealed class CciState : IPineRollbackState, IPineBarState
 
     private sealed record CciSnapshot(object Values, double Prev, bool Pending, double PendingPrev);
 }
+
+internal sealed class CmoState : IPineRollbackState, IPineBarState
+{
+    public NonNaState Up = new();
+    public NonNaState Down = new();
+    public double PrevSource = double.NaN;
+    private bool _pending;
+    private double _pendingSource;
+
+    public void SetSource(double source) { _pending = true; _pendingSource = source; }
+
+    public void CommitBar()
+    {
+        Up.CommitBar();
+        Down.CommitBar();
+        if (_pending) { PrevSource = _pendingSource; _pending = false; }
+    }
+
+    public object Snapshot() => new CmoSnapshot(Up.Snapshot(), Down.Snapshot(), PrevSource, _pending, _pendingSource);
+
+    public void Restore(object snapshot)
+    {
+        var o = (CmoSnapshot)snapshot;
+        Up.Restore(o.Up);
+        Down.Restore(o.Down);
+        PrevSource = o.PrevSource;
+        _pending = o.Pending;
+        _pendingSource = o.PendingSource;
+    }
+
+    private sealed record CmoSnapshot(object Up, object Down, double PrevSource, bool Pending, double PendingSource);
+}
+
+internal sealed class TsiState : IPineRollbackState, IPineBarState
+{
+    public SeriesState LongMomentum = new() { SkipNa = true };
+    public SeriesState LongAbs = new() { SkipNa = true };
+    public SeriesState ShortMomentum = new() { SkipNa = true };
+    public SeriesState ShortAbs = new() { SkipNa = true };
+    public double PrevSource = double.NaN;
+    private bool _pending;
+    private double _pendingSource;
+
+    public void SetSource(double source) { _pending = true; _pendingSource = source; }
+
+    public void CommitBar()
+    {
+        LongMomentum.CommitBar();
+        LongAbs.CommitBar();
+        ShortMomentum.CommitBar();
+        ShortAbs.CommitBar();
+        if (_pending) { PrevSource = _pendingSource; _pending = false; }
+    }
+
+    public object Snapshot() => new TsiSnapshot(LongMomentum.Snapshot(), LongAbs.Snapshot(),
+        ShortMomentum.Snapshot(), ShortAbs.Snapshot(), PrevSource, _pending, _pendingSource);
+
+    public void Restore(object snapshot)
+    {
+        var o = (TsiSnapshot)snapshot;
+        LongMomentum.Restore(o.LongMomentum);
+        LongAbs.Restore(o.LongAbs);
+        ShortMomentum.Restore(o.ShortMomentum);
+        ShortAbs.Restore(o.ShortAbs);
+        PrevSource = o.PrevSource;
+        _pending = o.Pending;
+        _pendingSource = o.PendingSource;
+    }
+
+    private sealed record TsiSnapshot(object LongMomentum, object LongAbs, object ShortMomentum,
+        object ShortAbs, double PrevSource, bool Pending, double PendingSource);
+}
+
+internal sealed class DmiState : IPineRollbackState, IPineBarState
+{
+    public SeriesState Tr = new() { SkipNa = true };
+    public SeriesState Plus = new() { SkipNa = true };
+    public SeriesState Minus = new() { SkipNa = true };
+    public SeriesState Dx = new() { SkipNa = true };
+    public double PrevHigh = double.NaN;
+    public double PrevLow = double.NaN;
+    private bool _pending;
+    private double _pendingHigh;
+    private double _pendingLow;
+
+    public void SetCurrent(double high, double low)
+    {
+        _pending = true;
+        _pendingHigh = high;
+        _pendingLow = low;
+    }
+
+    public void CommitBar()
+    {
+        Tr.CommitBar();
+        Plus.CommitBar();
+        Minus.CommitBar();
+        Dx.CommitBar();
+        if (_pending)
+        {
+            PrevHigh = _pendingHigh;
+            PrevLow = _pendingLow;
+            _pending = false;
+        }
+    }
+
+    public object Snapshot() => new DmiSnapshot(Tr.Snapshot(), Plus.Snapshot(), Minus.Snapshot(), Dx.Snapshot(),
+        PrevHigh, PrevLow, _pending, _pendingHigh, _pendingLow);
+
+    public void Restore(object snapshot)
+    {
+        var o = (DmiSnapshot)snapshot;
+        Tr.Restore(o.Tr);
+        Plus.Restore(o.Plus);
+        Minus.Restore(o.Minus);
+        Dx.Restore(o.Dx);
+        PrevHigh = o.PrevHigh;
+        PrevLow = o.PrevLow;
+        _pending = o.Pending;
+        _pendingHigh = o.PendingHigh;
+        _pendingLow = o.PendingLow;
+    }
+
+    private sealed record DmiSnapshot(object Tr, object Plus, object Minus, object Dx,
+        double PrevHigh, double PrevLow, bool Pending, double PendingHigh, double PendingLow);
+}
+
+internal sealed class RunningExtremeState : IPineRollbackState, IPineBarState
+{
+    public double Best = double.NaN;
+    private bool _pending;
+    private double _pendingBest;
+
+    public void SetCurrent(double best) { _pending = true; _pendingBest = best; }
+
+    public void CommitBar()
+    {
+        if (_pending) { Best = _pendingBest; _pending = false; }
+    }
+
+    public object Snapshot() => new ExtremeSnapshot(Best, _pending, _pendingBest);
+
+    public void Restore(object snapshot)
+    {
+        var o = (ExtremeSnapshot)snapshot;
+        Best = o.Best;
+        _pending = o.Pending;
+        _pendingBest = o.PendingBest;
+    }
+
+    private sealed record ExtremeSnapshot(double Best, bool Pending, double PendingBest);
+}
+
+internal sealed class CumulativeState : IPineRollbackState, IPineBarState
+{
+    public bool HasValue;
+    public double Sum;
+    private bool _pending;
+    private bool _pendingValid;
+    private double _pendingValue;
+
+    public void SetCurrent(double value)
+    {
+        _pending = true;
+        _pendingValid = !double.IsNaN(value);
+        _pendingValue = value;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        _pending = false;
+        if (!_pendingValid) return;
+        Sum = (HasValue ? Sum : 0) + _pendingValue;
+        HasValue = true;
+    }
+
+    public object Snapshot() => new CumulativeSnapshot(HasValue, Sum, _pending, _pendingValid, _pendingValue);
+
+    public void Restore(object snapshot)
+    {
+        var o = (CumulativeSnapshot)snapshot;
+        HasValue = o.HasValue;
+        Sum = o.Sum;
+        _pending = o.Pending;
+        _pendingValid = o.PendingValid;
+        _pendingValue = o.PendingValue;
+    }
+
+    private sealed record CumulativeSnapshot(bool HasValue, double Sum, bool Pending, bool PendingValid, double PendingValue);
+}
+
+internal sealed class ValueWhenState : IPineRollbackState, IPineBarState
+{
+    public List<PineValue> Events = new();
+    private bool _pending;
+    private bool _pendingCondition;
+    private PineValue _pendingSource;
+
+    public void SetCurrent(bool condition, PineValue source)
+    {
+        _pending = true;
+        _pendingCondition = condition;
+        _pendingSource = source;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        _pending = false;
+        if (!_pendingCondition) return;
+        Events.Add(_pendingSource);
+        if (Events.Count > 2 * PineLimits.MaxHistory)
+            Events.RemoveRange(0, Events.Count - PineLimits.MaxHistory);
+    }
+
+    public object Snapshot() => new ValueWhenSnapshot(new List<PineValue>(Events), _pending,
+        _pendingCondition, _pendingSource);
+
+    public void Restore(object snapshot)
+    {
+        var o = (ValueWhenSnapshot)snapshot;
+        Events.Clear();
+        Events.AddRange(o.Events);
+        _pending = o.Pending;
+        _pendingCondition = o.PendingCondition;
+        _pendingSource = o.PendingSource;
+    }
+
+    private sealed record ValueWhenSnapshot(List<PineValue> Events, bool Pending,
+        bool PendingCondition, PineValue PendingSource);
+}
+
+internal sealed class ScalarState : IPineRollbackState, IPineBarState
+{
+    public double Value = double.NaN;
+    private bool _pending;
+    private double _pendingValue;
+
+    public void SetCurrent(double value) { _pending = true; _pendingValue = value; }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        Value = _pendingValue;
+        _pending = false;
+    }
+
+    public object Snapshot() => new ScalarSnapshot(Value, _pending, _pendingValue);
+
+    public void Restore(object snapshot)
+    {
+        var o = (ScalarSnapshot)snapshot;
+        Value = o.Value;
+        _pending = o.Pending;
+        _pendingValue = o.PendingValue;
+    }
+
+    private sealed record ScalarSnapshot(double Value, bool Pending, double PendingValue);
+}
+
+internal sealed class VwapState : IPineRollbackState, IPineBarState
+{
+    public double SumPV;
+    public double SumV;
+    public double SumPV2;
+    public bool Started;
+    public int DayKey;
+    private bool _pending;
+    private double _pendingPV;
+    private double _pendingV;
+    private double _pendingPV2;
+    private bool _pendingStarted;
+    private int _pendingDay;
+
+    public void SetCurrent(double sumPV, double sumV, double sumPV2, bool started, int dayKey)
+    {
+        _pending = true;
+        _pendingPV = sumPV;
+        _pendingV = sumV;
+        _pendingPV2 = sumPV2;
+        _pendingStarted = started;
+        _pendingDay = dayKey;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        SumPV = _pendingPV;
+        SumV = _pendingV;
+        SumPV2 = _pendingPV2;
+        Started = _pendingStarted;
+        DayKey = _pendingDay;
+        _pending = false;
+    }
+
+    public object Snapshot() => new VwapSnapshot(SumPV, SumV, SumPV2, Started, DayKey,
+        _pending, _pendingPV, _pendingV, _pendingPV2, _pendingStarted, _pendingDay);
+
+    public void Restore(object snapshot)
+    {
+        var o = (VwapSnapshot)snapshot;
+        SumPV = o.SumPV; SumV = o.SumV; SumPV2 = o.SumPV2; Started = o.Started; DayKey = o.DayKey;
+        _pending = o.Pending; _pendingPV = o.PendingPV; _pendingV = o.PendingV;
+        _pendingPV2 = o.PendingPV2; _pendingStarted = o.PendingStarted; _pendingDay = o.PendingDay;
+    }
+
+    private sealed record VwapSnapshot(double SumPV, double SumV, double SumPV2, bool Started, int DayKey,
+        bool Pending, double PendingPV, double PendingV, double PendingPV2, bool PendingStarted, int PendingDay);
+}
+
+internal sealed class SarState : IPineRollbackState, IPineBarState
+{
+    public double Result = double.NaN;
+    public double MaxMin = double.NaN;
+    public double Acceleration = double.NaN;
+    public bool IsBelow;
+    private bool _pending;
+    private double _pendingResult = double.NaN;
+    private double _pendingMaxMin = double.NaN;
+    private double _pendingAcceleration = double.NaN;
+    private bool _pendingIsBelow;
+
+    public void SetCurrent(double result, double maxMin, double acceleration, bool isBelow)
+    {
+        _pending = true;
+        _pendingResult = result;
+        _pendingMaxMin = maxMin;
+        _pendingAcceleration = acceleration;
+        _pendingIsBelow = isBelow;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending) return;
+        Result = _pendingResult;
+        MaxMin = _pendingMaxMin;
+        Acceleration = _pendingAcceleration;
+        IsBelow = _pendingIsBelow;
+        _pending = false;
+    }
+
+    public object Snapshot() => new SarSnapshot(Result, MaxMin, Acceleration, IsBelow,
+        _pending, _pendingResult, _pendingMaxMin, _pendingAcceleration, _pendingIsBelow);
+
+    public void Restore(object snapshot)
+    {
+        var o = (SarSnapshot)snapshot;
+        Result = o.Result; MaxMin = o.MaxMin; Acceleration = o.Acceleration; IsBelow = o.IsBelow;
+        _pending = o.Pending; _pendingResult = o.PendingResult; _pendingMaxMin = o.PendingMaxMin;
+        _pendingAcceleration = o.PendingAcceleration; _pendingIsBelow = o.PendingIsBelow;
+    }
+
+    private sealed record SarSnapshot(double Result, double MaxMin, double Acceleration, bool IsBelow,
+        bool Pending, double PendingResult, double PendingMaxMin, double PendingAcceleration, bool PendingIsBelow);
+}
+
+internal sealed class SupertrendState : IPineRollbackState, IPineBarState
+{
+    public SeriesState Atr = new() { SkipNa = true };
+    public double Lower = double.NaN;
+    public double Upper = double.NaN;
+    public double SuperTrend = double.NaN;
+    public double Direction = double.NaN;
+    private bool _pending;
+    private double _pendingLower = double.NaN;
+    private double _pendingUpper = double.NaN;
+    private double _pendingSuperTrend = double.NaN;
+    private double _pendingDirection = double.NaN;
+
+    public void SetCurrent(double lower, double upper, double superTrend, double direction)
+    {
+        _pending = true;
+        _pendingLower = lower;
+        _pendingUpper = upper;
+        _pendingSuperTrend = superTrend;
+        _pendingDirection = direction;
+    }
+
+    public void CommitBar()
+    {
+        Atr.CommitBar();
+        if (!_pending) return;
+        Lower = _pendingLower;
+        Upper = _pendingUpper;
+        SuperTrend = _pendingSuperTrend;
+        Direction = _pendingDirection;
+        _pending = false;
+    }
+
+    public object Snapshot() => new SupertrendSnapshot(Atr.Snapshot(), Lower, Upper, SuperTrend, Direction,
+        _pending, _pendingLower, _pendingUpper, _pendingSuperTrend, _pendingDirection);
+
+    public void Restore(object snapshot)
+    {
+        var o = (SupertrendSnapshot)snapshot;
+        Atr.Restore(o.Atr);
+        Lower = o.Lower; Upper = o.Upper; SuperTrend = o.SuperTrend; Direction = o.Direction;
+        _pending = o.Pending; _pendingLower = o.PendingLower; _pendingUpper = o.PendingUpper;
+        _pendingSuperTrend = o.PendingSuperTrend; _pendingDirection = o.PendingDirection;
+    }
+
+    private sealed record SupertrendSnapshot(object Atr, double Lower, double Upper, double SuperTrend,
+        double Direction, bool Pending, double PendingLower, double PendingUpper,
+        double PendingSuperTrend, double PendingDirection);
+}
+
+internal sealed class PivotState : IPineRollbackState, IPineBarState
+{
+    public bool HasPrev;
+    public double PrevHigh;
+    public double PrevLow;
+    public double PrevClose;
+    public double PrevOpen;
+    public bool CurStarted;
+    public double CurHigh;
+    public double CurLow;
+    public double CurClose;
+    public double CurOpen;
+    public double[] LastLevels = new double[11];
+    private bool _pending;
+    private PivotState? _pendingState;
+
+    public void SetCurrent(PivotState value)
+    {
+        _pending = true;
+        _pendingState = value;
+    }
+
+    public void CommitBar()
+    {
+        if (!_pending || _pendingState is null) return;
+        var s = _pendingState;
+        HasPrev = s.HasPrev; PrevHigh = s.PrevHigh; PrevLow = s.PrevLow;
+        PrevClose = s.PrevClose; PrevOpen = s.PrevOpen;
+        CurStarted = s.CurStarted; CurHigh = s.CurHigh; CurLow = s.CurLow;
+        CurClose = s.CurClose; CurOpen = s.CurOpen;
+        LastLevels = (double[])s.LastLevels.Clone();
+        _pending = false;
+        _pendingState = null;
+    }
+
+    public PivotState Copy() => new()
+    {
+        HasPrev = HasPrev, PrevHigh = PrevHigh, PrevLow = PrevLow, PrevClose = PrevClose, PrevOpen = PrevOpen,
+        CurStarted = CurStarted, CurHigh = CurHigh, CurLow = CurLow, CurClose = CurClose, CurOpen = CurOpen,
+        LastLevels = (double[])LastLevels.Clone(),
+    };
+
+    public object Snapshot() => new PivotSnapshot(Copy(), _pending, _pendingState?.Copy());
+
+    public void Restore(object snapshot)
+    {
+        var o = (PivotSnapshot)snapshot;
+        var s = o.State;
+        HasPrev = s.HasPrev; PrevHigh = s.PrevHigh; PrevLow = s.PrevLow;
+        PrevClose = s.PrevClose; PrevOpen = s.PrevOpen;
+        CurStarted = s.CurStarted; CurHigh = s.CurHigh; CurLow = s.CurLow;
+        CurClose = s.CurClose; CurOpen = s.CurOpen;
+        LastLevels = (double[])s.LastLevels.Clone();
+        _pending = o.Pending;
+        _pendingState = o.PendingState?.Copy();
+    }
+
+    private sealed record PivotSnapshot(PivotState State, bool Pending, PivotState? PendingState);
+}

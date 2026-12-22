@@ -24,10 +24,16 @@ public sealed class AttPineEngine : IPineBankEngine
         }
 
         var (multiplier, period) = Timeframe(c.IntervalSeconds);
+        string timeZone = c.Symbol.StartsWith("BATS:", StringComparison.Ordinal) ||
+                          c.Symbol.StartsWith("NYSE:", StringComparison.Ordinal) ||
+                          c.Symbol.StartsWith("NASDAQ:", StringComparison.Ordinal)
+            ? "America/New_York"
+            : "Etc/UTC";
         var options = new PineRuntimeOptions
         {
             TimeframeMultiplier = multiplier,
             TimeframePeriod = period,
+            TimeZone = timeZone,
             CancellationToken = ct,
         };
         var runner = PineRunner.Create(bound, options);

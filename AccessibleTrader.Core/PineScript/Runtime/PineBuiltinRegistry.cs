@@ -58,6 +58,9 @@ public static partial class PineBuiltinRegistry
         RegisterLibraryMathColor();
         RegisterLibraryOutput();
         RegisterLibraryTaCore();
+        RegisterLibraryTaOsc();
+        RegisterLibraryTaWindows();
+        RegisterLibraryTaTrend();
     }
 
     public static bool Has(string name) => Registry.ContainsKey(name);
