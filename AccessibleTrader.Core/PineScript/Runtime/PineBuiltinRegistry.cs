@@ -49,6 +49,8 @@ public static partial class PineBuiltinRegistry
     {
         RegisterCore();
         RegisterArrays();
+        RegisterMaps();
+        RegisterMatrices();
         RegisterTa();
     }
 
@@ -254,6 +256,8 @@ public static partial class PineBuiltinRegistry
             var kind = PineOps.KindOf(ArgType(ctx, 0));
             if (kind == PineTypeKind.String)
                 return PineValue.StringValue(value.AsString ?? string.Empty);
+            if (kind is PineTypeKind.Enum or PineTypeKind.AnyEnum)
+                return PineValue.StringValue(value.Reference is PineEnumValue enumValue ? enumValue.Title : "na");
             if (kind == PineTypeKind.Bool)
                 return PineValue.StringValue(double.IsNaN(value.Number) ? "na" : value.Number != 0 ? "true" : "false");
             if (double.IsNaN(value.Number)) return PineValue.StringValue("NaN");
@@ -268,6 +272,7 @@ public static partial class PineBuiltinRegistry
         foreach (string name in new[]
                  {
                      "input", "input.int", "input.float", "input.bool", "input.string", "input.source",
+                     "input.enum",
                  })
         {
             Register(name, (ctx, args) =>

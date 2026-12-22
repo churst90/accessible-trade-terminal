@@ -164,6 +164,12 @@ public sealed partial class PineLowering
         var symbol = _bound.SymbolOf(member);
         if (symbol?.BuiltinValue is { } builtin)
             return LowerBuiltinValue(builtin.Name);
+        if (symbol?.Kind == PineSymbolKind.EnumMember && symbol.EnumName is { } enumName &&
+            _enumValues.TryGetValue(enumName + "." + symbol.Name, out var enumValue))
+        {
+            var captured = enumValue;
+            return _ => PineValue.ReferenceValue(captured);
+        }
         var targetEval = LowerExpression(member.Target, scope);
         int field = ResolveFieldIndex(member);
         if (field < 0)

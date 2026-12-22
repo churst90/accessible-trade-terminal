@@ -83,6 +83,7 @@ public sealed partial class PineLowering
     private readonly PineFrameLayout _globalLayout;
     private readonly LowerScope _globalScope;
     private readonly Dictionary<string, PineTypePlan> _types = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PineEnumValue> _enumValues = new(StringComparer.Ordinal);
     private readonly Dictionary<PineFunctionInfo, PineFunctionPlan> _plans =
         new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<PineFunctionInfo, LowerScope> _planScopes =
@@ -122,6 +123,7 @@ public sealed partial class PineLowering
 
         CreateFunctionPlans();
         BuildTypes();
+        BuildEnums();
 
         foreach (var plan in _planList)
             LowerFunctionPlan(plan);
@@ -430,6 +432,23 @@ public sealed partial class PineLowering
                 _plans[info] = plan;
                 _planScopes[info] = scope;
                 _planList.Add(plan);
+            }
+        }
+    }
+
+    private void BuildEnums()
+    {
+        foreach (var statement in _bound.Tree.Statements)
+        {
+            if (statement is not PineEnumDeclaration enumDecl) continue;
+            foreach (var member in enumDecl.Members)
+            {
+                string title = member.Value is PineLiteralExpression
+                    { Kind: PineLiteralKind.String, Value: string text }
+                    ? text
+                    : member.Name;
+                string key = enumDecl.Name + "." + member.Name;
+                _enumValues[key] = new PineEnumValue(enumDecl.Name, member.Name, title);
             }
         }
     }

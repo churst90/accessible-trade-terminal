@@ -42,6 +42,7 @@ public static class PineOps
             case PineTypeKind.Reference:
             case PineTypeKind.Tuple:
             case PineTypeKind.Enum:
+            case PineTypeKind.AnyEnum:
             case PineTypeKind.Unique:
                 return value.Reference is null;
             case PineTypeKind.Na:

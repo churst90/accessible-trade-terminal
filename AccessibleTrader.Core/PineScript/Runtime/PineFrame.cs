@@ -5,6 +5,7 @@ namespace AccessibleTrader.Core.PineScript.Runtime;
 internal static class PineLimits
 {
     public const int MaxHistory = 5000;
+    public const int MaxCollectionElements = 100_000;
 }
 
 internal sealed class PineSeriesBuffer
