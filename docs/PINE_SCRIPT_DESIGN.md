@@ -619,6 +619,29 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   checked against TradingView's own compiler; a named argument at column 0 inside parentheses is
   accepted (as pynescript does) but not confirmed there.
 
+### Phase 2 result (2026-12-21)
+
+- **Built.** `AccessibleTrader.Core/PineScript/Semantics/`: the binder (`PineBinder.Bind`), types and
+  qualifiers, scopes, overload choice, 37 stable `PINE2xxx` codes, and `pine-builtins.json` read from
+  TradingView's v5 and v6 Reference Manuals (interface facts only). `StrategyLab pine-bind` runs it over
+  folders. Built by DeepSeek from Claude's handoff; reviewed, checked on TradingView and fixed by Claude
+  (CHANGES has both).
+- **The catalogue is read per form.** The reference page shows one form of a function at a time; the
+  first capture gave every form the first form's types. Each form is now opened and read on its own.
+  The capture recipe is in the local bank's `tools/README.txt`.
+- **TradingView's compiler is the judge, not the handoff.** Every one of the 64 error fixtures was
+  compiled on TradingView: three fixtures were wrong and were corrected. TradingView also overruled two
+  of the handoff's rules (`int / int` stays `int`; qualifiers are not checked on arrays, matrices, maps,
+  labels or `chart.point`) and three of DeepSeek's corrections (`math.isfinite` does not exist;
+  `ta.highest` and `ta.lowest` reject a bool source). Rule: never change the catalogue or a rule to quiet
+  a script; ask the compiler. Only line, column and category from TradingView are kept in the repo.
+- **The corpus.** 237 of the 243 local scripts bind clean, 2 do not parse, and the other 4 have real
+  errors that TradingView reports too. In the wider source set, all 18 errors are of kinds TradingView
+  rejects. Performance: 2,007 lines in 43 ms (target 100 ms).
+- **Known limits, kept.** `simple` on a parameter of a user-defined type is an error on TradingView
+  ("use series") and is not reported yet. A v5 duplicate argument (a warning on TradingView) is not
+  reported. Where TradingView points at the start of the statement, the fixtures keep the exact place.
+
 ### Other tests
 
 - **Language unit tests** with hand-worked expected values, one rule per test (what each statement,
@@ -651,7 +674,7 @@ relative (S, M, L, XL), not promises.
 | --- | --- | --- | --- |
 | 0. Bank and harness | the case format, the harness, the first 15 cases captured (Claude captures them), PineTS as a second reference with a scorecard per engine, licence notes | the harness runs, fails each case honestly with "not implemented" for ours, and prints PineTS's score |M, **done 2026-12-21** (Phase 0 result, above) |
 | 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L, **done 2026-12-21** (Phase 1 result, above) |
-| 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L |
+| 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L, **done 2026-12-21** (Phase 2 result, above) |
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL |
 | 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L |

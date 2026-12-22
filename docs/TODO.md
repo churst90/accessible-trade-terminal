@@ -431,7 +431,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   result"): `StrategyLab pine-bank`, 30 local cases (15 new indicators on AEP 1D and BTCUSD 4h),
   PineTS 99 of 113 plots; captured cases stay local (TradingView's data). **Phase 1 done 2026-12-21**
   (plan, "Phase 1 result"): the parser in `Core/PineScript/Syntax/`, 241 of 243 local scripts parse,
-  no disagreement with pynescript; not wired to the app yet. **Next: phase 2, the binder and types.**
+  no disagreement with pynescript; not wired to the app yet. **Phase 2 done 2026-12-21** (plan,
+  "Phase 2 result"): the binder in `Core/PineScript/Semantics/`, 64 error fixtures each checked on
+  TradingView's compiler, 237 of 243 local scripts bind clean and the other 4 are real errors.
+  **Next: phase 3, the runtime core.** Left from phase 2: `simple` on a user-type parameter is not
+  rejected (TradingView says "use series"); v5 duplicate-argument warnings not reported.
   Left from phase 1: `b = (` at a line end before a new statement loses that statement; pynescript's 2
   timeouts not compared; a column-0 named argument inside parentheses not confirmed on TradingView.
   Left from phase 0: the three PineTS-miss cases the plan names (MFI, ADX, Supertrend's
