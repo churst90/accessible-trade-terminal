@@ -560,6 +560,21 @@ namespace AccessibleTrader.Core.Services
                 // Gradient speech — provider opts component into qualitative momentum language.
                 UsesGradientSpeech = meta.UsesGradientSpeech,
 
+                PineKind = meta.PineKind,
+                ScriptLine = meta.ScriptLine,
+                ScriptOutputName = meta.ScriptOutputName,
+                PineTitle = meta.PineTitle,
+                PineText = meta.PineText,
+                PineFallbackName = meta.PineFallbackName,
+                PineFormat = meta.PineFormat,
+                PinePrecision = meta.PinePrecision,
+                PineIsGradient = meta.PineIsGradient,
+                PineIsContinuous = meta.PineIsContinuous,
+                SayColourChanges = meta.DefaultSayColourChanges,
+                SpeechNote = meta.SpeechNote,
+                PineFillUpperName = meta.PineFillUpperName,
+                PineFillLowerName = meta.PineFillLowerName,
+
                 // Zone line — proximity earcon fired by NavigationFeedbackManager when cursor bar overlaps this level.
                 IsZoneLine = meta.DefaultIsZoneLine,
                 IsDrawn = meta.DefaultIsDrawn ?? true,

@@ -2,6 +2,7 @@ using System.Globalization;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services.Analysis;
 using AccessibleTrader.Core.Services.Audio;
 
@@ -800,6 +801,19 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     var compData = series.GetComponentData(comp.Name);
                     if (compData == null || dataIndex >= compData.Length) continue;
                     yield return (compData[dataIndex], name);
+                }
+
+                // A Pine script's hlines on the price pane are price levels and join near-level,
+                // named by their titles. In a sub-pane they are indicator units and stay out.
+                if (PineSpeech.IsPine(series)
+                    && string.Equals(series.Pane, "Main", StringComparison.OrdinalIgnoreCase)
+                    && !series.IsMuted)
+                {
+                    foreach (var level in series.Levels)
+                    {
+                        if (!level.IsVisible || !level.IsDrawn || double.IsNaN(level.Value)) continue;
+                        yield return (level.Value, level.Name);
+                    }
                 }
             }
 

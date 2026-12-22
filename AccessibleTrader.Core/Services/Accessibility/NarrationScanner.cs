@@ -1,4 +1,5 @@
 using System.Globalization;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services.Analysis;
 using AccessibleTrader.Core.Services.Input;
 using AccessibleTrader.Core.Services.Rendering;
@@ -64,6 +65,21 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
         /// <summary>Last zone and crossover state for oscillator transition detection.</summary>
         private readonly Dictionary<string, (ZoneStatus Zone, CrossoverStatus Crossover)> _lastOscState = new();
+
+        /// <summary>Per-component Pine colour tracking (last name, brake counters, tint run length).</summary>
+        private readonly Dictionary<string, PineColourState> _pineColour = new();
+        /// <summary>The bar index narration was seeded at, for the Pine colour seed-scan silence.</summary>
+        private readonly Dictionary<string, int> _pineSeedBar = new();
+
+        private sealed class PineColourState
+        {
+            public string? Last;
+            public bool HavePrevious;
+            public int ConsecutiveChanges;
+            public int Stable;
+            public bool BrakeActive;
+            public int RunLength;
+        }
 
         /// <summary>Last known price position relative to cloud boundaries: "inside", "above" or "below".</summary>
         private readonly Dictionary<string, string> _lastCloudPosition = new();
@@ -177,6 +193,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             SeedZoneLineState(series, state);
             SeedCloudState(series, state);
             SeedProfileState(series, state);
+            SeedPineColourState(series, state);
         }
 
         /// <summary>Narration was switched off for this series — drop its tracking to keep the dictionaries lean.</summary>
@@ -199,6 +216,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
             RemoveByPrefix(_lastPriceAbovePoc, prefix);
             RemoveByPrefix(_lastValueAreaSide, prefix);
             RemoveByPrefix(_lastPoc, prefix);
+            RemoveByPrefix(_pineColour, prefix);
+            _pineSeedBar.Remove(seriesId);
         }
 
         private static void RemoveByPrefix<T>(Dictionary<string, T> map, string prefix)
@@ -290,6 +309,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (!SeriesNarrationScope.ComponentNarrates(series, comp)) continue;
                 if (!IsMarkerDisplayType(comp.DisplayType)) continue;
                 if (comp.UsesGradientSpeech) continue;
+                if (PineSpeech.IsPine(series) && comp.PineIsContinuous) continue;
 
                 // A mark painted in hindsight (a low drawn on the bar it happened, found bars
                 // later) is spoken on a bar close only: an intra-bar tick can paint it and the
@@ -386,7 +406,12 @@ namespace AccessibleTrader.Core.Services.Accessibility
             // return above on purpose, and playback never reaches this scan at all.
             ReadValueAtClose(series, state, toIndex, utterance);
 
+            ScanPineColourChanges(series, state, toIndex, utterance);
+
             // 2. Oscillator zone transitions.
+            // A Pine script's zones come only from its own hlines (level crosses above), never
+            // from the built-in oscillator context definitions.
+            if (PineSpeech.IsPine(series)) return;
 
             var indexedState = state with { CurrentDataIndex = toIndex };
             foreach (var oscContext in _contextAnalyzer.AnalyzeAll(series, indexedState))
@@ -696,7 +721,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (!comp.IsVisible || comp.IsMuted) continue;
                 if (!SeriesNarrationScope.ComponentNarrates(series, comp)) continue;
                 if (comp.IsZoneLine || comp.UsesGradientSpeech) continue;
-                if (IsMarkerDisplayType(comp.DisplayType)) continue;
+                if (PineSpeech.IsPine(series) && comp.PineKind is "fill" or "bgcolor" or "barcolor" or "alert") continue;
+                if (IsMarkerDisplayType(comp.DisplayType)
+                    && !(PineSpeech.IsPine(series) && comp.PineIsContinuous)) continue;
 
                 if (comp.DisplayType == ComponentDisplayType.Oscillator) return comp;
                 // Line, histogram OR bar. The real Volume component is a Bar (CoreIndicatorProvider),
@@ -705,7 +732,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 // advising exactly that. The test that "proved" the advice modelled volume as a
                 // histogram. Match production, not the fixture.
                 if (fallback == null &&
-                    (comp.DisplayType == ComponentDisplayType.Line || SeriesNarrationScope.IsReadingDisplay(comp.DisplayType)))
+                    (comp.DisplayType == ComponentDisplayType.Line || SeriesNarrationScope.IsReadingDisplay(comp.DisplayType)
+                     || (PineSpeech.IsPine(series) && comp.PineIsContinuous)))
                     fallback = comp;
             }
             return fallback;
@@ -743,6 +771,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
         {
             if (series.Levels.Count == 0) return;
             if (string.Equals(series.Pane, "Main", StringComparison.OrdinalIgnoreCase)) return;
+            if (PineSpeech.IsPine(series) && (!series.IsVisible || series.IsMuted)) return;
 
             var comp = PrimaryReading(series);
             if (comp == null) return;
@@ -784,7 +813,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 {
                     string? band = nowAbove ? level.AboveLabel : level.BelowLabel;
                     if (!string.IsNullOrWhiteSpace(band)) entered.Add(band!);
-                    else (nowAbove ? above : below).Add(LevelPhrase(level));
+                    else (nowAbove ? above : below).Add(LevelPhraseFor(series, level));
                 }
 
                 _lastAboveLevel[key] = nowAbove;
@@ -834,7 +863,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     string key = $"{series.Id}:{comp.Name}:{level.Name}";
                     bool nowAbove = val > level.Value;
                     if (_lastAboveLevel.TryGetValue(key, out bool wasAbove) && wasAbove != nowAbove)
-                        (nowAbove ? above : below).Add(LevelPhrase(level));
+                        (nowAbove ? above : below).Add(LevelPhraseFor(series, level));
                     _lastAboveLevel[key] = nowAbove;
                 }
 
@@ -870,10 +899,18 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 : $"{name}, {level.Value.ToString("0.####", CultureInfo.InvariantCulture)}";
         }
 
+        private static string LevelPhraseFor(ChartSeries series, LevelConfig level)
+        {
+            if (PineSpeech.IsPine(series) && level.Name.StartsWith("Level ", StringComparison.OrdinalIgnoreCase))
+                return level.Name.ToLowerInvariant();
+            return LevelPhrase(level);
+        }
+
         // ── State seeding (prevents false alarms when narration is enabled) ──────
 
         private void SeedOscillatorState(ChartSeries series, WorkspaceState state)
         {
+            if (PineSpeech.IsPine(series)) return;
             foreach (var ctx in _contextAnalyzer.AnalyzeAll(series, state))
             {
                 string oscKey = $"{series.Id}:{ctx.ComponentName}";
@@ -1163,6 +1200,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
         private void ScanCloudTransitions(ChartSeries series, WorkspaceState state, int barIndex, ScanUtterance utterance)
         {
+            if (PineSpeech.IsPine(series)
+                && !string.Equals(series.Pane, "Main", StringComparison.OrdinalIgnoreCase)) return;
             if (state.Data == null || barIndex < 0 || barIndex >= state.Data.Count) return;
             double close = CloseAsDrawn(state, barIndex);
             if (close <= 0 || double.IsNaN(close)) return;
@@ -1409,6 +1448,177 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 ? PlaybackNarration.DateText(state.Data[barIndex].Date, PlaybackNarration.BarSeconds(state))
                 : $"bar {barIndex + 1}";
 
+        // ── Pine colour changes (row 2, 7, 8) ────────────────────────────────────
+
+        private void SeedPineColourState(ChartSeries series, WorkspaceState state)
+        {
+            if (!PineSpeech.IsPine(series)) return;
+            int idx = (state.Data?.Count ?? 1) - 1;
+            if (idx < 0) idx = 0;
+            _pineSeedBar[series.Id] = idx;
+            foreach (var comp in series.Components)
+            {
+                if (!IsPineColourComponent(comp)) continue;
+                string key = $"{series.Id}:{comp.Name}";
+                var st = new PineColourState();
+                var arr = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+                double? packed = idx < arr.Length ? arr[idx] : double.NaN;
+                if (comp.PineKind == "bgcolor")
+                {
+                    string? name = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) : null;
+                    st.Last = name;
+                    st.RunLength = name != null ? 1 : 0;
+                }
+                else if (comp.PineKind is "plot" or "candle" or "ohlcbar")
+                {
+                    var vals = series.GetComponentData(comp.Name);
+                    if (idx < vals.Length && !double.IsNaN(vals[idx]) && PineSpeech.IsDrawn(packed))
+                        st.Last = PineSpeech.PineColourName(packed);
+                }
+                else if (PineSpeech.IsDrawn(packed))
+                {
+                    st.Last = PineSpeech.PineColourName(packed);
+                }
+                st.HavePrevious = true;
+                _pineColour[key] = st;
+            }
+        }
+
+        private static bool IsPineColourComponent(ComponentConfig comp)
+            => comp.PineKind is "plot" or "bgcolor" or "barcolor" or "fill" or "candle" or "ohlcbar"
+               && !(comp.PineKind == "plot" && !comp.PineIsContinuous
+                    && comp.DisplayType is ComponentDisplayType.Dot or ComponentDisplayType.Cross);
+
+        private void ScanPineColourChanges(ChartSeries series, WorkspaceState state, int barIndex, ScanUtterance utterance)
+        {
+            if (!PineSpeech.IsPine(series)) return;
+            if (barIndex < 0) return;
+            if (_pineSeedBar.TryGetValue(series.Id, out int seedBar) && barIndex <= seedBar) return;
+            bool sayEmoji = state.SayEmojiNamesInScripts;
+            foreach (var comp in series.Components)
+            {
+                if (!comp.IsVisible || comp.IsMuted) continue;
+                if (!SeriesNarrationScope.ComponentNarrates(series, comp)) continue;
+                if (!IsPineColourComponent(comp)) continue;
+                string key = $"{series.Id}:{comp.Name}";
+                if (!_pineColour.TryGetValue(key, out var st))
+                {
+                    st = new PineColourState();
+                    _pineColour[key] = st;
+                }
+                var arr = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+                if (arr.Length == 0 || barIndex >= arr.Length) continue;
+                string name = PineSpeech.TextForSpeech(comp.DisplayName, sayEmoji);
+                if (comp.PineKind == "bgcolor")
+                {
+                    ScanPineTint(series, comp, st, arr, barIndex, name, utterance);
+                    continue;
+                }
+                double? packed = arr[barIndex];
+                if (comp.PineKind == "barcolor" && !PineSpeech.IsDrawn(packed))
+                {
+                    if (!st.HavePrevious) { st.HavePrevious = true; st.Last = null; continue; }
+                    if (st.Last == null) continue;
+                    st.Last = null;
+                    if (comp.SayColourChanges)
+                        utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key + ":colour",
+                                      $"{name} not painted.");
+                    continue;
+                }
+                if (!PineSpeech.IsDrawn(packed)) continue; // na or alpha 0: gap, not news
+                if (comp.PineKind is "plot" or "candle" or "ohlcbar")
+                {
+                    var vals = series.GetComponentData(comp.Name);
+                    if (barIndex >= vals.Length || double.IsNaN(vals[barIndex])) continue;
+                }
+                string? colour = PineSpeech.PineColourName(packed);
+                if (colour == null) continue;
+                if (!st.HavePrevious)
+                {
+                    st.HavePrevious = true;
+                    st.Last = colour;
+                    continue;
+                }
+                if (st.Last == colour)
+                {
+                    st.ConsecutiveChanges = 0;
+                    if (st.BrakeActive)
+                    {
+                        st.Stable++;
+                        if (st.Stable >= 3) { st.BrakeActive = false; st.Stable = 0; }
+                    }
+                    else st.Stable = 0;
+                    continue;
+                }
+                string? previous = st.Last;
+                st.Last = colour;
+                st.Stable = 0;
+                if (!comp.SayColourChanges) { st.ConsecutiveChanges = 0; continue; }
+                if (comp.PineKind == "fill" && utterance.HasClauseAtTier(series.FriendlyName, ScanUtterance.TierCross))
+                {
+                    st.ConsecutiveChanges = 0;
+                    continue;
+                }
+                if (st.BrakeActive) continue;
+                st.ConsecutiveChanges++;
+                if (st.ConsecutiveChanges >= 3)
+                {
+                    st.BrakeActive = true;
+                    st.ConsecutiveChanges = 0;
+                    utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key + ":colour",
+                                  $"{name} colour is changing every bar, not announcing it.");
+                    continue;
+                }
+                string clause = comp.PineKind == "bgcolor"
+                    ? $"{name} changed from {previous} to {colour}."
+                    : $"{name} turned {colour}.";
+                utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key + ":colour", clause);
+            }
+        }
+
+        private static void ScanPineTint(ChartSeries series, ComponentConfig comp, PineColourState st,
+            double[] arr, int barIndex, string name, ScanUtterance utterance)
+        {
+            double? packed = arr[barIndex];
+            string? tint = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) : null;
+            if (!st.HavePrevious)
+            {
+                st.HavePrevious = true;
+                st.Last = tint;
+                st.RunLength = tint != null ? 1 : 0;
+                return;
+            }
+            if (st.Last == tint)
+            {
+                if (tint != null) st.RunLength++;
+                return;
+            }
+            string? previous = st.Last;
+            st.Last = tint;
+            if (!comp.SayColourChanges) { st.RunLength = tint != null ? 1 : 0; return; }
+            string key = $"{series.Id}:{comp.Name}:colour";
+            if (previous == null && tint != null)
+            {
+                st.RunLength = 1;
+                utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key,
+                              $"{name} turned {tint}.");
+            }
+            else if (previous != null && tint == null)
+            {
+                bool lasted = st.RunLength >= 3;
+                st.RunLength = 0;
+                if (lasted)
+                    utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key,
+                                  $"{name} cleared.");
+            }
+            else
+            {
+                st.RunLength = 1;
+                utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key,
+                              $"{name} changed from {previous} to {tint}.");
+            }
+        }
+
         // ── Message builders ─────────────────────────────────────────────────────
 
         private static string BuildMarkerMessage(
@@ -1419,6 +1629,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 ? SpeechPriceFormatter.FormatPrice(CloseAsDrawn(state, barIndex))
                 : SpeechPriceFormatter.FormatPrice(val);
             string valueStr = val.ToString("F1", CultureInfo.InvariantCulture);
+
+            if (PineSpeech.IsPine(series) && PineSpeech.IsPineMarkerKind(comp))
+                return PineSpeech.MarkerMessage(comp, price, val, state.SayEmojiNamesInScripts);
 
             return !string.IsNullOrEmpty(comp.SignalSpeechTemplate)
                 ? SignalClauseSpeech.FillLabel(comp.SignalSpeechTemplate, series, comp, barIndex)

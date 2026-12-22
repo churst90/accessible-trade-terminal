@@ -631,6 +631,7 @@ namespace AccessibleTrader.Core.Services
             ValueParameter  = desc.ValueParameter,
             IsVisible       = true,
             IsDrawn         = desc.IsDrawn,
+            Role            = desc.Role,
             PlayEarcon      = desc.PlayEarcon,
             EarconVolume    = desc.EarconVolume,
             ZoneNoiseAmount = desc.ZoneNoiseAmount,
@@ -690,6 +691,7 @@ namespace AccessibleTrader.Core.Services
                 float? wasThick = was.Thickness ?? (lvl.ProviderDefaults != null ? 1f : null);
                 if (wasThick is { } th && Math.Abs(lvl.Thickness - th) < 1e-6) lvl.Thickness = desc.Thickness;
                 lvl.IsDrawn = desc.IsDrawn;
+                lvl.Role = desc.Role;
                 lvl.ValueParameter = desc.ValueParameter;
                 lvl.ProviderDefaults = LevelDefaults.From(desc);
             }

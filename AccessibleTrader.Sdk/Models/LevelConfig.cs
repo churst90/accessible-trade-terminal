@@ -258,6 +258,7 @@ namespace AccessibleTrader.Sdk.Models
         public bool LabelsKnown { get; set; }
         public string? AboveLabel { get; set; }
         public string? BelowLabel { get; set; }
+        public LevelRole? Role { get; set; }
 
         public static LevelDefaults From(LevelDescriptor d) => new()
         {
@@ -265,6 +266,7 @@ namespace AccessibleTrader.Sdk.Models
             EarconVolume = d.EarconVolume, ZoneNoiseAmount = d.ZoneNoiseAmount, ZoneNoiseType = d.ZoneNoiseType,
             Thickness = d.Thickness,
             LabelsKnown = true, AboveLabel = d.AboveLabel, BelowLabel = d.BelowLabel,
+            Role = d.Role,
         };
 
         public LevelDefaults Copy() => (LevelDefaults)MemberwiseClone();

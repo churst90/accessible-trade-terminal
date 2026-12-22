@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services.Analysis;
 using AccessibleTrader.Core.Services.Rendering;
 using AccessibleTrader.Sdk.Analysis;
@@ -406,6 +407,22 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (index < 0 || index >= data.Length) continue;
 
                 double val = data[index];
+                if (PineSpeech.IsPine(series) && comp.PineKind is "plot" or "candle" or "ohlcbar")
+                {
+                    string pLabel = comp.DisplayName ?? comp.Name;
+                    string pText = double.IsNaN(val) ? "no value" : SpeechPriceFormatter.FormatPrice(val);
+                    var pArgb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+                    bool pDrawn = pArgb.Length == 0 || (index < pArgb.Length && PineSpeech.IsDrawn(pArgb[index]));
+                    if (!pDrawn && !double.IsNaN(val))
+                        sb.Append($"{pLabel} not drawn; value {pText}, ");
+                    else if (double.IsNaN(val))
+                        sb.Append($"{pLabel} no value, ");
+                    else
+                        sb.Append($"{pLabel} {pText}, ");
+                    if (string.IsNullOrEmpty(comp.PineTitle) && !string.IsNullOrEmpty(comp.ScriptLine))
+                        sb.Append(comp.ScriptLine + ", ");
+                    continue;
+                }
 
                 if (comp.UsesGradientSpeech)
                 {
@@ -588,15 +605,36 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
                 var data = s.GetComponentData(comp.Name);
                 double v = data != null && index >= 0 && index < data.Length ? data[index] : double.NaN;
-                if (double.IsNaN(v)) continue;
 
                 string label = comp.DisplayName ?? comp.Name;
-                if (marker) { parts.Add(label); continue; }
+                if (marker)
+                {
+                    if (double.IsNaN(v)) continue;
+                    parts.Add(label);
+                    if (PineSpeech.IsPine(s) && string.IsNullOrEmpty(comp.PineTitle) && !string.IsNullOrEmpty(comp.ScriptLine))
+                        parts.Add(comp.ScriptLine);
+                    continue;
+                }
 
                 bool isVolume = comp.Role == ComponentRole.Volume || IsVolume(s);
-                string text = isVolume ? ChartStatusLine.FormatVolume(v)
+                string text = double.IsNaN(v) ? "no value" : isVolume ? ChartStatusLine.FormatVolume(v)
                     : comp.DisplayType == ComponentDisplayType.ValueLabel || comp.IsCount ? Rendering.ValueLabelRenderer.Spoken(v)
                     : SpeechPriceFormatter.FormatPrice(v);
+                if (PineSpeech.IsPine(s) && comp.PineKind is "plot" or "candle" or "ohlcbar")
+                {
+                    var pArgb = s.GetComponentData(comp.Name + ComponentCompanions.Argb);
+                    bool pDrawn = pArgb.Length == 0 || (index >= 0 && index < pArgb.Length && PineSpeech.IsDrawn(pArgb[index]));
+                    if (!pDrawn && !double.IsNaN(v))
+                        parts.Add($"{label} not drawn; value {text}");
+                    else if (double.IsNaN(v))
+                        parts.Add($"{label}: no value");
+                    else
+                        parts.Add(labelled ? $"{label} {text}" : text);
+                    if (string.IsNullOrEmpty(comp.PineTitle) && !string.IsNullOrEmpty(comp.ScriptLine))
+                        parts.Add(comp.ScriptLine);
+                    continue;
+                }
+                if (double.IsNaN(v)) continue;
                 parts.Add(labelled ? $"{label} {text}" : text);
             }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Sdk.Analysis;
 using AccessibleTrader.Sdk.Enums;
 using AccessibleTrader.Sdk.Interfaces;
@@ -56,6 +57,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
         // compared with the bar the user came from (MarkerLook.LineSentence), whichever way they
         // moved. Per circuit in the WebHost (scoped), per app on the desktop.
         private readonly Dictionary<(string Series, string Comp), int> _lineReadAt = new();
+        private readonly HashSet<(string Series, string Comp)> _scriptLineSaid = new();
+        private readonly Dictionary<string, string?> _lastPinePaint = new();
         private string? _lineFocus;
 
         // The last shade said for each heatmap, and the last profile row read, compared with the
@@ -110,6 +113,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 new TextLabelStrategy(),        // 1. a pinned text label reads its own wording
                 new ProviderSpeechStrategy(),   // 2. indicator's own contextual narrative
                 new HiddenComponentStrategy(),  // 3. "hidden" state announcement
+                new PineFillStrategy(),         // 3b. a Pine fill: between upper and lower
+                new PinePlotStrategy(),         // 3c. Pine plots, tints, bar colours, candles and markers
                 new DrawingComponentStrategy(), // 4. a drawing: value, where on it, price against it
                 new CloudComponentStrategy(),   // 5. Ichimoku-style cloud narration
                 new PhaseNameStrategy(),        // 6. sentiment-phase names
@@ -215,7 +220,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                         viewportStart: state.ViewportStartIndex, viewportLength: state.ViewportLength, bars: state.Data,
                         describeLook: state.DescribeSignalLooks,
                         lineFrom: LineFrom(series, onePart, state.CurrentDataIndex, arrived || isYMove),
-                        scaleMode: scaleMode, scaleBase: scaleBase);
+                        scaleMode: scaleMode, scaleBase: scaleBase,
+                        sayEmojiNames: state.SayEmojiNamesInScripts);
                     if (brickCandle) msg = msg.TrimEnd().TrimEnd('.');   // the window follows
                 }
                 else if (brickCandle)
@@ -328,7 +334,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                         viewportStart: state.ViewportStartIndex, viewportLength: state.ViewportLength, bars: state.Data,
                         describeLook: state.DescribeSignalLooks,
                         lineFrom: LineFrom(series, c, state.CurrentDataIndex, arrived || isYMove),
-                        scaleMode: scaleMode, scaleBase: scaleBase))
+                        scaleMode: scaleMode, scaleBase: scaleBase,
+                        sayEmojiNames: state.SayEmojiNamesInScripts))
                     .ToList();
 
                 // A value that already closes its sentence (a signal followed by what it looks
@@ -363,7 +370,19 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     viewportStart: state.ViewportStartIndex, viewportLength: state.ViewportLength, bars: state.Data,
                     describeLook: state.DescribeSignalLooks,
                     lineFrom: LineFrom(series, comp, state.CurrentDataIndex, arrived || isYMove),
-                    scaleMode: scaleMode, scaleBase: scaleBase);
+                    scaleMode: scaleMode, scaleBase: scaleBase,
+                    sayEmojiNames: state.SayEmojiNamesInScripts);
+            }
+
+            if (seriesId == CoreSeriesIds.Candles)
+            {
+                string painted = PinePaintedClause(state, state.CurrentDataIndex, arrived || isYMove, pt);
+                if (painted.Length > 0)
+                {
+                    msg = msg.TrimEnd();
+                    if (msg.Length > 0 && !".!?".Contains(msg[^1])) msg += ".";
+                    msg += painted;
+                }
             }
 
             // STRICT SPEECH POLICY: Apply settings to timestamps
@@ -390,6 +409,36 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 : "";
 
             return timestamp + prefixMessage + msg;
+        }
+
+        /// <summary>
+        /// " Painted red by Script." on the price candles when a Pine barcolor paints this bar a
+        /// different colour from the app's own candle; said on arrival and on a change of the
+        /// script's colour only, never on every bar of a sweep.
+        /// </summary>
+        private string PinePaintedClause(WorkspaceState state, int dataIndex, bool arrival, Ohlcv pt)
+        {
+            if (dataIndex < 0) return "";
+            string appColour = pt.Close >= pt.Open ? "green" : "red";
+            foreach (var s in state.ActiveSeries)
+            {
+                if (!PineSpeech.IsPine(s) || !s.IsVisible || s.IsMuted) continue;
+                foreach (var comp in s.Components)
+                {
+                    if (comp.PineKind != "barcolor" || !comp.IsVisible || comp.IsMuted) continue;
+                    var argb = s.GetComponentData(comp.Name + ComponentCompanions.Argb);
+                    if (dataIndex >= argb.Length || !PineSpeech.IsDrawn(argb[dataIndex])) continue;
+                    string? colour = PineSpeech.PineColourName(argb[dataIndex]);
+                    if (colour == null) continue;
+                    string key = s.Id + ":" + comp.Name;
+                    bool changed = !_lastPinePaint.TryGetValue(key, out var last) || last != colour;
+                    _lastPinePaint[key] = colour;
+                    if (colour == appColour) continue;
+                    if (!arrival && !changed) continue;
+                    return $" Painted {colour} by {s.FriendlyName}.";
+                }
+            }
+            return "";
         }
 
         /// <summary>
@@ -714,15 +763,22 @@ namespace AccessibleTrader.Core.Services.Accessibility
             bool isYMove = false, double? liveClose = null, AccessibleTrader.Sdk.Interfaces.IIndicatorProvider? provider = null,
             int viewportStart = -1, int viewportLength = -1, IReadOnlyList<Ohlcv>? bars = null,
             bool describeLook = false, int lineFrom = -1,
-            PriceScaleMode scaleMode = PriceScaleMode.Regular, double scaleBase = double.NaN)
+            PriceScaleMode scaleMode = PriceScaleMode.Regular, double scaleBase = double.NaN,
+            bool sayEmojiNames = true)
         {
             try
             {
                 double val = GetPointValue(series, pt, comp.Name, dataIndex);
+                bool firstScriptLine = false;
+                if (PineSpeech.IsPine(comp) && string.IsNullOrEmpty(comp.PineTitle)
+                    && !string.IsNullOrEmpty(comp.ScriptLine))
+                    firstScriptLine = _scriptLineSaid.Add((series.Id, comp.Name));
                 var ctx = new ComponentFormatContext(series, comp, pt, dataIndex, readHeaders, speechOrder, val,
                     IsYMove: isYMove, LiveClose: liveClose, Provider: provider,
                     ViewportStart: viewportStart, ViewportLength: viewportLength, Bars: bars,
-                    ScaleMode: scaleMode, ScaleBase: scaleBase);
+                    ScaleMode: scaleMode, ScaleBase: scaleBase,
+                    LineFrom: lineFrom, DescribeLook: describeLook, FirstScriptLine: firstScriptLine,
+                    SayEmojiNames: sayEmojiNames);
 
                 // THE HIDDEN/MUTED QUALIFIER, for every strategy, in one place.
                 //
@@ -772,24 +828,34 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 // what it MEANS (MarkerLook; opt-in). Here rather than in MarkerSignalStrategy so a
                 // signal answered by its provider's own speech is described too. Empty on a bar
                 // with no marker, so a left/right sweep adds nothing between signals.
-                string look = describeLook ? MarkerLook.Sentence(series, comp, dataIndex) : "";
+                string look = describeLook && !PineSpeech.IsPine(comp) ? MarkerLook.Sentence(series, comp, dataIndex) : "";
                 // A line's or a bar's colour, on arriving at it and where it differs from the bar
                 // the user came from (MarkerLook.LineSentence); bars need the theme and the two
                 // bars so the word is the paint the renderer used.
-                if (describeLook && look.Length == 0)
+                if (describeLook && !PineSpeech.IsPine(comp) && look.Length == 0)
                     look = MarkerLook.LineSentence(series, comp, dataIndex, lineFrom,
                         Theme, BarAt(bars, dataIndex), BarAt(bars, lineFrom));
                 string lookSuffix = look.Length == 0 ? "" : " " + look;
+
+                string AddScriptLine(string text)
+                {
+                    if (!firstScriptLine || string.IsNullOrEmpty(comp.ScriptLine)) return text;
+                    string t = text.TrimEnd();
+                    if (t.Contains(comp.ScriptLine, StringComparison.Ordinal)) return text;
+                    if (t.Length > 0 && !".!?".Contains(t[^1])) t += ".";
+                    return t + " " + comp.ScriptLine + ".";
+                }
 
                 foreach (var strategy in _strategies)
                     if (strategy.CanHandle(ctx))
                     {
                         var result = strategy.Format(ctx);
-                        if (result != null) return statePrefix + EndSentence(result, look) + lookSuffix + narrationSuffix;
+                        if (result != null)
+                            return statePrefix + EndSentence(AddScriptLine(result), look) + lookSuffix + narrationSuffix;
                     }
 
                 string fallback = _fallback.Format(ctx) ?? "";
-                return statePrefix + EndSentence(fallback, look) + lookSuffix + narrationSuffix;
+                return statePrefix + EndSentence(AddScriptLine(fallback), look) + lookSuffix + narrationSuffix;
             }
             catch (Exception ex)
             {
@@ -996,7 +1062,11 @@ namespace AccessibleTrader.Core.Services.Accessibility
         // Percent/Indexed relabel the {value:price} token on a MAIN-pane series: the scale
         // reading first, then the price. Indicator panes are Regular (as they are for log).
         PriceScaleMode ScaleMode = PriceScaleMode.Regular,
-        double ScaleBase = double.NaN);
+        double ScaleBase = double.NaN,
+        int LineFrom = -1,
+        bool DescribeLook = false,
+        bool FirstScriptLine = false,
+        bool SayEmojiNames = true);
 
     /// <summary>
     /// Strategy #1: a Text Label drawing reads the wording the user typed.
@@ -1213,6 +1283,191 @@ namespace AccessibleTrader.Core.Services.Accessibility
     {
         public bool CanHandle(ComponentFormatContext ctx) => !ctx.Comp.IsVisible;
         public string Format(ComponentFormatContext ctx) => ctx.Comp.DisplayName ?? ctx.Comp.Name;
+    }
+
+    /// <summary>
+    /// A Pine fill: on arrival "Band: between Upper 64,200.00 and Lower 63,100.00, green.";
+    /// later moves give the two values only, with the colour when it changes. Never "inside" and
+    /// never bullish or bearish.
+    /// </summary>
+    internal sealed class PineFillStrategy : IComponentSpeechStrategy
+    {
+        public bool CanHandle(ComponentFormatContext ctx) => ctx.Comp.PineKind == "fill";
+
+        public string Format(ComponentFormatContext ctx)
+        {
+            var series = ctx.Series;
+            var comp = ctx.Comp;
+            string name = PineSpeech.TextForSpeech(comp.DisplayName, ctx.SayEmojiNames);
+            string upperName = comp.PineFillUpperName ?? "";
+            string lowerName = comp.PineFillLowerName ?? "";
+            double upper = double.NaN, lower = double.NaN;
+
+            var cloud = series.Config.CloudFills.FirstOrDefault(f => f.ColorComponentName == comp.Name);
+            var band = series.Config.ZoneBands.FirstOrDefault(b => b.ColorComponentName == comp.Name);
+            if (cloud != null)
+            {
+                var uData = series.GetComponentData(cloud.UpperComponentName);
+                var lData = series.GetComponentData(cloud.LowerComponentName);
+                if (ctx.DataIndex >= 0 && ctx.DataIndex < uData.Length) upper = uData[ctx.DataIndex];
+                if (ctx.DataIndex >= 0 && ctx.DataIndex < lData.Length) lower = lData[ctx.DataIndex];
+                if (upperName.Length == 0 && !string.IsNullOrEmpty(cloud.UpperComponentName))
+                    upperName = series.Components.FirstOrDefault(c => c.Name == cloud.UpperComponentName)?.DisplayName ?? "";
+                if (lowerName.Length == 0 && !string.IsNullOrEmpty(cloud.LowerComponentName))
+                    lowerName = series.Components.FirstOrDefault(c => c.Name == cloud.LowerComponentName)?.DisplayName ?? "";
+            }
+            else if (band != null && band.IsFixedMode)
+            {
+                upper = band.FixedTop;
+                lower = band.FixedBottom;
+            }
+            string u = SpeechPriceFormatter.FormatPrice(upper);
+            string l = SpeechPriceFormatter.FormatPrice(lower);
+
+            var argb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+            double? packed = ctx.DataIndex >= 0 && ctx.DataIndex < argb.Length ? argb[ctx.DataIndex] : double.NaN;
+            string colour = comp.PineIsGradient ? "colour varies smoothly"
+                : PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "not drawn" : "not drawn";
+
+            if (ctx.LineFrom < 0)
+                return $"{name}: between {upperName} {u} and {lowerName} {l}, {colour}.";
+
+            bool changed = false;
+            if (!comp.PineIsGradient && ctx.LineFrom < argb.Length)
+            {
+                string? was = PineSpeech.IsDrawn(argb[ctx.LineFrom]) ? PineSpeech.PineColourName(argb[ctx.LineFrom]) : null;
+                changed = was != null && was != colour;
+            }
+            return changed ? $"{u} and {l}, {colour}." : $"{u} and {l}.";
+        }
+    }
+
+    /// <summary>
+    /// Pine plots, backgrounds, bar colours, script candles and markers. Built-in components
+    /// never enter here.
+    /// </summary>
+    internal sealed class PinePlotStrategy : IComponentSpeechStrategy
+    {
+        public bool CanHandle(ComponentFormatContext ctx) => ctx.Comp.PineKind != null && ctx.Comp.PineKind != "fill";
+
+        public string Format(ComponentFormatContext ctx)
+        {
+            var series = ctx.Series;
+            var comp = ctx.Comp;
+            string kind = comp.PineKind!;
+            string name = PineSpeech.TextForSpeech(comp.DisplayName, ctx.SayEmojiNames);
+            var argb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+            double? packed = ctx.DataIndex >= 0 && ctx.DataIndex < argb.Length ? argb[ctx.DataIndex] : double.NaN;
+
+            if (kind == "bgcolor")
+            {
+                string tint = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "none" : "none";
+                return $"{name}: {tint}";
+            }
+            if (kind == "barcolor")
+            {
+                string colour = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "not painted" : "not painted";
+                return $"{name}: {colour}";
+            }
+            if (kind == "alert") return name;
+
+            if (kind is "candle" or "ohlcbar")
+            {
+                var oData = series.GetComponentData(comp.Name + ComponentCompanions.Open);
+                var hData = series.GetComponentData(comp.Name + ComponentCompanions.High);
+                var lData = series.GetComponentData(comp.Name + ComponentCompanions.Low);
+                double o = ctx.DataIndex >= 0 && ctx.DataIndex < oData.Length ? oData[ctx.DataIndex] : double.NaN;
+                double h = ctx.DataIndex >= 0 && ctx.DataIndex < hData.Length ? hData[ctx.DataIndex] : double.NaN;
+                double l = ctx.DataIndex >= 0 && ctx.DataIndex < lData.Length ? lData[ctx.DataIndex] : double.NaN;
+                double c = ctx.Value;
+                if (double.IsNaN(o) || double.IsNaN(h) || double.IsNaN(l) || double.IsNaN(c))
+                    return $"{name}: no value.";
+                string trend = c >= o ? "rising" : "falling";
+                string body = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "" : "";
+                string colourPart = "";
+                if (body.Length > 0 && ctx.LineFrom >= 0 && ctx.LineFrom < argb.Length)
+                {
+                    string? was = PineSpeech.IsDrawn(argb[ctx.LineFrom]) ? PineSpeech.PineColourName(argb[ctx.LineFrom]) : null;
+                    if (was != null && was != body) colourPart = $" Body colour {body}.";
+                }
+                return $"{name}: Open {SpeechPriceFormatter.FormatPrice(o)}, high {SpeechPriceFormatter.FormatPrice(h)}, " +
+                       $"low {SpeechPriceFormatter.FormatPrice(l)}, close {SpeechPriceFormatter.FormatPrice(c)}, {trend}.{colourPart}";
+            }
+
+            bool markerKind = PineSpeech.IsPineMarkerKind(comp);
+            if (markerKind)
+            {
+                if (double.IsNaN(ctx.Value)) return $"{name}: no value.";
+                string price = SpeechPriceFormatter.FormatPrice(ctx.Pt.Close);
+                return PineSpeech.MarkerMessage(comp, price, ctx.Value, ctx.SayEmojiNames);
+            }
+
+            bool hasArgb = argb.Length > 0;
+            if (hasArgb && !PineSpeech.IsDrawn(packed)) return $"{name}: not drawn.";
+            if (double.IsNaN(ctx.Value)) return $"{name}: no value.";
+
+            string value = PineSpeech.FormatValue(ctx.Value, comp.PineFormat, comp.PinePrecision);
+            bool headers = ctx.ReadHeaders && ctx.SpeechOrder != "ValueOnly";
+            string core = headers ? $"{name}: {value}" : value;
+
+            string? colourName = null;
+            if (hasArgb && PineSpeech.IsDrawn(packed)) colourName = PineSpeech.PineColourName(packed);
+            else if (comp.PineIsGradient) colourName = null;
+            else if (!string.IsNullOrWhiteSpace(comp.ColorHex))
+            {
+                try { colourName = PineSpeech.PineColourName((uint)SkiaSharp.SKColor.Parse(comp.ColorHex)); }
+                catch { colourName = null; }
+            }
+
+            if (comp.PineIsGradient)
+            {
+                return ctx.LineFrom < 0 ? $"{core}. Colour varies smoothly." : core;
+            }
+
+            var names = DistinctColourNames(argb);
+            bool multi = names.Count > 1;
+            if (multi)
+            {
+                string suffix = "";
+                if (colourName != null)
+                {
+                    if (ctx.LineFrom < 0) suffix = ", " + colourName;
+                    else if (ctx.LineFrom >= 0 && ctx.LineFrom < argb.Length)
+                    {
+                        string? was = PineSpeech.IsDrawn(argb[ctx.LineFrom]) ? PineSpeech.PineColourName(argb[ctx.LineFrom]) : null;
+                        if (was != null && was != colourName) suffix = ", " + colourName;
+                    }
+                }
+                return core + suffix + ".";
+            }
+
+            string extra = "";
+            bool colourChanged = ctx.LineFrom < 0;
+            if (!colourChanged && hasArgb && ctx.LineFrom >= 0 && ctx.LineFrom < argb.Length)
+            {
+                string? was = PineSpeech.IsDrawn(argb[ctx.LineFrom]) ? PineSpeech.PineColourName(argb[ctx.LineFrom]) : null;
+                colourChanged = was != null && colourName != null && was != colourName;
+            }
+            if (ctx.DescribeLook && colourName != null && colourChanged)
+            {
+                string what = comp.DisplayType is ComponentDisplayType.Bar or ComponentDisplayType.Histogram
+                    ? "bar" : "line";
+                extra = " " + MarkerLook.Capitalise(colourName) + " " + what + ".";
+            }
+            return core + "." + extra;
+        }
+
+        private static List<string> DistinctColourNames(double[] argb)
+        {
+            var names = new List<string>();
+            for (int i = 0; i < argb.Length; i++)
+            {
+                if (!PineSpeech.IsDrawn(argb[i])) continue;
+                string? n = PineSpeech.PineColourName(argb[i]);
+                if (n != null && !names.Contains(n, StringComparer.Ordinal)) names.Add(n);
+            }
+            return names;
+        }
     }
 
     /// <summary>

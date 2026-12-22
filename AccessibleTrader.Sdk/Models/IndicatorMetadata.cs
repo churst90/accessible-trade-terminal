@@ -203,6 +203,35 @@ namespace AccessibleTrader.Sdk.Models
         /// </summary>
         public bool UsesGradientSpeech { get; set; } = false;
 
+        /// <summary>Pine output kind ("plot", "shape", "fill", "background", "barcolor", ...). Null for built-ins.</summary>
+        public string? PineKind { get; set; }
+        /// <summary>Script line for the first-arrival detail and the Properties description.</summary>
+        public string? ScriptLine { get; set; }
+        /// <summary>TradingView's own output name ("Shapes", "Chars", "Arrows"), kept for Properties.</summary>
+        public string? ScriptOutputName { get; set; }
+        /// <summary>Raw Pine title, before marker naming rules.</summary>
+        public string? PineTitle { get; set; }
+        /// <summary>Tidied Pine marker text, if the script gave one.</summary>
+        public string? PineText { get; set; }
+        /// <summary>Fallback spoken name for a Pine marker with no title or text.</summary>
+        public string? PineFallbackName { get; set; }
+        /// <summary>Pine format name ("price", "percent", "volume").</summary>
+        public string? PineFormat { get; set; }
+        /// <summary>Pine precision, when the script set one.</summary>
+        public int? PinePrecision { get; set; }
+        /// <summary>True when a Pine plot's colour is a smooth gradient.</summary>
+        public bool PineIsGradient { get; set; }
+        /// <summary>True for a Pine Dot/Cross plot that is dense enough to be a continuous line, not a signal.</summary>
+        public bool PineIsContinuous { get; set; }
+        /// <summary>Default for "Say colour changes" from the noise gate.</summary>
+        public bool DefaultSayColourChanges { get; set; }
+        /// <summary>Gate/density note for the Properties description.</summary>
+        public string? SpeechNote { get; set; }
+        /// <summary>Spoken name of a Pine fill's upper bound.</summary>
+        public string? PineFillUpperName { get; set; }
+        /// <summary>Spoken name of a Pine fill's lower bound.</summary>
+        public string? PineFillLowerName { get; set; }
+
         /// <summary>
         /// When true, this component is a carry-forward zone line (e.g. Resistance Zone, Support Zone).
         /// Zone proximity is conveyed by SPEECH only — the nearest support below and resistance above

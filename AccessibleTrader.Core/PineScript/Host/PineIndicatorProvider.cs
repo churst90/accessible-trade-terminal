@@ -27,6 +27,10 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly List<LevelDescriptor> _levels = new();
     private readonly List<OutputBinding> _bindings = new();
     private readonly bool _lookahead;
+    private readonly string[] _sourceLines;
+    private string? _infoFormat;
+    private int? _infoPrecision;
+    internal bool IsOverlay { get; private set; }
     private readonly PineRuntimeOptions? _optionTemplate;
     private readonly IEventBus? _eventBus;
     private readonly IJournalService? _journal;
@@ -41,6 +45,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         PineRuntimeOptions? options = null)
     {
         _source = source ?? string.Empty;
+        _sourceLines = _source.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         _eventBus = eventBus;
         _journal = journal;
         _optionTemplate = options;
@@ -65,6 +70,9 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             Title = !string.IsNullOrWhiteSpace(info.Title) ? info.Title
                   : !string.IsNullOrWhiteSpace(info.ShortTitle) ? info.ShortTitle
                   : Title ?? "Pine Script";
+            _infoFormat = info.Format;
+            _infoPrecision = info.Precision;
+            IsOverlay = info.Overlay;
             BuildMetadata(probe, info);
         }
     }
@@ -287,6 +295,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     {
         "abovebar" => MarkerAnchor.AboveBar,
         "belowbar" => MarkerAnchor.BelowBar,
+        "top" => MarkerAnchor.TopOfPane,
+        "bottom" => MarkerAnchor.BottomOfPane,
         _ => MarkerAnchor.Value,
     };
 
@@ -305,6 +315,73 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         while (!used.Add(candidate))
             candidate = baseName + " " + n++.ToString(CultureInfo.InvariantCulture);
         return candidate;
+    }
+
+    private string ScriptLineLabel(int line)
+    {
+        if (line <= 0 || line > _sourceLines.Length) return "";
+        string code = string.Join(" ", _sourceLines[line - 1].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        string label = $"Line {line}: {code}";
+        return label.Length <= 80 ? label : label[..77] + "...";
+    }
+
+    private bool PlotUsesGradient(PinePlotSeries plot)
+    {
+        if (plot.Style.Line > 0 && plot.Style.Line <= _sourceLines.Length)
+        {
+            string line = _sourceLines[plot.Style.Line - 1];
+            if (line.Contains("from_gradient", StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
+    private static Dictionary<int, int> PlotOrdinals(PineRunner probe)
+    {
+        var ordinals = new Dictionary<int, int>();
+        int n = 0;
+        for (int i = 0; i < probe.Plots.Count; i++)
+            if (probe.Plots[i].Kind == PinePlotKind.Line)
+                ordinals[i] = ++n;
+        return ordinals;
+    }
+
+    private string MarkerDisplayName(PinePlotSeries plot)
+    {
+        if (plot.HasTitle && !string.IsNullOrWhiteSpace(plot.Title)) return PineSpeech.TidyText(plot.Title);
+        string text = PineSpeech.TidyText(plot.Style.Text);
+        if (PineSpeech.IsSpokenMarkerText(text)) return text;
+        string fallback = plot.Kind switch
+        {
+            PinePlotKind.Arrow => "Arrow",
+            PinePlotKind.Character => PineSpeech.FallbackMarkerName(null, plot.Style.Location, plot.Style.Char),
+            _ => PineSpeech.FallbackMarkerName(plot.Style.Shape, plot.Style.Location),
+        };
+        return fallback;
+    }
+
+    private static string PineKindName(PinePlotKind kind) => kind switch
+    {
+        PinePlotKind.Shape => "shape",
+        PinePlotKind.Character => "char",
+        PinePlotKind.Arrow => "arrow",
+        PinePlotKind.AlertCondition => "alert",
+        PinePlotKind.Background => "bgcolor",
+        PinePlotKind.BarColour => "barcolor",
+        PinePlotKind.Candle => "candle",
+        PinePlotKind.OhlcBar => "ohlcbar",
+        _ => "plot",
+    };
+
+    private bool LooksZeroToHundred(PineRunner probe)
+    {
+        bool saw = false;
+        double min = double.PositiveInfinity, max = double.NegativeInfinity;
+        foreach (var p in probe.Plots)
+            foreach (var v in p.Values)
+                if (!double.IsNaN(v)) { saw = true; min = Math.Min(min, v); max = Math.Max(max, v); }
+        foreach (var l in probe.Levels)
+            if (!double.IsNaN(l.Price)) { saw = true; min = Math.Min(min, l.Price); max = Math.Max(max, l.Price); }
+        return saw && min >= -1e-9 && max <= 100 + 1e-9 && max >= 50;
     }
 
     private void BuildMetadata(PineRunner probe, PineIndicatorInfo info)
@@ -331,38 +408,28 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         });
 
         var usedDisplay = new HashSet<string>(StringComparer.Ordinal);
+        var plotOrdinals = PlotOrdinals(probe);
         var components = new List<IndicatorComponentMetadata>(fragments.Count);
         var plotNames = new Dictionary<int, string>();
+        var plotDisplay = new Dictionary<int, string>();
+        var levelNames = new Dictionary<int, string>();
         var fillConfigs = new List<CloudFillConfig>();
         var bands = new List<ZoneBandConfig>();
         var bindingByComponent = new List<OutputBinding>();
 
-        for (int index = 0; index < fragments.Count; index++)
-        {
-            string compName = "p" + index.ToString(CultureInfo.InvariantCulture);
-            var fragment = fragments[index];
-            if (fragment.Plot is { } plot)
-            {
-                plotNames[fragment.Id] = compName;
-                var meta = BuildPlotMetadata(index, fragment.Id, compName, plot, usedDisplay,
-                    out var binding);
-                components.Add(meta);
-                bindingByComponent.Add(binding);
-            }
-            else if (fragment.Fill is { } fill)
-            {
-                var meta = BuildFillMetadata(index, compName, fragment.Id, fill, usedDisplay, probe,
-                    plotNames, fillConfigs, bands, out var binding);
-                components.Add(meta);
-                bindingByComponent.Add(binding);
-            }
-        }
-
+        bool zeroHundred = LooksZeroToHundred(probe);
         foreach (var lvl in probe.Levels)
         {
+            string levelName = lvl.HasTitle && !string.IsNullOrWhiteSpace(lvl.Title)
+                ? PineSpeech.TidyText(lvl.Title)
+                : "Level " + lvl.Price.ToString("0.####", CultureInfo.InvariantCulture);
+            levelNames[lvl.Id] = levelName;
             string color = lvl.Colour is { } c ? Hex(c) : "";
+            var role = LevelRole.Auto;
+            if (Math.Abs(lvl.Price) < 1e-9) role = LevelRole.Neutral;
+            else if (zeroHundred && Math.Abs(lvl.Price - 50) < 1e-9) role = LevelRole.Neutral;
             _levels.Add(new LevelDescriptor(
-                string.IsNullOrWhiteSpace(lvl.Title) ? PineOutputDefaults.LevelTitle : lvl.Title,
+                levelName,
                 lvl.Price,
                 color,
                 lvl.LineStyle switch
@@ -373,7 +440,30 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
                     _ => DashStyle.Dash,
                 },
                 IsDrawn: (lvl.Display & PineDisplay.Pane) != 0,
-                Thickness: lvl.LineWidth));
+                Thickness: lvl.LineWidth,
+                Role: role));
+        }
+
+        for (int index = 0; index < fragments.Count; index++)
+        {
+            string compName = "p" + index.ToString(CultureInfo.InvariantCulture);
+            var fragment = fragments[index];
+            if (fragment.Plot is { } plot)
+            {
+                plotNames[fragment.Id] = compName;
+                var meta = BuildPlotMetadata(index, fragment.Id, compName, plot, usedDisplay, probe,
+                    plotOrdinals, out var binding);
+                plotDisplay[fragment.Id] = meta.DisplayName ?? compName;
+                components.Add(meta);
+                bindingByComponent.Add(binding);
+            }
+            else if (fragment.Fill is { } fill)
+            {
+                var meta = BuildFillMetadata(index, compName, fragment.Id, fill, usedDisplay, probe,
+                    plotNames, plotDisplay, levelNames, fillConfigs, bands, out var binding);
+                components.Add(meta);
+                bindingByComponent.Add(binding);
+            }
         }
 
         string pane = info.Overlay ? "Main" : PaneAssignmentService.OwnPaneKey(Code);
@@ -393,18 +483,46 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     }
 
     private IndicatorComponentMetadata BuildPlotMetadata(int index, int plotId, string compName, PinePlotSeries plot,
-        HashSet<string> usedDisplay, out OutputBinding binding)
+        HashSet<string> usedDisplay, PineRunner probe, Dictionary<int, int> plotOrdinals, out OutputBinding binding)
     {
         var kind = plot.Kind;
         var style = plot.Style;
+        bool marker = kind is PinePlotKind.Shape or PinePlotKind.Character or PinePlotKind.Arrow;
+        string baseName;
+        if (marker) baseName = MarkerDisplayName(plot);
+        else if (kind == PinePlotKind.Background) baseName = plot.HasTitle && !string.IsNullOrWhiteSpace(plot.Title)
+            ? PineSpeech.TidyText(plot.Title) : "Background tint";
+        else if (kind == PinePlotKind.BarColour) baseName = plot.HasTitle && !string.IsNullOrWhiteSpace(plot.Title)
+            ? PineSpeech.TidyText(plot.Title) : "Bar colour";
+        else if (plot.HasTitle && !string.IsNullOrWhiteSpace(plot.Title)) baseName = PineSpeech.TidyText(plot.Title);
+        else if (kind == PinePlotKind.Line) baseName = "Plot " +
+            (plotOrdinals.TryGetValue(plotId, out int ordinal) ? ordinal : plotId + 1).ToString(CultureInfo.InvariantCulture);
+        else baseName = PineOutputDefaults.TitleFor(kind);
+        string displayName = UniqueDisplayName(baseName, usedDisplay);
+
         var meta = new IndicatorComponentMetadata
         {
             Name = compName,
-            DisplayName = UniqueDisplayName(plot.Title, usedDisplay),
+            DisplayName = displayName,
             Role = ComponentRole.Signal,
             DisplayType = MapDisplayType(kind, style),
             Causality = (_lookahead || style.Offset < 0) ? ComponentCausality.Lookahead : ComponentCausality.Causal,
+            PineKind = PineKindName(kind),
+            ScriptLine = ScriptLineLabel(style.Line),
+            ScriptOutputName = PineOutputDefaults.TitleFor(kind),
+            PineTitle = plot.HasTitle && !string.IsNullOrWhiteSpace(plot.Title) ? PineSpeech.TidyText(plot.Title) : null,
+            PineText = PineSpeech.TidyText(style.Text) is { Length: > 0 } text ? text : null,
+            PineFallbackName = marker ? (kind switch
+            {
+                PinePlotKind.Arrow => "Arrow",
+                PinePlotKind.Character => PineSpeech.FallbackMarkerName(null, style.Location, style.Char),
+                _ => PineSpeech.FallbackMarkerName(style.Shape, style.Location),
+            }) : null,
+            PineFormat = style.Format ?? _infoFormat,
+            PinePrecision = style.Precision ?? _infoPrecision,
         };
+        if (marker)
+            meta.DefaultSignalSpeechTemplate = "{name} at {price}.";
         if ((style.Display & PineDisplay.Pane) == 0 || kind == PinePlotKind.AlertCondition)
         {
             meta.IsVisible = false;
@@ -455,6 +573,37 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             meta.DefaultBorderColorHex = Hex(border);
         }
 
+        bool continuous = false;
+        bool zeroMeansNoDraw = kind == PinePlotKind.Arrow
+            || ((kind is PinePlotKind.Shape or PinePlotKind.Character) && style.Location != "absolute");
+        if (marker)
+        {
+            int pct = PineSpeech.MarkerDensityPercent(plot.Values, zeroMeansNoDraw: zeroMeansNoDraw);
+            if (pct > PineSpeech.MarkerDensityPct)
+            {
+                meta.DefaultIsMuted = true;
+                meta.SpeechNote = $"Fires on {pct}% of bars.";
+            }
+        }
+        else
+        {
+            var colours = ToNullableColours(plot.Colours);
+            var gate = PineSpeech.ComputeColourGate(plot.Values, colours, PlotUsesGradient(plot));
+            meta.PineIsGradient = gate.Gradient;
+            meta.DefaultSayColourChanges = gate.On;
+            if (kind is PinePlotKind.Line or PinePlotKind.Candle or PinePlotKind.OhlcBar or PinePlotKind.Background or PinePlotKind.BarColour)
+                meta.SpeechNote = gate.Description;
+            if (kind == PinePlotKind.Line && meta.DisplayType is ComponentDisplayType.Dot or ComponentDisplayType.Cross)
+            {
+                int valuePct = PineSpeech.MarkerDensityPercent(plot.Values);
+                if (valuePct > PineSpeech.MarkerDensityPct)
+                {
+                    continuous = true;
+                    meta.PineIsContinuous = true;
+                }
+            }
+        }
+
         binding = new OutputBinding
         {
             ComponentIndex = index,
@@ -467,30 +616,75 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             StaticColour = staticColour,
             ArrowUp = style.ColourUp,
             ArrowDown = style.ColourDown,
-            ZeroMeansNoDraw = kind == PinePlotKind.Arrow
-                || ((kind is PinePlotKind.Shape or PinePlotKind.Character) && style.Location != "absolute"),
+            ZeroMeansNoDraw = zeroMeansNoDraw,
+            IsContinuous = continuous,
         };
         return meta;
     }
 
+    private static double?[] ToNullableColours(IReadOnlyList<uint?> colours)
+    {
+        var result = new double?[colours.Count];
+        for (int i = 0; i < colours.Count; i++)
+            result[i] = colours[i] is { } c ? c : null;
+        return result;
+    }
+
     private IndicatorComponentMetadata BuildFillMetadata(int index, string compName, int fillId, PineFill fill,
         HashSet<string> usedDisplay, PineRunner probe, Dictionary<int, string> plotNames,
+        Dictionary<int, string> plotDisplay, Dictionary<int, string> levelNames,
         List<CloudFillConfig> fillConfigs, List<ZoneBandConfig> bands, out OutputBinding binding)
     {
+        string upper = "", lower = "";
+        bool levels = fill.First?.Kind == PineOutputHandleKind.Level
+                   && fill.Second?.Kind == PineOutputHandleKind.Level;
+        if (levels)
+        {
+            if (fill.First != null && levelNames.TryGetValue(fill.First.Id, out var u)) upper = u;
+            if (fill.Second != null && levelNames.TryGetValue(fill.Second.Id, out var l)) lower = l;
+        }
+        else
+        {
+            if (fill.First is { Kind: PineOutputHandleKind.Plot } h1)
+            {
+                if (plotDisplay.TryGetValue(h1.Id, out var ud)) upper = ud;
+                else if (plotNames.TryGetValue(h1.Id, out var un)) upper = un;
+            }
+            if (fill.Second is { Kind: PineOutputHandleKind.Plot } h2)
+            {
+                if (plotDisplay.TryGetValue(h2.Id, out var ld)) lower = ld;
+                else if (plotNames.TryGetValue(h2.Id, out var ln)) lower = ln;
+            }
+        }
+        string baseName = fill.HasTitle && !string.IsNullOrWhiteSpace(fill.Title)
+            ? PineSpeech.TidyText(fill.Title)
+            : $"Fill between {upper} and {lower}".Trim();
+        string displayName = UniqueDisplayName(baseName, usedDisplay);
+
         var meta = new IndicatorComponentMetadata
         {
             Name = compName,
-            DisplayName = UniqueDisplayName(fill.Title, usedDisplay),
+            DisplayName = displayName,
             Role = ComponentRole.None,
             DisplayType = ComponentDisplayType.Line,
             Causality = _lookahead ? ComponentCausality.Lookahead : ComponentCausality.Causal,
-            IsVisible = false,
+            IsVisible = (fill.Display & PineDisplay.Pane) != 0,
             DefaultIsDrawn = false,
-            DefaultIsMuted = true,
+            DefaultIsMuted = false,
+            PineKind = "fill",
+            ScriptLine = ScriptLineLabel(fill.Line),
+            ScriptOutputName = levels ? PineOutputDefaults.LevelFillTitle : PineOutputDefaults.PlotFillTitle,
+            PineFillUpperName = upper,
+            PineFillLowerName = lower,
         };
+        var gateColours = fill.IsGradient
+            ? Array.Empty<double?>()
+            : ToNullableColours(fill.Colours);
+        var gate = PineSpeech.ComputeColourGate(gateColours, fill.IsGradient);
+        meta.PineIsGradient = fill.IsGradient;
+        meta.DefaultSayColourChanges = gate.On;
+        meta.SpeechNote = gate.Description;
 
-        bool levels = fill.First?.Kind == PineOutputHandleKind.Level
-                   && fill.Second?.Kind == PineOutputHandleKind.Level;
         if (levels)
         {
             var first = probe.Levels.FirstOrDefault(l => l.Id == fill.First!.Id);
@@ -505,29 +699,29 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
                     FixedBottom = Math.Min(first.Price, second.Price),
                     ColorHex = colour,
                     ColorComponentName = compName,
-                    DisplayName = fill.Title,
+                    DisplayName = displayName,
                     IsVisible = (fill.Display & PineDisplay.Pane) != 0,
                 });
             }
         }
         else
         {
-            string upper = fill.First is { Kind: PineOutputHandleKind.Plot } h1
+            string upperComp = fill.First is { Kind: PineOutputHandleKind.Plot } h1
                 && plotNames.TryGetValue(h1.Id, out var n1) ? n1 : "";
-            string lower = fill.Second is { Kind: PineOutputHandleKind.Plot } h2
+            string lowerComp = fill.Second is { Kind: PineOutputHandleKind.Plot } h2
                 && plotNames.TryGetValue(h2.Id, out var n2) ? n2 : "";
             uint? firstColour = fill.HasColour && !fill.IsGradient && fill.Colours.Count > 0 ? fill.Colours[0] : null;
             string colour = firstColour is { } c ? Hex(c) : Hex(PineOutputDefaults.FillColour);
             fillConfigs.Add(new CloudFillConfig
             {
-                UpperComponentName = upper,
-                LowerComponentName = lower,
+                UpperComponentName = upperComp,
+                LowerComponentName = lowerComp,
                 BullishColorHex = colour,
                 BearishColorHex = colour,
                 IsVisible = (fill.Display & PineDisplay.Pane) != 0,
                 ColorComponentName = compName,
                 IsGradient = fill.IsGradient,
-                DisplayName = fill.Title,
+                DisplayName = displayName,
             });
         }
 
@@ -541,6 +735,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             HasColour = fill.HasColour,
             IsGradient = fill.IsGradient,
             FillTitle = fill.Title,
+            IsContinuous = false,
         };
         return meta;
     }
@@ -571,6 +766,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         public bool IsGradient { get; init; }
         public string? FillTitle { get; init; }
         public bool ZeroMeansNoDraw { get; init; }
+        public bool IsContinuous { get; set; }
     }
 
     internal sealed class ChartState

@@ -735,6 +735,34 @@
                                 <fieldset>
                                     <legend>Speech: @CompLabel(comp)</legend>
 
+                                    @if (!string.IsNullOrEmpty(comp.PineKind))
+                                    {
+                                        string pineId = "pine-speech-" + Slug(comp.Name);
+                                        bool colourKind = comp.PineKind is "plot" or "bgcolor" or "barcolor" or "fill" or "candle" or "ohlcbar";
+                                        string colourLabel = comp.PineKind == "bgcolor" ? "Say tint changes" : "Say colour changes";
+                                        <p id="@(pineId)-note" style="font-size:0.78rem; color:var(--text-muted); margin:2px 0 8px;">
+                                            @if (!string.IsNullOrEmpty(comp.ScriptOutputName)) { <text>@comp.ScriptOutputName. </text> }
+                                            @if (!string.IsNullOrEmpty(comp.ScriptLine)) { <text>@comp.ScriptLine. </text> }
+                                            @if (!string.IsNullOrEmpty(comp.SpeechNote)) { <text>@comp.SpeechNote</text> }
+                                        </p>
+                                        @if (colourKind)
+                                        {
+                                            <div class="modal-row">
+                                                <label for="@(pineId)-colour">
+                                                    <input id="@(pineId)-colour" type="checkbox"
+                                                           aria-label="@colourLabel for @CompLabel(comp)"
+                                                           aria-describedby="@(pineId)-colour-hint"
+                                                           checked="@comp.SayColourChanges"
+                                                           @onchange="e => comp.SayColourChanges = (bool)(e.Value ?? false)" />
+                                                    @colourLabel
+                                                </label>
+                                            </div>
+                                            <p id="@(pineId)-colour-hint" style="font-size:0.75rem; color:var(--text-muted); margin:2px 0 8px;">
+                                                @comp.SpeechNote
+                                            </p>
+                                        }
+                                    }
+
                                     <div class="modal-row" style="flex-direction:column; align-items:stretch;">
                                         <label for="speech-tmpl-@comp.Name" style="flex:none; margin-bottom:3px;">
                                             Continuous template

@@ -87,6 +87,7 @@ namespace AccessibleTrader.Core.Services
         bool TwelveHourClock { get; set; }
         /// <summary>Follow a spoken signal with what its marker looks like. See MarkerLook.</summary>
         bool DescribeSignalLooks { get; set; }
+        bool SayEmojiNamesInScripts { get; set; }
         string TimestampReadLocation { get; set; }
         bool ReadColumnHeaders { get; set; }
         string SpeechOrder { get; set; }
@@ -326,6 +327,11 @@ namespace AccessibleTrader.Core.Services
         {
             get => GetBool(SettingsKeys.DescribeSignalLooks, def: false);
             set => Set(SettingsKeys.DescribeSignalLooks, value);
+        }
+        public bool SayEmojiNamesInScripts
+        {
+            get => GetBool(SettingsKeys.SayEmojiNamesInScripts, def: true);
+            set => Set(SettingsKeys.SayEmojiNamesInScripts, value);
         }
         public string TimestampReadLocation
         {

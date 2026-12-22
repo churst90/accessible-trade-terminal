@@ -125,6 +125,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// </summary>
         public void SuppressApproachFor(string key) => _approachSuppressed.Add(key);
 
+        /// <summary>Whether a clause at this tier has already been added for this series in the current scan.</summary>
+        public bool HasClauseAtTier(string seriesName, int tier)
+            => _clauses.Any(c => c.Series == seriesName && c.Tier == tier);
+
         /// <summary>The whole ladder for speech, and the shortened one for a notification.</summary>
         public NarrationLadder? ComposeLadder()
         {

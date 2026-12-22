@@ -1,3 +1,5 @@
+using AccessibleTrader.Core.PineScript.Host;
+using AccessibleTrader.Core.PineScript.Runtime;
 using AccessibleTrader.Core.Services.Audio;
 using AccessibleTrader.Core.Services.Rendering;
 using AccessibleTrader.Sdk.Models;
@@ -119,7 +121,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             if (!comp.IsVisible || !BarTypes.Contains(comp.DisplayType)) return "";
             var data = series.GetComponentData(comp.Name);
             if (data == null || dataIndex < 0 || dataIndex >= data.Length || double.IsNaN(data[dataIndex])) return "";
-            string colour = ColorName(StandardRenderers.BarColorAt(theme, comp, data, dataIndex, bar));
+            string colour = ColourWord(comp, StandardRenderers.BarColorAt(theme, comp, data, dataIndex, bar));
             return $"{colour} bar";
         }
 
@@ -142,7 +144,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             if (!LineTypes.Contains(comp.DisplayType)) return "";
             var data = series.GetComponentData(comp.Name);
             if (data == null || dataIndex < 0 || dataIndex >= data.Length || double.IsNaN(data[dataIndex])) return "";
-            string colour = ColorName(StandardRenderers.LineColorAt(series, comp, dataIndex));
+            string colour = ColourWord(comp, StandardRenderers.LineColorAt(series, comp, dataIndex));
             return StandardRenderers.DrawsFill(comp) ? $"{colour} area" : $"{colour} line";
         }
 
@@ -156,11 +158,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
             string shape = Shape(comp, data[dataIndex]);
             string size = comp.Thickness < SmallBelow ? "small " : comp.Thickness >= LargeFrom ? "large " : "";
-            string colour = ColorName(StandardRenderers.MarkerColorAt(series, comp, dataIndex));
+            string colour = ColourWord(comp, StandardRenderers.MarkerColorAt(series, comp, dataIndex));
             string where = comp.MarkerAnchor switch
             {
                 MarkerAnchor.BelowBar => " below the candle",
                 MarkerAnchor.AboveBar => " above the candle",
+                MarkerAnchor.TopOfPane => " at the top of the pane",
+                MarkerAnchor.BottomOfPane => " at the bottom of the pane",
                 _ => LevelPlace(series, comp, data[dataIndex]),
             };
             return $"{size}{colour} {shape}{where}";
@@ -247,6 +251,22 @@ namespace AccessibleTrader.Core.Services.Accessibility
             string name = HueName(c);
             return c.Alpha < FaintBelowAlpha ? "faint " + name : name;
         }
+
+        /// <summary>
+        /// A Pine colour: alpha forced opaque (Pine's normal way to write a soft fill), an exact
+        /// match to one of Pine's 17 colour constants spoken by that constant's word, else the
+        /// hue name of the opaque colour. Never "faint". The same name is used by bar close,
+        /// arrowing and the detail key.
+        /// </summary>
+        public static string PineColorName(uint argb)
+        {
+            uint opaque = argb | 0xFF000000u;
+            if (PineBuiltinRegistry.TryColourConstantName(opaque) is { } constant) return constant;
+            return ColorName(new SKColor((byte)(opaque >> 16), (byte)(opaque >> 8), (byte)opaque));
+        }
+
+        private static string ColourWord(ComponentConfig comp, SKColor c)
+            => PineSpeech.IsPine(comp) ? PineColorName((uint)c) : ColorName(c);
 
         /// <summary>Below this alpha (60%) a colour is said as "faint": Cipher A's Yellow Diamond (30%)
         /// and Red Diamond (55%). Not Cipher B's cross dots (80% and 65%), drawn as plain dots.</summary>

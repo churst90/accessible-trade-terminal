@@ -78,6 +78,7 @@ namespace AccessibleTrader.Core.Services
             bool NarrateSignalsOnBarClose, bool NarrateDuringPlayback,
             bool SpeakPlaybackLandmarks = true, bool SpeakDateOnEveryBar = false,
             float PlaybackSpeed = 1.0f, bool DescribeSignalLooks = false,
+            bool SayEmojiNamesInScripts = true,
             string MarketEventsLevel = "off", bool MarketEventsEconomy = true,
             bool MarketEventsFed = true, bool MarketEventsExpiries = true,
             bool MarketEventsHolidays = true, bool MarketEventsHalvings = true,
@@ -95,7 +96,7 @@ namespace AccessibleTrader.Core.Services
             s.DescribeChartPatterns, s.DescribeCandlePatterns,
             s.NarrateSignalsOnBarClose, s.NarrateDuringPlayback,
             s.SpeakPlaybackLandmarks, s.SpeakDateOnEveryBar,
-            s.PlaybackSpeed, s.DescribeSignalLooks,
+            s.PlaybackSpeed, s.DescribeSignalLooks, s.SayEmojiNamesInScripts,
             s.MarketEventsLevel, s.MarketEventsEconomy, s.MarketEventsFed,
             s.MarketEventsExpiries, s.MarketEventsHolidays, s.MarketEventsHalvings,
             s.MarketEventsSoundOnEventBars, s.MarketEventsCountdowns, s.MarketEventsWatched,
@@ -139,6 +140,7 @@ namespace AccessibleTrader.Core.Services
                     SpeakPlaybackLandmarks = _settings.SpeakPlaybackLandmarks,
                     SpeakDateOnEveryBar = _settings.SpeakDateOnEveryBar,
                     DescribeSignalLooks = _settings.DescribeSignalLooks,
+                    SayEmojiNamesInScripts = _settings.SayEmojiNamesInScripts,
                     MarketEventsLevel = _settings.MarketEventsLevel,
                     MarketEventsEconomy = _settings.MarketEventsEconomy,
                     MarketEventsFed = _settings.MarketEventsFed,
@@ -190,6 +192,7 @@ namespace AccessibleTrader.Core.Services
                         _settings.SpeakPlaybackLandmarks = p.SpeakPlaybackLandmarks;
                         _settings.SpeakDateOnEveryBar = p.SpeakDateOnEveryBar;
                         _settings.DescribeSignalLooks = p.DescribeSignalLooks;
+                        _settings.SayEmojiNamesInScripts = p.SayEmojiNamesInScripts;
                         _settings.MarketEventsLevel = p.MarketEventsLevel;
                         _settings.MarketEventsEconomy = p.MarketEventsEconomy;
                         _settings.MarketEventsFed = p.MarketEventsFed;

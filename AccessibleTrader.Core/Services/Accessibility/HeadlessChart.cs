@@ -107,6 +107,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// <summary>Settings &gt; Speech "Describe how markers and lines are drawn", read on every
         /// computation so a change reaches background tabs without rebuilding them.</summary>
         private readonly Func<bool>? _describeSignalLooks;
+        private readonly Func<bool>? _sayEmojiNames;
         // The saved tab's drawn chart type and, for a brick chart, its frozen box and settings.
         private readonly PriceChartStyle _chartStyle;
         private readonly RenkoSettings _renko;
@@ -149,6 +150,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// here; the evaluator says that per alert.</summary>
         public IReadOnlyList<string> RemovedIndicators { get; }
 
+        /// <summary>Saved Pine scripts skipped while the browser is closed, by their titles.</summary>
+        public IReadOnlyList<string> PineScriptsNotWatched { get; }
+
         /// <summary>How many bars the first fetch (and a catch-up after a long gap) should ask for.</summary>
         public int BarsNeeded { get; }
 
@@ -169,13 +173,16 @@ namespace AccessibleTrader.Core.Services.Accessibility
             IProfileService? profiles = null,
             IReadOnlyList<string>? missingIndicators = null,
             IReadOnlyList<string>? removedIndicators = null,
+            IReadOnlyList<string>? pineScriptsNotWatched = null,
             bool heikinAshi = false,
             PriceChartStyle chartStyle = PriceChartStyle.Candles,
             RenkoSettings? renko = null,
             double brickBoxSize = 0,
-            Func<bool>? describeSignalLooks = null)
+            Func<bool>? describeSignalLooks = null,
+            Func<bool>? sayEmojiNames = null)
         {
             _describeSignalLooks = describeSignalLooks;
+            _sayEmojiNames = sayEmojiNames;
             _identity = identity;
             _heikinAshi = heikinAshi;
             _chartStyle = chartStyle;
@@ -190,6 +197,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             _scanner = new NarrationScanner(analyzer);
             MissingIndicators = missingIndicators ?? Array.Empty<string>();
             RemovedIndicators = removedIndicators ?? Array.Empty<string>();
+            PineScriptsNotWatched = pineScriptsNotWatched ?? Array.Empty<string>();
             BarsNeeded = ComputeBarsNeeded();
         }
 
@@ -508,6 +516,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 // A background tab's ladder says what a signal looks like when the focused
                 // chart's would (Cody, 2026-12-02: "btc 4h, cipher a, ..., large red x").
                 DescribeSignalLooks = _describeSignalLooks?.Invoke() == true,
+                SayEmojiNamesInScripts = _sayEmojiNames?.Invoke() ?? true,
                 CurrentDataIndex = Math.Max(0, displayBars.Count - 1),
                 // The whole buffer is the "visible range" here: a visible-range profile (VPVR,
                 // TPO) is the profile of the last BarsNeeded bars, which is what a chart showing

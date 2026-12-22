@@ -96,6 +96,7 @@ namespace AccessibleTrader.Core.Services
         /// <summary>Times are read on a 12-hour clock with AM and PM. See SpeechTimeFormatter.TwelveHour.</summary>
         public const string TwelveHourClock      = "speech.twelveHourClock";
         public const string DescribeSignalLooks  = "speech.describeSignalLooks";
+        public const string SayEmojiNamesInScripts = "speech.sayEmojiNamesInScripts";
         public const string TimestampReadLocation = "speech.timestampReadLocation";
         public const string ReadColumnHeaders     = "speech.readColumnHeaders";
         public const string SpeechOrder           = "speech.speechOrder";

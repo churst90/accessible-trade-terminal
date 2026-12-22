@@ -392,6 +392,36 @@ namespace AccessibleTrader.Sdk.Models
         /// </summary>
         public IReadOnlyList<string>? SubscribedLevelNames { get; set; }
 
+        /// <summary>Pine output kind ("plot", "shape", "char", "arrow", "background", "barcolor",
+        /// "candle", "ohlcbar", "fill", "alert"). Null for built-ins.</summary>
+        public string? PineKind { get; set; }
+        /// <summary>The script line a Pine output came from, e.g. "Line 14: plot(ta.sma(close, 20))".</summary>
+        public string? ScriptLine { get; set; }
+        /// <summary>TradingView's own name for an untitled Pine output ("Shapes", "Chars", "Arrows").</summary>
+        public string? ScriptOutputName { get; set; }
+        /// <summary>Raw Pine title, before marker naming rules.</summary>
+        public string? PineTitle { get; set; }
+        /// <summary>Tidied Pine marker text, if the script gave one.</summary>
+        public string? PineText { get; set; }
+        /// <summary>Fallback spoken name for a Pine marker with no title or text.</summary>
+        public string? PineFallbackName { get; set; }
+        /// <summary>Pine format name ("price", "percent", "volume").</summary>
+        public string? PineFormat { get; set; }
+        /// <summary>Pine precision, when the script set one.</summary>
+        public int? PinePrecision { get; set; }
+        /// <summary>True when a Pine plot's colour is a smooth gradient.</summary>
+        public bool PineIsGradient { get; set; }
+        /// <summary>True for a Pine Dot/Cross plot that is dense enough to be a continuous line, not a signal.</summary>
+        public bool PineIsContinuous { get; set; }
+        /// <summary>Whether bar-close colour changes are spoken for this Pine component (default from the noise gate).</summary>
+        public bool SayColourChanges { get; set; }
+        /// <summary>Note shown in Properties with the gate/density numbers.</summary>
+        public string? SpeechNote { get; set; }
+        /// <summary>Spoken name of a Pine fill's upper bound (plot title or level title).</summary>
+        public string? PineFillUpperName { get; set; }
+        /// <summary>Spoken name of a Pine fill's lower bound (plot title or level title).</summary>
+        public string? PineFillLowerName { get; set; }
+
         /// <summary>
         /// A complete copy. EVERY settable property must appear below.
         ///
@@ -450,7 +480,12 @@ namespace AccessibleTrader.Sdk.Models
                 IsDrawn = IsDrawn,
                 SignalSpeechTemplate = SignalSpeechTemplate,
                 SubscribedLevelNames = SubscribedLevelNames,
-                DeviationNorm = DeviationNorm
+                DeviationNorm = DeviationNorm,
+                PineKind = PineKind, ScriptLine = ScriptLine, ScriptOutputName = ScriptOutputName,
+                PineTitle = PineTitle, PineText = PineText, PineFallbackName = PineFallbackName,
+                PineFormat = PineFormat, PinePrecision = PinePrecision, PineIsGradient = PineIsGradient,
+                PineIsContinuous = PineIsContinuous, SayColourChanges = SayColourChanges, SpeechNote = SpeechNote,
+                PineFillUpperName = PineFillUpperName, PineFillLowerName = PineFillLowerName
             };
         }
     }

@@ -93,6 +93,17 @@ public static partial class PineBuiltinRegistry
         ["color.yellow"] = 0xFFFDD835,
     };
 
+    /// <summary>The name of a Pine colour constant whose RGB exactly matches <paramref name="argb"/>
+    /// (alpha ignored), or null. Used by speech so Pine's own colour words are spoken.</summary>
+    public static string? TryColourConstantName(uint argb)
+    {
+        uint rgb = argb & 0x00FFFFFF;
+        foreach (var kv in ColourConstants)
+            if ((kv.Value & 0x00FFFFFF) == rgb)
+                return kv.Key.StartsWith("color.", StringComparison.Ordinal) ? kv.Key[6..] : kv.Key;
+        return null;
+    }
+
     private static readonly string[] OutputConstantPrefixes =
     {
         "shape.", "location.", "size.", "plot.", "hline.", "format.",

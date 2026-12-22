@@ -1,3 +1,4 @@
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services.Indicators;
 using AccessibleTrader.Core.Services.Strategies;
 using AccessibleTrader.Sdk.Alerts;
@@ -153,6 +154,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             var builtIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var missing = new List<string>();
             var removed = new List<string>();
+            var pineNotWatched = new List<string>();
 
             // 1. The narrated series, as before — less any indicator removed from the app, which
             //    has no provider to compute it (the verbatim fallback in Build would make a series
@@ -163,6 +165,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (RetiredIndicators.IsRetired(original.IndicatorCode))
                 {
                     if (!removed.Contains(original.IndicatorCode, StringComparer.OrdinalIgnoreCase)) removed.Add(original.IndicatorCode);
+                    continue;
+                }
+                if (PineSpeech.IsPineCode(original.IndicatorCode))
+                {
+                    string label = !string.IsNullOrWhiteSpace(original.FriendlyName) ? original.FriendlyName
+                        : !string.IsNullOrWhiteSpace(original.Name) ? original.Name : original.IndicatorCode;
+                    if (!pineNotWatched.Contains(label, StringComparer.OrdinalIgnoreCase)) pineNotWatched.Add(label);
                     continue;
                 }
                 var built = Build(identity, original, saved, allMeta);
@@ -268,8 +277,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
             }
 
             return new HeadlessChart(identity, template, _engine, _mapper, _analyzer, _logger, _profiles, missing, removed,
-                heikinAshi, chartStyle, renko, brickBoxSize,
-                describeSignalLooks: _appSettings == null ? null : () => _appSettings.DescribeSignalLooks);
+                pineNotWatched, heikinAshi, chartStyle, renko, brickBoxSize,
+                describeSignalLooks: _appSettings == null ? null : () => _appSettings.DescribeSignalLooks,
+                sayEmojiNames: _appSettings == null ? null : () => _appSettings.SayEmojiNamesInScripts);
         }
 
         /// <summary>

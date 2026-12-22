@@ -411,6 +411,8 @@ namespace AccessibleTrader.Sdk.Models
         /// <summary>Follow a spoken signal with what its marker looks like ("Large green
         /// dot."). Cody, 2026-10-22. See MarkerLook. Off by default: it lengthens every signal.</summary>
         bool DescribeSignalLooks = false,
+        /// <summary>Say emoji and symbols in Pine script titles/text by their CLDR names. Default on.</summary>
+        bool SayEmojiNamesInScripts = true,
         // ── Market events on the chart ─────────────────────────────────────
         // Off by default (Cody, 2026-11-18: "don't want to overwhelm new users"). The level
         // gates the kinds below; the five boxes are all ticked so that turning the level on
@@ -492,6 +494,7 @@ namespace AccessibleTrader.Sdk.Models
             SpeakPlaybackLandmarks: true,
             SpeakDateOnEveryBar: false,
             DescribeSignalLooks: false,
+            SayEmojiNamesInScripts: true,
             MarketEventsLevel: "off",
             MarketEventsEconomy: true,
             MarketEventsFed: true,

@@ -23,7 +23,11 @@ namespace AccessibleTrader.Sdk.Models
         /// <summary>Draw just under the displayed bar's low. For bullish / support markers.</summary>
         BelowBar,
         /// <summary>Draw just above the displayed bar's high. For bearish / resistance markers.</summary>
-        AboveBar
+        AboveBar,
+        /// <summary>Draw at the top of the pane (Pine location.top).</summary>
+        TopOfPane,
+        /// <summary>Draw at the bottom of the pane (Pine location.bottom).</summary>
+        BottomOfPane
     }
 
     /// <summary>

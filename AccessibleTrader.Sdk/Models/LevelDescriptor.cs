@@ -59,6 +59,9 @@ namespace AccessibleTrader.Sdk.Models
         /// Cipher B's "Over Sold Level 1" is both its −60 line and the buy dot's threshold, as in
         /// Market Cipher B (2026-10-31). See <see cref="ParameterBinding"/>.
         /// </summary>
-        string? ValueParameter = null
+        string? ValueParameter = null,
+
+        /// <summary>What the level means on its pane; Pine 0 (and 50 on a 0-100 script) is Neutral.</summary>
+        LevelRole Role = LevelRole.Auto
     );
 }

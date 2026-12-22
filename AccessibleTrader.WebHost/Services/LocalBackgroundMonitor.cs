@@ -1217,6 +1217,7 @@ namespace AccessibleTrader.WebHost.Services
         private void ReportMissingIndicators(Watch watch, HeadlessChart chart)
         {
             ReportRemovedIndicators(watch, chart);
+            ReportPineNotWatched(watch, chart);
             if (chart.MissingIndicators.Count == 0) return;
             string key = WatchKey(watch) + "|" + string.Join(",", chart.MissingIndicators.OrderBy(c => c, StringComparer.OrdinalIgnoreCase));
             if (!_warnedMissingIndicators.Add(key)) return;
@@ -1247,6 +1248,16 @@ namespace AccessibleTrader.WebHost.Services
                 _logger.LogWarning("{Text}", text);
                 Announce(text);
             }
+        }
+
+        private void ReportPineNotWatched(Watch watch, HeadlessChart chart)
+        {
+            if (chart.PineScriptsNotWatched.Count == 0) return;
+            string key = WatchKey(watch) + "|pine|" + string.Join(",", chart.PineScriptsNotWatched.OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
+            if (!_warnedMissingIndicators.Add(key)) return;
+            string text = $"Imported scripts are not watched while the browser is closed: {string.Join(", ", chart.PineScriptsNotWatched)}.";
+            _logger.LogWarning("{Text}", text);
+            Announce(text);
         }
 
         /// <summary>The sentence <see cref="ReportRemovedIndicators"/> says for one removed code.</summary>
