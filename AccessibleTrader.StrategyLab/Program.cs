@@ -333,6 +333,7 @@ try
             HasFlag(args.Skip(1).ToArray(), "--counts-only"),
             GetFlag(args.Skip(1).ToArray(), "--priors") ?? "10-18"),
         "pine-bank" => PineBankCommand.Run(args.Skip(1).ToArray()),
+        "pine-selfcheck" => PineSelfCheck.Run(args.Skip(1).ToArray()),
         "pine-parse" => PineParseCommand.Run(args.Skip(1).ToArray()),
         "pine-bind" => PineBindCommand.Run(args.Skip(1).ToArray()),
         "spec-variants" => await SpecVariantsCommand.RunAsync(
@@ -376,6 +377,7 @@ static int PrintUsage()
     Console.WriteLine("           [--node <path>] [--json <out file>] [--verbose]   # Pine conformance bank report");
     Console.WriteLine("  StrategyLab pine-parse <file or folder>... [--tsv <out>] [--compare <pyne-verdicts.tsv>] [--verbose]");
     Console.WriteLine("  StrategyLab pine-bind <file or folder>... [--tsv <out>] [--verbose]");
+    Console.WriteLine("  StrategyLab pine-selfcheck --reference <folder> [--bars <case folder>]");
     Console.WriteLine("  StrategyLab edges list [--class crypto] [--evidence ControlTested]  # what we have MEASURED");
     Console.WriteLine("  StrategyLab edges show <edge-id> | scorable | overlaps | stale | validate");
     Console.WriteLine();

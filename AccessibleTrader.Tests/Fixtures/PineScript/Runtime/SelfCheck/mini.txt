@@ -1,0 +1,23 @@
+==== fun_mini.agree
+
+## Example
+//@version=6
+indicator("agree")
+pine_identity(x) =>
+    x
+plot(close, "a")
+plot(pine_identity(close), "b")
+
+## Returns
+
+==== fun_mini.differ
+
+## Example
+//@version=6
+indicator("differ")
+pine_plus_one(x) =>
+    x + 1
+plot(close, "a")
+plot(pine_plus_one(close), "b")
+
+## Returns
