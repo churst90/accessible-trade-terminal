@@ -33,7 +33,8 @@ public sealed class AttPineEngine : IPineBankEngine
         {
             TimeframeMultiplier = multiplier,
             TimeframePeriod = period,
-            TimeZone = timeZone,
+            TimeZone = c.SymbolInfo?.Timezone ?? timeZone,
+            SymbolInfo = c.SymbolInfo,
             CancellationToken = ct,
         };
         var runner = PineRunner.Create(bound, options);
@@ -47,7 +48,7 @@ public sealed class AttPineEngine : IPineBankEngine
         var bars = new List<AccessibleTrader.Core.PineScript.Runtime.PineBar>(c.Bars.Count);
         foreach (var bar in c.Bars)
             bars.Add(new AccessibleTrader.Core.PineScript.Runtime.PineBar(
-                bar.Time, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume));
+                bar.Time * 1000L, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume));
         runner.RunHistory(bars);
         if (runner.Error is { } error)
             return new PineEngineResult(PineEngineStatus.Error, null, error.Message, stopwatch.Elapsed);

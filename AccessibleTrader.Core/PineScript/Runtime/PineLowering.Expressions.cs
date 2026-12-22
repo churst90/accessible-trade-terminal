@@ -121,6 +121,8 @@ public sealed partial class PineLowering
         }
         if (PineBuiltinRegistry.IsSupportedTaVariable(name))
             return LowerTaVariableValue(name, scope);
+        if (PineLibraryValues.IsLibraryValueName(name))
+            return frame => PineLibraryValues.Read(frame.Run, name);
         switch (name)
         {
             case "na":

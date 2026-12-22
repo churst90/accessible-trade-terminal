@@ -13,6 +13,8 @@ public sealed class PineRunner
     private readonly List<PineBar> _committedBars = new();
     private readonly List<PineLevel> _levels = new();
     private readonly HashSet<int> _levelSites = new();
+    private readonly List<string> _missingSymbolInfo = new();
+    private readonly HashSet<string> _missingSymbolInfoSet = new(StringComparer.Ordinal);
     private FrameSnapshot? _snapshot;
     private bool _formingStarted;
     private int _formingBarIndex = -1;
@@ -45,7 +47,13 @@ public sealed class PineRunner
     public IReadOnlyList<PineUnsupported> Unsupported => _unsupported;
     public IReadOnlyList<PinePlotSeries> Plots => _plots.Series;
     public IReadOnlyList<PineLevel> Levels => _levels;
+    public IReadOnlyList<string> MissingSymbolInfo => _missingSymbolInfo;
     public PineRuntimeError? Error { get; private set; }
+
+    internal void RecordMissingSymbolInfo(string name)
+    {
+        if (_missingSymbolInfoSet.Add(name)) _missingSymbolInfo.Add(name);
+    }
 
     internal void RecordLevel(int levelId, string title, double price)
     {
@@ -60,6 +68,8 @@ public sealed class PineRunner
         ArgumentNullException.ThrowIfNull(bars);
         var clock = Stopwatch.StartNew();
         _context.BeginTiming(clock, _context.Options.HistoryTimeBudget, history: true);
+        _context.LastBarIndex = bars.Count > 0 ? bars.Count - 1 : -1;
+        _context.LastBarTime = bars.Count > 0 ? bars[^1].Time : 0;
         for (int i = 0; i < bars.Count; i++)
         {
             if (_failed) break;
@@ -121,6 +131,8 @@ public sealed class PineRunner
             _context.IsConfirmed = false;
             _context.IsLast = true;
             _context.IsLastConfirmedHistory = false;
+            _context.LastBarIndex = barIndex;
+            _context.LastBarTime = bar.Time;
             _context.PendingCompletion = PineCompletion.None;
             _program.GlobalBody(_globalFrame);
             _context.PendingCompletion = PineCompletion.None;
@@ -163,6 +175,8 @@ public sealed class PineRunner
             _context.IsConfirmed = true;
             _context.IsLast = true;
             _context.IsLastConfirmedHistory = false;
+            _context.LastBarIndex = barIndex;
+            _context.LastBarTime = bar.Time;
             _context.PendingCompletion = PineCompletion.None;
             _program.GlobalBody(_globalFrame);
             _context.PendingCompletion = PineCompletion.None;

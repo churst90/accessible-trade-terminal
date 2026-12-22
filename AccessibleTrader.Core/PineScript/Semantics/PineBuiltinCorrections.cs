@@ -27,6 +27,8 @@ internal static class PineBuiltinCorrections
             Reason: "QuanTAlib__lib_trends_IIR_rgma_rgma.pine: index_from is optional"),
         new PineBuiltinCorrection("array.fill", "index_to", MakeOptional: true,
             Reason: "QuanTAlib__lib_trends_IIR_rgma_rgma.pine: index_to is optional"),
+        new PineBuiltinCorrection("timestamp", "second", MakeOptional: true,
+            Reason: "t1 probe calls timestamp(timezone, year, month, day, hour, minute) in version 6 without second (checked 2026-12-22)"),
         new PineBuiltinCorrection("matrix.get", null, NewReturns: "series T",
             Reason: "the reference gives the return as <matrix_type> with no qualifier; array.get's is series <type>"),
         new PineBuiltinCorrection("map.contains", "key", NewType: "series K",

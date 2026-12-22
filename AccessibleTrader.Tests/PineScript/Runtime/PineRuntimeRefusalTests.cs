@@ -9,14 +9,14 @@ public class PineRuntimeRefusalTests
     [Fact]
     public void UnseededBuiltinIsRefusedByNameLineAndColumnWithNothingRun()
     {
-        string source = "//@version=6\nindicator(\"t\")\nx = str.upper(\"a\")\nplot(close, \"x\")";
+        string source = "//@version=6\nindicator(\"t\")\nx = request.security(\"a\", \"D\", close)\nplot(close, \"x\")";
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0);
         var runner = PineRunner.Create(bound, new PineRuntimeOptions());
         Assert.Single(runner.Unsupported);
         var unsupported = runner.Unsupported[0];
-        Assert.Equal("str.upper", unsupported.Name);
-        Assert.Equal("str.upper is not available in the terminal yet.", unsupported.Message);
+        Assert.Equal("request.security", unsupported.Name);
+        Assert.Equal("request.security is not available in the terminal yet.", unsupported.Message);
         Assert.Equal(3, unsupported.Span.Line);
         Assert.Equal(5, unsupported.Span.Column);
         runner.RunHistory(PineRuntimeTestSupport.MakeBars(3));
@@ -28,11 +28,11 @@ public class PineRuntimeRefusalTests
     [Fact]
     public void LoweringListsEachDistinctUnsupportedNameOnceAtFirstUse()
     {
-        string source = "//@version=6\nindicator(\"t\")\na = str.upper(\"a\")\nb = ta.ema(close, 2)\nc = str.lower(\"b\")\nplot(b, \"x\")";
+        string source = "//@version=6\nindicator(\"t\")\na = request.security(\"a\", \"D\", close)\nb = ta.ema(close, 2)\nc = array.new_label()\nplot(b, \"x\")";
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0);
         var result = PineLowering.Lower(bound, new PineRuntimeOptions());
-        Assert.Equal(new[] { "str.upper", "str.lower" }, result.Unsupported.Select(u => u.Name).ToArray());
+        Assert.Equal(new[] { "request.security", "array.new_label" }, result.Unsupported.Select(u => u.Name).ToArray());
         Assert.Equal(3, result.Unsupported[0].Span.Line);
         Assert.False(result.Succeeded);
     }
@@ -40,11 +40,11 @@ public class PineRuntimeRefusalTests
     [Fact]
     public void UnsupportedBuiltinVariableIsRefused()
     {
-        string source = "//@version=6\nindicator(\"t\")\nplot(syminfo.tickerid == \"\" ? 1 : 0, \"x\")";
+        string source = "//@version=6\nindicator(\"t\")\nplot(strategy.equity == 0 ? 1 : 0, \"x\")";
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0);
         var runner = PineRunner.Create(bound, new PineRuntimeOptions());
         Assert.Single(runner.Unsupported);
-        Assert.Equal("syminfo.tickerid", runner.Unsupported[0].Name);
+        Assert.Equal("strategy.equity", runner.Unsupported[0].Name);
     }
 }

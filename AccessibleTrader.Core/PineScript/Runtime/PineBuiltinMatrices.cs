@@ -96,9 +96,9 @@ public static partial class PineBuiltinRegistry
             var matrix = MatrixAt(args, 0);
             var value = Arg(args, 1);
             int fromRow = IntParam(args, 2, 0);
-            int toRow = IntParam(args, 3, matrix.Rows - 1);
+            int toRow = IntParam(args, 3, matrix.Rows);
             int fromCol = IntParam(args, 4, 0);
-            int toCol = IntParam(args, 5, matrix.Columns - 1);
+            int toCol = IntParam(args, 5, matrix.Columns);
             matrix.Fill(value, fromRow, toRow, fromCol, toCol, ctx.Run);
             return PineValue.Na;
         });

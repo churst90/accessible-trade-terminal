@@ -2,12 +2,73 @@ using System.Globalization;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
+public sealed class PineSymbolInfo
+{
+    public string? TickerId { get; init; }
+    public string? MainTickerId { get; init; }
+    public string? Prefix { get; init; }
+    public string? Ticker { get; init; }
+    public string? Description { get; init; }
+    public string? Type { get; init; }
+    public string? Currency { get; init; }
+    public string? BaseCurrency { get; init; }
+    public string? Timezone { get; init; }
+    public string? Session { get; init; }
+    public double? Mintick { get; init; }
+    public double? Mincontract { get; init; }
+    public double? Minmove { get; init; }
+    public double? PointValue { get; init; }
+    public double? Pricescale { get; init; }
+    public string? Country { get; init; }
+    public string? CurrentContract { get; init; }
+    public double? Employees { get; init; }
+    public double? ExpirationDate { get; init; }
+    public string? Industry { get; init; }
+    public string? Isin { get; init; }
+    public string? Root { get; init; }
+    public string? Sector { get; init; }
+    public double? Shareholders { get; init; }
+    public double? SharesOutstandingFloat { get; init; }
+    public double? SharesOutstandingTotal { get; init; }
+    public double? RecommendationsBuy { get; init; }
+    public double? RecommendationsBuyStrong { get; init; }
+    public double? RecommendationsDate { get; init; }
+    public double? RecommendationsHold { get; init; }
+    public double? RecommendationsSell { get; init; }
+    public double? RecommendationsSellStrong { get; init; }
+    public double? RecommendationsTotal { get; init; }
+    public double? TargetPriceAverage { get; init; }
+    public double? TargetPriceDate { get; init; }
+    public double? TargetPriceEstimates { get; init; }
+    public double? TargetPriceHigh { get; init; }
+    public double? TargetPriceLow { get; init; }
+    public double? TargetPriceMedian { get; init; }
+    public string? VolumeType { get; init; }
+}
+
+public sealed class PineChartOptions
+{
+    public uint? BackgroundColor { get; init; }
+    public uint? ForegroundColor { get; init; }
+    public bool IsStandard { get; init; } = true;
+    public bool IsHeikinAshi { get; init; }
+    public bool IsRenko { get; init; }
+    public bool IsKagi { get; init; }
+    public bool IsLineBreak { get; init; }
+    public bool IsPointAndFigure { get; init; }
+    public bool IsRange { get; init; }
+    public long? LeftVisibleBarTime { get; init; }
+    public long? RightVisibleBarTime { get; init; }
+}
+
 public sealed class PineRuntimeOptions
 {
     public int TimeframeMultiplier { get; init; } = 60;
     public string TimeframePeriod { get; init; } = "60";
     public double MinTick { get; init; } = double.NaN;
     public string TimeZone { get; init; } = "Etc/UTC";
+    public PineSymbolInfo? SymbolInfo { get; init; }
+    public PineChartOptions? Chart { get; init; }
     public IReadOnlyDictionary<string, object?>? InputOverrides { get; init; }
     public CancellationToken CancellationToken { get; init; }
     public int MaxStepsPerBar { get; init; } = 2_000_000;
@@ -15,6 +76,7 @@ public sealed class PineRuntimeOptions
     public int MaxHistory { get; init; } = 5_000;
     public TimeSpan HistoryTimeBudget { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan UpdateTimeBudget { get; init; } = TimeSpan.FromMilliseconds(100);
+    public long? Now { get; init; }
     // Tests only: lower every built-in through the registry, so the fast paths can be checked against it.
     internal bool DisableFastPaths { get; init; }
 }
@@ -33,6 +95,7 @@ public static class PineErrorCodes
     public const string NaObjectField = "PINE3010";
     public const string NaCollection = "PINE3011";
     public const string MatrixSizeNegative = "PINE3012";
+    public const string MatrixSingular = "PINE3013";
 }
 
 public sealed class PineRuntimeException : Exception

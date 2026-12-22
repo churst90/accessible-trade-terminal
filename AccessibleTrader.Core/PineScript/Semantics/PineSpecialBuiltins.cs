@@ -40,7 +40,7 @@ internal static class PineSpecialBuiltins
             case "matrix.new":
             case "map.new":
                 return BindCollectionNew(binder, name, function, call, allArgs, calleeNode, displayName, out result);
-            case "str.format": return BindStrFormat(binder, allArgs, calleeNode, displayName, out result);
+            case "str.format": return BindStrFormat(binder, function, call, allArgs, calleeNode, displayName, out result);
             case "log.info":
             case "log.warning":
             case "log.error":
@@ -409,7 +409,8 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindStrFormat(
-        PineBinder binder, List<PineBinder.BoundArgument> args, PineExpression callee,
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args, PineExpression callee,
         string display, out PineValueType result)
     {
         result = PineValueType.ErrorType;
@@ -439,6 +440,7 @@ internal static class PineSpecialBuiltins
             if (q > qualifier) qualifier = q;
         }
         result = PineValueType.String(qualifier);
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, -1, null, form, outcomes[0]);
         return true;
     }
 

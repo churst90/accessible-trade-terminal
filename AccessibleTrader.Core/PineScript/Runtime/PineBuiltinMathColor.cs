@@ -98,6 +98,31 @@ public static partial class PineBuiltinRegistry
         "shape.", "location.", "size.", "plot.", "hline.", "display.", "format.",
     };
 
+    private static readonly Dictionary<string, string> ExtraStringConstants = BuildStringConstants();
+    private static readonly Dictionary<string, double> ExtraNumberConstants = new(StringComparer.Ordinal)
+    {
+        ["dayofweek.sunday"] = 1, ["dayofweek.monday"] = 2, ["dayofweek.tuesday"] = 3,
+        ["dayofweek.wednesday"] = 4, ["dayofweek.thursday"] = 5, ["dayofweek.friday"] = 6,
+        ["dayofweek.saturday"] = 7,
+        ["aggressor.buy"] = 1, ["aggressor.sell"] = 2,
+        ["order.ascending"] = 0, ["order.descending"] = 1,
+    };
+
+    private static Dictionary<string, string> BuildStringConstants()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["session.regular"] = "regular",
+            ["session.extended"] = "extended",
+        };
+        foreach (string name in PineBuiltins.Instance.Constants.Keys)
+        {
+            if (name.StartsWith("currency.", StringComparison.Ordinal))
+                map[name] = name["currency.".Length..];
+        }
+        return map;
+    }
+
     private static readonly Lazy<Dictionary<string, int>> OtherConstantIds = new(() =>
     {
         var names = PineBuiltins.Instance.Constants.Keys
@@ -110,14 +135,27 @@ public static partial class PineBuiltinRegistry
     });
 
     internal static bool IsSupportedConstant(string name) =>
-        MathConstants.ContainsKey(name) || ColourConstants.ContainsKey(name) || OtherConstantIds.Value.ContainsKey(name);
+        MathConstants.ContainsKey(name) || ColourConstants.ContainsKey(name) ||
+        OtherConstantIds.Value.ContainsKey(name) || ExtraStringConstants.ContainsKey(name) ||
+        ExtraNumberConstants.ContainsKey(name);
 
     internal static PineValue ConstantValue(string name)
     {
         if (MathConstants.TryGetValue(name, out double number)) return PineValue.NumberValue(number);
         if (ColourConstants.TryGetValue(name, out uint argb)) return PineValue.ColourValue(argb);
         if (OtherConstantIds.Value.TryGetValue(name, out int id)) return PineValue.NumberValue(id);
+        if (ExtraStringConstants.TryGetValue(name, out string? text)) return PineValue.StringValue(text);
+        if (ExtraNumberConstants.TryGetValue(name, out double extra)) return PineValue.NumberValue(extra);
         return PineValue.Na;
+    }
+
+    internal static string? ConstantNameForValue(double value)
+    {
+        foreach (var pair in OtherConstantIds.Value)
+            if (pair.Value == value) return pair.Key;
+        foreach (var pair in ExtraNumberConstants)
+            if (pair.Value == value) return pair.Key;
+        return null;
     }
 
     internal static PineColour DecodeColour(PineValue value)

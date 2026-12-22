@@ -211,9 +211,35 @@ internal sealed class PineMatrix
         _maxElements = Math.Max(1, maxElements);
     }
 
+    internal List<List<PineValue>> RawRows => _rows;
     public int Rows => _rows.Count;
     public int Columns => _cols;
     public int ElementsCount => _rows.Count * _cols;
+
+    internal void ReplaceAll(List<List<PineValue>> rows, int cols, PineRunContext? run = null)
+    {
+        if (cols < 0 || rows.Any(r => r.Count != cols))
+            throw new PineRuntimeException(PineErrorCodes.MatrixIndexOutOfRange,
+                "The matrix rows do not all have the requested number of columns");
+        if ((long)rows.Count * cols > _maxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The matrix would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        if (run is { JournalActive: true } && !IsVarip)
+        {
+            var savedRows = new List<List<PineValue>>(_rows.Count);
+            foreach (var row in _rows) savedRows.Add(new List<PineValue>(row));
+            int savedCols = _cols;
+            run.RecordUndo(this, () =>
+            {
+                _rows.Clear();
+                _rows.AddRange(savedRows);
+                _cols = savedCols;
+            });
+        }
+        _rows.Clear();
+        _rows.AddRange(rows);
+        _cols = cols;
+    }
 
     public PineValue Get(int row, int col)
     {
@@ -327,10 +353,10 @@ internal sealed class PineMatrix
         PineRunContext? run = null)
     {
         if (_rows.Count == 0 || _cols == 0) return;
-        fromRow = Math.Max(0, fromRow);
-        toRow = Math.Min(_rows.Count - 1, toRow);
-        fromCol = Math.Max(0, fromCol);
-        toCol = Math.Min(_cols - 1, toCol);
+        fromRow = Math.Clamp(fromRow, 0, _rows.Count);
+        toRow = Math.Clamp(toRow, 0, _rows.Count);
+        fromCol = Math.Clamp(fromCol, 0, _cols);
+        toCol = Math.Clamp(toCol, 0, _cols);
         if (run is { JournalActive: true } && !IsVarip)
         {
             var saved = new List<List<PineValue>>(_rows.Count);
@@ -341,8 +367,8 @@ internal sealed class PineMatrix
                 _rows.AddRange(saved);
             });
         }
-        for (int r = fromRow; r <= toRow; r++)
-            for (int c = fromCol; c <= toCol; c++)
+        for (int r = fromRow; r < toRow; r++)
+            for (int c = fromCol; c < toCol; c++)
                 _rows[r][c] = value;
     }
 

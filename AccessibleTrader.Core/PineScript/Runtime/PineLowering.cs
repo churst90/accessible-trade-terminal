@@ -77,6 +77,10 @@ public sealed partial class PineLowering
         "barstate.isnew", "barstate.isconfirmed", "barstate.islastconfirmedhistory",
     };
 
+    internal static bool IsSupportedValueName(string name) =>
+        SupportedValues.Contains(name) || PineBuiltinRegistry.IsSupportedConstant(name) ||
+        PineBuiltinRegistry.IsSupportedTaVariable(name) || PineLibraryValues.IsLibraryValueName(name);
+
     private readonly PineBoundScript _bound;
     private readonly PineRuntimeOptions _options;
     private readonly int _version;
@@ -164,9 +168,7 @@ public sealed partial class PineLowering
         }
         if (symbol.BuiltinValue is { } value)
         {
-            if (!SupportedValues.Contains(value.Name) &&
-                !PineBuiltinRegistry.IsSupportedConstant(value.Name) &&
-                !PineBuiltinRegistry.IsSupportedTaVariable(value.Name))
+            if (!IsSupportedValueName(value.Name))
                 RecordUnsupported(value.Name, node.Span);
         }
     }

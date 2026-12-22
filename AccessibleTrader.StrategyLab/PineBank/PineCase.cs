@@ -24,6 +24,7 @@ public sealed class PineCase
     public double Tolerance { get; init; } = 1e-9;
     public required IReadOnlyList<string> Plots { get; init; }
     public string Notes { get; init; } = "";
+    public AccessibleTrader.Core.PineScript.Runtime.PineSymbolInfo? SymbolInfo { get; init; }
     public required string Script { get; init; }
     public required IReadOnlyList<PineBar> Bars { get; init; }
     public required IReadOnlyDictionary<string, double[]> PlotValues { get; init; }

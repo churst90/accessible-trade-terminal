@@ -70,6 +70,8 @@ internal sealed class PineRunContext
         _clock = null;
     }
     public PineBar CurrentBar { get; set; }
+    public int LastBarIndex { get; set; } = -1;
+    public long LastBarTime { get; set; }
     public bool IsHistory { get; set; }
     public bool IsNew { get; set; }
     public bool IsConfirmed { get; set; }

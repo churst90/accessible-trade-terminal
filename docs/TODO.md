@@ -445,7 +445,12 @@ needed: "don't worry about the custom scripts on the hosted vps".
   compile errors TradingView gives (a literal `== na`, a literal division by zero); removing from a
   map rebuilds its index (slow for large maps); unconfirmed choices (error wording and codes, the
   step budget's unit, wall-clock time budgets, 1 and 1.0 as one map key, `map.keys` and `map.values`
-  returning new arrays) are listed in the plan's result. Left from phase 2: `simple` on a user-type parameter is not
+  returning new arrays) are listed in the plan's result. Phase 4 part B done 2026-12-22 (plan, "Phase 4
+  part B result"): strings, arrays, matrices, time and sessions, syminfo, chart values and inputs are in
+  the runtime; coverage is in `docs/PINE_COVERAGE.md` (120 bank, 344 unit tests only, 419 not yet). Left:
+  eigenvector signs on the m1 probe, the final real-time BTCUSD `barstate.isnew` value, complete exchange
+  early-close calendars, object matrix sort fields and slice aliasing remain Unsure or open as listed in
+  the plan. Left from phase 2: `simple` on a user-type parameter is not
   rejected (TradingView says "use series"); v5 duplicate-argument warnings not reported.
   Left from phase 1: `b = (` at a line end before a new statement loses that statement; pynescript's 2
   timeouts not compared; a column-0 named argument inside parentheses not confirmed on TradingView.

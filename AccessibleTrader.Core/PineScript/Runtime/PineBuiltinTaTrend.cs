@@ -248,14 +248,16 @@ public static partial class PineBuiltinRegistry
             {
                 next.HasPrev = false;
             }
-            levels = next.HasPrev
-                ? ComputePivots(type, next.PrevHigh, next.PrevLow, next.PrevClose, next.PrevOpen, open)
-                : Enumerable.Repeat(double.NaN, 11).ToArray();
             next.CurStarted = true;
             next.CurHigh = high;
             next.CurLow = low;
             next.CurClose = close;
             next.CurOpen = open;
+            levels = developing
+                ? ComputePivots(type, high, low, close, open, open)
+                : next.HasPrev
+                    ? ComputePivots(type, next.PrevHigh, next.PrevLow, next.PrevClose, next.PrevOpen, open)
+                    : Enumerable.Repeat(double.NaN, 11).ToArray();
         }
         else
         {

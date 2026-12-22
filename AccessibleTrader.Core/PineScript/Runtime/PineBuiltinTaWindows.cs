@@ -235,32 +235,61 @@ public static partial class PineBuiltinRegistry
             return PineValue.Na;
         int left = (int)Math.Truncate(rawLeft);
         int right = (int)Math.Truncate(rawRight);
-        int windowLength = left + right + 1;
         var values = state.Values;
         int n = values.Count;
+        int windowLength = left + right + 1;
         // TradingView answers from bar left + right on, comparing with the last left + right + 1 non-na values.
         if (windowLength <= 0 || ctx.Run.BarIndex < left + right || n < right) return PineValue.Na;
-        double candidate = right == 0 ? source : values[n - right];
+        double candidate;
+        int candidateIndex;
+        if (right == 0)
+        {
+            candidate = source;
+            candidateIndex = n;
+        }
+        else
+        {
+            candidateIndex = n - right;
+            candidate = values[candidateIndex];
+        }
         if (double.IsNaN(candidate)) return PineValue.Na;
-        bool any = false;
-        double extreme = high ? double.NegativeInfinity : double.PositiveInfinity;
+        double tolerance = PineOps.ComparisonTolerance;
+        double extreme = double.NaN;
         int got = 0;
         if (!double.IsNaN(source))
         {
             extreme = source;
-            any = true;
             got = 1;
         }
         for (int i = n - 1; i >= 0 && got < windowLength; i--)
         {
             double value = values[i];
             if (double.IsNaN(value)) continue;
-            any = true;
-            extreme = high ? Math.Max(extreme, value) : Math.Min(extreme, value);
+            if (got == 0) extreme = value;
+            else extreme = high ? Math.Max(extreme, value) : Math.Min(extreme, value);
             got++;
         }
-        if (!any) return PineValue.Na;
-        return Math.Abs(candidate - extreme) <= PineOps.ComparisonTolerance ? PineValue.NumberValue(candidate) : PineValue.Na;
+        if (got == 0 || Math.Abs(candidate - extreme) > tolerance) return PineValue.Na;
+        for (int i = Math.Max(0, candidateIndex - left); i < candidateIndex && i < n; i++)
+        {
+            double value = values[i];
+            if (double.IsNaN(value)) continue;
+            if (high ? value > candidate + tolerance : value < candidate - tolerance)
+                return PineValue.Na;
+        }
+        for (int i = candidateIndex + 1; i < n; i++)
+        {
+            double value = values[i];
+            if (double.IsNaN(value)) continue;
+            if (high ? value >= candidate - tolerance : value <= candidate + tolerance)
+                return PineValue.Na;
+        }
+        if (right > 0 && !double.IsNaN(source))
+        {
+            if (high ? source >= candidate - tolerance : source <= candidate + tolerance)
+                return PineValue.Na;
+        }
+        return PineValue.NumberValue(candidate);
     }
 
 }

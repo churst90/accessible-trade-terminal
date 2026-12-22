@@ -192,12 +192,6 @@ public sealed partial class PineBinder
                 }
             }
 
-            if (_builtins.FindValue(full.Split('.')[0]) is not null)
-            {
-                var targetType = BindExpression(member.Target);
-                return MemberOnValue(member, targetType, member.Name);
-            }
-
             if (_builtins.FindValue(full) is { } builtinValue)
             {
                 if (!builtinValue.Versions.Contains(_version))
@@ -207,6 +201,12 @@ public sealed partial class PineBinder
                 }
                 SetSymbol(member, BuiltinValueSymbol(builtinValue));
                 return builtinValue.Type;
+            }
+
+            if (_builtins.FindValue(full.Split('.')[0]) is not null)
+            {
+                var targetType = BindExpression(member.Target);
+                return MemberOnValue(member, targetType, member.Name);
             }
             if (_builtins.FindFunction(full) is { } builtinFunction)
             {

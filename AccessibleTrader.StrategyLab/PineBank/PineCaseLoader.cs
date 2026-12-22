@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using AccessibleTrader.Core.PineScript.Runtime;
 
 namespace AccessibleTrader.StrategyLab.PineBank;
 
@@ -44,6 +45,7 @@ public static class PineCaseLoader
             double tolerance = RequireTolerance(root, folderName, fullFolder);
             var plots = RequirePlots(root, folderName, fullFolder);
             string notes = OptionalString(root, "notes", folderName, fullFolder, "case.json");
+            var symbolInfo = OptionalSymbolInfo(root, folderName, fullFolder);
 
             if (!string.Equals(id, folderName, StringComparison.Ordinal))
                 throw Error(folderName, fullFolder, "case.json",
@@ -149,6 +151,7 @@ public static class PineCaseLoader
                 Tolerance = tolerance,
                 Plots = plots,
                 Notes = notes,
+                SymbolInfo = symbolInfo,
                 Script = script,
                 Bars = bars,
                 PlotValues = plotValues,
@@ -280,6 +283,72 @@ public static class PineCaseLoader
         if (!double.TryParse(cell, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
             throw Error(folderName, fullFolder, file, $"row {row}, field '{field}': '{cell}' is not a number");
         return value;
+    }
+
+
+    private static PineSymbolInfo? OptionalSymbolInfo(JsonElement root, string folderName, string fullFolder)
+    {
+        if (!root.TryGetProperty("syminfo", out JsonElement block) || block.ValueKind == JsonValueKind.Null)
+            return null;
+        if (block.ValueKind != JsonValueKind.Object)
+            throw Error(folderName, fullFolder, "case.json", "field 'syminfo' must be an object");
+        string? Str(string name)
+        {
+            if (!block.TryGetProperty(name, out JsonElement el) || el.ValueKind == JsonValueKind.Null) return null;
+            if (el.ValueKind != JsonValueKind.String)
+                throw Error(folderName, fullFolder, "case.json", $"field 'syminfo.{name}' must be a string");
+            return el.GetString();
+        }
+        double? Num(string name)
+        {
+            if (!block.TryGetProperty(name, out JsonElement el) || el.ValueKind == JsonValueKind.Null) return null;
+            if (el.ValueKind != JsonValueKind.Number || !el.TryGetDouble(out double value))
+                throw Error(folderName, fullFolder, "case.json", $"field 'syminfo.{name}' must be a number");
+            return value;
+        }
+        return new PineSymbolInfo
+        {
+            TickerId = Str("tickerid"),
+            MainTickerId = Str("main_tickerid"),
+            Prefix = Str("prefix"),
+            Ticker = Str("ticker"),
+            Description = Str("description"),
+            Type = Str("type"),
+            Currency = Str("currency"),
+            BaseCurrency = Str("basecurrency"),
+            Timezone = Str("timezone"),
+            Session = Str("session"),
+            Mintick = Num("mintick"),
+            Mincontract = Num("mincontract"),
+            Minmove = Num("minmove"),
+            PointValue = Num("pointvalue"),
+            Pricescale = Num("pricescale"),
+            Country = Str("country"),
+            CurrentContract = Str("current_contract"),
+            Employees = Num("employees"),
+            ExpirationDate = Num("expiration_date"),
+            Industry = Str("industry"),
+            Isin = Str("isin"),
+            Root = Str("root"),
+            Sector = Str("sector"),
+            Shareholders = Num("shareholders"),
+            SharesOutstandingFloat = Num("shares_outstanding_float"),
+            SharesOutstandingTotal = Num("shares_outstanding_total"),
+            RecommendationsBuy = Num("recommendations_buy"),
+            RecommendationsBuyStrong = Num("recommendations_buy_strong"),
+            RecommendationsDate = Num("recommendations_date"),
+            RecommendationsHold = Num("recommendations_hold"),
+            RecommendationsSell = Num("recommendations_sell"),
+            RecommendationsSellStrong = Num("recommendations_sell_strong"),
+            RecommendationsTotal = Num("recommendations_total"),
+            TargetPriceAverage = Num("target_price_average"),
+            TargetPriceDate = Num("target_price_date"),
+            TargetPriceEstimates = Num("target_price_estimates"),
+            TargetPriceHigh = Num("target_price_high"),
+            TargetPriceLow = Num("target_price_low"),
+            TargetPriceMedian = Num("target_price_median"),
+            VolumeType = Str("volume_type"),
+        };
     }
 
     private static PineCaseException Error(string folderName, string fullFolder, string file, string detail, Exception? inner = null)
