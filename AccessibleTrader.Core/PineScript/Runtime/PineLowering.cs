@@ -98,6 +98,9 @@ public sealed partial class PineLowering
     private readonly Dictionary<PineCallExpression, int> _levelIds =
         new(ReferenceEqualityComparer.Instance);
     private int _nextLevelId;
+    // fill() calls are numbered on their own; the id reaches the builtin as its LevelId.
+    private readonly Dictionary<PineCallExpression, int> _fillIds = new(ReferenceEqualityComparer.Instance);
+    private int _nextFillId;
     private readonly List<PineUnsupported> _unsupported = new();
     private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
     private int _nextPlotId;
@@ -221,10 +224,13 @@ public sealed partial class PineLowering
                 CheckBuiltins(call);
                 if (!ReferenceEquals(call.Callee, call)) ScanExpression(call.Callee);
                 string? outputName = _bound.CallOf(call)?.Builtin?.Name;
-                if (outputName is "plot" or "plotshape" or "plotchar" or "plotarrow" or "alertcondition")
+                if (outputName is "plot" or "plotshape" or "plotchar" or "plotarrow" or "alertcondition"
+                    or "bgcolor" or "barcolor" or "plotcandle" or "plotbar")
                     _plotIds[call] = _nextPlotId++;
                 else if (outputName == "hline")
                     _levelIds[call] = _nextLevelId++;
+                else if (outputName == "fill")
+                    _fillIds[call] = _nextFillId++;
                 foreach (var arg in call.Arguments) ScanExpression(arg.Value);
                 break;
             case PineNameExpression name:

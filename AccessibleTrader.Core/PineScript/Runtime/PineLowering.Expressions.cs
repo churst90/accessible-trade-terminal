@@ -230,6 +230,9 @@ public sealed partial class PineLowering
         }
     }
 
+    private static bool IsDisplayType(PineValueType? type) =>
+        type is { Kind: PineTypeKind.Unique, Name: "plot_display" or "plot_simple_display" };
+
     private static bool IsNumericType(PineValueType? type) =>
         type is not null && type.Kind is PineTypeKind.Int or PineTypeKind.Float;
 
@@ -404,6 +407,12 @@ public sealed partial class PineLowering
                 return PineValue.BoolValue(result);
             };
         }
+        // display.* flags are numbers under a unique type, which the general path would read as na.
+        if (op is "+" or "-" && IsDisplayType(leftType) && IsDisplayType(rightType))
+        {
+            double sign = op == "+" ? 1 : -1;
+            return frame => PineValue.NumberValue(leftEval(frame).Number + sign * rightEval(frame).Number);
+        }
         bool truncateDiv = _version == 5 && PineOps.IsConstInt(leftType) && PineOps.IsConstInt(rightType);
         if (IsNumericType(leftType) && IsNumericType(rightType) &&
             TryNumericLiteral(binary.Right, out double rightConstant) &&
@@ -570,7 +579,8 @@ public sealed partial class PineLowering
         if (impl is null) return _ => PineValue.Na;
         var resultType = _bound.TypeOf(call);
         int plotIdFast = _plotIds.TryGetValue(call, out int idFast) ? idFast : -1;
-        int levelId = _levelIds.TryGetValue(call, out int idLevel) ? idLevel : -1;
+        int levelId = _levelIds.TryGetValue(call, out int idLevel) ? idLevel
+            : _fillIds.TryGetValue(call, out int idFill) ? idFill : -1;
         int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
         if (!_options.DisableFastPaths &&
             LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)

@@ -71,7 +71,7 @@ backadjustment.inherit	not yet (phase 9)
 backadjustment.off	not yet (phase 9)
 backadjustment.on	not yet (phase 9)
 bar_index	matches a TradingView capture
-barcolor	named in unit tests only
+barcolor	matches a TradingView capture
 barmerge.gaps_off	not yet (phase 9)
 barmerge.gaps_on	not yet (phase 9)
 barmerge.lookahead_off	not yet (phase 9)
@@ -83,7 +83,7 @@ barstate.islast	named in unit tests only
 barstate.islastconfirmedhistory	named in unit tests only
 barstate.isnew	named in unit tests only
 barstate.isrealtime	named in unit tests only
-bgcolor	named in unit tests only
+bgcolor	matches a TradingView capture
 bid	named in unit tests only
 bool	named in unit tests only
 box	not yet (phase 10)
@@ -135,30 +135,30 @@ chart.point.now	not yet (phase 10)
 chart.right_visible_bar_time	named in unit tests only
 close	named in unit tests only
 color	matches a TradingView capture
-color.aqua	named in unit tests only
+color.aqua	matches a TradingView capture
 color.b	matches a TradingView capture
-color.black	named in unit tests only
+color.black	matches a TradingView capture
 color.blue	matches a TradingView capture
 color.from_gradient	matches a TradingView capture
-color.fuchsia	named in unit tests only
+color.fuchsia	matches a TradingView capture
 color.g	matches a TradingView capture
-color.gray	named in unit tests only
-color.green	named in unit tests only
-color.lime	named in unit tests only
-color.maroon	named in unit tests only
+color.gray	matches a TradingView capture
+color.green	matches a TradingView capture
+color.lime	matches a TradingView capture
+color.maroon	matches a TradingView capture
 color.navy	matches a TradingView capture
 color.new	matches a TradingView capture
-color.olive	named in unit tests only
-color.orange	named in unit tests only
-color.purple	named in unit tests only
+color.olive	matches a TradingView capture
+color.orange	matches a TradingView capture
+color.purple	matches a TradingView capture
 color.r	matches a TradingView capture
 color.red	matches a TradingView capture
 color.rgb	matches a TradingView capture
-color.silver	named in unit tests only
+color.silver	matches a TradingView capture
 color.t	matches a TradingView capture
 color.teal	matches a TradingView capture
-color.white	named in unit tests only
-color.yellow	named in unit tests only
+color.white	matches a TradingView capture
+color.yellow	matches a TradingView capture
 currency.AED	named in unit tests only
 currency.ARS	named in unit tests only
 currency.AUD	named in unit tests only
@@ -224,13 +224,13 @@ dayofweek.sunday	named in unit tests only
 dayofweek.thursday	named in unit tests only
 dayofweek.tuesday	named in unit tests only
 dayofweek.wednesday	named in unit tests only
-display.all	named in unit tests only
-display.data_window	built, not checked
-display.none	named in unit tests only
-display.pane	built, not checked
-display.pine_screener	built, not checked
-display.price_scale	named in unit tests only
-display.status_line	named in unit tests only
+display.all	matches a TradingView capture
+display.data_window	matches a TradingView capture
+display.none	matches a TradingView capture
+display.pane	matches a TradingView capture
+display.pine_screener	matches a TradingView capture
+display.price_scale	matches a TradingView capture
+display.status_line	matches a TradingView capture
 dividends.future_amount	not yet (phase 9)
 dividends.future_ex_date	not yet (phase 9)
 dividends.future_pay_date	not yet (phase 9)
@@ -248,7 +248,7 @@ extend.left	not yet (phase 5)
 extend.none	not yet (phase 5)
 extend.right	not yet (phase 5)
 false	named in unit tests only
-fill	named in unit tests only
+fill	matches a TradingView capture
 fixnan	named in unit tests only
 float	matches a TradingView capture
 font.family_default	not yet (phase 5)
@@ -265,15 +265,15 @@ footprint.val	not yet (phase 9)
 format.inherit	built, not checked
 format.mintick	built, not checked
 format.percent	matches a TradingView capture
-format.price	built, not checked
+format.price	matches a TradingView capture
 format.volume	matches a TradingView capture
 high	named in unit tests only
 hl2	named in unit tests only
 hlc3	named in unit tests only
 hlcc4	named in unit tests only
 hline	matches a TradingView capture
-hline.style_dashed	built, not checked
-hline.style_dotted	built, not checked
+hline.style_dashed	matches a TradingView capture
+hline.style_dotted	matches a TradingView capture
 hline.style_solid	built, not checked
 hour	matches a TradingView capture
 indicator	matches a TradingView capture
@@ -375,11 +375,11 @@ linefill.get_line1	not yet (phase 10)
 linefill.get_line2	not yet (phase 10)
 linefill.new	not yet (phase 10)
 linefill.set_color	not yet (phase 10)
-location.abovebar	built, not checked
-location.absolute	built, not checked
-location.belowbar	named in unit tests only
+location.abovebar	matches a TradingView capture
+location.absolute	matches a TradingView capture
+location.belowbar	matches a TradingView capture
 location.bottom	built, not checked
-location.top	built, not checked
+location.top	matches a TradingView capture
 log.error	not yet (phase 7)
 log.info	not yet (phase 7)
 log.warning	not yet (phase 7)
@@ -485,20 +485,20 @@ plot	matches a TradingView capture
 plot.linestyle_dashed	named in unit tests only
 plot.linestyle_dotted	built, not checked
 plot.linestyle_solid	built, not checked
-plot.style_area	built, not checked
+plot.style_area	matches a TradingView capture
 plot.style_areabr	built, not checked
-plot.style_circles	built, not checked
-plot.style_columns	built, not checked
-plot.style_cross	built, not checked
-plot.style_histogram	built, not checked
+plot.style_circles	matches a TradingView capture
+plot.style_columns	matches a TradingView capture
+plot.style_cross	matches a TradingView capture
+plot.style_histogram	matches a TradingView capture
 plot.style_line	named in unit tests only
-plot.style_linebr	built, not checked
-plot.style_stepline	built, not checked
+plot.style_linebr	matches a TradingView capture
+plot.style_stepline	matches a TradingView capture
 plot.style_stepline_diamond	built, not checked
 plot.style_steplinebr	built, not checked
 plotarrow	matches a TradingView capture
-plotbar	not yet (phase 5)
-plotcandle	not yet (phase 5)
+plotbar	matches a TradingView capture
+plotcandle	matches a TradingView capture
 plotchar	matches a TradingView capture
 plotshape	matches a TradingView capture
 polyline.all	not yet (phase 10)
@@ -546,22 +546,22 @@ settlement_as_close.off	not yet (phase 9)
 settlement_as_close.on	not yet (phase 9)
 shape.arrowdown	built, not checked
 shape.arrowup	built, not checked
-shape.circle	built, not checked
+shape.circle	matches a TradingView capture
 shape.cross	built, not checked
 shape.diamond	built, not checked
 shape.flag	built, not checked
-shape.labeldown	built, not checked
+shape.labeldown	matches a TradingView capture
 shape.labelup	named in unit tests only
 shape.square	built, not checked
 shape.triangledown	built, not checked
-shape.triangleup	built, not checked
-shape.xcross	built, not checked
-size.auto	built, not checked
+shape.triangleup	matches a TradingView capture
+shape.xcross	matches a TradingView capture
+size.auto	matches a TradingView capture
 size.huge	built, not checked
 size.large	built, not checked
 size.normal	built, not checked
-size.small	built, not checked
-size.tiny	built, not checked
+size.small	matches a TradingView capture
+size.tiny	matches a TradingView capture
 splits.denominator	not yet (phase 9)
 splits.numerator	not yet (phase 9)
 str.contains	matches a TradingView capture
@@ -733,7 +733,7 @@ ta.cog	matches a TradingView capture
 ta.correlation	matches a TradingView capture
 ta.cross	matches a TradingView capture
 ta.crossover	matches a TradingView capture
-ta.crossunder	named in unit tests only
+ta.crossunder	matches a TradingView capture
 ta.cum	matches a TradingView capture
 ta.dev	matches a TradingView capture
 ta.dmi	named in unit tests only
@@ -885,7 +885,7 @@ yloc.belowbar	not yet (phase 5)
 yloc.price	not yet (phase 5)
 
 Totals by namespace:
-(global): 60 entries, TradingView capture 22, unit tests only 28, built not checked 0, not yet 10
+(global): 60 entries, TradingView capture 27, unit tests only 25, built not checked 0, not yet 8
 adjustment: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 aggressor: 2 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 0
 alert: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
@@ -895,28 +895,28 @@ barmerge: 4 entries, TradingView capture 0, unit tests only 0, built not checked
 barstate: 7 entries, TradingView capture 0, unit tests only 7, built not checked 0, not yet 0
 box: 30 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 30
 chart: 16 entries, TradingView capture 0, unit tests only 11, built not checked 0, not yet 5
-color: 24 entries, TradingView capture 11, unit tests only 13, built not checked 0, not yet 0
+color: 24 entries, TradingView capture 24, unit tests only 0, built not checked 0, not yet 0
 currency: 56 entries, TradingView capture 0, unit tests only 56, built not checked 0, not yet 0
 dayofweek: 7 entries, TradingView capture 0, unit tests only 7, built not checked 0, not yet 0
-display: 7 entries, TradingView capture 0, unit tests only 4, built not checked 3, not yet 0
+display: 7 entries, TradingView capture 7, unit tests only 0, built not checked 0, not yet 0
 dividends: 5 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 5
 earnings: 7 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 7
 extend: 4 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 4
 font: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 footprint: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
-format: 5 entries, TradingView capture 2, unit tests only 0, built not checked 3, not yet 0
-hline: 3 entries, TradingView capture 0, unit tests only 0, built not checked 3, not yet 0
+format: 5 entries, TradingView capture 3, unit tests only 0, built not checked 2, not yet 0
+hline: 3 entries, TradingView capture 2, unit tests only 0, built not checked 1, not yet 0
 input: 13 entries, TradingView capture 2, unit tests only 11, built not checked 0, not yet 0
 label: 43 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 43
 line: 28 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 28
 linefill: 6 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 6
-location: 5 entries, TradingView capture 0, unit tests only 1, built not checked 4, not yet 0
+location: 5 entries, TradingView capture 4, unit tests only 0, built not checked 1, not yet 0
 log: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 map: 11 entries, TradingView capture 9, unit tests only 2, built not checked 0, not yet 0
 math: 28 entries, TradingView capture 21, unit tests only 7, built not checked 0, not yet 0
 matrix: 49 entries, TradingView capture 32, unit tests only 17, built not checked 0, not yet 0
 order: 2 entries, TradingView capture 1, unit tests only 1, built not checked 0, not yet 0
-plot: 14 entries, TradingView capture 0, unit tests only 2, built not checked 12, not yet 0
+plot: 14 entries, TradingView capture 7, unit tests only 2, built not checked 5, not yet 0
 polyline: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 position: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
 request: 11 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 11
@@ -924,13 +924,13 @@ runtime: 4 entries, TradingView capture 0, unit tests only 2, built not checked 
 scale: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 session: 9 entries, TradingView capture 0, unit tests only 9, built not checked 0, not yet 0
 settlement_as_close: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
-shape: 12 entries, TradingView capture 0, unit tests only 1, built not checked 11, not yet 0
-size: 6 entries, TradingView capture 0, unit tests only 0, built not checked 6, not yet 0
+shape: 12 entries, TradingView capture 4, unit tests only 1, built not checked 7, not yet 0
+size: 6 entries, TradingView capture 3, unit tests only 0, built not checked 3, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
 strategy: 96 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 96
 syminfo: 40 entries, TradingView capture 0, unit tests only 40, built not checked 0, not yet 0
-ta: 67 entries, TradingView capture 46, unit tests only 21, built not checked 0, not yet 0
+ta: 67 entries, TradingView capture 47, unit tests only 20, built not checked 0, not yet 0
 table: 23 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 23
 text: 10 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 10
 ticker: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9

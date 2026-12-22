@@ -88,39 +88,6 @@ public sealed partial class PineLowering
                 return any ? PineValue.NumberValue(result) : PineValue.Na;
             };
         }
-        if (name == "plot" && binding.Arguments.Count > 0)
-        {
-            var seriesExpr = binding.Arguments[0];
-            if (seriesExpr is null) return null;
-            var seriesEval = LowerExpression(seriesExpr, scope);
-            string? fixedTitle = null;
-            PineEval? titleEval = null;
-            int count = binding.Arguments.Count;
-            var extraEvals = new PineEval?[count];
-            for (int i = 1; i < count; i++)
-            {
-                var argExpr = binding.Arguments[i];
-                if (argExpr is null) continue;
-                if (i == 1 && argExpr is AccessibleTrader.Core.PineScript.Syntax.PineLiteralExpression
-                    { Kind: AccessibleTrader.Core.PineScript.Syntax.PineLiteralKind.String, Value: string literal })
-                {
-                    fixedTitle = literal;
-                    continue;
-                }
-                var eval = LowerExpression(argExpr, scope);
-                if (i == 1) titleEval = eval;
-                else extraEvals[i] = eval;
-            }
-            return frame =>
-            {
-                var series = seriesEval(frame);
-                double value = series.IsMissing ? double.NaN : series.Number;
-                string? title = titleEval is null ? fixedTitle : titleEval(frame).AsString;
-                for (int i = 2; i < count; i++) extraEvals[i]?.Invoke(frame);
-                frame.Run.Plots.Record(plotId, title, frame.Run.BarIndex, value, PinePlotKind.Line);
-                return PineValue.Na;
-            };
-        }
         if (name is "array.get" or "array.set" or "array.push" or "array.pop" or "array.size"
             or "array.clear" or "array.insert" or "array.remove" or "array.shift" or "array.unshift"
             or "array.first" or "array.last")

@@ -61,8 +61,10 @@ hline(26.5, "Bulge exit")
         Assert.Null(runner.Error);
         Assert.Empty(runner.Plots);
         Assert.Equal(2, runner.Levels.Count);
-        Assert.Equal(new PineLevel("Reversal bulge", 27), runner.Levels[0]);
-        Assert.Equal(new PineLevel("Bulge exit", 26.5), runner.Levels[1]);
+        Assert.Equal(("Reversal bulge", 27.0, 0), (runner.Levels[0].Title, runner.Levels[0].Price, runner.Levels[0].Id));
+        Assert.Equal(("Bulge exit", 26.5, 1), (runner.Levels[1].Title, runner.Levels[1].Price, runner.Levels[1].Id));
+        // TradingView's look for an unstyled hline (probe o4): dashed, width 1, no colour of its own.
+        Assert.All(runner.Levels, l => Assert.Equal(("dashed", 1, (uint?)null, true), (l.LineStyle, l.LineWidth, l.Colour, l.HasTitle)));
     }
 
     [Fact]
@@ -80,8 +82,24 @@ barcolor(close > open ? color.green : color.red)
         var runner = PineRuntimeTestSupport.CreateRunner(source);
         runner.RunHistory(PineLibraryTestSupport.Bars(10, 20, 30));
         Assert.Null(runner.Error);
-        Assert.Contains(runner.Plots, p => p.Title == "p1" && p.Kind == PinePlotKind.Line);
-        Assert.Equal(PinePlotKind.Line, runner.Plots.First(p => p.Title == "p1").Kind);
+        var p1 = runner.Plots.Single(p => p.Title == "p1");
+        var p2 = runner.Plots.Single(p => p.Title == "p2");
+        Assert.Equal((PinePlotKind.Line, 2, "line", "dashed"), (p1.Kind, p1.Style.LineWidth, p1.Style.PlotStyle, p1.Style.LineStyle));
+        Assert.Equal(PineDisplay.All & ~PineDisplay.StatusLine, p2.Style.Display);
+        Assert.False(p2.HasColour);
+        var fill = Assert.Single(runner.Fills);
+        Assert.Equal((PineOutputDefaults.PlotFillTitle, false), (fill.Title, fill.HasTitle));
+        Assert.Equal(new PineOutputHandle(PineOutputHandleKind.Plot, 0), fill.First);
+        Assert.Equal(new PineOutputHandle(PineOutputHandleKind.Plot, 1), fill.Second);
+        Assert.Equal(3, fill.Colours.Count);
+        var background = runner.Plots.Single(p => p.Kind == PinePlotKind.Background);
+        var bars = runner.Plots.Single(p => p.Kind == PinePlotKind.BarColour);
+        Assert.Equal(PineOutputDefaults.BackgroundTitle, background.Title);
+        Assert.Equal(PineOutputDefaults.BarColourTitle, bars.Title);
+        Assert.All(background.Values, v => Assert.True(double.IsNaN(v)));
+        Assert.Equal(3, background.Colours.Count);
+        // Bars(...) makes open equal to close, so close > open is false and every bar is red.
+        Assert.All(bars.Colours, c => Assert.Equal(0xFFF23645u, c));
     }
 
     [Fact]
@@ -105,20 +123,34 @@ plot(close, "p", color = fail())
     }
 
     [Fact]
-    public void PlotcandleAndPlotbarAreRefusedByNameForNow()
+    public void PlotcandleAndPlotbarRecordAllFourPricesAndTheirColours()
     {
         string source = """
 //@version=6
 indicator("candles")
-plotcandle(open, high, low, close)
+plotcandle(open, high, low, close, "C", close > 25 ? color.teal : na, wickcolor = color.gray)
 plotbar(open, high, low, close)
 """;
-        var bound = PineCompiler.Check(source);
-        Assert.Empty(bound.Diagnostics);
-        var result = PineLowering.Lower(bound, new PineRuntimeOptions());
-        Assert.False(result.Succeeded);
-        Assert.Equal(new[] { "plotcandle", "plotbar" },
-            result.Unsupported.Select(u => u.Name).ToArray());
+        var bars = PineLibraryTestSupport.Ohlc((10, 12, 9, 11, 1), (20, 24, 19, 23, 1), (30, 31, 28, 29, 1));
+        var runner = PineRuntimeTestSupport.CreateRunner(source);
+        runner.RunHistory(bars);
+        Assert.Null(runner.Error);
+        Assert.Empty(runner.Unsupported);
+        var candle = runner.Plots[0];
+        var bar = runner.Plots[1];
+        Assert.Equal((PinePlotKind.Candle, "C"), (candle.Kind, candle.Title));
+        Assert.Equal((PinePlotKind.OhlcBar, PineOutputDefaults.OhlcBarTitle), (bar.Kind, bar.Title));
+        foreach (var s in new[] { candle, bar })
+        {
+            PineLibraryTestSupport.AssertSeries(new[] { 10.0, 20, 30 }, s.Open.ToArray());
+            PineLibraryTestSupport.AssertSeries(new[] { 12.0, 24, 31 }, s.High.ToArray());
+            PineLibraryTestSupport.AssertSeries(new[] { 9.0, 19, 28 }, s.Low.ToArray());
+            PineLibraryTestSupport.AssertSeries(new[] { 11.0, 23, 29 }, s.Values.ToArray());
+        }
+        Assert.Equal(new uint?[] { null, null, 0xFF089981u }, candle.Colours.ToArray());
+        Assert.Equal(0xFF787B86u, candle.Style.WickColour);
+        Assert.Null(candle.Style.BorderColour);
+        Assert.False(bar.HasColour);
     }
 
     [Fact]
@@ -130,16 +162,27 @@ plotbar(open, high, low, close)
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToList();
         Assert.Equal(52, names.Count);
-        var values = new HashSet<double>();
+        // Within one family no two constants share a value; display.* carry TradingView's own flags
+        // (probe o5), which a script adds and subtracts.
+        var families = new Dictionary<string, HashSet<double>>();
         var lines = new List<string> { "//@version=6", "indicator(\"constants\")" };
         for (int i = 0; i < names.Count; i++)
         {
             Assert.True(PineBuiltinRegistry.IsSupportedConstant(names[i]), names[i]);
             double value = PineBuiltinRegistry.ConstantValue(names[i]).Number;
             Assert.False(double.IsNaN(value), names[i]);
+            string family = prefixes.First(p => names[i].StartsWith(p, StringComparison.Ordinal));
+            if (!families.TryGetValue(family, out var values)) families[family] = values = new HashSet<double>();
             Assert.True(values.Add(value), "duplicate value for " + names[i]);
             lines.Add($"c{i} = {names[i]}");
         }
+        var display = names.Where(n => n.StartsWith("display.", StringComparison.Ordinal))
+            .ToDictionary(n => n, n => PineBuiltinRegistry.ConstantValue(n).Number);
+        Assert.Equal(new Dictionary<string, double>
+        {
+            ["display.all"] = 4294967295, ["display.data_window"] = 2, ["display.none"] = 0, ["display.pane"] = 1,
+            ["display.pine_screener"] = 16, ["display.price_scale"] = 4, ["display.status_line"] = 8,
+        }, display);
         var bound = PineCompiler.Check(string.Join("\n", lines));
         Assert.Empty(bound.Diagnostics);
         var runner = PineRunner.Create(bound, new PineRuntimeOptions());

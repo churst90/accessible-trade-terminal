@@ -78,7 +78,8 @@ public static class PineCoverageReport
     {
         var captured = CollectUsed(
             Path.Combine(repoRoot, "AccessibleTrader.Tests", "Fixtures", "PineScript", "Runtime", "Library"),
-            Path.Combine(repoRoot, "AccessibleTrader.Tests", "Fixtures", "PineScript", "Runtime", "Probes"));
+            Path.Combine(repoRoot, "AccessibleTrader.Tests", "Fixtures", "PineScript", "Runtime", "Probes"),
+            Path.Combine(repoRoot, "AccessibleTrader.Tests", "Fixtures", "PineScript", "Runtime", "Outputs"));
         var bankUsed = bankFolder is null ? new HashSet<string>(StringComparer.Ordinal) : CollectUsed(bankFolder);
         var testTokens = CollectTestTokens(repoRoot);
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);

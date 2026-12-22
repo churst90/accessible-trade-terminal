@@ -1,0 +1,18 @@
+//@version=6
+indicator("ATT o2", overlay=true)
+w = math.sin(bar_index / 5.0) * 10
+buy = ta.crossover(w, 0)
+sell = ta.crossunder(w, 0)
+plotshape(buy, "Buy", shape.triangleup, location.belowbar, color.green, text="Buy", textcolor=color.white, size=size.small)
+plotshape(sell, "Sell", shape.labeldown, location.abovebar, color.red, text="Sell")
+plotshape(bar_index % 11 == 0, style=shape.circle, location=location.top, color=color.blue)
+plotshape(bar_index % 13 == 0 ? w : na, "At price", shape.xcross, location.absolute, color.orange)
+plotchar(bar_index % 9 == 0, "Star", "★", location.abovebar, color.yellow, size=size.tiny)
+plotchar(bar_index % 17 == 0, "Rocket", "🚀", location.belowbar)
+plotarrow(bar_index % 6 == 0 ? 1 : bar_index % 6 == 3 ? -2 : 0, "Arrows", color.lime, color.red)
+barcolor(bar_index % 8 < 2 ? color.yellow : bar_index % 8 < 4 ? na : color.purple, title="Bars")
+o = w[1]
+c = w
+plotcandle(o, math.max(o, c) + 1, math.min(o, c) - 1, c, "Candles", c > o ? color.teal : color.maroon, wickcolor=color.gray, bordercolor=color.black)
+plotbar(o, math.max(o, c) + 2, math.min(o, c) - 2, c, "Bars OHLC", color.orange)
+alertcondition(buy, "Buy alert", "Crossed up")

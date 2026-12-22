@@ -126,6 +126,9 @@ internal sealed class PineRunContext
     }
 
     public string? IndicatorTitle { get; set; }
+    public string? IndicatorShortTitle { get; set; }
+    public string? IndicatorFormat { get; set; }
+    public int? IndicatorPrecision { get; set; }
     public bool Overlay { get; set; }
     public int? MaxBarsBack { get; set; }
 

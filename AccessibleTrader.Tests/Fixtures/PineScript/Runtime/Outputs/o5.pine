@@ -1,0 +1,13 @@
+//@version=6
+indicator("ATT o5")
+plot(1, "pane", display=display.pane)
+plot(2, "dw", display=display.data_window)
+plot(3, "sl", display=display.status_line)
+plot(4, "ps", display=display.price_scale)
+plot(5, "scr", display=display.pine_screener)
+plot(6, "allx", display=display.all - display.status_line)
+plot(7, "paneplus", display=display.pane + display.data_window)
+plot(8, "none", display=display.none)
+plotshape(bar_index % 4 == 0)
+plotshape(bar_index % 5 == 0, "Txt", text="Go")
+plotchar(bar_index % 3 == 0, "Sz", size=size.auto)

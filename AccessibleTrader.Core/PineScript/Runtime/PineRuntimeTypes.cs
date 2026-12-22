@@ -166,38 +166,97 @@ public enum PinePlotKind
     Character,
     Arrow,
     AlertCondition,
+    Background,
+    BarColour,
+    Candle,
+    OhlcBar,
 }
 
-public sealed record PineLevel(string Title, double Price);
+// An hline. HasTitle is false when the script gave none and Title is TradingView's "Level".
+public sealed record PineLevel(string Title, double Price)
+{
+    public bool HasTitle { get; init; } = true;
+    public uint? Colour { get; init; }
+    public string LineStyle { get; init; } = PineOutputDefaults.LevelLineStyle;
+    public int LineWidth { get; init; } = 1;
+    public PineDisplay Display { get; init; } = PineDisplay.All;
+    public int Line { get; init; }
+    // The hline's place among the script's hlines, which is what fill() names it by.
+    public int Id { get; init; }
+}
 
 public sealed class PinePlotSeries
 {
     internal readonly List<double> InternalValues = new();
+    internal readonly List<uint?> InternalColours = new();
+    internal readonly List<double> InternalOpen = new();
+    internal readonly List<double> InternalHigh = new();
+    internal readonly List<double> InternalLow = new();
 
     public string Title { get; internal set; } = string.Empty;
+    // False when the script gave no title and Title is TradingView's default ("Plot", "Shapes"...).
+    public bool HasTitle { get; internal set; }
     public PinePlotKind Kind { get; internal set; } = PinePlotKind.Line;
+    public PineOutputStyle Style { get; internal set; } = new();
+    // True when the script passed a colour; Colours then has one entry per bar, null for na.
+    public bool HasColour { get; internal set; }
+    public string? AlertMessage { get; internal set; }
+    internal bool StyleCaptured;
+    internal PineValue Handle = PineValue.Na;
+    // The close for plotcandle/plotbar; the plotted value for everything else; NaN for bgcolor and
+    // barcolor, which carry only colours.
     public IReadOnlyList<double> Values => InternalValues;
+    public IReadOnlyList<uint?> Colours => InternalColours;
+    public IReadOnlyList<double> Open => InternalOpen;
+    public IReadOnlyList<double> High => InternalHigh;
+    public IReadOnlyList<double> Low => InternalLow;
 }
 
 public sealed class PinePlotRecorder
 {
     private readonly List<PinePlotSeries> _series = new();
+    private readonly List<PineFill> _fills = new();
 
     public IReadOnlyList<PinePlotSeries> Series => _series;
+    public IReadOnlyList<PineFill> Fills => _fills;
     public int PlotCount => _series.Count;
 
-    internal void Record(int plotId, string? title, int barIndex, double value,
+    internal PinePlotSeries Record(int plotId, string? title, int barIndex, double value,
         PinePlotKind kind = PinePlotKind.Line)
     {
         while (_series.Count <= plotId)
-            _series.Add(new PinePlotSeries { Title = $"Plot {_series.Count + 1}", Kind = kind });
+            _series.Add(new PinePlotSeries { Title = PineOutputDefaults.TitleFor(kind), Kind = kind });
         var series = _series[plotId];
-        series.Kind = kind;
-        if (!string.IsNullOrEmpty(title) && series.Title.StartsWith("Plot ", StringComparison.Ordinal))
+        if (series.Kind != kind)
+        {
+            series.Kind = kind;
+            if (!series.HasTitle) series.Title = PineOutputDefaults.TitleFor(kind);
+        }
+        if (!series.HasTitle && !string.IsNullOrEmpty(title))
+        {
             series.Title = title!;
-        var values = series.InternalValues;
-        while (values.Count <= barIndex) values.Add(double.NaN);
-        values[barIndex] = value;
+            series.HasTitle = true;
+        }
+        Put(series.InternalValues, barIndex, value);
+        return series;
+    }
+
+    internal static void Put(List<double> list, int barIndex, double value)
+    {
+        while (list.Count <= barIndex) list.Add(double.NaN);
+        list[barIndex] = value;
+    }
+
+    internal static void Put(List<uint?> list, int barIndex, uint? value)
+    {
+        while (list.Count <= barIndex) list.Add(null);
+        list[barIndex] = value;
+    }
+
+    internal PineFill Fill(int fillId)
+    {
+        while (_fills.Count <= fillId) _fills.Add(new PineFill());
+        return _fills[fillId];
     }
 }
 

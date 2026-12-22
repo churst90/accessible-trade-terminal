@@ -1,0 +1,17 @@
+//@version=6
+indicator("ATT o3", overlay=true)
+w = math.sin(bar_index / 5.0) * 10
+a = plot(w)
+b = plot(w + 1)
+plot(w + 2, "Same")
+plot(w + 3, "Same")
+fill(a, b)
+plotchar(bar_index % 9 == 0)
+plotarrow(bar_index % 6 == 0 ? 1 : 0)
+barcolor(bar_index % 2 == 0 ? color.red : na)
+plotcandle(w[1], w + 1, w - 1, w)
+plotbar(w[1], w + 1, w - 1, w)
+bgcolor(bar_index % 2 == 0 ? color.new(color.red, 90) : na)
+hline(1)
+hline(2)
+alertcondition(w > 0)

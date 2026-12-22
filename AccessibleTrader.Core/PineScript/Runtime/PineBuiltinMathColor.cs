@@ -95,7 +95,19 @@ public static partial class PineBuiltinRegistry
 
     private static readonly string[] OutputConstantPrefixes =
     {
-        "shape.", "location.", "size.", "plot.", "hline.", "display.", "format.",
+        "shape.", "location.", "size.", "plot.", "hline.", "format.",
+    };
+
+    // display.* are TradingView's real bit flags (see PineDisplay), because scripts add and subtract them.
+    private static readonly Dictionary<string, double> DisplayConstants = new(StringComparer.Ordinal)
+    {
+        ["display.none"] = (double)PineDisplay.None,
+        ["display.pane"] = (double)PineDisplay.Pane,
+        ["display.data_window"] = (double)PineDisplay.DataWindow,
+        ["display.price_scale"] = (double)PineDisplay.PriceScale,
+        ["display.status_line"] = (double)PineDisplay.StatusLine,
+        ["display.pine_screener"] = (double)PineDisplay.PineScreener,
+        ["display.all"] = (double)PineDisplay.All,
     };
 
     private static readonly Dictionary<string, string> ExtraStringConstants = BuildStringConstants();
@@ -137,7 +149,7 @@ public static partial class PineBuiltinRegistry
     internal static bool IsSupportedConstant(string name) =>
         MathConstants.ContainsKey(name) || ColourConstants.ContainsKey(name) ||
         OtherConstantIds.Value.ContainsKey(name) || ExtraStringConstants.ContainsKey(name) ||
-        ExtraNumberConstants.ContainsKey(name);
+        ExtraNumberConstants.ContainsKey(name) || DisplayConstants.ContainsKey(name);
 
     internal static PineValue ConstantValue(string name)
     {
@@ -146,6 +158,7 @@ public static partial class PineBuiltinRegistry
         if (OtherConstantIds.Value.TryGetValue(name, out int id)) return PineValue.NumberValue(id);
         if (ExtraStringConstants.TryGetValue(name, out string? text)) return PineValue.StringValue(text);
         if (ExtraNumberConstants.TryGetValue(name, out double extra)) return PineValue.NumberValue(extra);
+        if (DisplayConstants.TryGetValue(name, out double flags)) return PineValue.NumberValue(flags);
         return PineValue.Na;
     }
 
@@ -155,6 +168,17 @@ public static partial class PineBuiltinRegistry
             if (pair.Value == value) return pair.Key;
         foreach (var pair in ExtraNumberConstants)
             if (pair.Value == value) return pair.Key;
+        return null;
+    }
+
+    // The constant's name without its prefix ("histogram" for plot.style_histogram), or null when the
+    // value is not one of that family.
+    internal static string? ConstantSuffix(PineValue value, string prefix)
+    {
+        if (value.IsMissing || double.IsNaN(value.Number)) return null;
+        foreach (var pair in OtherConstantIds.Value)
+            if (pair.Value == value.Number && pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                return pair.Key[prefix.Length..];
         return null;
     }
 
@@ -292,8 +316,11 @@ public static partial class PineBuiltinRegistry
             double alpha = w0 + w1;
             if (alpha <= 0) return EncodeColour(clear);
             byte Mix(byte a, byte b) => (byte)Math.Clamp(Math.Truncate((a * w0 + b * w1) / alpha), 0, 255);
+            // Alpha mixes on the 0 to 255 scale (probe o1: two opaque ends give 254 where
+            // (1 - ratio) * 255 + ratio * 255 rounds below 255).
+            double alphaByte = from.A * (1 - ratio) + to.A * ratio;
             return EncodeColour(new PineColour(Mix(from.R, to.R), Mix(from.G, to.G), Mix(from.B, to.B),
-                (byte)Math.Clamp(Math.Truncate(alpha * 255), 0, 255)));
+                (byte)Math.Clamp(Math.Truncate(alphaByte), 0, 255)));
         });
     }
 

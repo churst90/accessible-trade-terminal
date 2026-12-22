@@ -65,8 +65,12 @@ public sealed class AttPineEngine : IPineBankEngine
             return new PineEngineResult(PineEngineStatus.Error, null, error.Message, stopwatch.Elapsed);
 
         var plots = new Dictionary<string, double[]>(StringComparer.Ordinal);
+        // bgcolor and barcolor carry colours, not numbers, and the bank compares numbers.
         foreach (var plot in runner.Plots)
+        {
+            if (plot.Kind is PinePlotKind.Background or PinePlotKind.BarColour) continue;
             plots[plot.Title] = plot.Values.ToArray();
+        }
         return new PineEngineResult(PineEngineStatus.Ok, plots, null, stopwatch.Elapsed);
     }
 

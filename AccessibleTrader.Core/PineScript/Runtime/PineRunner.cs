@@ -47,6 +47,15 @@ public sealed class PineRunner
     public IReadOnlyList<PineUnsupported> Unsupported => _unsupported;
     public IReadOnlyList<PinePlotSeries> Plots => _plots.Series;
     public IReadOnlyList<PineLevel> Levels => _levels;
+    public IReadOnlyList<PineFill> Fills => _plots.Fills;
+    public PineIndicatorInfo Indicator => _context is null ? new PineIndicatorInfo() : new PineIndicatorInfo
+    {
+        Title = _context.IndicatorTitle,
+        ShortTitle = _context.IndicatorShortTitle,
+        Overlay = _context.Overlay,
+        Format = _context.IndicatorFormat,
+        Precision = _context.IndicatorPrecision,
+    };
     public IReadOnlyList<string> MissingSymbolInfo => _missingSymbolInfo;
     public PineRuntimeError? Error { get; private set; }
 
@@ -55,11 +64,25 @@ public sealed class PineRunner
         if (_missingSymbolInfoSet.Add(name)) _missingSymbolInfo.Add(name);
     }
 
-    internal void RecordLevel(int levelId, string title, double price)
+    private readonly Dictionary<int, PineValue> _levelHandles = new();
+
+    internal PineValue LevelHandle(int levelId)
     {
-        int key = levelId >= 0 ? levelId : -1 - (_levels.Count + 1);
-        if (levelId >= 0 && !_levelSites.Add(key)) return;
-        _levels.Add(new PineLevel(title, price));
+        if (levelId < 0) return PineValue.Na;
+        if (!_levelHandles.TryGetValue(levelId, out var handle))
+        {
+            handle = PineValue.ReferenceValue(new PineOutputHandle(PineOutputHandleKind.Level, levelId));
+            _levelHandles[levelId] = handle;
+        }
+        return handle;
+    }
+
+    internal bool HasLevel(int levelId) => levelId >= 0 && _levelSites.Contains(levelId);
+
+    internal void RecordLevel(int levelId, PineLevel level)
+    {
+        if (levelId >= 0 && !_levelSites.Add(levelId)) return;
+        _levels.Add(level);
     }
 
     public void RunHistory(IReadOnlyList<PineBar> bars)

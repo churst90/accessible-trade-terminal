@@ -1,0 +1,6 @@
+//@version=6
+indicator("ATT o4")
+plot(bar_index % 5, "Bars mod")
+h1 = hline(1)
+h2 = hline(3)
+fill(h1, h2)

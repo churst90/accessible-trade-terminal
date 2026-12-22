@@ -346,25 +346,21 @@ public static partial class PineBuiltinRegistry
             int titleIndex = ParameterIndex(ctx, "title", 0);
             if (Present(args, titleIndex, out var title))
                 ctx.Run.IndicatorTitle = title.AsString;
+            int shortIndex = ParameterIndex(ctx, "shorttitle", 1);
+            if (Present(args, shortIndex, out var shortTitle))
+                ctx.Run.IndicatorShortTitle = shortTitle.AsString;
+            int formatIndex = ParameterIndex(ctx, "format", 3);
+            if (Present(args, formatIndex, out var format))
+                ctx.Run.IndicatorFormat = ConstantSuffix(format, "format.");
+            int precisionIndex = ParameterIndex(ctx, "precision", 4);
+            if (Present(args, precisionIndex, out var precision) && !double.IsNaN(precision.Number))
+                ctx.Run.IndicatorPrecision = (int)Math.Truncate(precision.Number);
             int overlayIndex = ParameterIndex(ctx, "overlay", 2);
             if (Present(args, overlayIndex, out var overlay))
                 ctx.Run.Overlay = PineOps.Truthy(overlay);
             int maxBarsIndex = ParameterIndex(ctx, "max_bars_back", 6);
             if (Present(args, maxBarsIndex, out var maxBars) && !double.IsNaN(maxBars.Number))
                 ctx.Run.MaxBarsBack = (int)Math.Truncate(maxBars.Number);
-            return PineValue.Na;
-        });
-
-        Register("plot", (ctx, args) =>
-        {
-            int titleIndex = ParameterIndex(ctx, "title", 1);
-            string? title = null;
-            if (Present(args, titleIndex, out var titleValue))
-                title = titleValue.AsString;
-            double value = double.NaN;
-            if (Present(args, 0, out var series))
-                value = series.Number;
-            ctx.Run.Plots.Record(ctx.PlotId, title, ctx.Run.BarIndex, value, PinePlotKind.Line);
             return PineValue.Na;
         });
     }
