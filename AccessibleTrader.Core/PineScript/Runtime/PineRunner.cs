@@ -48,6 +48,7 @@ public sealed class PineRunner
     public IReadOnlyList<PinePlotSeries> Plots => _plots.Series;
     public IReadOnlyList<PineLevel> Levels => _levels;
     public IReadOnlyList<PineFill> Fills => _plots.Fills;
+    public IReadOnlyList<PineLogMessage> Logs => _plots.Logs;
     public PineIndicatorInfo Indicator => _context is null ? new PineIndicatorInfo() : new PineIndicatorInfo
     {
         Title = _context.IndicatorTitle,
@@ -153,6 +154,7 @@ public sealed class PineRunner
             _context.CheckTimeBudget();
             _globalFrame.Restore(_snapshot!);
             int barIndex = _committedBars.Count;
+            _plots.DropLogsFrom(barIndex);
             bool newBar = !_formingStarted || _formingBarIndex != barIndex;
             _context.BarIndex = barIndex;
             _context.CurrentBar = bar;
@@ -197,6 +199,7 @@ public sealed class PineRunner
             _context.CheckTimeBudget();
             _globalFrame.Restore(_snapshot!);
             int barIndex = _committedBars.Count;
+            _plots.DropLogsFrom(barIndex);
             bool newBar = !_formingStarted || _formingBarIndex != barIndex;
             _context.BarIndex = barIndex;
             _context.CurrentBar = bar;

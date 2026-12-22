@@ -380,9 +380,9 @@ location.absolute	matches a TradingView capture
 location.belowbar	matches a TradingView capture
 location.bottom	named in unit tests only
 location.top	matches a TradingView capture
-log.error	not yet (phase 7)
-log.info	not yet (phase 7)
-log.warning	not yet (phase 7)
+log.error	named in unit tests only
+log.info	named in unit tests only
+log.warning	named in unit tests only
 low	named in unit tests only
 map.clear	named in unit tests only
 map.contains	matches a TradingView capture
@@ -911,7 +911,7 @@ label: 43 entries, TradingView capture 0, unit tests only 0, built not checked 0
 line: 28 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 28
 linefill: 6 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 6
 location: 5 entries, TradingView capture 4, unit tests only 1, built not checked 0, not yet 0
-log: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
+log: 3 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 0
 map: 11 entries, TradingView capture 9, unit tests only 2, built not checked 0, not yet 0
 math: 28 entries, TradingView capture 21, unit tests only 7, built not checked 0, not yet 0
 matrix: 49 entries, TradingView capture 32, unit tests only 17, built not checked 0, not yet 0

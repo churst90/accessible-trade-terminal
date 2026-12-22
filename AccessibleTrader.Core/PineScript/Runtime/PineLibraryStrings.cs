@@ -64,6 +64,12 @@ public static partial class PineBuiltinRegistry
                 ? PineValue.NumberValue(number) : PineValue.Na;
         });
         Register("str.format", (ctx, args) => PineMessageFormat.Format(ctx, args));
+
+        // log.*(message) logs the text as written; log.*(format, args...) formats it as
+        // str.format does. Whether TradingView formats a lone message too is not checked.
+        Register("log.info", (ctx, args) => WriteLog(ctx, args, PineLogLevel.Info));
+        Register("log.warning", (ctx, args) => WriteLog(ctx, args, PineLogLevel.Warning));
+        Register("log.error", (ctx, args) => WriteLog(ctx, args, PineLogLevel.Error));
         Register("str.format_time", (ctx, args) =>
         {
             if (!Present(args, 0, out var timeValue) || double.IsNaN(timeValue.Number)) return PineValue.Na;
@@ -222,5 +228,16 @@ public static partial class PineBuiltinRegistry
                 ctx.Options.SymbolInfo?.Mintick ?? ctx.Options.MinTick));
         if (format is not null) return PineValue.StringValue(PineNumberFormat.Pattern(value.Number, format));
         return PineValue.StringValue(PineNumberFormat.Default(value.Number, kind == PineTypeKind.Int));
+    }
+
+    private static PineValue WriteLog(in PineCallContext ctx, PineValue[] args, PineLogLevel level)
+    {
+        if (!Present(args, 0, out var first) || first.AsString is null) return PineValue.Na;
+        bool formatted = false;
+        for (int i = 1; i < args.Length; i++)
+            if (!args[i].IsMissing) { formatted = true; break; }
+        string message = formatted ? PineMessageFormat.Format(ctx, args).AsString ?? "" : first.AsString;
+        ctx.Run.Plots.Log(ctx.BarIndex, ctx.Bar.Time, level, message);
+        return PineValue.Na;
     }
 }

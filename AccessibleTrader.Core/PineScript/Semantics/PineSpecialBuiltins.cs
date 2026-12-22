@@ -44,7 +44,7 @@ internal static class PineSpecialBuiltins
             case "log.info":
             case "log.warning":
             case "log.error":
-                return BindLog(binder, function, allArgs, calleeNode, displayName, out result);
+                return BindLog(binder, function, call, allArgs, calleeNode, displayName, out result);
             default:
                 return false;
         }
@@ -444,21 +444,38 @@ internal static class PineSpecialBuiltins
         return true;
     }
 
+    // log.*(message) or log.*(formatString, arg0, arg1, ...). Built from the overload table, the
+    // format form's arg1 was required, so a script with one format argument never bound; and with
+    // no call binding recorded the runtime could not order the arguments.
     private static bool BindLog(
-        PineBinder binder, PineBuiltinFunction function, List<PineBinder.BoundArgument> args,
-        PineExpression callee, string display, out PineValueType result)
+        PineBinder binder, PineBuiltinFunction function, PineCallExpression call,
+        List<PineBinder.BoundArgument> args, PineExpression callee, string display, out PineValueType result)
     {
         result = PineValueType.VoidType;
-        var forms = new List<PineBinder.CallableForm>();
-        foreach (var overload in function.OverloadsFor(binder.Version))
+        var message = new PineBinder.CallableForm
         {
-            forms.Add(new PineBinder.CallableForm
+            Parameters = new[]
             {
-                Parameters = ParamsFromOverload(binder, overload, _ => PineValueType.AnyType),
-                DisplayName = display,
-            });
-        }
-        binder.MatchForms(forms, args, callee, display);
+                new PineBinder.CallableParam { Name = "message", Type = PineValueType.AnyType, Index = 0 },
+            },
+            DisplayName = display,
+        };
+        var format = new PineBinder.CallableForm
+        {
+            Parameters = new[]
+            {
+                new PineBinder.CallableParam { Name = "formatString", Type = PineValueType.AnyType, Index = 0 },
+                new PineBinder.CallableParam { Name = "arg0", Type = PineValueType.AnyType, Index = 1 },
+                new PineBinder.CallableParam
+                {
+                    Name = "arg1", Type = PineValueType.AnyType, Optional = true, Variadic = true, Index = 2,
+                },
+            },
+            DisplayName = display,
+        };
+        var outcomes = binder.MatchForms(new[] { message, format }, args, callee, display);
+        if (outcomes is null || outcomes.Count == 0) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, -1, null, outcomes[0].Form, outcomes[0]);
         return true;
     }
 }

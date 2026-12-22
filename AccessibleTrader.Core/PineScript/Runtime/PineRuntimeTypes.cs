@@ -258,7 +258,42 @@ public sealed class PinePlotRecorder
         while (_fills.Count <= fillId) _fills.Add(new PineFill());
         return _fills[fillId];
     }
+
+    // log.info, log.warning and log.error: the newest MaxLogs messages of the run.
+    internal const int MaxLogs = 500;
+    private readonly List<PineLogMessage> _logs = new();
+
+    public IReadOnlyList<PineLogMessage> Logs =>
+        _logs.Count <= MaxLogs ? _logs : _logs.GetRange(_logs.Count - MaxLogs, MaxLogs);
+
+    internal void Log(int barIndex, long barTime, PineLogLevel level, string message)
+    {
+        _logs.Add(new PineLogMessage(barIndex, barTime, level, message));
+        // Trimmed in steps, not one at a time: a script that logs every bar of a long history
+        // would otherwise shift the whole list on every call.
+        if (_logs.Count >= MaxLogs * 2) _logs.RemoveRange(0, _logs.Count - MaxLogs);
+    }
+
+    // A bar run again (each update of the forming bar, then its close) replaces what its earlier
+    // runs logged, so the log holds one run's messages per bar and not one per tick.
+    internal void DropLogsFrom(int barIndex)
+    {
+        int keep = _logs.Count;
+        while (keep > 0 && _logs[keep - 1].BarIndex >= barIndex) keep--;
+        if (keep < _logs.Count) _logs.RemoveRange(keep, _logs.Count - keep);
+    }
 }
+
+public enum PineLogLevel
+{
+    Info,
+    Warning,
+    Error,
+}
+
+/// <summary>One log.* call: the bar it ran on (index and opening time in Unix milliseconds), its
+/// level and its text.</summary>
+public sealed record PineLogMessage(int BarIndex, long BarTime, PineLogLevel Level, string Message);
 
 internal static class PineTimeWords
 {

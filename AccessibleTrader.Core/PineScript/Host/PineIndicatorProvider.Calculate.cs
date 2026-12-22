@@ -57,6 +57,7 @@ public sealed partial class PineIndicatorProvider
             runner.UpdateForming(ToPineBar(data[bars - 1]));
         else
             historyFailure = true;
+        WriteLog(chartKey, parameters, data[0].Date, runner);
 
         if (runner.Error is { } error)
         {
@@ -106,12 +107,15 @@ public sealed partial class PineIndicatorProvider
         var runner = state.Runner;
         int committed = runner.CommittedBars.Count;
         bool historyPhase = false;
+        DateTime reran;
         if (bars == state.SeenCount)
         {
+            reran = data[bars - 1].Date;
             runner.UpdateForming(ToPineBar(data[bars - 1]));
         }
         else if (bars == committed + 2)
         {
+            reran = data[bars - 2].Date;
             runner.CloseBar(ToPineBar(data[bars - 2]));
             if (runner.Error is null)
                 runner.UpdateForming(ToPineBar(data[bars - 1]));
@@ -121,6 +125,7 @@ public sealed partial class PineIndicatorProvider
             CalculateLocked(code, data, parameters, buffer);
             return;
         }
+        WriteLog(chartKey, parameters, reran, runner);
 
         if (runner.Error is { } error)
         {
@@ -138,6 +143,27 @@ public sealed partial class PineIndicatorProvider
 
         state.SeenCount = bars;
         WriteOutputs(runner, bars, buffer, bars);
+    }
+
+    // log.* messages go to the script's log, replacing what this chart's earlier runs wrote from
+    // the first bar this run computed; the first error of the session is said once.
+    private void WriteLog(string chartKey, IReadOnlyDictionary<string, object> parameters, DateTime fromBar, PineRunner runner)
+    {
+        if (_log is null) return;
+        if (_log.Replace(chartKey, ChartLabel(parameters), DateTime.SpecifyKind(fromBar, DateTimeKind.Utc), runner.Logs))
+            _eventBus?.Publish(new FeedbackRequestEvent(FeedbackType.Error, PineScriptLog.ErrorSentence(Name),
+                Interrupt: false, IsUserInitiated: false, Channel: SpeechChannel.Interface));
+    }
+
+    // "BTC_USDT 1h, MEXC": the chart as the log's Chart column names it.
+    internal static string ChartLabel(IReadOnlyDictionary<string, object> parameters)
+    {
+        static string Get(IReadOnlyDictionary<string, object> p, string key)
+            => p.TryGetValue(key, out var v) && v is string s ? s : "";
+        string label = (Get(parameters, "__symbol") + " " + Get(parameters, "__timeframe")).Trim();
+        string venue = Get(parameters, "__provider");
+        if (label.Length == 0) label = "This chart";
+        return venue.Length > 0 ? label + ", " + venue : label;
     }
 
     public int GetStabilityWindow(string code, Dictionary<string, object> parameters) => 0;

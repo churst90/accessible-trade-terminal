@@ -53,6 +53,7 @@ public sealed class PineScriptLibrary
     private readonly TimeProvider _time;
     private readonly object _sync = new();
     private readonly List<PineScriptEntry> _entries = new();
+    private readonly Dictionary<string, PineScriptLog> _logs = new(StringComparer.Ordinal);
     private bool _loaded;
 
     public PineScriptLibrary(PineScriptStore store, IRuntimeIndicatorRegistry registry,
@@ -72,6 +73,13 @@ public sealed class PineScriptLibrary
     public IReadOnlyList<PineScriptEntry> Scripts
     {
         get { lock (_sync) return _entries.ToList(); }
+    }
+
+    /// <summary>The script's log.* messages. One log per id for the session: an edit keeps it.</summary>
+    public PineScriptLog LogFor(string idOrCode)
+    {
+        string id = StripPrefix(idOrCode);
+        lock (_sync) return LogLocked(id);
     }
 
     public PineScriptEntry? Find(string idOrCode)
@@ -133,14 +141,21 @@ public sealed class PineScriptLibrary
         lock (_sync)
         {
             string id = ExportedId(source) is { } kept && !_entries.Any(e => e.Id == kept) ? kept : NewId();
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id);
-            if (!provider.CanRun) return new(null, Why(provider));
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id));
+            if (!provider.CanRun)
+            {
+                _logs.Remove(id);
+                return new(null, Why(provider));
+            }
             var now = _time.GetUtcNow().UtcDateTime;
             var record = new PineScriptRecord(id, provider.Name, source, now, now);
             var entry = new PineScriptEntry(record, provider, null);
             var next = _entries.Append(entry).ToList();
             if (!_store.Save(next.Select(e => e.Record).ToList()))
+            {
+                _logs.Remove(id);
                 return new(null, "The script could not be saved, so it was not added.");
+            }
             _entries.Add(entry);
             _registry.Register(provider);
             return new(entry, null);
@@ -164,7 +179,7 @@ public sealed class PineScriptLibrary
             int i = _entries.FindIndex(e => e.Id == StripPrefix(id));
             if (i < 0) return new(null, "That script is no longer in your imported scripts.");
             var old = _entries[i];
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id);
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id));
             if (!provider.CanRun) return new(null, Why(provider));
             var record = old.Record with
             {
@@ -201,6 +216,7 @@ public sealed class PineScriptLibrary
             var gone = _entries[i];
             _entries.RemoveAt(i);
             _registry.Unregister(gone.Code);
+            _logs.Remove(gone.Id);
         }
         Changed?.Invoke();
         return true;
@@ -263,7 +279,7 @@ public sealed class PineScriptLibrary
     {
         try
         {
-            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id);
+            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id));
             return provider.CanRun
                 ? new PineScriptEntry(record with { Name = provider.Name }, provider, null)
                 : new PineScriptEntry(record, null, Why(provider));
@@ -274,6 +290,13 @@ public sealed class PineScriptLibrary
             _logger?.LogWarning(ex, "Imported Pine script {Id} threw while loading.", record.Id);
             return new PineScriptEntry(record, null, "The terminal could not load it.");
         }
+    }
+
+    // Callers hold _sync.
+    private PineScriptLog LogLocked(string id)
+    {
+        if (!_logs.TryGetValue(id, out var log)) _logs[id] = log = new PineScriptLog();
+        return log;
     }
 
     private string NewId()
