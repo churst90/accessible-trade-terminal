@@ -200,6 +200,7 @@ public class PineBankReportTests
             [
                 Engine("PineTS", PineEngineStatus.Ok, okComparison, seconds: 1.2),
                 Engine("ATT", PineEngineStatus.NotImplemented),
+                Engine("N", PineEngineStatus.NotImplemented, message: "Not available yet: ta.atr"),
                 Engine("U", PineEngineStatus.Unavailable, message: "missing pinets"),
                 Engine("E", PineEngineStatus.Error, message: "bad json"),
             ]),
@@ -208,7 +209,9 @@ public class PineBankReportTests
         string text = PineBankReport.FormatText(run, verbose: false);
 
         Assert.Contains("  PineTS: 2 of 2 plots match (1.2 s)", text);
-        Assert.Contains("  ATT: not implemented", text);
+        string[] lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        Assert.Contains("  ATT: not implemented", lines);
+        Assert.Contains("  N: not implemented, Not available yet: ta.atr", lines);
         Assert.Contains("  U: unavailable, missing pinets", text);
         Assert.Contains("  E: error, bad json", text);
     }

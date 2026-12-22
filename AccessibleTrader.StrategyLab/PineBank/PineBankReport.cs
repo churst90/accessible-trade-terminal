@@ -117,7 +117,9 @@ public static class PineBankReport
                         }
                         break;
                     case PineEngineStatus.NotImplemented:
-                        lines.Add($"  {engineRun.EngineName}: not implemented");
+                        lines.Add(string.IsNullOrEmpty(result.Message)
+                            ? $"  {engineRun.EngineName}: not implemented"
+                            : $"  {engineRun.EngineName}: not implemented, {result.Message}");
                         break;
                     case PineEngineStatus.Unavailable:
                         lines.Add($"  {engineRun.EngineName}: unavailable, {result.Message ?? ""}");
