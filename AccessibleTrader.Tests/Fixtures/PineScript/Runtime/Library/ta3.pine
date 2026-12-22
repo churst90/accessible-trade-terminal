@@ -1,0 +1,30 @@
+//@version=6
+indicator("ATT ta probe 3")
+s = (bar_index * 37) % 17 + bar_index * 0.25
+int n = 2 + bar_index % 4
+plot(n, "c00 length")
+plot(ta.sma(s, n), "c01 sma n")
+plot(ta.wma(s, n), "c02 wma n")
+plot(ta.stdev(s, n), "c03 stdev n")
+plot(ta.highest(s, n), "c04 highest n")
+plot(ta.lowestbars(s, n), "c05 lowestbars n")
+plot(math.sum(s, n), "c06 math sum n")
+plot(ta.median(s, n), "c07 median n")
+plot(ta.linreg(s, n, 0), "c08 linreg n")
+plot(ta.cci(s, n), "c09 cci n")
+plot(ta.mom(s, n), "c10 mom n")
+plot(ta.percentrank(s, n), "c11 percentrank n")
+plot(ta.range(s, n), "c12 range n")
+plot(ta.dev(s, n), "c13 dev n")
+plot(ta.rising(s, n) ? 1 : 0, "c14 rising n")
+plot(ta.change(s, n), "c18 change n")
+float lp = na
+for i = 0 to 2
+    lp := ta.wma(s + i, 3)
+plot(lp, "c20 wma in loop")
+float cond = na
+if bar_index % 3 != 1
+    cond := ta.rsi(s, 3)
+plot(cond, "c21 rsi when not 1 mod 3")
+plot(ta.ema(s, 5), "c22 ema 5")
+plot(ta.sma(s, 5), "c23 sma 5")

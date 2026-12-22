@@ -1,0 +1,7 @@
+//@version=6
+indicator("ATT ta probe tmap")
+tt = math.min(bar_index, 1000) / 10.0
+plot(tt, "t given")
+plot(color.t(color.new(color.red, tt)), "t back")
+plot(color.t(color.rgb(10, 20, 30, tt)), "t back rgb")
+plot(color.t(color.new(color.new(color.red, tt), tt)), "t twice")

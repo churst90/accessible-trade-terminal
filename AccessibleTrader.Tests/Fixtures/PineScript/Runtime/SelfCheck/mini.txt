@@ -21,3 +21,43 @@ plot(close, "a")
 plot(pine_plus_one(close), "b")
 
 ## Returns
+
+==== fun_mini.four
+
+## Example
+//@version=6
+indicator("four")
+pine_pair(x) =>
+    [x, x * 2]
+plot(close, "a")
+plot(close * 2, "b")
+[p, q] = pine_pair(close)
+plot(p, "c")
+plot(q, "d")
+
+## Returns
+
+==== fun_mini.three
+
+## Example
+//@version=6
+indicator("three")
+pine_identity(x) =>
+    x
+plot(close, "a")
+plot(close, "b")
+plot(pine_identity(close), "c")
+
+## Returns
+
+==== fun_ta.ema
+
+## Example
+//@version=6
+indicator("explained")
+pine_seeded(x) =>
+    x + 1
+plot(close, "a")
+plot(pine_seeded(close), "b")
+
+## Returns

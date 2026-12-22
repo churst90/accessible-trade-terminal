@@ -10,6 +10,15 @@ public static class PineSelfCheck
 {
     private sealed record Entry(string Name, string Code);
 
+    // The manual's own pine_ examples that do not match the real built-in. Each reason was checked:
+    // the bank shows the built-in matches TradingView, and the example's own code explains the gap.
+    private static readonly Dictionary<string, string> ExplainedDifferences = new(StringComparer.Ordinal)
+    {
+        ["ta.ema"] = "the example seeds with the first source value; the built-in is na until it has length bars",
+        ["ta.mfi"] = "the example divides by zero when no money flows down; the built-in gives 100",
+        ["ta.stdev"] = "the example's SUM helper returns 15 when a deviation is between 1e-10 and 1e-4",
+    };
+
     private sealed record RunResult(bool Ok, string? Reason, int BarCount);
 
     public static int Run(string[] args, TextWriter? output = null, TextWriter? error = null)
@@ -73,7 +82,7 @@ public static class PineSelfCheck
         }
 
         var entries = LoadEntries(reference);
-        int same = 0, different = 0, notCompared = 0;
+        int same = 0, different = 0, explained = 0, notCompared = 0;
         foreach (Entry entry in entries)
         {
             string? reason = null;
@@ -103,7 +112,7 @@ public static class PineSelfCheck
                             reason = $"runtime error on {set.Label} bars: {err.Message}";
                             break;
                         }
-                        if (testRunner.Plots.Count != 2)
+                        if (testRunner.Plots.Count < 2 || testRunner.Plots.Count % 2 != 0)
                         {
                             reason = $"{testRunner.Plots.Count} plots";
                             break;
@@ -114,42 +123,48 @@ public static class PineSelfCheck
                     {
                         foreach (var (label, probe) in probes)
                         {
-                            var first = probe.Plots[0].Values;
-                            var second = probe.Plots[1].Values;
-                            int count = Math.Min(first.Count, second.Count);
-                            int? badBar = null;
-                            double badFirst = 0, badSecond = 0;
-                            if (first.Count != second.Count) badBar = count;
-                            for (int bar = 0; bar < count && badBar is null; bar++)
+                            // The built-in's plots come first, the example's plots after them, in the same order.
+                            int half = probe.Plots.Count / 2;
+                            for (int plot = 0; plot < half && difference is null; plot++)
                             {
-                                double a = first[bar], b = second[bar];
-                                if (double.IsNaN(a) || double.IsNaN(b))
+                                var first = probe.Plots[plot].Values;
+                                var second = probe.Plots[plot + half].Values;
+                                int count = Math.Min(first.Count, second.Count);
+                                int? badBar = null;
+                                double badFirst = 0, badSecond = 0;
+                                if (first.Count != second.Count) badBar = count;
+                                for (int bar = 0; bar < count && badBar is null; bar++)
                                 {
-                                    if (!(double.IsNaN(a) && double.IsNaN(b)))
+                                    double a = first[bar], b = second[bar];
+                                    if (double.IsNaN(a) || double.IsNaN(b))
+                                    {
+                                        if (!(double.IsNaN(a) && double.IsNaN(b)))
+                                        {
+                                            badBar = bar;
+                                            badFirst = a;
+                                            badSecond = b;
+                                        }
+                                        continue;
+                                    }
+                                    double tolerance = 1e-9 * Math.Max(1.0, Math.Max(Math.Abs(a), Math.Abs(b)));
+                                    if (Math.Abs(a - b) > tolerance)
                                     {
                                         badBar = bar;
                                         badFirst = a;
                                         badSecond = b;
                                     }
-                                    continue;
                                 }
-                                double tolerance = 1e-9 * Math.Max(1.0, Math.Max(Math.Abs(a), Math.Abs(b)));
-                                if (Math.Abs(a - b) > tolerance)
+                                if (badBar is { } barIndex)
                                 {
-                                    badBar = bar;
-                                    badFirst = a;
-                                    badSecond = b;
+                                    string a = double.IsNaN(badFirst) ? "na"
+                                        : badFirst.ToString("R", CultureInfo.InvariantCulture);
+                                    string b = double.IsNaN(badSecond) ? "na"
+                                        : badSecond.ToString("R", CultureInfo.InvariantCulture);
+                                    string which = half == 1 ? "" : $"plot {plot + 1} ";
+                                    difference = $"{which}first differs on {label} bars at bar {barIndex}: first {a}, second {b}";
                                 }
                             }
-                            if (badBar is { } barIndex)
-                            {
-                                string a = double.IsNaN(badFirst) ? "na"
-                                    : badFirst.ToString("R", CultureInfo.InvariantCulture);
-                                string b = double.IsNaN(badSecond) ? "na"
-                                    : badSecond.ToString("R", CultureInfo.InvariantCulture);
-                                difference = $"first differs on {label} bars at bar {barIndex}: first {a}, second {b}";
-                                break;
-                            }
+                            if (difference is not null) break;
                         }
                     }
                 }
@@ -158,6 +173,11 @@ public static class PineSelfCheck
             {
                 notCompared++;
                 output.WriteLine($"{entry.Name}: not compared, {reason}");
+            }
+            else if (difference is not null && ExplainedDifferences.TryGetValue(entry.Name, out string? why))
+            {
+                explained++;
+                output.WriteLine($"{entry.Name}: differs as explained, {why}; {difference}");
             }
             else if (difference is not null)
             {
@@ -171,7 +191,7 @@ public static class PineSelfCheck
                 output.WriteLine($"{entry.Name}: same on {counts} bars");
             }
         }
-        output.WriteLine($"Self-check: {same} same, {different} different, {notCompared} not compared");
+        output.WriteLine($"Self-check: {same} same, {different} different, {explained} explained, {notCompared} not compared");
         return 0;
     }
 
