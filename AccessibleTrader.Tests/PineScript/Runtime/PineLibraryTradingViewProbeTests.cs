@@ -28,12 +28,12 @@ public class PineLibraryTradingViewProbeTests
             .ToList();
 
     [Fact]
-    public void VacuitySixFilesOneHundredSeventyThreePlotLines()
+    public void VacuitySevenFilesOneHundredEightyFivePlotLines()
     {
         var files = Directory.GetFiles(LibraryDir(), "*.pine");
-        Assert.Equal(6, files.Length);
+        Assert.Equal(7, files.Length);
         var lines = files.SelectMany(f => ExpectedLines(Path.GetFileNameWithoutExtension(f))).ToList();
-        Assert.Equal(173, lines.Count);
+        Assert.Equal(185, lines.Count);
         Assert.All(lines, l => Assert.True(l.Split('\t').Length - 1 >= 60, l[..Math.Min(20, l.Length)]));
         Assert.Equal(1001, ExpectedLines("tmap")[0].Split('\t').Length - 1);
     }
