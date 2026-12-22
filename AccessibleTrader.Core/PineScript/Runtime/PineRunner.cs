@@ -77,6 +77,13 @@ public sealed class PineRunner
         return handle;
     }
 
+    private readonly SortedDictionary<int, PineInputInfo> _inputs = new();
+
+    // Every input the script declared, by id, as recorded the first time each call ran.
+    public IReadOnlyList<PineInputInfo> Inputs => _inputs.Values.ToList();
+
+    internal void RecordInput(PineInputInfo input) => _inputs.TryAdd(input.Id, input);
+
     internal bool HasLevel(int levelId) => levelId >= 0 && _levelSites.Contains(levelId);
 
     internal void RecordLevel(int levelId, PineLevel level)

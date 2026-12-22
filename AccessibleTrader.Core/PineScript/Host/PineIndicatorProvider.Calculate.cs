@@ -146,22 +146,67 @@ public sealed partial class PineIndicatorProvider
         IReadOnlyDictionary<string, double[]> calculatedResults, int index, Dictionary<string, object> parameters)
         => string.Empty;
 
+    // Input settings a chart no longer uses are dropped once a chart has more than this many.
+    internal const int MaxInputVariantsPerChart = 4;
+
+    /// <summary>Hidden parameter the orchestrator sets on a run the user asked for (Apply): a stop
+    /// is said again even if an earlier run on the same settings said it.</summary>
+    public const string UserRunKey = "__user_run";
+    private long _stateClock;
+
     private ChartState GetState(string chartKey)
     {
-        if (!_charts.TryGetValue(chartKey, out var state))
+        if (_charts.TryGetValue(chartKey, out var state))
+            state.LastUsed = ++_stateClock;
+        else
         {
-            state = new ChartState();
+            state = new ChartState { LastUsed = ++_stateClock };
             _charts[chartKey] = state;
+            string chart = chartKey[..chartKey.IndexOf('#')];
+            var variants = _charts.Where(kv => kv.Key.StartsWith(chart + "#", StringComparison.Ordinal)).ToList();
+            foreach (var old in variants.OrderBy(kv => kv.Value.LastUsed).Take(variants.Count - MaxInputVariantsPerChart))
+                _charts.Remove(old.Key);
         }
         return state;
     }
 
+    // One runner per chart and per set of input values: the same script twice on one chart with
+    // different inputs must not share a runner.
     internal static string ChartKey(IReadOnlyDictionary<string, object> parameters)
     {
         static string Get(IReadOnlyDictionary<string, object> p, string key)
             => p.TryGetValue(key, out var v) && v is string s ? s : "";
+        var inputs = parameters
+            .Where(kv => kv.Key.StartsWith(PineInputs.KeyPrefix, StringComparison.Ordinal))
+            .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+            .Select(kv => kv.Key + "=" + Convert.ToString(kv.Value, CultureInfo.InvariantCulture));
         return Get(parameters, "__symbol") + "|" + Get(parameters, "__provider") + "|"
-             + Get(parameters, "__timeframe") + "|" + Get(parameters, "__market");
+             + Get(parameters, "__timeframe") + "|" + Get(parameters, "__market") + "#"
+             + string.Join("\u001f", inputs);
+    }
+
+    // The template's overrides (tests, the self-check) with the chart's input values on top.
+    private static IReadOnlyDictionary<string, object?>? InputOverrides(
+        IReadOnlyDictionary<string, object?>? template, IReadOnlyDictionary<string, object> parameters)
+    {
+        Dictionary<string, object?>? merged = null;
+        foreach (var kv in parameters)
+        {
+            if (!kv.Key.StartsWith(PineInputs.KeyPrefix, StringComparison.Ordinal)) continue;
+            merged ??= template is null ? new(StringComparer.Ordinal) : new(template, StringComparer.Ordinal);
+            merged[kv.Key] = kv.Value;
+        }
+        return merged ?? template;
+    }
+
+    internal int ChartStateCount
+    {
+        get { lock (_sync) return _charts.Count; }
+    }
+
+    internal bool HasChartState(IReadOnlyDictionary<string, object> parameters)
+    {
+        lock (_sync) return _charts.ContainsKey(ChartKey(parameters));
     }
 
     internal string? StoppedChartKey
@@ -226,7 +271,7 @@ public sealed partial class PineIndicatorProvider
             MinTick = t?.MinTick ?? double.NaN,
             SymbolInfo = symbol,
             Chart = t?.Chart,
-            InputOverrides = t?.InputOverrides,
+            InputOverrides = InputOverrides(t?.InputOverrides, parameters),
             MaxStepsPerBar = t?.MaxStepsPerBar ?? 2_000_000,
             MaxCollectionElements = t?.MaxCollectionElements ?? 100_000,
             MaxHistory = t?.MaxHistory ?? 5_000,
@@ -408,7 +453,7 @@ public sealed partial class PineIndicatorProvider
         string chartKey, Dictionary<string, object> parameters, ChartState state)
     {
         string cause = error.Code + "|" + error.Line + "|" + (historyPhase ? "H" : "L") + "|" + error.Message;
-        if (!_reportedCauses.Add(chartKey + "|" + cause)) return;
+        if (!_reportedCauses.Add(chartKey + "|" + cause) && !parameters.ContainsKey(UserRunKey)) return;
 
         string name = Name;
         string text;

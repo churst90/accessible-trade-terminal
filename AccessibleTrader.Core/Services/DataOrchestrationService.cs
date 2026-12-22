@@ -118,7 +118,12 @@ namespace AccessibleTrader.Core.Services
             // Direct trigger when a series is added/updated — forces full recalculation so the
             // new indicator is calculated immediately without waiting for a viewport change.
             _subscriptions.Add(_eventBus.AsObservable<IndicatorUpdatedEvent>()
-                .Subscribe(_ => OnDataUpdated(forceFull: true)));
+                .Subscribe(e =>
+                {
+                    if (e.SeriesId is { } id && e.AnnounceAs is { } name)
+                        _indicatorOrchestrator.AnnounceWhenRecalculated(id, name);
+                    OnDataUpdated(forceFull: true);
+                }));
 
             // Heikin-Ashi on or off: every indicator computes on the candles the chart shows
             // (IndicatorCandles), so every buffer now describes the other candle type. Nothing

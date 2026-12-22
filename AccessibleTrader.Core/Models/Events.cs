@@ -271,7 +271,10 @@ namespace AccessibleTrader.Core.Models
     /// <summary>Settings changed the touch-bar visibility mode ("auto"/"show"/"hide") —
     /// TouchNavBar re-evaluates immediately, no modal close or restart needed.</summary>
     public record TouchNavBarModeChangedEvent(string Mode);
-    public record IndicatorUpdatedEvent(string? SeriesId = null);
+    /// <summary>A series was added or changed and needs a full recalculation. AnnounceAs, when set,
+    /// is the name to speak once that recalculation is in ("{name} recalculated.", or the stop
+    /// sentence if the script stopped): Apply on a Pine Script's inputs sets it.</summary>
+    public record IndicatorUpdatedEvent(string? SeriesId = null, string? AnnounceAs = null);
 
     public record AppErrorEvent(
         ErrorSeverity Severity,

@@ -32,32 +32,6 @@ public static partial class PineBuiltinRegistry
         Register("color", (ctx, args) => Present(args, 0, out var value) ? value : PineValue.Na);
     }
 
-    private static void RegisterLibraryInputs()
-    {
-        foreach (string name in new[]
-                 {
-                     "input", "input.int", "input.float", "input.bool", "input.string",
-                     "input.source", "input.enum", "input.color", "input.price", "input.session",
-                     "input.symbol", "input.text_area", "input.time", "input.timeframe",
-                 })
-        {
-            Register(name, (ctx, args) =>
-            {
-                int titleIndex = ParameterIndex(ctx, "title", 1);
-                string? title = null;
-                if (Present(args, titleIndex, out var titleValue)) title = titleValue.AsString;
-                var overrides = ctx.Options.InputOverrides;
-                if (title is not null && overrides is not null && overrides.TryGetValue(title, out var raw))
-                {
-                    var converted = ConvertOverride(raw, ctx.ResultType, ctx.Version);
-                    if (converted is { } value) return value;
-                }
-                if (Present(args, 0, out var defval)) return defval;
-                return PineOps.Default(ctx.ResultType, ctx.Version);
-            });
-        }
-    }
-
     private static PineValue Timestamp(in PineCallContext ctx, PineValue[] args)
     {
         bool firstIsZone = ctx.Overload is { Parameters.Count: > 0 } ov &&

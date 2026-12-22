@@ -10,16 +10,6 @@ public sealed partial class PineLowering
     {
         if (name is "ta.sma" or "ta.ema" or "ta.rma" or "ta.change" or "ta.highest" or "ta.lowest")
             return LowerTaFastPath(name, binding, scope, stateIndex);
-        if (name is "input" or "input.int" or "input.float" or "input.bool" or "input.string"
-            or "input.source" or "input.enum" or "input.color" or "input.price"
-            or "input.session" or "input.symbol" or "input.text_area" or "input.time"
-            or "input.timeframe")
-        {
-            if (_options.InputOverrides is null && binding.Arguments.Count > 0 &&
-                binding.Arguments[0] is { } defaultExpr)
-                return LowerExpression(defaultExpr, scope);
-            return null;
-        }
         if (name is "ta.crossover" or "ta.crossunder")
         {
             if (binding.Arguments.Count < 2 || binding.Arguments[0] is null || binding.Arguments[1] is null)

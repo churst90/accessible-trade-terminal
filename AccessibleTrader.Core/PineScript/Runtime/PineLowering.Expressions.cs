@@ -581,6 +581,9 @@ public sealed partial class PineLowering
         int plotIdFast = _plotIds.TryGetValue(call, out int idFast) ? idFast : -1;
         int levelId = _levelIds.TryGetValue(call, out int idLevel) ? idLevel
             : _fillIds.TryGetValue(call, out int idFill) ? idFill : -1;
+        var inputSite = _inputSites.TryGetValue(call, out var site) ? site : null;
+        if (inputSite is { EnumName: { } enumName })
+            inputSite.EnumMembers = _enumValues.Values.Where(v => v.EnumName == enumName).ToList();
         int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
         if (!_options.DisableFastPaths &&
             LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)
@@ -644,7 +647,8 @@ public sealed partial class PineLowering
                     frame.States[stateIndex] = state;
                 }
             }
-            var ctx = new PineCallContext(frame.Run, state, overload, resultType, argTypes, plotId, levelId);
+            var ctx = new PineCallContext(frame.Run, state, overload, resultType, argTypes, plotId, levelId,
+                inputSite);
             return PineBuiltinRegistry.Invoke(impl, ctx, args);
         };
     }

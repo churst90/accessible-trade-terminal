@@ -104,6 +104,12 @@ public sealed partial class PineLowering
     private readonly List<PineUnsupported> _unsupported = new();
     private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
     private int _nextPlotId;
+    // input calls get ids in source order; an untitled one takes the name of the variable it is
+    // assigned to, else the function it is in (TradingView's naming, captured 2026-12-22).
+    private readonly Dictionary<PineCallExpression, PineInputSite> _inputSites =
+        new(ReferenceEqualityComparer.Instance);
+    private int _nextInputId;
+    private string? _scanName;
 
     private PineLowering(PineBoundScript bound, PineRuntimeOptions options)
     {
@@ -181,18 +187,18 @@ public sealed partial class PineLowering
         switch (statement)
         {
             case PineVariableDeclaration decl:
-                ScanExpression(decl.Value);
+                ScanNamed(decl.Name, decl.Value);
                 break;
             case PineTupleDeclaration tuple:
                 ScanExpression(tuple.Value);
                 break;
             case PineReassignment reassign:
                 ScanExpression(reassign.Target);
-                ScanExpression(reassign.Value);
+                ScanNamed((reassign.Target as PineNameExpression)?.Name ?? _scanName, reassign.Value);
                 break;
             case PineCompoundAssignment compound:
                 ScanExpression(compound.Target);
-                ScanExpression(compound.Value);
+                ScanNamed((compound.Target as PineNameExpression)?.Name ?? _scanName, compound.Value);
                 break;
             case PineExpressionStatement exprStmt:
                 ScanExpression(exprStmt.Expression);
@@ -201,10 +207,15 @@ public sealed partial class PineLowering
                 foreach (var child in block.Statements) ScanStatement(child);
                 break;
             case PineFunctionDeclaration func:
+            {
                 foreach (var p in func.Parameters)
                     if (p.Default is not null) ScanExpression(p.Default);
+                string? outer = _scanName;
+                _scanName = func.Name;
                 ScanStatement(func.Body);
+                _scanName = outer;
                 break;
+            }
             case PineTypeDeclaration typeDecl:
                 foreach (var f in typeDecl.Fields)
                     if (f.Default is not null) ScanExpression(f.Default);
@@ -214,6 +225,32 @@ public sealed partial class PineLowering
                     if (m.Value is not null) ScanExpression(m.Value);
                 break;
         }
+    }
+
+    private void ScanNamed(string? name, PineExpression value)
+    {
+        string? outer = _scanName;
+        _scanName = name;
+        ScanExpression(value);
+        _scanName = outer;
+    }
+
+    private void ScanInput(PineCallExpression call, string function)
+    {
+        var defaultExpr = call.Arguments.FirstOrDefault(a => a.Name is null or "defval")?.Value;
+        string? barSeries = defaultExpr is PineNameExpression named && PineRunContext.IsBarSeriesName(named.Name)
+            ? named.Name : null;
+        var defaultKind = defaultExpr is null ? PineTypeKind.Float : PineOps.KindOf(_bound.TypeOf(defaultExpr));
+        string kind = PineInputs.KindFor(function, defaultKind, barSeries is not null);
+        _inputSites[call] = new PineInputSite
+        {
+            Id = _nextInputId++,
+            Kind = kind,
+            FallbackName = _scanName ?? "untitled",
+            Line = call.Span.Line,
+            SourceDefault = kind == "source" ? barSeries : null,
+            EnumName = kind == "enum" && defaultExpr is not null ? _bound.TypeOf(defaultExpr)?.Name : null,
+        };
     }
 
     private void ScanExpression(PineExpression expression)
@@ -231,6 +268,8 @@ public sealed partial class PineLowering
                     _levelIds[call] = _nextLevelId++;
                 else if (outputName == "fill")
                     _fillIds[call] = _nextFillId++;
+                else if (PineInputs.IsInputFunction(outputName))
+                    ScanInput(call, outputName!);
                 foreach (var arg in call.Arguments) ScanExpression(arg.Value);
                 break;
             case PineNameExpression name:

@@ -489,7 +489,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             DefaultPane = pane,
             Causality = _lookahead ? ComponentCausality.Lookahead : ComponentCausality.Causal,
             Components = components,
-            Parameters = new List<IndicatorParameterMetadata>(),
+            Parameters = InputParameters(probe.Inputs),
             DefaultCloudFills = fillConfigs,
             DefaultZoneBands = bands,
         });
@@ -783,8 +783,54 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         public bool IsContinuous { get; set; }
     }
 
+    // A script's inputs as parameters, named by input id (in_0, in_1, ...) so two inputs with one
+    // title stay apart; a later duplicate title reads "Length (2)". Numbers, bools and times are
+    // stored as numbers, everything else as text.
+    internal static List<IndicatorParameterMetadata> InputParameters(IReadOnlyList<PineInputInfo> inputs)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<IndicatorParameterMetadata>(inputs.Count);
+        foreach (var input in inputs)
+        {
+            // An input with no title and no variable or function to borrow a name from is "Input N"
+            // (its place in the script, from 1), not "untitled".
+            string label = input.Title is null && input.Name == "untitled"
+                ? "Input " + (input.Id + 1).ToString(CultureInfo.InvariantCulture)
+                : input.Name;
+            int count = seen.TryGetValue(label, out int n) ? n + 1 : 1;
+            seen[label] = count;
+            Type type = input.Kind switch
+            {
+                "int" => typeof(int),
+                "float" or "price" or "time" => typeof(double),
+                "bool" => typeof(bool),
+                _ => typeof(string),
+            };
+            object fallback = type == typeof(string) ? "" : type == typeof(bool) ? false : 0.0;
+            list.Add(new IndicatorParameterMetadata
+            {
+                Name = input.Key,
+                DisplayName = count == 1 ? label : $"{label} ({count})",
+                Description = input.Tooltip ?? "",
+                DataType = type,
+                DefaultValue = input.DefaultValue ?? fallback,
+                MinValue = input.MinValue,
+                MaxValue = input.MaxValue,
+                Step = input.Step,
+                InputKind = input.Kind,
+                Options = input.Options,
+                Group = input.Group,
+                Inline = input.Inline,
+                IsActive = input.Active,
+                Confirm = input.Confirm,
+            });
+        }
+        return list;
+    }
+
     internal sealed class ChartState
     {
+        public long LastUsed;
         public PineRunner? Runner;
         public int SeenCount;
         public DateTime FirstBarDate;

@@ -573,6 +573,23 @@ namespace AccessibleTrader.Sdk.Models
         /// </summary>
         public bool IsAdvanced { get; set; }
 
+        /// <summary>
+        /// Set only for a script's own inputs (Pine Script <c>input.*</c>): "int", "float", "bool",
+        /// "string", "text_area", "color", "source", "timeframe", "symbol", "session", "price",
+        /// "time" or "enum". Null for built-in parameters, which keep their own controls.
+        /// </summary>
+        public string? InputKind { get; set; }
+        /// <summary>The values the script allows, as text (its <c>options</c>, or an enum's titles).</summary>
+        public IReadOnlyList<string>? Options { get; set; }
+        /// <summary>The script's <c>group</c>: inputs that share one are shown together under it.</summary>
+        public string? Group { get; set; }
+        /// <summary>The script's <c>inline</c>: inputs that share one sit on one visual row.</summary>
+        public string? Inline { get; set; }
+        /// <summary>False when the script marks the input <c>active=false</c> (shown, not used now).</summary>
+        public bool IsActive { get; set; } = true;
+        /// <summary>The script asks for this input when it is added (<c>confirm=true</c>).</summary>
+        public bool Confirm { get; set; }
+
         public override string ToString() => DisplayName;
     }
 }

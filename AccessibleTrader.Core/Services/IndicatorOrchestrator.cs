@@ -1,3 +1,4 @@
+using AccessibleTrader.Core.Models;
 using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Core.Services.Indicators;
@@ -10,6 +11,11 @@ namespace AccessibleTrader.Core.Services
     {
         Task RecalculateAllAsync(IReadOnlyList<Ohlcv> data, IEnumerable<ChartSeries> series, CancellationToken ct, List<(List<OrderBookEntry> Bids, List<OrderBookEntry> Asks)>? historicalBooks = null);
         Task RecalculateLastAsync(IReadOnlyList<Ohlcv> data, IEnumerable<ChartSeries> series, CancellationToken ct, List<OrderBookEntry>? lastBids = null, List<OrderBookEntry>? lastAsks = null);
+
+        /// <summary>The next full recalculation of this series that finishes says "{name}
+        /// recalculated." on the Interface channel, or, if a Pine Script stopped, its stop
+        /// sentence again even if it was heard before. Once.</summary>
+        void AnnounceWhenRecalculated(string seriesId, string name) { }
     }
 
     /// <summary>
@@ -27,6 +33,11 @@ namespace AccessibleTrader.Core.Services
         private readonly IWorkspaceStore _store;
         private readonly INotificationHub _notificationHub;
         private readonly ILogger<IndicatorOrchestrator> _logger;
+        private readonly IEventBus? _eventBus;
+        // Series whose next finished full recalculation is announced, by id. A class, so a run takes
+        // away only the request it started with: an Apply pressed during the run waits for the next.
+        private sealed class Announcement(string name) { public string Name { get; } = name; }
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Announcement> _announce = new();
 
         public IndicatorOrchestrator(
             IIndicatorEngine engine,
@@ -37,8 +48,10 @@ namespace AccessibleTrader.Core.Services
             IWorkspaceStore store,
             INotificationHub notificationHub,
             ILogger<IndicatorOrchestrator> logger,
-            IIndicatorModelFactory? modelFactory = null)
+            IIndicatorModelFactory? modelFactory = null,
+            IEventBus? eventBus = null)
         {
+            _eventBus = eventBus;
             _modelFactory = modelFactory;
             _engine = engine;
             _mapper = mapper;
@@ -49,6 +62,8 @@ namespace AccessibleTrader.Core.Services
             _notificationHub = notificationHub;
             _logger = logger;
         }
+
+        public void AnnounceWhenRecalculated(string seriesId, string name) => _announce[seriesId] = new Announcement(name);
 
         public async Task RecalculateAllAsync(IReadOnlyList<Ohlcv> data, IEnumerable<ChartSeries> series, CancellationToken ct, List<(List<OrderBookEntry> Bids, List<OrderBookEntry> Asks)>? historicalBooks = null)
         {
@@ -152,6 +167,10 @@ namespace AccessibleTrader.Core.Services
                         if (!string.IsNullOrEmpty(state.Identity.Market))
                             parameters["__market"] = state.Identity.Market;
                         IndicatorCandles.Stamp(parameters, heikinAshi);
+                        // The user asked for this run (Apply), so a stop is said again even if an
+                        // earlier run on these settings already said it.
+                        _announce.TryGetValue(s.Id, out var announce);
+                        if (announce is not null) parameters[PineScript.Host.PineIndicatorProvider.UserRunKey] = true;
 
                         // ── Adaptive parameter detection ─────────────────────────────────────
                         // IAdaptiveIndicatorProvider (e.g. Cipher S) may inspect the loaded data
@@ -199,11 +218,21 @@ namespace AccessibleTrader.Core.Services
                         // GAP 2: Validate that every written buffer key matches a declared component Name.
                         // A mismatch means the provider used a typo key — its data will be silently ignored.
                         ValidateBufferKeys(s, results, _engine.GetProvider(s.IndicatorCode));
+                        // A stopped script has just said why (the provider); otherwise say it is done.
+                        if (announce is not null
+                            && _announce.TryRemove(KeyValuePair.Create(s.Id, announce)) && !buffer.ScriptStopped)
+                            _eventBus?.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
+                                $"{announce.Name} recalculated.", Interrupt: false, Channel: SpeechChannel.Interface));
                     }
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Failed to calculate indicator {Code}", s.IndicatorCode);
                         buffer = _mapper.MapResultsToBuffer(s, null!, data.Count);
+                        // A cancelled run is not a failure: the next run says it.
+                        if (!(ex is OperationCanceledException && ct.IsCancellationRequested)
+                            && _announce.TryRemove(s.Id, out var failed))
+                            _eventBus?.Publish(new FeedbackRequestEvent(FeedbackType.Error,
+                                $"{failed.Name} could not be recalculated.", Interrupt: false, Channel: SpeechChannel.Interface));
                     }
                 }
 

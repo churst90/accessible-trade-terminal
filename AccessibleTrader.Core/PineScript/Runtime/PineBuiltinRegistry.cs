@@ -11,7 +11,8 @@ public readonly struct PineCallContext
         PineValueType? resultType,
         PineValueType?[] argumentTypes,
         int plotId,
-        int levelId = -1)
+        int levelId = -1,
+        PineInputSite? inputSite = null)
     {
         Run = run;
         State = state;
@@ -20,6 +21,7 @@ public readonly struct PineCallContext
         ArgumentTypes = argumentTypes;
         PlotId = plotId;
         LevelId = levelId;
+        InputSite = inputSite;
     }
 
     internal PineRunContext Run { get; }
@@ -29,6 +31,7 @@ public readonly struct PineCallContext
     internal PineValueType?[] ArgumentTypes { get; }
     internal int PlotId { get; }
     internal int LevelId { get; }
+    internal PineInputSite? InputSite { get; }
 
     public int Version => Run.Version;
     public PineRuntimeOptions Options => Run.Options;
@@ -197,7 +200,6 @@ public static partial class PineBuiltinRegistry
 
         RegisterMath();
         RegisterStrings();
-        RegisterInputs();
         RegisterOutputs();
     }
 
@@ -293,50 +295,6 @@ public static partial class PineBuiltinRegistry
                 return PineValue.StringValue(((long)value.Number).ToString(System.Globalization.CultureInfo.InvariantCulture));
             return PineValue.StringValue(value.Number.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
         });
-    }
-
-    private static void RegisterInputs()
-    {
-        foreach (string name in new[]
-                 {
-                     "input", "input.int", "input.float", "input.bool", "input.string", "input.source",
-                     "input.enum",
-                 })
-        {
-            Register(name, (ctx, args) =>
-            {
-                int titleIndex = ParameterIndex(ctx, "title", 1);
-                string? title = null;
-                if (Present(args, titleIndex, out var titleValue))
-                    title = titleValue.AsString;
-                var overrides = ctx.Options.InputOverrides;
-                if (title is not null && overrides is not null && overrides.TryGetValue(title, out var raw))
-                {
-                    var converted = ConvertOverride(raw, ctx.ResultType, ctx.Version);
-                    if (converted is { } value) return value;
-                }
-                if (Present(args, 0, out var defval)) return defval;
-                return PineOps.Default(ctx.ResultType, ctx.Version);
-            });
-        }
-    }
-
-    private static PineValue? ConvertOverride(object? raw, PineValueType? resultType, int version)
-    {
-        if (raw is PineValue pine) return pine;
-        var kind = PineOps.KindOf(resultType);
-        switch (raw)
-        {
-            case bool b:
-                return kind == PineTypeKind.Bool ? PineValue.BoolValue(b) : PineValue.NumberValue(b ? 1 : 0);
-            case string s:
-                return kind == PineTypeKind.String ? PineValue.StringValue(s) : PineValue.StringValue(s);
-            case byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal:
-                double d = Convert.ToDouble(raw, System.Globalization.CultureInfo.InvariantCulture);
-                return PineValue.NumberValue(d);
-            default:
-                return null;
-        }
     }
 
     private static void RegisterOutputs()
