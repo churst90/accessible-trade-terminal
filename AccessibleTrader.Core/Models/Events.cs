@@ -329,7 +329,9 @@ namespace AccessibleTrader.Core.Models
         string? ComponentName = null,
         double? Value = null);
     public record OpenStrategiesEvent();
-    public record OpenCustomScriptsEvent();
+    /// <summary>Alt+Comma opens the custom scripts panel. Tab "pine" selects the Pine tab and
+    /// focuses the Pine source field; null opens the first or last-used tab.</summary>
+    public record OpenCustomScriptsEvent(string? Tab = null);
     public record OpenSoundDesignerEvent();
     public record OpenAIAnalystEvent();
     public record OpenSaveWorkspaceEvent();

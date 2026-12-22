@@ -1138,6 +1138,22 @@ window.accessibleTrader = {
         attempt();
     },
 
+    setSelectionRange: function (elementId, start, end) {
+        const el = document.getElementById(elementId);
+        if (!el || typeof el.setSelectionRange !== 'function') return;
+        try {
+            const s = Math.max(0, Number(start) || 0);
+            const e = end === undefined || end === null ? s : Math.max(0, Number(end) || 0);
+            el.setSelectionRange(s, e);
+        } catch { /* best effort, like focusElement */ }
+    },
+
+    getSelectionStart: function (elementId) {
+        const el = document.getElementById(elementId);
+        if (!el) return 0;
+        return typeof el.selectionStart === 'number' ? el.selectionStart : 0;
+    },
+
     /**
      * True when the device actually has a touch input. Used to gate the touch
      * navigation toolbar out of the DOM entirely on desktop — CSS media queries

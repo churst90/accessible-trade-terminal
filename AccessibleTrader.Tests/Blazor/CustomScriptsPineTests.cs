@@ -1,8 +1,8 @@
+using System.Collections.Immutable;
 using AccessibleTrader.Core.Models;
-using AccessibleTrader.Core.Services;
-using AccessibleTrader.Core.Services.Indicators;
 using AccessibleTrader.Sdk.Models;
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -10,109 +10,241 @@ namespace AccessibleTrader.Tests.Blazor;
 
 public class CustomScriptsPineTests
 {
+    private const string Good = "//@version=6\nindicator(\"Tiny Test\", overlay=true)\nplot(close, \"Close\")\nhline(70, \"Overbought\", color=color.red)\n";
+
+    private static void SeedChart(BlazorTestHarness h)
+    {
+        var config = new SeriesConfig { Id = "candles", Name = "Candles", FriendlyName = "Candles" };
+        var series = new ChartSeries(config, new SeriesDataBuffer { SeriesId = "candles" });
+        var state = WorkspaceState.Initial with
+        {
+            Identity = new ChartIdentity("Crypto", "kraken", "BTC/USD", "1h"),
+            ActiveSeries = ImmutableList.Create(series),
+            FocusedSeriesId = "candles",
+        };
+        h.WorkspaceStore.State.Returns(_ => state);
+    }
+
     private static IRenderedComponent<AccessibleTrader.BlazorClient.Components.CustomScriptsModal>
         Open(BlazorTestHarness h) =>
         h.OpenModal<AccessibleTrader.BlazorClient.Components.CustomScriptsModal>(
             bus => bus.Publish(new OpenCustomScriptsEvent()));
 
+    private static string Status(IRenderedFragment cut) => cut.Find("#pine-status").TextContent.Trim();
+
+    private static void InputSource(IRenderedFragment cut, string source) =>
+        cut.Find("#pine-source").Input(source);
+
+    private static void PressF8(IRenderedFragment cut, bool shift = false) =>
+        cut.Find("#pine-source").KeyDown(new KeyboardEventArgs { Key = "F8", ShiftKey = shift });
+
     [Fact]
-    public void AddToChartRegistersProviderAndSeriesAndAnnounces()
+    public void First_open_selects_Pine_tab_and_tab_keys_move_home_and_end()
     {
         using var h = new BlazorTestHarness();
         var cut = Open(h);
-        var feedback = new List<FeedbackRequestEvent>();
-        var updates = new List<IndicatorUpdatedEvent>();
-        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
-        h.EventBus.Subscribe<IndicatorUpdatedEvent>(updates.Add);
+        Assert.Equal("true", cut.Find("#pine-tab").GetAttribute("aria-selected"));
+        Assert.Equal("false", cut.Find("#cs-tab").GetAttribute("aria-selected"));
 
-        string script = "//@version=6\nindicator(\"Tiny Test\", overlay=true)\nplot(close, \"Close\")\nhline(70, \"Overbought\", color=color.red)\n";
-        cut.Find("#cs-pine-code").Change(script);
-        cut.Find("button[aria-label='Add to chart as Pine Script']").Click();
+        cut.Find("#pine-tab").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#cs-tab").GetAttribute("aria-selected")));
+        h.WaitForFocus("cs-tab");
 
-        h.SeriesManager.Received(1).RegisterSeriesFromMetadata(
-            Arg.Is<IndicatorMetadata>(m => m.Name == "Tiny Test" && m.Code.StartsWith("PINE_")));
-        Assert.Single(updates);
-        var registry = h.Ctx.Services.GetRequiredService<IRuntimeIndicatorRegistry>();
-        var provider = Assert.IsType<AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider>(
-            registry.All.Single(p => p.GetIndicators().Any(m => m.Name == "Tiny Test")));
-        Assert.Single(provider.GetIndicators());
-        var said = feedback.Single(e => e.Type == FeedbackType.StateChange);
-        Assert.Equal("Added Tiny Test: 1 plot, 1 level. Press N on it to narrate it.", said.Message);
-        Assert.Equal(AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface, said.Channel);
-        Assert.Contains("Added Tiny Test: 1 plot, 1 level.", cut.Markup);
-        // Spoken once through the app; the text on screen is not a second, live announcement.
-        Assert.Single(feedback);
-        Assert.Empty(cut.FindAll("[aria-live], [role=status], [role=alert]"));
+        cut.Find("#cs-tab").KeyDown(new KeyboardEventArgs { Key = "Home" });
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#pine-tab").GetAttribute("aria-selected")));
+        h.WaitForFocus("pine-tab");
+
+        cut.Find("#pine-tab").KeyDown(new KeyboardEventArgs { Key = "End" });
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#cs-tab").GetAttribute("aria-selected")));
+        h.WaitForFocus("cs-tab");
     }
 
     [Fact]
-    public void CompileErrorsListInPanelAndSpeakOneInterfaceLine()
+    public async Task Second_open_keeps_the_last_used_tab()
     {
         using var h = new BlazorTestHarness();
+        var cut = Open(h);
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+        await cut.InvokeAsync(() => cut.Find("button[aria-label='Close custom scripts']").Click());
+
+        await cut.InvokeAsync(() => h.EventBus.Publish(new OpenCustomScriptsEvent()));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#cs-tab").GetAttribute("aria-selected")));
+    }
+
+    [Fact]
+    public void Check_pass_speaks_counts_and_shows_what_it_draws()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
         var cut = Open(h);
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
 
-        string script = "//@version=6\nindicator(\"Broken\")\nplot(\n";
-        cut.Find("#cs-pine-code").Change(script);
-        cut.Find("button[aria-label='Add to chart as Pine Script']").Click();
+        InputSource(cut, Good);
+        cut.Find("#pine-check").Click();
+
+        var said = Assert.Single(feedback);
+        Assert.Equal(FeedbackType.StateChange, said.Type);
+        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level. Ready to add.", said.Message);
+        Assert.Equal(said.Message, Status(cut));
+        Assert.Contains("Check result", cut.Find("#pine-report").TextContent);
+        Assert.Contains("1 plot: Close", cut.Find("#pine-report").TextContent);
+        Assert.Empty(cut.FindAll("[aria-live], [role=status], [role=alert]"));
+        Assert.Null(cut.Find("#pine-add").GetAttribute("aria-disabled"));
+    }
+
+    [Fact]
+    public void Check_problems_show_buttons_without_aria_label_and_a_one_sentence_status()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+
+        InputSource(cut, "//@version=6\nindicator(\"Broken\")\nplot(\n");
+        cut.Find("#pine-check").Click();
 
         var said = Assert.Single(feedback);
         Assert.Equal(FeedbackType.Error, said.Type);
-        Assert.Equal(AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface, said.Channel);
-        Assert.False(said.Interrupt);
-        Assert.StartsWith("Broken has 1 error. First, line 3: ", said.Message);
-        Assert.Contains("Line 3, column ", cut.Markup);
-        var list = cut.Find("ul[aria-label='Pine Script errors']");
-        Assert.Contains("Line 3, column ", list.QuerySelector("li")!.TextContent);
-        Assert.Empty(cut.FindAll("[aria-live], [role=status], [role=alert]"));
-        h.JournalService.Received(1).Add(Arg.Is<JournalEntry>(j => j.Text == said.Message));
-        h.SeriesManager.DidNotReceive().RegisterSeriesFromMetadata(Arg.Any<IndicatorMetadata>(), Arg.Any<Dictionary<string, object>?>());
+        Assert.Equal("1 problem. Press Tab to reach it.", said.Message);
+        Assert.Equal(said.Message, Status(cut));
+        var button = cut.Find("#pine-report li button");
+        Assert.Contains("Line 3, column", button.TextContent);
+        Assert.Null(button.GetAttribute("aria-label"));
+        Assert.Contains("Problems (1)", cut.Find("#pine-report").TextContent);
+        Assert.Equal("true", cut.Find("#pine-add").GetAttribute("aria-disabled"));
     }
 
     [Fact]
-    public void EveryOutcomeIsSpokenOnceEvenTheQuietOnes()
+    public void Empty_check_speaks_boundary_and_focuses_source()
     {
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
 
-        cut.Find("button[aria-label='Add to chart as Pine Script']").Click();
-        var empty = Assert.Single(feedback);
-        Assert.Equal("Pine code is empty.", empty.Message);
-        Assert.Equal(FeedbackType.Error, empty.Type);
-        Assert.Equal(AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface, empty.Channel);
+        cut.Find("#pine-check").Click();
+
+        var said = Assert.Single(feedback);
+        Assert.Equal(FeedbackType.Boundary, said.Type);
+        Assert.Equal("Paste a script first.", said.Message);
+        h.WaitForFocus("pine-source");
+    }
+
+    [Fact]
+    public void Strategy_check_is_refused()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+
+        InputSource(cut, "//@version=6\nstrategy(\"S\")\nplot(close)\n");
+        cut.Find("#pine-check").Click();
+
+        var said = Assert.Single(feedback);
+        Assert.Equal(FeedbackType.Error, said.Type);
+        Assert.Equal("Strategies are not supported yet.", said.Message);
+    }
+
+    [Fact]
+    public void Editing_after_check_removes_report_and_status_and_blocks_add()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        InputSource(cut, Good);
+        cut.Find("#pine-check").Click();
+        Assert.NotEmpty(cut.FindAll("#pine-report"));
+
+        cut.Find("#pine-source").Input(Good + " ");
+
+        Assert.Empty(cut.FindAll("#pine-report"));
+        Assert.Equal("", Status(cut));
+        Assert.Equal("true", cut.Find("#pine-add").GetAttribute("aria-disabled"));
+        Assert.Contains("Check the script first.", cut.Find(".gated-reason").TextContent);
+    }
+
+    [Fact]
+    public void Problem_button_moves_caret_and_speaks_line_column_reason()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        InputSource(cut, "//@version=6\nindicator(\"Broken\")\nplot(\n");
+        cut.Find("#pine-check").Click();
+        feedback.Clear();
+
+        cut.Find("#pine-report li button").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").StartsWith("Line 3, column ")));
+        Assert.Contains(h.Ctx.JSInterop.Invocations,
+            i => i.Identifier == "accessibleTrader.setSelectionRange");
+        h.WaitForFocus("pine-source");
+    }
+
+    [Fact]
+    public void F8_moves_problems_without_wrapping_and_shift_goes_back()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        InputSource(cut, "//@version=6\nindicator(\"Two\")\nplot(nope)\nplot(alpha)\n");
+        cut.Find("#pine-check").Click();
+        feedback.Clear();
+
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").StartsWith("Problem 1 of 2.")));
+
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").StartsWith("Problem 2 of 2.")));
 
         feedback.Clear();
-        cut.Find("#cs-pine-code").Change("//@version=6\nindicator(\"Nothing\")\nx = close\n");
-        cut.Find("button[aria-label='Add to chart as Pine Script']").Click();
-        Assert.Equal("The script draws nothing.", Assert.Single(feedback).Message);
-        Assert.Empty(cut.FindAll("[aria-live], [role=status], [role=alert]"));
+        PressF8(cut);
+        cut.WaitForAssertion(() =>
+        {
+            var last = feedback.Last();
+            Assert.Equal(FeedbackType.Boundary, last.Type);
+            Assert.Equal("Last problem.", last.Message);
+        });
+
+        feedback.Clear();
+        PressF8(cut, shift: true);
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").StartsWith("Problem 1 of 2.")));
+
+        feedback.Clear();
+        PressF8(cut, shift: true);
+        cut.WaitForAssertion(() =>
+        {
+            var last = feedback.Last();
+            Assert.Equal(FeedbackType.Boundary, last.Type);
+            Assert.Equal("First problem.", last.Message);
+        });
     }
 
     [Fact]
-    public void UnsupportedFeaturesAreSpokenJournaledAndListed()
+    public void F8_before_a_check_or_after_an_edit_says_check_first()
     {
         using var h = new BlazorTestHarness();
+        SeedChart(h);
         var cut = Open(h);
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
-        cut.Find("#cs-pine-code").Change("//@version=6\nindicator(\"Lines\", overlay=true)\nplot(close)\nline.new(bar_index, close, bar_index + 1, close)\n");
-        cut.Find("button[aria-label='Add to chart as Pine Script']").Click();
+        InputSource(cut, Good);
 
-        var said = Assert.Single(feedback);
-        Assert.Equal("This script uses 1 feature the terminal does not support yet. The list is below the Add button.", said.Message);
-        Assert.Equal(FeedbackType.Error, said.Type);
-        h.JournalService.Received(1).Add(Arg.Is<JournalEntry>(j => j.Text == said.Message));
-        Assert.Single(cut.FindAll("ul[aria-label='Features not supported yet'] li"));
-        h.SeriesManager.DidNotReceive().RegisterSeriesFromMetadata(Arg.Any<IndicatorMetadata>(), Arg.Any<Dictionary<string, object>?>());
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => f.Message == "Check the script first."));
+
+        feedback.Clear();
+        cut.Find("#pine-check").Click();
+        feedback.Clear();
+        cut.Find("#pine-source").Input(Good + "x");
+        PressF8(cut);
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => f.Message == "Check the script first."));
     }
-
-    [Theory]
-    [InlineData(0, 0, "Added X: no plots, no levels. Press N on it to narrate it.")]
-    [InlineData(1, 1, "Added X: 1 plot, 1 level. Press N on it to narrate it.")]
-    [InlineData(3, 2, "Added X: 3 plots, 2 levels. Press N on it to narrate it.")]
-    public void AddedSentenceCountsInPlainEnglish(int plots, int levels, string expected)
-        => Assert.Equal(expected, AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.AddedSentence("X", plots, levels));
 }

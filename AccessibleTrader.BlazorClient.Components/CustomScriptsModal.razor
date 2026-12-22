@@ -2,6 +2,7 @@
 @using System.IO.Compression
 @using AccessibleTrader.Core.Models
 @using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Accessibility
 @using AccessibleTrader.Core.Services.Indicators
 @using AccessibleTrader.Sdk.Interfaces
 @using AccessibleTrader.Sdk.Models
@@ -28,6 +29,31 @@
 
             <h2 id="scripts-title" tabindex="-1">Custom Scripts</h2>
 
+            <div role="tablist" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
+                 style="display:flex; border-bottom:1px solid #333; margin-bottom:12px;">
+                <button type="button" role="tab" id="pine-tab"
+                        class="@(_activeTab == "pine" ? "active" : "")"
+                        aria-selected="@(_activeTab == "pine" ? "true" : "false")"
+                        aria-controls="pine-tabpanel"
+                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "pine" ? "#0078d4" : "transparent"); color:@(_activeTab == "pine" ? "#0078d4" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
+                        @onclick='() => _activeTab = "pine"'>Pine Script</button>
+                <button type="button" role="tab" id="cs-tab"
+                        class="@(_activeTab == "cs" ? "active" : "")"
+                        aria-selected="@(_activeTab == "cs" ? "true" : "false")"
+                        aria-controls="cs-tabpanel"
+                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "cs" ? "#0078d4" : "transparent"); color:@(_activeTab == "cs" ? "#0078d4" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
+                        @onclick='() => _activeTab = "cs"'>C# scripts</button>
+            </div>
+
+            <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab"
+                 hidden="@(_activeTab != "pine")"
+                 style="overflow-y:auto; @(_activeTab != "pine" ? "display:none;" : "")">
+                <PineScriptsPanel OnClose="Close" />
+            </div>
+
+            <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab"
+                 hidden="@(_activeTab != "cs")"
+                 style="overflow-y:auto; @(_activeTab != "cs" ? "display:none;" : "")">
             <div style="display:flex; gap:16px; height:480px;">
 
                 @* ── Script List ─────────────────────────────────────────────── *@
@@ -152,34 +178,7 @@
                     </div>
                 </div>
             </details>
-
-            @* ── Pine Script ─────────────────────────────────────────────────── *@
-            <details style="margin-top:8px;">
-                <summary style="cursor:pointer; font-weight:bold; padding:4px 0;"><h3 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Pine Script</h3></summary>
-                <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
-                    <label for="cs-pine-code" style="font-size:0.8rem; color:var(--text-muted);">Pine Script source</label>
-                    <textarea id="cs-pine-code" rows="6" style="width:100%; font-family:monospace; font-size:0.8rem;"
-                              placeholder="//@@version=5&#10;indicator(&quot;My Script&quot;)&#10;len = input(14, &quot;Length&quot;)&#10;value = ta.sma(close, len)&#10;plot(value, &quot;SMA&quot;)"
-                              @bind="_pineCode"></textarea>
-                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <button @onclick="AddPineToChart" aria-label="Add to chart as Pine Script">Add to chart as Pine Script</button>
-                    </div>
-                    @* The outcome is spoken once through the app's speech (SayPine); the text here
-                       is for reading back, so neither it nor the list is a live region. *@
-                    @if (!string.IsNullOrEmpty(_pineAddFeedback))
-                    {
-                        <p style="margin:0; color:@(_pineAddOk ? "#8f8" : "#f88"); font-size:0.85rem;">
-                            @_pineAddFeedback
-                        </p>
-                    }
-                    @if (_pineMessages.Length > 0)
-                    {
-                        <ul aria-label="@_pineMessagesLabel" style="margin:0; background:#2a0000; border:1px solid #f44; border-radius:4px; padding:6px 10px 6px 24px; font-size:0.78rem; color:#f88;">
-                            @foreach (var m in _pineMessages) { <li>@m</li> }
-                        </ul>
-                    }
-                </div>
-            </details>
+            </div>
 
             <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button @onclick="Close" aria-label="Close custom scripts">Close</button>
@@ -194,6 +193,8 @@
         _selectedScript == null ? "Choose a script from the list first." : null;
 
     private bool _isVisible;
+    private bool _hasOpenedBefore;
+    private string _activeTab = "pine";
     private IDisposable? _eventSub;
     private IDisposable? _closeSub;
 
@@ -211,12 +212,8 @@
     private string _importFeedback = "";
     private bool _importSuccess;
 
-    // Pine Script
-    private string _pineCode = "";
-    private string[] _pineMessages = Array.Empty<string>();
-    private string _pineAddFeedback = "";
-    private string _pineMessagesLabel = "Pine Script errors";
-    private bool _pineAddOk;
+    private string[] TabKeys => new[] { "pine", "cs" };
+    private string[] TabIds => new[] { "pine-tab", "cs-tab" };
 
     private const string _codePlaceholder =
         "// Implement ICustomIndicator:\n" +
@@ -278,20 +275,37 @@
     protected override void OnInitialized()
     {
         LoadScripts();
-        _eventSub = EventBus.Subscribe<OpenCustomScriptsEvent>(_ => InvokeAsync(ShowAsync));
+        _eventSub = EventBus.Subscribe<OpenCustomScriptsEvent>(e => InvokeAsync(() => ShowAsync(e)));
         _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
         {
             if (_isVisible && e.ModalName == "Custom scripts") InvokeAsync(Close);
         });
     }
 
-    private async Task ShowAsync()
+    private async Task ShowAsync(OpenCustomScriptsEvent ev)
     {
+        bool wasVisible = _isVisible;
+        if (ev.Tab == "pine") _activeTab = "pine";
+        else if (!_hasOpenedBefore) _activeTab = "pine";
+        _hasOpenedBefore = true;
         _isVisible = true;
-        EventBus.Publish(new ModalStateChangedEvent(true, "Custom scripts"));
+        if (!wasVisible) EventBus.Publish(new ModalStateChangedEvent(true, "Custom scripts"));
         StateHasChanged();
         await Task.Yield();
-        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "scripts-title"); } catch { }
+        string target = ev.Tab == "pine" ? "pine-source" : "scripts-title";
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", target); } catch { }
+    }
+
+    private async Task OnTabListKeyDown(KeyboardEventArgs e)
+    {
+        int current = Array.IndexOf(TabKeys, _activeTab);
+        int? target = TablistNavigator.Target(e.Key, current, TabKeys.Length);
+        if (target == null) return;
+        _activeTab = TabKeys[target.Value];
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", TabIds[target.Value]); }
+        catch { }
     }
 
     private void OnScriptKeyDown(KeyboardEventArgs e, string id)
@@ -504,71 +518,6 @@
         {
             _importFeedback = $"Import failed: {ex.Message}";
         }
-    }
-
-    private void AddPineToChart()
-    {
-        _pineMessages = Array.Empty<string>();
-        _pineAddFeedback = "";
-        _pineAddOk = false;
-        if (string.IsNullOrWhiteSpace(_pineCode))
-        {
-            SayPine("Pine code is empty.", ok: false);
-            return;
-        }
-
-        var provider = new AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider(
-            _pineCode, EventBus, JournalService);
-        if (provider.Diagnostics.Count > 0)
-        {
-            _pineMessages = provider.Diagnostics.Select(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.DiagnosticLine).ToArray();
-            _pineMessagesLabel = "Pine Script errors";
-            string sentence = AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.CompileErrorSentence(
-                provider.Title, provider.Diagnostics);
-            JournalService.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script",
-                Store.State.Identity.Symbol, sentence));
-            SayPine(sentence, ok: false);
-            return;
-        }
-        if (provider.Unsupported.Count > 0)
-        {
-            _pineMessages = provider.Unsupported
-                .Select(u => $"Line {u.Span.Line}, column {u.Span.Column}: {u.Message}").ToArray();
-            _pineMessagesLabel = "Features not supported yet";
-            int n = provider.Unsupported.Count;
-            string unsupported = $"This script uses {n} {(n == 1 ? "feature" : "features")} the terminal does not support yet. The list is below the Add button.";
-            JournalService.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script",
-                Store.State.Identity.Symbol, unsupported));
-            SayPine(unsupported, ok: false);
-            return;
-        }
-
-        var meta = provider.GetIndicators().FirstOrDefault();
-        // No plot, level, fill, tint or marker: adding it would make an empty, silent series.
-        if (meta == null || meta.Components.Count == 0)
-        {
-            SayPine("The script draws nothing.", ok: false);
-            return;
-        }
-
-        RuntimeIndicators.Register(provider);
-        SeriesManager.RegisterSeriesFromMetadata(meta);
-        var series = Store.State.ActiveSeries.FirstOrDefault(s =>
-            string.Equals(s.IndicatorCode, meta.Code, StringComparison.OrdinalIgnoreCase));
-        EventBus.Publish(new IndicatorUpdatedEvent(series?.Id));
-        SayPine(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.AddedSentence(
-            meta.Name, provider.PlotCount, provider.LevelCount), ok: true);
-    }
-
-    /// <summary>Every outcome of "Add to chart as Pine Script" is shown and spoken once, on the
-    /// Interface channel, never interrupting.</summary>
-    private void SayPine(string sentence, bool ok)
-    {
-        _pineAddFeedback = sentence;
-        _pineAddOk = ok;
-        EventBus.Publish(new FeedbackRequestEvent(ok ? FeedbackType.StateChange : FeedbackType.Error, sentence, false, false,
-            Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
-        StateHasChanged();
     }
 
     private async Task ImportAtpkgJson()

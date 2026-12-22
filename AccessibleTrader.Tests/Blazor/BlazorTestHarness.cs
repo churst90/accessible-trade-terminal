@@ -15,6 +15,7 @@
 //   var cut = harness.OpenModal<SettingsModal>(b => b.Publish(new OpenSettingsEvent()));
 
 using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Strategies;
@@ -76,6 +77,15 @@ public sealed class BlazorTestHarness : IDisposable
     public IDataService DataService { get; }
     public IMarketOrchestrator MarketOrchestrator { get; }
     public IJournalService JournalService { get; }
+    public PineScriptLibrary PineLibrary { get; }
+    private readonly string _pineRoot;
+
+    private sealed class HarnessPaths : IPlatformPathService
+    {
+        public HarnessPaths(string root) { AppDataDirectory = root; CacheDirectory = root; }
+        public string AppDataDirectory { get; }
+        public string CacheDirectory { get; }
+    }
 
     /// <summary>
     /// What <c>accessibleTrader.isDisclosureOpen</c> answers for the rest of this test.
@@ -270,8 +280,12 @@ public sealed class BlazorTestHarness : IDisposable
         Ctx.Services.AddSingleton(Substitute.For<AccessibleTrader.Core.Services.Analysis.IMaRespectRanker>());
         Ctx.Services.AddSingleton(Substitute.For<IAlertOrchestrator>());
         Ctx.Services.AddSingleton(Substitute.For<IRoslynScriptingService>());
-        Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Indicators.IRuntimeIndicatorRegistry,
-            AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry>();
+        var runtimeRegistry = new AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry();
+        Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Indicators.IRuntimeIndicatorRegistry>(runtimeRegistry);
+        _pineRoot = TestTemp.NewDir("att-harness-pine-");
+        PineLibrary = new PineScriptLibrary(
+            new PineScriptStore(new HarnessPaths(_pineRoot)), runtimeRegistry, EventBus);
+        Ctx.Services.AddSingleton(PineLibrary);
         Ctx.Services.AddSingleton(Substitute.For<IAIAnalystService>());
         Ctx.Services.AddSingleton(Substitute.For<IWorkspaceInitializer>());
         Ctx.Services.AddSingleton(Substitute.For<IAudioDriver>());
@@ -311,6 +325,8 @@ public sealed class BlazorTestHarness : IDisposable
         // (TradingDashboardModalTests, TradingDashboardDecouplingTests); doing it here makes the
         // await behave the way it does in a browser for every test at once.
         Ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();
+        Ctx.JSInterop.SetupVoid("accessibleTrader.setSelectionRange", _ => true).SetVoidResult();
+        Ctx.JSInterop.Setup<int>("accessibleTrader.getSelectionStart", _ => true).SetResult(0);
         // `accessibleTrader.isDisclosureOpen` is deliberately NOT stubbed here. ObjectTreeModal
         // asks it what a <details> really holds after a `toggle`, and bUnit has no browser to
         // move that state — so a blanket default would be this harness inventing an answer.
@@ -415,5 +431,6 @@ public sealed class BlazorTestHarness : IDisposable
     {
         Ctx.Dispose();
         try { if (Directory.Exists(PluginTrustRoot)) Directory.Delete(PluginTrustRoot, recursive: true); } catch { }
+        try { if (Directory.Exists(_pineRoot)) Directory.Delete(_pineRoot, recursive: true); } catch { }
     }
 }
