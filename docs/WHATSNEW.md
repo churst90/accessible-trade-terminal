@@ -10,6 +10,8 @@
 
 Not released yet, and not heard by Cody.
 
+- **Pine scripts can be pasted in and run on a chart.** The Custom Scripts panel has a Pine Script tab: paste, press Check, fix any problems with F8 and Shift+F8, then Add to chart. A script that asks for inputs when you add it opens "Set Pine inputs". Your imported scripts stay in a list for editing, exporting, deleting and reading their log, and after a restart they are still there. Alt+Comma opens the panel and the Go bar command PINE opens the Pine Script tab ready to paste.
+- **A deleted or broken Pine script stays on its charts, marked not running.** Delete keeps the series so nothing you set is lost, and the series list, object tree and Properties say "(not running)" instead of silently dropping it.
 - **A Pine Script's inputs have their own Inputs tab in Properties.** Numbers, checkboxes, choices, colours with opacity when used, source lists, timeframes with Custom, symbols, sessions, prices, times in UTC and text fields, grouped and described, with validation on change, per-input Reset, and "Reset all inputs". Save says "Not applied. ..." when a field is invalid, or says "{Name} recalculated." once the new values are in.
 - **The chart you are on now says its name when a bar closes.** Other tabs already started their
   bar close with the chart, as in "ETHUSDT 4h: close ...", but the tab you were on did not. Now it

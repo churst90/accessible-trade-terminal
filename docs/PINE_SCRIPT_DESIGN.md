@@ -1082,6 +1082,54 @@ Phase 6 part B is the Inputs tab in Properties:
   Save, and a bad hex in the colour field, which ColorField itself refuses, is not counted by
   `Validate()`. Six tests and 9 sabotages pin the fixes.
 
+### Phase 7 result (2026-12-22)
+
+Phase 7 part A is already committed on `att-pine-import`: the Pine Script library and store,
+restart loading, the log (newest first, capped at 500), export text with the id line, journal
+entries for load failures, the first log error sentence, and the D8 removal of the regex
+transpiler. Part B is the Pine tab of the Custom Scripts panel.
+
+- **Tabs.** `CustomScriptsModal.razor` has a tablist with "Pine Script" (`pine-tab`) and
+  "C# scripts" (`cs-tab`), roving selection with ArrowLeft, ArrowRight, Home and End through
+  `TablistNavigator`, and the C# list, editor and `.atpkg` import unchanged in `cs-tabpanel`.
+  The first open in a session is the Pine tab; later opens keep the last-used tab; nothing is
+  persisted. The old Pine `<details>` and `AddPineToChart` hook are removed.
+- **Pine panel.** `PineScriptsPanel.razor` with `PineScriptsPanel.razor.cs` and
+  `PineScriptsPanel.Actions.cs` has the source field, Check, `pine-status`, the report with
+  Problems and What it draws, problem buttons that move the caret through
+  `accessibleTrader.focusElement` then `accessibleTrader.setSelectionRange`, F8 and Shift+F8
+  through `getSelectionStart`, the stale-report rule, Add through `GatedButton`, the imported
+  listbox, action buttons, inline Delete confirmation, Edit/Save/Stop editing, Export through
+  `downloadBlob`, and `PineLogView.razor` with level filtering, Clear log and Escape. The
+  caret helpers were added to `keyboard.js` beside `focusElement`; none existed.
+- **Provider reading.** `PineIndicatorProvider.CanRun` is false when `Unsupported` is non-empty,
+  so unsupported features are Problems, not "Left out". The report keeps the "Left out" list
+  branch empty for now rather than inventing a second meaning.
+- **Confirm dialog.** `PineConfirmDialog.razor` takes only `confirm=true` inputs through
+  `PineInputList`, with `IdPrefix="pine-confirm"`, the "other inputs use defaults" note,
+  Enter/ Ctrl+Enter handling from an optional `OnFieldKeyDown` hook on `PineInputList`, and
+  registers on the modal stack as "Set Pine inputs". Cancel deletes a newly added entry; an
+  existing entry stays.
+- **Not running and Go bar.** `IndicatorBar.razor`, `ObjectTreeModal.razor` and
+  `PropertiesModal.razor` show "(not running)" or the TryGetNotRunning reason first in the
+  dialog description. `SystemCommand.OpenPineScript`, the `PINE` Go bar entry, its aliases and
+  `CommandDispatcher` publishing `OpenCustomScriptsEvent("pine")` are wired everywhere the
+  command guards enumerate.
+- **Tests.** New and rewritten `CustomScriptsPineTests`, `PinePanelActionsTests`,
+  `PineGoBarAndNotRunningTests`; updated `BlazorTestHarness`, `ModalCatalog`,
+  `ModalFocusTargetContractTests`, `DisclosureHeadingSweepTests` (floor 25 to 24 after the old
+  Pine disclosure was removed), `Phase5KeyboardScopeTests`. 25 sabotages all went red, each
+  built, restored and checked with `cmp`.
+- **Not done and Unsure.** The accessibility lead's final review has not happened, Cody has not
+  heard it, and the native Mac app export check has not been done. The "Left out" branch is
+  unreachable with the current provider; it is kept for a future provider that can run with
+  skipped outputs. The log's cap note is not shown because `PineScriptLog` exposes only the
+  capped entries and no original total; adding that would change the shared log service. The
+  bUnit keyboard test reads the last moved problem offset when the JS selection start is 0;
+  a real browser uses its own selectionStart first.
+  The confirm dialog wording was not checked against TradingView. Delete keeps series on charts
+  marked not running by design.
+
 ## The phases
 
 Each phase ends merged to local main with its tests, sabotages, CHANGES and TODO entries, and the
@@ -1097,7 +1145,7 @@ relative (S, M, L, XL), not promises.
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL, **done 2026-12-22** (Phase 4 result, above) |
 | 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L, **done in tests 2026-12-22, not yet heard by Cody** (Phase 5 results, above) |
 | 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |
-| 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M |
+| 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built in tests 2026-12-22, not yet heard or reviewed; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
 | 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |

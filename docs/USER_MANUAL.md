@@ -5616,12 +5616,6 @@ but review the code before pressing Compile." — so you always get a chance to 
 you're about to run. It is imported but not compiled until you choose to; read the
 source first.
 
-**From PineScript.** If you have a PineScript v5 indicator, paste it into the "Transpile
-from Pine Script v5" box and press Transpile. The terminal converts it to C# you can
-then review and Compile, reporting "Transpiled to C# — review and compile." and listing
-any conversion warnings. It handles a practical subset of Pine rather than the whole
-language, so always read the generated C# and check the warnings before relying on it.
-
 **The sandbox, and one platform limit.** Compiling and running a custom script never
 endangers the rest of the terminal: the code runs in an isolated worker process with no
 file, network, or reflection access, limited to the charting and indicator libraries,
@@ -5641,6 +5635,21 @@ scripts without the OS sandbox (for example on a locked-down machine you fully t
 set the environment variable `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS=1`; the
 terminal will honour it, and it records a security event every time a script runs that
 way so the decision is never invisible.
+
+### Pine Script
+
+The Pine Script tab in the Custom Scripts panel runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or alerts**. Paste a script, check it, then add it to a chart. The panel has two tabs, "Pine Script" and "C# scripts". Alt+Comma opens the panel, on the Pine Script tab the first time in a session and on the tab you used last after that. The Go bar command PINE opens the Pine Script tab ready for a pasted script.
+
+- **Paste and Check.** Paste the source into the source field and press Check. The panel says what runs, for example "Tiny Test, version 6 indicator: 1 plot, 1 level. Ready to add." and lists what it draws. A script with no drawing calls says "{Title} draws nothing. Nothing to add." An empty field says "Paste a script first." and a strategy says "Strategies are not supported yet.".
+- **Problems and F8.** When Check finds problems it says "3 problems. Press Tab to reach the list." and the Check result lists each problem by message, line and column with the source line. Activating a problem moves the caret there and says "Line 12, column 9. {reason}". In the source field F8 goes to the next problem and Shift+F8 to the previous one, saying "Problem 2 of 3. Line 12, column 9. {reason}". At the ends it says "Last problem." or "First problem." without wrapping. Editing the source after a Check clears the report and status silently, and Add is blocked again until you press Check. F8 says "Check the script first." until then.
+- **Add to chart.** "Add to chart" is unavailable until a Check passes on this exact source and a chart is focused. Its reasons are "Check the script first." and "Choose a chart first." A source already in the imported list is reused instead of added twice. Success closes the panel and says once "Added {Name}: {N} plots, {M} levels. Press N on it to narrate it." A failure says "Could not add {Name}: {error}" and stays on the button.
+- **Set inputs.** When the script has inputs with `confirm=true`, a "Set inputs for {Name}" dialog opens with only those fields and the note "The other {N} inputs use their defaults. Change them later in Properties." Enter adds from any field except a textarea, a select and a button; in a textarea use Ctrl+Enter. An invalid value says "Not added. {reason}" and stays in the dialog. Cancel or Escape says "Cancelled. {Name} was not added." and leaves nothing new behind.
+- **The imported list.** Imported scripts appear in a listbox, one Tab stop, with Up, Down, Home and End moving selection. Each entry says its name, version and chart count, for example "on 2 charts" or "not on a chart", plus ", not running" when it cannot run. The actions for the selected script are Edit source, Add to chart, Export, Delete and View log. Add on a list row skips Check; a not-running entry is blocked with "{Name} is not running: {LoadError}".
+- **Edit and Save.** Edit source loads the stored source, labels the field "Source of {Name}", and says "Editing {Name}." Save changes checks the same way as Add, keeps the script's identity, recalculates its charts and says "Saved {Name}. It runs with the new source on {N} charts." (or "Saved {Name}. It is not on a chart."). A refused save says "Not saved: {error}" and the old source keeps running. Stop editing clears the field and says "Stopped editing. Unsaved changes were not kept." Adding while editing saves first and says one sentence, "Saved and added {Name}.".
+- **Export.** Export downloads the source as a `.pine` file containing the script's id line, named from the script's title with unsafe characters replaced by `_`. It says "Exported {Name} to {file}." or "Could not export {Name}." if the download fails.
+- **Delete.** Delete asks inline before removing anything. It names the charts that carry the script and says they keep it, marked not running, so you can paste the export back later. Not on a chart it says "Delete the script {Name}? It is not on a chart. This cannot be undone. Confirm delete, or cancel." Cancel or Escape says "Cancelled. {Name} was not deleted." Confirm says "Deleted {Name}." and when the script is on charts adds "It stays on {N} charts, marked not running." The script's charts are recalculated so they show it is not running.
+- **The log.** View log shows the messages written by `log.info`, `log.warning` and `log.error` for the selected script, newest first, with Time, Chart, Level and Message columns. Time uses the app's display time zone and date-time format. The "Show" list filters All, Warnings and errors, or Errors. Clear log clears immediately and says "Log cleared. {N} entries removed." Escape closes the log, not the panel.
+- **Not running.** A script whose stored source cannot load, or whose entry was deleted while a chart still uses it, stays on the chart marked not running. The series list and object tree add "(not running)" after its name, and Properties begins "Not running: {reason}." before its other fields. The chart keeps everything you set.
 
 ### Pine Script: the Inputs tab
 

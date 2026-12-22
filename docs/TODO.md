@@ -452,7 +452,7 @@ needed: "don't worry about the custom scripts on the hosted vps".
   48 sabotages, all red once one missing test was added). **Phase 5 done in tests, not heard.** B2 itself: (spoken names, Pine colour
   names and the noise gate, bar-close colour clauses and brake, arrowing, markers and emoji setting,
   overlay and sub-pane hlines, fills, script candles, the Properties checkboxes and the headless
-  skip notice; 18 sabotages red; filtered suite 4637 tests, 4636 passed plus the known flaky brick test). **Phase 6 part A and part B done 2026-12-22** (plan, "Phase 6 result"): every `input.*` is offered as parameter metadata, and the Inputs tab in Properties is built with validation, reset, grouping, inline rows, opacity and the recalculate announcement; 45 new bUnit cases and 17 sabotages red; the accessibility lead signed it off after four fixes (made, 6 tests, 9 sabotages red). **Remaining for phase 6: Cody hearing it.** Unverified: an input whose default is `na` gets 0 as its metadata default; a bad hex in the colour field is not counted by `Validate()`; `StaleIndicatorOnAssetChangeTests.A_new_brick...` flakes about 1 in 6. **Next: phase 7** (import flow, persistence, script log). Left from part A: plotcandle/plotbar wick and border colours from the first bar only;
+  skip notice; 18 sabotages red; filtered suite 4637 tests, 4636 passed plus the known flaky brick test). **Phase 6 part A and part B done 2026-12-22** (plan, "Phase 6 result"): every `input.*` is offered as parameter metadata, and the Inputs tab in Properties is built with validation, reset, grouping, inline rows, opacity and the recalculate announcement; 45 new bUnit cases and 17 sabotages red; the accessibility lead signed it off after four fixes (made, 6 tests, 9 sabotages red). **Remaining for phase 6: Cody hearing it.** Unverified: an input whose default is `na` gets 0 as its metadata default; a bad hex in the colour field is not counted by `Validate()`; `StaleIndicatorOnAssetChangeTests.A_new_brick...` flakes about 1 in 6. **Phase 7 done in tests 2026-12-22** (plan, "Phase 7 result"): the Pine Script tab, Check report and F8 problems, Add with the Set inputs dialog, imported list, Edit/Save, Export, inline Delete keeping chart series not running, log view, "(not running)" text and Go bar PINE are built; 25 sabotages red. **Remaining for phase 7: the accessibility lead's final review; Cody hearing it; the native Mac export check.** Left from part A: plotcandle/plotbar wick and border colours from the first bar only;
   TradingView's `math.sin` one-ulp difference (one o1 colour). Left from part B1: fill na bands leave gaps;
   `force_overlay` not mapped (marker top/bottom now sit at the pane edges, and per-plot format and
   precision are read, since the B2 review). A full recalculation re-runs a stopped script (budget stops may pass the second time; decision 7
@@ -478,11 +478,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   existing engines"): direction unchanged (own C# runtime); PineTS joins phase 0 as a development-only
   second reference; pynescript's LGPL grammar is the parser's spec. Not yet tried: PineTS's
   live-update path.
-- [ ] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
+- [x] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
   2026-12-20): RSI with a plain average instead of Wilder's, ATR with a simple average instead of
   `ta.rma`, every input cast to a whole number, MACD, Bollinger Bands and Stochastic keep only their
-  first line. Not fixed: the transpiler is removed in phase 7 of the Pine plan. Until then the manual's
-  "read the generated C#" advice stands.
+  first line. Resolved 2026-12-22 in phase 7 (D8): the regex transpiler is removed, so the Transpile
+  path and these formula defects are gone.
 - [ ] **Custom C# scripts may compute nothing after a restart** (inferred 2026-12-20, not seen at
   runtime): the only caller of `CompileIndicatorAsync` is the script panel's Compile button
   (`CustomScriptsModal.razor:372`), and nothing compiles enabled scripts at startup, so a saved custom
