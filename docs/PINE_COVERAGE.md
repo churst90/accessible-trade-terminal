@@ -274,7 +274,7 @@ hlcc4	named in unit tests only
 hline	matches a TradingView capture
 hline.style_dashed	matches a TradingView capture
 hline.style_dotted	matches a TradingView capture
-hline.style_solid	built, not checked
+hline.style_solid	named in unit tests only
 hour	matches a TradingView capture
 indicator	matches a TradingView capture
 input	named in unit tests only
@@ -486,7 +486,7 @@ plot.linestyle_dashed	named in unit tests only
 plot.linestyle_dotted	built, not checked
 plot.linestyle_solid	built, not checked
 plot.style_area	matches a TradingView capture
-plot.style_areabr	built, not checked
+plot.style_areabr	named in unit tests only
 plot.style_circles	matches a TradingView capture
 plot.style_columns	matches a TradingView capture
 plot.style_cross	matches a TradingView capture
@@ -494,7 +494,7 @@ plot.style_histogram	matches a TradingView capture
 plot.style_line	named in unit tests only
 plot.style_linebr	matches a TradingView capture
 plot.style_stepline	matches a TradingView capture
-plot.style_stepline_diamond	built, not checked
+plot.style_stepline_diamond	named in unit tests only
 plot.style_steplinebr	built, not checked
 plotarrow	matches a TradingView capture
 plotbar	matches a TradingView capture
@@ -558,7 +558,7 @@ shape.triangleup	matches a TradingView capture
 shape.xcross	matches a TradingView capture
 size.auto	matches a TradingView capture
 size.huge	built, not checked
-size.large	built, not checked
+size.large	named in unit tests only
 size.normal	built, not checked
 size.small	matches a TradingView capture
 size.tiny	matches a TradingView capture
@@ -905,7 +905,7 @@ extend: 4 entries, TradingView capture 0, unit tests only 0, built not checked 0
 font: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 footprint: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
 format: 5 entries, TradingView capture 3, unit tests only 0, built not checked 2, not yet 0
-hline: 3 entries, TradingView capture 2, unit tests only 0, built not checked 1, not yet 0
+hline: 3 entries, TradingView capture 2, unit tests only 1, built not checked 0, not yet 0
 input: 13 entries, TradingView capture 2, unit tests only 11, built not checked 0, not yet 0
 label: 43 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 43
 line: 28 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 28
@@ -916,7 +916,7 @@ map: 11 entries, TradingView capture 9, unit tests only 2, built not checked 0, 
 math: 28 entries, TradingView capture 21, unit tests only 7, built not checked 0, not yet 0
 matrix: 49 entries, TradingView capture 32, unit tests only 17, built not checked 0, not yet 0
 order: 2 entries, TradingView capture 1, unit tests only 1, built not checked 0, not yet 0
-plot: 14 entries, TradingView capture 7, unit tests only 2, built not checked 5, not yet 0
+plot: 14 entries, TradingView capture 7, unit tests only 4, built not checked 3, not yet 0
 polyline: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 position: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
 request: 11 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 11
@@ -925,7 +925,7 @@ scale: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0,
 session: 9 entries, TradingView capture 0, unit tests only 9, built not checked 0, not yet 0
 settlement_as_close: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 shape: 12 entries, TradingView capture 4, unit tests only 1, built not checked 7, not yet 0
-size: 6 entries, TradingView capture 3, unit tests only 0, built not checked 3, not yet 0
+size: 6 entries, TradingView capture 3, unit tests only 1, built not checked 2, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
 strategy: 96 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 96

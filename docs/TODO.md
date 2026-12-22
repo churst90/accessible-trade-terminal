@@ -441,7 +441,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   library (`ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`,
   `timeframe`, `barstate`); 37 of 37 local bank cases match TradingView (361 plots), 15 probe files
   (439 lines) committed as fixtures, self-check 12 same and 3 explained; coverage in
-  `docs/PINE_COVERAGE.md`. **Next: phase 5, chart outputs and speech.** Left from phase 4: 18
+  `docs/PINE_COVERAGE.md`. **Phase 5 part B1 done 2026-12-22** (plan, "Phase 5, part B1 result"):
+  `PineIndicatorProvider` draws imported indicators through the runtime registry and all four
+  consumers, with metadata, per-bar colours, fills, backgrounds, bar colours, script candles and OHLC
+  bars, stopped-state speech, restored-workspace combined notices and a script-panel dev hook.
+  **Next: phase 5 part B2, per-bar colour naming and marker, level, fill, background and tint speech.** Left from phase 4: 18
   `color.from_gradient` values a third of the way along are one lower on TradingView (rounding not
   found); `ta.lowest` not captured on its own; non-symmetric `matrix.eigenvalues`/`eigenvectors` not
   captured; US stock early closes only from the captured dates (2019, 2021 onward), not an exchange
