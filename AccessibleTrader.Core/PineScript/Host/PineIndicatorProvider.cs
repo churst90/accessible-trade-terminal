@@ -42,14 +42,19 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     public PineIndicatorProvider(string? source = null,
         IEventBus? eventBus = null,
         IJournalService? journal = null,
-        PineRuntimeOptions? options = null)
+        PineRuntimeOptions? options = null,
+        string? scriptId = null)
     {
+        if (scriptId is not null && !IsValidScriptId(scriptId))
+            throw new ArgumentException("A script id is 4 to 32 capital letters or digits.", nameof(scriptId));
         _source = source ?? string.Empty;
         _sourceLines = _source.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         _eventBus = eventBus;
         _journal = journal;
         _optionTemplate = options;
-        Code = CodePrefix + Hash(_source);
+        // A saved script keeps its id when its source is edited, so the charts using it keep
+        // finding it; only an unsaved check falls back to a hash of the text.
+        Code = CodePrefix + (scriptId ?? Hash(_source));
         _bound = PineCompiler.Check(_source);
         var parseDiagnostics = ParseDiagnostics(_source);
         _diagnostics = parseDiagnostics.Count > 0 ? parseDiagnostics : _bound.Diagnostics.ToList();
@@ -78,6 +83,14 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     }
 
     public string Code { get; }
+    /// <summary>The script's own //@version line, 5 when it has none the parser accepted.</summary>
+    public int Version => _bound.Version;
+    /// <summary>True when the script parsed, bound, uses nothing the terminal lacks and drew in
+    /// the probe: the only state in which it may be added to a chart or saved.</summary>
+    public bool CanRun => _diagnostics.Count == 0 && _unsupported.Count == 0 && _metadata.Count > 0;
+
+    public static bool IsValidScriptId(string id) =>
+        id.Length is >= 4 and <= 32 && id.All(c => c is (>= 'A' and <= 'Z') or (>= '0' and <= '9'));
     public string Name => Title ?? "Pine Script";
     public string? Title { get; private set; }
     public string Source => _source;

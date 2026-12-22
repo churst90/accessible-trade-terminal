@@ -379,6 +379,10 @@ namespace AccessibleTrader.WebHost
 
             services.AddScoped<ICustomIndicatorRegistry, CustomIndicatorRegistry>();
             services.AddScoped<IRuntimeIndicatorRegistry, RuntimeIndicatorRegistry>();
+            // Imported Pine scripts: same lifetime as the registry they fill, loaded by
+            // AppStartupService before the workspace restores.
+            services.AddScoped<AccessibleTrader.Core.PineScript.Host.PineScriptStore>();
+            services.AddScoped<AccessibleTrader.Core.PineScript.Host.PineScriptLibrary>();
 
             services.AddScoped<IIndicatorService, IndicatorService>();
             services.AddScoped<IIndicatorEngine, IndicatorEngine>();

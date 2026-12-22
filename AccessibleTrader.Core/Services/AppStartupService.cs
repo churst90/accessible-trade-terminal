@@ -339,6 +339,17 @@ namespace AccessibleTrader.Core.Services
                 }
             }
 
+            // 9c. Imported Pine scripts, registered before the session resumes so a restored
+            //     series finds its script. One that no longer loads is said once here and kept.
+            try
+            {
+                _services.GetService<AccessibleTrader.Core.PineScript.Host.PineScriptLibrary>()?.LoadAtStartup();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Imported Pine scripts did not load.");
+            }
+
             // 10. Session resume — restore the autosaved last session (opt-out via
             //     workspace.resumeLastSession) BEFORE the monitors reconcile so the
             //     restored tabs are covered. Resolving the service also arms the
