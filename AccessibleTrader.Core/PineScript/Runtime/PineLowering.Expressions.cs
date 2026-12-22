@@ -559,7 +559,8 @@ public sealed partial class PineLowering
         var resultType = _bound.TypeOf(call);
         int plotIdFast = name == "plot" && _plotIds.TryGetValue(call, out int idFast) ? idFast : -1;
         int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
-        if (LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)
+        if (!_options.DisableFastPaths &&
+            LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)
             return fast;
 
         int paramCount = binding.Arguments.Count;
@@ -857,7 +858,7 @@ public sealed partial class PineLowering
             var collection = collectionEval(frame);
             if (collection.Reference is not PineArray array)
                 throw new PineRuntimeException(PineErrorCodes.NaCollection,
-                    "The value after in is na or is not an array");
+                    "The array a for loop walks over is na");
             var snapshot = array.Items.ToArray();
             PineValue loopValue = fallback;
             for (int index = 0; index < snapshot.Length; index++)

@@ -62,13 +62,14 @@ public sealed partial class PineLowering
         }
         if (name is "math.max" or "math.min")
         {
-            if (binding.Arguments.Count == 0) return null;
-            var argEvals = new PineEval[binding.Arguments.Count];
+            // Both are variadic: the binder leaves the variadic parameter's slot empty and puts the extra
+            // arguments in VariadicArguments, after the fixed ones in source order.
+            var argExprs = binding.Arguments.Where(a => a is not null).Select(a => a!)
+                .Concat(binding.VariadicArguments).ToList();
+            if (argExprs.Count == 0) return null;
+            var argEvals = new PineEval[argExprs.Count];
             for (int i = 0; i < argEvals.Length; i++)
-            {
-                if (binding.Arguments[i] is not { } argExpr) return null;
-                argEvals[i] = LowerExpression(argExpr, scope);
-            }
+                argEvals[i] = LowerExpression(argExprs[i], scope);
             bool max = name == "math.max";
             return frame =>
             {

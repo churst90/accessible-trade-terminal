@@ -23,11 +23,11 @@ public sealed class AttPineEngine : IPineBankEngine
             return new PineEngineResult(PineEngineStatus.Error, null, message, stopwatch.Elapsed);
         }
 
-        long multiplier = c.IntervalSeconds / 60;
+        var (multiplier, period) = Timeframe(c.IntervalSeconds);
         var options = new PineRuntimeOptions
         {
-            TimeframeMultiplier = (int)Math.Clamp(multiplier, int.MinValue, int.MaxValue),
-            TimeframePeriod = PeriodText(c.IntervalSeconds),
+            TimeframeMultiplier = multiplier,
+            TimeframePeriod = period,
             CancellationToken = ct,
         };
         var runner = PineRunner.Create(bound, options);
@@ -52,17 +52,17 @@ public sealed class AttPineEngine : IPineBankEngine
         return new PineEngineResult(PineEngineStatus.Ok, plots, null, stopwatch.Elapsed);
     }
 
-    private static string PeriodText(long seconds) => seconds switch
+    // TradingView's timeframe.period and timeframe.multiplier: minutes are written bare ("240"), longer
+    // intervals with a unit ("1D", "1W", "1M"), and the multiplier is the number before the unit, so a
+    // daily chart's multiplier is 1, not 1,440. A bank month is 30 days.
+    internal static (int Multiplier, string Period) Timeframe(long seconds)
     {
-        60 => "1",
-        300 => "5",
-        900 => "15",
-        3600 => "60",
-        14400 => "240",
-        86400 => "1D",
-        604800 => "1W",
-        2592000 => "1M",
-        _ when seconds % 60 == 0 => (seconds / 60).ToString(CultureInfo.InvariantCulture),
-        _ => seconds.ToString(CultureInfo.InvariantCulture) + "S",
-    };
+        static (int, string) Unit(long count, string unit) =>
+            ((int)count, count.ToString(CultureInfo.InvariantCulture) + unit);
+        if (seconds > 0 && seconds % 2_592_000 == 0) return Unit(seconds / 2_592_000, "M");
+        if (seconds > 0 && seconds % 604_800 == 0) return Unit(seconds / 604_800, "W");
+        if (seconds > 0 && seconds % 86_400 == 0) return Unit(seconds / 86_400, "D");
+        if (seconds > 0 && seconds % 60 == 0) return Unit(seconds / 60, "");
+        return Unit(Math.Max(1, seconds), "S");
+    }
 }

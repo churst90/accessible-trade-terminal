@@ -82,6 +82,36 @@ public class PineEnginesTests
         return path;
     }
 
+    [Theory]
+    [InlineData(60, 1, "1")]
+    [InlineData(14_400, 240, "240")]
+    [InlineData(86_400, 1, "1D")]
+    [InlineData(172_800, 2, "2D")]
+    [InlineData(604_800, 1, "1W")]
+    [InlineData(2_592_000, 1, "1M")]
+    [InlineData(30, 30, "30S")]
+    public void Att_engine_writes_the_timeframe_as_tradingview_does(long seconds, int multiplier, string period)
+    {
+        Assert.Equal((multiplier, period), AttPineEngine.Timeframe(seconds));
+    }
+
+    [Fact]
+    public void Att_engine_gives_a_daily_case_a_multiplier_of_one()
+    {
+        var b = MakeCase();
+        var c = new PineCase
+        {
+            Id = b.Id, Title = b.Title, ScriptFile = b.ScriptFile, CaptureFile = b.CaptureFile,
+            Symbol = b.Symbol, Captured = b.Captured, Source = b.Source, Licence = b.Licence,
+            Plots = b.Plots, Bars = b.Bars, PlotValues = b.PlotValues,
+            IntervalSeconds = 86_400,
+            Script = "//@version=6\nindicator(\"test\")\nplot(timeframe.multiplier, \"p\")\n",
+        };
+        PineEngineResult result = new AttPineEngine().Run(c, CancellationToken.None);
+        Assert.Equal(PineEngineStatus.Ok, result.Status);
+        Assert.Equal(new[] { 1.0, 1.0 }, result.Plots!["p"]);
+    }
+
     [Fact]
     public void Att_engine_runs_a_supported_script_and_returns_plots()
     {

@@ -162,7 +162,7 @@ plot(ch, ""ch"")";
     public void FormingUpdateRollsBackVarMapPut()
     {
         CheckRollback(
-            "//@version=6\nindicator(\"t\")\nvar m = map.new<int, float>()\nm.put(1, close)\nm.put(2, bar_index)\nplot(m.get(1), \"v\")\nplot(m.size(), \"s\")",
+            "//@version=6\nindicator(\"t\")\nvar m = map.new<int, float>()\nm.put(1, nz(m.get(1)) + 1)\nm.put(bar_index + 10, close)\nif m.size() > 3\n    m.remove(bar_index + 7)\nplot(m.get(1), \"count\")\nplot(m.size(), \"s\")\nplot(m.keys().get(0), \"first key\")",
             "var-map", historyBars: 4, updates: 5);
     }
 
@@ -170,7 +170,7 @@ plot(ch, ""ch"")";
     public void FormingUpdateRollsBackVarMatrixSet()
     {
         CheckRollback(
-            "//@version=6\nindicator(\"t\")\nvar mx = matrix.new<float>(1, 1, 0)\nmx.set(0, 0, close)\nplot(mx.get(0, 0), \"v\")",
+            "//@version=6\nindicator(\"t\")\nvar mx = matrix.new<float>(1, 1, 0)\nmx.set(0, 0, mx.get(0, 0) + 1)\nmx.add_row(mx.rows(), array.from(close))\nif mx.rows() > 3\n    mx.remove_row(1)\nplot(mx.get(0, 0), \"count\")\nplot(mx.rows(), \"rows\")\nplot(mx.get(1, 0), \"oldest kept\")",
             "var-matrix", historyBars: 4, updates: 5);
     }
 

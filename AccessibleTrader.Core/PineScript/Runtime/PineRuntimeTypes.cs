@@ -13,6 +13,8 @@ public sealed class PineRuntimeOptions
     public int MaxHistory { get; init; } = 5_000;
     public TimeSpan HistoryTimeBudget { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan UpdateTimeBudget { get; init; } = TimeSpan.FromMilliseconds(100);
+    // Tests only: lower every built-in through the registry, so the fast paths can be checked against it.
+    internal bool DisableFastPaths { get; init; }
 }
 
 public static class PineErrorCodes

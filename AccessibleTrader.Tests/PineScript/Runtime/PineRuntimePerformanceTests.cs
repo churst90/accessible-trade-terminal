@@ -16,7 +16,7 @@ public class PineRuntimePerformanceTests
         _output = output;
     }
 
-    private const string Indicator = """
+    internal const string Indicator = """
 //@version=6
 indicator("perf indicator")
 // A typical indicator with several ta calls, two user functions called from
