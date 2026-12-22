@@ -99,12 +99,52 @@ namespace AccessibleTrader.Core.Services.Rendering
             SKColor.TryParse(comp.ColorHex, out var c) ? c : SKColors.White;
 
         /// <summary>
+        /// A Pine output's per-bar ARGB colour from its <c>_argb</c> companion.
+        /// Returns false when the component has no companion (existing behaviour); true when the
+        /// script supplies colours, with <paramref name="colour"/> null where the colour is na
+        /// (the bar is not drawn, though its value is still a value).
+        /// </summary>
+        internal static bool TryPineArgb(ChartSeries series, ComponentConfig comp, int dataIdx, out SKColor? colour)
+        {
+            var argb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+            if (argb.Length == 0)
+            {
+                colour = null;
+                return false;
+            }
+            if (dataIdx < 0 || dataIdx >= argb.Length || double.IsNaN(argb[dataIdx]))
+            {
+                colour = null;
+                return true;
+            }
+            double packed = argb[dataIdx];
+            colour = packed < 0 || packed > uint.MaxValue ? (SKColor?)null : new SKColor((uint)packed);
+            return true;
+        }
+
+        /// <summary>Per-bar override for a marker, or the existing rule/paint colour.</summary>
+        internal static bool MarkerPaint(ChartSeries series, ComponentConfig comp, double[] data, int dataIdx,
+            SKPaint paint, out SKColor colour)
+        {
+            if (TryPineArgb(series, comp, dataIdx, out var pine))
+            {
+                if (pine is null) { colour = SKColors.Transparent; return false; }
+                colour = pine.Value;
+                return true;
+            }
+            colour = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+            return true;
+        }
+
+        /// <summary>
         /// The colour a marker component is painted at <paramref name="dataIdx"/>: a ZeroDot by its
         /// sign, a Dot by its "_color" companion when it has one, otherwise the first matching colour
         /// rule, otherwise the component's own colour.
         /// </summary>
         internal static SKColor MarkerColorAt(ChartSeries series, ComponentConfig comp, int dataIdx)
         {
+            if (TryPineArgb(series, comp, dataIdx, out var pine))
+                return pine ?? SKColors.Transparent;
             var data = series.GetComponentData(comp.Name);
             double val = data != null && dataIdx >= 0 && dataIdx < data.Length ? data[dataIdx] : double.NaN;
             if (comp.DisplayType == ComponentDisplayType.ZeroDot)
@@ -127,6 +167,8 @@ namespace AccessibleTrader.Core.Services.Rendering
         /// </summary>
         internal static SKColor LineColorAt(ChartSeries series, ComponentConfig comp, int dataIdx)
         {
+            if (TryPineArgb(series, comp, dataIdx, out var pine))
+                return pine ?? SKColors.Transparent;
             var data = series.GetComponentData(comp.Name);
             double val = data != null && dataIdx >= 0 && dataIdx < data.Length ? data[dataIdx] : double.NaN;
             SKColor own = StaticColor(comp);
@@ -627,7 +669,8 @@ namespace AccessibleTrader.Core.Services.Rendering
             Line(b => b.Close, ctx.Theme.PriceChartLine, 2f);
         }
 
-        public static void RenderCandles(RenderContext ctx, ChartSeries series, SKPaint paint, double[]? phaseData = null)
+        public static void RenderCandles(RenderContext ctx, ChartSeries series, SKPaint paint, double[]? phaseData = null,
+            double[]? barColourData = null)
         {
             var data = ctx.Data;
             if (data == null || !data.Any()) return;
@@ -708,9 +751,19 @@ namespace AccessibleTrader.Core.Services.Rendering
                 float yLow = ChartMath.MapY((double)bar.Low, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
                 float yClose = ChartMath.MapY((double)bar.Close, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
 
+                // Pine barcolor: paints body, wick and border on bars where its _argb is not na.
+                SKColor? pineBarColour = null;
+                if (!hasPhaseOverride && barColourData is { Length: > 0 } && barAbs >= 0 && barAbs < barColourData.Length
+                    && !double.IsNaN(barColourData[barAbs]))
+                    pineBarColour = new SKColor((uint)barColourData[barAbs]);
+
                 // Determine body color — phase override suppresses default bullish/bearish coloring.
                 SKColor bodyColor;
-                if (hasPhaseOverride)
+                if (pineBarColour is { } pineColour)
+                {
+                    bodyColor = pineColour;
+                }
+                else if (hasPhaseOverride)
                 {
                     int absIdx = ctx.ViewportStart + i;
                     if (absIdx < phaseData!.Length && !double.IsNaN(phaseData[absIdx]))
@@ -734,9 +787,9 @@ namespace AccessibleTrader.Core.Services.Rendering
                     using var wickLease = SKPaintPool.Rent();
                     var wickPaint = wickLease.Paint;
                     // On hollow candles the wick is the candle's colour, as TradingView draws it.
-                    wickPaint.Color = hollowGreen != null ? bodyColor : bar.Close >= bar.Open ? wickUp : wickDown;
+                    wickPaint.Color = pineBarColour ?? (hollowGreen != null ? bodyColor : bar.Close >= bar.Open ? wickUp : wickDown);
                     wickPaint.Style = SKPaintStyle.Stroke;
-                    wickPaint.StrokeWidth = wickThickness;
+                    wickPaint.StrokeWidth = pineBarColour.HasValue ? Math.Max(wickThickness, 1f * ctx.Density) : wickThickness;
                     ctx.Canvas.DrawLine(x, yHigh, x, yLow, wickPaint);
                 }
 
@@ -751,7 +804,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 // Hollow-up-candles accessibility mode: up-bodies are outlined, down
                 // filled — direction readable by shape alone, no color perception
                 // needed. Phase-colored candles stay filled (phase IS the message).
-                bool drawHollow = (hollowUp || hollowGreen != null) && !hasPhaseOverride && bar.Close >= bar.Open;
+                bool drawHollow = pineBarColour is null && (hollowUp || hollowGreen != null) && !hasPhaseOverride && bar.Close >= bar.Open;
                 bodyPaint.Style = drawHollow ? SKPaintStyle.Stroke : SKPaintStyle.Fill;
                 if (drawHollow) bodyPaint.StrokeWidth = 1.5f;
                 // Pixel-align body edges so the rect is symmetric around the
@@ -764,6 +817,123 @@ namespace AccessibleTrader.Core.Services.Rendering
                 float bodyLeft = x - bodyHalfWidth;
                 float bodyWidthPx = bodyHalfWidth * 2f;
                 ctx.Canvas.DrawRect(bodyLeft, top, bodyWidthPx, bodyHeight, bodyPaint);
+                if (pineBarColour is { } border)
+                {
+                    using var borderLease = SKPaintPool.Rent();
+                    var borderPaint = borderLease.Paint;
+                    borderPaint.Color = border;
+                    borderPaint.Style = SKPaintStyle.Stroke;
+                    borderPaint.StrokeWidth = Math.Max(1f, ctx.Density);
+                    borderPaint.IsAntialias = false;
+                    ctx.Canvas.DrawRect(bodyLeft, top, bodyWidthPx, bodyHeight, borderPaint);
+                }
+            }
+        }
+
+        /// <summary>Pine bgcolor: a full-height column per bar from the component's _argb companion.</summary>
+        public static void RenderBackgroundColor(RenderContext ctx, ChartSeries series, ComponentConfig comp)
+        {
+            var argb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
+            if (argb.Length == 0 || ctx.ViewportLength <= 0) return;
+            float barWidth = ctx.Width / ctx.ViewportLength;
+            using var paint = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = false };
+            for (int i = 0; i < ctx.ViewportLength; i++)
+            {
+                int dataIdx = ctx.ViewportStart + i;
+                if (dataIdx >= argb.Length) break;
+                double packed = argb[dataIdx];
+                if (double.IsNaN(packed)) continue;
+                paint.Color = new SKColor((uint)packed);
+                ctx.Canvas.DrawRect(i * barWidth, ctx.Top, barWidth + 0.5f, ctx.Bottom - ctx.Top, paint);
+            }
+        }
+
+        /// <summary>Pine plotcandle: candles from the component's own values and _open/_high/_low companions.</summary>
+        public static void RenderScriptCandles(RenderContext ctx, ChartSeries series, ComponentConfig comp)
+        {
+            var close = series.GetComponentData(comp.Name);
+            var open = series.GetComponentData(comp.Name + ComponentCompanions.Open);
+            var high = series.GetComponentData(comp.Name + ComponentCompanions.High);
+            var low = series.GetComponentData(comp.Name + ComponentCompanions.Low);
+            if (close.Length == 0 || ctx.ViewportLength <= 0) return;
+            float barWidth = ctx.Width / ctx.ViewportLength;
+            float halfBar = barWidth / 2f;
+            SKColor wick = SKColor.TryParse(comp.WickColorHex, out var wk) ? wk : SKColors.Gray;
+            SKColor border = SKColor.TryParse(comp.BorderColorHex, out var bd) ? bd : SKColors.Black;
+            SKColor own = StaticColor(comp);
+            using var wickPaint = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1f, ctx.Density) };
+            using var bodyPaint = new SKPaint { Style = SKPaintStyle.Fill };
+            using var borderPaint = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1f, ctx.Density) };
+            for (int i = 0; i < ctx.ViewportLength; i++)
+            {
+                int dataIdx = ctx.ViewportStart + i;
+                if (dataIdx >= close.Length) break;
+                double c = close[dataIdx];
+                double o = dataIdx < open.Length ? open[dataIdx] : double.NaN;
+                double h = dataIdx < high.Length ? high[dataIdx] : double.NaN;
+                double l = dataIdx < low.Length ? low[dataIdx] : double.NaN;
+                if (double.IsNaN(c) || double.IsNaN(o) || double.IsNaN(h) || double.IsNaN(l)) continue;
+                SKColor body = own;
+                if (TryPineArgb(series, comp, dataIdx, out var pine))
+                {
+                    if (pine is null) continue;
+                    body = pine.Value;
+                }
+                float x = (i * barWidth) + halfBar;
+                float yo = ChartMath.MapY(o, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yc = ChartMath.MapY(c, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yh = ChartMath.MapY(h, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yl = ChartMath.MapY(l, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                wickPaint.Color = wick;
+                ctx.Canvas.DrawLine(x, yh, x, yl, wickPaint);
+                float top = Math.Min(yo, yc), bottom = Math.Max(yo, yc);
+                float bodyHeight = Math.Max(1f, bottom - top);
+                float bodyHalf = Math.Max(1f, (float)Math.Floor(barWidth * 0.35f));
+                bodyPaint.Color = body;
+                ctx.Canvas.DrawRect(x - bodyHalf, top, bodyHalf * 2f, bodyHeight, bodyPaint);
+                borderPaint.Color = border;
+                ctx.Canvas.DrawRect(x - bodyHalf, top, bodyHalf * 2f, bodyHeight, borderPaint);
+            }
+        }
+
+        /// <summary>Pine plotbar: open-high-low-close bars from the same companions as script candles.</summary>
+        public static void RenderScriptOhlcBars(RenderContext ctx, ChartSeries series, ComponentConfig comp)
+        {
+            var close = series.GetComponentData(comp.Name);
+            var open = series.GetComponentData(comp.Name + ComponentCompanions.Open);
+            var high = series.GetComponentData(comp.Name + ComponentCompanions.High);
+            var low = series.GetComponentData(comp.Name + ComponentCompanions.Low);
+            if (close.Length == 0 || ctx.ViewportLength <= 0) return;
+            float barWidth = ctx.Width / ctx.ViewportLength;
+            float halfBar = barWidth / 2f;
+            float tick = Math.Max(1f, (float)Math.Floor(barWidth * 0.35f));
+            SKColor own = StaticColor(comp);
+            SKColor border = SKColor.TryParse(comp.BorderColorHex, out var bd) ? bd : own;
+            using var paint = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1f, 1.5f * ctx.Density) };
+            for (int i = 0; i < ctx.ViewportLength; i++)
+            {
+                int dataIdx = ctx.ViewportStart + i;
+                if (dataIdx >= close.Length) break;
+                double c = close[dataIdx];
+                double o = dataIdx < open.Length ? open[dataIdx] : double.NaN;
+                double h = dataIdx < high.Length ? high[dataIdx] : double.NaN;
+                double l = dataIdx < low.Length ? low[dataIdx] : double.NaN;
+                if (double.IsNaN(c) || double.IsNaN(o) || double.IsNaN(h) || double.IsNaN(l)) continue;
+                SKColor colour = own;
+                if (TryPineArgb(series, comp, dataIdx, out var pine))
+                {
+                    if (pine is null) continue;
+                    colour = pine.Value;
+                }
+                paint.Color = colour;
+                float x = (i * barWidth) + halfBar;
+                float yo = ChartMath.MapY(o, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yc = ChartMath.MapY(c, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yh = ChartMath.MapY(h, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yl = ChartMath.MapY(l, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                ctx.Canvas.DrawLine(x, yh, x, yl, paint);
+                ctx.Canvas.DrawLine(x - tick, yo, x, yo, paint);
+                ctx.Canvas.DrawLine(x, yc, x + tick, yc, paint);
             }
         }
 
@@ -971,6 +1141,12 @@ namespace AccessibleTrader.Core.Services.Rendering
             bool hasColorRules = comp.ColorRules != null && comp.ColorRules.Count > 0;
             bool isArea = IsFilled(comp);
 
+            if (series.GetComponentData(comp.Name + ComponentCompanions.Argb).Length > 0)
+            {
+                RenderPineColouredLine(ctx, series, comp, paint, lineData, barWidth, halfBar, isArea);
+                return;
+            }
+
             // A two-colour component is drawn segment by segment so the colour can change at the
             // baseline. Explicit ColorRules already take that path below and win over this.
             if (!hasColorRules && !string.IsNullOrEmpty(comp.ColorAboveComponent))
@@ -1102,6 +1278,54 @@ namespace AccessibleTrader.Core.Services.Rendering
             else
             {
                 ctx.Canvas.DrawPath(path, paint);
+            }
+        }
+
+        private static void RenderPineColouredLine(RenderContext ctx, ChartSeries series, ComponentConfig comp,
+            SKPaint paint, double[] lineData, float barWidth, float halfBar, bool isArea)
+        {
+            float? prevX = null, prevY = null;
+            SKColor? prevColour = null;
+            float strokeWidth = paint.StrokeWidth <= 0 ? Math.Max(1f, comp.Thickness) * ctx.Density : paint.StrokeWidth;
+            float yBase = ChartMath.MapY(0, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+            yBase = Math.Clamp(yBase, ctx.Top, ctx.Bottom);
+
+            for (int i = 0; i < ctx.ViewportLength; i++)
+            {
+                int dataIdx = ctx.ViewportStart + i;
+                if (dataIdx >= lineData.Length) break;
+                double val = lineData[dataIdx];
+                TryPineArgb(series, comp, dataIdx, out var pine);
+                if (double.IsNaN(val) || pine is null)
+                {
+                    prevX = null; prevY = null; prevColour = null;
+                    continue;
+                }
+                SKColor colour = pine.Value;
+                float x = (i * barWidth) + halfBar;
+                float y = ResolveMarkerY(ctx, comp, i, val);
+                if (prevX.HasValue && prevColour.HasValue)
+                {
+                    if (isArea)
+                    {
+                        using var fillPath = new SKPath();
+                        fillPath.MoveTo(prevX.Value, prevY!.Value);
+                        fillPath.LineTo(x, y);
+                        fillPath.LineTo(x, yBase);
+                        fillPath.LineTo(prevX.Value, yBase);
+                        fillPath.Close();
+                        using var fillPaint = new SKPaint { Color = colour, Style = SKPaintStyle.Fill, IsAntialias = true };
+                        ctx.Canvas.DrawPath(fillPath, fillPaint);
+                    }
+                    using var segPaint = SKPaintPool.Rent();
+                    segPaint.Paint.Color = colour;
+                    segPaint.Paint.StrokeWidth = strokeWidth;
+                    segPaint.Paint.Style = SKPaintStyle.Stroke;
+                    segPaint.Paint.IsAntialias = true;
+                    segPaint.Paint.StrokeCap = SKStrokeCap.Round;
+                    ctx.Canvas.DrawLine(prevX.Value, prevY!.Value, x, y, segPaint.Paint);
+                }
+                prevX = x; prevY = y; prevColour = colour;
             }
         }
 
@@ -1300,6 +1524,25 @@ namespace AccessibleTrader.Core.Services.Rendering
             float barWidth = ctx.Width / ctx.ViewportLength;
             float spacing  = barWidth * 0.1f;
 
+            if (series.GetComponentData(comp.Name + ComponentCompanions.Argb).Length > 0)
+            {
+                float baseY = ChartMath.MapY(comp.ReferenceLevel ?? 0.0, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                using var pineBar = new SKPaint { Style = SKPaintStyle.Fill };
+                for (int i = 0; i < ctx.ViewportLength; i++)
+                {
+                    int dataIdx = ctx.ViewportStart + i;
+                    if (dataIdx >= barData.Length) break;
+                    double val = barData[dataIdx];
+                    TryPineArgb(series, comp, dataIdx, out var pine);
+                    if (double.IsNaN(val) || pine is null) continue;
+                    float x = i * barWidth;
+                    float yVal = ChartMath.MapY(val, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                    pineBar.Color = pine.Value;
+                    ctx.Canvas.DrawRect(x + spacing, Math.Min(yVal, baseY), barWidth - (2 * spacing), Math.Abs(yVal - baseY), pineBar);
+                }
+                return;
+            }
+
             // Shared with the legend, the crosshair badge and speech — see BarColorAt.
             var fills = BarFillColors(ctx.Theme, comp);
 
@@ -1361,6 +1604,14 @@ namespace AccessibleTrader.Core.Services.Rendering
         /// </summary>
         internal static SKColor BarColorAt(ChartTheme? theme, ComponentConfig comp, double[] data, int dataIdx, Ohlcv? bar)
             => BarColorAt(comp, data, dataIdx, bar, BarFillColors(theme, comp));
+
+        /// <summary>The same with a Pine per-bar _argb override, when the series carries one.</summary>
+        internal static SKColor BarColorAt(ChartSeries series, ComponentConfig comp, double[] data, int dataIdx, Ohlcv? bar)
+        {
+            if (TryPineArgb(series, comp, dataIdx, out var pine))
+                return pine ?? SKColors.Transparent;
+            return BarColorAt((ChartTheme?)null, comp, data, dataIdx, bar);
+        }
 
         internal static SKColor BarColorAt(ComponentConfig comp, double[] data, int dataIdx, Ohlcv? bar,
             (SKColor Up, SKColor Down) fills)
@@ -1593,9 +1844,23 @@ namespace AccessibleTrader.Core.Services.Rendering
                 float x = (i * barWidth) + halfBar;
                 float y = MarkerY(ctx, series, comp, i, val);
 
-                SKColor col = hasGradient && dataIdx < colorData!.Length && !double.IsNaN(colorData[dataIdx])
-                    ? DotGradientColor(colorData[dataIdx])
-                    : ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var col)) continue;
+                if (hasGradient && !TryPineArgb(series, comp, dataIdx, out _)
+                    && dataIdx < colorData!.Length && !double.IsNaN(colorData[dataIdx]))
+                    col = DotGradientColor(colorData[dataIdx]);
+
+                if (!string.IsNullOrEmpty(comp.MarkerText))
+                {
+                    using var font = new SKFont(MarkerTextTypeface, Math.Max(8f * ctx.Density, radius * 2.2f));
+                    using var textPaint = new SKPaint { Color = col, IsAntialias = true };
+                    float baseline = y - (font.Metrics.Ascent + font.Metrics.Descent) / 2f;
+                    foreach (var (run, face) in OverlayLayer.GlyphRuns(comp.MarkerText!))
+                    {
+                        using var runFont = new SKFont(face, Math.Max(8f * ctx.Density, radius * 2.2f));
+                        ctx.Canvas.DrawText(run, x, baseline, SKTextAlign.Center, runFont, textPaint);
+                    }
+                    continue;
+                }
 
                 using var dotLease = SKPaintPool.Rent();
                 var dotPaint = dotLease.Paint;
@@ -1645,7 +1910,18 @@ namespace AccessibleTrader.Core.Services.Rendering
                 }
                 path.Close();
 
-                var col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                SKColor col;
+                if (TryPineArgb(series, comp, dataIdx, out var pine))
+                {
+                    if (pine is null) continue;
+                    col = pine.Value;
+                }
+                else if (isUp) col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                else
+                {
+                    col = ResolveBarColor(comp, data, dataIdx)
+                        ?? (SKColor.TryParse(comp.ColorHexSecondary, out var down) ? down : paint.Color);
+                }
                 using var arrowLease = SKPaintPool.Rent();
                 var arrowPaint = arrowLease.Paint;
                 arrowPaint.Color = col;
@@ -1666,6 +1942,34 @@ namespace AccessibleTrader.Core.Services.Rendering
 
             float barWidth = ctx.Width / ctx.ViewportLength;
             float halfBar = barWidth / 2.0f;
+
+            if (series.GetComponentData(comp.Name + ComponentCompanions.Argb).Length > 0)
+            {
+                float? pinePrevX = null, pinePrevY = null;
+                float strokeWidth = paint.StrokeWidth <= 0 ? Math.Max(1f, comp.Thickness) * ctx.Density : paint.StrokeWidth;
+                for (int i = 0; i < ctx.ViewportLength; i++)
+                {
+                    int dataIdx = ctx.ViewportStart + i;
+                    if (dataIdx >= data.Length) break;
+                    double val = data[dataIdx];
+                    TryPineArgb(series, comp, dataIdx, out var pine);
+                    if (double.IsNaN(val) || pine is null) { pinePrevX = null; pinePrevY = null; continue; }
+                    float x = (i * barWidth) + halfBar;
+                    float y = ResolveMarkerY(ctx, comp, i, val);
+                    if (pinePrevX.HasValue && pinePrevY.HasValue)
+                    {
+                        using var seg = SKPaintPool.Rent();
+                        seg.Paint.Color = pine.Value;
+                        seg.Paint.StrokeWidth = strokeWidth;
+                        seg.Paint.Style = SKPaintStyle.Stroke;
+                        seg.Paint.IsAntialias = true;
+                        ctx.Canvas.DrawLine(pinePrevX.Value, pinePrevY.Value, x, pinePrevY.Value, seg.Paint);
+                        ctx.Canvas.DrawLine(x, pinePrevY.Value, x, y, seg.Paint);
+                    }
+                    pinePrevX = x; pinePrevY = y;
+                }
+                return;
+            }
 
             using var path = new SKPath();
             bool first = true;
@@ -1933,7 +2237,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 path.LineTo(x + arrowSize / 2f,   y);
                 path.Close();
 
-                var col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var col)) continue;
                 using var lease = SKPaintPool.Rent();
                 var p = lease.Paint;
                 p.Color = col; p.Style = SKPaintStyle.Fill; p.IsAntialias = true;
@@ -1995,7 +2299,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 }
 
                 float y = ComponentPictures.BaseY(ctx, series, comp, i) ?? ResolveMarkerY(ctx, comp, i, val, triangleHeight);
-                var color = (dataIdx < data.Length ? ResolveBarColor(comp, data, dataIdx) : null) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var color)) continue;
 
                 using (var triangle = new SKPath())
                 {
@@ -2094,7 +2398,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 path.LineTo(x + arrowSize / 2f,   y);
                 path.Close();
 
-                var col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var col)) continue;
                 using var lease = SKPaintPool.Rent();
                 var p = lease.Paint;
                 p.Color = col; p.Style = SKPaintStyle.Fill; p.IsAntialias = true;
@@ -2143,7 +2447,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 path.LineTo(x - half, y);           // left
                 path.Close();
 
-                var col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var col)) continue;
                 using var lease = SKPaintPool.Rent();
                 var p = lease.Paint;
                 p.Color = col; p.Style = SKPaintStyle.Fill; p.IsAntialias = true;
@@ -2174,7 +2478,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 float x = (i * barWidth) + halfBar;
                 float y = MarkerY(ctx, series, comp, i, val);
 
-                var col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var col)) continue;
                 using var lease = SKPaintPool.Rent();
                 var p = lease.Paint;
                 p.Color = col; p.Style = SKPaintStyle.Fill; p.IsAntialias = true;
@@ -2203,7 +2507,7 @@ namespace AccessibleTrader.Core.Services.Rendering
 
                 float x = i * barWidth + halfBar;
                 float y = MarkerY(ctx, series, comp, i, val);
-                var color = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var color)) continue;
                 var box = new SKRect(x - half, y - half, x + half, y + half);
 
                 using (var fillLease = SKPaintPool.Rent())
@@ -2255,7 +2559,7 @@ namespace AccessibleTrader.Core.Services.Rendering
 
                 float x = i * barWidth + halfBar;
                 float y = MarkerY(ctx, series, comp, i, val);
-                var color = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var color)) continue;
                 var box = new SKRect(x - half, y - half, x + half, y + half);
                 using (var fillLease = SKPaintPool.Rent())
                 {
@@ -2326,7 +2630,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                 float x = (i * barWidth) + halfBar;
                 float y = MarkerY(ctx, series, comp, i, val);
 
-                var col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
+                if (!MarkerPaint(series, comp, data, dataIdx, paint, out var col)) continue;
                 using var crossLease = SKPaintPool.Rent();
                 var crossPaint = crossLease.Paint;
                 crossPaint.Color = col;
@@ -2351,6 +2655,14 @@ namespace AccessibleTrader.Core.Services.Rendering
 
             float barWidth = ctx.Width / ctx.ViewportLength;
             float halfBar  = barWidth / 2.0f;
+
+            if (!string.IsNullOrEmpty(fill.ColorComponentName)
+                && series.GetComponentData(fill.ColorComponentName + ComponentCompanions.Argb).Length > 0)
+            {
+                if (fill.IsGradient) RenderPineGradientFill(ctx, series, fill, upperData, lowerData, barWidth, halfBar);
+                else RenderPineColourFill(ctx, series, fill, upperData, lowerData, barWidth, halfBar);
+                return;
+            }
 
             SKColor.TryParse(fill.BullishColorHex, out var bullishColor);
             SKColor.TryParse(fill.BearishColorHex, out var bearishColor);
@@ -2393,6 +2705,64 @@ namespace AccessibleTrader.Core.Services.Rendering
             }
             if (runStart >= 0)
                 FlushCloudRun(ctx, upperData, lowerData, runStart, ctx.ViewportLength - 1, lastBull, barWidth, halfBar, bullPaint, bearPaint, startCross, null);
+        }
+
+        private static void RenderPineColourFill(RenderContext ctx, ChartSeries series, CloudFillConfig fill,
+            double[] upperData, double[] lowerData, float barWidth, float halfBar)
+        {
+            var argb = series.GetComponentData(fill.ColorComponentName + ComponentCompanions.Argb);
+            using var paint = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = false };
+            for (int i = 0; i < ctx.ViewportLength; i++)
+            {
+                int dataIdx = ctx.ViewportStart + i;
+                if (dataIdx >= upperData.Length || dataIdx >= lowerData.Length || dataIdx >= argb.Length) break;
+                double u = upperData[dataIdx], l = lowerData[dataIdx], packed = argb[dataIdx];
+                if (double.IsNaN(u) || double.IsNaN(l) || double.IsNaN(packed)) continue;
+                float yu = ChartMath.MapY(u, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yl = ChartMath.MapY(l, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float top = Math.Min(yu, yl), bottom = Math.Max(yu, yl);
+                if (bottom - top < 0.01f) continue;
+                paint.Color = new SKColor((uint)packed);
+                float x = (i * barWidth) + halfBar;
+                ctx.Canvas.DrawRect(x - halfBar, top, barWidth + 0.5f, bottom - top, paint);
+            }
+        }
+
+        private static void RenderPineGradientFill(RenderContext ctx, ChartSeries series, CloudFillConfig fill,
+            double[] upperData, double[] lowerData, float barWidth, float halfBar)
+        {
+            string name = fill.ColorComponentName!;
+            var topArgb = series.GetComponentData(name + ComponentCompanions.Argb);
+            var bottomArgb = series.GetComponentData(name + ComponentCompanions.Argb2);
+            var topValues = series.GetComponentData(name + "_top");
+            var bottomValues = series.GetComponentData(name + "_bottom");
+            for (int i = 0; i < ctx.ViewportLength; i++)
+            {
+                int dataIdx = ctx.ViewportStart + i;
+                if (dataIdx >= upperData.Length || dataIdx >= lowerData.Length || dataIdx >= topArgb.Length
+                    || dataIdx >= bottomArgb.Length) break;
+                double u = upperData[dataIdx], l = lowerData[dataIdx];
+                double topPacked = topArgb[dataIdx], bottomPacked = bottomArgb[dataIdx];
+                if (double.IsNaN(u) || double.IsNaN(l) || double.IsNaN(topPacked) || double.IsNaN(bottomPacked)) continue;
+                double tv = dataIdx < topValues.Length ? topValues[dataIdx] : double.NaN;
+                double bv = dataIdx < bottomValues.Length ? bottomValues[dataIdx] : double.NaN;
+                if (double.IsNaN(tv)) tv = Math.Max(u, l);
+                if (double.IsNaN(bv)) bv = Math.Min(u, l);
+                float yu = ChartMath.MapY(u, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yl = ChartMath.MapY(l, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yTopValue = ChartMath.MapY(tv, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float yBottomValue = ChartMath.MapY(bv, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
+                float bandTop = Math.Min(yu, yl), bandBottom = Math.Max(yu, yl);
+                if (bandBottom - bandTop < 0.01f) continue;
+                float x = (i * barWidth) + halfBar;
+                if (Math.Abs(yTopValue - yBottomValue) < 0.01f) continue;
+                using var shader = SKShader.CreateLinearGradient(
+                    new SKPoint(x, yTopValue), new SKPoint(x, yBottomValue),
+                    new[] { new SKColor((uint)topPacked), new SKColor((uint)bottomPacked) },
+                    null, SKShaderTileMode.Clamp);
+                using var paint = new SKPaint { Shader = shader, Style = SKPaintStyle.Fill, IsAntialias = false };
+                ctx.Canvas.DrawRect(x - halfBar, bandTop, barWidth + 0.5f, bandBottom - bandTop, paint);
+            }
         }
 
         /// <summary>Fraction along [left,right] where the upper and lower lines cross
@@ -2504,6 +2874,25 @@ namespace AccessibleTrader.Core.Services.Rendering
                 {
                     RenderSignBand(ctx, series, band, yTop, yBottom, paint);
                     return;
+                }
+                if (!string.IsNullOrEmpty(band.ColorComponentName))
+                {
+                    var colours = series.GetComponentData(band.ColorComponentName + ComponentCompanions.Argb);
+                    if (colours.Length > 0)
+                    {
+                        float perBarWidth = ctx.Width / ctx.ViewportLength;
+                        using var perBar = new SKPaint { Style = SKPaintStyle.Fill, IsAntialias = false };
+                        for (int i = 0; i < ctx.ViewportLength; i++)
+                        {
+                            int dataIdx = ctx.ViewportStart + i;
+                            if (dataIdx >= colours.Length) break;
+                            double packed = colours[dataIdx];
+                            if (double.IsNaN(packed)) continue;
+                            perBar.Color = new SKColor((uint)packed);
+                            ctx.Canvas.DrawRect(i * perBarWidth, yTop, perBarWidth + 0.5f, yBottom - yTop, perBar);
+                        }
+                        return;
+                    }
                 }
                 ctx.Canvas.DrawRect(SKRect.Create(0f, yTop, ctx.Width, yBottom - yTop), paint);
                 return;

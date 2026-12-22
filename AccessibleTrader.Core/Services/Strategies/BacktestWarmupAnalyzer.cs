@@ -17,11 +17,14 @@ namespace AccessibleTrader.Core.Services.Strategies
     {
         private readonly ISignalCatalog _catalog;
         private readonly IEnumerable<IIndicatorProvider> _providers;
+        private readonly Indicators.IRuntimeIndicatorRegistry? _runtimeIndicators;
 
-        public BacktestWarmupAnalyzer(ISignalCatalog catalog, IEnumerable<IIndicatorProvider> providers)
+        public BacktestWarmupAnalyzer(ISignalCatalog catalog, IEnumerable<IIndicatorProvider> providers,
+            Indicators.IRuntimeIndicatorRegistry? runtimeIndicators = null)
         {
             _catalog = catalog;
             _providers = providers;
+            _runtimeIndicators = runtimeIndicators;
         }
 
         public int RecommendedWarmup(StrategySpec spec, int floor = 50)
@@ -67,7 +70,10 @@ namespace AccessibleTrader.Core.Services.Strategies
         {
             int max = 0;
             var emptyParams = new Dictionary<string, object>();
-            foreach (var provider in _providers)
+            var allProviders = new List<IIndicatorProvider>(_providers);
+            if (_runtimeIndicators != null)
+                allProviders.AddRange(_runtimeIndicators.All);
+            foreach (var provider in allProviders)
             {
                 List<AccessibleTrader.Sdk.Models.IndicatorMetadata> indicators;
                 try { indicators = provider.GetIndicators(); }

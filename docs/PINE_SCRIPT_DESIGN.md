@@ -802,6 +802,73 @@ to read it. Checked against five TradingView probes (o1 to o5 on BATS:AEP 1D, bu
   ignored; drawing limit not deleting the oldest; a budget not enforced; a colour change not spoken.
 - **Silent.** All of it runs with `NO_AT_BRIDGE=1` and no audio, as every test here does.
 
+### Phase 5, part B1 result (2026-12-22)
+
+Part B1 put an imported Pine indicator on the chart through an `IIndicatorProvider` without starting
+B2 (per-bar colour, marker, level, fill and background speech). Built by DeepSeek and reviewed, run
+and sabotaged by Claude; the full filtered suite finished at 3860 passing and 0 failing.
+
+- **Provider and registry.** `PineIndicatorProvider` implements `IIndicatorProvider` for a parsed
+  script (title, plots, levels, fills, background, bar colours, script candles and OHLC bars) and is
+  registered in the desktop and web hosts. `RuntimeIndicatorRegistry` is scoped in the web host and a
+  singleton in the desktop app, and its `Changed` event feeds `IndicatorService`, `IndicatorEngine`,
+  `SignalCatalog` and `BacktestWarmupAnalyzer`; unregistering drops a script from all four.
+- **Metadata mapping.** Plot kinds and styles map to the existing display types (line, step line,
+  area, histogram, bar, dot, cross, arrow, candle, OHLC bar, background colour and bar colour);
+  `plotshape`, `plotchar`, `plotarrow`, `hline`, `fill`, `bgcolor`, `barcolor`, `plotcandle` and
+  `plotbar` become components with display names, colours, levels, fills, companion keys and default
+  visibility. `display.none` plots are hidden and off by default, alert conditions are unmuted and
+  ready for phase 11, duplicate titles get TradingView's `" 2"` suffix, and lookahead scripts or
+  negative plot offsets are marked `Lookahead`.
+- **Calculation and stops.** `Calculate` and `UpdateLast` write plot values, `_argb`, candle open,
+  high and low, and fill top, bottom and two colour companions; offsets shift arrays with na padded
+  behind the shift and the stop bar clips the output. Same-bar ticks and next-bar appends do not
+  recalculate; an error stops the script, writes na for the current tick, keeps earlier values and
+  reports once per cause. The provider exposes `CompileErrorSentence` and `Unsupported` for the dev
+  hook. Step and time budgets use the option figures; the global Lookahead/Time-budget behaviour is
+  unchanged for built-ins.
+- **Drawing.** The renderers draw per-bar line and marker colours, skip na or completely transparent
+  bars, run marker text through emoji-safe glyph runs, paint every marker shape, draw fills with
+  per-bar or gradient colours clipped to the band, draw fixed zone bands, tint backgrounds before
+  fills, apply a script `barcolor` to candles without overriding phase colours, and draw a script's
+  own candles and OHLC bars. `DataLayer` pre-scans bar colours and candle phases and dispatches the
+  three new display types.
+- **Stopped scripts.** Model and series state carry the stopped flag, reason, stop bar and stop date.
+  `IndicatorOrchestrator` copies the state onto the series after Calculate and UpdateLast; rows and
+  the live narration skip stopped scripts; PageUp/PageDown name the series with `, stopped`; the
+  speech ladder says `"{Component}: stopped here, {reason}."` on the stop bar and
+  `"{Component}: no value."` later. Restored workspaces collect stopped import lines into one
+  `"N imported scripts stopped: ... Details in the indicator list."` line at most once per start.
+- **Dev hook.** The script panel's Pine Script section can add a pasted script to the chart as a
+  `PineIndicatorProvider`: successes register the provider and series, announce the plot and level
+  counts on the Interface channel and refresh the chart; compile failures keep the panel open, list
+  every problem with line and column, and speak one Interface error sentence.
+- **VERIFY (row 9, queueing).** An Interface error arriving inside a Narration ladder is
+  queued, not dropped: `PineProviderErrorTests.InterfaceErrorQueuesBehindNarrationLadder` passes,
+  and changing the router priority gate so the Interface line can interrupt directly turns it red
+  (1 failed). The provider publishes `FeedbackRequestEvent` on Interface with `Interrupt: false`.
+- **Tests.** New `PineProviderMetadataTests` (37), `PineProviderCalculateTests` (8),
+  `PineProviderVisualTests` (12), `PineProviderErrorTests` (10), `CustomScriptsPineTests` (2), plus
+  the existing registry tests and a 20,000-bar provider performance case. Filter was 3780 passing
+  before; 3860 passing afterward with 0 failing, then `PineCoverageReportTests` kept
+  `docs/PINE_COVERAGE.md` in step.
+- **Sabotages (filter red counts, each built and restored with `cmp`).** (a) registry never raises
+  `Changed`, 3; (b) `IndicatorEngine` ignores the registry, 1; (c) web host registers the registry
+  singleton, 1; (d) na `_argb` draws the default colour, 3; (e) `LineColorAt` ignores `_argb`, 1;
+  (f) offsets are not applied, 1; (g) a negative offset is not marked lookahead, 1;
+  (h) `last_bar_index` is not lookahead, 1; (i) `display.none` starts visible, 2;
+  (j) every update recalculates in full, 1; (k) a forming update drops a companion, 1;
+  (l) errors use the Critical channel, 3; (m) the same cause repeats, 1; (n) a stopped script retries
+  on the next tick, 1; (o) fill colours are ignored, 2; (p) bar colour is ignored on candles, 1;
+  (q) the dev hook skips `IndicatorUpdatedEvent`, 1; (r) step line maps to line, 2.
+- **Caveats and not done.** B2 (per-bar colour naming, marker/level/fill/background/tint speech) is
+  not started. Marker `top`/`bottom` locations currently use value placement, fill na bands leave
+  gaps rather than connecting, and `force_overlay`, per-plot precision and format are not mapped.
+  Restart persistence of pasted scripts remains phase 7, `alertcondition` UI phase 11, and script
+  drawing/tables phase 10. `syminfo` chart fields beyond `__symbol`/`__timeframe` options are still
+  supplied only where a caller provides them. The provider performance test runs in the same
+  serialized class as the other Pine performance ceilings.
+
 ## The phases
 
 Each phase ends merged to local main with its tests, sabotages, CHANGES and TODO entries, and the

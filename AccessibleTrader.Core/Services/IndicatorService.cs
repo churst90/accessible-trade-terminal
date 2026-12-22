@@ -25,6 +25,7 @@ namespace AccessibleTrader.Core.Services
         private readonly List<IIndicatorProvider> _providers;
         private readonly ILogger<IndicatorService> _logger;
         private readonly Indicators.ICustomIndicatorRegistry? _customIndicators;
+        private readonly Indicators.IRuntimeIndicatorRegistry? _runtimeIndicators;
         private bool _pluginsLoaded;
 
         /// <param name="customIndicators">The custom compiled indicators. Without them a strategy,
@@ -32,11 +33,25 @@ namespace AccessibleTrader.Core.Services
         /// <see cref="Indicators.IndicatorEngine"/>) computed nothing for one, and its leaves were
         /// false (until 2026-11-16).</param>
         public IndicatorService(IEnumerable<IIndicatorProvider> providers, ILogger<IndicatorService> logger,
-            Indicators.ICustomIndicatorRegistry? customIndicators = null)
+            Indicators.ICustomIndicatorRegistry? customIndicators = null,
+            Indicators.IRuntimeIndicatorRegistry? runtimeIndicators = null)
         {
             _providers = providers.ToList();
             _logger = logger;
             _customIndicators = customIndicators;
+            _runtimeIndicators = runtimeIndicators;
+        }
+
+        private IIndicatorProvider? FindProvider(string code)
+        {
+            if (_runtimeIndicators != null && _runtimeIndicators.TryGet(code, out var added) && added != null)
+                return added;
+            foreach (var provider in _providers)
+            {
+                if (provider.GetIndicators().Any(i => i.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
+                    return provider;
+            }
+            return null;
         }
 
         public void LoadIndicatorPlugins(IPluginLoaderService pluginLoader)
@@ -108,6 +123,14 @@ namespace AccessibleTrader.Core.Services
             {
                 all.AddRange(p.GetIndicators().Where(m => IsComputable(m, p)));
             }
+            if (_runtimeIndicators != null)
+            {
+                foreach (var p in _runtimeIndicators.All)
+                {
+                    if (_providers.Any(existing => ReferenceEquals(existing, p))) continue;
+                    all.AddRange(p.GetIndicators().Where(m => IsComputable(m, p)));
+                }
+            }
 
             return all.OrderBy(x => x.Category).ThenBy(x => x.Name).ToList();
         }
@@ -154,59 +177,37 @@ namespace AccessibleTrader.Core.Services
                 return;
             }
 
-            foreach (var provider in _providers)
+            var matched = FindProvider(code);
+            if (matched != null)
             {
-                var indicators = provider.GetIndicators();
-                if (indicators.Any(i => i.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
-                {
-                    // On a Heikin-Ashi chart the provider reads Heikin-Ashi candles (IndicatorCandles).
-                    if (Indicators.IndicatorCandles.Applies(provider, parameters))
-                        data = Indicators.IndicatorCandles.For(provider, data, parameters);
-                    provider.Calculate(code, data, parameters, buffer);
-                    return;
-                }
+                if (Indicators.IndicatorCandles.Applies(matched, parameters))
+                    data = Indicators.IndicatorCandles.For(matched, data, parameters);
+                matched.Calculate(code, data, parameters, buffer);
             }
         }
 
         public void UpdateLast(string code, ReadOnlySpan<Ohlcv> data, Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
         {
-            foreach (var provider in _providers)
+            var matched = FindProvider(code);
+            if (matched != null)
             {
-                var indicators = provider.GetIndicators();
-                if (indicators.Any(i => i.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
-                {
-                    // On a Heikin-Ashi chart the provider reads Heikin-Ashi candles (IndicatorCandles).
-                    if (Indicators.IndicatorCandles.Applies(provider, parameters))
-                        data = Indicators.IndicatorCandles.For(provider, data, parameters);
-                    provider.UpdateLast(code, data, parameters, buffer);
-                    return;
-                }
+                if (Indicators.IndicatorCandles.Applies(matched, parameters))
+                    data = Indicators.IndicatorCandles.For(matched, data, parameters);
+                matched.UpdateLast(code, data, parameters, buffer);
             }
         }
 
         public int GetStabilityWindow(string code, Dictionary<string, object> parameters)
         {
-            foreach (var provider in _providers)
-            {
-                var indicators = provider.GetIndicators();
-                if (indicators.Any(i => i.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return provider.GetStabilityWindow(code, parameters);
-                }
-            }
+            var matched = FindProvider(code);
+            if (matched != null) return matched.GetStabilityWindow(code, parameters);
             return 200;
         }
 
         public string GetDetailFact(string code, ReadOnlySpan<Ohlcv> data, IReadOnlyDictionary<string, double[]> calculatedResults, int index, Dictionary<string, object> parameters)
         {
-            foreach (var provider in _providers)
-            {
-                var indicators = provider.GetIndicators();
-                if (indicators.Any(i => i.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return provider.GetDetailFact(code, data, calculatedResults, index, parameters);
-                }
-            }
+            var matched = FindProvider(code);
+            if (matched != null) return matched.GetDetailFact(code, data, calculatedResults, index, parameters);
             return string.Empty;
         }
     }

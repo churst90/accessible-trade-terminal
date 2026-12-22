@@ -1,0 +1,584 @@
+using System.Globalization;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using AccessibleTrader.Core.PineScript.Runtime;
+using AccessibleTrader.Core.PineScript.Semantics;
+using AccessibleTrader.Core.PineScript.Syntax;
+using AccessibleTrader.Core.Services;
+using AccessibleTrader.Sdk.Interfaces;
+using AccessibleTrader.Sdk.Models;
+
+namespace AccessibleTrader.Core.PineScript.Host;
+
+/// <summary>
+/// One imported Pine script as an <see cref="IIndicatorProvider"/>. Built from source text,
+/// probes once for metadata, and keeps a runner per chart for live updates.
+/// </summary>
+public sealed partial class PineIndicatorProvider : IIndicatorProvider
+{
+    public const string CodePrefix = "PINE_";
+
+    private readonly string _source;
+    private readonly PineBoundScript _bound;
+    private readonly List<PineDiagnostic> _diagnostics;
+    private readonly List<PineUnsupported> _unsupported;
+    private readonly List<IndicatorMetadata> _metadata = new();
+    private readonly List<LevelDescriptor> _levels = new();
+    private readonly List<OutputBinding> _bindings = new();
+    private readonly bool _lookahead;
+    private readonly PineRuntimeOptions? _optionTemplate;
+    private readonly IEventBus? _eventBus;
+    private readonly IJournalService? _journal;
+    private readonly Dictionary<string, ChartState> _charts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _reportedCauses = new(StringComparer.Ordinal);
+
+    public PineIndicatorProvider(string? source = null,
+        IEventBus? eventBus = null,
+        IJournalService? journal = null,
+        PineRuntimeOptions? options = null)
+    {
+        _source = source ?? string.Empty;
+        _eventBus = eventBus;
+        _journal = journal;
+        _optionTemplate = options;
+        Code = CodePrefix + Hash(_source);
+        _bound = PineCompiler.Check(_source);
+        var parseDiagnostics = ParseDiagnostics(_source);
+        _diagnostics = parseDiagnostics.Count > 0 ? parseDiagnostics : _bound.Diagnostics.ToList();
+        _unsupported = new List<PineUnsupported>();
+        Title = FindDeclarationTitle(_bound);
+        if (_diagnostics.Count > 0 || string.IsNullOrWhiteSpace(_source))
+            return;
+
+        var used = CollectUsedNames(_bound);
+        _lookahead = LookaheadNames.Any(used.Contains);
+
+        var probe = PineRunner.Create(_bound, ProbeOptions());
+        _unsupported = probe.Unsupported.ToList();
+        if (_unsupported.Count == 0)
+        {
+            probe.RunHistory(ProbeBars());
+            var info = probe.Indicator;
+            Title = !string.IsNullOrWhiteSpace(info.Title) ? info.Title
+                  : !string.IsNullOrWhiteSpace(info.ShortTitle) ? info.ShortTitle
+                  : Title ?? "Pine Script";
+            BuildMetadata(probe, info);
+        }
+    }
+
+    public string Code { get; }
+    public string Name => Title ?? "Pine Script";
+    public string? Title { get; private set; }
+    public string Source => _source;
+    public IReadOnlyList<PineDiagnostic> Diagnostics => _diagnostics;
+    public IReadOnlyList<PineUnsupported> Unsupported => _unsupported;
+    internal IReadOnlyList<OutputBinding> Bindings => _bindings;
+    public bool IsLookahead => _lookahead;
+    public int PlotCount => _bindings.Count(b => !b.IsFill);
+    public int LevelCount => _levels.Count;
+
+    public List<IndicatorMetadata> GetIndicators() => _metadata.ToList();
+
+    public static string CompileErrorSentence(string? title, IReadOnlyList<PineDiagnostic> diagnostics)
+    {
+        if (diagnostics.Count == 0) return "";
+        var first = diagnostics.OrderBy(d => d.Span.Line).ThenBy(d => d.Span.Column).First();
+        string name = string.IsNullOrWhiteSpace(title) ? "The script" : title!.Trim();
+        string message = first.Message.TrimEnd().TrimEnd('.');
+        return $"{name} has {diagnostics.Count} {(diagnostics.Count == 1 ? "error" : "errors")}. " +
+               $"First, line {first.Span.Line}: {message}.";
+    }
+
+    public static string DiagnosticLine(PineDiagnostic d) =>
+        $"Line {d.Span.Line}, column {d.Span.Column}: {d.Message}";
+
+    public List<LevelDescriptor> GetDefaultLevels(string code)
+    {
+        if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase) || _metadata.Count == 0) return new();
+        return _levels.ToList();
+    }
+
+    internal static string Hash(string source)
+    {
+        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(source ?? string.Empty));
+        return Convert.ToHexString(bytes, 0, 4);
+    }
+
+    private static List<PineDiagnostic> ParseDiagnostics(string source)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return new();
+        var tree = PineParser.Parse(source);
+        return tree.Diagnostics.ToList();
+    }
+
+    private static readonly string[] LookaheadNames =
+    {
+        "last_bar_index", "last_bar_time", "timenow", "barstate.islast", "barstate.islastconfirmedhistory",
+    };
+
+    internal static HashSet<string> CollectUsedNames(PineBoundScript bound)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<object>();
+        stack.Push(bound.Tree);
+        while (stack.Count > 0)
+        {
+            object? current = stack.Pop();
+            if (current is null || current is string || current is SourceSpan) continue;
+            if (current is PineNode node)
+            {
+                var symbol = bound.SymbolOf(node);
+                if (symbol?.BuiltinFunction is { } fn) used.Add(fn.Name);
+                if (symbol?.BuiltinValue is { } val) used.Add(val.Name);
+            }
+            if (!seen.Add(current)) continue;
+            if (current is System.Collections.IEnumerable seq)
+            {
+                foreach (var item in seq)
+                    if (item is PineNode) stack.Push(item);
+                continue;
+            }
+            Type type = current.GetType();
+            if (!type.Namespace?.StartsWith("AccessibleTrader.Core.PineScript", StringComparison.Ordinal) ?? true)
+                continue;
+            foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (prop.GetIndexParameters().Length != 0) continue;
+                object? value;
+                try { value = prop.GetValue(current); }
+                catch { continue; }
+                if (value is PineNode) stack.Push(value);
+                else if (value is System.Collections.IEnumerable items && value is not string)
+                    foreach (var item in items)
+                        if (item is PineNode) stack.Push(item);
+            }
+        }
+        return used;
+    }
+
+    private static string? FindDeclarationTitle(PineBoundScript bound)
+    {
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<object>();
+        stack.Push(bound.Tree);
+        while (stack.Count > 0)
+        {
+            object? current = stack.Pop();
+            if (current is null || current is string || current is SourceSpan) continue;
+            if (current is PineCallExpression call && call.Callee is PineNameExpression n && n.Name == "indicator")
+            {
+                foreach (var arg in call.Arguments)
+                {
+                    if (arg.Name == "title")
+                    {
+                        if (arg.Value is PineLiteralExpression { Kind: PineLiteralKind.String, Value: string s }) return s;
+                    }
+                    else if (arg.Name is null && arg.Value is PineLiteralExpression { Kind: PineLiteralKind.String, Value: string s2 })
+                        return s2;
+                }
+            }
+            if (!seen.Add(current)) continue;
+            if (current is System.Collections.IEnumerable seq)
+            {
+                foreach (var item in seq)
+                    if (item is PineNode) stack.Push(item);
+                continue;
+            }
+            Type type = current.GetType();
+            if (!type.Namespace?.StartsWith("AccessibleTrader.Core.PineScript", StringComparison.Ordinal) ?? true)
+                continue;
+            foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (prop.GetIndexParameters().Length != 0) continue;
+                object? value;
+                try { value = prop.GetValue(current); }
+                catch { continue; }
+                if (value is PineNode) stack.Push(value);
+                else if (value is System.Collections.IEnumerable items && value is not string)
+                    foreach (var item in items)
+                        if (item is PineNode) stack.Push(item);
+            }
+        }
+        return null;
+    }
+
+    private PineRuntimeOptions ProbeOptions() => new()
+    {
+        CancellationToken = _optionTemplate?.CancellationToken ?? CancellationToken.None,
+        DisableFastPaths = _optionTemplate?.DisableFastPaths ?? false,
+    };
+
+    private const int ProbeBarCount = 64;
+
+    private static List<PineBar> ProbeBars()
+    {
+        var list = new List<PineBar>(ProbeBarCount);
+        long start = 1_700_000_000_000;
+        double prev = 100;
+        for (int i = 0; i < ProbeBarCount; i++)
+        {
+            double open = prev;
+            double close = 100 + Math.Sin(i * 0.4) * 4 + i * 0.05;
+            double high = Math.Max(open, close) + 0.6;
+            double low = Math.Min(open, close) - 0.6;
+            list.Add(new PineBar(start + i * 3_600_000L, open, high, low, close, 1000 + i));
+            prev = close;
+        }
+        return list;
+    }
+
+    private static string Hex(uint colour) => "#" + colour.ToString("X8", CultureInfo.InvariantCulture);
+
+    private static string? StaticColour(PinePlotSeries plot)
+    {
+        if (!plot.HasColour) return null;
+        uint? only = null;
+        foreach (var c in plot.Colours)
+        {
+            if (c is null) return null;
+            if (only is null) only = c;
+            else if (only != c) return null;
+        }
+        return only is { } value ? Hex(value) : null;
+    }
+
+    private static ComponentDisplayType MapDisplayType(PinePlotKind kind, PineOutputStyle style) => kind switch
+    {
+        PinePlotKind.Shape => MapShape(style.Shape),
+        PinePlotKind.Character => ComponentDisplayType.Dot,
+        PinePlotKind.Arrow => ComponentDisplayType.Arrow,
+        PinePlotKind.AlertCondition => ComponentDisplayType.Line,
+        PinePlotKind.Background => ComponentDisplayType.BackgroundColor,
+        PinePlotKind.BarColour => ComponentDisplayType.BarColor,
+        PinePlotKind.Candle => ComponentDisplayType.Candle,
+        PinePlotKind.OhlcBar => ComponentDisplayType.OhlcBar,
+        _ => MapPlotStyle(style.PlotStyle),
+    };
+
+    private static ComponentDisplayType MapPlotStyle(string? style) => style switch
+    {
+        "stepline" or "stepline_diamond" => ComponentDisplayType.StepLine,
+        "area" or "areabr" => ComponentDisplayType.Area,
+        "histogram" => ComponentDisplayType.Histogram,
+        "columns" => ComponentDisplayType.Bar,
+        "circles" => ComponentDisplayType.Dot,
+        "cross" => ComponentDisplayType.Cross,
+        _ => ComponentDisplayType.Line,
+    };
+
+    private static ComponentDisplayType MapShape(string? shape) => shape switch
+    {
+        "triangleup" => ComponentDisplayType.TriangleUp,
+        "triangledown" => ComponentDisplayType.TriangleDown,
+        "diamond" => ComponentDisplayType.Diamond,
+        "square" => ComponentDisplayType.Square,
+        "xcross" or "cross" => ComponentDisplayType.Cross,
+        "circle" => ComponentDisplayType.Dot,
+        "arrowup" or "arrowdown" => ComponentDisplayType.Arrow,
+        "flag" or "labelup" or "labeldown" => ComponentDisplayType.Dot,
+        _ => ComponentDisplayType.Cross,
+    };
+
+    private static MarkerAnchor MapAnchor(string? location) => location switch
+    {
+        "abovebar" => MarkerAnchor.AboveBar,
+        "belowbar" => MarkerAnchor.BelowBar,
+        _ => MarkerAnchor.Value,
+    };
+
+    private static float? MapSize(string? size) => size switch
+    {
+        "tiny" or "small" => 1.5f,
+        "large" or "huge" => 5f,
+        _ => null,
+    };
+
+    private static string UniqueDisplayName(string? title, HashSet<string> used)
+    {
+        string baseName = string.IsNullOrWhiteSpace(title) ? PineOutputDefaults.PlotTitle : title!.Trim();
+        string candidate = baseName;
+        int n = 2;
+        while (!used.Add(candidate))
+            candidate = baseName + " " + n++.ToString(CultureInfo.InvariantCulture);
+        return candidate;
+    }
+
+    private void BuildMetadata(PineRunner probe, PineIndicatorInfo info)
+    {
+        var fragments = new List<Fragment>();
+        for (int i = 0; i < probe.Plots.Count; i++)
+        {
+            var s = probe.Plots[i];
+            if (s.Values.Count == 0 && s.Open.Count == 0 && s.Colours.Count == 0) continue;
+            fragments.Add(new Fragment(s.Style.Line, 0, i, s, null));
+        }
+        for (int i = 0; i < probe.Fills.Count; i++)
+        {
+            var f = probe.Fills[i];
+            if (!f.Captured) continue;
+            fragments.Add(new Fragment(f.Line, 1, i, null, f));
+        }
+        fragments.Sort((a, b) =>
+        {
+            int c = a.Line.CompareTo(b.Line);
+            if (c != 0) return c;
+            c = a.Order.CompareTo(b.Order);
+            return c != 0 ? c : a.Id.CompareTo(b.Id);
+        });
+
+        var usedDisplay = new HashSet<string>(StringComparer.Ordinal);
+        var components = new List<IndicatorComponentMetadata>(fragments.Count);
+        var plotNames = new Dictionary<int, string>();
+        var fillConfigs = new List<CloudFillConfig>();
+        var bands = new List<ZoneBandConfig>();
+        var bindingByComponent = new List<OutputBinding>();
+
+        for (int index = 0; index < fragments.Count; index++)
+        {
+            string compName = "p" + index.ToString(CultureInfo.InvariantCulture);
+            var fragment = fragments[index];
+            if (fragment.Plot is { } plot)
+            {
+                plotNames[fragment.Id] = compName;
+                var meta = BuildPlotMetadata(index, fragment.Id, compName, plot, usedDisplay,
+                    out var binding);
+                components.Add(meta);
+                bindingByComponent.Add(binding);
+            }
+            else if (fragment.Fill is { } fill)
+            {
+                var meta = BuildFillMetadata(index, compName, fragment.Id, fill, usedDisplay, probe,
+                    plotNames, fillConfigs, bands, out var binding);
+                components.Add(meta);
+                bindingByComponent.Add(binding);
+            }
+        }
+
+        foreach (var lvl in probe.Levels)
+        {
+            string color = lvl.Colour is { } c ? Hex(c) : "";
+            _levels.Add(new LevelDescriptor(
+                string.IsNullOrWhiteSpace(lvl.Title) ? PineOutputDefaults.LevelTitle : lvl.Title,
+                lvl.Price,
+                color,
+                lvl.LineStyle switch
+                {
+                    "solid" => DashStyle.Solid,
+                    "dotted" => DashStyle.Dot,
+                    "dashed" => DashStyle.Dash,
+                    _ => DashStyle.Dash,
+                },
+                IsDrawn: (lvl.Display & PineDisplay.Pane) != 0,
+                Thickness: lvl.LineWidth));
+        }
+
+        string pane = info.Overlay ? "Main" : PaneAssignmentService.OwnPaneKey(Code);
+        _bindings.AddRange(bindingByComponent);
+        _metadata.Add(new IndicatorMetadata
+        {
+            Code = Code,
+            Name = Name,
+            Category = "Pine Script",
+            DefaultPane = pane,
+            Causality = _lookahead ? ComponentCausality.Lookahead : ComponentCausality.Causal,
+            Components = components,
+            Parameters = new List<IndicatorParameterMetadata>(),
+            DefaultCloudFills = fillConfigs,
+            DefaultZoneBands = bands,
+        });
+    }
+
+    private IndicatorComponentMetadata BuildPlotMetadata(int index, int plotId, string compName, PinePlotSeries plot,
+        HashSet<string> usedDisplay, out OutputBinding binding)
+    {
+        var kind = plot.Kind;
+        var style = plot.Style;
+        var meta = new IndicatorComponentMetadata
+        {
+            Name = compName,
+            DisplayName = UniqueDisplayName(plot.Title, usedDisplay),
+            Role = ComponentRole.Signal,
+            DisplayType = MapDisplayType(kind, style),
+            Causality = (_lookahead || style.Offset < 0) ? ComponentCausality.Lookahead : ComponentCausality.Causal,
+        };
+        if ((style.Display & PineDisplay.Pane) == 0 || kind == PinePlotKind.AlertCondition)
+        {
+            meta.IsVisible = false;
+            meta.DefaultIsMuted = true;
+        }
+        if (kind == PinePlotKind.AlertCondition) meta.DefaultIsDrawn = false;
+
+        string? staticColour = StaticColour(plot);
+        meta.DefaultColorHex = staticColour;
+        if (kind == PinePlotKind.Arrow)
+        {
+            meta.DefaultColorHex = Hex(style.ColourUp ?? PineOutputDefaults.ArrowUpColour);
+            meta.DefaultColorHexSecondary = Hex(style.ColourDown ?? PineOutputDefaults.ArrowDownColour);
+        }
+        if (kind == PinePlotKind.Character)
+            meta.MarkerText = string.IsNullOrEmpty(style.Char) ? PineOutputDefaults.Char : style.Char;
+        if (kind == PinePlotKind.Shape)
+        {
+            string shape = style.Shape ?? PineOutputDefaults.ShapeStyle;
+            if (shape is "flag" or "labelup" or "labeldown")
+            {
+                meta.DisplayType = ComponentDisplayType.Dot;
+                meta.ShapeName = shape;
+            }
+            meta.DefaultMarkerAnchor = MapAnchor(style.Location);
+        }
+        else if (kind == PinePlotKind.Character)
+        {
+            meta.DefaultMarkerAnchor = MapAnchor(style.Location);
+        }
+        else if (kind == PinePlotKind.Arrow)
+        {
+            meta.DefaultMarkerAnchor = MarkerAnchor.Value;
+        }
+
+        if (kind is not (PinePlotKind.Shape or PinePlotKind.Character or PinePlotKind.Arrow))
+            meta.DefaultThickness = style.LineWidth > 0 ? style.LineWidth : 1;
+        else if (MapSize(style.Size) is { } size)
+            meta.DefaultThickness = size;
+
+        if (kind == PinePlotKind.Candle)
+        {
+            meta.DefaultWickColorHex = Hex(style.WickColour ?? PineOutputDefaults.CandleWickColour);
+            meta.DefaultBorderColorHex = Hex(style.BorderColour ?? PineOutputDefaults.CandleBorderColour);
+        }
+        else if (kind == PinePlotKind.OhlcBar && style.BorderColour is { } border)
+        {
+            meta.DefaultBorderColorHex = Hex(border);
+        }
+
+        binding = new OutputBinding
+        {
+            ComponentIndex = index,
+            Name = compName,
+            IsFill = false,
+            OutputId = plotId,
+            Kind = kind,
+            Offset = style.Offset,
+            HasColour = plot.HasColour,
+            StaticColour = staticColour,
+            ArrowUp = style.ColourUp,
+            ArrowDown = style.ColourDown,
+            ZeroMeansNoDraw = kind == PinePlotKind.Arrow
+                || ((kind is PinePlotKind.Shape or PinePlotKind.Character) && style.Location != "absolute"),
+        };
+        return meta;
+    }
+
+    private IndicatorComponentMetadata BuildFillMetadata(int index, string compName, int fillId, PineFill fill,
+        HashSet<string> usedDisplay, PineRunner probe, Dictionary<int, string> plotNames,
+        List<CloudFillConfig> fillConfigs, List<ZoneBandConfig> bands, out OutputBinding binding)
+    {
+        var meta = new IndicatorComponentMetadata
+        {
+            Name = compName,
+            DisplayName = UniqueDisplayName(fill.Title, usedDisplay),
+            Role = ComponentRole.None,
+            DisplayType = ComponentDisplayType.Line,
+            Causality = _lookahead ? ComponentCausality.Lookahead : ComponentCausality.Causal,
+            IsVisible = false,
+            DefaultIsDrawn = false,
+            DefaultIsMuted = true,
+        };
+
+        bool levels = fill.First?.Kind == PineOutputHandleKind.Level
+                   && fill.Second?.Kind == PineOutputHandleKind.Level;
+        if (levels)
+        {
+            var first = probe.Levels.FirstOrDefault(l => l.Id == fill.First!.Id);
+            var second = probe.Levels.FirstOrDefault(l => l.Id == fill.Second!.Id);
+            if (first != null && second != null)
+            {
+                uint? firstColour = fill.HasColour && fill.Colours.Count > 0 ? fill.Colours[0] : null;
+                string colour = firstColour is { } c ? Hex(c) : Hex(PineOutputDefaults.FillColour);
+                bands.Add(new ZoneBandConfig
+                {
+                    FixedTop = Math.Max(first.Price, second.Price),
+                    FixedBottom = Math.Min(first.Price, second.Price),
+                    ColorHex = colour,
+                    ColorComponentName = compName,
+                    DisplayName = fill.Title,
+                    IsVisible = (fill.Display & PineDisplay.Pane) != 0,
+                });
+            }
+        }
+        else
+        {
+            string upper = fill.First is { Kind: PineOutputHandleKind.Plot } h1
+                && plotNames.TryGetValue(h1.Id, out var n1) ? n1 : "";
+            string lower = fill.Second is { Kind: PineOutputHandleKind.Plot } h2
+                && plotNames.TryGetValue(h2.Id, out var n2) ? n2 : "";
+            uint? firstColour = fill.HasColour && !fill.IsGradient && fill.Colours.Count > 0 ? fill.Colours[0] : null;
+            string colour = firstColour is { } c ? Hex(c) : Hex(PineOutputDefaults.FillColour);
+            fillConfigs.Add(new CloudFillConfig
+            {
+                UpperComponentName = upper,
+                LowerComponentName = lower,
+                BullishColorHex = colour,
+                BearishColorHex = colour,
+                IsVisible = (fill.Display & PineDisplay.Pane) != 0,
+                ColorComponentName = compName,
+                IsGradient = fill.IsGradient,
+                DisplayName = fill.Title,
+            });
+        }
+
+        binding = new OutputBinding
+        {
+            ComponentIndex = index,
+            Name = compName,
+            IsFill = true,
+            OutputId = fillId,
+            Kind = PinePlotKind.Line,
+            HasColour = fill.HasColour,
+            IsGradient = fill.IsGradient,
+            FillTitle = fill.Title,
+        };
+        return meta;
+    }
+
+    private readonly struct Fragment
+    {
+        public Fragment(int line, int order, int id, PinePlotSeries? plot, PineFill? fill)
+        { Line = line; Order = order; Id = id; Plot = plot; Fill = fill; }
+        public int Line { get; }
+        public int Order { get; }
+        public int Id { get; }
+        public PinePlotSeries? Plot { get; }
+        public PineFill? Fill { get; }
+    }
+
+    internal sealed class OutputBinding
+    {
+        public int ComponentIndex { get; init; }
+        public string Name { get; init; } = "";
+        public bool IsFill { get; init; }
+        public int OutputId { get; init; }
+        public PinePlotKind Kind { get; init; }
+        public int Offset { get; init; }
+        public bool HasColour { get; init; }
+        public string? StaticColour { get; init; }
+        public uint? ArrowUp { get; init; }
+        public uint? ArrowDown { get; init; }
+        public bool IsGradient { get; init; }
+        public string? FillTitle { get; init; }
+        public bool ZeroMeansNoDraw { get; init; }
+    }
+
+    internal sealed class ChartState
+    {
+        public PineRunner? Runner;
+        public int SeenCount;
+        public DateTime FirstBarDate;
+        public bool Stopped;
+        public string? StopReason;
+        public int StopBarIndex;
+        public bool HasStopped;
+    }
+}

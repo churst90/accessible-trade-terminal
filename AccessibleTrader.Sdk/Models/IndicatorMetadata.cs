@@ -24,6 +24,16 @@ namespace AccessibleTrader.Sdk.Models
         /// </summary>
         public string? MarkerText { get; set; }
 
+        /// <summary>For a plotshape whose display type is an approximation (flag, labelup and
+        /// labeldown draw as dots for now): the Pine shape/style name the script asked for, kept
+        /// for the speech layer. Null = not a substituted shape.</summary>
+        public string? ShapeName { get; set; }
+
+        /// <summary>Wick colour for a script candle (Pine plotcandle's wickcolor). Null = theme.</summary>
+        public string? DefaultWickColorHex { get; set; }
+        /// <summary>Border colour for a script candle or OHLC bar (Pine plotcandle's bordercolor). Null = theme.</summary>
+        public string? DefaultBorderColorHex { get; set; }
+
         /// <summary>
         /// What this component's <see cref="ComponentCompanions.Path"/> picture is called ("cycle
         /// arc"), said when the user lands on the component ("Window, with the cycle arc") and

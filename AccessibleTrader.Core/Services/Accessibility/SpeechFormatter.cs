@@ -106,6 +106,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             // three branches at the top of FormatPointFeedback).
             _strategies = new IComponentSpeechStrategy[]
             {
+                new StoppedComponentStrategy(), // 0. a stopped script: stopped here, then no value
                 new TextLabelStrategy(),        // 1. a pinned text label reads its own wording
                 new ProviderSpeechStrategy(),   // 2. indicator's own contextual narrative
                 new HiddenComponentStrategy(),  // 3. "hidden" state announcement
@@ -851,6 +852,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
             ComponentDisplayType.CandleColor  => "sentiment phase",
             ComponentDisplayType.ValueLabel   => "value label",
             ComponentDisplayType.Window       => "window",
+            ComponentDisplayType.BackgroundColor => "background",
+            ComponentDisplayType.BarColor     => "bar colour",
+            ComponentDisplayType.OhlcBar       => "OHLC bar",
             _                                 => dt.ToString().ToLower()
         };
 
@@ -1008,6 +1012,25 @@ namespace AccessibleTrader.Core.Services.Accessibility
     /// the other strategies.
     /// </para>
     /// </summary>
+    internal sealed class StoppedComponentStrategy : IComponentSpeechStrategy
+    {
+        public bool CanHandle(ComponentFormatContext ctx) =>
+            ctx.Series.Data.ScriptStopped
+            && ctx.DataIndex >= ctx.Series.Data.ScriptStopBarIndex
+            && ctx.Series.Data.ScriptStopBarIndex >= 0;
+
+        public string Format(ComponentFormatContext ctx)
+        {
+            string name = ctx.Comp.DisplayName ?? ctx.Comp.Name;
+            if (ctx.DataIndex == ctx.Series.Data.ScriptStopBarIndex)
+            {
+                string reason = (ctx.Series.Data.ScriptStopReason ?? "runtime error").TrimEnd().TrimEnd('.');
+                return $"{name}: stopped here, {reason}.";
+            }
+            return $"{name}: no value.";
+        }
+    }
+
     internal sealed class TextLabelStrategy : IComponentSpeechStrategy
     {
         public bool CanHandle(ComponentFormatContext ctx) =>

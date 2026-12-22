@@ -263,7 +263,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
             foreach (var s in series)
             {
-                if (!s.IsAutoNarrated) continue;
+                if (!s.IsAutoNarrated || s.IsScriptStopped) continue;
                 if (!_seedBarCounts.TryGetValue(s.Id, out int seedCount)) continue;
 
                 // Scan window: covers recently-confirmed delayed signals (pivot indicators).
@@ -1513,7 +1513,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             if (barIndex < 0) return found;
             foreach (var s in series)
             {
-                if (!s.IsAutoNarrated || !_seedBarCounts.ContainsKey(s.Id)) continue;
+                if (!s.IsAutoNarrated || s.IsScriptStopped || !_seedBarCounts.ContainsKey(s.Id)) continue;
                 foreach (var comp in s.Components)
                 {
                     if (!comp.IsVisible || comp.IsMuted || comp.IsHindsight || comp.UsesGradientSpeech) continue;

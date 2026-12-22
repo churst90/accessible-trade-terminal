@@ -192,6 +192,7 @@ namespace AccessibleTrader.Core.Services
 
                         var (results, zoneBands) = await _engine.CalculateWithBandsAsync(s.IndicatorCode, data, parameters, ct).ConfigureAwait(false);
                         buffer = _mapper.MapResultsToBuffer(s, results, data.Count);
+                        ApplyScriptStopState(s, buffer, parameters);
                         // Apply dynamic zone bands if the provider wrote any via buffer.WriteZoneBands().
                         if (zoneBands.Count > 0)
                             _store.Dispatch(new UpdateSeriesZoneBandsAction(s.Id, zoneBands));
@@ -211,6 +212,7 @@ namespace AccessibleTrader.Core.Services
                 buffer.FirstBarDate = data[0].Date;
                 _store.Dispatch(new UpdateSeriesDataAction(s.Id, buffer));
             }
+            PineScript.Host.PineStopBatch.Flush();
         }
 
         public async Task RecalculateLastAsync(IReadOnlyList<Ohlcv> data, IEnumerable<ChartSeries> series, CancellationToken ct, List<OrderBookEntry>? lastBids = null, List<OrderBookEntry>? lastAsks = null)
@@ -396,6 +398,7 @@ namespace AccessibleTrader.Core.Services
                                 }
                             }
                         }
+                        ApplyScriptStopState(s, buffer, parameters);
                         // Re-stamp rather than relying on the clone: a buffer that arrived
                         // unstamped becomes stamped after its first tick, so the alignment
                         // check above has something to work with from then on.
@@ -545,6 +548,17 @@ namespace AccessibleTrader.Core.Services
             }
         }
 
+        private void ApplyScriptStopState(ChartSeries s, SeriesDataBuffer buffer, Dictionary<string, object> parameters)
+        {
+            if (_engine.GetProvider(s.IndicatorCode) is PineScript.Host.PineIndicatorProvider pine
+                && pine.TryGetStopped(s.IndicatorCode, parameters, out var reason, out int barIndex))
+            {
+                buffer.ScriptStopped = true;
+                buffer.ScriptStopReason = reason;
+                buffer.ScriptStopBarIndex = barIndex;
+            }
+        }
+
         private async Task RecalculateSeriesFullAsync(ChartSeries s, IReadOnlyList<Ohlcv> data, CancellationToken ct)
         {
             if (string.IsNullOrEmpty(s.IndicatorCode)) return;
@@ -562,6 +576,7 @@ namespace AccessibleTrader.Core.Services
                 IndicatorCandles.Stamp(parameters, state.IsHeikinAshi);
                 var (results, zoneBands) = await _engine.CalculateWithBandsAsync(s.IndicatorCode, data, parameters, ct).ConfigureAwait(false);
                 var buffer = _mapper.MapResultsToBuffer(s, results, data.Count);
+                ApplyScriptStopState(s, buffer, parameters);
                 if (data.Count > 0) buffer.FirstBarDate = data[0].Date;
                 _store.Dispatch(new UpdateSeriesDataAction(s.Id, buffer));
                 // Apply dynamic zone bands if the provider wrote any via buffer.WriteZoneBands().

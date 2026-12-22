@@ -7,6 +7,7 @@ using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Audio;
 using AccessibleTrader.Core.Services.Rendering;
 using AccessibleTrader.Core.Services.Indicators;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services.Input;
 using AccessibleTrader.Core.Services.Drawing.Calculators;
 using AccessibleTrader.Core.Services.AI;
@@ -309,6 +310,7 @@ namespace AccessibleTrader.BlazorClient
             services.AddSingleton<IIndicatorProvider, DssBressertProvider>();
             services.AddSingleton<IIndicatorProvider, SupertrendProvider>();
             services.AddSingleton<IIndicatorProvider, ZigZagProvider>();
+            services.AddSingleton<IIndicatorProvider, PineIndicatorProvider>();
             services.AddSingleton<IIndicatorProvider, WilliamsFractalsProvider>();
             services.AddSingleton<IIndicatorProvider, PivotPointsHighLowProvider>();
             services.AddSingleton<IIndicatorProvider, FairValueGapsProvider>();
@@ -344,6 +346,7 @@ namespace AccessibleTrader.BlazorClient
 
             // Runtime custom indicator registry — stores Roslyn/Pine compiled ICustomIndicator instances.
             services.AddSingleton<ICustomIndicatorRegistry, CustomIndicatorRegistry>();
+            services.AddSingleton<IRuntimeIndicatorRegistry, RuntimeIndicatorRegistry>();
 
             services.AddSingleton<IIndicatorService, IndicatorService>();
             services.AddSingleton<IIndicatorEngine, IndicatorEngine>();

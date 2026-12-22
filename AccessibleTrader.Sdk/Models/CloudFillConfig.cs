@@ -46,6 +46,16 @@ namespace AccessibleTrader.Sdk.Models
         /// <summary>Whether this fill is currently rendered. Toggled via Properties → Appearance.</summary>
         public bool IsVisible { get; set; } = true;
         /// <summary>
+        /// Optional component carrying the fill's per-bar ARGB colour in its _argb companion
+        /// (and _argb2 for the bottom colour of a gradient fill). Null = use the two static
+        /// BullishColorHex/BearishColorHex colours as before.
+        /// </summary>
+        public string? ColorComponentName { get; set; }
+        /// <summary>Pine color.from_gradient-style fill: top colour at TopValues to bottom colour at
+        /// BottomValues, clipped to the two sides. ColourComponentName carries _argb (top) and
+        /// _argb2 (bottom), and carries _top and _bottom companion values.</summary>
+        public bool IsGradient { get; set; }
+        /// <summary>
         /// The indicator's declared <see cref="IsVisible"/> when this fill was last built or
         /// restored, saved beside it: on restore a saved <see cref="IsVisible"/> equal to it
         /// follows the indicator's current default, one that differs is the user's choice and is
@@ -68,6 +78,8 @@ namespace AccessibleTrader.Sdk.Models
             BullishColorHex    = BullishColorHex,
             BearishColorHex    = BearishColorHex,
             IsVisible          = IsVisible,
+            ColorComponentName = ColorComponentName,
+            IsGradient         = IsGradient,
             ProviderIsVisible  = ProviderIsVisible,
             DisplayName        = DisplayName,
             Sonification       = Sonification,

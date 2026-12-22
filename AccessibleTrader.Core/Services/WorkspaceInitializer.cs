@@ -396,6 +396,7 @@ namespace AccessibleTrader.Core.Services
         //   share the ResolveDesiredCoreStack helper to keep the two paths in sync.
         public void RestoreWorkspace(WorkspaceConfiguration config)
         {
+            PineScript.Host.PineStopBatch.BeginRestore();
             _retiredSkipped.Clear();
             LastRestoreNotice = null;
             if (config == null) return;
@@ -419,6 +420,7 @@ namespace AccessibleTrader.Core.Services
 
         public void AppendWorkspace(WorkspaceConfiguration config)
         {
+            PineScript.Host.PineStopBatch.BeginRestore();
             _retiredSkipped.Clear();
             LastRestoreNotice = null;
             if (config == null) return;

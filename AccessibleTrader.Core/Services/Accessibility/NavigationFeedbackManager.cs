@@ -20,6 +20,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
     public class NavigationFeedbackManager : INavigationFeedbackManager
     {
+        internal static string SeriesNameForSpeech(ChartSeries s) =>
+            s.IsScriptStopped ? s.Name + ", stopped" : s.Name;
+
         // Two dependencies, and that is the whole point of the class: it turns a
         // WorkspaceState into a sentence and hands it to the router. It used to also take an
         // IEventBus, an INavigationSonifier and an IIndicatorEngine, none of which it had read
@@ -287,7 +290,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     // Use Name (base indicator name without parameter values) for speech.
                     // FriendlyName includes baked-in parameter values (e.g. "RSI 14") which are
                     // noise in navigation context — the user knows what they added.
-                    speechPrefix = $"{s.Name}. {countMsg}. " + speechPrefix;
+                    speechPrefix = $"{SeriesNameForSpeech(s)}. {countMsg}. " + speechPrefix;
                 }
 
                 // In FRONT of everything the branches above built — the series name, the

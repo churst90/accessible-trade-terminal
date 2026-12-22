@@ -4,6 +4,7 @@ using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Audio;
 using AccessibleTrader.Core.Services.Rendering;
 using AccessibleTrader.Core.Services.Indicators;
+using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services.Input;
 using AccessibleTrader.Core.Services.Drawing.Calculators;
 using AccessibleTrader.Core.Services.AI;
@@ -342,6 +343,7 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<IIndicatorProvider, DssBressertProvider>();
             services.AddScoped<IIndicatorProvider, SupertrendProvider>();
             services.AddScoped<IIndicatorProvider, ZigZagProvider>();
+            services.AddScoped<IIndicatorProvider, PineIndicatorProvider>();
             services.AddScoped<IIndicatorProvider, WilliamsFractalsProvider>();
             services.AddScoped<IIndicatorProvider, PivotPointsHighLowProvider>();
             services.AddScoped<IIndicatorProvider, FairValueGapsProvider>();
@@ -376,6 +378,7 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<IIndicatorProvider, BtcStrengthProvider>();
 
             services.AddScoped<ICustomIndicatorRegistry, CustomIndicatorRegistry>();
+            services.AddScoped<IRuntimeIndicatorRegistry, RuntimeIndicatorRegistry>();
 
             services.AddScoped<IIndicatorService, IndicatorService>();
             services.AddScoped<IIndicatorEngine, IndicatorEngine>();

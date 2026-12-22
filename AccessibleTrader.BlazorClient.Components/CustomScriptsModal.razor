@@ -3,6 +3,7 @@
 @using System.Text.RegularExpressions
 @using AccessibleTrader.Core.Models
 @using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Indicators
 @using AccessibleTrader.Core.PineScript
 @using AccessibleTrader.Sdk.Interfaces
 @using AccessibleTrader.Sdk.Models
@@ -13,6 +14,8 @@
 @inject IWorkspaceStore Store
 @inject IRuntimePlatform RuntimePlatform
 @inject ISettingsManager Settings
+@inject IRuntimeIndicatorRegistry RuntimeIndicators
+@inject IJournalService JournalService
 @implements IDisposable
 
 @if (_isVisible)
@@ -162,6 +165,7 @@
                               @bind="_pineCode"></textarea>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                         <button @onclick="TranspilePine" aria-label="Transpile Pine Script to C#">Transpile</button>
+                        <button @onclick="AddPineToChart" aria-label="Add to chart as Pine Script">Add to chart as Pine Script</button>
                         @if (_transpileWarnings.Length > 0)
                         {
                             <span style="color:#fa0; font-size:0.8rem;">@_transpileWarnings.Length warning(s)</span>
@@ -179,6 +183,19 @@
                         <div style="background:#1a1400; border:1px solid #fa0; border-radius:4px; padding:6px 10px; font-size:0.78rem; color:#fa0;">
                             @foreach (var w in _transpileWarnings) { <div>&#9888; @w</div> }
                         </div>
+                    }
+                    @if (_pineMessages.Length > 0)
+                    {
+                        <div role="alert" style="background:#2a0000; border:1px solid #f44; border-radius:4px; padding:6px 10px; font-size:0.78rem; color:#f88;">
+                            @foreach (var m in _pineMessages) { <div>@m</div> }
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(_pineAddFeedback))
+                    {
+                        <span role="status" aria-live="polite"
+                              style="color:@(_pineAddOk ? "#8f8" : "#f88"); font-size:0.85rem;">
+                            @_pineAddFeedback
+                        </span>
                     }
                 </div>
             </details>
@@ -218,6 +235,9 @@
     private string _transpileFeedback = "";
     private bool _transpileOk;
     private string[] _transpileWarnings = Array.Empty<string>();
+    private string[] _pineMessages = Array.Empty<string>();
+    private string _pineAddFeedback = "";
+    private bool _pineAddOk;
 
     private const string _codePlaceholder =
         "// Implement ICustomIndicator:\n" +
@@ -533,6 +553,62 @@
         _pineCode = "";
         _transpileFeedback = $"Transpiled to C# — review and compile.";
         _transpileOk = true;
+    }
+
+    private void AddPineToChart()
+    {
+        _pineMessages = Array.Empty<string>();
+        _pineAddFeedback = "";
+        _pineAddOk = false;
+        if (string.IsNullOrWhiteSpace(_pineCode))
+        {
+            _pineAddFeedback = "Pine code is empty.";
+            StateHasChanged();
+            return;
+        }
+
+        var provider = new AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider(
+            _pineCode, EventBus, JournalService);
+        if (provider.Diagnostics.Count > 0)
+        {
+            _pineMessages = provider.Diagnostics.Select(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.DiagnosticLine).ToArray();
+            string sentence = AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.CompileErrorSentence(
+                provider.Title, provider.Diagnostics);
+            _pineAddFeedback = sentence;
+            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error, sentence, false, false,
+                Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+            JournalService.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script",
+                Store.State.Identity.Symbol, sentence));
+            StateHasChanged();
+            return;
+        }
+        if (provider.Unsupported.Count > 0)
+        {
+            _pineMessages = provider.Unsupported
+                .Select(u => $"Line {u.Span.Line}, column {u.Span.Column}: {u.Message}").ToArray();
+            _pineAddFeedback = "This script uses features the terminal does not support yet.";
+            StateHasChanged();
+            return;
+        }
+
+        var meta = provider.GetIndicators().FirstOrDefault();
+        if (meta == null)
+        {
+            _pineAddFeedback = "The script draws nothing.";
+            StateHasChanged();
+            return;
+        }
+
+        RuntimeIndicators.Register(provider);
+        SeriesManager.RegisterSeriesFromMetadata(meta);
+        var series = Store.State.ActiveSeries.FirstOrDefault(s =>
+            string.Equals(s.IndicatorCode, meta.Code, StringComparison.OrdinalIgnoreCase));
+        EventBus.Publish(new IndicatorUpdatedEvent(series?.Id));
+        _pineAddFeedback = $"Added {meta.Name}: {provider.PlotCount} plots, {provider.LevelCount} levels.";
+        _pineAddOk = true;
+        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, _pineAddFeedback, false, false,
+            Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        StateHasChanged();
     }
 
     private async Task ImportAtpkgJson()

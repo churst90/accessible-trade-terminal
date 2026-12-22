@@ -42,6 +42,9 @@ namespace AccessibleTrader.Sdk.Models
         public string SignComponentName { get; set; } = "";
         /// <summary>Colour for bars where <see cref="SignComponentName"/> is negative.</summary>
         public string NegativeColorHex { get; set; } = "";
+        /// <summary>Optional component carrying a per-bar ARGB colour in its _argb companion
+        /// (used by Pine fills between two hlines).</summary>
+        public string? ColorComponentName { get; set; }
 
         /// <summary>
         /// Fixed mode only: the indicator parameter the band is placed by, or empty for a band that
@@ -69,6 +72,7 @@ namespace AccessibleTrader.Sdk.Models
             DisplayName   = DisplayName,
             SignComponentName = SignComponentName,
             NegativeColorHex  = NegativeColorHex,
+            ColorComponentName = ColorComponentName,
             AnchorParameter   = AnchorParameter,
             AnchorValue       = AnchorValue,
         };

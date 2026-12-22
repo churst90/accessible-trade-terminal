@@ -29,21 +29,33 @@ namespace AccessibleTrader.Core.Services.Rendering
                 seriesList = seriesList.Select(s => RebaseCompareForDrawing(s, ctx) ?? s).ToList();
 
             // ── Pre-scan: detect any active CandleColor overlay so candle rendering can apply
-            //             per-bar sentiment phase colors and suppress wicks.
+            //             per-bar sentiment phase colors and suppress wicks, and any Pine
+            //             barcolor component whose _argb companion paints the candles.
             double[]? candlePhaseData = null;
+            double[]? barColourData = null;
             {
                 foreach (var os in seriesList)
                 {
                     if (!os.IsVisible) continue;
                     string osPane = string.IsNullOrEmpty(os.Pane) ? "Main" : os.Pane;
                     if (osPane != ctx.PaneName) continue;
-                    var phaseComp = os.Components.FirstOrDefault(c =>
-                        c.DisplayType == ComponentDisplayType.CandleColor &&
-                        c.IsVisible && c.IsEnabled != false);
-                    if (phaseComp != null)
+                    if (candlePhaseData == null)
                     {
-                        candlePhaseData = os.GetComponentData(phaseComp.Name);
-                        break;
+                        var phaseComp = os.Components.FirstOrDefault(c =>
+                            c.DisplayType == ComponentDisplayType.CandleColor &&
+                            c.IsVisible && c.IsEnabled != false);
+                        if (phaseComp != null) candlePhaseData = os.GetComponentData(phaseComp.Name);
+                    }
+                    if (barColourData == null)
+                    {
+                        var colourComp = os.Components.FirstOrDefault(c =>
+                            c.DisplayType == ComponentDisplayType.BarColor &&
+                            c.IsVisible && c.IsEnabled != false && c.IsDrawn);
+                        if (colourComp != null)
+                        {
+                            var arr = os.GetComponentData(colourComp.Name + ComponentCompanions.Argb);
+                            if (arr.Length > 0) barColourData = arr;
+                        }
                     }
                 }
             }
@@ -56,6 +68,14 @@ namespace AccessibleTrader.Core.Services.Rendering
                     if (!s.IsVisible) continue;
                     string sPane = string.IsNullOrEmpty(s.Pane) ? "Main" : s.Pane;
                     if (sPane != ctx.PaneName) continue;
+
+                    // Pine bgcolor first: full-height columns behind everything.
+                    foreach (var comp in InDrawOrder(s.Components))
+                    {
+                        if (!comp.IsVisible || comp.IsEnabled == false || !comp.IsDrawn) continue;
+                        if (comp.DisplayType == ComponentDisplayType.BackgroundColor)
+                            StandardRenderers.RenderBackgroundColor(ctx, s, comp);
+                    }
 
                     // Zone bands first (widest, most background-like fills).
                     foreach (var band in s.Config.ZoneBands)
@@ -163,7 +183,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                         else if (ctx.ChartStyle == PriceChartStyle.PointAndFigure)
                             StandardRenderers.RenderPointFigure(ctx, s);
                         else
-                            StandardRenderers.RenderCandles(ctx, s, paint, candlePhaseData);
+                            StandardRenderers.RenderCandles(ctx, s, paint, candlePhaseData, barColourData);
                     }
                     else
                     {
@@ -230,6 +250,17 @@ namespace AccessibleTrader.Core.Services.Rendering
                                 break;
                             case ComponentDisplayType.Cross:
                                 StandardRenderers.RenderCross(ctx, s, comp, paint);
+                                break;
+                            case ComponentDisplayType.Candle:
+                                StandardRenderers.RenderScriptCandles(ctx, s, comp);
+                                break;
+                            case ComponentDisplayType.OhlcBar:
+                                StandardRenderers.RenderScriptOhlcBars(ctx, s, comp);
+                                break;
+                            case ComponentDisplayType.BackgroundColor:
+                            case ComponentDisplayType.BarColor:
+                                // BackgroundColor is drawn in Pass 0; BarColor paints the price
+                                // candles through RenderCandles' pre-scanned companion.
                                 break;
                             case ComponentDisplayType.GradientDot:
                                 StandardRenderers.RenderGradientDot(ctx, s, comp);

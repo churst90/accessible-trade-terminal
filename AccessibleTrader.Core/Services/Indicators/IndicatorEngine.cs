@@ -27,20 +27,24 @@ namespace AccessibleTrader.Core.Services.Indicators
     {
         private readonly IIndicatorService _indicatorService;
         private readonly ICustomIndicatorRegistry _customRegistry;
+        private readonly IRuntimeIndicatorRegistry? _runtimeIndicators;
         // Keep direct provider list for GetProvider lookup — IIndicatorService wraps them but doesn't expose them.
         private readonly List<IIndicatorProvider> _providers;
 
         public IndicatorEngine(IIndicatorService indicatorService, ICustomIndicatorRegistry customRegistry,
-            IEnumerable<IIndicatorProvider> providers)
+            IEnumerable<IIndicatorProvider> providers, IRuntimeIndicatorRegistry? runtimeIndicators = null)
         {
             _indicatorService = indicatorService;
             _customRegistry = customRegistry;
             _providers = providers.ToList();
+            _runtimeIndicators = runtimeIndicators;
         }
 
         public IIndicatorProvider? GetProvider(string indicatorCode)
         {
             if (string.IsNullOrEmpty(indicatorCode)) return null;
+            if (_runtimeIndicators != null && _runtimeIndicators.TryGet(indicatorCode, out var added) && added != null)
+                return added;
             return _providers.FirstOrDefault(p =>
                 p.GetIndicators().Any(m => m.Code.Equals(indicatorCode, StringComparison.OrdinalIgnoreCase)));
         }
