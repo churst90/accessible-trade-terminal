@@ -75,7 +75,7 @@ public class PineLexerTests
         var result = PineLexer.Lex("s = \"abc");
         var d = Assert.Single(result.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.UnclosedString, d.Code);
-        Assert.Equal("This string is never closed.", d.Message);
+        Assert.Equal("This opening quote is never closed.", d.Message);
         Assert.Equal(5, d.Span.Column);
         Assert.Equal(4, d.Span.Length);
     }
@@ -109,7 +109,7 @@ public class PineLexerTests
         var result = PineLexer.Lex("c = #FF00");
         var d = Assert.Single(result.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.BadColour, d.Code);
-        Assert.Equal("A colour is # followed by 6 or 8 hexadecimal digits.", d.Message);
+        Assert.Equal("A colour is a hash sign followed by 6 or 8 digits or letters A to F.", d.Message);
         Assert.Equal("#FF00", result.Tokens.Single(t => t.Kind == PineTokenKind.Invalid).Text);
     }
 

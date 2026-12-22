@@ -581,6 +581,29 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   - PineTS's own bug, not a rule: a `for` loop summing `math.abs(close[i] - close[i + 1])` inside a
     function returns 0 (Efficiency Ratio, nearly every bar).
 
+### Phase 1 result (2026-12-21)
+
+- **Built.** `AccessibleTrader.Core/PineScript/Syntax/`: a hand-written lexer (with Pine's line rules:
+  4-space blocks, continuation inside brackets, after an operator, or at an indentation that is not a
+  multiple of 4), an immutable syntax tree, a recursive-descent parser for v5 and v6 with recovery at
+  the next statement, exact spans (a tab is one column), and stable `PINE1xxx` codes. A test dump
+  (`PineSyntaxDump`) pins the tree's shape. `StrategyLab pine-parse` runs it over folders and compares
+  with pynescript's verdicts. Built by DeepSeek from a written spec; reviewed, probed and fixed by
+  Claude (CHANGES has both).
+- **The corpus.** 228 public scripts (kept local; their licences are mixed) plus the 15 bank scripts:
+  241 of 243 parse with no problem, in 0.3 seconds. pynescript (its LGPL grammar is the spec, read
+  only) gives the same verdict on every script it finished: 239 both accept, 2 both reject, none
+  disagree. The 2 both reject are right to: one is a Markdown guide saved as `.pine`, the other has an
+  empty `entryLong =`. pynescript timed out on 2 more, which ours parses.
+- **Messages are written to be heard.** Every symbol is named in words ("but found a comma", "after the
+  plus sign", "an arrow (=>)"), short keywords are introduced as words ("the word by"), a non-ASCII
+  character is given with its code. A screen reader at its default punctuation level says nothing for
+  a bare comma or bracket, so "but found ," would be heard as "but found".
+- **Known limits, kept.** `b = (` at the end of a line, then a new statement, is reported at the new
+  statement and loses it (a bracket opened at the end of a line is usually a long call). Nothing was
+  checked against TradingView's own compiler; a named argument at column 0 inside parentheses is
+  accepted (as pynescript does) but not confirmed there.
+
 ### Other tests
 
 - **Language unit tests** with hand-worked expected values, one rule per test (what each statement,
@@ -612,7 +635,7 @@ relative (S, M, L, XL), not promises.
 | Phase | Delivers | Done when | Size |
 | --- | --- | --- | --- |
 | 0. Bank and harness | the case format, the harness, the first 15 cases captured (Claude captures them), PineTS as a second reference with a scorecard per engine, licence notes | the harness runs, fails each case honestly with "not implemented" for ours, and prints PineTS's score |M, **done 2026-12-21** (Phase 0 result, above) |
-| 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L |
+| 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L, **done 2026-12-21** (Phase 1 result, above) |
 | 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L |
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL |

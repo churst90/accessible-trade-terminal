@@ -74,6 +74,15 @@ internal static class PineLexerLines
         return false;
     }
 
+    // A line ending in an operator normally continues on the next line. When the next line is at block
+    // indentation and is a statement of its own (`entryLong =` then `x = 1`), the operator is missing
+    // its value: end the line there, so the problem is reported on the line that has it instead of as
+    // "extra text" on the next one. A trailing comma still joins (`a = 1,` then `b = 2`).
+    private static bool OperatorLineEndsBeforeStatement(
+        PineToken last, int width, int blockWidth, List<PineToken> raw, int nextIndex) =>
+        last.Kind != PineTokenKind.Comma && width % 4 == 0 && width <= blockWidth &&
+        LineStartsNewStatement(raw, nextIndex);
+
     private static (int Line, int Col) EndPosition(string source)
     {
         int line = 1, col = 1;
@@ -156,11 +165,12 @@ internal static class PineLexerLines
                 {
                     continue;
                 }
-                if (lastSignificant is not null && IsContinuationOperator(lastSignificant.Kind))
+                int width = IndentWidth(source, next.Span.Start);
+                if (lastSignificant is not null && IsContinuationOperator(lastSignificant.Kind) &&
+                    !OperatorLineEndsBeforeStatement(lastSignificant, width, indents[^1], raw, j))
                 {
                     continue;
                 }
-                int width = IndentWidth(source, next.Span.Start);
                 if (width % 4 != 0)
                 {
                     continue;
@@ -195,7 +205,7 @@ internal static class PineLexerLines
                 if (width > 0)
                 {
                     AddDiag(diagnostics, diagnosticLines, PineDiagnosticCodes.FirstStatementIndented,
-                        "The first line of the script is indented, but nothing opens a block above it.",
+                        "The first line is indented, but there is nothing above it to indent under.",
                         tok.Span);
                 }
                 hasContent = true;

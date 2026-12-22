@@ -63,7 +63,7 @@ public class PineParserErrorTests
         var tree = PineParser.Parse("//@version=6\nx = 1 +* 2");
         var d = Assert.Single(tree.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.ExpectedValue, d.Code);
-        Assert.Equal("Expected a value after +, but found *.", d.Message);
+        Assert.Equal("Expected a value after the plus sign, but found an asterisk.", d.Message);
         Assert.Equal(2, d.Span.Line);
         Assert.Equal(8, d.Span.Column);
         Assert.Equal(1, d.Span.Length);
@@ -75,7 +75,7 @@ public class PineParserErrorTests
         var tree = PineParser.Parse("//@version=6\ns = \"abc");
         var d = Assert.Single(tree.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.UnclosedString, d.Code);
-        Assert.Equal("This string is never closed.", d.Message);
+        Assert.Equal("This opening quote is never closed.", d.Message);
         Assert.Equal(2, d.Span.Line);
         Assert.Equal(5, d.Span.Column);
         Assert.Equal(4, d.Span.Length);
@@ -87,7 +87,7 @@ public class PineParserErrorTests
         var tree = PineParser.Parse("//@version=6\nc = #FF00");
         var d = Assert.Single(tree.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.BadColour, d.Code);
-        Assert.Equal("A colour is # followed by 6 or 8 hexadecimal digits.", d.Message);
+        Assert.Equal("A colour is a hash sign followed by 6 or 8 digits or letters A to F.", d.Message);
         Assert.Equal(2, d.Span.Line);
         Assert.Equal(5, d.Span.Column);
         Assert.Equal(5, d.Span.Length);
@@ -110,21 +110,21 @@ public class PineParserErrorTests
     {
         var ifTree = PineParser.Parse("//@version=6\nif a");
         var ifDiag = Assert.Single(ifTree.Diagnostics);
-        Assert.Equal("This if has no body. Indent the next line by 4 spaces.", ifDiag.Message);
+        Assert.Equal("This if has nothing inside it. Indent the next line by 4 spaces.", ifDiag.Message);
         Assert.Equal(2, ifDiag.Span.Line);
         Assert.Equal(1, ifDiag.Span.Column);
         Assert.Equal(2, ifDiag.Span.Length);
 
         var forTree = PineParser.Parse("//@version=6\nfor i = 0 to 3");
         var forDiag = Assert.Single(forTree.Diagnostics);
-        Assert.Equal("This for has no body. Indent the next line by 4 spaces.", forDiag.Message);
+        Assert.Equal("This for has nothing inside it. Indent the next line by 4 spaces.", forDiag.Message);
         Assert.Equal(2, forDiag.Span.Line);
         Assert.Equal(1, forDiag.Span.Column);
         Assert.Equal(3, forDiag.Span.Length);
 
         var whileTree = PineParser.Parse("//@version=6\nwhile a");
         var whileDiag = Assert.Single(whileTree.Diagnostics);
-        Assert.Equal("This while has no body. Indent the next line by 4 spaces.", whileDiag.Message);
+        Assert.Equal("This while has nothing inside it. Indent the next line by 4 spaces.", whileDiag.Message);
         Assert.Equal(2, whileDiag.Span.Line);
         Assert.Equal(1, whileDiag.Span.Column);
         Assert.Equal(5, whileDiag.Span.Length);
@@ -138,7 +138,7 @@ public class PineParserErrorTests
 
         var funcTree = PineParser.Parse("//@version=6\nf(x) =>");
         var funcDiag = Assert.Single(funcTree.Diagnostics);
-        Assert.Equal("This function has no body after =>.", funcDiag.Message);
+        Assert.Equal("This function has nothing after the arrow (=>).", funcDiag.Message);
         Assert.Equal(2, funcDiag.Span.Line);
         Assert.Equal(6, funcDiag.Span.Column);
     }
@@ -199,7 +199,7 @@ public class PineParserErrorTests
         var tree = PineParserTestSupport.ParseWithLargeStack(source);
         var d = Assert.Single(tree.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.TooDeep, d.Code);
-        Assert.Equal("This expression is nested too deeply.", d.Message);
+        Assert.Equal("This line has too many brackets or calls inside each other.", d.Message);
     }
 
     [Fact]

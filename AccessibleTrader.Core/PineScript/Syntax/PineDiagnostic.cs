@@ -86,4 +86,7 @@ public static class PineDiagnosticCodes
 
     /// <summary>A newline or end of script was required after a statement.</summary>
     public const string ExpectedEndOfStatement = "PINE1028";
+
+    /// <summary>An else starts a line with no if at the same indentation above it.</summary>
+    public const string ElseWithoutIf = "PINE1029";
 }

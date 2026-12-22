@@ -158,17 +158,12 @@ public sealed partial class PineParser
         throw new ParseAbort();
     }
 
-    private static string TokenWord(PineToken token) => token.Kind switch
-    {
-        PineTokenKind.Eof => "the end of the script",
-        PineTokenKind.Newline or PineTokenKind.Dedent or PineTokenKind.Indent => "the end of the line",
-        _ => token.Text,
-    };
+    private static string TokenWord(PineToken token) => PineSpokenText.Found(token);
 
     private void EnterNesting()
     {
         if (_nesting >= MaxNesting)
-            Error(PineDiagnosticCodes.TooDeep, "This expression is nested too deeply.", Current.Span);
+            Error(PineDiagnosticCodes.TooDeep, "This line has too many brackets or calls inside each other.", Current.Span);
         _nesting++;
     }
 
@@ -245,7 +240,7 @@ public sealed partial class PineParser
             else
             {
                 Report(PineDiagnosticCodes.UnexpectedAfterStatement,
-                    "There is extra text after this statement.", Current.Span);
+                    "There is extra text at the end of this line.", Current.Span);
                 RecoverStatement();
             }
         }
@@ -305,6 +300,9 @@ public sealed partial class PineParser
             return new PineContinueStatement(tok.Span);
         }
         if (Current.Kind == PineTokenKind.Import) return ParseImportStatement();
+        if (Current.Kind == PineTokenKind.Else)
+            Error(PineDiagnosticCodes.ElseWithoutIf,
+                "This else has no matching if above it at the same indentation.", Current.Span);
 
         int opIndex = FindAssignmentOperator();
         if (opIndex >= 0)
@@ -383,7 +381,7 @@ public sealed partial class PineParser
             Expect(PineTokenKind.RBracket, PineDiagnosticCodes.ExpectedClosing,
                 "This opening bracket is never closed.");
             var assignTok = Expect(PineTokenKind.Assign, PineDiagnosticCodes.UnexpectedToken,
-                $"Expected = after the tuple, but found {TokenWord(Current)}.");
+                $"Expected an equals sign after the tuple, but found {TokenWord(Current)}.");
             var tupleValue = ParseValueAfter(assignTok);
             return new PineTupleDeclaration(SpanFrom(first), names, tupleValue);
         }
@@ -409,7 +407,7 @@ public sealed partial class PineParser
         }
 
         Expect(PineTokenKind.Assign, PineDiagnosticCodes.UnexpectedToken,
-            $"Expected = after {name}, but found {TokenWord(Current)}.");
+            $"Expected an equals sign after {name}, but found {TokenWord(Current)}.");
         var value = ParseValueAfter(_tokens[_pos - 1]);
         return new PineVariableDeclaration(SpanFrom(first), mode, type, name, value);
     }
@@ -421,7 +419,7 @@ public sealed partial class PineParser
         if (_pos != opIndex)
         {
             Error(PineDiagnosticCodes.UnexpectedToken,
-                $"Expected := or an assignment operator here, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected a colon-equals sign or another assignment sign here, but found {TokenWord(Current)}.", Current.Span);
         }
         if (target is not (PineNameExpression or PineMemberExpression))
         {
@@ -459,7 +457,7 @@ public sealed partial class PineParser
             if (Current.Kind != PineTokenKind.Name)
             {
                 Error(PineDiagnosticCodes.ExpectedName,
-                    $"Expected a field name after the dot, but found {TokenWord(Current)}.", Current.Span);
+                    $"Expected a name after the dot, but found {TokenWord(Current)}.", Current.Span);
             }
             var field = Take();
             expr = new PineMemberExpression(SourceSpan.Combine(expr.Span, field.Span), expr, field.Text);
@@ -472,7 +470,7 @@ public sealed partial class PineParser
         if (!IsExpressionStart(Current.Kind))
         {
             Error(PineDiagnosticCodes.ExpectedValue,
-                $"Expected a value after {op.Text}, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected a value after {PineSpokenText.After(op)}, but found {TokenWord(Current)}.", Current.Span);
         }
         return ParseExpression();
     }

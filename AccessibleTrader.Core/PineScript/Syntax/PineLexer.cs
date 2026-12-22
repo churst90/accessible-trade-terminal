@@ -278,7 +278,7 @@ public sealed class PineLexer
             Step();
         }
         var span = SpanFrom(start, sl, sc, _offset);
-        AddDiagnostic(PineDiagnosticCodes.UnclosedString, "This string is never closed.", span);
+        AddDiagnostic(PineDiagnosticCodes.UnclosedString, "This opening quote is never closed.", span);
         Emit(PineTokenKind.String, start, sl, sc);
     }
 
@@ -307,7 +307,7 @@ public sealed class PineLexer
         {
             var span = SpanFrom(start, sl, sc, _offset);
             AddDiagnostic(PineDiagnosticCodes.BadColour,
-                "A colour is # followed by 6 or 8 hexadecimal digits.", span);
+                "A colour is a hash sign followed by 6 or 8 digits or letters A to F.", span);
             _raw.Add(new PineToken(PineTokenKind.Invalid, text, span));
         }
     }
@@ -375,9 +375,11 @@ public sealed class PineLexer
         }
         Step();
         var span = SpanFrom(start, sl, sc, _offset);
-        string desc = c < ' ' || c == '\0'
+        // A control character is named only by its code; any other non-ASCII character is shown and
+        // coded, because some braille tables leave an accented letter blank.
+        string desc = c < ' ' || c == '\x7F'
             ? $"U+{(int)c:X4}"
-            : c.ToString();
+            : c > '\x7F' ? $"{c} (U+{(int)c:X4})" : c.ToString();
         AddDiagnostic(PineDiagnosticCodes.UnknownCharacter,
             $"The character {desc} is not used in Pine Script.", span);
         _raw.Add(new PineToken(PineTokenKind.Invalid, _source.Substring(start, _offset - start), span));

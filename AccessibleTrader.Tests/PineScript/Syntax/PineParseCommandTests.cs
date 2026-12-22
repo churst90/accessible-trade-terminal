@@ -19,7 +19,7 @@ public class PineParseCommandTests
             Assert.Equal(0, exit);
             string text = output.ToString();
             string badPath = Path.Combine(dir, "bad.pine");
-            Assert.Contains($"{badPath}: line 2, column 8: Expected a value after +, but found *.", text);
+            Assert.Contains($"{badPath}: line 2, column 8: Expected a value after the plus sign, but found an asterisk.", text);
             Assert.Contains("Parsed 1 of 2 files with no problems; 1 files have problems.", text);
             Assert.Equal(string.Empty, error.ToString());
         }
@@ -55,7 +55,7 @@ public class PineParseCommandTests
             Assert.Equal(2, lines.Length);
             Assert.Contains(lines, l => l.Contains("good.pine\tACCEPT\t"));
             Assert.Contains(lines, l => l.Contains("bad.pine\tREJECT\t") &&
-                l.EndsWith("Expected a value after +, but found *."));
+                l.EndsWith("Expected a value after the plus sign, but found an asterisk."));
         }
         finally
         {

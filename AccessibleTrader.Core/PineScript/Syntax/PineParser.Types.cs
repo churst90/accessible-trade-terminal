@@ -150,7 +150,7 @@ public sealed partial class PineParser
         if (Current.Kind != PineTokenKind.LParen)
         {
             Error(PineDiagnosticCodes.UnexpectedToken,
-                $"Expected ( after the function name {name}, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected an opening parenthesis after the function name {name}, but found {TokenWord(Current)}.", Current.Span);
         }
         Advance();
 
@@ -186,7 +186,7 @@ public sealed partial class PineParser
                     if (!IsExpressionStart(Current.Kind))
                     {
                         Error(PineDiagnosticCodes.ExpectedValue,
-                            $"Expected a value after {assignTok.Text}, but found {TokenWord(Current)}.", Current.Span);
+                            $"Expected a value after {PineSpokenText.After(assignTok)}, but found {TokenWord(Current)}.", Current.Span);
                     }
                     def = ParseExpression();
                 }
@@ -205,11 +205,11 @@ public sealed partial class PineParser
         if (Current.Kind != PineTokenKind.Arrow)
         {
             Error(PineDiagnosticCodes.ExpectedArrow,
-                $"Expected => after the parameters of {name}, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected an arrow (=>) after the parameters of {name}, but found {TokenWord(Current)}.", Current.Span);
         }
         var arrow = Take();
         var body = ParseLocalBlock(arrow, PineDiagnosticCodes.MissingFunctionBody,
-            "This function has no body after =>.");
+            "This function has nothing after the arrow (=>).");
         return new PineFunctionDeclaration(SpanFrom(firstToken), export, method, name, parameters, body);
     }
 
@@ -266,7 +266,7 @@ public sealed partial class PineParser
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after {a.Text}, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after {PineSpokenText.After(a)}, but found {TokenWord(Current)}.", Current.Span);
                 }
                 def = ParseExpression();
             }
@@ -328,7 +328,7 @@ public sealed partial class PineParser
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after =, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after the equals sign, but found {TokenWord(Current)}.", Current.Span);
                 }
                 value = ParseExpression();
             }
@@ -362,7 +362,7 @@ public sealed partial class PineParser
         if (Current.Kind != PineTokenKind.Name)
         {
             Error(PineDiagnosticCodes.InvalidImport,
-                $"Expected a library name after the /, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected a library name after the slash, but found {TokenWord(Current)}.", Current.Span);
         }
         string library = Take().Text;
         if (Current.Kind != PineTokenKind.Slash)
@@ -374,7 +374,7 @@ public sealed partial class PineParser
         if (Current.Kind != PineTokenKind.Number)
         {
             Error(PineDiagnosticCodes.InvalidImport,
-                $"Expected a version number after the second /, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected a version number after the second slash, but found {TokenWord(Current)}.", Current.Span);
         }
         var versionTok = Take();
         if (!int.TryParse(versionTok.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int version))
@@ -389,7 +389,7 @@ public sealed partial class PineParser
             if (Current.Kind != PineTokenKind.Name)
             {
                 Error(PineDiagnosticCodes.ExpectedName,
-                    $"Expected a name after as, but found {TokenWord(Current)}.", Current.Span);
+                    $"Expected a name after the word as, but found {TokenWord(Current)}.", Current.Span);
             }
             alias = Take().Text;
         }

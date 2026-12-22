@@ -66,11 +66,11 @@ public sealed partial class PineParser
             if (!IsExpressionStart(Current.Kind))
             {
                 Error(PineDiagnosticCodes.ExpectedValue,
-                    $"Expected a condition after if, but found {TokenWord(Current)}.", Current.Span);
+                    $"Expected a condition after the word if, but found {TokenWord(Current)}.", Current.Span);
             }
             var condition = ParseExpression();
             var thenBody = ParseLocalBlock(ifTok, PineDiagnosticCodes.MissingIfBody,
-                "This if has no body. Indent the next line by 4 spaces.");
+                "This if has nothing inside it. Indent the next line by 4 spaces.");
             var elifs = new List<PineElseIfClause>();
             PineStatement? elseBody = null;
             while (true)
@@ -86,16 +86,16 @@ public sealed partial class PineParser
                     if (!IsExpressionStart(Current.Kind))
                     {
                         Error(PineDiagnosticCodes.ExpectedValue,
-                            $"Expected a condition after if, but found {TokenWord(Current)}.", Current.Span);
+                            $"Expected a condition after the word if, but found {TokenWord(Current)}.", Current.Span);
                     }
                     var elifCondition = ParseExpression();
                     var elifBody = ParseLocalBlock(elifTok, PineDiagnosticCodes.MissingIfBody,
-                        "This if has no body. Indent the next line by 4 spaces.");
+                        "This if has nothing inside it. Indent the next line by 4 spaces.");
                     elifs.Add(new PineElseIfClause(SpanFrom(elseTok), elifCondition, elifBody));
                     continue;
                 }
                 elseBody = ParseLocalBlock(elseTok, PineDiagnosticCodes.MissingElseBody,
-                    "This else has no body. Indent the next line by 4 spaces.");
+                    "This else has nothing inside it. Indent the next line by 4 spaces.");
                 break;
             }
             return new PineIfExpression(SpanFrom(ifTok), condition, thenBody, elifs, elseBody);
@@ -141,17 +141,17 @@ public sealed partial class PineParser
                 if (Current.Kind != PineTokenKind.In)
                 {
                     Error(PineDiagnosticCodes.UnexpectedToken,
-                        $"Expected in after the loop variables, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected the word in after the loop variables, but found {TokenWord(Current)}.", Current.Span);
                 }
                 Advance();
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after in, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after the word in, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var collection = ParseExpression();
                 var body = ParseLocalBlock(forTok, PineDiagnosticCodes.MissingForBody,
-                    "This for has no body. Indent the next line by 4 spaces.");
+                    "This for has nothing inside it. Indent the next line by 4 spaces.");
                 return new PineForInExpression(SpanFrom(forTok), variables, collection, body);
             }
 
@@ -167,11 +167,11 @@ public sealed partial class PineParser
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after in, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after the word in, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var collection = ParseExpression();
                 var body = ParseLocalBlock(forTok, PineDiagnosticCodes.MissingForBody,
-                    "This for has no body. Indent the next line by 4 spaces.");
+                    "This for has nothing inside it. Indent the next line by 4 spaces.");
                 return new PineForInExpression(SpanFrom(forTok), new[] { iterator }, collection, body);
             }
             if (Current.Kind == PineTokenKind.Assign)
@@ -180,19 +180,19 @@ public sealed partial class PineParser
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after =, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after the equals sign, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var from = ParseExpression();
                 if (Current.Kind != PineTokenKind.To)
                 {
                     Error(PineDiagnosticCodes.UnexpectedToken,
-                        $"Expected to after the start of the loop, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected the word to after the start of the loop, but found {TokenWord(Current)}.", Current.Span);
                 }
                 Advance();
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after to, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after the word to, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var to = ParseExpression();
                 PineExpression? by = null;
@@ -202,16 +202,16 @@ public sealed partial class PineParser
                     if (!IsExpressionStart(Current.Kind))
                     {
                         Error(PineDiagnosticCodes.ExpectedValue,
-                            $"Expected a value after by, but found {TokenWord(Current)}.", Current.Span);
+                            $"Expected a value after the word by, but found {TokenWord(Current)}.", Current.Span);
                     }
                     by = ParseExpression();
                 }
                 var body = ParseLocalBlock(forTok, PineDiagnosticCodes.MissingForBody,
-                    "This for has no body. Indent the next line by 4 spaces.");
+                    "This for has nothing inside it. Indent the next line by 4 spaces.");
                 return new PineForToExpression(SpanFrom(forTok), iterator, from, to, by, body);
             }
             Error(PineDiagnosticCodes.UnexpectedToken,
-                $"Expected = or in after the loop variable {iterator}, but found {TokenWord(Current)}.",
+                $"Expected an equals sign or the word in after the loop variable {iterator}, but found {TokenWord(Current)}.",
                 Current.Span);
             return null!;
         }
@@ -234,7 +234,7 @@ public sealed partial class PineParser
             }
             var condition = ParseExpression();
             var body = ParseLocalBlock(whileTok, PineDiagnosticCodes.MissingWhileBody,
-                "This while has no body. Indent the next line by 4 spaces.");
+                "This while has nothing inside it. Indent the next line by 4 spaces.");
             return new PineWhileExpression(SpanFrom(whileTok), condition, body);
         }
         finally
@@ -289,24 +289,24 @@ public sealed partial class PineParser
                 {
                     Advance();
                     var body = ParseLocalBlock(cfirst, PineDiagnosticCodes.MissingSwitchBody,
-                        "This switch case has no body. Indent the next line by 4 spaces.");
+                        "This switch case has nothing inside it. Indent the next line by 4 spaces.");
                     defaultCase = new PineSwitchCase(SpanFrom(cfirst), null, body);
                     continue;
                 }
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a case value or =>, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a case value or an arrow (=>), but found {TokenWord(Current)}.", Current.Span);
                 }
                 var pattern = ParseExpression();
                 if (Current.Kind != PineTokenKind.Arrow)
                 {
                     Error(PineDiagnosticCodes.ExpectedArrow,
-                        $"Expected => after the case value, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected an arrow (=>) after the case value, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var arrow = Take();
                 var caseBody = ParseLocalBlock(arrow, PineDiagnosticCodes.MissingSwitchBody,
-                    "This switch case has no body. Indent the next line by 4 spaces.");
+                    "This switch case has nothing inside it. Indent the next line by 4 spaces.");
                 cases.Add(new PineSwitchCase(SpanFrom(cfirst), pattern, caseBody));
             }
             return new PineSwitchExpression(SpanFrom(switchTok), subject, cases, defaultCase);

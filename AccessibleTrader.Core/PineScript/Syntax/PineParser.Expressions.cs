@@ -27,7 +27,7 @@ public sealed partial class PineParser
         if (Current.Kind != PineTokenKind.Colon)
         {
             Error(PineDiagnosticCodes.UnexpectedToken,
-                $"Expected : after the true branch of the condition, but found {TokenWord(Current)}.",
+                $"Expected a colon after the true branch of the condition, but found {TokenWord(Current)}.",
                 Current.Span);
         }
         Advance();
@@ -119,7 +119,7 @@ public sealed partial class PineParser
         if (!IsExpressionStart(Current.Kind))
         {
             Error(PineDiagnosticCodes.ExpectedValue,
-                $"Expected a value after {op.Text}, but found {TokenWord(Current)}.", Current.Span);
+                $"Expected a value after {PineSpokenText.After(op)}, but found {TokenWord(Current)}.", Current.Span);
         }
         return parseNext();
     }
@@ -135,7 +135,7 @@ public sealed partial class PineParser
                 if (!IsExpressionStart(Current.Kind))
                 {
                     Error(PineDiagnosticCodes.ExpectedValue,
-                        $"Expected a value after {op.Text}, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a value after {PineSpokenText.After(op)}, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var operand = ParseUnary();
                 string opText = op.Kind == PineTokenKind.Not ? "not" : op.Text;
@@ -164,7 +164,7 @@ public sealed partial class PineParser
                 if (Current.Kind != PineTokenKind.Name)
                 {
                     Error(PineDiagnosticCodes.ExpectedName,
-                        $"Expected a field name after the dot, but found {TokenWord(Current)}.", Current.Span);
+                        $"Expected a name after the dot, but found {TokenWord(Current)}.", Current.Span);
                 }
                 var field = Take();
                 expr = new PineMemberExpression(SpanFrom(first), expr, field.Text);
@@ -275,7 +275,7 @@ public sealed partial class PineParser
                         if (!IsExpressionStart(Current.Kind))
                         {
                             Error(PineDiagnosticCodes.ExpectedValue,
-                                $"Expected a value after {assignTok.Text}, but found {TokenWord(Current)}.",
+                                $"Expected a value after {PineSpokenText.After(assignTok)}, but found {TokenWord(Current)}.",
                                 Current.Span);
                         }
                         var value = ParseExpression();
@@ -306,7 +306,7 @@ public sealed partial class PineParser
                             "This opening parenthesis is never closed.", open.Span);
                     }
                     Error(PineDiagnosticCodes.ExpectedClosing,
-                        $"Expected a comma or a closing parenthesis after the argument, but found {TokenWord(Current)}.",
+                        $"Expected a comma or a closing parenthesis after this value, but found {TokenWord(Current)}.",
                         Current.Span);
                 }
             }
@@ -369,7 +369,7 @@ public sealed partial class PineParser
                     if (!IsExpressionStart(Current.Kind))
                     {
                         Error(PineDiagnosticCodes.ExpectedValue,
-                            $"Expected a value after (, but found {TokenWord(Current)}.", Current.Span);
+                            $"Expected a value after the opening parenthesis, but found {TokenWord(Current)}.", Current.Span);
                     }
                     var inner = ParseExpression();
                     if (Current.Kind != PineTokenKind.RParen)
