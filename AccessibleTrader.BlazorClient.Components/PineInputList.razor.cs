@@ -23,6 +23,9 @@ public partial class PineInputList : ComponentBase
         new Dictionary<string, string>();
     [Parameter] public EventCallback OnChanged { get; set; }
     [Parameter] public string IdPrefix { get; set; } = "pine-in";
+    /// <summary>Where focus goes after a reset when no input can take it (every input is
+    /// inactive, so disabled): the host's own element, such as its Inputs tab.</summary>
+    [Parameter] public string? FallbackFocusId { get; set; }
 
     [Inject] private IEventBus EventBus { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
@@ -200,7 +203,9 @@ public partial class PineInputList : ComponentBase
         var options = TimeframeOptions(meta);
         if (IsCustomTimeframe(index, meta) && stored.Length > 0 && !options.Contains(stored))
             return $"Custom: {stored}";
-        return "Custom";
+        // Choosing it shows a text field after the list; focus is not moved there, since a closed
+        // select fires change on every arrow key and would throw the user out of the list.
+        return "Custom, typed in the next field";
     }
 
     private string ColorFieldValue(int index) =>
@@ -278,6 +283,12 @@ public partial class PineInputList : ComponentBase
 
     private bool IsDefault(int index, IndicatorParameterMetadata meta)
     {
+        // Rejected text on screen counts as a change even when the stored value is the default,
+        // or the field would show an error with no Reset to clear it.
+        string id = FieldId(index);
+        if (_errors.ContainsKey(id) || _rawEdits.Keys.Any(k => k == id || k.StartsWith(id + "-", StringComparison.Ordinal)))
+            return false;
+        if (meta.InputKind == "timeframe" && _customForced.Contains(id)) return false;
         string kind = meta.InputKind ?? "";
         if (kind == "bool")
             return (NumberValue(index) != 0) == PineInputFormat.DefaultBool(meta);
@@ -531,6 +542,7 @@ public partial class PineInputList : ComponentBase
         else Texts[meta.Name] = PineInputFormat.DefaultText(meta);
         _rawEdits.Remove(id);
         _rawEdits.Remove(id + "-opacity");
+        _rawEdits.Remove(id + "-custom");
         _errors.Remove(id);
         _customForced.Remove(id);
         _customText.Remove(id);
@@ -544,7 +556,23 @@ public partial class PineInputList : ComponentBase
         Speak(FeedbackType.StateChange, $"{LabelFor(index, meta)} reset to {text}");
         await Changed();
         await Task.Yield();
-        await FocusField(FieldId(index));
+        await FocusAfterReset(index);
+    }
+
+    // A disabled control (an inactive input) cannot take focus, and the Reset button that had it is
+    // gone: the next input that can, else the first, else the host's fallback.
+    private async Task FocusAfterReset(int from)
+    {
+        for (int step = 0; step < Inputs.Count; step++)
+        {
+            int i = (from + step) % Inputs.Count;
+            if (Inputs[i].IsActive) { await FocusField(FieldId(i)); return; }
+        }
+        if (FallbackFocusId != null)
+        {
+            try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", FallbackFocusId); }
+            catch { /* best-effort focus, as everywhere else */ }
+        }
     }
 
     private async Task ResetAll()
@@ -561,7 +589,7 @@ public partial class PineInputList : ComponentBase
         Speak(FeedbackType.StateChange, count == 1 ? "1 input reset" : $"{count} inputs reset");
         await Changed();
         await Task.Yield();
-        if (Inputs.Count > 0) await FocusField(FieldId(0));
+        if (Inputs.Count > 0) await FocusAfterReset(0);
     }
 
     // ── validation ───────────────────────────────────────────────────────────

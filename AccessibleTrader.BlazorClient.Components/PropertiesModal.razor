@@ -40,34 +40,34 @@
                 <button role="tab" id="props-tab-general"
                         class="@(_activeTab == "General" ? "active" : "")"
                         aria-selected="@(_activeTab == "General" ? "true" : "false")"
-                        aria-controls="props-tabpanel"
+                        aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "General"'>General</button>
                 <button role="tab" id="props-tab-appearance"
                         class="@(_activeTab == "Appearance" ? "active" : "")"
                         aria-selected="@(_activeTab == "Appearance" ? "true" : "false")"
-                        aria-controls="props-tabpanel"
+                        aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Appearance"'>Appearance</button>
                 <button role="tab" id="props-tab-levels"
                         class="@(_activeTab == "Levels" ? "active" : "")"
                         aria-selected="@(_activeTab == "Levels" ? "true" : "false")"
-                        aria-controls="props-tabpanel"
+                        aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Levels"'>Levels</button>
                 <button role="tab" id="props-tab-sonification"
                         class="@(_activeTab == "Sonification" ? "active" : "")"
                         aria-selected="@(_activeTab == "Sonification" ? "true" : "false")"
-                        aria-controls="props-tabpanel"
+                        aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Sonification"'>Sonification</button>
                 <button role="tab" id="props-tab-speech"
                         class="@(_activeTab == "Speech" ? "active" : "")"
                         aria-selected="@(_activeTab == "Speech" ? "true" : "false")"
-                        aria-controls="props-tabpanel"
+                        aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Speech"'>Speech</button>
                 @if (HasAdvanced)
                 {
                     <button role="tab" id="props-tab-advanced"
                             class="@(_activeTab == "Advanced" ? "active" : "")"
                             aria-selected="@(_activeTab == "Advanced" ? "true" : "false")"
-                            aria-controls="props-tabpanel"
+                            aria-controls="@MainPanelControls"
                             @onclick='() => _activeTab = "Advanced"'>Advanced</button>
                 }
             </div>
@@ -77,13 +77,18 @@
                 <div class="tab-content" role="tabpanel"
                      id="props-panel-inputs"
                      aria-labelledby="props-tab-inputs"
-                     hidden="@(_activeTab != "Inputs")">
+                     hidden="@(_activeTab != "Inputs")"
+                     style="@(_activeTab != "Inputs" ? "display:none" : null)">
+                    @* Kept mounted on the other tabs so Apply can validate it; hidden by an inline
+                       style too, because .tab-content's display:flex below beats the hidden
+                       attribute and the panel stayed on screen and in the accessibility tree. *@
                     <div class="scroll-area">
                         <PineInputList @ref="_pineInputList"
                                        Inputs="@PineInputsList"
                                        Numbers="@_params"
                                        Texts="@_stringParams"
-                                       OnChanged="OnPineInputsChanged" />
+                                       OnChanged="OnPineInputsChanged"
+                                       FallbackFocusId="props-tab-inputs" />
                     </div>
                 </div>
             }
@@ -1058,6 +1063,8 @@
     private string[] TabIds => WithInputs(HasAdvanced
         ? new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech", "props-tab-advanced" }
         : new[] { "props-tab-general", "props-tab-appearance", "props-tab-levels", "props-tab-sonification", "props-tab-speech" });
+    // The shared panel is not rendered while Inputs is showing; a tab must not point at nothing.
+    private string? MainPanelControls => HasInputs && _activeTab == "Inputs" ? null : "props-tabpanel";
     private string[] TabKeys => HasInputs
         ? new[] { "Inputs" }.Concat(BaseTabKeys).ToArray()
         : BaseTabKeys;

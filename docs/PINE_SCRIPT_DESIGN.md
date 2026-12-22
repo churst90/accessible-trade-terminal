@@ -1048,8 +1048,7 @@ Phase 6 part B is the Inputs tab in Properties:
   "{Name} properties applied"; built-ins keep their sentence and plain event.
 - **Tests and sabotages.** New `PineInputListTests` and `PineInputsPropertiesTests` (45 cases,
   covering the 13 bUnit assertions and the extra component rules), plus one FormControlNameSweep
-  test rendering PropertiesModal on a Pine series with every input kind. The full WIDE filter was
-  run before and after; counts are in the handoff report. 17 sabotages, each built, restored and
+  test rendering PropertiesModal on a Pine series with every input kind. 17 sabotages, each built, restored and
   checked with `cmp`: Inputs tab not first, tab shown for a built-in, in_* back on General,
   radio/select threshold 5 to 6, Custom option dropped, timeframe 60 name, group legend count,
   inline breaking DOM order, describedby err not first, two Error sentences on one change,
@@ -1063,7 +1062,21 @@ Phase 6 part B is the Inputs tab in Properties:
   is no live recompute; Apply only. Colour, source, timeframe and opacity error messages were
   chosen for this screen because the spec fixes no wording for them. A custom timeframe outside
   the standard list displays as "Custom: {raw}". `confirm=true` stays in metadata for phase 7's
-  dialog. Still open: the accessibility lead's final review, and hearing it. Next is phase 7.
+  dialog. Still open: hearing it. Next is phase 7.
+- **Accessibility lead's final review (2026-12-22): signed off after four fixes, all made.**
+  (1) The hidden Inputs panel was still on screen and in the accessibility tree on every other
+  tab, because the dialog's `.tab-content { display: flex }` beats the `hidden` attribute; it
+  now carries its own `display:none` as well. (2) Choosing Custom in a timeframe list showed a
+  field nobody was told about; the option now reads "Custom, typed in the next field" (focus is
+  not moved, because a closed select fires change on every arrow key and would throw the user
+  out of the list). (3) Reset and Reset all could focus a disabled (inactive) field; focus now
+  goes to the next usable input, else the Inputs tab. (4) A field holding refused text at the
+  default value had no Reset and Reset all did not count it; refused text now counts as a
+  change. Two nits also fixed: a tab's `aria-controls` no longer names the shared panel while
+  it is not rendered, and a radio group's description and error sit after the fieldset instead
+  of inside it. Left as is: an Error sentence on blur followed closely by "Not applied" on
+  Save, and a bad hex in the colour field, which ColorField itself refuses, is not counted by
+  `Validate()`. Six tests and 9 sabotages pin the fixes.
 
 ## The phases
 

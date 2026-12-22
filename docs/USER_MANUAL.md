@@ -5655,7 +5655,9 @@ inputs, and Properties opens on it; built-in indicators keep their usual tabs.
   fieldsets with a heading ("Average, 2 inputs"); inputs that share an inline id share a visual
   row but keep the script's order for reading and Tab. Choices of five or fewer are a radio
   group; more than five are a list. A timeframe list starts with "Same as chart", names its
-  entries in words ("1 hour", "4 hours", "1 day") and has a "Custom" entry with a text field.
+  entries in words ("1 hour", "4 hours", "1 day") and has a "Custom, typed in the next field"
+  entry; choosing it shows a text field straight after the list. Focus stays on the list, so
+  press Tab to reach the field.
 - **When a value is refused.** Validation runs when you leave a field or press Enter, never on
   every keystroke. An invalid field is marked invalid, its error is read first with the field,
   and the app says one sentence: "Length: must be between 1 and 50". A field that becomes valid
@@ -5677,7 +5679,9 @@ inputs, and Properties opens on it; built-in indicators keep their usual tabs.
   percent opaque, named "{Label} opacity") is shown. When the default is fully opaque, a chosen
   colour is stored opaque and the description says "Opacity is not used by this script.".
 - **Reset.** A Reset button appears after an input only when its value differs from the
-  default. It says "{Label} reset to {default}" and puts focus back on the field. "Reset all
+  default, or while the field holds text that was refused. It says "{Label} reset to {default}"
+  and puts focus back on the field (or the next input you can use, when that one is not used
+  right now). "Reset all
   inputs" appears at the top of the tab when anything differs and says "2 inputs reset" ("1
   input reset" for one). Neither applies anything until you press Save. The built-in "Reset to
   Defaults" button works as before.

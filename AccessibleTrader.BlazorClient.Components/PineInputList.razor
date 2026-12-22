@@ -54,9 +54,11 @@
                                             @opt.Label
                                         </label>
                                     }
-                                    <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
-                                                       Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
                                 </fieldset>
+                                @* After the fieldset, not in it: inside, some screen readers read the
+                                   description twice (as group content and through aria-describedby). *@
+                                <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
+                                                   Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
                             }
                             else
                             {

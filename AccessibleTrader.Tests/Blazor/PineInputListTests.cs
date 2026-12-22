@@ -282,7 +282,7 @@ public class PineInputListTests
         Assert.Contains(options, o => o.GetAttribute("value") == "60" && o.TextContent.Trim() == "1 hour");
         Assert.Contains(options, o => o.GetAttribute("value") == "1D" && o.TextContent.Trim() == "1 day");
         Assert.Contains(options, o => o.GetAttribute("value") == "240" && o.TextContent.Trim() == "4 hours");
-        Assert.Contains(options, o => o.GetAttribute("value") == "__custom__" && o.TextContent.Trim() == "Custom");
+        Assert.Contains(options, o => o.GetAttribute("value") == "__custom__" && o.TextContent.Trim() == "Custom, typed in the next field");
         Assert.Equal("60", select.GetAttribute("value"));
     }
 
@@ -722,5 +722,79 @@ public class PineInputListTests
         });
         await cut.InvokeAsync(() => cut.Instance.FocusField("pine-in-0"));
         f.WaitForFocus("pine-in-0-1");
+    }
+
+    [Fact]
+    public void Reset_all_focuses_the_first_input_that_can_take_focus_else_the_fallback()
+    {
+        using var f = new Fixture();
+        var inputs = new[]
+        {
+            Meta("bool", "Idle", "in_0", def: false, active: false),
+            Meta("int", "Length", "in_1", def: 3.0),
+        };
+        var numbers = new Dictionary<string, double> { ["in_0"] = 1, ["in_1"] = 9 };
+        var cut = f.Render(inputs, numbers);
+        cut.Find("button.pine-reset-all").Click();
+        f.WaitForFocus("pine-in-1");
+        Assert.DoesNotContain(f.Ctx.JSInterop.Invocations, i =>
+            i.Identifier == "accessibleTrader.focusElement" && i.Arguments[0]?.ToString() == "pine-in-0");
+
+        using var g = new Fixture();
+        var idle = new[] { Meta("bool", "Idle", "in_0", def: false, active: false) };
+        var cut2 = g.Ctx.RenderComponent<PineInputList>(p => p
+            .Add(x => x.Inputs, idle)
+            .Add(x => x.Numbers, new Dictionary<string, double> { ["in_0"] = 1 })
+            .Add(x => x.Texts, new Dictionary<string, string>())
+            .Add(x => x.FallbackFocusId, "props-tab-inputs"));
+        cut2.Find("button.pine-reset").Click();
+        g.WaitForFocus("props-tab-inputs");
+    }
+
+    [Fact]
+    public void Rejected_text_at_the_default_value_can_still_be_reset()
+    {
+        using var f = new Fixture();
+        var inputs = new[] { Meta("int", "Length", "in_0", def: 3.0, min: 1, max: 50) };
+        var numbers = new Dictionary<string, double> { ["in_0"] = 3 };
+        var cut = f.Render(inputs, numbers);
+        Assert.Empty(cut.FindAll("button.pine-reset"));
+        cut.Find("#pine-in-0").Change("abc");
+        Assert.Equal("true", cut.Find("#pine-in-0").GetAttribute("aria-invalid"));
+        cut.Find("button.pine-reset").Click();
+        Assert.Null(cut.Find("#pine-in-0").GetAttribute("aria-invalid"));
+        Assert.Equal("3", cut.Find("#pine-in-0").GetAttribute("value"));
+        Assert.Empty(cut.FindAll("#pine-in-0-err"));
+        Assert.Equal(3, numbers["in_0"]);
+    }
+
+    [Fact]
+    public void A_radio_group_description_sits_after_the_group_not_inside_it()
+    {
+        using var f = new Fixture();
+        var inputs = new[] { Meta("string", "Kind", "in_0", def: "SMA", options: new[] { "SMA", "EMA" }, desc: "Average type") };
+        var cut = f.Render(inputs);
+        var group = cut.Find("fieldset[role='radiogroup']");
+        Assert.Null(group.QuerySelector("#pine-in-0-desc"));
+        Assert.Equal("Average type", cut.Find("#pine-in-0-desc").TextContent.Trim());
+        Assert.Contains("pine-in-0-desc", group.GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public void Reset_after_refused_custom_timeframe_text_leaves_nothing_behind()
+    {
+        using var f = new Fixture();
+        var inputs = new[] { Meta("timeframe", "TF", "in_0", "60") };
+        var cut = f.Render(inputs);
+        cut.Find("#pine-in-0").Change("__custom__");
+        cut.Find("#pine-in-0-custom").Change("nonsense");
+        cut.Find("button.pine-reset").Click();
+        Assert.Empty(cut.FindAll("button.pine-reset"));
+        Assert.Empty(cut.FindAll("#pine-in-0-err"));
+        Assert.Equal(0, cut.Instance.InvalidCount);
+        cut.Find("#pine-in-0").Change("__custom__");
+        cut.InvokeAsync(() => cut.Instance.Validate());
+        cut.WaitForAssertion(() =>
+            Assert.Equal("cannot be empty", cut.Find("#pine-in-0-err").TextContent.Trim()));
     }
 }

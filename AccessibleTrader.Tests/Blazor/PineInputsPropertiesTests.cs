@@ -78,10 +78,11 @@ public class PineInputsPropertiesTests
         public required IndicatorMetadata Meta { get; init; }
     }
 
-    private static Opened Open(IndicatorMetadata meta)
+    private static Opened Open(IndicatorMetadata meta, Action<ChartSeries>? setup = null)
     {
         var h = new BlazorTestHarness();
         var series = SeriesFrom(meta);
+        setup?.Invoke(series);
         var state = WorkspaceState.Initial with
         {
             ActiveSeries = ImmutableList.Create(series),
@@ -102,6 +103,20 @@ public class PineInputsPropertiesTests
     }
 
     // ── tab placement and keyboard ───────────────────────────────────────────
+
+    [Fact]
+    public void Reset_with_only_inactive_inputs_puts_focus_on_the_Inputs_tab()
+    {
+        var meta = new PineIndicatorProvider("""
+            //@version=6
+            indicator("Idle only")
+            idle = input.float(1.5, "Idle", active=false)
+            plot(idle, "out")
+            """).GetIndicators().Single();
+        using var o = Open(meta, s => s.Config.Parameters["in_0"] = 4);
+        o.Cut.Find("button.pine-reset").Click();
+        o.Harness.WaitForFocus("props-tab-inputs");
+    }
 
     [Fact]
     public void A_pine_series_opens_on_an_Inputs_tab_first_with_its_count()
@@ -131,6 +146,19 @@ public class PineInputsPropertiesTests
         // The Inputs list stays mounted (hidden) so Apply can still validate it from another tab.
         Assert.NotNull(o.Cut.Find("#props-panel-inputs"));
         Assert.True(o.Cut.Find("#props-panel-inputs").HasAttribute("hidden"));
+    }
+
+    // The dialog's .tab-content rule is display:flex, which beats the hidden attribute: without its
+    // own display:none the Inputs panel stayed on screen and in the accessibility tree on every tab.
+    [Fact]
+    public void The_Inputs_panel_on_another_tab_is_hidden_by_its_own_style_and_no_tab_points_at_nothing()
+    {
+        using var o = Open(PineMeta());
+        Assert.DoesNotContain("display:none", o.Cut.Find("#props-panel-inputs").GetAttribute("style") ?? "");
+        Assert.Null(o.Cut.Find("#props-tab-general").GetAttribute("aria-controls"));
+        o.Cut.Find("#props-tab-general").Click();
+        Assert.Contains("display:none", o.Cut.Find("#props-panel-inputs").GetAttribute("style") ?? "");
+        Assert.Equal("props-tabpanel", o.Cut.Find("#props-tab-general").GetAttribute("aria-controls"));
     }
 
     [Fact]
