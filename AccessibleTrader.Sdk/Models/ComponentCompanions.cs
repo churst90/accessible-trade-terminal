@@ -69,6 +69,11 @@ namespace AccessibleTrader.Sdk.Models
         public const string Stops = "_stops";
         public const string Path = "_path";
         public const string Confirms = "_confirms";
+        public const string Argb = "_argb";
+        public const string Argb2 = "_argb2";
+        public const string Open = "_open";
+        public const string High = "_high";
+        public const string Low = "_low";
         public const string BoxStart = "_boxStart";
         public const string BoxEnd = "_boxEnd";
         public const string BoxTop = "_boxTop";

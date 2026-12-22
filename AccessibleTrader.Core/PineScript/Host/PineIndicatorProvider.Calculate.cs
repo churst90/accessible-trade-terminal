@@ -1,0 +1,442 @@
+using System.Globalization;
+using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Runtime;
+using AccessibleTrader.Core.Services;
+using AccessibleTrader.Core.Services.Accessibility;
+using AccessibleTrader.Sdk.Interfaces;
+using AccessibleTrader.Sdk.Models;
+
+namespace AccessibleTrader.Core.PineScript.Host;
+
+public sealed partial class PineIndicatorProvider
+{
+    internal int CalculateRuns { get; private set; }
+
+    public void Calculate(string code, ReadOnlySpan<Ohlcv> data,
+        Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
+    {
+        if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase) || _metadata.Count == 0) return;
+        CalculateRuns++;
+        parameters ??= new();
+        string chartKey = ChartKey(parameters);
+        var state = GetState(chartKey);
+        state.Stopped = false;
+        state.StopReason = null;
+        state.HasStopped = false;
+        state.Runner = null;
+        state.SeenCount = 0;
+        int bars = data.Length;
+        if (bars == 0)
+        {
+            WriteOutputs(null, bars, buffer, bars);
+            return;
+        }
+
+        state.FirstBarDate = data[0].Date;
+        var runner = PineRunner.Create(_bound, BuildOptions(parameters));
+        if (runner.Unsupported.Count > 0)
+        {
+            WriteOutputs(runner, bars, buffer, bars);
+            return;
+        }
+
+        bool historyFailure = false;
+        var closed = new List<PineBar>(bars - 1);
+        for (int i = 0; i < bars - 1; i++) closed.Add(ToPineBar(data[i]));
+        if (closed.Count > 0) runner.RunHistory(closed);
+        if (runner.Error is null)
+            runner.UpdateForming(ToPineBar(data[bars - 1]));
+        else
+            historyFailure = true;
+
+        if (runner.Error is { } error)
+        {
+            int stopBar = Math.Clamp(error.BarIndex < 0 ? bars - 1 : error.BarIndex, 0, bars - 1);
+            state.Stopped = true;
+            state.HasStopped = true;
+            state.StopBarIndex = stopBar;
+            state.StopReason = ShortReason(error.Code);
+            state.Runner = null;
+            state.SeenCount = bars;
+            WriteOutputs(runner, bars, buffer, stopBar);
+            ReportError(error, data, historyFailure, chartKey, parameters, state);
+            return;
+        }
+
+        state.Runner = runner;
+        state.SeenCount = bars;
+        WriteOutputs(runner, bars, buffer, bars);
+    }
+
+    public void UpdateLast(string code, ReadOnlySpan<Ohlcv> data,
+        Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
+    {
+        if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase) || _metadata.Count == 0) return;
+        parameters ??= new();
+        int bars = data.Length;
+        string chartKey = ChartKey(parameters);
+        var state = GetState(chartKey);
+        if (state.Stopped)
+        {
+            WriteStoppedTail(buffer, bars);
+            return;
+        }
+        if (bars == 0) return;
+        if (state.Runner is null || state.SeenCount == 0 || state.FirstBarDate != data[0].Date)
+        {
+            Calculate(code, data, parameters, buffer);
+            return;
+        }
+
+        var runner = state.Runner;
+        int committed = runner.CommittedBars.Count;
+        bool historyPhase = false;
+        if (bars == state.SeenCount)
+        {
+            runner.UpdateForming(ToPineBar(data[bars - 1]));
+        }
+        else if (bars == committed + 2)
+        {
+            runner.CloseBar(ToPineBar(data[bars - 2]));
+            if (runner.Error is null)
+                runner.UpdateForming(ToPineBar(data[bars - 1]));
+        }
+        else
+        {
+            Calculate(code, data, parameters, buffer);
+            return;
+        }
+
+        if (runner.Error is { } error)
+        {
+            int stopBar = Math.Clamp(error.BarIndex < 0 ? bars - 1 : error.BarIndex, 0, bars - 1);
+            state.Stopped = true;
+            state.HasStopped = true;
+            state.StopBarIndex = stopBar;
+            state.StopReason = ShortReason(error.Code);
+            state.Runner = null;
+            state.SeenCount = bars;
+            WriteOutputs(runner, bars, buffer, stopBar);
+            ReportError(error, data, historyPhase, chartKey, parameters, state);
+            return;
+        }
+
+        state.SeenCount = bars;
+        WriteOutputs(runner, bars, buffer, bars);
+    }
+
+    public int GetStabilityWindow(string code, Dictionary<string, object> parameters) => 0;
+
+    public string GetDetailFact(string code, ReadOnlySpan<Ohlcv> data,
+        IReadOnlyDictionary<string, double[]> calculatedResults, int index, Dictionary<string, object> parameters)
+        => string.Empty;
+
+    private ChartState GetState(string chartKey)
+    {
+        if (!_charts.TryGetValue(chartKey, out var state))
+        {
+            state = new ChartState();
+            _charts[chartKey] = state;
+        }
+        return state;
+    }
+
+    internal static string ChartKey(IReadOnlyDictionary<string, object> parameters)
+    {
+        static string Get(IReadOnlyDictionary<string, object> p, string key)
+            => p.TryGetValue(key, out var v) && v is string s ? s : "";
+        return Get(parameters, "__symbol") + "|" + Get(parameters, "__provider") + "|"
+             + Get(parameters, "__timeframe") + "|" + Get(parameters, "__market");
+    }
+
+    internal string? StoppedChartKey => _charts.Where(kv => kv.Value.Stopped).Select(kv => kv.Key).FirstOrDefault();
+    public bool TryGetStopped(string code, IReadOnlyDictionary<string, object> parameters,
+        out string? reason, out int barIndex)
+    {
+        reason = null;
+        barIndex = -1;
+        if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!_charts.TryGetValue(ChartKey(parameters), out var state) || !state.Stopped) return false;
+        reason = state.StopReason;
+        barIndex = state.StopBarIndex;
+        return true;
+    }
+
+    private PineRuntimeOptions BuildOptions(Dictionary<string, object> parameters)
+    {
+        var t = _optionTemplate;
+        int multiplier = 60;
+        string period = "60";
+        if (parameters.TryGetValue("__timeframe", out var tfObj)
+            && tfObj is string tf && !string.IsNullOrWhiteSpace(tf))
+        {
+            long ms = AccessibleTrader.Sdk.Models.TimeframeUtility.ToMilliseconds(tf);
+            if (ms <= 0)
+            {
+                int secs = AccessibleTrader.Sdk.Configuration.TimeframeUtility.ToSeconds(tf);
+                if (secs > 0) ms = secs * 1000L;
+            }
+            if (ms > 0)
+            {
+                long seconds = ms / 1000L;
+                if (seconds % 2_592_000 == 0) { multiplier = (int)(seconds / 2_592_000); period = multiplier + "M"; }
+                else if (seconds % 604_800 == 0) { multiplier = (int)(seconds / 604_800); period = multiplier + "W"; }
+                else if (seconds % 86_400 == 0) { multiplier = (int)(seconds / 86_400); period = multiplier + "D"; }
+                else if (seconds % 60 == 0) { multiplier = (int)(seconds / 60); period = multiplier.ToString(CultureInfo.InvariantCulture); }
+                else { multiplier = (int)Math.Max(1, seconds); period = multiplier + "S"; }
+            }
+            else if (int.TryParse(tf, NumberStyles.Integer, CultureInfo.InvariantCulture, out int mins) && mins > 0)
+            {
+                multiplier = mins;
+                period = mins.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        PineSymbolInfo? symbol = null;
+        if (parameters.TryGetValue("__symbol", out var symObj)
+            && symObj is string symbolText && !string.IsNullOrWhiteSpace(symbolText))
+            symbol = new PineSymbolInfo { TickerId = symbolText, Ticker = symbolText };
+
+        return new PineRuntimeOptions
+        {
+            TimeframeMultiplier = multiplier,
+            TimeframePeriod = period,
+            TimeZone = t?.TimeZone ?? "Etc/UTC",
+            MinTick = t?.MinTick ?? double.NaN,
+            SymbolInfo = symbol,
+            Chart = t?.Chart,
+            InputOverrides = t?.InputOverrides,
+            MaxStepsPerBar = t?.MaxStepsPerBar ?? 2_000_000,
+            MaxCollectionElements = t?.MaxCollectionElements ?? 100_000,
+            MaxHistory = t?.MaxHistory ?? 5_000,
+            HistoryTimeBudget = t?.HistoryTimeBudget ?? TimeSpan.FromSeconds(5),
+            UpdateTimeBudget = t?.UpdateTimeBudget ?? TimeSpan.FromMilliseconds(100),
+            Now = t?.Now,
+            CancellationToken = t?.CancellationToken ?? CancellationToken.None,
+            DisableFastPaths = t?.DisableFastPaths ?? false,
+        };
+    }
+
+    private static PineBar ToPineBar(Ohlcv bar)
+    {
+        long time = new DateTimeOffset(DateTime.SpecifyKind(bar.Date, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+        return new PineBar(time, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume);
+    }
+
+    private static double[] Shifted(IReadOnlyList<double>? source, int bars, int offset, int clipFrom)
+    {
+        var result = new double[bars];
+        Array.Fill(result, double.NaN);
+        if (source == null) return result;
+        for (int i = 0; i < source.Count && i < bars; i++)
+        {
+            int j = i + offset;
+            if (j < 0 || j >= bars || j >= clipFrom) continue;
+            result[j] = source[i];
+        }
+        return result;
+    }
+
+    private static double[] ShiftedColours(IReadOnlyList<uint?>? source, int bars, int offset, int clipFrom)
+    {
+        var result = new double[bars];
+        Array.Fill(result, double.NaN);
+        if (source == null) return result;
+        for (int i = 0; i < source.Count && i < bars; i++)
+        {
+            int j = i + offset;
+            if (j < 0 || j >= bars || j >= clipFrom) continue;
+            result[j] = source[i] is { } c ? (double)c : double.NaN;
+        }
+        return result;
+    }
+
+    private static void WriteSpan(IIndicatorResultBuffer buffer, string name, double[] values)
+    {
+        var span = buffer.GetComponentSpan(name);
+        int n = Math.Min(span.Length, values.Length);
+        for (int i = 0; i < n; i++) span[i] = values[i];
+        for (int i = n; i < span.Length; i++) span[i] = double.NaN;
+    }
+
+    private void WriteOutputs(PineRunner? runner, int bars, IIndicatorResultBuffer buffer, int clipFrom)
+    {
+        foreach (var binding in _bindings)
+        {
+            if (!binding.IsFill)
+            {
+                PinePlotSeries? plot = runner != null && binding.OutputId >= 0 && binding.OutputId < runner.Plots.Count
+                    ? runner.Plots[binding.OutputId] : null;
+                double[] values;
+                if (binding.ZeroMeansNoDraw && plot is not null)
+                {
+                    var raw = new List<double>(plot.Values.Count);
+                    foreach (var v in plot.Values) raw.Add(v == 0 ? double.NaN : v);
+                    values = Shifted(raw, bars, binding.Offset, clipFrom);
+                }
+                else values = Shifted(plot?.Values, bars, binding.Offset, clipFrom);
+                WriteSpan(buffer, binding.Name, values);
+
+                if (binding.Kind is PinePlotKind.Candle or PinePlotKind.OhlcBar)
+                {
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Open,
+                        Shifted(plot?.Open, bars, binding.Offset, clipFrom));
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.High,
+                        Shifted(plot?.High, bars, binding.Offset, clipFrom));
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Low,
+                        Shifted(plot?.Low, bars, binding.Offset, clipFrom));
+                }
+                if (binding.HasColour)
+                {
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Argb,
+                        ShiftedColours(plot?.Colours, bars, binding.Offset, clipFrom));
+                }
+            }
+            else
+            {
+                var nan = new double[bars];
+                Array.Fill(nan, double.NaN);
+                WriteSpan(buffer, binding.Name, nan);
+
+                PineFill? fill = runner != null && binding.OutputId >= 0 && binding.OutputId < runner.Fills.Count
+                    ? runner.Fills[binding.OutputId] : null;
+                if (binding.IsGradient)
+                {
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Argb,
+                        ShiftedColours(fill?.TopColours, bars, 0, clipFrom));
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Argb2,
+                        ShiftedColours(fill?.BottomColours, bars, 0, clipFrom));
+                    WriteSpan(buffer, binding.Name + "_top",
+                        Shifted(fill?.TopValues, bars, 0, clipFrom));
+                    WriteSpan(buffer, binding.Name + "_bottom",
+                        Shifted(fill?.BottomValues, bars, 0, clipFrom));
+                }
+                else
+                {
+                    double[] colours;
+                    if (fill is { HasColour: true })
+                        colours = ShiftedColours(fill.Colours, bars, 0, clipFrom);
+                    else
+                    {
+                        colours = new double[bars];
+                        double fallback = (double)PineOutputDefaults.FillColour;
+                        for (int i = 0; i < bars; i++) colours[i] = i < clipFrom ? fallback : double.NaN;
+                    }
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Argb, colours);
+                }
+            }
+        }
+    }
+
+    private void WriteStoppedTail(IIndicatorResultBuffer buffer, int bars)
+    {
+        if (bars <= 0) return;
+        int last = bars - 1;
+        foreach (var binding in _bindings)
+        {
+            buffer.SetValue(binding.Name, last, double.NaN);
+            if (!binding.IsFill)
+            {
+                if (binding.Kind is PinePlotKind.Candle or PinePlotKind.OhlcBar)
+                {
+                    buffer.SetValue(binding.Name + ComponentCompanions.Open, last, double.NaN);
+                    buffer.SetValue(binding.Name + ComponentCompanions.High, last, double.NaN);
+                    buffer.SetValue(binding.Name + ComponentCompanions.Low, last, double.NaN);
+                }
+                if (binding.HasColour)
+                    buffer.SetValue(binding.Name + ComponentCompanions.Argb, last, double.NaN);
+            }
+            else
+            {
+                buffer.SetValue(binding.Name + ComponentCompanions.Argb, last, double.NaN);
+                if (binding.IsGradient)
+                {
+                    buffer.SetValue(binding.Name + ComponentCompanions.Argb2, last, double.NaN);
+                    buffer.SetValue(binding.Name + "_top", last, double.NaN);
+                    buffer.SetValue(binding.Name + "_bottom", last, double.NaN);
+                }
+            }
+        }
+    }
+
+    private static string ShortReason(string code) => code switch
+    {
+        PineErrorCodes.StepBudget => "step limit",
+        PineErrorCodes.TimeBudget => "time limit",
+        PineErrorCodes.Cancelled => "cancelled",
+        _ => "runtime error",
+    };
+
+    private void ReportError(PineRuntimeError error, ReadOnlySpan<Ohlcv> data, bool historyPhase,
+        string chartKey, Dictionary<string, object> parameters, ChartState state)
+    {
+        string cause = error.Code + "|" + error.Line + "|" + (historyPhase ? "H" : "L") + "|" + error.Message;
+        if (!_reportedCauses.Add(chartKey + "|" + cause)) return;
+
+        string name = Name;
+        string text;
+        if (error.Code == PineErrorCodes.StepBudget)
+        {
+            int limit = _optionTemplate?.MaxStepsPerBar ?? 2_000_000;
+            text = $"{name} stopped on {DateAt(data, state.StopBarIndex)}: one bar used more than {StepsWords(limit)} steps, probably a loop (line {error.Line}).";
+        }
+        else if (error.Code == PineErrorCodes.TimeBudget)
+        {
+            if (historyPhase)
+            {
+                var budget = _optionTemplate?.HistoryTimeBudget ?? TimeSpan.FromSeconds(5);
+                string kept = state.StopBarIndex > 0 && state.StopBarIndex - 1 < data.Length
+                    ? $"It shows values up to {DateAt(data, state.StopBarIndex - 1)}."
+                    : "It shows nothing.";
+                text = $"{name} stopped: calculating its history took more than {DurationWords(budget)}. {kept}";
+            }
+            else
+            {
+                var budget = _optionTemplate?.UpdateTimeBudget ?? TimeSpan.FromMilliseconds(100);
+                text = $"{name} stopped updating on the live bar: one update took more than {DurationWords(budget)}. " +
+                       "Closed bars are kept. Press Recalculate or change an input to try again.";
+            }
+        }
+        else
+        {
+            string reason = error.Message;
+            int suffix = reason.LastIndexOf(", on bar ", StringComparison.Ordinal);
+            if (suffix > 0) reason = reason[..suffix];
+            reason = reason.TrimEnd().TrimEnd('.');
+            text = $"{name} stopped on {DateAt(data, state.StopBarIndex)} at line {error.Line}: {reason}. " +
+                   "It keeps its values up to the bar before.";
+        }
+
+        if (PineStopBatch.Active)
+            PineStopBatch.Add(name, _eventBus, _journal);
+        else
+            _eventBus?.Publish(new FeedbackRequestEvent(FeedbackType.Error, text,
+                Interrupt: false, IsUserInitiated: false, Channel: SpeechChannel.Interface));
+        string? symbol = parameters.TryGetValue("__symbol", out var s) && s is string sym ? sym : null;
+        _journal?.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script", symbol, text));
+    }
+
+    private static string DateAt(ReadOnlySpan<Ohlcv> data, int index)
+    {
+        if (data.Length == 0) return DateTime.UnixEpoch.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+        int i = Math.Clamp(index, 0, data.Length - 1);
+        var date = DateTime.SpecifyKind(data[i].Date.Date, DateTimeKind.Unspecified);
+        return date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+    }
+
+    private static string StepsWords(int limit)
+    {
+        if (limit >= 1_000_000 && limit % 1_000_000 == 0)
+            return (limit / 1_000_000).ToString(CultureInfo.InvariantCulture) + " million";
+        if (limit >= 1_000 && limit % 1_000 == 0)
+            return (limit / 1_000).ToString(CultureInfo.InvariantCulture) + " thousand";
+        return limit.ToString("N0", CultureInfo.InvariantCulture);
+    }
+
+    private static string DurationWords(TimeSpan span)
+    {
+        if (span.TotalSeconds >= 1 && Math.Abs(span.TotalSeconds - Math.Round(span.TotalSeconds)) < 1e-9)
+            return ((long)Math.Round(span.TotalSeconds)).ToString(CultureInfo.InvariantCulture) + " seconds";
+        return ((long)Math.Round(span.TotalMilliseconds)).ToString(CultureInfo.InvariantCulture) + " milliseconds";
+    }
+}
