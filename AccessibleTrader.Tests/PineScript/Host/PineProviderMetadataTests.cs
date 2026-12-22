@@ -98,7 +98,7 @@ public class PineProviderMetadataTests
             plot(low, "Wave")
             plotshape(close > 0)
             """);
-        Assert.Equal(new[] { "Plot", "Plot 2", "Wave", "Wave 2", "Shapes" },
+        Assert.Equal(new[] { "Plot 1", "Plot 2", "Wave", "Wave 2", "X above bar" },
             meta.Components.Select(c => c.DisplayName));
         Assert.Equal(Enumerable.Range(0, 5).Select(i => "p" + i), meta.Components.Select(c => c.Name));
     }
@@ -179,7 +179,7 @@ public class PineProviderMetadataTests
         Assert.Equal(DashStyle.Solid, levels[0].Dash);
         Assert.Equal(3, levels[0].Thickness);
         Assert.True(levels[0].IsDrawn);
-        Assert.Equal("Level", levels[1].Name);
+        Assert.Equal("Level 30", levels[1].Name);
         Assert.Equal(DashStyle.Dot, levels[1].Dash);
         Assert.Equal(DashStyle.Dash, levels[2].Dash);
         Assert.False(levels[2].IsDrawn);
