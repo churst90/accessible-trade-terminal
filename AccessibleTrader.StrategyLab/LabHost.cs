@@ -161,6 +161,7 @@ public sealed class LabHost
 
         // ── Indicator engine ─────────────────────────────────────────────────
         services.AddSingleton<ICustomIndicatorRegistry, CustomIndicatorRegistry>();
+        services.AddSingleton<IRuntimeIndicatorRegistry, RuntimeIndicatorRegistry>();
         services.AddSingleton<IIndicatorService, IndicatorService>();
         // The real engine behind the lab's Cipher B profile switch (--cipherb old|new): every
         // command resolves IIndicatorEngine, so this is the one place the switch can reach all of

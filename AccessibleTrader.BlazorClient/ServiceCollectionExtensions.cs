@@ -344,6 +344,7 @@ namespace AccessibleTrader.BlazorClient
 
             // Runtime custom indicator registry — stores Roslyn/Pine compiled ICustomIndicator instances.
             services.AddSingleton<ICustomIndicatorRegistry, CustomIndicatorRegistry>();
+            services.AddSingleton<IRuntimeIndicatorRegistry, RuntimeIndicatorRegistry>();
 
             services.AddSingleton<IIndicatorService, IndicatorService>();
             services.AddSingleton<IIndicatorEngine, IndicatorEngine>();

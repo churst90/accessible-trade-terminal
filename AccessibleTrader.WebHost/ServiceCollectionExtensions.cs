@@ -376,6 +376,7 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<IIndicatorProvider, BtcStrengthProvider>();
 
             services.AddScoped<ICustomIndicatorRegistry, CustomIndicatorRegistry>();
+            services.AddScoped<IRuntimeIndicatorRegistry, RuntimeIndicatorRegistry>();
 
             services.AddScoped<IIndicatorService, IndicatorService>();
             services.AddScoped<IIndicatorEngine, IndicatorEngine>();

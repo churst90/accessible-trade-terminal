@@ -35,6 +35,7 @@ namespace AccessibleTrader.Core.Services.Strategies
     public class SignalCatalog : ISignalCatalog
     {
         private readonly IEnumerable<IIndicatorProvider> _providers;
+        private readonly Indicators.IRuntimeIndicatorRegistry? _runtimeIndicators;
         private List<SignalDescriptor> _all = new();
         private List<SignalDescriptor> _excluded = new();
         private Dictionary<string, string> _refusals = new();
@@ -158,9 +159,12 @@ namespace AccessibleTrader.Core.Services.Strategies
         public string? RefusalReason(string id) =>
             _refusals.TryGetValue(id, out var why) ? why : Indicators.RetiredIndicators.SignalReason(id);
 
-        public SignalCatalog(IEnumerable<IIndicatorProvider> providers)
+        public SignalCatalog(IEnumerable<IIndicatorProvider> providers,
+            Indicators.IRuntimeIndicatorRegistry? runtimeIndicators = null)
         {
             _providers = providers;
+            _runtimeIndicators = runtimeIndicators;
+            if (_runtimeIndicators != null) _runtimeIndicators.Changed += Refresh;
             Refresh();
         }
 
@@ -176,7 +180,14 @@ namespace AccessibleTrader.Core.Services.Strategies
             var refused = new List<SignalDescriptor>();
             var reasons = new Dictionary<string, string>();
 
-            foreach (var provider in _providers)
+            var allProviders = new List<IIndicatorProvider>(_providers);
+            if (_runtimeIndicators != null)
+            {
+                foreach (var added in _runtimeIndicators.All)
+                    if (!allProviders.Any(existing => ReferenceEquals(existing, added)))
+                        allProviders.Add(added);
+            }
+            foreach (var provider in allProviders)
             {
                 List<IndicatorMetadata> indicators;
                 try { indicators = provider.GetIndicators(); }
