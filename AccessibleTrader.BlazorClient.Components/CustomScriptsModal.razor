@@ -1,10 +1,8 @@
 @using System.IO
 @using System.IO.Compression
-@using System.Text.RegularExpressions
 @using AccessibleTrader.Core.Models
 @using AccessibleTrader.Core.Services
 @using AccessibleTrader.Core.Services.Indicators
-@using AccessibleTrader.Core.PineScript
 @using AccessibleTrader.Sdk.Interfaces
 @using AccessibleTrader.Sdk.Models
 @inject IEventBus EventBus
@@ -155,35 +153,17 @@
                 </div>
             </details>
 
-            @* ── Transpile from Pine Script ───────────────────────────────── *@
+            @* ── Pine Script ─────────────────────────────────────────────────── *@
             <details style="margin-top:8px;">
-                <summary style="cursor:pointer; font-weight:bold; padding:4px 0;"><h3 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Transpile from Pine Script v5</h3></summary>
+                <summary style="cursor:pointer; font-weight:bold; padding:4px 0;"><h3 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Pine Script</h3></summary>
                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
-                    <label for="cs-pine-code" style="font-size:0.8rem; color:var(--text-muted);">Pine Script v5 source</label>
+                    <label for="cs-pine-code" style="font-size:0.8rem; color:var(--text-muted);">Pine Script source</label>
                     <textarea id="cs-pine-code" rows="6" style="width:100%; font-family:monospace; font-size:0.8rem;"
                               placeholder="//@@version=5&#10;indicator(&quot;My Script&quot;)&#10;len = input(14, &quot;Length&quot;)&#10;value = ta.sma(close, len)&#10;plot(value, &quot;SMA&quot;)"
                               @bind="_pineCode"></textarea>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <button @onclick="TranspilePine" aria-label="Transpile Pine Script to C#">Transpile</button>
                         <button @onclick="AddPineToChart" aria-label="Add to chart as Pine Script">Add to chart as Pine Script</button>
-                        @if (_transpileWarnings.Length > 0)
-                        {
-                            <span style="color:#fa0; font-size:0.8rem;">@_transpileWarnings.Length warning(s)</span>
-                        }
-                        @if (!string.IsNullOrEmpty(_transpileFeedback))
-                        {
-                            <span role="status" aria-live="polite"
-                                  style="color:@(_transpileOk ? "#8f8" : "#f88"); font-size:0.85rem;">
-                                @_transpileFeedback
-                            </span>
-                        }
                     </div>
-                    @if (_transpileWarnings.Length > 0)
-                    {
-                        <div style="background:#1a1400; border:1px solid #fa0; border-radius:4px; padding:6px 10px; font-size:0.78rem; color:#fa0;">
-                            @foreach (var w in _transpileWarnings) { <div>&#9888; @w</div> }
-                        </div>
-                    }
                     @* The outcome is spoken once through the app's speech (SayPine); the text here
                        is for reading back, so neither it nor the list is a live region. *@
                     @if (!string.IsNullOrEmpty(_pineAddFeedback))
@@ -231,11 +211,8 @@
     private string _importFeedback = "";
     private bool _importSuccess;
 
-    // Pine transpiler
+    // Pine Script
     private string _pineCode = "";
-    private string _transpileFeedback = "";
-    private bool _transpileOk;
-    private string[] _transpileWarnings = Array.Empty<string>();
     private string[] _pineMessages = Array.Empty<string>();
     private string _pineAddFeedback = "";
     private string _pineMessagesLabel = "Pine Script errors";
@@ -527,34 +504,6 @@
         {
             _importFeedback = $"Import failed: {ex.Message}";
         }
-    }
-
-    private void TranspilePine()
-    {
-        _transpileFeedback = "";
-        _transpileOk = false;
-        _transpileWarnings = Array.Empty<string>();
-
-        if (string.IsNullOrWhiteSpace(_pineCode))
-        { _transpileFeedback = "Pine code is empty."; return; }
-
-        var transpiler = new PineTranspiler();
-        var result = transpiler.Transpile(_pineCode);
-        _transpileWarnings = result.Warnings;
-
-        if (!result.Success)
-        { _transpileFeedback = "Transpile failed: " + string.Join("; ", result.Errors); return; }
-
-        // Create a new script entry with the generated C# code
-        var scriptName = Regex.Match(_pineCode, @"indicator\s*\([""']([^""']+)[""']").Groups[1].Value;
-        if (string.IsNullOrEmpty(scriptName)) scriptName = "Pine Script";
-        var s = new CustomScript(Guid.NewGuid().ToString(), scriptName, result.CSharpCode, false);
-        _scripts.Add(s);
-        PersistScripts();
-        SelectScript(s.Id);
-        _pineCode = "";
-        _transpileFeedback = $"Transpiled to C# — review and compile.";
-        _transpileOk = true;
     }
 
     private void AddPineToChart()

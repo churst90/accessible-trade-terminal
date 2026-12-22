@@ -179,6 +179,10 @@ spoken once, and nothing is deleted.
 The "Transpile from Pine Script v5" box and `PineTranspiler.cs` are removed when the new import
 covers what it claimed. Its 8 tests go with it. The C# script editor and `.atpkg` stay.
 
+Done 2026-12-22 in phase 7: `PineTranspiler.cs`, `PineTranspilerWarningsTests.cs` and the
+Transpile button are gone. The paragraphs above that describe the transpiler record what was
+there on 2026-12-20; the file no longer exists.
+
 ## Sources and existing engines (evaluated 2026-12-21)
 
 Cody asked (2026-12-21) whether a public language reference or library could do some of this without

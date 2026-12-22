@@ -967,7 +967,7 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
 ### Open (status unclear, check)
 - [ ] A script strategy cannot reach the host services a script strategy might want. Filed out (archive 17032)
-- [ ] Pine dialect fidelity was not assessed. `Core/PineScript/PineTranspiler.cs` (649 lines) (archive 17132)
+- [x] Pine dialect fidelity was not assessed. `Core/PineScript/PineTranspiler.cs` (649 lines) (archive 17132). Closed 2026-12-22: the transpiler is removed (Pine design D8); Pine now runs through the parser, binder and runtime in `Core/PineScript/`, checked against TradingView captures (`docs/PINE_COVERAGE.md`).
 
 ### Still open from the patch's own list (status unclear, check)
 - [ ] The impossible tab. Nothing validates a symbol/provider pair on workspace restore — (archive 17279)
