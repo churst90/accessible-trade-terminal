@@ -184,18 +184,19 @@
                             @foreach (var w in _transpileWarnings) { <div>&#9888; @w</div> }
                         </div>
                     }
-                    @if (_pineMessages.Length > 0)
-                    {
-                        <div role="alert" style="background:#2a0000; border:1px solid #f44; border-radius:4px; padding:6px 10px; font-size:0.78rem; color:#f88;">
-                            @foreach (var m in _pineMessages) { <div>@m</div> }
-                        </div>
-                    }
+                    @* The outcome is spoken once through the app's speech (SayPine); the text here
+                       is for reading back, so neither it nor the list is a live region. *@
                     @if (!string.IsNullOrEmpty(_pineAddFeedback))
                     {
-                        <span role="status" aria-live="polite"
-                              style="color:@(_pineAddOk ? "#8f8" : "#f88"); font-size:0.85rem;">
+                        <p style="margin:0; color:@(_pineAddOk ? "#8f8" : "#f88"); font-size:0.85rem;">
                             @_pineAddFeedback
-                        </span>
+                        </p>
+                    }
+                    @if (_pineMessages.Length > 0)
+                    {
+                        <ul aria-label="@_pineMessagesLabel" style="margin:0; background:#2a0000; border:1px solid #f44; border-radius:4px; padding:6px 10px 6px 24px; font-size:0.78rem; color:#f88;">
+                            @foreach (var m in _pineMessages) { <li>@m</li> }
+                        </ul>
                     }
                 </div>
             </details>
@@ -237,6 +238,7 @@
     private string[] _transpileWarnings = Array.Empty<string>();
     private string[] _pineMessages = Array.Empty<string>();
     private string _pineAddFeedback = "";
+    private string _pineMessagesLabel = "Pine Script errors";
     private bool _pineAddOk;
 
     private const string _codePlaceholder =
@@ -562,8 +564,7 @@
         _pineAddOk = false;
         if (string.IsNullOrWhiteSpace(_pineCode))
         {
-            _pineAddFeedback = "Pine code is empty.";
-            StateHasChanged();
+            SayPine("Pine code is empty.", ok: false);
             return;
         }
 
@@ -572,30 +573,32 @@
         if (provider.Diagnostics.Count > 0)
         {
             _pineMessages = provider.Diagnostics.Select(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.DiagnosticLine).ToArray();
+            _pineMessagesLabel = "Pine Script errors";
             string sentence = AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.CompileErrorSentence(
                 provider.Title, provider.Diagnostics);
-            _pineAddFeedback = sentence;
-            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error, sentence, false, false,
-                Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
             JournalService.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script",
                 Store.State.Identity.Symbol, sentence));
-            StateHasChanged();
+            SayPine(sentence, ok: false);
             return;
         }
         if (provider.Unsupported.Count > 0)
         {
             _pineMessages = provider.Unsupported
                 .Select(u => $"Line {u.Span.Line}, column {u.Span.Column}: {u.Message}").ToArray();
-            _pineAddFeedback = "This script uses features the terminal does not support yet.";
-            StateHasChanged();
+            _pineMessagesLabel = "Features not supported yet";
+            int n = provider.Unsupported.Count;
+            string unsupported = $"This script uses {n} {(n == 1 ? "feature" : "features")} the terminal does not support yet. The list is below the Add button.";
+            JournalService.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script",
+                Store.State.Identity.Symbol, unsupported));
+            SayPine(unsupported, ok: false);
             return;
         }
 
         var meta = provider.GetIndicators().FirstOrDefault();
-        if (meta == null)
+        // No plot, level, fill, tint or marker: adding it would make an empty, silent series.
+        if (meta == null || meta.Components.Count == 0)
         {
-            _pineAddFeedback = "The script draws nothing.";
-            StateHasChanged();
+            SayPine("The script draws nothing.", ok: false);
             return;
         }
 
@@ -604,9 +607,17 @@
         var series = Store.State.ActiveSeries.FirstOrDefault(s =>
             string.Equals(s.IndicatorCode, meta.Code, StringComparison.OrdinalIgnoreCase));
         EventBus.Publish(new IndicatorUpdatedEvent(series?.Id));
-        _pineAddFeedback = $"Added {meta.Name}: {provider.PlotCount} plots, {provider.LevelCount} levels.";
-        _pineAddOk = true;
-        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, _pineAddFeedback, false, false,
+        SayPine(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.AddedSentence(
+            meta.Name, provider.PlotCount, provider.LevelCount), ok: true);
+    }
+
+    /// <summary>Every outcome of "Add to chart as Pine Script" is shown and spoken once, on the
+    /// Interface channel, never interrupting.</summary>
+    private void SayPine(string sentence, bool ok)
+    {
+        _pineAddFeedback = sentence;
+        _pineAddOk = ok;
+        EventBus.Publish(new FeedbackRequestEvent(ok ? FeedbackType.StateChange : FeedbackType.Error, sentence, false, false,
             Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
         StateHasChanged();
     }

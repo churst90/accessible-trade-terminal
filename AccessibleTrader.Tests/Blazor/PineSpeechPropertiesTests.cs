@@ -81,6 +81,44 @@ public sealed class PineSpeechPropertiesTests
     }
 
     [Fact]
+    public void Colour_checkbox_follows_this_charts_bars_and_a_click_is_the_users_choice()
+    {
+        // The probe default says no, but this chart's 10 bars change colour once: the gate on the
+        // loaded bars says yes, and the box shows that. Unticking it stores the user's choice.
+        using var h = new BlazorTestHarness();
+        var series = PineSeries("pine-3", "plot", "Momentum", "", say: false);
+        series.Data.ComponentData["p0"] = Enumerable.Range(1, 10).Select(i => (double)i).ToArray();
+        series.Data.ComponentData["p0_argb"] = Enumerable.Range(0, 10)
+            .Select(i => i < 5 ? (double)0xFF00BCD4 : (double)0xFFF23645).ToArray();
+        var cut = Open(h, series);
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Speech").Click();
+
+        var input = cut.FindAll("label").First(l => l.TextContent.Contains("Say colour changes"))
+            .QuerySelector("input[type='checkbox']")!;
+        Assert.True(input.HasAttribute("checked"));
+        var hint = cut.Find("#" + input.GetAttribute("aria-describedby"));
+        Assert.Contains("so changes are spoken by default", hint.TextContent);
+
+        input.Change(false);
+        Assert.False(cut.FindAll("label").First(l => l.TextContent.Contains("Say colour changes"))
+            .QuerySelector("input[type='checkbox']")!.HasAttribute("checked"));
+        cut.Find("#props-save").Click();
+        h.WorkspaceStore.Received().Dispatch(Arg.Is<UpdateSeriesAction>(a =>
+            a.Series.Single(x => x.Id == "pine-3").Components[0].UserSayColourChanges == false));
+    }
+
+    [Fact]
+    public void Colour_checkbox_without_a_note_points_at_nothing()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = Open(h, PineSeries("pine-4", "plot", "Momentum", "", say: true));
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Speech").Click();
+        var input = cut.FindAll("label").First(l => l.TextContent.Contains("Say colour changes"))
+            .QuerySelector("input[type='checkbox']")!;
+        Assert.False(input.HasAttribute("aria-describedby"));
+    }
+
+    [Fact]
     public async Task Settings_has_the_global_say_emoji_names_switch_on_by_default()
     {
         using var h = new BlazorTestHarness();

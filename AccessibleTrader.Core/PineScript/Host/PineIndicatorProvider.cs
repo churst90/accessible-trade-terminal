@@ -100,6 +100,19 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
                $"First, line {first.Span.Line}: {message}.";
     }
 
+    /// <summary>What adding a script says: counts with their own plural, then the key that starts
+    /// its narration, since a new series is not narrated until it is picked with N.</summary>
+    public static string AddedSentence(string name, int plots, int levels)
+    {
+        static string Count(int n, string one) => n switch
+        {
+            0 => "no " + one + "s",
+            1 => "1 " + one,
+            _ => n.ToString(CultureInfo.InvariantCulture) + " " + one + "s",
+        };
+        return $"Added {name}: {Count(plots, "plot")}, {Count(levels, "level")}. Press N on it to narrate it.";
+    }
+
     public static string DiagnosticLine(PineDiagnostic d) =>
         $"Line {d.Span.Line}, column {d.Span.Column}: {d.Message}";
 
@@ -579,17 +592,18 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         if (marker)
         {
             int pct = PineSpeech.MarkerDensityPercent(plot.Values, zeroMeansNoDraw: zeroMeansNoDraw);
+            // Defaults before this chart has data only; the narration gate itself is measured on
+            // the loaded bars (PineSpeech.IsQuietByDensity), and a dense marker is never muted.
             if (pct > PineSpeech.MarkerDensityPct)
-            {
-                meta.DefaultIsMuted = true;
-                meta.SpeechNote = $"Fires on {pct}% of bars.";
-            }
+                meta.SpeechNote = $"Fires on {pct}% of bars, so it is not narrated at bar close until you pick it with N.";
         }
         else
         {
             var colours = ToNullableColours(plot.Colours);
             var gate = PineSpeech.ComputeColourGate(plot.Values, colours, PlotUsesGradient(plot));
-            meta.PineIsGradient = gate.Gradient;
+            // Gradient here means the script asked for one; a sweep of many names is measured on
+            // the chart's loaded bars (PineSpeech.IsSmooth).
+            meta.PineIsGradient = PlotUsesGradient(plot);
             meta.DefaultSayColourChanges = gate.On;
             if (kind is PinePlotKind.Line or PinePlotKind.Candle or PinePlotKind.OhlcBar or PinePlotKind.Background or PinePlotKind.BarColour)
                 meta.SpeechNote = gate.Description;

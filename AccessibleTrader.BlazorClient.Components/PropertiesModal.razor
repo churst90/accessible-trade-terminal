@@ -1,6 +1,7 @@
 @using AccessibleTrader.Core.Services
 @using AccessibleTrader.Core.Models
 @using AccessibleTrader.Core.Services.Audio
+@using AccessibleTrader.Core.PineScript.Host
 @using AccessibleTrader.Sdk.Models
 @using System.Collections.Immutable
 @inject IWorkspaceStore Store
@@ -740,26 +741,34 @@
                                         string pineId = "pine-speech-" + Slug(comp.Name);
                                         bool colourKind = comp.PineKind is "plot" or "bgcolor" or "barcolor" or "fill" or "candle" or "ohlcbar";
                                         string colourLabel = comp.PineKind == "bgcolor" ? "Say tint changes" : "Say colour changes";
-                                        <p id="@(pineId)-note" style="font-size:0.78rem; color:var(--text-muted); margin:2px 0 8px;">
-                                            @if (!string.IsNullOrEmpty(comp.ScriptOutputName)) { <text>@comp.ScriptOutputName. </text> }
-                                            @if (!string.IsNullOrEmpty(comp.ScriptLine)) { <text>@comp.ScriptLine. </text> }
-                                            @if (!string.IsNullOrEmpty(comp.SpeechNote)) { <text>@comp.SpeechNote</text> }
-                                        </p>
+                                        // Measured on this chart's loaded bars, not the import probe.
+                                        string? pineNote = PineSpeech.LoadedSpeechNote(_series, comp);
+                                        string source = string.Join(" ", new[] { comp.ScriptOutputName, comp.ScriptLine }
+                                            .Where(t => !string.IsNullOrEmpty(t)).Select(t => t + "."));
+                                        @if (source.Length > 0 || (!colourKind && !string.IsNullOrEmpty(pineNote)))
+                                        {
+                                            <p id="@(pineId)-note" style="font-size:0.78rem; color:var(--text-muted); margin:2px 0 8px;">
+                                                @source @if (!colourKind) { @pineNote }
+                                            </p>
+                                        }
                                         @if (colourKind)
                                         {
                                             <div class="modal-row">
                                                 <label for="@(pineId)-colour">
                                                     <input id="@(pineId)-colour" type="checkbox"
                                                            aria-label="@colourLabel for @CompLabel(comp)"
-                                                           aria-describedby="@(pineId)-colour-hint"
-                                                           checked="@comp.SayColourChanges"
-                                                           @onchange="e => comp.SayColourChanges = (bool)(e.Value ?? false)" />
+                                                           aria-describedby="@(string.IsNullOrEmpty(pineNote) ? null : pineId + "-colour-hint")"
+                                                           checked="@PineSpeech.SaysColourChanges(_series, comp)"
+                                                           @onchange="e => comp.UserSayColourChanges = (bool)(e.Value ?? false)" />
                                                     @colourLabel
                                                 </label>
                                             </div>
-                                            <p id="@(pineId)-colour-hint" style="font-size:0.75rem; color:var(--text-muted); margin:2px 0 8px;">
-                                                @comp.SpeechNote
-                                            </p>
+                                            @if (!string.IsNullOrEmpty(pineNote))
+                                            {
+                                                <p id="@(pineId)-colour-hint" style="font-size:0.75rem; color:var(--text-muted); margin:2px 0 8px;">
+                                                    @pineNote
+                                                </p>
+                                            }
                                         }
                                     }
 

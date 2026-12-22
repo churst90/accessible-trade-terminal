@@ -272,6 +272,18 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// and Red Diamond (55%). Not Cipher B's cross dots (80% and 65%), drawn as plain dots.</summary>
         internal const byte FaintBelowAlpha = 153;
 
+        /// <summary>The hue word without "dark" or "light", and with teal counted as green: two
+        /// colours in one family read as the same candle colour. Teal folds into green because the
+        /// default theme's rising candle is teal (#26A69A), so a script painting its rising bars
+        /// color.green is saying what the candle already says.</summary>
+        public static string HueFamily(SKColor c)
+        {
+            string name = HueName(c.WithAlpha(255));
+            if (name.StartsWith("dark ", StringComparison.Ordinal)) name = name[5..];
+            else if (name.StartsWith("light ", StringComparison.Ordinal)) name = name[6..];
+            return name == "teal" ? "green" : name;
+        }
+
         private static string HueName(SKColor c)
         {
             c.ToHsl(out float h, out float s, out float l);   // h 0–360, s and l 0–100

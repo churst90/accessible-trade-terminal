@@ -81,7 +81,10 @@ public static class PineEmojiNames
         ["▲"] = "up triangle", ["▼"] = "down triangle", ["▶"] = "right triangle", ["◀"] = "left triangle",
         ["◆"] = "diamond", ["◇"] = "white diamond", ["■"] = "black square", ["□"] = "white square",
         ["●"] = "circle", ["○"] = "white circle", ["★"] = "star", ["☆"] = "white star",
-        ["✚"] = "heavy plus sign", ["✛"] = "heavy plus sign", ["✜"] = "heavy plus sign",
+        ["✚"] = "heavy plus sign", ["✛"] = "open centre cross", ["✜"] = "heavy open centre cross",
+        ["✓"] = "check mark", ["✘"] = "heavy ballot x", ["△"] = "white up triangle", ["▽"] = "white down triangle",
+        ["▷"] = "white right triangle", ["◁"] = "white left triangle", ["▴"] = "small up triangle", ["▾"] = "small down triangle",
+        ["➤"] = "right arrowhead", ["➜"] = "heavy round tipped right arrow", ["⮝"] = "up arrowhead", ["⮟"] = "down arrowhead",
         ["↑"] = "up arrow", ["↓"] = "down arrow", ["→"] = "right arrow", ["←"] = "left arrow",
         ["↔"] = "left right arrow", ["↕"] = "up down arrow", ["↗"] = "up right arrow", ["↘"] = "down right arrow",
         ["↖"] = "up left arrow", ["↙"] = "down left arrow", ["⇧"] = "upwards white arrow",
@@ -103,14 +106,16 @@ public static class PineEmojiNames
     public static bool LooksLikeEmojiOrSymbol(int codePoint)
     {
         if (codePoint < 0x80) return false;
+        // 0x2190-0x2BFF covers arrows, technical, shapes, dingbats and the arrow supplement;
+        // 0x1F000 and up covers every emoji block, regional indicators (flags) among them.
         return codePoint >= 0x1F000
             || codePoint is >= 0x2190 and <= 0x2BFF
-            || codePoint is >= 0x2300 and <= 0x23FF
-            || codePoint is >= 0x25A0 and <= 0x25FF
-            || codePoint is >= 0x2600 and <= 0x27BF
-            || codePoint is >= 0xFE00 and <= 0xFE0F
-            || codePoint is >= 0x1F1E6 and <= 0x1F1FF;
+            || codePoint is >= 0xFE00 and <= 0xFE0F;
     }
+
+    /// <summary>A regional indicator letter (two of them make a flag), as its capital letter.</summary>
+    public static char? RegionalLetter(int codePoint)
+        => codePoint is >= 0x1F1E6 and <= 0x1F1FF ? (char)('A' + codePoint - 0x1F1E6) : null;
 
     public static string? NameOf(int codePoint)
     {

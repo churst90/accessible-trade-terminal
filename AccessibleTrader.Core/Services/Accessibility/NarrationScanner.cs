@@ -75,6 +75,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
         {
             public string? Last;
             public bool HavePrevious;
+            /// <summary>The bar last scanned: a repeated scan of one close must not count twice
+            /// toward the brake or its release.</summary>
+            public int LastBar = -1;
             public int ConsecutiveChanges;
             public int Stable;
             public bool BrakeActive;
@@ -309,7 +312,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (!SeriesNarrationScope.ComponentNarrates(series, comp)) continue;
                 if (!IsMarkerDisplayType(comp.DisplayType)) continue;
                 if (comp.UsesGradientSpeech) continue;
-                if (PineSpeech.IsPine(series) && comp.PineIsContinuous) continue;
+                if (PineSpeech.IsPine(series) && PineSpeech.IsContinuous(series, comp)) continue;
+                // A Pine marker that fires on most bars is not narrated unless picked with N.
+                if (PineSpeech.IsPine(series) && PineSpeech.IsQuietByDensity(series, comp)) continue;
 
                 // A mark painted in hindsight (a low drawn on the bar it happened, found bars
                 // later) is spoken on a bar close only: an intra-bar tick can paint it and the
@@ -723,7 +728,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 if (comp.IsZoneLine || comp.UsesGradientSpeech) continue;
                 if (PineSpeech.IsPine(series) && comp.PineKind is "fill" or "bgcolor" or "barcolor" or "alert") continue;
                 if (IsMarkerDisplayType(comp.DisplayType)
-                    && !(PineSpeech.IsPine(series) && comp.PineIsContinuous)) continue;
+                    && !(PineSpeech.IsPine(series) && PineSpeech.IsContinuous(series, comp))) continue;
 
                 if (comp.DisplayType == ComponentDisplayType.Oscillator) return comp;
                 // Line, histogram OR bar. The real Volume component is a Bar (CoreIndicatorProvider),
@@ -733,7 +738,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 // histogram. Match production, not the fixture.
                 if (fallback == null &&
                     (comp.DisplayType == ComponentDisplayType.Line || SeriesNarrationScope.IsReadingDisplay(comp.DisplayType)
-                     || (PineSpeech.IsPine(series) && comp.PineIsContinuous)))
+                     || (PineSpeech.IsPine(series) && PineSpeech.IsContinuous(series, comp))))
                     fallback = comp;
             }
             return fallback;
@@ -1458,7 +1463,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             _pineSeedBar[series.Id] = idx;
             foreach (var comp in series.Components)
             {
-                if (!IsPineColourComponent(comp)) continue;
+                if (!IsPineColourComponent(series, comp)) continue;
                 string key = $"{series.Id}:{comp.Name}";
                 var st = new PineColourState();
                 var arr = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
@@ -1484,9 +1489,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
             }
         }
 
-        private static bool IsPineColourComponent(ComponentConfig comp)
+        private static bool IsPineColourComponent(ChartSeries series, ComponentConfig comp)
             => comp.PineKind is "plot" or "bgcolor" or "barcolor" or "fill" or "candle" or "ohlcbar"
-               && !(comp.PineKind == "plot" && !comp.PineIsContinuous
+               && !(comp.PineKind == "plot" && !PineSpeech.IsContinuous(series, comp)
                     && comp.DisplayType is ComponentDisplayType.Dot or ComponentDisplayType.Cross);
 
         private void ScanPineColourChanges(ChartSeries series, WorkspaceState state, int barIndex, ScanUtterance utterance)
@@ -1499,7 +1504,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             {
                 if (!comp.IsVisible || comp.IsMuted) continue;
                 if (!SeriesNarrationScope.ComponentNarrates(series, comp)) continue;
-                if (!IsPineColourComponent(comp)) continue;
+                if (!IsPineColourComponent(series, comp)) continue;
                 string key = $"{series.Id}:{comp.Name}";
                 if (!_pineColour.TryGetValue(key, out var st))
                 {
@@ -1508,6 +1513,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 }
                 var arr = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
                 if (arr.Length == 0 || barIndex >= arr.Length) continue;
+                if (barIndex == st.LastBar) continue;
+                st.LastBar = barIndex;
                 string name = PineSpeech.TextForSpeech(comp.DisplayName, sayEmoji);
                 if (comp.PineKind == "bgcolor")
                 {
@@ -1520,7 +1527,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     if (!st.HavePrevious) { st.HavePrevious = true; st.Last = null; continue; }
                     if (st.Last == null) continue;
                     st.Last = null;
-                    if (comp.SayColourChanges)
+                    if (PineSpeech.SaysColourChanges(series, comp))
                         utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key + ":colour",
                                       $"{name} not painted.");
                     continue;
@@ -1533,7 +1540,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 }
                 string? colour = PineSpeech.PineColourName(packed);
                 if (colour == null) continue;
-                if (!st.HavePrevious)
+                // A plot first drawn after a seed bar with no value is starting, not turning.
+                // (A bar colour that was "not painted" and is painted again is news, so only plots.)
+                if (!st.HavePrevious || (st.Last == null && comp.PineKind is "plot" or "candle" or "ohlcbar" or "fill"))
                 {
                     st.HavePrevious = true;
                     st.Last = colour;
@@ -1553,7 +1562,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 string? previous = st.Last;
                 st.Last = colour;
                 st.Stable = 0;
-                if (!comp.SayColourChanges) { st.ConsecutiveChanges = 0; continue; }
+                if (!PineSpeech.SaysColourChanges(series, comp)) { st.ConsecutiveChanges = 0; continue; }
                 if (comp.PineKind == "fill" && utterance.HasClauseAtTier(series.FriendlyName, ScanUtterance.TierCross))
                 {
                     st.ConsecutiveChanges = 0;
@@ -1591,12 +1600,27 @@ namespace AccessibleTrader.Core.Services.Accessibility
             if (st.Last == tint)
             {
                 if (tint != null) st.RunLength++;
+                st.ConsecutiveChanges = 0;
+                if (st.BrakeActive && ++st.Stable >= 3) { st.BrakeActive = false; st.Stable = 0; }
                 return;
             }
             string? previous = st.Last;
             st.Last = tint;
-            if (!comp.SayColourChanges) { st.RunLength = tint != null ? 1 : 0; return; }
+            st.Stable = 0;
+            if (!PineSpeech.SaysColourChanges(series, comp)) { st.RunLength = tint != null ? 1 : 0; st.ConsecutiveChanges = 0; return; }
             string key = $"{series.Id}:{comp.Name}:colour";
+            // The same brake as a plot colour: a tint changing on three closes in a row is said once,
+            // then held until it stays put for three closes.
+            if (st.BrakeActive) { st.RunLength = tint != null ? 1 : 0; return; }
+            if (++st.ConsecutiveChanges >= 3)
+            {
+                st.BrakeActive = true;
+                st.ConsecutiveChanges = 0;
+                st.RunLength = tint != null ? 1 : 0;
+                utterance.Add(ScanUtterance.TierOscillator, series.FriendlyName, key,
+                              $"{name} is changing every bar, not announcing it.");
+                return;
+            }
             if (previous == null && tint != null)
             {
                 st.RunLength = 1;
@@ -1630,7 +1654,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 : SpeechPriceFormatter.FormatPrice(val);
             string valueStr = val.ToString("F1", CultureInfo.InvariantCulture);
 
-            if (PineSpeech.IsPine(series) && PineSpeech.IsPineMarkerKind(comp))
+            if (PineSpeech.IsPine(series) && PineSpeech.IsPineMarkerKind(series, comp))
                 return PineSpeech.MarkerMessage(comp, price, val, state.SayEmojiNamesInScripts);
 
             return !string.IsNullOrEmpty(comp.SignalSpeechTemplate)

@@ -26,6 +26,7 @@ public static class PineStopBatch
     {
         public readonly object Gate = new();
         public readonly List<string> Names = new();
+        public readonly List<string> Texts = new();
         public readonly DateTime Started = DateTime.UtcNow;
         public IEventBus? EventBus;
         public IJournalService? Journal;
@@ -40,14 +41,14 @@ public static class PineStopBatch
 
     public static void BeginRestore() => Current.Value = new Batch();
 
-    internal static void Add(string name, IEventBus? eventBus, IJournalService? journal)
+    internal static void Add(string name, string text, IEventBus? eventBus, IJournalService? journal)
     {
         var batch = Current.Value;
         if (batch is null) return;
         bool arm = false;
         lock (batch.Gate)
         {
-            if (!batch.Names.Contains(name, StringComparer.Ordinal)) batch.Names.Add(name);
+            if (!batch.Names.Contains(name, StringComparer.Ordinal)) { batch.Names.Add(name); batch.Texts.Add(text); }
             batch.EventBus ??= eventBus;
             batch.Journal ??= journal;
             if (!batch.TimerArmed) { batch.TimerArmed = true; arm = true; }
@@ -68,19 +69,26 @@ public static class PineStopBatch
     {
         if (Interlocked.Exchange(ref batch.Flushed, 1) != 0) return;
         List<string> names;
+        List<string> texts;
         IEventBus? bus;
         IJournalService? journal;
         lock (batch.Gate)
         {
             names = batch.Names.ToList();
+            texts = batch.Texts.ToList();
             bus = batch.EventBus;
             journal = batch.Journal;
         }
         if (names.Count == 0 || bus is null) return;
-        string word = names.Count == 1 ? "script" : "scripts";
-        string text = $"{names.Count} imported {word} stopped: {string.Join(", ", names)}. Details in the indicator list.";
+        // One stop says its own full sentence (what stopped, where and why); several are named
+        // together, each one's sentence being in the Journal and the indicator list.
+        string text = names.Count == 1
+            ? texts[0]
+            : $"{names.Count} imported scripts stopped: {string.Join(", ", names)}. Details in the indicator list.";
         bus.Publish(new FeedbackRequestEvent(FeedbackType.Error, text, Interrupt: false,
             IsUserInitiated: false, Channel: SpeechChannel.Interface));
-        journal?.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script", null, text));
+        // Each stop wrote its own sentence to the Journal already; only the combined line is new.
+        if (names.Count > 1)
+            journal?.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script", null, text));
     }
 }

@@ -55,7 +55,7 @@ public class PineProviderErrorTests
         var buffer = Calc(p, meta.Code, bars);
         var r = buffer.GetResults();
 
-        string expected = "Squeeze Momentum stopped on 13 March 2026 at line 5: boom. It keeps its values up to the bar before.";
+        string expected = "Squeeze Momentum stopped on March 13 2026 at line 5: boom. It keeps its values up to the bar before.";
         var said = bus.Log.OfType<FeedbackRequestEvent>().ToList();
         Assert.Single(said);
         Assert.Equal(expected, said[0].Message);
@@ -135,7 +135,7 @@ public class PineProviderErrorTests
         var meta = p.GetIndicators().Single();
         Calc(p, meta.Code, Bars(4));
         string text = Assert.Single(bus.Log.OfType<FeedbackRequestEvent>()).Message!;
-        Assert.Contains("Looper stopped on 12 March 2026: one bar used more than 1 thousand steps, probably a loop (line ", text);
+        Assert.Contains("Looper stopped on March 12 2026: one bar used more than 1 thousand steps, probably a loop (line ", text);
         Assert.Equal(SpeechChannel.Interface, bus.Log.OfType<FeedbackRequestEvent>().Single().Channel);
     }
 
@@ -216,6 +216,36 @@ public class PineProviderErrorTests
         Calc(p1, p1.GetIndicators().Single().Code, Bars(3));
         PineStopBatch.Flush();
         Assert.Single(bus.Log.OfType<FeedbackRequestEvent>());
+    }
+
+    [Fact]
+    public void IntradayStopSaysTheTimeOfTheBar()
+    {
+        var bus = new SpyEventBus();
+        var source = "//@version=6\nindicator(\"Hourly\")\nplot(close, \"c\")\nif bar_index == 2\n    runtime.error(\"boom\")\n";
+        var p = new PineIndicatorProvider(source, bus, Substitute.For<IJournalService>());
+        var start = new DateTime(2026, 3, 12, 9, 0, 0, DateTimeKind.Utc);
+        var bars = Enumerable.Range(0, 5)
+            .Select(i => new Ohlcv(start.AddHours(i), 100 + i, 102 + i, 99 + i, 101 + i, 1000 + i)).ToList();
+        Calc(p, p.GetIndicators().Single().Code, bars);
+        string text = (Assert.Single(bus.Log.OfType<FeedbackRequestEvent>()).Message ?? "");
+        // The clock follows the user's zone setting, so only its shape is pinned.
+        Assert.Matches(@"^Hourly stopped on March 1[123], 2026, \d\d:\d\d at line 5: boom\.", text);
+    }
+
+    [Fact]
+    public void ARestoreWithOneStoppedScriptSaysItsFullSentenceAndJournalsItOnce()
+    {
+        var bus = new SpyEventBus();
+        var journal = Substitute.For<IJournalService>();
+        PineStopBatch.BeginRestore();
+        var p = new PineIndicatorProvider("//@version=6\nindicator(\"Solo\")\nplot(close, \"c\")\nruntime.error(\"boom\")", bus, journal);
+        Calc(p, p.GetIndicators().Single().Code, Bars(3));
+        Assert.Empty(bus.Log.OfType<FeedbackRequestEvent>());
+        PineStopBatch.Flush();
+        var said = Assert.Single(bus.Log.OfType<FeedbackRequestEvent>());
+        Assert.Equal("Solo stopped on March 12 2026 at line 4: boom. It keeps its values up to the bar before.", said.Message);
+        journal.Received(1).Add(Arg.Any<JournalEntry>());
     }
 
     [Fact]

@@ -234,6 +234,8 @@ namespace AccessibleTrader.Core.Services.Rendering
                     float y = ChartMath.MapY(data[abs], ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
                     top = y - plateH / 2f;
                 }
+                else if (anchor == MarkerAnchor.TopOfPane) top = ctx.Top + gap;
+                else if (anchor == MarkerAnchor.BottomOfPane) top = ctx.Bottom - gap - plateH;
                 else
                 {
                     var bar = ctx.Data[i];

@@ -2087,6 +2087,9 @@ namespace AccessibleTrader.Core.Services.Rendering
         /// </summary>
         internal static float ResolveMarkerY(RenderContext ctx, ComponentConfig comp, int i, double val, float reach = 0f)
         {
+            // Pine location.top and location.bottom: the pane's edge, whatever the bar or value.
+            if (comp.MarkerAnchor == MarkerAnchor.TopOfPane) return ctx.Top + 8f * ctx.Density + reach;
+            if (comp.MarkerAnchor == MarkerAnchor.BottomOfPane) return ctx.Bottom - 8f * ctx.Density - reach;
             if (comp.MarkerAnchor == MarkerAnchor.Value || i < 0 || i >= ctx.Data.Count)
                 return ChartMath.MapY(val, ctx.Top, ctx.Bottom, ctx.Min, ctx.Max, ctx.IsLogScale, ctx.IsInverted);
 

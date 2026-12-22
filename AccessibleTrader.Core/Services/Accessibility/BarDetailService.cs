@@ -409,18 +409,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 double val = data[index];
                 if (PineSpeech.IsPine(series) && comp.PineKind is "plot" or "candle" or "ohlcbar")
                 {
-                    string pLabel = comp.DisplayName ?? comp.Name;
-                    string pText = double.IsNaN(val) ? "no value" : SpeechPriceFormatter.FormatPrice(val);
-                    var pArgb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
-                    bool pDrawn = pArgb.Length == 0 || (index < pArgb.Length && PineSpeech.IsDrawn(pArgb[index]));
-                    if (!pDrawn && !double.IsNaN(val))
-                        sb.Append($"{pLabel} not drawn; value {pText}, ");
-                    else if (double.IsNaN(val))
-                        sb.Append($"{pLabel} no value, ");
-                    else
-                        sb.Append($"{pLabel} {pText}, ");
-                    if (string.IsNullOrEmpty(comp.PineTitle) && !string.IsNullOrEmpty(comp.ScriptLine))
-                        sb.Append(comp.ScriptLine + ", ");
+                    sb.Append(PineSpeech.DetailReading(series, comp, index, labelled: true)).Append(", ");
                     continue;
                 }
 
@@ -611,8 +600,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 {
                     if (double.IsNaN(v)) continue;
                     parts.Add(label);
-                    if (PineSpeech.IsPine(s) && string.IsNullOrEmpty(comp.PineTitle) && !string.IsNullOrEmpty(comp.ScriptLine))
-                        parts.Add(comp.ScriptLine);
+                    if (PineSpeech.IsPine(s) && PineSpeech.FromLine(comp) is { Length: > 0 } from)
+                        parts.Add(from);
                     continue;
                 }
 
@@ -622,16 +611,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     : SpeechPriceFormatter.FormatPrice(v);
                 if (PineSpeech.IsPine(s) && comp.PineKind is "plot" or "candle" or "ohlcbar")
                 {
-                    var pArgb = s.GetComponentData(comp.Name + ComponentCompanions.Argb);
-                    bool pDrawn = pArgb.Length == 0 || (index >= 0 && index < pArgb.Length && PineSpeech.IsDrawn(pArgb[index]));
-                    if (!pDrawn && !double.IsNaN(v))
-                        parts.Add($"{label} not drawn; value {text}");
-                    else if (double.IsNaN(v))
-                        parts.Add($"{label}: no value");
-                    else
-                        parts.Add(labelled ? $"{label} {text}" : text);
-                    if (string.IsNullOrEmpty(comp.PineTitle) && !string.IsNullOrEmpty(comp.ScriptLine))
-                        parts.Add(comp.ScriptLine);
+                    parts.Add(PineSpeech.DetailReading(s, comp, index, labelled));
                     continue;
                 }
                 if (double.IsNaN(v)) continue;

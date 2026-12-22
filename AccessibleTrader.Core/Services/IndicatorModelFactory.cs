@@ -235,6 +235,8 @@ namespace AccessibleTrader.Core.Services
                     fresh.UserIsAreaFill = saved.UserIsAreaFill;
                     fresh.UserDrawPath   = saved.UserDrawPath;
                     fresh.UserDisplayType = saved.UserDisplayType;
+                    // A Pine component's "say colour changes" choice; null follows the noise gate.
+                    fresh.UserSayColourChanges = saved.UserSayColourChanges;
                 }
             }
 

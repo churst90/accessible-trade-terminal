@@ -25,7 +25,7 @@ public sealed class PineSpeechControlTests
     {
         var bars = PineSpeechTestKit.Bars(200);
         var s = PineSpeechTestKit.Series(p, meta, bars, id: id);
-        s.Components[0].SayColourChanges = true;
+        s.Components[0].UserSayColourChanges = true;
         return s;
     }
 
@@ -47,7 +47,7 @@ public sealed class PineSpeechControlTests
         foreach (var mode in new[] { "muted", "hidden" })
         {
             var template = PineSpeechTestKit.Series(p, meta, bars, id: "pine-comp-" + mode);
-            template.Components[0].SayColourChanges = true;
+            template.Components[0].UserSayColourChanges = true;
             var scanner = new NarrationScanner(new IndicatorContextAnalyzer());
             var seed = PineSpeechTestKit.WithData(template, template.Components[0].Name,
                 new double[] { 1, 2, 3, 4 }, new double[] { 0xFF4CAF50, 0xFF4CAF50, 0xFF4CAF50, 0xFF4CAF50 });
@@ -68,7 +68,7 @@ public sealed class PineSpeechControlTests
         var (p, meta) = ColourScript();
         var bars = PineSpeechTestKit.Bars(4);
         var template = PineSpeechTestKit.Series(p, meta, bars, id: "pine-stop");
-        template.Components[0].SayColourChanges = true;
+        template.Components[0].UserSayColourChanges = true;
         var scanner = new NarrationScanner(new IndicatorContextAnalyzer());
         var seed = PineSpeechTestKit.WithData(template, template.Components[0].Name,
             new double[] { 1, 2, 3, 4 }, new double[] { 0xFF4CAF50, 0xFF4CAF50, 0xFF4CAF50, 0xFF4CAF50 });

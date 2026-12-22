@@ -74,7 +74,6 @@ public sealed partial class PineIndicatorProvider
 
         state.Runner = runner;
         state.SeenCount = bars;
-        UpdateSpeechGates(runner);
         WriteOutputs(runner, bars, buffer, bars);
     }
 
@@ -366,52 +365,6 @@ public sealed partial class PineIndicatorProvider
         }
     }
 
-    private void UpdateSpeechGates(PineRunner runner)
-    {
-        if (_metadata.Count == 0) return;
-        var components = _metadata[0].Components;
-        foreach (var binding in _bindings)
-        {
-            if (binding.ComponentIndex < 0 || binding.ComponentIndex >= components.Count) continue;
-            var meta = components[binding.ComponentIndex];
-            if (binding.IsFill)
-            {
-                PineFill? fill = binding.OutputId >= 0 && binding.OutputId < runner.Fills.Count
-                    ? runner.Fills[binding.OutputId] : null;
-                var colours = fill == null
-                    ? Array.Empty<double?>()
-                    : ToNullableColours(fill.Colours);
-                var gate = PineSpeech.ComputeColourGate(colours, binding.IsGradient);
-                meta.PineIsGradient = gate.Gradient;
-                meta.DefaultSayColourChanges = gate.On;
-                meta.SpeechNote = gate.Description;
-                continue;
-            }
-            PinePlotSeries? plot = binding.OutputId >= 0 && binding.OutputId < runner.Plots.Count
-                ? runner.Plots[binding.OutputId] : null;
-            if (plot == null) continue;
-            bool marker = binding.Kind is PinePlotKind.Shape or PinePlotKind.Character or PinePlotKind.Arrow;
-            if (marker)
-            {
-                int pct = PineSpeech.MarkerDensityPercent(plot.Values, zeroMeansNoDraw: binding.ZeroMeansNoDraw);
-                meta.SpeechNote = pct > PineSpeech.MarkerDensityPct ? $"Fires on {pct}% of bars." : null;
-                if (pct > PineSpeech.MarkerDensityPct) meta.DefaultIsMuted = true;
-                continue;
-            }
-            var gate2 = PineSpeech.ComputeColourGate(plot.Values, ToNullableColours(plot.Colours), PlotUsesGradient(plot));
-            meta.PineIsGradient = gate2.Gradient;
-            meta.DefaultSayColourChanges = gate2.On;
-            meta.SpeechNote = gate2.Description;
-            if (binding.Kind == PinePlotKind.Line && meta.DisplayType is ComponentDisplayType.Dot or ComponentDisplayType.Cross)
-            {
-                int valuePct = PineSpeech.MarkerDensityPercent(plot.Values);
-                bool continuous = valuePct > PineSpeech.MarkerDensityPct;
-                meta.PineIsContinuous = continuous;
-                binding.IsContinuous = continuous;
-            }
-        }
-    }
-
     private void WriteStoppedTail(IIndicatorResultBuffer buffer, int bars)
     {
         if (bars <= 0) return;
@@ -492,7 +445,7 @@ public sealed partial class PineIndicatorProvider
         }
 
         if (PineStopBatch.Active)
-            PineStopBatch.Add(name, _eventBus, _journal);
+            PineStopBatch.Add(name, text, _eventBus, _journal);
         else
             _eventBus?.Publish(new FeedbackRequestEvent(FeedbackType.Error, text,
                 Interrupt: false, IsUserInitiated: false, Channel: SpeechChannel.Interface));
@@ -500,12 +453,16 @@ public sealed partial class PineIndicatorProvider
         _journal?.Add(new JournalEntry(DateTime.UtcNow, JournalEntryKind.Error, "Pine Script", symbol, text));
     }
 
+    /// <summary>The bar's date as the rest of the app says it: the date alone on a daily chart,
+    /// date and clock intraday, in the user's speech clock and zone.</summary>
     private static string DateAt(ReadOnlySpan<Ohlcv> data, int index)
     {
-        if (data.Length == 0) return DateTime.UnixEpoch.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+        if (data.Length == 0) return "the first bar";
         int i = Math.Clamp(index, 0, data.Length - 1);
-        var date = DateTime.SpecifyKind(data[i].Date.Date, DateTimeKind.Unspecified);
-        return date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+        int barSeconds = data.Length >= 2 && data[1].Date > data[0].Date
+            ? (int)Math.Min(int.MaxValue, (data[1].Date - data[0].Date).TotalSeconds)
+            : 86400;
+        return PlaybackNarration.DateText(data[i].Date, barSeconds);
     }
 
     private static string StepsWords(int limit)

@@ -415,6 +415,9 @@ namespace AccessibleTrader.Sdk.Models
         public bool PineIsContinuous { get; set; }
         /// <summary>Whether bar-close colour changes are spoken for this Pine component (default from the noise gate).</summary>
         public bool SayColourChanges { get; set; }
+        /// <summary>The user's choice for <see cref="SayColourChanges"/>; null = never chose, follow
+        /// the noise gate on the chart's loaded bars (PineSpeech.SaysColourChanges).</summary>
+        public bool? UserSayColourChanges { get; set; }
         /// <summary>Note shown in Properties with the gate/density numbers.</summary>
         public string? SpeechNote { get; set; }
         /// <summary>Spoken name of a Pine fill's upper bound (plot title or level title).</summary>
@@ -484,7 +487,7 @@ namespace AccessibleTrader.Sdk.Models
                 PineKind = PineKind, ScriptLine = ScriptLine, ScriptOutputName = ScriptOutputName,
                 PineTitle = PineTitle, PineText = PineText, PineFallbackName = PineFallbackName,
                 PineFormat = PineFormat, PinePrecision = PinePrecision, PineIsGradient = PineIsGradient,
-                PineIsContinuous = PineIsContinuous, SayColourChanges = SayColourChanges, SpeechNote = SpeechNote,
+                PineIsContinuous = PineIsContinuous, SayColourChanges = SayColourChanges, UserSayColourChanges = UserSayColourChanges, SpeechNote = SpeechNote,
                 PineFillUpperName = PineFillUpperName, PineFillLowerName = PineFillLowerName
             };
         }

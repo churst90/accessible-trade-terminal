@@ -259,6 +259,28 @@ public sealed class ChartFrameRenderingTests
     }
 
     /// <summary>
+    /// Pine's location.top and location.bottom sit at the pane's edges whatever the bar or the
+    /// value: a sub-pane script's top marker must not be placed at the candle's high on the
+    /// oscillator's scale (off the pane), nor at its own value.
+    /// </summary>
+    [Fact]
+    public void PaneEdgeMarkersSitAtThePaneEdgesNotTheBar()
+    {
+        var theme = Theme();
+        var bars = Bars(4, i => (100, 104));
+        using var surface = new SKCanvas(new SKBitmap(W, H));
+        var ctx = Ctx(surface, bars, theme, min: 0, max: 1);
+
+        var top = new ComponentConfig { Name = "m", MarkerAnchor = MarkerAnchor.TopOfPane };
+        var bottom = new ComponentConfig { Name = "m", MarkerAnchor = MarkerAnchor.BottomOfPane };
+
+        float yTop = StandardRenderers.ResolveMarkerY(ctx, top, 0, 1);
+        float yBottom = StandardRenderers.ResolveMarkerY(ctx, bottom, 0, 1);
+        Assert.InRange(yTop, ctx.Top, ctx.Top + (ctx.Bottom - ctx.Top) / 4f);
+        Assert.InRange(yBottom, ctx.Bottom - (ctx.Bottom - ctx.Top) / 4f, ctx.Bottom);
+    }
+
+    /// <summary>
     /// A doji has no range to pad with, so the gap comes off the price instead. Without that floor
     /// the marker lands exactly on the bar and the anchor means nothing.
     /// </summary>

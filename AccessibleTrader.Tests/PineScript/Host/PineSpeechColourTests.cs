@@ -20,7 +20,7 @@ public sealed class PineSpeechColourTests
             plot(close, "{title}", color=bar_index % 2 == 0 ? color.green : color.red)
             """, "indicator(\"Test\", overlay=true)");
         var series = PineSpeechTestKit.Series(p, meta, PineSpeechTestKit.Bars(4), id: "pine-colour");
-        series.Components[0].SayColourChanges = true;
+        series.Components[0].UserSayColourChanges = true;
         return series;
     }
 
@@ -203,7 +203,7 @@ public sealed class PineSpeechColourTests
             bgcolor(bar_index % 2 == 0 ? color.green : color.red, title="Tint")
             """, "indicator(\"Test\", overlay=true)");
         var t = PineSpeechTestKit.Series(p, meta, PineSpeechTestKit.Bars(8), id: "pine-bg");
-        t.Components[0].SayColourChanges = true;
+        t.Components[0].UserSayColourChanges = true;
         var bars = PineSpeechTestKit.Bars(12);
         var vals = new double[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
         // seed bar 0 green, bar1 green same, bar2 clear (run=2 -> no cleared), bar3 red start,
@@ -237,7 +237,7 @@ public sealed class PineSpeechColourTests
             barcolor(bar_index % 2 == 0 ? color.green : color.red, title="Paint")
             """, "indicator(\"Test\", overlay=true)");
         var t = PineSpeechTestKit.Series(p, meta, PineSpeechTestKit.Bars(4), id: "pine-bar");
-        t.Components[0].SayColourChanges = true;
+        t.Components[0].UserSayColourChanges = true;
         var bars = PineSpeechTestKit.Bars(4);
         var vals = new double[] { 1, 2, 3, 4 };
         var argb = Packed(0xFF4CAF50, 0xFFF23645, 0xFFF23645, 0xFF4CAF50);
@@ -262,7 +262,7 @@ public sealed class PineSpeechColourTests
             """, "indicator(\"Test\", overlay=true)");
         var template = PineSpeechTestKit.Series(p, meta, PineSpeechTestKit.Bars(4), id: "pine-fillcross");
         var fill = template.Components.First(c => c.PineKind == "fill");
-        fill.SayColourChanges = true;
+        fill.UserSayColourChanges = true;
         var bars = PineSpeechTestKit.Bars(4);
         bars[0] = new Ohlcv(bars[0].Date, 95, 96, 94, 95, 10);
         bars[1] = new Ohlcv(bars[1].Date, 95, 106, 94, 105, 10);

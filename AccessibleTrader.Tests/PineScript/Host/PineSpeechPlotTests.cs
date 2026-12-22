@@ -4,7 +4,12 @@ using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Indicators;
+using AccessibleTrader.Core.Services.Theming;
+using AccessibleTrader.Sdk.Enums;
+using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Theming;
+using NSubstitute;
 using AccessibleTrader.Tests.Mocks;
 using Xunit;
 
@@ -176,7 +181,31 @@ public sealed class PineSpeechPlotTests
         new BarDetailService(bus).AnnounceDetails(state);
         string said = string.Join(" ", bus.Log.OfType<AnnouncementEvent>().Select(a => a.Message));
         Assert.Contains("not drawn; value 63512.30", said);
-        Assert.Contains("plot(close)", said);
+        // Where the output comes from, not the code itself (that is in Properties).
+        Assert.Matches(@"not drawn; value 63512\.30, from line \d+", said);
+        Assert.DoesNotContain("plot(close)", said);
+    }
+
+    [Fact]
+    public void Detail_key_on_a_hidden_focused_Pine_series_reads_the_same_way()
+    {
+        // A hidden focused series is read by its own fact, not the ladder: the same words.
+        var (p, meta) = PineSpeechTestKit.Load("""
+            plot(close)
+            """, "indicator(\"Test\")");
+        var bars = PineSpeechTestKit.Bars(3);
+        var series = PineSpeechTestKit.Series(p, meta, bars, id: "pine-detail-hidden");
+        series.IsVisible = false;
+        var comp = series.Components[0];
+        PineSpeechTestKit.SetComponentData(series, comp.Name, new[] { 63512.3, 63520.0, 63530.0 });
+        PineSpeechTestKit.SetComponentData(series, comp.Name + ComponentCompanions.Argb,
+            new double[] { 0x00F23645, 0xFFF23645, 0xFFF23645 });
+        var state = FocusedState(bars, series) with { CurrentDataIndex = 0 };
+        var bus = new SpyEventBus();
+        new BarDetailService(bus).AnnounceDetails(state);
+        string said = string.Join(" ", bus.Log.OfType<AnnouncementEvent>().Select(a => a.Message));
+        Assert.Matches(@"not drawn; value 63512\.30, from line \d+", said);
+        Assert.DoesNotContain("plot(close)", said);
     }
 
     [Fact]
@@ -280,6 +309,7 @@ public sealed class PineSpeechPlotTests
         Assert.DoesNotContain("Painted", sweep);
         // On bar 2 the app's own candle is red too: no painted clause even though arrival at a new bar.
         string sameAsApp = Point(f, state with { CurrentDataIndex = 2 }, candle, bars[2]);
+        Assert.DoesNotContain("Painted", sameAsApp);
 
         // Barcolor green over a rising (green) candle never says painted.
         var (pg, metag) = PineSpeechTestKit.Load("""
@@ -293,6 +323,20 @@ public sealed class PineSpeechPlotTests
         var stateG = state with { ActiveSeries = ImmutableList.Create(candle, greenPaint) };
         string notDifferent = Point(new SpeechFormatter(), stateG, candle, bars[0]);
         Assert.DoesNotContain("Painted", notDifferent);
+
+        // The comparison is with the theme's own candle, not the word "green": the default
+        // theme's rising candle is teal (one family with green, so silent above), and on a theme
+        // whose rising candles are blue the same green paint is a different colour and is said.
+        var blueTheme = BaseThemeResolver.Resolve(ThemeType.Classic) with
+        {
+            CandleBullishBody = new SkiaSharp.SKColor(0x21, 0x96, 0xF3),
+            CandleBearishBody = new SkiaSharp.SKColor(0xFF, 0x98, 0x00),
+        };
+        var themes = NSubstitute.Substitute.For<IThemeService>();
+        themes.Current.Returns(blueTheme);
+        var blueFormatter = new SpeechFormatter(Microsoft.Extensions.Logging.Abstractions.NullLogger<SpeechFormatter>.Instance,
+            themeService: themes);
+        Assert.Contains("Painted green by Paint.", Point(blueFormatter, stateG, candle, bars[0]));
     }
 
     [Fact]
@@ -313,8 +357,9 @@ public sealed class PineSpeechPlotTests
         Assert.Equal("Diamond top of pane", byName["Diamond top of pane"].DisplayName);
 
         var busy = byName["Busy"];
-        Assert.True(busy.IsMuted);
-        Assert.Equal("Fires on 50% of bars.", busy.SpeechNote);
+        // Dense: never muted (it is still arrowed and drawn), only kept out of bar-close narration.
+        Assert.False(busy.IsMuted);
+        Assert.StartsWith("Fires on 50% of bars, so it is not narrated", busy.SpeechNote);
         Assert.False(byName["Buy"].IsMuted);
 
         var launch = byName["Launch"];
@@ -354,7 +399,7 @@ public sealed class PineSpeechPlotTests
         var bars = PineSpeechTestKit.Bars(4);
         var series = PineSpeechTestKit.Series(p, meta, bars, id: "pine-dots");
         var comp = series.Components[0];
-        Assert.True(comp.PineIsContinuous);
+        Assert.True(PineSpeech.IsContinuous(series, comp));
         Assert.False(comp.IsMuted);
         var scanner = new NarrationScanner(new IndicatorContextAnalyzer());
         var seed = PineSpeechTestKit.Series(p, meta, bars.Take(2).ToList(), id: "pine-dots");
@@ -408,7 +453,7 @@ public sealed class PineSpeechPlotTests
             plotshape(bar_index % 3 == 0, title="Busy", style=shape.circle, location=location.abovebar)
             """);
         var c34 = PineSpeechTestKit.Series(p34, m34, PineSpeechTestKit.Bars(4)).Components[0];
-        Assert.True(c34.IsMuted);
+        Assert.False(c34.IsMuted);
         Assert.Contains("Fires on", c34.SpeechNote);
     }
 

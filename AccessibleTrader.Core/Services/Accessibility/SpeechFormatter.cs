@@ -414,12 +414,15 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// <summary>
         /// " Painted red by Script." on the price candles when a Pine barcolor paints this bar a
         /// different colour from the app's own candle; said on arrival and on a change of the
-        /// script's colour only, never on every bar of a sweep.
+        /// script's colour only, never on every bar of a sweep. "Different" is a different hue
+        /// family from the theme's own up or down body (MarkerLook.HueFamily), so the common
+        /// barcolor(close > open ? color.green : color.red) is silent on a green and red theme
+        /// and still heard on a theme whose candles are teal and pink.
         /// </summary>
         private string PinePaintedClause(WorkspaceState state, int dataIndex, bool arrival, Ohlcv pt)
         {
             if (dataIndex < 0) return "";
-            string appColour = pt.Close >= pt.Open ? "green" : "red";
+            string appFamily = MarkerLook.HueFamily(pt.Close >= pt.Open ? Theme.CandleBullishBody : Theme.CandleBearishBody);
             foreach (var s in state.ActiveSeries)
             {
                 if (!PineSpeech.IsPine(s) || !s.IsVisible || s.IsMuted) continue;
@@ -433,7 +436,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     string key = s.Id + ":" + comp.Name;
                     bool changed = !_lastPinePaint.TryGetValue(key, out var last) || last != colour;
                     _lastPinePaint[key] = colour;
-                    if (colour == appColour) continue;
+                    if (MarkerLook.HueFamily(new SkiaSharp.SKColor((uint)argb[dataIndex])) == appFamily) continue;
                     if (!arrival && !changed) continue;
                     return $" Painted {colour} by {s.FriendlyName}.";
                 }
@@ -828,7 +831,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 // what it MEANS (MarkerLook; opt-in). Here rather than in MarkerSignalStrategy so a
                 // signal answered by its provider's own speech is described too. Empty on a bar
                 // with no marker, so a left/right sweep adds nothing between signals.
-                string look = describeLook && !PineSpeech.IsPine(comp) ? MarkerLook.Sentence(series, comp, dataIndex) : "";
+                // A Pine marker gets the same look sentence (its colour from the script's own
+                // per-bar colour); Pine lines and bars say their colour in PinePlotStrategy.
+                string look = describeLook && (!PineSpeech.IsPine(comp) || PineSpeech.IsPineMarkerKind(series, comp))
+                    ? MarkerLook.Sentence(series, comp, dataIndex) : "";
                 // A line's or a bar's colour, on arriving at it and where it differs from the bar
                 // the user came from (MarkerLook.LineSentence); bars need the theme and the two
                 // bars so the word is the paint the renderer used.
@@ -1326,14 +1332,19 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
             var argb = series.GetComponentData(comp.Name + ComponentCompanions.Argb);
             double? packed = ctx.DataIndex >= 0 && ctx.DataIndex < argb.Length ? argb[ctx.DataIndex] : double.NaN;
-            string colour = comp.PineIsGradient ? "colour varies smoothly"
+            string colour = PineSpeech.IsSmooth(series, comp) ? "colour varies smoothly"
                 : PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "not drawn" : "not drawn";
 
             if (ctx.LineFrom < 0)
-                return $"{name}: between {upperName} {u} and {lowerName} {l}, {colour}.";
+            {
+                // A fill between unnamed plots says only the prices, never a doubled space.
+                string upperSaid = upperName.Length > 0 ? upperName + " " + u : u;
+                string lowerSaid = lowerName.Length > 0 ? lowerName + " " + l : l;
+                return $"{name}: between {upperSaid} and {lowerSaid}, {colour}.";
+            }
 
             bool changed = false;
-            if (!comp.PineIsGradient && ctx.LineFrom < argb.Length)
+            if (!PineSpeech.IsSmooth(series, comp) && ctx.LineFrom < argb.Length)
             {
                 string? was = PineSpeech.IsDrawn(argb[ctx.LineFrom]) ? PineSpeech.PineColourName(argb[ctx.LineFrom]) : null;
                 changed = was != null && was != colour;
@@ -1362,12 +1373,12 @@ namespace AccessibleTrader.Core.Services.Accessibility
             if (kind == "bgcolor")
             {
                 string tint = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "none" : "none";
-                return $"{name}: {tint}";
+                return $"{name}: {tint}.";
             }
             if (kind == "barcolor")
             {
                 string colour = PineSpeech.IsDrawn(packed) ? PineSpeech.PineColourName(packed) ?? "not painted" : "not painted";
-                return $"{name}: {colour}";
+                return $"{name}: {colour}.";
             }
             if (kind == "alert") return name;
 
@@ -1394,7 +1405,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                        $"low {SpeechPriceFormatter.FormatPrice(l)}, close {SpeechPriceFormatter.FormatPrice(c)}, {trend}.{colourPart}";
             }
 
-            bool markerKind = PineSpeech.IsPineMarkerKind(comp);
+            bool markerKind = PineSpeech.IsPineMarkerKind(ctx.Series, comp);
             if (markerKind)
             {
                 if (double.IsNaN(ctx.Value)) return $"{name}: no value.";
@@ -1412,20 +1423,19 @@ namespace AccessibleTrader.Core.Services.Accessibility
 
             string? colourName = null;
             if (hasArgb && PineSpeech.IsDrawn(packed)) colourName = PineSpeech.PineColourName(packed);
-            else if (comp.PineIsGradient) colourName = null;
+            else if (PineSpeech.IsSmooth(series, comp)) colourName = null;
             else if (!string.IsNullOrWhiteSpace(comp.ColorHex))
             {
                 try { colourName = PineSpeech.PineColourName((uint)SkiaSharp.SKColor.Parse(comp.ColorHex)); }
                 catch { colourName = null; }
             }
 
-            if (comp.PineIsGradient)
+            if (PineSpeech.IsSmooth(series, comp))
             {
                 return ctx.LineFrom < 0 ? $"{core}. Colour varies smoothly." : core;
             }
 
-            var names = DistinctColourNames(argb);
-            bool multi = names.Count > 1;
+            bool multi = PineSpeech.ColourNameCount(series, comp) > 1;
             if (multi)
             {
                 string suffix = "";
@@ -1457,17 +1467,6 @@ namespace AccessibleTrader.Core.Services.Accessibility
             return core + "." + extra;
         }
 
-        private static List<string> DistinctColourNames(double[] argb)
-        {
-            var names = new List<string>();
-            for (int i = 0; i < argb.Length; i++)
-            {
-                if (!PineSpeech.IsDrawn(argb[i])) continue;
-                string? n = PineSpeech.PineColourName(argb[i]);
-                if (n != null && !names.Contains(n, StringComparer.Ordinal)) names.Add(n);
-            }
-            return names;
-        }
     }
 
     /// <summary>
