@@ -125,8 +125,8 @@ public sealed class PineValueType
         return new(PineTypeKind.Union, "union", qualifier, alternatives);
     }
 
-    public static PineValueType TypeVariable(string name) =>
-        new(PineTypeKind.TypeVariable, name, null);
+    public static PineValueType TypeVariable(string name, PineQualifier? qualifier = null) =>
+        new(PineTypeKind.TypeVariable, name, qualifier);
 
     public static PineValueType Options(PineValueType value) =>
         new(PineTypeKind.Options, "options", null, new[] { value });
@@ -302,7 +302,7 @@ public sealed class PineValueType
         "void" => With(VoidType, qualifier),
         "any" => With(AnyType, qualifier),
         "enum" => With(AnyEnumType, qualifier),
-        "T" or "K" or "V" => TypeVariable(name),
+        "T" or "K" or "V" => TypeVariable(name, qualifier),
         _ when IsReferenceName(name) => Reference(name, qualifier),
         _ => Unique(name, qualifier),
     };

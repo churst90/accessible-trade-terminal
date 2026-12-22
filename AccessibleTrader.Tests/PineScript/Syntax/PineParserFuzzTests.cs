@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using AccessibleTrader.Core.PineScript.Semantics;
 using AccessibleTrader.Core.PineScript.Syntax;
 using Xunit;
 
@@ -155,6 +156,20 @@ public class PineParserFuzzTests
             var second = PineParser.Parse(mutant);
             Assert.Equal(PineSyntaxDump.Statements(tree), PineSyntaxDump.Statements(second));
             Assert.Equal(DescribeDiagnostics(tree), DescribeDiagnostics(second));
+
+            if (tree.Diagnostics.Count == 0)
+            {
+                var bindWatch = Stopwatch.StartNew();
+                PineBoundScript? bound = null;
+                var bindEx = Record.Exception(() => bound = PineBinder.Bind(tree));
+                bindWatch.Stop();
+                Assert.Null(bindEx);
+                Assert.NotNull(bound);
+                Assert.True(bindWatch.Elapsed < TimeSpan.FromSeconds(2),
+                    context + $": bind took {bindWatch.Elapsed}");
+                foreach (var d in bound!.Diagnostics)
+                    checker.Check(d.Span, context + " binder diagnostic " + d.Code);
+            }
         }
     }
 

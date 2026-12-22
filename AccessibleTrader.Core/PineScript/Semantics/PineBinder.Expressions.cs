@@ -568,8 +568,17 @@ public sealed partial class PineBinder
         CheckCondition(ternary.Condition, condType);
         var trueType = BindExpression(ternary.WhenTrue);
         var falseType = BindExpression(ternary.WhenFalse);
-        return JoinBranches(
+        var result = JoinBranches(
             new[] { (trueType, ternary.WhenTrue.Span), (falseType, ternary.WhenFalse.Span) }, reportErrors: true);
+        if (result.Kind is PineTypeKind.Error or PineTypeKind.Void) return result;
+        if (condType.Qualifier is { } condQualifier)
+        {
+            var qualifier = result.Qualifier is { } resultQualifier
+                ? Strongest(resultQualifier, condQualifier)
+                : condQualifier;
+            if (qualifier != result.Qualifier) result = PineValueType.With(result, qualifier);
+        }
+        return result;
     }
 
     internal void CheckCondition(PineExpression condition, PineValueType type)
@@ -600,7 +609,7 @@ public sealed partial class PineBinder
                 if (reportErrors)
                 {
                     Report(PineDiagnosticCodes.BranchTypes,
-                        $"The branches give different types: {PineTypeWords.Describe(firstType)} and {PineTypeWords.Describe(type)}.",
+                        $"The branches give different types, {PineTypeWords.Describe(firstType)} and {PineTypeWords.Describe(type)}.",
                         span);
                     return PineValueType.ErrorType;
                 }

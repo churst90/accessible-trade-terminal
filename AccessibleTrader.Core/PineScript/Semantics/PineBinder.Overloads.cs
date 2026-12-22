@@ -123,7 +123,7 @@ public sealed partial class PineBinder
                 if (!seenNames.Add(arg.Name))
                 {
                     Report(PineDiagnosticCodes.DuplicateArgument,
-                        $"In version 6, the same argument cannot be given twice: {arg.Name}.",
+                        $"In version 6, the same argument cannot be given twice, {arg.Name}.",
                         arg.ArgSpan);
                     return null;
                 }
@@ -381,7 +381,7 @@ public sealed partial class PineBinder
         if (relevant.Count == 0) relevant = args;
         string types = PineTypeWords.JoinAnd(relevant.Select(a => PineTypeWords.Describe(a.Type)));
         Report(PineDiagnosticCodes.NoMatchingForm,
-            $"None of the forms of {displayName} takes these arguments: {types}.",
+            $"None of the forms of {displayName} takes these arguments, {types}.",
             calleeNode.Span);
     }
 
