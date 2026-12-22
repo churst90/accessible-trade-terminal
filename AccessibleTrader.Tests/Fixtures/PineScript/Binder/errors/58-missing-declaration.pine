@@ -1,5 +1,5 @@
 //@version=6
-// expect PINE2032 at 4:1
+// expect PINE2032 at 1:1
 // Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
 x = 1
 plot(close)
