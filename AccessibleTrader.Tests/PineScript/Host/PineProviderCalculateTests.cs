@@ -321,4 +321,24 @@ public class PineProviderCalculateTests
             Assert.True(done.Wait(10_000), name + " never finished after the lock was released");
         }
     }
+
+    [Fact]
+    public void ArrowsCarryTheirOwnUpAndDownColoursPerBar()
+    {
+        // The arrow renderer is shared with built-in arrows, so a Pine arrow's down colour must
+        // come from its own colour series, never from a second-colour rule in the renderer.
+        var p = new PineIndicatorProvider("""
+            //@version=6
+            indicator("Arrows")
+            plotarrow(bar_index == 0 ? 0 : close - open, "Plain")
+            plotarrow(close - open, "Own", colordown=color.blue)
+            """);
+        var code = p.GetIndicators().Single().Code;
+        var d = Run(p, code, Alternating(4)).Dict;
+        Assert.True(double.IsNaN(d["p0_argb"][0]));                       // zero: no arrow, no colour
+        Assert.Equal((double)0xFFFF0000, d["p0_argb"][1]);                // down: TradingView's default
+        Assert.Equal((double)0xFF00FF00, d["p0_argb"][2]);                // up: TradingView's default
+        Assert.Equal((double)0xFF2962FF, d["p1_argb"][1]);                // down: its own colordown
+        Assert.Equal((double)0xFF00FF00, d["p1_argb"][2]);                // up: default, colorup not given
+    }
 }

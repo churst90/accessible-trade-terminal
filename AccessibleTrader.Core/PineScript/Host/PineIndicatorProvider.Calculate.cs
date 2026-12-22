@@ -272,6 +272,16 @@ public sealed partial class PineIndicatorProvider
         return result;
     }
 
+    private static double[] ArrowColours(double[] values)
+    {
+        double up = PineOutputDefaults.ArrowUpColour;
+        double down = PineOutputDefaults.ArrowDownColour;
+        var result = new double[values.Length];
+        for (int i = 0; i < values.Length; i++)
+            result[i] = values[i] > 0 ? up : values[i] < 0 ? down : double.NaN;
+        return result;
+    }
+
     private static void WriteSpan(IIndicatorResultBuffer buffer, string name, double[] values)
     {
         var span = buffer.GetComponentSpan(name);
@@ -311,6 +321,12 @@ public sealed partial class PineIndicatorProvider
                 {
                     WriteSpan(buffer, binding.Name + ComponentCompanions.Argb,
                         ShiftedColours(plot?.Colours, bars, binding.Offset, clipFrom));
+                }
+                else if (binding.Kind == PinePlotKind.Arrow)
+                {
+                    // No colorup/colordown given: TradingView's default up and down colours, per bar,
+                    // so the shared arrow renderer (built-in arrows use it too) needs no second rule.
+                    WriteSpan(buffer, binding.Name + ComponentCompanions.Argb, ArrowColours(values));
                 }
             }
             else
@@ -364,7 +380,7 @@ public sealed partial class PineIndicatorProvider
                     buffer.SetValue(binding.Name + ComponentCompanions.High, last, double.NaN);
                     buffer.SetValue(binding.Name + ComponentCompanions.Low, last, double.NaN);
                 }
-                if (binding.HasColour)
+                if (binding.HasColour || binding.Kind == PinePlotKind.Arrow)
                     buffer.SetValue(binding.Name + ComponentCompanions.Argb, last, double.NaN);
             }
             else

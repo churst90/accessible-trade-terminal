@@ -1916,12 +1916,7 @@ namespace AccessibleTrader.Core.Services.Rendering
                     if (pine is null) continue;
                     col = pine.Value;
                 }
-                else if (isUp) col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
-                else
-                {
-                    col = ResolveBarColor(comp, data, dataIdx)
-                        ?? (SKColor.TryParse(comp.ColorHexSecondary, out var down) ? down : paint.Color);
-                }
+                else col = ResolveBarColor(comp, data, dataIdx) ?? paint.Color;
                 using var arrowLease = SKPaintPool.Rent();
                 var arrowPaint = arrowLease.Paint;
                 arrowPaint.Color = col;
