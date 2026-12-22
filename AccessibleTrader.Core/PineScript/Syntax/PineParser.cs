@@ -6,8 +6,10 @@ public sealed partial class PineParser
     private readonly string _source;
     private readonly List<PineToken> _tokens;
     private readonly List<PineDiagnostic> _diagnostics;
+    private readonly HashSet<int> _diagnosticLines;
     private readonly List<PineComment> _comments;
     private readonly List<PineAnnotation> _annotations;
+    private readonly int[] _matchingAngles;
     private int _pos;
     private PineToken _lastSig;
     private int _nesting;
@@ -21,10 +23,43 @@ public sealed partial class PineParser
         _source = source;
         _tokens = new List<PineToken>(lex.Tokens);
         _diagnostics = new List<PineDiagnostic>(lex.Diagnostics);
+        _diagnosticLines = new HashSet<int>();
+        foreach (var d in _diagnostics)
+        {
+            if (d.Code is not (PineDiagnosticCodes.MissingVersion or
+                PineDiagnosticCodes.UnsupportedVersion or PineDiagnosticCodes.BadVersionLine))
+                _diagnosticLines.Add(d.Span.Line);
+        }
         _comments = new List<PineComment>(lex.Comments);
         _annotations = new List<PineAnnotation>(lex.Annotations);
         _lastSig = _tokens.Count > 0 ? _tokens[0] : new PineToken(
             PineTokenKind.Eof, string.Empty, SourceSpan.EmptyAt(0, 1, 1));
+        _matchingAngles = BuildMatchingAngles(_tokens);
+    }
+
+    private static int[] BuildMatchingAngles(List<PineToken> tokens)
+    {
+        var match = new int[tokens.Count];
+        Array.Fill(match, -1);
+        var stack = new Stack<int>();
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            var k = tokens[i].Kind;
+            if (k == PineTokenKind.Less)
+            {
+                stack.Push(i);
+            }
+            else if (k == PineTokenKind.Greater)
+            {
+                if (stack.Count > 0) match[stack.Pop()] = i;
+            }
+            else if (k is not (PineTokenKind.Name or PineTokenKind.Dot or PineTokenKind.Comma
+                     or PineTokenKind.LBracket or PineTokenKind.RBracket))
+            {
+                stack.Clear();
+            }
+        }
+        return match;
     }
 
     public static PineSyntaxTree Parse(string source)
@@ -108,11 +143,11 @@ public sealed partial class PineParser
 
     private void Report(string code, string message, SourceSpan span)
     {
-        foreach (var d in _diagnostics)
+        bool isVersionCode = code is PineDiagnosticCodes.MissingVersion
+            or PineDiagnosticCodes.UnsupportedVersion or PineDiagnosticCodes.BadVersionLine;
+        if (!isVersionCode)
         {
-            if (d.Code is PineDiagnosticCodes.MissingVersion or PineDiagnosticCodes.UnsupportedVersion
-                or PineDiagnosticCodes.BadVersionLine) continue;
-            if (d.Span.Line == span.Line) return;
+            if (!_diagnosticLines.Add(span.Line)) return;
         }
         _diagnostics.Add(new PineDiagnostic(code, message, span));
     }
@@ -300,7 +335,7 @@ public sealed partial class PineParser
             {
                 if (k == PineTokenKind.Less)
                 {
-                    int close = FindMatchingAngle(i);
+                    int close = _matchingAngles[i];
                     if (close >= 0)
                     {
                         i = close;
@@ -313,25 +348,6 @@ public sealed partial class PineParser
                     PineTokenKind.StarEqual or PineTokenKind.SlashEqual or PineTokenKind.PercentEqual)
                     return i;
             }
-        }
-        return -1;
-    }
-
-    private int FindMatchingAngle(int openIndex)
-    {
-        int angle = 0;
-        for (int i = openIndex; i < _tokens.Count; i++)
-        {
-            var k = _tokens[i].Kind;
-            if (k == PineTokenKind.Less) angle++;
-            else if (k == PineTokenKind.Greater)
-            {
-                angle--;
-                if (angle == 0) return i;
-            }
-            else if (k is not (PineTokenKind.Name or PineTokenKind.Dot or PineTokenKind.Comma
-                     or PineTokenKind.LBracket or PineTokenKind.RBracket))
-                return -1;
         }
         return -1;
     }

@@ -16,6 +16,7 @@ public sealed class PineLexer
     private readonly List<PineComment> _comments = new();
     private readonly List<PineAnnotation> _annotations = new();
     private readonly List<PineDiagnostic> _diagnostics = new();
+    private readonly HashSet<int> _diagnosticLines = new();
     private int _offset;
     private int _line = 1;
     private int _col = 1;
@@ -384,10 +385,7 @@ public sealed class PineLexer
 
     private void AddDiagnostic(string code, string message, SourceSpan span)
     {
-        for (int i = 0; i < _diagnostics.Count; i++)
-        {
-            if (_diagnostics[i].Span.Line == span.Line) return;
-        }
+        if (!_diagnosticLines.Add(span.Line)) return;
         _diagnostics.Add(new PineDiagnostic(code, message, span));
     }
 }

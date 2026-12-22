@@ -133,4 +133,19 @@ public class PineParserGoldenTests
             "(:= mode (switch flag (case \"A\" 1)))\n(tdecl (a b) (call (member ta macd) close 12 26 9))",
             PineSyntaxDump.Statements(tree));
     }
+
+    [Fact]
+    public void MultilineCallInsideParensWithBlockIndentDoesNotEndStatement()
+    {
+        var tree = PineParserTestSupport.Parse("x = ta.sma(", "    close,", "    14)");
+        Assert.Empty(tree.Diagnostics);
+        Assert.Equal("(decl x (call (member ta sma) close 14))", PineSyntaxDump.Statements(tree));
+    }
+
+    [Fact]
+    public void LinesIndentedByNonMultipleOfFourContinuePreviousLine()
+    {
+        Assert.Equal("(decl x (* a b))", PineParserTestSupport.Dump("x = a", "  * b"));
+        Assert.Equal("(decl x (* a b))", PineParserTestSupport.Dump("x = a", "   * b"));
+    }
 }

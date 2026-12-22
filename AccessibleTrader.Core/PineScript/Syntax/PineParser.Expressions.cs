@@ -216,33 +216,10 @@ public sealed partial class PineParser
     private bool LooksLikeTypeArgumentsBeforeCall()
     {
         int i = _pos;
-        int angle = 0;
-        while (i < _tokens.Count)
-        {
-            var k = _tokens[i].Kind;
-            if (k == PineTokenKind.Less)
-            {
-                angle++;
-                i++;
-                continue;
-            }
-            if (k == PineTokenKind.Greater)
-            {
-                angle--;
-                i++;
-                if (angle == 0)
-                    return i < _tokens.Count && _tokens[i].Kind == PineTokenKind.LParen;
-                continue;
-            }
-            if (k is PineTokenKind.Name or PineTokenKind.Dot or PineTokenKind.Comma
-                or PineTokenKind.LBracket or PineTokenKind.RBracket)
-            {
-                i++;
-                continue;
-            }
-            return false;
-        }
-        return false;
+        if (i >= _matchingAngles.Length) return false;
+        int close = _matchingAngles[i];
+        return close >= 0 && close + 1 < _tokens.Count &&
+               _tokens[close + 1].Kind == PineTokenKind.LParen;
     }
 
     private List<PineTypeRef> ParseCallTypeArguments()

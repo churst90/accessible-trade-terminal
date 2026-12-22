@@ -99,12 +99,10 @@ internal static class PineLexerLines
         return (line, col);
     }
 
-    private static void AddDiag(List<PineDiagnostic> diags, string code, string message, SourceSpan span)
+    private static void AddDiag(List<PineDiagnostic> diags, HashSet<int> lines,
+        string code, string message, SourceSpan span)
     {
-        for (int i = 0; i < diags.Count; i++)
-        {
-            if (diags[i].Span.Line == span.Line) return;
-        }
+        if (!lines.Add(span.Line)) return;
         diags.Add(new PineDiagnostic(code, message, span));
     }
 
@@ -113,6 +111,8 @@ internal static class PineLexerLines
     {
         var output = new List<PineToken>();
         var diagnostics = new List<PineDiagnostic>(initialDiagnostics);
+        var diagnosticLines = new HashSet<int>();
+        foreach (var d in diagnostics) diagnosticLines.Add(d.Span.Line);
         var indents = new List<int> { 0 };
         bool hasContent = false;
         int depth = 0;
@@ -182,7 +182,7 @@ internal static class PineLexerLines
                     }
                     if (indents[^1] != width)
                     {
-                        AddDiag(diagnostics, PineDiagnosticCodes.InconsistentDedent,
+                        AddDiag(diagnostics, diagnosticLines, PineDiagnosticCodes.InconsistentDedent,
                             "This line's indentation does not match any block above it.", next.Span);
                     }
                 }
@@ -194,7 +194,7 @@ internal static class PineLexerLines
                 int width = IndentWidth(source, tok.Span.Start);
                 if (width > 0)
                 {
-                    AddDiag(diagnostics, PineDiagnosticCodes.FirstStatementIndented,
+                    AddDiag(diagnostics, diagnosticLines, PineDiagnosticCodes.FirstStatementIndented,
                         "The first line of the script is indented, but nothing opens a block above it.",
                         tok.Span);
                 }

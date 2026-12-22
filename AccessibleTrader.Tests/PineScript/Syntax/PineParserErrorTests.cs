@@ -196,7 +196,7 @@ public class PineParserErrorTests
     public void DeepNestingStopsWithDiagnosticNotStackOverflow()
     {
         string source = "//@version=6\nx = " + new string('(', 10000) + "1" + new string(')', 10000);
-        var tree = PineParser.Parse(source);
+        var tree = PineParserTestSupport.ParseWithLargeStack(source);
         var d = Assert.Single(tree.Diagnostics);
         Assert.Equal(PineDiagnosticCodes.TooDeep, d.Code);
         Assert.Equal("This expression is nested too deeply.", d.Message);
@@ -216,5 +216,12 @@ public class PineParserErrorTests
             Assert.Equal(PineSyntaxDump.Statements(first), PineSyntaxDump.Statements(second));
             Assert.Equal(first.Diagnostics.Count, second.Diagnostics.Count);
         }
+    }
+
+    [Fact]
+    public void HexNumberIsNotAccepted()
+    {
+        var tree = PineParser.Parse("//@version=6\nx = 0x1F");
+        Assert.NotEmpty(tree.Diagnostics);
     }
 }

@@ -172,16 +172,17 @@ public class PineParserFuzzTests
         };
         foreach (var (name, source) in cases)
         {
-            var tree = PineParser.Parse(source);
-            var again = PineParser.Parse(source);
+            var tree = PineParserTestSupport.ParseWithLargeStack(source);
+            var again = PineParserTestSupport.ParseWithLargeStack(source);
             Assert.Equal(PineSyntaxDump.Statements(tree), PineSyntaxDump.Statements(again));
             Assert.Equal(DescribeDiagnostics(tree), DescribeDiagnostics(again));
             var checker = new SourceChecker(source);
             foreach (var d in tree.Diagnostics) checker.Check(d.Span, name + " diagnostic");
             foreach (var node in PineSyntaxWalker.AllNodes(tree)) checker.Check(node.Span, name + " node");
         }
-        Assert.Contains(PineParser.Parse(cases[2].Source).Diagnostics, d => d.Code == PineDiagnosticCodes.TooDeep);
-        Assert.Equal(50000, PineParser.Parse(cases[3].Source).Statements.Count);
+        Assert.Contains(PineParserTestSupport.ParseWithLargeStack(cases[2].Source).Diagnostics,
+            d => d.Code == PineDiagnosticCodes.TooDeep);
+        Assert.Equal(50000, PineParserTestSupport.ParseWithLargeStack(cases[3].Source).Statements.Count);
     }
 
     [Fact]
