@@ -154,11 +154,14 @@ a spoken error naming the limit; the terminal and other indicators carry on.
 | Work per bar | a step budget, about 2 million steps | TradingView stops loops that run too long |
 | Whole calculation | 5 s for the history, 100 ms per live update | Matches the C# worker's 5 s |
 | History kept per series | `max_bars_back`, inferred, at most 5,000 | TradingView's own limit |
-| Collections | 100,000 elements per array, matrix or map | TradingView's own limit |
+| Collections | 100,000 elements per array, matrix or map | TradingView's own limit (its error RE10043, checked in phase 3) |
 | Drawings | TradingView's per-type limits (`max_lines_count` and the rest) | Same behaviour as TradingView |
-| Strings | 4,096 characters per string | TradingView's own limit |
+| Strings | none | TradingView has no string length limit (checked in phase 3) |
 
-The figures marked as TradingView's are from memory and are checked in phase 3.
+Phase 3 checked the figures on TradingView: collections stop at 100,000 elements (RE10043), the whole
+calculation has a time limit (RE10110), and strings have no limit, so the 4,096 first planned here is
+dropped. On TradingView a runtime error blanks the whole study, not only the bars after it; ours
+stops at the bar and keeps what came before, and phase 5 decides what is shown and said.
 
 Pine has no recursion (a function may not call itself), and the binder enforces that, so the
 runtime never recurses on the script's behalf. The runtime runs on a thread pool thread with a
@@ -642,6 +645,43 @@ decision from Cody, the dead-man's switch and the trading safety rules applied, 
   ("use series") and is not reported yet. A v5 duplicate argument (a warning on TradingView) is not
   reported. Where TradingView points at the start of the statement, the fixtures keep the exact place.
 
+### Phase 3 result (2026-12-21)
+
+- **Built.** `AccessibleTrader.Core/PineScript/Runtime/`: `PineRunner` (history, forming updates, close),
+  values and the operator rules in one place, series with history, `var` and `varip`, per-call-site
+  state for user functions and stateful built-ins, loops, tuples, `switch`, user types, methods on every
+  receiver, enums, arrays, maps, matrices, an undo journal for rollback, budgets and spoken runtime
+  errors (`PINE3001` to `PINE3012`). The bank's `ATT` engine runs it. Built by DeepSeek in two handoffs
+  from Claude's handoffs; reviewed, re-tested and sabotaged by Claude (CHANGES has both).
+- **TradingView's behaviour, from probes.** 12 probe scripts (161 plot lines) were run on TradingView and
+  their values are fixtures; all 161 match. What they settled: v6 `/` keeps the fraction and dividing
+  by zero gives na; every comparison with na is false; `var` belongs to each call site; a user type is a
+  reference; history on an array gives the array as it was then (a snapshot), not the live one; `ta.*`
+  and `fixnan` keep their state per bar, so a forming update replays from the last close; an enum's
+  `str.tostring` gives its title; methods work on built-in types and can be called as functions; maps
+  keep insertion order and a re-put keeps its place; `for ... in` walks a copy; history on a map or
+  matrix is a compile error on TradingView (now `PINE2038` here too).
+- **The catalogue, again.** TradingView's reference types the key of `map.put` and `map.get` as the map's
+  element type; DeepSeek corrected it to the key type, and the probes agree. Corrections stay in
+  `PineBuiltinCorrections`, each with its reason.
+- **Performance** (this machine, under other load, three runs): a 100-line indicator over 20,000 bars
+  142 to 208 ms (target 300); one live update 0.03 to 0.06 ms (target 5); parse and bind of 2,000 lines
+  26 to 43 ms (target 100). The tests keep ceilings five times the targets.
+- **The bank.** 6 of 30 cases match TradingView exactly (20 of 110 plots), none disagree, and the other
+  24 are refused by name, every one for a built-in phase 4 writes (`color.*`, `ta.atr`, `math.sum`,
+  `hline`, `ta.stdev` and the rest).
+- **Fast paths are checked against the general built-ins.** The hot built-ins have a second, faster
+  implementation. Every probe, the performance indicator and an edge-case script run both ways through
+  history and live updates, and the plots must be identical to the bit. Review found the `math.max` and
+  `math.min` fast path had never run (variadic arguments), and the engine gave a daily chart
+  `timeframe.multiplier` 1,440 instead of TradingView's 1; both fixed and guarded.
+- **Known limits, kept.** Error wording and codes are ours (TradingView's own are not copied). The step
+  budget counts loop passes and user calls, not TradingView's unknown unit; time budgets are wall clock.
+  Map keys of 1 and 1.0 are the same key. Removing a map entry rebuilds the map's index, so a script
+  that removes from a large map every bar is slow. History on arrays and user objects is allowed (TradingView
+  allows it). The binder does not yet report a literal `== na` or a literal division by zero, which
+  TradingView rejects at compile time.
+
 ### Other tests
 
 - **Language unit tests** with hand-worked expected values, one rule per test (what each statement,
@@ -675,7 +715,7 @@ relative (S, M, L, XL), not promises.
 | 0. Bank and harness | the case format, the harness, the first 15 cases captured (Claude captures them), PineTS as a second reference with a scorecard per engine, licence notes | the harness runs, fails each case honestly with "not implemented" for ours, and prints PineTS's score |M, **done 2026-12-21** (Phase 0 result, above) |
 | 1. Parser | full v5 and v6 syntax, error recovery, exact positions | every bank script and 200 more public scripts parse; every disagreement with pynescript's parser explained; fuzz green | L, **done 2026-12-21** (Phase 1 result, above) |
 | 2. Binder and types | names, types, qualifiers, overloads, compile-time errors, `pine-builtins.json` | every bank script binds; 50 deliberately wrong scripts each give the right error at the right place | L, **done 2026-12-21** (Phase 2 result, above) |
-| 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL |
+| 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL, **done 2026-12-21** (Phase 3 result, above) |
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL |
 | 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L |
 | 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |

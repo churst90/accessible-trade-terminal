@@ -434,7 +434,18 @@ needed: "don't worry about the custom scripts on the hosted vps".
   no disagreement with pynescript; not wired to the app yet. **Phase 2 done 2026-12-21** (plan,
   "Phase 2 result"): the binder in `Core/PineScript/Semantics/`, 64 error fixtures each checked on
   TradingView's compiler, 237 of 243 local scripts bind clean and the other 4 are real errors.
-  **Next: phase 3, the runtime core.** Left from phase 2: `simple` on a user-type parameter is not
+  **Phase 3 done 2026-12-21** (plan, "Phase 3 result"): the runtime in `Core/PineScript/Runtime/`,
+  161 of 161 TradingView probe lines match, rollback matches a plain history run, performance under
+  target; the bank's ATT engine matches 6 of 30 cases exactly and refuses the rest by name. Not wired
+  to the app yet. **Next: phase 4, the library**; its first list is the bank's refusals: `color.*`,
+  `ta.atr` (8 cases), `math.sum`, `hline`, `ta.stdev`, `ta.tr`, `plotshape` with `shape.*` and
+  `location.*`, `alertcondition`, `array.median` and `array.stdev`, `math.exp`, `math.pi`, `math.cos`,
+  `math.avg`, `ta.macd`, `ta.cci`, `ta.highestbars`, `ta.lowestbars`, `ta.rsi`, `ta.cross`,
+  `ta.linreg`, `ta.barssince`, `plot.style_histogram`. Left from phase 3: the binder misses two
+  compile errors TradingView gives (a literal `== na`, a literal division by zero); removing from a
+  map rebuilds its index (slow for large maps); unconfirmed choices (error wording and codes, the
+  step budget's unit, wall-clock time budgets, 1 and 1.0 as one map key, `map.keys` and `map.values`
+  returning new arrays) are listed in the plan's result. Left from phase 2: `simple` on a user-type parameter is not
   rejected (TradingView says "use series"); v5 duplicate-argument warnings not reported.
   Left from phase 1: `b = (` at a line end before a new statement loses that statement; pynescript's 2
   timeouts not compared; a column-0 named argument inside parentheses not confirmed on TradingView.
