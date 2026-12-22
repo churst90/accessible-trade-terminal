@@ -38,6 +38,9 @@
     <!-- The shipped market-event seed: US release dates and Fed decisions, rebuilt by
          scripts/build_market_events_seed.py. No run-time fetch. -->
     <EmbeddedResource Include="Resources/MarketEvents/us_events_seed.json" />
+    <!-- Pine Script built-ins: names, parameters, qualifiers and types (no descriptions) read from
+         TradingView's v5 and v6 reference manuals. Used by the Pine binder (docs/PINE_SCRIPT_DESIGN.md). -->
+    <EmbeddedResource Include="Resources/PineScript/pine-builtins.json" />
   </ItemGroup>
 
   <ItemGroup>
