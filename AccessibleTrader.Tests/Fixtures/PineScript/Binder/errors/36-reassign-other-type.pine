@@ -1,0 +1,7 @@
+//@version=6
+// expect PINE2017 at 6:6
+// Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("t")
+x = 1
+x := "a"
+plot(x)

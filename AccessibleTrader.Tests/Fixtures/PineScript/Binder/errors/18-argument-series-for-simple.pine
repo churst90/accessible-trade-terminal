@@ -1,0 +1,7 @@
+//@version=6
+// expect PINE2007 at 6:19
+// Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("t")
+len = bar_index % 10 + 1
+x = ta.ema(close, len)
+plot(x)

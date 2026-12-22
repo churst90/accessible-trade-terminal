@@ -1,0 +1,6 @@
+//@version=6
+// expect PINE2001 at 5:5
+// Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("t")
+x = syminfo.tickerd
+plot(close)

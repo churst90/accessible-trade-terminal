@@ -1,0 +1,9 @@
+//@version=6
+// expect PINE2003 at 8:5
+// Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("t")
+enum D
+    up
+    down
+x = D.left
+plot(close)

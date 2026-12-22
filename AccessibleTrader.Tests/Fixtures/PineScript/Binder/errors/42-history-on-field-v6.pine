@@ -1,0 +1,9 @@
+//@version=6
+// expect PINE2021 at 8:5
+// Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("t")
+type P
+    float a
+p = P.new(close)
+x = p.a[1]
+plot(x)

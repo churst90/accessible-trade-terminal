@@ -1,0 +1,7 @@
+//@version=6
+// expect PINE2006 at 6:15
+// Written for the Accessible Trade Terminal. SPDX-License-Identifier: GPL-3.0-or-later
+indicator("t")
+a = array.new<float>()
+array.push(a, "x")
+plot(close)
