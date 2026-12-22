@@ -1,5 +1,3 @@
-using AccessibleTrader.Core.PineScript.Semantics;
-
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
 public static partial class PineBuiltinRegistry
@@ -86,9 +84,9 @@ public static partial class PineBuiltinRegistry
             for (int i = 0; i < length; i++)
                 if (double.IsNaN(window[i])) return PineValue.Na;
             Array.Sort(window);
+            // TradingView's position is length * percentage / 100 - 0.5, held inside the window.
             double clamped = Math.Clamp(percentage, 0, 100);
-            double index = clamped / 100.0 * (length - 1);
-            if (ArgType(ctx, 2)?.Kind == PineTypeKind.Int) index = Math.Truncate(index);
+            double index = Math.Clamp(length * clamped / 100.0 - 0.5, 0, length - 1);
             int lower = (int)Math.Floor(index);
             int upper = Math.Min(lower + 1, length - 1);
             double fraction = index - lower;
@@ -167,46 +165,24 @@ public static partial class PineBuiltinRegistry
         return double.IsNaN(best) ? PineValue.Na : PineValue.NumberValue(best);
     }
 
+    // TradingView counts consecutive rises (or falls) against the previous bar; a bar where either value
+    // is na leaves the count as it was. The result is true once the count reaches length.
     private static PineValue TaRisingFalling(SeriesState state, PineValue[] args, bool rising)
     {
         double source = NumberOrNa(args, 0);
-        int length = 1;
-        if (!TryLength(args, 1, double.NaN, out length))
-        {
-            state.SetCurrent(source, 0);
-            return PineValue.BoolValue(false);
-        }
         var values = state.Values;
-        int n = values.Count;
-        double result;
-        if (n < length)
+        double previous = values.Count > 0 ? values[^1] : double.NaN;
+        double count = double.IsNaN(state.Prev) ? 0 : state.Prev;
+        if (!double.IsNaN(source) && !double.IsNaN(previous))
         {
-            result = 0;
+            bool moved = rising
+                ? source > previous + PineOps.ComparisonTolerance
+                : source < previous - PineOps.ComparisonTolerance;
+            count = moved ? count + 1 : 0;
         }
-        else if (double.IsNaN(source) || double.IsNaN(values[n - 1]))
-        {
-            result = double.IsNaN(state.Prev) ? 0 : state.Prev;
-        }
-        else
-        {
-            bool any = false;
-            double extreme = rising ? double.NegativeInfinity : double.PositiveInfinity;
-            for (int i = 0; i < length; i++)
-            {
-                double value = values[n - length + i];
-                if (double.IsNaN(value)) continue;
-                any = true;
-                extreme = rising ? Math.Max(extreme, value) : Math.Min(extreme, value);
-            }
-            if (!any)
-                result = 1;
-            else if (rising)
-                result = source > extreme + PineOps.ComparisonTolerance ? 1 : 0;
-            else
-                result = source < extreme - PineOps.ComparisonTolerance ? 1 : 0;
-        }
-        state.SetCurrent(source, result);
-        return PineValue.BoolValue(result != 0);
+        state.SetCurrent(source, count);
+        if (!TryLength(args, 1, double.NaN, out int length)) return PineValue.BoolValue(false);
+        return PineValue.BoolValue(count >= length);
     }
 
     private static PineValue TaValueWhen(ValueWhenState state, PineValue[] args)
@@ -262,7 +238,8 @@ public static partial class PineBuiltinRegistry
         int windowLength = left + right + 1;
         var values = state.Values;
         int n = values.Count;
-        if (windowLength <= 0 || n < right) return PineValue.Na;
+        // TradingView answers from bar left + right on, comparing with the last left + right + 1 non-na values.
+        if (windowLength <= 0 || ctx.Run.BarIndex < left + right || n < right) return PineValue.Na;
         double candidate = right == 0 ? source : values[n - right];
         if (double.IsNaN(candidate)) return PineValue.Na;
         bool any = false;
@@ -282,7 +259,7 @@ public static partial class PineBuiltinRegistry
             extreme = high ? Math.Max(extreme, value) : Math.Min(extreme, value);
             got++;
         }
-        if (!any || got < windowLength) return PineValue.Na;
+        if (!any) return PineValue.Na;
         return Math.Abs(candidate - extreme) <= PineOps.ComparisonTolerance ? PineValue.NumberValue(candidate) : PineValue.Na;
     }
 

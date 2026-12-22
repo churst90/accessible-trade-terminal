@@ -1,0 +1,33 @@
+//@version=6
+indicator("tunsure")
+int si = bar_index % 7
+float sf = bar_index % 7
+plot(ta.percentile_linear_interpolation(si, 4, 30), "pli int")
+plot(ta.percentile_linear_interpolation(sf, 4, 30), "pli float")
+plot(ta.percentile_linear_interpolation(si, 5, 45), "pli int 45")
+plot(ta.percentile_nearest_rank(si, 4, 30), "pnr int")
+t = math.floor(bar_index / 3) % 4
+tn = bar_index % 7 == 3 ? na : t
+plot(ta.highestbars(t, 5), "hb ties")
+plot(ta.lowestbars(t, 5), "lb ties")
+plot(ta.highestbars(tn, 5), "hb na")
+plot(ta.lowestbars(tn, 5), "lb na")
+plot(ta.highest(tn, 5), "h na")
+w = bar_index % 5 == 2 ? na : (bar_index * 7) % 11
+plot(ta.rising(w, 1) ? 1 : 0, "rising 1")
+plot(ta.falling(w, 1) ? 1 : 0, "falling 1")
+plot(ta.rising(w, 3) ? 1 : 0, "rising 3")
+plot(ta.falling(w, 3) ? 1 : 0, "falling 3")
+p = bar_index % 6 == 4 ? na : (bar_index * 5) % 13
+plot(ta.pivothigh(p, 2, 2), "ph na")
+plot(ta.pivotlow(p, 2, 2), "pl na")
+plot(ta.pivothigh(p, 1, 3), "ph 1 3")
+gna = bar_index % 4 == 0 ? color(na) : color.red
+g1 = color.from_gradient(bar_index % 10, 0, 9, gna, color.blue)
+g2 = color.from_gradient(bar_index % 10, 0, 9, color.blue, gna)
+g3 = color.from_gradient(bar_index % 10, 5, 5, color.red, color.blue)
+g4 = color.from_gradient(bar_index % 10 == 2 ? na : bar_index % 10, 0, 9, color.red, color.blue)
+plot(na(g1) ? -1 : color.r(g1) * 1000 + color.b(g1) + color.t(g1) / 1000, "grad na bottom")
+plot(na(g2) ? -1 : color.r(g2) * 1000 + color.b(g2) + color.t(g2) / 1000, "grad na top")
+plot(na(g3) ? -1 : color.r(g3) * 1000 + color.b(g3) + color.t(g3) / 1000, "grad flat")
+plot(na(g4) ? -1 : color.r(g4) * 1000 + color.b(g4) + color.t(g4) / 1000, "grad na value")

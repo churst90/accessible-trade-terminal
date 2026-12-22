@@ -110,11 +110,11 @@ plot(ta.percentile_nearest_rank(close, 4, 50), "nearest50")
 plot(ta.percentile_nearest_rank(close, 4, 100), "nearest100")
 """;
         var pctBars = PineLibraryTestSupport.Bars(1, 2, 3, 4);
-        // sorted (1,2,3,4), integer percentage: linear index truncates .25*3=.75 -> 0 -> 1,
-        // and truncates .5*3=1.5 -> 1 -> 2
-        PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 1.0 },
+        // sorted (1,2,3,4); TradingView's position is length * p / 100 - 0.5 (tunsure capture):
+        // 4 * .25 - .5 = .5 -> 1.5, and 4 * .5 - .5 = 1.5 -> 2.5
+        PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 1.5 },
             PineLibraryTestSupport.Plot(pct, "linear25", pctBars));
-        PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 2.0 },
+        PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 2.5 },
             PineLibraryTestSupport.Plot(pct, "linear50", pctBars));
         PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 2.0 },
             PineLibraryTestSupport.Plot(pct, "nearest50", pctBars));
@@ -127,13 +127,13 @@ indicator("pct na")
 plot(ta.percentile_linear_interpolation(close == 2 ? na : close, 2, 50), "naPct")
 """;
         var naBars = PineLibraryTestSupport.Bars(1, 2, 3, 4);
-        // [3,4] at bar 3; integer percentage 50 with length 2 truncates 0.5 -> index 0 -> 3
-        PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 3.0 },
+        // [3,4] at bar 3; position 2 * .5 - .5 = .5 -> 3.5
+        PineLibraryTestSupport.AssertSeries(new[] { double.NaN, double.NaN, double.NaN, 3.5 },
             PineLibraryTestSupport.Plot(naPct, "naPct", naBars));
     }
 
     [Fact]
-    public void CorrelationSkipsNaPairsAndRisingFallingNeedEnoughHistory()
+    public void CorrelationSkipsNaPairsAndRisingFallingCountConsecutiveMoves()
     {
         string corr = """
 //@version=6
@@ -156,12 +156,12 @@ indicator("rolling")
 plot(ta.rising(close, 2) ? 1 : 0, "rising")
 plot(ta.falling(close, 2) ? 1 : 0, "falling")
 """;
-        var rollBars = PineLibraryTestSupport.Bars(1, 2, 4, 3, 5, 1);
-        // rising: 4 > max(1,2), 3 not > max(2,4), 5 > max(4,3), 1 not > max(3,5)
-        // falling: only 1 < min(3,5)
-        PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0, 0.0, 1.0, 0.0 },
+        var rollBars = PineLibraryTestSupport.Bars(1, 2, 4, 3, 5, 1, 0);
+        // TradingView needs length consecutive rises (tunsure capture): 1,2,4 rises twice; 5 is above
+        // both 4 and 3 but rose once, so it is not rising. Falling: 5,1,0 falls twice.
+        PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0 },
             PineLibraryTestSupport.Plot(rolling, "rising", rollBars));
-        PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 0.0, 0.0, 0.0, 1.0 },
+        PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0 },
             PineLibraryTestSupport.Plot(rolling, "falling", rollBars));
     }
 

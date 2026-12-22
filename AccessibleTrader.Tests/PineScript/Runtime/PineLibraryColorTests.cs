@@ -83,9 +83,25 @@ plot(color.r(color.from_gradient(5, 0, 10, na, color.blue)), "cg")
         // from_gradient with a na value returns fully transparent black, not na
         PineLibraryTestSupport.AssertSeries(new[] { 100.0 },
             PineLibraryTestSupport.Plot(source, "g", bars));
-        // na bottom color still gives na (reference gives no rule; probe has no case)
-        PineLibraryTestSupport.AssertSeries(new[] { double.NaN },
+        // an na bottom colour counts as the top colour fully transparent (tunsure capture)
+        PineLibraryTestSupport.AssertSeries(new[] { 41.0 },
             PineLibraryTestSupport.Plot(source, "cg", bars));
+    }
+
+    [Fact]
+    public void TypedNaCastsGiveNa()
+    {
+        string source = """
+//@version=6
+indicator("typed na")
+c = color(na)
+s = string(na)
+plot(na(c) ? 1 : 0, "color")
+plot(na(s) ? 1 : 0, "string")
+""";
+        var bars = PineLibraryTestSupport.Bars(1);
+        foreach (string title in new[] { "color", "string" })
+            PineLibraryTestSupport.AssertSeries(new[] { 1.0 }, PineLibraryTestSupport.Plot(source, title, bars));
     }
 
     [Fact]

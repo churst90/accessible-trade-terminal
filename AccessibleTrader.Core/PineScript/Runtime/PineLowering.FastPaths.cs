@@ -227,7 +227,7 @@ public sealed partial class PineLowering
                         var state = (NonNaState)(frame.States[stateIndex] ??= new NonNaState());
                         double source = frame.Run.ReadBarSeries(highest ? "high" : "low", 0).Number;
                         double length = lengthEval(frame).Number;
-                        return PineBuiltinRegistry.TaHighestLowest(state, source, length, highest);
+                        return PineBuiltinRegistry.TaHighestLowest(state, source, length, highest, frame.Run.BarIndex);
                     };
                 }
                 if (binding.Arguments.Count < 2 || binding.Arguments[0] is null || binding.Arguments[1] is null)
@@ -239,7 +239,7 @@ public sealed partial class PineLowering
                     var state = (NonNaState)(frame.States[stateIndex] ??= new NonNaState());
                     double source = sourceEval(frame).Number;
                     double length = lengthEval2(frame).Number;
-                    return PineBuiltinRegistry.TaHighestLowest(state, source, length, highest);
+                    return PineBuiltinRegistry.TaHighestLowest(state, source, length, highest, frame.Run.BarIndex);
                 };
             }
             default:

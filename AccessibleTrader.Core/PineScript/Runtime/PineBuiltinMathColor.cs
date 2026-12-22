@@ -232,31 +232,30 @@ public static partial class PineBuiltinRegistry
                 !Present(args, 2, out var top) || !Present(args, 3, out var bottomColour) ||
                 !Present(args, 4, out var topColour))
                 return PineValue.Na;
-            if (IsNa(ctx, 3, bottomColour) || IsNa(ctx, 4, topColour)) return PineValue.Na;
-            if (double.IsNaN(value.Number))
-                return EncodeColour(new PineColour(0, 0, 0, 0));
+            bool bottomNa = IsNa(ctx, 3, bottomColour);
+            bool topNa = IsNa(ctx, 4, topColour);
+            if (bottomNa && topNa) return PineValue.Na;
+            // Checked on TradingView: an na value or a flat range gives transparent black, and an na colour
+            // counts as the other colour fully transparent, so its own end comes out transparent black.
+            var clear = new PineColour(0, 0, 0, 0);
+            if (double.IsNaN(value.Number)) return EncodeColour(clear);
             if (double.IsNaN(bottom.Number) || double.IsNaN(top.Number)) return PineValue.Na;
             double span = top.Number - bottom.Number;
-            double ratio;
-            if (span == 0)
-                ratio = value.Number > bottom.Number ? 1.0 : 0.0;
-            else
-                ratio = Math.Clamp((value.Number - bottom.Number) / span, 0.0, 1.0);
-            var from = DecodeColour(bottomColour);
-            var to = DecodeColour(topColour);
-            double a0 = from.A, a1 = to.A;
-            double alphaValue = a0 * (1 - ratio) + a1 * ratio;
-            byte alpha = (byte)Math.Clamp(Math.Truncate(alphaValue), 0, 255);
-            if (alpha == 0)
-                return EncodeColour(new PineColour(0, 0, 0, 0));
-            double rValue = (from.R * a0 * (1 - ratio) + to.R * a1 * ratio) / alphaValue;
-            double gValue = (from.G * a0 * (1 - ratio) + to.G * a1 * ratio) / alphaValue;
-            double bValue = (from.B * a0 * (1 - ratio) + to.B * a1 * ratio) / alphaValue;
-            return EncodeColour(new PineColour(
-                (byte)Math.Clamp(Math.Truncate(rValue), 0, 255),
-                (byte)Math.Clamp(Math.Truncate(gValue), 0, 255),
-                (byte)Math.Clamp(Math.Truncate(bValue), 0, 255),
-                alpha));
+            if (span == 0) return EncodeColour(clear);
+            double ratio = Math.Clamp((value.Number - bottom.Number) / span, 0.0, 1.0);
+            var to = topNa ? default : DecodeColour(topColour);
+            var from = bottomNa ? new PineColour(to.R, to.G, to.B, 0) : DecodeColour(bottomColour);
+            if (topNa) to = new PineColour(from.R, from.G, from.B, 0);
+            // Channels mix weighted by each end's alpha as a fraction, then truncate; this fits every captured
+            // point but one: at exactly a third of the way TradingView is one lower on some channels
+            // (174 for 175), a rounding not found.
+            double w0 = from.A / 255.0 * (1 - ratio);
+            double w1 = to.A / 255.0 * ratio;
+            double alpha = w0 + w1;
+            if (alpha <= 0) return EncodeColour(clear);
+            byte Mix(byte a, byte b) => (byte)Math.Clamp(Math.Truncate((a * w0 + b * w1) / alpha), 0, 255);
+            return EncodeColour(new PineColour(Mix(from.R, to.R), Mix(from.G, to.G), Mix(from.B, to.B),
+                (byte)Math.Clamp(Math.Truncate(alpha * 255), 0, 255)));
         });
     }
 

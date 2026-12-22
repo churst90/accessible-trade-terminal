@@ -183,6 +183,10 @@ public static partial class PineBuiltinRegistry
             return PineOps.ToBool(value, ArgType(ctx, 0), ctx.Version);
         });
 
+        // color(x) and string(x) only accept a colour or string (or na), so the value passes through.
+        Register("color", (ctx, args) => Present(args, 0, out var value) ? value : PineValue.Na);
+        Register("string", (ctx, args) => Present(args, 0, out var value) ? value : PineValue.Na);
+
         RegisterMath();
         RegisterStrings();
         RegisterInputs();

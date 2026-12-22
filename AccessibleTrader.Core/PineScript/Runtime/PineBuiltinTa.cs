@@ -216,16 +216,25 @@ public static partial class PineBuiltinRegistry
         return PineValue.NumberValue(source - previous);
     }
 
-    internal static PineValue TaHighestLowest(NonNaState state, double source, double rawLength, bool highest)
+    /// <summary>
+    /// The extreme of the last <paramref name="rawLength"/> non-na values. Like TradingView, it answers from
+    /// bar length - 1 on, over fewer values while na values still fill part of the start.
+    /// </summary>
+    internal static PineValue TaHighestLowest(NonNaState state, double source, double rawLength, bool highest,
+        int barIndex)
     {
         state.SetCurrent(source);
         if (!TryLengthRaw(rawLength, false, out int length)) return PineValue.Na;
-        var window = new double[length];
-        if (!FillNonNaWindow(state, source, length, window)) return PineValue.Na;
-        double result = highest ? double.NegativeInfinity : double.PositiveInfinity;
-        for (int i = 0; i < length; i++)
-            result = highest ? Math.Max(result, window[i]) : Math.Min(result, window[i]);
-        return PineValue.NumberValue(result);
+        if (barIndex < length - 1) return PineValue.Na;
+        double result = source;
+        int taken = double.IsNaN(source) ? 0 : 1;
+        var values = state.Values;
+        for (int i = values.Count - 1; i >= 0 && taken < length; i--, taken++)
+        {
+            double value = values[i];
+            result = double.IsNaN(result) ? value : highest ? Math.Max(result, value) : Math.Min(result, value);
+        }
+        return double.IsNaN(result) ? PineValue.Na : PineValue.NumberValue(result);
     }
 
     /// <summary>The mean of the last <paramref name="length"/> values, the current one included.</summary>
@@ -358,13 +367,6 @@ public static partial class PineBuiltinRegistry
             source = ctx.Run.ReadBarSeries(highest ? "high" : "low", 0).Number;
             lengthIndex = 0;
         }
-        state.SetCurrent(source);
-        if (!TryLength(args, lengthIndex, double.NaN, out int length)) return PineValue.Na;
-        var window = new double[length];
-        if (!FillNonNaWindow(state, source, length, window)) return PineValue.Na;
-        double result = highest ? double.NegativeInfinity : double.PositiveInfinity;
-        for (int i = 0; i < length; i++)
-            result = highest ? Math.Max(result, window[i]) : Math.Min(result, window[i]);
-        return PineValue.NumberValue(result);
+        return TaHighestLowest(state, source, NumberOrNa(args, lengthIndex), highest, ctx.Run.BarIndex);
     }
 }

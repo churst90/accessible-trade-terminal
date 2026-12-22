@@ -360,7 +360,8 @@ public static partial class PineBuiltinRegistry
         if (!TryLength(args, lengthIndex, double.NaN, out int length)) return PineValue.Na;
         bool currentValid = !double.IsNaN(source);
         int n = state.Values.Count;
-        if (n + (currentValid ? 1 : 0) < length) return PineValue.Na;
+        // From bar length - 1 on, over the last length non-na values or as many as there are so far.
+        if (bar < length - 1) return PineValue.Na;
         bool any = false;
         double best = double.NaN;
         int bestBar = 0;
@@ -376,7 +377,7 @@ public static partial class PineBuiltinRegistry
             else
             {
                 int index = currentValid ? n - k : n - 1 - k;
-                if (index < 0) return PineValue.Na;
+                if (index < 0) break;
                 value = state.Values[index];
                 valueBar = state.Bars[index];
             }
