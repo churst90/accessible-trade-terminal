@@ -206,13 +206,6 @@ public static class PineSpeech
         return joined.Length <= 60 ? joined : joined[..60].TrimEnd();
     }
 
-    public static int LetterCount(string text)
-    {
-        int n = 0;
-        foreach (char c in text) if (char.IsLetter(c)) n++;
-        return n;
-    }
-
     public static bool HasEmojiOrSymbol(string text)
     {
         foreach (var rune in text.EnumerateRunes())
@@ -220,12 +213,13 @@ public static class PineSpeech
         return false;
     }
 
-    /// <summary>True when marker text is words worth saying: three or more letters, or an emoji/symbol
-    /// whose name is said. "L", "S" and "xx" are glyphs, not names.</summary>
+    /// <summary>True when marker text is worth saying: any letter or digit ("TP", "B", "1"), or an
+    /// emoji/symbol whose name is said. Punctuation alone ("-", ".") falls back to the shape.
+    /// Cody, 2026-12-22: any text, since "TP" tells more than "Up triangle below bar".</summary>
     public static bool IsSpokenMarkerText(string? text)
     {
         string tidy = TidyText(text);
-        return tidy.Length > 0 && (LetterCount(tidy) >= 3 || HasEmojiOrSymbol(tidy));
+        return tidy.Length > 0 && (tidy.Any(char.IsLetterOrDigit) || HasEmojiOrSymbol(tidy));
     }
 
     /// <summary>Emoji and symbols replaced by their CLDR names, or dropped when the setting is off.
@@ -275,6 +269,11 @@ public static class PineSpeech
         return comp.PineFallbackName ?? comp.DisplayName;
     }
 
+    /// <summary>True when <paramref name="part"/> appears in <paramref name="whole"/> as whole words, so
+    /// "Long" is in "Long entry" but "L" is not in "Title".</summary>
+    private static bool ContainsWords(string whole, string part) =>
+        $" {whole} ".Contains($" {part} ", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>"Title: text" when both exist and the text adds words, else the one name.</summary>
     public static string MarkerSpokenName(ComponentConfig comp, bool sayEmojiNames)
     {
@@ -282,9 +281,7 @@ public static class PineSpeech
         string text = IsSpokenMarkerText(comp.PineText) ? TextForSpeech(comp.PineText, sayEmojiNames) : "";
         if (title.Length > 0)
         {
-            if (text.Length > 0
-                && !title.Contains(text, StringComparison.OrdinalIgnoreCase)
-                && !text.Contains(title, StringComparison.OrdinalIgnoreCase))
+            if (text.Length > 0 && !ContainsWords(title, text) && !ContainsWords(text, title))
                 return $"{title}: {text}";
             return title;
         }

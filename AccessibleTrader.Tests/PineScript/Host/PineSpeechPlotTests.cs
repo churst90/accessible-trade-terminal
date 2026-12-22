@@ -354,7 +354,7 @@ public sealed class PineSpeechPlotTests
         Assert.Equal("Buy", byName["Buy"].DisplayName);
         Assert.Equal("ENTRY now", byName["Buy"].PineText);
         Assert.Equal("Shapes", byName["Buy"].ScriptOutputName);
-        Assert.Equal("Diamond top of pane", byName["Diamond top of pane"].DisplayName);
+        Assert.Equal("L", byName["L"].DisplayName);
 
         var busy = byName["Busy"];
         // Dense: never muted (it is still arrowed and drawn), only kept out of bar-close narration.
@@ -473,7 +473,7 @@ public sealed class PineSpeechPlotTests
 
 
     [Fact]
-    public void Marker_text_only_names_it_and_two_letter_text_is_dropped_or_kept_as_title()
+    public void Marker_text_of_any_length_names_it_and_punctuation_falls_back_to_the_shape()
     {
         var (p, meta) = PineSpeechTestKit.Load("""
             indicator("Marks", overlay=true)
@@ -484,15 +484,22 @@ public sealed class PineSpeechPlotTests
         var byName = s.Components.ToDictionary(c => c.DisplayName);
         Assert.True(byName.ContainsKey("entry now"));
         Assert.Equal("entry now at 100.50.", PineSpeech.MarkerMessage(byName["entry now"], "100.50", 1, true));
-        Assert.Equal("Title at 100.50.", PineSpeech.MarkerMessage(byName["Title"], "100.50", 1, true));
+        Assert.Equal("Title: L at 100.50.", PineSpeech.MarkerMessage(byName["Title"], "100.50", 1, true));
+        // Whole words: "Long" adds nothing to "Long entry", but "L" is not hidden by the l in "Title".
+        var longEntry = new ComponentConfig { Name = "p9", DisplayName = "Long entry", PineKind = "shape",
+            PineTitle = "Long entry", PineText = "long", PineFallbackName = "Up triangle below bar" };
+        Assert.Equal("Long entry at 100.50.", PineSpeech.MarkerMessage(longEntry, "100.50", 1, true));
 
         var (p2, m2) = PineSpeechTestKit.Load("""
             indicator("Marks", overlay=true)
-            plotshape(bar_index == 3, text="xx", style=shape.diamond, location=location.top)
+            plotshape(bar_index == 3, text="TP", style=shape.diamond, location=location.abovebar)
+            plotshape(bar_index == 3, text="--", style=shape.diamond, location=location.top)
             """);
         var s2 = PineSpeechTestKit.Series(p2, m2, PineSpeechTestKit.Bars(4), id: "pine-marker-glyph");
-        Assert.Equal("Diamond top of pane", s2.Components[0].DisplayName);
-        Assert.Equal("Diamond top of pane at 100.50.", PineSpeech.MarkerMessage(s2.Components[0], "100.50", 1, true));
+        Assert.Equal("TP at 100.50.", PineSpeech.MarkerMessage(s2.Components.Single(c => c.DisplayName == "TP"), "100.50", 1, true));
+        var dashes = s2.Components.Single(c => c.PineText == "--");
+        Assert.Equal("Diamond top of pane", dashes.DisplayName);
+        Assert.Equal("Diamond top of pane at 100.50.", PineSpeech.MarkerMessage(dashes, "100.50", 1, true));
     }
 
     [Fact]

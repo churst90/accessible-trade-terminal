@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Pine Script decisions and marker text, 2026-12-22.** Cody took every recommendation for the plan's 16 open questions and the 10 from the phase 5 accessibility review; they are recorded in `docs/PINE_SCRIPT_DESIGN.md` under "Open questions for Cody". One changed the code: a marker's text is now its name whenever it has a letter or digit ("TP", "B"), not only at 3 or more letters; punctuation alone still falls back to the shape. Making that change found a bug: the check for whether a marker's text adds anything to its title compared letters, not words, so "L" was dropped from a marker titled "Title" because "Title" contains an l. It now compares whole words ("Long" still adds nothing to "Long entry"). 4 sabotages, all red. Not heard. Still open from decision 7: a full recalculation re-runs a stopped script.
+
 **Pine Script chart outputs, phase 5 part B2 review, 2026-12-22.** Claude reviewed DeepSeek's part B2, the accessibility lead reviewed it separately, and every confirmed defect is fixed with a test and a sabotage. Phase 5 is done in tests; nobody has heard it yet.
 
 - **Colour gates measured per chart.** B2 decided the "Say colour changes" default from a 64-bar probe and stored it in metadata shared by every chart. It is now measured on each chart's own loaded bars at speech time: names, changes, marker density, smooth gradients and continuous dots. The probe is only a fallback before data arrives. A click on the Properties checkbox is the user's own saved choice (`UserSayColourChanges`) and always wins. It is restored on restart and copied with the series. The checkbox shows the measured state, and its hint gives that chart's numbers.

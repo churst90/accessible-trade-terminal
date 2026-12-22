@@ -393,7 +393,7 @@ Every row is reviewed by the accessibility lead before it is built (phase 5).
 | `plot` (line, step, histogram, columns, area, circles, cross) | the matching display type, in the script's pane, with its colour | a component named by its `title`; untitled plots are "Plot 1", "Plot 2" counting plot calls in script order; duplicates get " 2", " 3"; arrowing says "{Name}: {value}, {colour}." on arrival and the colour again only when its name changes; untitled components read their script line on first arrival and in the detail key; a sparse Dot or Cross plot (more than 25% of bars) is a continuous line, never a signal |
 | colour per bar on a plot (`color=cond ? color.green : color.red`) | as drawn | the colour named at bar close as "{Component} turned {colour}." and on arrowing as above. Names come from Pine's 17 colour constants by exact RGB, otherwise the opaque ColorField name; alpha is ignored and Pine never says "faint"; a gradient (`color.from_gradient`) or more than 12 names is "Colour varies smoothly." on arrival and never named per bar. Defaults on only when the colour takes at most 3 names and changes on at most 20% of drawn bars; the Properties checkbox "Say colour changes" overrides it. Gaps are skipped, seed scans are silent, and three changes in a row trip a brake until three stable closes |
 | fully transparent colour, `na` colour, `display.none` | not drawn | `display.none` is hidden and muted; a transparent or `na` colour says "{Name}: not drawn." on arrowing and "not drawn; value ..." in the detail key; an `na` value says "{Name}: no value." |
-| `plotshape`, `plotchar`, `plotarrow` | markers above or below the bar, at the top or bottom of the pane, or at a price | a signal at bar close: "{Name} at {close}.", or "{Title}: {text} at {price}." when the text adds words; plotarrow adds "up arrow" or "down arrow"; a marker is named by its title, else text of 3 or more letters, else "{shape} {location}" (duplicates " 2", " 3"); emoji and symbols are said by a bundled CLDR short name, behind Settings > Speech > "Say emoji names in scripts" (default on; off drops them and falls back to the shape); markers firing on more than 25% of the chart's loaded bars are drawn and readable but not narrated at bar close until picked with N, with that note in Properties; hindsight says "N bars ago on {date}" and is silent while forming |
+| `plotshape`, `plotchar`, `plotarrow` | markers above or below the bar, at the top or bottom of the pane, or at a price | a signal at bar close: "{Name} at {close}.", or "{Title}: {text} at {price}." when the text adds words; plotarrow adds "up arrow" or "down arrow"; a marker is named by its title, else its text (any letter or digit), else "{shape} {location}" (duplicates " 2", " 3"); emoji and symbols are said by a bundled CLDR short name, behind Settings > Speech > "Say emoji names in scripts" (default on; off drops them and falls back to the shape); markers firing on more than 25% of the chart's loaded bars are drawn and readable but not narrated at bar close until picked with N, with that note in Properties; hindsight says "N bars ago on {date}" and is silent while forming |
 | `hline` | a level | a level named by its `title` or "Level {price}"; on an overlay script it joins near-level, and in a sub-pane it speaks the script's own level cross, never near-level; an untitled 0 level, and 50 on a 0 to 100 script, is Neutral; hidden or muted levels are silent |
 | `fill` between plots or hlines | a cloud | on arrival "{Fill name}: between {Upper} {price} and {Lower} {price}, {colour}."; later moves give the two values only, with the colour when it changes; an untitled fill is "Fill between {Upper} and {Lower}"; never "inside", bullish or bearish; colour clauses are suppressed when the same script has a cross clause on that bar |
 | `bgcolor` | background tint | at bar close: "turned", "changed from X to Y", and "cleared" only after 3 or more tinted bars; gate and Properties checkbox "Say tint changes" as for plots; arrowing reads "{Name}: {colour}" or "{Name}: none" |
@@ -883,7 +883,7 @@ candles, the Properties checkbox, the emoji setting and the headless watch notic
 branch `att-pine-outputs-b` with the full filtered suite and 18 sabotages.
 
 - **Spoken names.** Untitled plots are "Plot 1", "Plot 2" counting plot calls in script order;
-  untitled hlines are "Level {price}"; markers take their title, else text of 3 or more letters,
+  untitled hlines are "Level {price}"; markers take their title, else text of 3 or more letters (any letter or digit since 2026-12-22),
   else "{shape} {location}" ("Up triangle below bar"), never "Shapes"/"Chars"/"Arrows", which stay
   as the Properties description; duplicate names get " 2", " 3"; text is trimmed and capped at 60
   characters. Untitled components read their script line on first arrival and in the detail key.
@@ -1045,6 +1045,13 @@ and the decisions about meaning stay with Claude and Cody.
 
 ## Open questions for Cody, with recommendations
 
+**Decided 2026-12-22.** Cody took every recommendation below ("I'll take your recommendations for the
+questions"). What that means where a recommendation left something open: for 2, Claude fills the
+bank and Cody may name indicators at any time; for 12, any marker text with a letter or digit is now
+spoken ("TP", "B"), built the same day; for 15 and 16, the words stay until Cody has heard them and
+asks for a change. The 10 questions from the phase 5 accessibility review were decided the same way,
+listed after question 16.
+
 1. **TradingView exports.** *Answered 2026-12-20:* Cody cannot use TradingView with a screen reader, so
    Claude captures the values itself from the chart's memory (see Capturing, under Verification).
    The account is a spare free one; anything on it may be removed.
@@ -1073,9 +1080,10 @@ and the decisions about meaning stay with Claude and Cody.
 11. **The tint brake.** "{Name} is changing every bar, not announcing it." after three changes in a
     row, then quiet until it holds for three closes (the same rule as plot colours).
     *Recommendation:* keep.
-12. **Text markers.** A marker's text is its name only when it has 3 or more letters (or is an emoji).
-    Shorter text such as "TP" or "SL" falls back to the shape name. *Recommendation:* say any text, if
-    you find "TP" more useful than "Up triangle below bar".
+12. **Text markers.** A marker's text was its name only when it had 3 or more letters (or was an emoji);
+    shorter text such as "TP" or "SL" fell back to the shape name. *Recommendation:* say any text, if
+    you find "TP" more useful than "Up triangle below bar". *Built 2026-12-22:* any text with a letter or
+    digit is said; punctuation alone still falls back to the shape.
 13. **Dev hook sentences.** "Added X: 1 plot, no levels. Press N on it to narrate it."; "This script
     uses 2 features the terminal does not support yet. The list is below the Add button." The hook is
     replaced in phase 7. *Recommendation:* approve as a stop-gap.
@@ -1084,6 +1092,23 @@ and the decisions about meaning stay with Claude and Cody.
     *Recommendation:* rename the odd ones ("cross mark") once you have heard them.
 16. **The manual's Pine rows** in `docs/USER_MANUAL.md`, "What speaks when" and the Pine lists.
     *Recommendation:* read them once and change any words.
+
+The phase 5 accessibility review's 10 questions, decided 2026-12-22 as recommended:
+
+1. A newly added script narrates only after N, like a built-in; the "added" sentence says "Press N on
+   it to narrate it."
+2. Colour words are the script's own Pine names; transparency is not said for Pine colours (built-ins
+   keep "faint").
+3. The gates start at 3 colours, 20% of bars for colour changes and tints, and 25% for markers.
+4. Arrowing says a multi-colour plot's colour on arrival and on change even when "Say what signals look
+   like" is off.
+5. Emoji names are on by default, from the bundled table.
+6. Budget stops are spoken as errors on the Interface channel, not Critical.
+7. A stopped script stays stopped until the user acts. Not yet true everywhere: a full recalculation
+   still re-runs it (phase 5 B1 result); phase 6 treats an input change as the user acting.
+8. Browser-closed watching (`HeadlessChart`) skips Pine scripts and says so, as built in phase 5.
+9. Playback says Pine markers only, no colour changes.
+10. The manual has the Pine colour-changes row in "What speaks when".
 
 ## Docs to keep in step
 
