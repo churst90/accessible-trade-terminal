@@ -164,4 +164,6 @@ public static class PineDiagnosticCodes
     public const string GlobalChangedInFunction = "PINE2036";
     /// <summary>A strategy function is called in an indicator.</summary>
     public const string StrategyOnly = "PINE2037";
+    /// <summary>History is used on a map or matrix, which TradingView refuses.</summary>
+    public const string HistoryOnCollection = "PINE2038";
 }

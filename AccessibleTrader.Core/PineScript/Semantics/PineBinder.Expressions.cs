@@ -393,6 +393,19 @@ public sealed partial class PineBinder
             }
         }
 
+        if (targetType.Kind == PineTypeKind.Map)
+        {
+            Report(PineDiagnosticCodes.HistoryOnCollection,
+                "The history operator (square brackets) cannot be used on a map.",
+                history.Span);
+        }
+        else if (targetType.Kind == PineTypeKind.Matrix)
+        {
+            Report(PineDiagnosticCodes.HistoryOnCollection,
+                "The history operator (square brackets) cannot be used on a matrix.",
+                history.Span);
+        }
+
         if (targetType.Kind == PineTypeKind.Na) return targetType;
         return PineValueType.With(targetType, PineQualifier.Series);
     }

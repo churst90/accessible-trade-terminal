@@ -291,16 +291,17 @@ public sealed partial class PineBinder
         if (targetType.Kind is PineTypeKind.Error or PineTypeKind.Any) return targetType;
         if (targetType.Kind == PineTypeKind.Na) return PineValueType.ErrorType;
 
+        var methods = FindVisibleMethods(member.Name, targetType);
+        if (methods.Count > 0)
+        {
+            var receiver = MakeReceiver(member.Target, targetType);
+            var allArgs = new List<BoundArgument> { receiver };
+            allArgs.AddRange(args);
+            return BindUserFunctionCall(call, member, methods[0].Symbol, methods, allArgs, member.Name);
+        }
+
         if (targetType.Kind == PineTypeKind.User)
         {
-            var methods = FindVisibleMethods(member.Name, targetType);
-            if (methods.Count > 0)
-            {
-                var receiver = MakeReceiver(member.Target, targetType);
-                var allArgs = new List<BoundArgument> { receiver };
-                allArgs.AddRange(args);
-                return BindUserFunctionCall(call, member, methods[0].Symbol, methods, allArgs, member.Name);
-            }
             var typeSymbol = LookupSymbol(targetType.Name);
             var candidates = FieldCandidates(typeSymbol, targetType);
             Report(PineDiagnosticCodes.UnknownMember,
