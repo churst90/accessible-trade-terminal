@@ -450,7 +450,9 @@ needed: "don't worry about the custom scripts on the hosted vps".
   tint speech). Left from part A: plotcandle/plotbar wick and border colours from the first bar only;
   TradingView's `math.sin` one-ulp difference (one o1 colour). Left from part B1: marker top/bottom
   locations use value placement; fill na bands leave gaps; `force_overlay`, per-plot precision and
-  format not mapped. Cody to decide the 10 questions in the plan's accessibility review (narrate only
+  format not mapped. A full recalculation re-runs a stopped script (budget stops may pass the second time; decision 7
+  says stopped scripts stay stopped); only the first price-pane `barcolor` is drawn (TradingView's rule
+  for several or sub-pane `barcolor` calls not captured); live ticks copy whole arrays. Cody to decide the 10 questions in the plan's accessibility review (narrate only
   after N, colour words, gate thresholds, arrowing colour, emoji names, budget stops not Critical,
   stopped scripts stay stopped, browser-closed watching, playback, the manual row). Left from phase 4: 18
   `color.from_gradient` values a third of the way along are one lower on TradingView (rounding not
