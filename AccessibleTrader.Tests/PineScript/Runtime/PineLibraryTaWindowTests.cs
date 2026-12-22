@@ -41,9 +41,8 @@ plot(ta.rising(close == 4 ? na : close, 2) ? 1 : 0, "rising")
         // dev length 2 includes na: bar 1 (1,2) -> .5; windows with na -> na; bar 4 (4,5) -> .5
         PineLibraryTestSupport.AssertSeries(new[] { double.NaN, 0.5, double.NaN, double.NaN, 0.5 },
             PineLibraryTestSupport.Plot(source, "dev", bars));
-        // rising on 1,2,na,5 (bar 2 is na so it repeats bar 1's 0, bar 3 na repeats 0? wait source na at bar2 only; close==4 -> bar3 index3 na)
-        // source values: 1 (bar0), 2 (bar1), 3 (bar2), na (bar3), 5 (bar4)
-        // bar2: 3 > max(1,2) -> 1; bar3 na repeats 1; bar4 previous bar na repeats 1
+        // source values: 1, 2, 3, na, 5 (bar 3 is na).
+        // bar 2: 3 > max(1,2) -> 1; bar 3 repeats 1; bar 4 has an na previous bar so repeats 1
         PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0, 1.0, 1.0 },
             PineLibraryTestSupport.Plot(source, "rising", bars));
     }

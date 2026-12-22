@@ -15,6 +15,7 @@ indicator("outputs")
 cond = close == 15 ? na : close > 10
 plotshape(cond, "Buy", shape.labelup, location.belowbar, color.green, text = "Buy")
 plotchar(cond, "Mark", "x")
+plotchar(cond, "MarkNoChar")
 plotshape(close == 15 ? na : close, "Numeric")
 plotarrow(close - 15, "Arrow")
 alertcondition(cond, "Alarm", "message")
@@ -25,17 +26,20 @@ alertcondition(cond, "Alarm", "message")
         Assert.Null(runner.Error);
         var buy = runner.Plots.First(p => p.Title == "Buy");
         var mark = runner.Plots.First(p => p.Title == "Mark");
+        var markNoChar = runner.Plots.First(p => p.Title == "MarkNoChar");
         var numeric = runner.Plots.First(p => p.Title == "Numeric");
         var arrow = runner.Plots.First(p => p.Title == "Arrow");
         var alarm = runner.Plots.First(p => p.Title == "Alarm");
         Assert.Equal(PinePlotKind.Shape, buy.Kind);
         Assert.Equal(PinePlotKind.Character, mark.Kind);
+        Assert.Equal(PinePlotKind.Character, markNoChar.Kind);
         Assert.Equal(PinePlotKind.Shape, numeric.Kind);
         Assert.Equal(PinePlotKind.Arrow, arrow.Kind);
         Assert.Equal(PinePlotKind.AlertCondition, alarm.Kind);
         // false=0, na=0, true=1
         PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0 }, buy.Values.ToArray());
         PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0 }, mark.Values.ToArray());
+        PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0 }, markNoChar.Values.ToArray());
         PineLibraryTestSupport.AssertSeries(new[] { 0.0, 0.0, 1.0 }, alarm.Values.ToArray());
         // numeric plotshape keeps the value and keeps na as na
         PineLibraryTestSupport.AssertSeries(new[] { 5.0, double.NaN, 20.0 }, numeric.Values.ToArray());
