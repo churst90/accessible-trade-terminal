@@ -35,6 +35,7 @@ namespace AccessibleTrader.Core.Services
         private readonly ILogger<IndicatorOrchestrator> _logger;
         // Null on a head without imported scripts (the lab) and in tests that need none.
         private readonly PineScript.Host.PineScriptLibrary? _pineLibrary;
+        private readonly CSharpIndicatorLibrary? _csharpLibrary;
         private readonly IEventBus? _eventBus;
         // Series whose next finished full recalculation is announced, by id. A class, so a run takes
         // away only the request it started with: an Apply pressed during the run waits for the next.
@@ -52,10 +53,12 @@ namespace AccessibleTrader.Core.Services
             ILogger<IndicatorOrchestrator> logger,
             IIndicatorModelFactory? modelFactory = null,
             IEventBus? eventBus = null,
-            PineScript.Host.PineScriptLibrary? pineLibrary = null)
+            PineScript.Host.PineScriptLibrary? pineLibrary = null,
+            CSharpIndicatorLibrary? csharpLibrary = null)
         {
             _eventBus = eventBus;
             _pineLibrary = pineLibrary;
+            _csharpLibrary = csharpLibrary;
             _modelFactory = modelFactory;
             _engine = engine;
             _mapper = mapper;
@@ -594,6 +597,15 @@ namespace AccessibleTrader.Core.Services
                 buffer.ScriptStopped = true;
                 buffer.ScriptNotRunning = true;
                 buffer.ScriptStopReason = notLoaded;
+                buffer.ScriptStopBarIndex = 0;
+                return;
+            }
+            if (_csharpLibrary is not null && _engine.GetProvider(s.IndicatorCode) is null
+                && _csharpLibrary.TryGetNotRunning(s.IndicatorCode, out var csWhy))
+            {
+                buffer.ScriptStopped = true;
+                buffer.ScriptNotRunning = true;
+                buffer.ScriptStopReason = csWhy;
                 buffer.ScriptStopBarIndex = 0;
                 return;
             }

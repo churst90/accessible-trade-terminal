@@ -350,6 +350,23 @@ namespace AccessibleTrader.Core.Services
                 _logger?.LogWarning(ex, "Imported Pine scripts did not load.");
             }
 
+            // 9d. Saved C# indicators, compiled and registered before the session resumes so a
+            //     restored series finds its indicator. One that fails is kept and said once.
+            try
+            {
+                var demo = _services.GetService<DemoPolicy>();
+                if ((demo == null || demo.AllowCustomScripts) && !OperatingSystem.IsIOS())
+                {
+                    var csharpLibrary = _services.GetService<CSharpIndicatorLibrary>();
+                    if (csharpLibrary != null)
+                        await csharpLibrary.LoadAtStartupAsync().ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Saved C# indicators did not load.");
+            }
+
             // 10. Session resume — restore the autosaved last session (opt-out via
             //     workspace.resumeLastSession) BEFORE the monitors reconcile so the
             //     restored tabs are covered. Resolving the service also arms the

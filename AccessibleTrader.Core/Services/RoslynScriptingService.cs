@@ -17,10 +17,15 @@ namespace AccessibleTrader.Core.Services
     /// <summary>
     /// Result returned by <see cref="RoslynScriptingService.CompileIndicatorAsync"/>.
     /// </summary>
+    public record ScriptProblem(int Line, int Column, string Message);
+
     public record CompileResult(
         bool Success,
         ICustomIndicator? Indicator,
-        string[] Errors);
+        string[] Errors)
+    {
+        public IReadOnlyList<ScriptProblem>? Problems { get; init; }
+    }
 
     public record CompileStrategyResult(
         bool Success,
@@ -349,13 +354,19 @@ namespace AccessibleTrader.Core.Services
         {
             ThrowIfScriptsDisabled();
             if (string.IsNullOrWhiteSpace(code))
-                return new CompileResult(false, null, new[] { "Code is empty." });
+                return new CompileResult(false, null, new[] { "Code is empty." })
+                {
+                    Problems = new[] { new ScriptProblem(1, 1, "Code is empty.") }
+                };
 
             // Cheap lexical pre-flight (unsafe, stackalloc, DllImport) before paying
             // for a full compile.
             var lexical = PreflightSandboxLexical(code);
             if (lexical.Length > 0)
-                return new CompileResult(false, null, lexical);
+                return new CompileResult(false, null, lexical)
+                {
+                    Problems = lexical.Select(e => new ScriptProblem(1, 1, e)).ToArray()
+                };
 
             // Wrap in using directives + namespace if the user hasn't
             string fullCode = BuildWrappedCode(code);
@@ -385,18 +396,28 @@ namespace AccessibleTrader.Core.Services
                 // produce IL for malicious user code.
                 var sandboxErrors = AnalyzeSandbox(compilation, syntaxTree);
                 if (sandboxErrors.Length > 0)
-                    return new CompileResult(false, null, sandboxErrors);
+                    return new CompileResult(false, null, sandboxErrors)
+                    {
+                        Problems = sandboxErrors.Select(e => new ScriptProblem(1, 1, e)).ToArray()
+                    };
 
                 using var ms = new System.IO.MemoryStream();
                 var emitResult = compilation.Emit(ms);
 
                 if (!emitResult.Success)
                 {
-                    var errors = emitResult.Diagnostics
-                        .Where(d => d.Severity == DiagnosticSeverity.Error)
+                    var diags = emitResult.Diagnostics
+                        .Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+                    var errors = diags
                         .Select(d => $"Line {d.Location.GetLineSpan().StartLinePosition.Line + 1}: {d.GetMessage()}")
                         .ToArray();
-                    return new CompileResult(false, null, errors);
+                    var problems = diags
+                        .Select(d => new ScriptProblem(
+                            d.Location.GetLineSpan().StartLinePosition.Line + 1,
+                            d.Location.GetLineSpan().StartLinePosition.Character + 1,
+                            d.GetMessage()))
+                        .ToArray();
+                    return new CompileResult(false, null, errors) { Problems = problems };
                 }
 
                 // Default path: spawn the worker process and hand it the
@@ -418,7 +439,10 @@ namespace AccessibleTrader.Core.Services
             }
             catch (Exception ex)
             {
-                return new CompileResult(false, null, new[] { ex.Message });
+                return new CompileResult(false, null, new[] { ex.Message })
+                {
+                    Problems = new[] { new ScriptProblem(1, 1, ex.Message) }
+                };
             }
         }
 
@@ -439,11 +463,17 @@ namespace AccessibleTrader.Core.Services
                                     && typeof(ICustomIndicator).IsAssignableFrom(t));
 
             if (indicatorType == null)
-                return new CompileResult(false, null, new[] { "No class implementing ICustomIndicator found in the script." });
+                return new CompileResult(false, null, new[] { "No class implementing ICustomIndicator found in the script." })
+                {
+                    Problems = new[] { new ScriptProblem(1, 1, "No class implementing ICustomIndicator found in the script.") }
+                };
 
             var instance = (ICustomIndicator?)Activator.CreateInstance(indicatorType);
             if (instance == null)
-                return new CompileResult(false, null, new[] { "Failed to instantiate indicator class (ensure it has a public parameterless constructor)." });
+                return new CompileResult(false, null, new[] { "Failed to instantiate indicator class (ensure it has a public parameterless constructor)." })
+                {
+                    Problems = new[] { new ScriptProblem(1, 1, "Failed to instantiate indicator class (ensure it has a public parameterless constructor).") }
+                };
 
             _contexts[instance.Id] = alc;
             return new CompileResult(true, instance, Array.Empty<string>());
