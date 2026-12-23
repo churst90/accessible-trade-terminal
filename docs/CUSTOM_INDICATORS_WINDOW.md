@@ -50,13 +50,16 @@ Each tab, top to bottom:
   Pine scripts with `confirm=true` inputs open the Set inputs dialog first (unchanged).
 - **Import** (beside the list) picks a file (Pine: `.pine` or `.txt`; C#: `.atpkg`), checks it and
   saves it at once: it joins the list, is selected, and is in the Add indicator dialog (Alt+A) from then
-  on, like any saved indicator. Says "Imported {Name}. Now {N} saved." A file with problems is not
-  saved: its source goes into the field as a new indicator with the problems shown, "Not imported. {N}
-  problems. ...". A file already saved (same source, or a Pine export's id line) is not saved twice:
-  "{Name} is already saved." and it is selected. Import asks the unsaved question first only when the
+  on, like any saved indicator. Says "Imported {Name}. Now {N} saved. It is selected in the list." A
+  file with problems is not saved: its source goes into the field as a new indicator with the problems
+  shown, "Not imported. {N} problems. The first is on line L, column C. Its source is in the field as a
+  new indicator. Press F8 to go to the first problem." A file whose source is already saved is not saved
+  twice: "{Name} is already saved, so it was not imported again. It is selected in the list." (A Pine
+  export whose id is already taken by a different source is a new indicator: the library gives it a new
+  id, as it does today.) Import asks the unsaved question first only when the
   field is unsaved and the import will put a source into it (a file with problems).
 - **Export** (beside Import) downloads the indicator selected in the list (Pine: `.pine` text with the
-  id line; C#: `.atpkg`).
+  id line; C#: `.atpkg`) and says "Exported {Name}."
 - **Delete** asks inline (phase 7's question, on both tabs): "Delete {Name}? This cannot be undone."
   plus, when on charts, "It is on {N} charts: {list}. They keep it, marked not running.", plus, with
   unsaved edits, "Your unsaved changes will also be lost.". Escape cancels. Then "Deleted {Name}. {N}
