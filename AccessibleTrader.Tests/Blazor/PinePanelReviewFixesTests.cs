@@ -64,7 +64,7 @@ public class PinePanelReviewFixesTests
         Assert.Equal("group", box.GetAttribute("role"));
         Assert.Equal("Confirm deleting Tiny Test", box.GetAttribute("aria-label"));
         string describedBy = cut.Find("#pine-delete-confirm").GetAttribute("aria-describedby")!;
-        Assert.StartsWith("Delete the script Tiny Test?", cut.Find($"#{describedBy}").TextContent);
+        Assert.StartsWith("Delete Tiny Test?", cut.Find($"#{describedBy}").TextContent);
     }
 
     [Fact]

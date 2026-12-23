@@ -132,12 +132,12 @@ public partial class PineScriptsPanel
     {
         var names = ChartNames(entry.Code);
         if (names.Count == 0)
-            return $"Delete the script {entry.Name}? It is not on a chart. This cannot be undone. Confirm delete, or cancel.";
+            return $"Delete {entry.Name}? This cannot be undone.";
         string list = names.Count <= 3
             ? string.Join(", ", names)
             : string.Join(", ", names.Take(3)) + $" and {names.Count - 3} more";
         string word = names.Count == 1 ? "chart" : "charts";
-        return $"Delete the script {entry.Name}? It is on {names.Count} {word}: {list}. They keep it, marked not running. Export it first if you want a copy. Confirm delete, or cancel.";
+        return $"Delete {entry.Name}? This cannot be undone. It is on {names.Count} {word}: {list}. They keep it, marked not running.";
     }
 
     private async Task CancelDeleteAsync()

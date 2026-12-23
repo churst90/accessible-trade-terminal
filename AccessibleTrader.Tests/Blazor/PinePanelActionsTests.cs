@@ -182,7 +182,7 @@ public class PinePanelActionsTests
 
         cut.Find("#pine-edit").Click();
         cut.WaitForAssertion(() => Assert.Contains("Editing Tiny Test.", feedback.Select(f => f.Message)));
-        Assert.Contains("Editing Tiny Test. Save changes keeps the script and recalculates its charts.",
+        Assert.Contains("Editing Tiny Test.",
             cut.Find("#pine-editing").TextContent);
         Assert.Contains("Source of Tiny Test", cut.Find("label[for='pine-source']").TextContent);
         Assert.Contains("tiny test", (cut.Find("#pine-source").GetAttribute("value") ?? "").ToLowerInvariant());
@@ -252,7 +252,7 @@ public class PinePanelActionsTests
 
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-delete-confirm")));
-        const string armed = "Delete the script Tiny Test? It is on 1 chart: BTC/USD 1h on kraken. They keep it, marked not running. Export it first if you want a copy. Confirm delete, or cancel.";
+        const string armed = "Delete Tiny Test? This cannot be undone. It is on 1 chart: BTC/USD 1h on kraken. They keep it, marked not running.";
         Assert.Equal(armed, feedback.Last().Message);
         h.WaitForFocus("pine-delete-confirm");
         Assert.Single(h.PineLibrary.Scripts);
@@ -286,7 +286,7 @@ public class PinePanelActionsTests
 
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.Equal(
-            "Delete the script Tiny Test? It is not on a chart. This cannot be undone. Confirm delete, or cancel.",
+            "Delete Tiny Test? This cannot be undone.",
             feedback.Last().Message));
     }
 

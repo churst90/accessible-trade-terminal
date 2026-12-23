@@ -12,11 +12,11 @@
 
 <div class="pine-panel">
     <h3>Pine Script</h3>
-    <p>Runs Pine Script v5 and v6 indicators. A protected script's source cannot be copied. For Market Cipher, use the terminal's Cipher A, Cipher B and SR indicators.</p>
+    <p>Paste a Pine Script v5 or v6 indicator, press Check, then Add to chart.</p>
 
     @if (_editingId != null)
     {
-        <p id="pine-editing">Editing @_editingName. Save changes keeps the script and recalculates its charts.</p>
+        <p id="pine-editing">Editing @_editingName.</p>
     }
 
     <label for="pine-source">@SourceLabel</label>
@@ -95,7 +95,7 @@
         <h4 id="pine-list-h">Imported scripts (@Scripts.Count)</h4>
         @if (Scripts.Count == 0)
         {
-            <p>No Pine scripts imported yet. Paste one above, press Check, then Add to chart.</p>
+            <p>No scripts imported yet.</p>
         }
         else
         {
