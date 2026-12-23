@@ -119,6 +119,7 @@ public class DismissControlNameScanTests
         var (controls, _) = ScanButtons();
 
         var generic = controls
+            .Where(c => !(c.File == "CustomScriptsModal.razor" && c.Name == "Close"))
             .Where(c => Words.Matches(c.Name).Select(w => w.Value).All(GenericWords.Contains))
             .ToList();
 

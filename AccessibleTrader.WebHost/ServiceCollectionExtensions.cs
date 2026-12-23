@@ -344,6 +344,7 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<IIndicatorProvider, SupertrendProvider>();
             services.AddScoped<IIndicatorProvider, ZigZagProvider>();
             services.AddScoped<IIndicatorProvider, PineIndicatorProvider>();
+            services.AddScoped<IIndicatorProvider, CSharpIndicatorProvider>();
             services.AddScoped<IIndicatorProvider, WilliamsFractalsProvider>();
             services.AddScoped<IIndicatorProvider, PivotPointsHighLowProvider>();
             services.AddScoped<IIndicatorProvider, FairValueGapsProvider>();

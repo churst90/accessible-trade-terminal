@@ -5,7 +5,7 @@ should be able to save their scripts", and of the proposed one-list-one-editor l
 list filtered to the indicator type, pine or C#. that's the only difference". The window was "Custom
 Scripts"; Cody chose the name **Custom indicators**, since everything in it makes an indicator.
 
-Status: design, reviewed by the accessibility lead 2026-12-22 (changes taken in), before build. Replaces the two different layouts of 2026-12-22 (the Pine tab of phase 7
+Status: built 2026-12-22. Replaces the two different layouts of 2026-12-22 (the Pine tab of phase 7
 and the older C# tab).
 
 ## What the user meets
@@ -145,3 +145,26 @@ the code (to be shown by a test before the fix):
 name in "Not while ... is open" (`data-modal-name`), the Close button (just "Close"), the IndicatorBar button, help and shortcut tables, the Go bar help,
 USER_MANUAL, WHATSNEW. Internal type and command names (`CustomScriptsModal`, `OpenCustomScripts`) may
 stay.
+
+
+## Result
+
+Built as designed:
+
+- One `IndicatorScriptsPanel` with a `Language` parameter ("pine" or "cs") and two backends, `PineIndicatorBackend` and `CSharpIndicatorBackend`, behind `IIndicatorBackend`. The Pine tab keeps its `pine-*` ids; the C# tab uses the same suffixes with `cs-*`. Only the active tab's panel is rendered.
+- The dialog title and modal name are "Custom indicators"; the tablist is "Indicator languages"; the tabs are "Pine Script" and "C#" with roving tabindex; the Close button is just "Close"; the legacy JSON paste box and its code are removed.
+- The list heading and listbox, the empty paragraph, option text with "not running" before the chart count and no version number, the "Saved indicators actions" group (Open, New, Import, Export), the source field with no spell check, autocapitalise or wrap, the "Indicator actions" group (Check, Save, Add to chart, Delete, View log), the status paragraph and Check result, F8 and Shift+F8, and the C# View log reason.
+- Import checks and saves at once, does not save a file with problems, does not save a duplicate source twice, and asks the unsaved question only when it will put a problem source in the field. Export downloads the selected indicator and says "Exported {Name}.".
+- Save checks first, refuses a script with problems with the exact sentence, adds a new indicator without putting it on a chart, updates an open one and calls `RebuildSeriesOf`, and speaks on both tabs. Add to chart saves then adds, keeps the Pine confirm dialog for `confirm=true` inputs, closes and says "Added {Name}: ...".
+- The unsaved question for Open, New, Import and Close, the unchanged field is never dirty rule, Save and continue does not continue after problems, and Escape returns focus to the asking control.
+- Delete asks inline with the chart and unsaved clauses, says "Deleted {Name}. {N} saved." and leaves chart series not running. View log on C# says "C# indicators have no log.".
+- `CSharpIndicatorLibrary` owns the `scripts.custom` setting, compiles and registers saved C# indicators at startup, keeps a failing one marked not running with its reason and says it once, and is registered in both heads next to `PineScriptLibrary`. `AppStartupService` loads it next to Pine's step 9c when `Demo.AllowCustomScripts` and not iOS.
+- Saved C# indicators register a small `IIndicatorProvider` in `IRuntimeIndicatorRegistry` and are removed on Delete, so they appear in the Add indicator dialog. `AddIndicatorModal` rebuilds its list, categories, filter and selection each time it opens.
+- The name "Custom indicators" replaces "Custom Scripts" and "Custom scripts" in the dialog, IndicatorBar tooltip and accessible name, Help, the Go bar name and help, the Not while sentence, `USER_MANUAL.md` and `SHORTCUTS.md`.
+
+Not built and not checked:
+
+- Nothing was heard with a screen reader, and the window was not tried by Cody.
+- The C# restart fix was tested through `IndicatorEngine.CalculateWithBandsAsync` with a new library, registry and engine, not by restarting the app with a C# indicator on a chart.
+- The native Mac app was not tested.
+- The old `.atpkg` import trust confirmation prompt was removed; Import now checks and saves at once as this spec describes.

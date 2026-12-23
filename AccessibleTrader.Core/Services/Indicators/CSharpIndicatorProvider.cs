@@ -7,26 +7,30 @@ namespace AccessibleTrader.Core.Services.Indicators;
 /// series rebuild path, while the indicator itself computes through <see cref="ICustomIndicator"/>.</summary>
 public sealed class CSharpIndicatorProvider : IIndicatorProvider
 {
-    private readonly ICustomIndicator _indicator;
+    private readonly ICustomIndicator? _indicator;
     private readonly List<IndicatorMetadata> _metadata = new();
+
+    public CSharpIndicatorProvider() { }
 
     public CSharpIndicatorProvider(ICustomIndicator indicator)
     {
         _indicator = indicator;
+        string[] names = indicator.ComponentNames ?? Array.Empty<string>();
+        ComponentDisplayType[] types = indicator.DisplayTypes ?? Array.Empty<ComponentDisplayType>();
         var components = new List<IndicatorComponentMetadata>();
-        for (int i = 0; i < indicator.ComponentNames.Length; i++)
+        for (int i = 0; i < names.Length; i++)
         {
-            string name = indicator.ComponentNames[i];
+            string name = names[i];
             components.Add(new IndicatorComponentMetadata
             {
                 Name = name,
                 DisplayName = name,
-                DisplayType = i < indicator.DisplayTypes.Length
-                    ? indicator.DisplayTypes[i]
+                DisplayType = i < types.Length
+                    ? types[i]
                     : ComponentDisplayType.Line,
             });
         }
-        var parameters = indicator.DefaultParameters
+        var parameters = (indicator.DefaultParameters ?? new Dictionary<string, double>())
             .Select(kv => new IndicatorParameterMetadata
             {
                 Name = kv.Key,
@@ -36,8 +40,8 @@ public sealed class CSharpIndicatorProvider : IIndicatorProvider
             }).ToList();
         _metadata.Add(new IndicatorMetadata
         {
-            Name = indicator.DisplayName,
-            Code = indicator.Id,
+            Name = indicator.DisplayName ?? "",
+            Code = indicator.Id ?? "",
             Category = "Custom",
             Description = "",
             Components = components,
@@ -45,20 +49,22 @@ public sealed class CSharpIndicatorProvider : IIndicatorProvider
         });
     }
 
-    public string Name => _indicator.DisplayName;
+    public string Name => _indicator?.DisplayName ?? "";
 
     public List<IndicatorMetadata> GetIndicators() => _metadata.ToList();
 
     public void Calculate(string code, ReadOnlySpan<Ohlcv> data,
         Dictionary<string, object> parameters, IIndicatorResultBuffer buffer)
     {
+        if (_indicator is null) return;
         var p = parameters.ToDictionary(
             kv => kv.Key,
             kv => kv.Value is double d ? d : double.TryParse(kv.Value?.ToString(), out double pv) ? pv : 0.0);
         var arrays = _indicator.Calculate(data, p);
-        for (int i = 0; i < _indicator.ComponentNames.Length && i < arrays.Length; i++)
+        string[] names = _indicator.ComponentNames ?? Array.Empty<string>();
+        for (int i = 0; i < names.Length && i < arrays.Length; i++)
         {
-            var target = buffer.GetComponentSpan(_indicator.ComponentNames[i]);
+            var target = buffer.GetComponentSpan(names[i]);
             arrays[i].AsSpan(0, Math.Min(arrays[i].Length, target.Length)).CopyTo(target);
         }
     }

@@ -311,6 +311,7 @@ namespace AccessibleTrader.BlazorClient
             services.AddSingleton<IIndicatorProvider, SupertrendProvider>();
             services.AddSingleton<IIndicatorProvider, ZigZagProvider>();
             services.AddSingleton<IIndicatorProvider, PineIndicatorProvider>();
+            services.AddSingleton<IIndicatorProvider, CSharpIndicatorProvider>();
             services.AddSingleton<IIndicatorProvider, WilliamsFractalsProvider>();
             services.AddSingleton<IIndicatorProvider, PivotPointsHighLowProvider>();
             services.AddSingleton<IIndicatorProvider, FairValueGapsProvider>();

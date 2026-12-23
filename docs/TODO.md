@@ -33,6 +33,13 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 
 ## Cody to do
 
+### Custom indicators and C# startup (built 2026-12-22, not heard)
+
+- [ ] Hear the Custom indicators window with a screen reader: both tabs, the saved list, Open, New, Import, Export, Check, Save, Add to chart, Delete, View log, the unsaved question and the C# spoken results.
+- [ ] Restart the app with a saved C# indicator on a chart and confirm it runs. The fix is tested through `IndicatorEngine.CalculateWithBandsAsync`, not with the app restarted.
+- [ ] Check the native Mac app for C# compile and import; it was not tried.
+- [ ] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
+
 - **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,
   but sends nothing until the steps below are done. **One person is waiting** (checked 2026-11-28): they
   signed up on 2026-11-22 from an Android phone and have had no confirmation email, because none can

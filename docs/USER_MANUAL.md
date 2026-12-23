@@ -5535,127 +5535,40 @@ version: two switches in Settings → General, "Keep watching other tabs" and "K
 monitoring when the browser is closed", both off by default; background strategies announce
 and never place orders; Ctrl+Alt+Shift+M reports the status of both.
 
-### Custom scripts
+### Custom indicators
 
-When the built-in indicator set doesn't have the one you want, you can write your own.
-Press Alt+Comma for the **Custom Scripts** panel. If you can write a little C# — or you
-have a PineScript indicator from elsewhere — you can add an indicator that behaves, and
-*sounds*, like any of the built-ins. This section walks through writing one from
-scratch; deeper authoring (multi-output indicators, full control over how each output
-is voiced, or packaging a compiled plugin) is covered in the SDK guide and
-`docs/PLUGIN_AUTHORING.md`.
+When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart.
 
-**What a custom indicator is.** Under the hood every indicator is a small class that
-takes the price history and returns one or more arrays of numbers — one number per bar,
-per line it draws. Your script implements a contract called `ICustomIndicator`, which
-is just six things: an `Id` (a short stable code), a `DisplayName` (what you'll hear it
-called in the indicator list), the `ComponentNames` (one name per output line), the
-`DisplayTypes` (how each line is drawn — and, importantly, how it is *heard*), a set of
-`DefaultParameters`, and a `Calculate` method that does the maths. The panel pre-fills a
-commented skeleton of exactly these members when you start a new script, so you are
-never staring at a blank page.
+**The two tabs.** The window has two tabs, **Pine Script** and **C#**, and both tabs are the same panel. The only differences are which saved indicators the list shows, the language the source is checked as, and a few words. Only the selected tab's panel is in the window, so the two never share element ids. The tabs are a tablist named "Indicator languages"; only the selected tab is a Tab stop, and Left, Right, Home and End move between them.
 
-Two of those deserve a word, because they are where accessibility lives. The
-`DisplayTypes` you choose are not only about drawing — they decide the *sound*. Declare
-a line as an `Oscillator` and the terminal voices it around its zero line, so you hear
-it cross from negative to positive without reading a number; declare it as a `Dot` or
-`Arrow` and it becomes a sparse marker you can jump between with Ctrl+Left and
-Ctrl+Right. And the `DefaultParameters` you expose show up in the indicator's Properties
-dialog (P), so you — or anyone you share the script with — can retune the period or a
-threshold later without editing code.
+**The saved list.** At the top is the heading "Saved Pine indicators (N)" or "Saved C# indicators (N)" and a listbox containing one entry per saved indicator. With nothing saved, the list says "None saved yet. Paste a script below, or choose Import." Each entry says its name, then "not running" first when it cannot load, then where it is: "RSI Bands, not running, on 2 charts" or "RSI Bands, not on a chart". The list is one Tab stop; Up, Down, Home and End move the selection. Moving through the list never changes the source field. Enter, or the **Open** button beside the list, puts the selected indicator in the source field and says "Opened {Name}. {N} lines.". **New** empties the field for a new indicator. These four buttons, Open, New, Import and Export, are the group "Saved indicators actions".
 
-**A worked example.** Here is a complete, working custom indicator: a Rate-of-Change
-oscillator that measures how far price has moved, as a percentage, over the last *n*
-bars.
+- **Import** picks a file (Pine: `.pine` or `.txt`; C#: `.atpkg`), checks it and saves it at once, without touching the source field. It joins the list, is selected and focused, and is in the Add indicator dialog from then on. It says "Imported {Name}. Now {N} saved. It is selected in the list.". A file whose source is already saved is not saved twice: "{Name} is already saved, so it was not imported again. It is selected in the list.". A Pine export whose id is already taken by a different source is a new indicator and gets a new id. A file with problems is not saved: its source goes into the field as a new indicator with the problems shown, and it says "Not imported. {N} problems. The first is on line L, column C. Its source is in the field as a new indicator. Press F8 to go to the first problem.". Import asks the unsaved question first only when the field is unsaved and the import will put a source into it, meaning a file with problems.
+- **Export** downloads the indicator selected in the list (Pine: `.pine` text with its id line; C#: `.atpkg`) and says "Exported {Name}.". With nothing selected in the list it says "Choose an indicator from the list first.".
 
-```csharp
-public class RateOfChange : ICustomIndicator
-{
-    public string Id => "ROC_CUSTOM";
-    public string DisplayName => "Rate of Change";
+**The source field.** One multi-line field, labelled "Source of {Name}" when an indicator is open, and "Source of a new Pine indicator" or "Source of a new C# indicator" when not. It has no spell check, no autocapitalise and no wrapping, so line and column match what F8 says. Tab leaves the field.
 
-    // One output line, drawn — and voiced — as an oscillator around zero.
-    public string[] ComponentNames => new[] { "ROC" };
-    public ComponentDisplayType[] DisplayTypes => new[] { ComponentDisplayType.Oscillator };
+**Check, Save and Add to chart.** Under the field, the group "Indicator actions" has **Check**, **Save**, **Add to chart**, **Delete** and **View log**, the same row on both tabs.
 
-    // Appears in the Properties dialog (P), so the period is tunable without code.
-    public Dictionary<string, double> DefaultParameters => new() { ["Period"] = 14 };
+- **Check** checks without saving. Pine parses and binds; C# compiles. It says "Nothing to check." on an empty field. On success it lists what it draws and says the pass sentence. A Pine script with problems says "1 problem. Press Tab to reach it." or "{N} problems. Press Tab to reach the list."; the Check result lists each problem by message, line and column with the source line. Activating a problem moves the caret there and says "Line {L}, column {C}. {message}". In the source field, F8 goes to the next problem and Shift+F8 to the previous one, saying "Problem {N} of {M}. Line {L}, column {C}. {message}". At the ends it says "Last problem." or "First problem." without wrapping. F8 starts from wherever the caret is; if the source was edited since the last Check or no Check has run, it says "Check the script first." Editing the source after a Check clears the report and status silently. A Pine strategy says "Strategies are not supported yet."; a Pine script that draws nothing says "{Title} draws nothing. Nothing to add.". C# Check results are spoken, as Pine's are.
+- **Save** checks first. It says "Nothing to save." on an empty field. A script with problems is not saved: "Not saved. {N} problems. The first is on line {L}, column {C}. Press F8 in the source field to go to it.". A new indicator is added to the list and selected; an open one is replaced, keeps its identity and recalculates every chart it is on. The name comes from the script itself (Pine: `indicator("title")`; C#: `DisplayName`). It says "Saved {Name}. Now {N} saved." and, when it is on charts, adds "Updated on {N} charts." Saving keeps the script without putting it on any chart. The focus stays on Save.
+- **Add to chart** saves, then adds to the focused chart, closes the window and says "Added {Name}: ...". Pine scripts with `confirm=true` inputs open the "Set Pine inputs" dialog first. When the script has inputs with `confirm=true`, the dialog shows only those fields and the note "The other {N} inputs use their defaults. Change them later in Properties." Enter adds from any field except a textarea, a select and a button; in a textarea use Ctrl+Enter. An invalid value says "Not added. {reason}" and stays in the dialog. Cancel or Escape says "Cancelled. {Name} was not added." and removes a newly saved script. Without a chart it says "Choose a chart first.".
 
-    public double[][] Calculate(ReadOnlySpan<Ohlcv> data, Dictionary<string, double> p)
-    {
-        int period = (int)p["Period"];
-        var roc = new double[data.Length];
-        for (int i = 0; i < data.Length; i++)
-        {
-            // No value until there are `period` earlier bars to compare against —
-            // NaN tells the chart "nothing here yet" so warm-up bars stay silent.
-            if (i < period) { roc[i] = double.NaN; continue; }
-            double prior = data[i - period].Close;
-            roc[i] = prior == 0 ? double.NaN : (data[i].Close - prior) / prior * 100.0;
-        }
-        return new[] { roc };   // one array per component name, each the length of `data`
-    }
-}
-```
+**Delete.** Delete acts on the open indicator; on a new indicator it says "Save this indicator first.". It asks inline before removing anything: "Delete {Name}? This cannot be undone.". When the indicator is on charts it adds "It is on {N} charts: {list}. They keep it, marked not running.". When the field has unsaved edits it adds "Your unsaved changes will also be lost.". Cancel or Escape says "Cancelled. {Name} was not deleted." and Escape here does not close the window. Confirm says "Deleted {Name}. {N} saved.". Its charts are recalculated so they show it is not running, and it leaves the Add indicator dialog.
 
-A few rules the example shows: `Calculate` receives the **full history, oldest bar
-first**; it must return one array per name in `ComponentNames`, and **each array must be
-the same length as the input**; and any bar you can't compute yet — the warm-up at the
-start — should be `double.NaN`, which the terminal treats as "no value" and skips in
-both the drawing and the sound. An indicator with two lines (say a value and a signal)
-just returns two arrays and lists two `ComponentNames` and two `DisplayTypes`.
+**View log.** On the Pine Script tab, View log shows the messages written by `log.info`, `log.warning` and `log.error` for the indicator, newest first, with Time, Chart, Level and Message columns. Time uses the app's display time zone and date-time format. The "Show" list filters All, Warnings and errors, or Errors, and says how many entries are left, or "No entries at this level.". Clear log clears immediately and says "Log cleared. {N} entries removed.". Escape closes the log, not the window; View log on a log that is already open reads its summary again. On the C# tab it says "C# indicators have no log.".
 
-**The workflow.** Press "+ New", give the script a name, and write or paste your class
-into the editor. "Save" keeps it in your library. Activating **Compile** builds it in
-the sandbox and tells you the result — "Compiled successfully. Indicator: Rate of
-Change" when it builds, or a read-aloud list of the compiler errors when it doesn't, so
-you can fix them and try again. Once it compiles, "+ Add to Chart" drops it onto the
-chart as its own pane, and from that moment it is an indicator like any other: Page Down
-to it, Up and Down through its components, set its waveform and bell in Properties (P),
-hear it in playback, and jump its signals with Ctrl+Left and Ctrl+Right. "Export .atpkg"
-packages the script to a single file you can share or back up.
+**Unsaved changes.** The field is unsaved only when its text differs from what was last opened or saved. An unchanged field is never dirty. Open, New, Import (when it fills the field), or closing the window (Escape or Close) while it is unsaved asks inline first in a group named by its question: "{Name} has unsaved changes. Save them before opening {Target}?", "This new indicator has unsaved changes. ...", "... before starting a new indicator?", "... before importing {file}?" or "... before closing?". The buttons are **Save and continue**, **Discard changes** and **Cancel**, and focus goes to Save and continue. Save and continue with problems does not continue: the question closes, the status says "Not saved. {N} problems. ...", and focus returns to the field. Cancel, or Escape, closes the question without changing anything and returns focus to the control that asked (Open, New, Import or Close; the field when Escape in the field asked).
 
-**Bringing in someone else's script.** The Import controls take an `.atpkg` file from
-disk or pasted JSON. Because that is code from outside, the terminal treats it as
-untrusted and asks first — "Import untrusted script '{name}'? … It will be sandboxed,
-but review the code before pressing Compile." — so you always get a chance to read what
-you're about to run. It is imported but not compiled until you choose to; read the
-source first.
+**Keys and focus.** Alt+Comma opens the window on the tab used last (Pine the first time), with focus on the list, or in the source field when the list is empty so pasting costs no Tab. The Go bar's PINE command opens the Pine Script tab with an empty new indicator and focus in the source field. Escape backs out of the innermost layer first (an inline question, the log), then asks about unsaved changes, then closes the window. After Import focus goes to the imported indicator in the list (to the field when it had problems). After Save focus stays on Save; after Delete it goes to the list (or the field if the list is now empty); after Open it goes to the field with the caret at the start and says "Opened {Name}. {N} lines.". Spoken results go through the app's speech (the Interface channel) and are also shown in the status paragraph, which is not a live region, so nothing is said twice.
 
-**The sandbox, and one platform limit.** Compiling and running a custom script never
-endangers the rest of the terminal: the code runs in an isolated worker process with no
-file, network, or reflection access, limited to the charting and indicator libraries,
-and on Windows, Linux and the macOS web host that worker is additionally locked down by the
-operating system itself. The one exception is the **native Mac app**, which cannot start the worker, so
-custom-script compilation is disabled there — the editor still works as a text editor,
-it just can't run; use the Windows app or a web host (the macOS web host download included)
-for scripting. The full design
-is in `docs/SANDBOX_DESIGN.md`.
+**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or alerts**. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
 
-**The sandbox is required, not optional.** If the operating-system sandbox is missing —
-on Linux that means the `bubblewrap` package (the `bwrap` command) is not installed —
-the terminal refuses to run scripts rather than quietly running them unprotected, and
-the compile attempt reports exactly what is missing and how to fix it. On Linux, install
-your distribution's `bubblewrap` package and restart. If you genuinely want to run
-scripts without the OS sandbox (for example on a locked-down machine you fully trust),
-set the environment variable `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS=1`; the
-terminal will honour it, and it records a security event every time a script runs that
-way so the decision is never invisible.
+**C#.** A C# indicator is a class implementing `ICustomIndicator`: an `Id` (a short stable code), a `DisplayName` (what you hear in the indicator list), the `ComponentNames` (one name per output line), the `DisplayTypes` (how each line is drawn and heard), a set of `DefaultParameters`, and a `Calculate` method that returns one array per component, each the length of the input. Saving a C# indicator compiles it and takes its name from `DisplayName`; there is no Name field and no Active or Saved word. Saved C# indicators are compiled and registered again at startup before the workspace is restored, so a C# indicator on a chart comes back after a restart. One that fails is kept, marked not running with its reason, and said once, as a Pine script is. The `.atpkg` format is a zip with `manifest.json` and `source.cs`; `.atpkg` import goes through Import, and the old legacy JSON paste box is removed.
 
-### Pine Script
+**The sandbox, and one platform limit.** Compiling and running a custom script never endangers the rest of the terminal: the code runs in an isolated worker process with no file, network, or reflection access, limited to the charting and indicator libraries, and on Windows, Linux and the macOS web host that worker is additionally locked down by the operating system itself. The one exception is the **native Mac app**, which cannot start the worker, so custom-script compilation is disabled there: the editor still works as a text editor, it just cannot run; use the Windows app or a web host (the macOS web host download included) for scripting. On iOS, custom script imports are disabled: "Custom script imports are disabled on iOS. iOS does not provide a process sandbox we can run untrusted code in. Use the desktop build on Windows or macOS to import .atpkg files.". The full design is in `docs/SANDBOX_DESIGN.md`.
 
-The Pine Script tab in the Custom Scripts panel runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or alerts**. Paste a script, check it, then add it to a chart. The panel has two tabs, "Pine Script" and "C# scripts". Alt+Comma opens the panel, on the Pine Script tab the first time in a session and on the tab you used last after that. The Go bar command PINE opens the Pine Script tab ready for a pasted script.
-
-- **Paste and Check.** Paste the source into the source field and press Check. The panel says what runs, for example "Tiny Test, version 6 indicator: 1 plot, 1 level. Ready to add." and lists what it draws. A script with no drawing calls says "{Title} draws nothing. Nothing to add." An empty field says "Paste a script first." and a strategy says "Strategies are not supported yet.".
-- **Problems and F8.** When Check finds problems it says "3 problems. Press Tab to reach the list." and the Check result lists each problem by message, line and column with the source line. Activating a problem moves the caret there and says "Line 12, column 9. {reason}". In the source field F8 goes to the next problem and Shift+F8 to the previous one, saying "Problem 2 of 3. Line 12, column 9. {reason}". At the ends it says "Last problem." or "First problem." without wrapping. F8 starts from wherever the caret is, so Ctrl+Home then F8 goes to the first problem. On a Mac laptop whose top row controls media, hold Fn with F8. Editing the source after a Check clears the report and status silently, and Add is blocked again until you press Check. F8 says "Check the script first." until then.
-- **Add to chart.** "Add to chart" is unavailable until a Check passes on this exact source and a chart is focused. Its reasons are "Check the script first." and "Choose a chart first." A source already in the imported list is reused instead of added twice. Success closes the panel and says once "Added {Name}: {N} plots, {M} levels. Press N on it to narrate it." A failure says "Could not add {Name}: {error}" and stays on the button.
-- **Set inputs.** When the script has inputs with `confirm=true`, a "Set inputs for {Name}" dialog opens with only those fields and the note "The other {N} inputs use their defaults. Change them later in Properties." Enter adds from any field except a textarea, a select and a button; in a textarea use Ctrl+Enter. An invalid value says "Not added. {reason}" and stays in the dialog. Cancel or Escape says "Cancelled. {Name} was not added." and leaves nothing new behind.
-- **The imported list.** Imported scripts appear in a listbox, one Tab stop, with Up, Down, Home and End moving selection. Each entry says its name, version and chart count, for example "on 2 charts" or "not on a chart", plus ", not running" when it cannot run. The actions for the selected script are Edit source, Add to chart, Export, Delete and View log. Add on a list row skips Check; a not-running entry is blocked with "{Name} is not running: {LoadError}".
-- **Edit and Save.** Edit source loads the stored source, labels the field "Source of {Name}", and says "Editing {Name}." Save changes checks the same way as Add, keeps the script's identity, recalculates its charts and says "Saved {Name}. It runs with the new source on {N} charts." (or "Saved {Name}. It is not on a chart."). A refused save says "Not saved: {error}" and the old source keeps running. Stop editing clears the field and says "Stopped editing. Unsaved changes were not kept." Adding while editing saves first and says one sentence, "Saved and added {Name}.".
-- **Export.** Export downloads the source as a `.pine` file containing the script's id line, named from the script's title with unsafe characters replaced by `_`. It says "Exported {Name} to {file}." or "Could not export {Name}." if the download fails.
-- **Delete.** Delete asks inline before removing anything. It names the charts that carry the script and says they keep it, marked not running, so you can paste the export back later. It says "Delete {Name}? This cannot be undone." and, when the script is on charts, adds "It is on {N} charts: {list}. They keep it, marked not running." Cancel or Escape says "Cancelled. {Name} was not deleted." and Escape here does not close the panel. Confirm says "Deleted {Name}." and when the script is on charts adds "It stays on {N} charts, marked not running." The script's charts are recalculated so they show it is not running.
-- **The log.** View log shows the messages written by `log.info`, `log.warning` and `log.error` for the selected script, newest first, with Time, Chart, Level and Message columns. Time uses the app's display time zone and date-time format. The "Show" list filters All, Warnings and errors, or Errors, and says how many entries are left, or "No entries at this level.". Clear log clears immediately and says "Log cleared. {N} entries removed." Escape closes the log, not the panel; View log on a log that is already open reads its summary again.
-- **Not running.** A script whose stored source cannot load, or whose entry was deleted while a chart still uses it, stays on the chart marked not running. The series list and object tree add "(not running)" after its name, and Properties begins "Not running: {reason}." before its other fields. The chart keeps everything you set.
+**The sandbox is required, not optional.** If the operating-system sandbox is missing, on Linux that means the `bubblewrap` package (the `bwrap` command) is not installed, the terminal refuses to run scripts rather than quietly running them unprotected, and the compile attempt reports exactly what is missing and how to fix it. On Linux, install your distribution's `bubblewrap` package and restart. If you genuinely want to run scripts without the OS sandbox (for example on a locked-down machine you fully trust), set the environment variable `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS=1`; the terminal will honour it, and it records a security event every time a script runs that way so the decision is never invisible.
 
 ### Pine Script: the Inputs tab
 
@@ -6323,7 +6236,7 @@ and `%LOCALAPPDATA%\AccessibleTrader\` on Windows. The pieces:
 | Sound patches and wavetables | `patches.json` | Sound designer (Alt+W) → **Export JSON** / **Import Patch JSON** |
 | Earcon assignments | `earcon-settings.json` | copying the file |
 | Strategies | `strategies.json` | Strategy manager → **Export .atstrat** / **Import strategies** (a `.json` file or pasted text) |
-| Custom scripts | script library | Custom scripts (Alt+Comma) → **Export .atpkg** / **Import** |
+| Custom indicators | script library | Custom indicators (Alt+Comma) → **Export** / **Import** |
 | Workspaces | `Workspaces/<name>.json` | copying the file |
 | Indicator templates | `IndicatorTemplates/<name>.json` | copying the file |
 | Keyboard rebinds | `shortcuts.json` | copying the file |

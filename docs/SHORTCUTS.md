@@ -565,7 +565,7 @@ there; `Escape` cancels a tool armed by accident.
 | Go bar `FUND` (or `OI`; no key) | Funding and open interest now — the chart's perpetual as its venue publishes it this moment: funding per 8 hours, who pays, how often and what it comes to over a year, open interest in the coin and in dollars, mark against index, and the day's volume. Hyperliquid only for now; another venue says it does not give them |
 | Alt+U | What changed — the catch-up of money, alerts, events released and connection problems since you last listened. Press again for the rest |
 | Alt+I | Asset dossier for the loaded symbol (I for Instrument/Info) | "{Symbol}, {class} dossier. N of M sections have data..." |
-| Alt+Comma | Custom scripts panel (Pine Script / C# scripts), first open on the Pine Script tab |
+| Alt+Comma | Custom indicators window (Pine Script / C#), first open on the Pine Script tab |
 | Go bar `PINE` | Open the Pine Script panel ready for a pasted script |
 | F8 / Shift+F8 | In the Pine source field: next or previous problem after a Check |
 | Ctrl+Alt+Shift+J | Journal — review every speech utterance, alert, strategy setup, and error this session (filterable, copyable monospace text view) |

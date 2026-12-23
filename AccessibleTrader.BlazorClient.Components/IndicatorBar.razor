@@ -72,7 +72,7 @@
 
     @if (Demo.AllowCustomScripts)
     {
-        <ToolbarIconButton Icon="scripts" Label="Scripts" Variant="thought"
+        <ToolbarIconButton Icon="scripts" Label="Indicators" Variant="thought"
                           Tooltip="Custom indicators (Alt+Comma)"
                           AriaLabel="Custom indicators (Alt+Comma)"
                           OnClick="() => EventBus.Publish(new OpenCustomScriptsEvent())" />
@@ -88,7 +88,7 @@
            label — for two reasons. WCAG 2.5.3 Label-in-Name wants the visible text contained
            in the accessible name, and "Open drawing tools" does not contain "Drawings" (the
            two neighbours here get away with an override because "Add indicator to chart"
-           does contain "Add", and "Custom indicators (Alt+Comma)" contains "Scripts"). And the
+           does contain "Add", and "Custom indicators (Alt+Comma)" contains "Indicators"). And the
            name is the ROUTE: the browser harness clicks this button by accessible name, so
            the move is invisible to it only while the name is unchanged. *@
         <ToolbarIconButton Icon="drawings" Label="Drawings" Variant="data"

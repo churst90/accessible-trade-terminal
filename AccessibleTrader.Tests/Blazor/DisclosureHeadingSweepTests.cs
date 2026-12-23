@@ -110,7 +110,7 @@ public class DisclosureHeadingSweepTests
     /// dialog that renders no &lt;details&gt; at all. This is the floor: the six dialogs that
     /// carried the defect must still be rendering disclosure sections for the sweep to mean
     /// anything. 24 is the pre-fix rendered count (27) minus ObjectTree's two exempt tree nodes
-    /// and the old Pine Script disclosure that moved into the Pine tab in phase 7.
+    /// the old Pine Script disclosure that moved into the Pine tab in phase 7, and the C# legacy JSON paste box removed in the Custom indicators window.
     /// </summary>
     [Fact]
     public void TheSweepActuallyReachesTheDisclosureSectionsItGuards()
@@ -126,9 +126,9 @@ public class DisclosureHeadingSweepTests
             if (swept > 0) perDialog.Add($"{name}={swept}");
         }
 
-        Assert.True(total >= 24,
+        Assert.True(total >= 23,
             $"The disclosure sweep saw only {total} non-tree <summary> elements across every "
-            + $"catalog dialog ({string.Join(", ", perDialog)}). It saw 24 when the guard was "
+            + $"catalog dialog ({string.Join(", ", perDialog)}). It saw 23 when the guard was "
             + "updated. A dialog that has stopped rendering its sections makes the sweep above "
             + "pass without measuring anything.");
     }
@@ -197,9 +197,9 @@ public class DisclosureHeadingSweepTests
             }
         }
 
-        Assert.True(scanned >= 26,
+        Assert.True(scanned >= 25,
             $"The source scan found only {scanned} <summary> elements in the component library; it "
-            + "found 26 when this was written (the 25 the render sweep reaches, plus StrategyModal's "
+            + "found 25 when this was written (the 23 the render sweep reaches, plus unrendered branches and StrategyModal's "
             + "Trade Log). A scan that has stopped finding them passes for the wrong reason.");
 
         Assert.True(offenders.Count == 0,

@@ -84,7 +84,7 @@
             <p id="@($"{Language}-unsaved-question")">@_question.Text</p>
             <button type="button" id="@($"{Language}-unsaved-save")" @onclick="QuestionSaveAndContinueAsync">Save and continue</button>
             <button type="button" id="@($"{Language}-unsaved-discard")" @onclick="QuestionDiscardAsync">Discard changes</button>
-            <button type="button" id="@($"{Language}-unsaved-cancel")" @onclick="QuestionCancelAsync">Cancel</button>
+            <button type="button" id="@($"{Language}-unsaved-cancel")" aria-label="@($"Cancel {( _question?.Action == "close" ? "closing" : "and stay")}")" @onclick="QuestionCancelAsync">Cancel</button>
         </div>
     }
 
