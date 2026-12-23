@@ -8,12 +8,12 @@ namespace AccessibleTrader.Core.Services.Scripting;
 /// <see cref="DefaultProcessLauncher"/>; a hostile custom indicator could then
 /// read the user's files (including API-key storage) and reach the network
 /// with no warning that the protection was absent. The message is written to
-/// be shown verbatim in the Custom Scripts modal.
+/// be shown verbatim in the Custom indicators window.
 /// </summary>
 public sealed class ScriptSandboxUnavailableException : InvalidOperationException
 {
     public ScriptSandboxUnavailableException(string details, string remedy)
-        : base("Custom scripts are disabled because the operating-system script sandbox is unavailable: "
+        : base("Custom indicators are disabled because the operating-system script sandbox is unavailable: "
               + details + " "
               + "Scripts normally run with kernel-level isolation (no network, read-only filesystem); "
               + "running them without it would let a malicious script read your files and API keys. "
