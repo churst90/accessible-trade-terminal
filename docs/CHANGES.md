@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Two strategy gaps shown by tests, skipped, 2026-12-22.** Branch `att-strategy-design`, not merged, not heard. Tests only, no production change.
+
+- `AccessibleTrader.Tests/StrategyDesignGapTests.cs` has four tests. Each was run unskipped and failed for the stated reason. Each is now skipped with the step that fixes it.
+- **Gap A.** The backtester ignores a signal's order type and limit price. A limit buy at 90 in a market that trades 99 to 101 was booked as a trade at 100. A limit buy at 99.5 filled at 100.
+- **Gap B.** `OnOrderFilled` is never called, by the backtester or by the live engine. The live test placed the order, published a fill, and the strategy was told 0 times.
+- The design that fixes them is in `docs/STRATEGY_DESIGN.md`.
+
 **Ctrl editing keys work in text fields, and Enter in the Pine "Set inputs" dialog adds what you typed, 2026-12-22.** Branch `att-text-keys`, not merged, not heard.
 
 - **The defect, measured.** keyboard.js cancelled every Ctrl chord pressed in a text field and sent it to the .NET dispatcher, because its form-control exception covered only unmodified keys. With real key presses in headless Chromium (Playwright 1.64.1) against the old file, in a text input and a textarea: Ctrl+A, Ctrl+Home, Ctrl+Left, Ctrl+Backspace, Ctrl+Z, Ctrl+Shift+Left and Ctrl+A, C, V all did nothing to the field, and Ctrl+Enter never reached the field's own handler (the listener stops propagation in the window's capture phase). So on Windows and Linux a Pine script could only be pasted with Shift+Insert or the context menu. Mac Command chords were never affected (`metaKey` is not a modifier there).

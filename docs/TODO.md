@@ -27,6 +27,10 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+## Strategy design (2026-12-22): one system for builder, Pine and C#
+
+Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). Branch `att-strategy-design`, not merged. The two gap tests are done and skipped (step 1). What is left: the accessibility review of the builder outline (step 2), then steps 3 to 6 (runner and simulated broker under golden trade fixtures, new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). Cody has 16 open questions to answer, listed in section 12 of the design.
+
 ## Cody to do
 
 - **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,

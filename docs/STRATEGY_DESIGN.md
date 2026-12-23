@@ -1,0 +1,504 @@
+# One strategy system: design
+
+Status: design, before build. Nothing in this document is built. Step 1 (the gap tests) is done and skipped. Steps 2 to 6 are open.
+
+Date: 2026-12-22. Branch: `att-strategy-design`.
+
+This document records what Cody decided on 2026-12-22 and works out how to build it from what the code does today. A strategy written in the no-code builder, in Pine Script or in C# will all run through one system. This replaces the plan in `docs/PINE_SCRIPT_DESIGN.md` (phase 12) to run Pine strategies through a separate emulator. See "What changes in the Pine plan" below.
+
+## 1. Cody's decisions, 2026-12-22
+
+### 1.1 Fill rules
+
+- The default rules are called **Terminal**. When one bar reaches both the stop and the target, the stop is taken first. Spread, slippage at both ends, funding and borrow are charged.
+- **TradingView** rules are a choice made per strategy. The bar path is: the open, then the nearer of the high and the low, then the other one, then the close. TradingView's own order, commission and slippage settings apply. They exist so an imported Pine strategy can be checked against TradingView's own trade list.
+- Every result says which rules produced it.
+
+### 1.2 Pyramiding (adding to a position)
+
+- A strategy states its limit. In Pine this is `pyramiding`. C# and the builder have the same setting. Backtests follow it.
+- Live, each strategy has a switch, "Allow adding to a position". It is off by default. It is capped by the existing risk limits. Each add is announced.
+- If a strategy adds in backtests and the switch is off, Auto mode is refused, with a reason. Example: "This strategy adds up to 3 entries; allow adding to a position to run it live." Suggestion mode still works.
+- The limit is never silently capped.
+
+### 1.3 One "Strategies" window
+
+- The layout is the same as the Custom indicators window. Tabs: Builder, Pine Script, C#.
+- A list with Open, New, Import and Export sits beside the editor.
+- Buttons: Check (lists problems with their place, F8 steps through them), Save, Backtest, Run on chart (Suggestion or Auto) and Delete.
+
+### 1.4 The builder is an outline of sentences
+
+It replaces the nested AND/OR tree. The outline holds:
+
+- **Properties.**
+- **Conditions.** Each has a name the user gives it. Deeper logic comes from using one name inside another. Conditions never nest.
+- **Entries.** Example: "When Trend up and Pullback, enter Long 1, market, at the next bar's open".
+- **Exits, per entry.** A stop from price, ATR, swing or percent. A target ladder with portions. Breakeven after target 1. Trailing. Exit on a condition. Exit after N bars. Reverse on the opposite signal.
+- **Limits.** Hours, max daily loss, max drawdown halt, wait after a loss, max trades a day.
+
+Each line is one item and is read as its full sentence. Enter opens it as a short form whose fields are the blanks of the sentence. Add condition, Add entry, Add exit and Add limit start from sentence shapes. Check names problems by place, for example "Exit 2: target 2 is below target 1".
+
+Built strategies stay data. Strategy Lab can still grade, vary, narrate and check them. There is a one-way "Copy as Pine" export.
+
+Existing `strategies.json` nested trees migrate automatically. Section 6 says how. Nothing the user saved is lost.
+
+### 1.5 The core
+
+A strategy gives orders to a broker and can ask about its position.
+
+- Orders: Entry(id, side, quantity?, limit?, stop?), Exit(id, fromEntry, profit/loss/trail, portion), Close(id), Cancel(id), CloseAll, OCA groups.
+- Reads: position size, average price, equity, open trades, closed trades.
+- The builder, Pine (`strategy.*` maps nearly one to one) and C# all use it.
+- Today's `ITradingStrategy` keeps working through an adapter. One signal becomes an entry plus a bracket exit.
+- Two brokers. **Simulated** covers backtest and paper, with Terminal or TradingView fill rules. **Live** wraps today's order service and `StrategyPositionManager`, and keeps every refusal, the restart reconciliation and the dead-man's switch.
+- One runner loop serves backtest and live. One results model (trades, equity, metrics) serves the results dialog, Strategy Lab and speech.
+- Shared strategy properties: capital, default size (fixed, cash, percent of equity, risk to stop), commission, slippage, pyramiding limit, fill on bar close, fill rules.
+
+### 1.6 Features every tab gets
+
+Market, limit, stop and stop-limit entries that wait for their price in backtests too. Several named entries. Adding within the limit. The exits listed above. Cancel. OCA. Close all. The sizing modes. The limits above. Conditions on other timeframes (they already exist). Reading own position, equity and trades.
+
+### 1.7 Build order
+
+1. The gap tests. Done in this branch.
+2. This document, plus an accessibility review of the builder outline.
+3. The runner and the simulated broker under today's strategies, guarded by golden trade fixtures (being built separately under `AccessibleTrader.Tests/StrategyGolden/`). Every existing case must give identical trades. A change meant to alter trades regenerates the fixtures and says why.
+4. The new orders and features, C# first, then Pine `strategy.*` checked against TradingView trade lists.
+5. The builder and the Strategies window.
+6. The live broker. This needs Cody's go and the trading safety rules.
+
+## 2. The two gaps, shown by tests
+
+Both tests are in `AccessibleTrader.Tests/StrategyDesignGapTests.cs`. Each asserts the correct behaviour. Each was run unskipped and failed for the stated reason. Each is now skipped with the reason "Gap A: fixed in step 3 of docs/STRATEGY_DESIGN.md" (or Gap B). Step 3 or 4 removes the skip. The skip text says step 3. Limit entries that wait for their price are a step 4 feature (section 1.6), so step 3 must either do them first or move the Gap A skips to step 4. See open question 12.
+
+Gap A: the backtester ignores `StrategySignal.OrderType` and `LimitPrice`. Live sends a real limit order to the venue, so the same signal behaves differently in a backtest than live.
+
+- `A_limit_buy_below_a_market_that_never_reaches_it_is_never_filled`. A limit buy at 90 on twenty flat bars that trade only 99 to 101. Failure line: "A limit buy at 90 in a market that only trades 99 to 101 must not fill, but the backtest booked 1 trade(s), first entry at 100."
+- `A_limit_buy_the_market_reaches_fills_at_the_limit_not_at_the_open`. A limit buy at 99.5. Failure line: "Assert.Equal() Failure: Values are not within 6 decimal places / Expected: 99.5 / Actual: 100".
+
+Gap B: `ITradingStrategy.OnOrderFilled` is never called by `StrategyEngine` or by `StrategyBacktester`.
+
+- `B_a_strategy_run_by_the_backtester_is_told_about_its_fill`. Failure line: "The backtest filled 1 trade(s) but OnOrderFilled was called 0 time(s)."
+- `B_a_strategy_run_live_by_the_engine_is_told_about_its_fill`. It builds a real `EventBus`, a substituted order service that accepts the order, and a `StrategyEngine` in Auto mode. It drives `ExecuteSignalAsync`, checks the order was placed, then publishes an `OrderFilledEvent`. Failure line: "The engine placed the order and the venue reported it filled, but the strategy's OnOrderFilled was called 0 time(s)."
+
+The run summary before skipping was "Failed! - Failed: 4, Passed: 0, Skipped: 0, Total: 4".
+
+One consequence of Gap B. `BaseStrategy` keeps its own record of real fills in `OnOrderFilled` and feeds it to the position sizers (Kelly and others) through `GetMetrics`. That record is never filled today. The sizers only ever see their starting values. Step 3 makes the runner call `OnOrderFilled`. That will change the size a Kelly-sized strategy picks. So step 3 changes trades for any strategy that uses such a sizer. The golden fixtures must show this, and it must be regenerated on purpose. See open question 6.
+
+## 3. Today: what exists and what it becomes
+
+| Piece | File | Today | Becomes |
+| --- | --- | --- | --- |
+| Backtest loop | `AccessibleTrader.Core/Strategies/StrategyBacktester.cs` | One bar loop: carry accrual, exit check (stop, TP ladder, ATR trail), mark equity, call `OnBar`. A signal fills at the next bar's open with slippage and half the spread. One position per run. Warmup signals dropped. Reverse on signal closes the rest and opens the other way unless `AllowReverseOnSignal` is false. | Retired as a loop. Its fill arithmetic moves into the Simulated broker (Terminal rules). Its public `Run` stays as a thin call into the runner, so Strategy Lab and the dialog keep working. |
+| Spec strategy | `Core/Strategies/ConfigurableStrategy.cs`, `Core/Services/Strategies/ConditionEvaluator.cs` | Turns a `StrategySpec` into signals. Has a state machine (Inactive, Armed, Active) with events for setups. Evaluates the condition tree, including Score, Sequence and Not. | Becomes the "builder runner": reads the new outline model and gives orders. The condition evaluator is kept. It evaluates named conditions. Migration (section 6) maps old trees onto it. |
+| Risk plan | `Core/Services/Strategies/RiskPlanResolver.cs`, Sdk `RiskPlan` | Turns a plan into stop, a target ladder and a size. Only the Immediate entry trigger is honoured. | Its stop, ladder and sizing logic is reused by the builder runner and the sizing modes. The other entry triggers become real limit or stop entries. |
+| Live signal path | `Core/Services/StrategyEngine.cs` | `EvaluateBar` runs managed exits, then `OnBar`, with a per-bar dedup. In Auto mode `ExecuteSignalAsync` refuses a signal with no quantity, asks `PlanEntry`, builds a `TradeSignal` (first target rung only), places it, and records the position. Never subscribes to fills. | Becomes the live runner host. The runner loop replaces its inline logic. It keeps the dedup, the refusals and the announcements. |
+| Live bookkeeping | `Core/Services/Strategies/StrategyPositionManager.cs`, `IStrategyPositionManager.cs` | One position per instance. Walks each closed bar against it and sends reduce-only market exits. Subscribes to `OrderFilledEvent`. Persists positions and reconciles on restart. | Becomes the core of the Live broker. It must grow from one position per instance to several named entries (needed for pyramiding). Reconcile and persistence are kept. |
+| Exit rules | `Core/Services/Trading/ManagedExitRules.cs` | `StopHit`, `TargetHit`, `CloseQuantity`, `BuildLadder`, `StopAfterFirstTarget`, `AtrTrailStop`, `TrailAtrSeries`. Shared by backtest and live. | Kept as is. Both brokers call it. This is what keeps backtest and live from drifting on the exit math. |
+| Gap fill | `Core/Services/Trading/BarFill.cs` | `Price`, `StopExit`, `TargetExit`: fill at the level, or at the open if the bar gapped through it. | Kept. Both fill rule sets use it. |
+| Causality probe | `Core/Strategies/Scripts/ScriptStrategyCausalityProbe.cs` (and its tests) | Runs a script strategy and compares emitted orders with prefix, suffix and determinism checks. | Kept, and extended to compare the new order stream. A strategy that peeks ahead would give different orders on a shorter history. |
+| Sandbox | `AccessibleTrader.ScriptSandbox`, `OutOfProcessStrategy`, `WorkerDispatcher` | Runs script strategies in another process. Sends history a little at a time. Already forwards `OnOrderFilled` over the pipe. | Kept. The pipe gains the new calls (orders out, position reads in). Gap B is already handled on this side. |
+| Library | `Core/Services/Strategies/JsonStrategyLibrary.cs`, `StrategyBundle` (`.atstrat`) | Stores `strategies.json`. Quarantines a corrupt file. Moves retired built-ins out. | Stores the new model. Reads the old shape and migrates. The bundle format gains a version field. |
+| Strategy Lab | `AccessibleTrader.StrategyLab`, `LabRunner` | Runs specs through `IConfigurableStrategyFactory`: Run, Diagnostic, SpecVariants, StrategyBattery, Combo, ComboSweep, walk-forward. Reads specs as data. | Same, over the new model. This is why builder strategies stay data. Variants change named values (a threshold, a multiple). |
+| UI | `StrategyModal.razor` (tabs library, build, active, bt, lab, custom), `ConditionTreeEditor.razor`, `CustomScriptsModal.razor`, `StrategyLibraryFacade`, `StrategyModalCoordinator`, `EditableStrategySpec`, `StrategySpecNarrator`, `StrategySpecValidator`, `ConditionTreeChecks`, `SignalCatalog` | One large modal with a nested tree editor. | The new Strategies window (step 5). `SignalCatalog` stays. It lists only components that are causal and computable. `StrategySpecNarrator` and `StrategySpecValidator` are rewritten for sentences. |
+| Sizers | `IPositionSizer`, `KellyPositionSizer`, `FixedSizePositionSizer`, `RiskPercentPositionSizer` | A sizer gets the strategy's metrics and a signal and returns a size. | Kept. Become the "default size" property modes. |
+| Safety | `DeadMansSwitchService` (`Core/Services/Trading`), the order service refusals | Live only. | Untouched. The Live broker sits behind them. |
+
+### Things in today's code the design must live with
+
+- The backtester checks the stop on the very bar that opened the trade. Live cannot do that, since a position opens at the next bar. The Simulated broker keeps this for Terminal rules (golden trades must not change). TradingView rules do not do it.
+- The live exit is a market order sent when a bar closes. The backtest fills at the level, or at the open on a gap. So live and backtest already differ in exit price. Nothing in this design makes the live exit a resting order. That is a decision for Cody (open question 8).
+- `StrategySpec.Side` is one side per spec. A reversal strategy is two specs today. The new model has several entries, each with its own side.
+- `EntryTrigger` kinds other than Immediate are stored but ignored by the resolver and the setup machine only partly uses them. Migration must not pretend they worked. Section 6 says what it does.
+- `ConditionEvaluator` has a known, deliberate defect with higher-timeframe leaves when no timeframe service is given (Strategy Lab). It was left so Strategy Lab results do not move. This design does not touch it. If the runner gets a proper timeframe service for every host, results of Lab runs that use higher-timeframe leaves will change. See open question 9.
+
+## 4. The contracts
+
+These are proposals. Names can change in step 3 or 4. Where each one lives matters more than its spelling.
+
+Sdk (`AccessibleTrader.Sdk`) is public. Plugin and script authors see it. Keep it small and stable. Core (`AccessibleTrader.Core`) is private and free to change.
+
+### 4.1 Orders (Sdk)
+
+```csharp
+public enum OrderKind { Market, Limit, Stop, StopLimit }
+
+public sealed record EntryOrder(
+    string Id, Side Side, double? Quantity,
+    double? Limit, double? Stop,
+    string? OcaGroup = null, string? Comment = null);
+
+public sealed record ExitOrder(
+    string Id, string FromEntry,
+    double? ProfitPrice, double? LossPrice,
+    TrailSpec? Trail, double Portion = 1.0,
+    string? OcaGroup = null);
+
+public sealed record TrailSpec(double? ActivationPrice, double? OffsetPrice, double? AtrMultiple, int AtrPeriod = 14);
+
+public sealed record CloseOrder(string Id, double Portion = 1.0);
+public sealed record CancelOrder(string Id);
+// CloseAll is a method on the context, not a record.
+```
+
+A null quantity means "use the strategy's default size property". Limit and Stop both set means stop-limit. Neither set means market.
+
+### 4.2 What a strategy can read and do (Sdk)
+
+```csharp
+public interface IStrategyContext
+{
+    // Doing
+    void Entry(EntryOrder order);
+    void Exit(ExitOrder order);
+    void Close(CloseOrder order);
+    void Cancel(CancelOrder order);
+    void CloseAll(string? comment = null);
+
+    // Reading (values are as of the bar being processed; never ahead)
+    double PositionSize { get; }          // signed, + long, - short
+    double AveragePrice { get; }
+    double Equity { get; }
+    int OpenTradeCount { get; }
+    IReadOnlyList<TradeInfo> OpenTrades { get; }
+    IReadOnlyList<TradeInfo> ClosedTrades { get; }
+    StrategyProperties Properties { get; }
+}
+
+public interface IRunnableStrategy
+{
+    StrategyProperties Properties { get; }
+    void OnBar(IStrategyContext context, MarketState market);
+    void OnFill(IStrategyContext context, FillInfo fill);   // replaces OnOrderFilled
+}
+```
+
+Today's `ITradingStrategy` stays. The adapter (section 5) wraps it as an `IRunnableStrategy`. `OnOrderFilled` on the old interface is fed from `OnFill`. That closes gap B for every strategy kind.
+
+### 4.3 Strategy properties (Sdk)
+
+```csharp
+public enum SizeMode { FixedQuantity, FixedCash, PercentOfEquity, RiskToStop }
+public enum FillRules { Terminal, TradingView }
+
+public sealed record StrategyProperties(
+    double Capital = 10000,
+    SizeMode SizeMode = SizeMode.RiskToStop,
+    double SizeValue = 1.0,
+    double CommissionRate = 0,
+    double SlippagePercent = 0,
+    double SpreadPercent = 0,
+    int PyramidingLimit = 1,
+    bool FillOnBarClose = false,
+    FillRules FillRules = FillRules.Terminal);
+```
+
+It overlaps with today's `BacktestConfig`. `BacktestConfig` keeps the things that belong to a run and not to a strategy: the date range, warmup bars, funding and borrow rates, the replay profiles and the diagnostic folder. The strategy's own properties win over the run's where both exist, and the result records the values used. A `PyramidingLimit` of 1 is today's behaviour.
+
+### 4.4 The broker (Core)
+
+```csharp
+internal interface IStrategyBroker
+{
+    void Submit(EntryOrder order);
+    void Submit(ExitOrder order);
+    void Submit(CloseOrder order);
+    void Cancel(string id);
+    void CloseAll();
+
+    // Called by the runner once per bar, in a fixed order (section 7).
+    IReadOnlyList<FillInfo> ProcessBar(Bar bar, BarContext context);
+
+    BrokerSnapshot Snapshot { get; }
+}
+```
+
+Two implementations. `SimulatedBroker` is pure and deterministic. `LiveBroker` talks to the order service and `StrategyPositionManager`. Both are in Core, not Sdk, because strategy authors never see a broker.
+
+### 4.5 Fill model (Core)
+
+```csharp
+internal interface IFillModel
+{
+    // The path the price takes inside one bar.
+    IReadOnlyList<double> Path(Bar bar);
+    // Whether a resting order is touched, and at what price it fills.
+    FillResult? TryFill(PendingOrder order, Bar bar, double previousClose);
+    double ApplyCosts(FillResult fill, StrategyProperties props);
+}
+```
+
+`TerminalFillModel` and `TradingViewFillModel`. Section 7 lists the exact rules for each.
+
+### 4.6 Results (Sdk)
+
+```csharp
+public sealed record TradeRecord(
+    string EntryId, string ExitId, Side Side,
+    DateTime EntryTime, double EntryPrice,
+    DateTime ExitTime, double ExitPrice,
+    double Quantity, double Pnl, double Commission,
+    double Carry, double R, string ExitReason);
+
+public sealed record StrategyResult(
+    FillRules RulesUsed, StrategyProperties PropertiesUsed,
+    IReadOnlyList<TradeRecord> Trades,
+    IReadOnlyList<EquityPoint> Equity,
+    StrategyMetrics Metrics,
+    IReadOnlyList<string> Notes);   // e.g. "Entry 3 was skipped: pyramiding limit 2"
+```
+
+Today's `BacktestResult` and `BacktestTrade` map onto it. Today's rows are exits sharing a `PositionId`, and metrics are per position. The new `TradeRecord` is per exit too, grouped by `EntryId`, so the metrics can still be per position. `BacktestResult` stays as the shape older callers see, built from `StrategyResult`, until all callers move.
+
+### 4.7 The runner (Core)
+
+```csharp
+internal sealed class StrategyRunner
+{
+    StrategyRunner(IRunnableStrategy strategy, IStrategyBroker broker, RunnerOptions options);
+    // Backtest: feed history. Live: feed one closed bar at a time.
+    void OnBar(Bar bar, MarketState market);
+    StrategyResult Result { get; }
+}
+```
+
+One loop for both. Per bar, in this order: broker processes the bar (fills, stops, targets, trails, carry), the runner marks equity, the strategy's `OnBar` runs and gives orders, the broker queues them. Orders given on bar N are eligible to fill from bar N+1 (or at the close of bar N if `FillOnBarClose`).
+
+## 5. The adapter: today's signal as orders
+
+The adapter makes every existing strategy and built-in run unchanged. The golden fixtures decide whether it is exact. The mapping below is what the adapter must reproduce.
+
+| Today's field | Becomes |
+| --- | --- |
+| `Side`, `Quantity` | One `EntryOrder` with id `"signal"` (Market) and the same quantity. A null quantity goes to the sizer, as today. |
+| `OrderType` Market | Market entry, fills at the next bar's open, adverse by slippage plus half the spread. Identical to today. |
+| `OrderType` Limit with `LimitPrice` | A limit entry that waits. This is NEW. Today it is treated as market (gap A). A strategy that sends a limit signal changes its trades. See below. |
+| `StopLoss` | `ExitOrder.LossPrice` on the entry. The initial stop is kept for R, as today (`openInitialStop`). |
+| `TakeProfit` alone | `ExitOrder.ProfitPrice`, Portion 1. |
+| `TpLadder` and `TpClosePortions` | One `ExitOrder` per rung, each with `Portion` from `TpClosePortions`, built with `ManagedExitRules.BuildLadder` so the rung sizes and rounding are today's. All rungs sit in one OCA-like group with the stop, so the stop covers whatever is left. |
+| `StopAdjust` MoveToBreakeven | When the first rung fills, the stop moves to the entry price, using `StopAfterFirstTarget`. |
+| `StopAdjust` TrailByAtr, `TrailAtrPeriod`, `TrailAtrMultiple` | After the first rung, the stop becomes a trail from `AtrTrailStop`, which only ratchets. The ATR series comes from `TrailAtrSeries`. |
+| Opposite-side signal while a position is open | `Close` of the position, then the new `Entry`, both at the same next open. Today's reverse. |
+| Same-side signal while a position is open | Today: the backtester also closes and reopens at that open (it treats any signal as a reverse). Live: `AlreadyOpen`, stop and targets re-armed, no add. With `PyramidingLimit` 1 the adapter must reproduce BOTH, which differ from each other. See below. |
+| `AllowReverseOnSignal` false | The adapter drops incoming signals while a position is open, as today. |
+| Warmup | The runner drops entries during warmup bars, as today. |
+| Last bar | The runner closes what is left at the last close with reason "End of data", as today. |
+
+### What cannot map exactly
+
+1. **Same-side signal while in a position.** The backtester and the live engine disagree today. The backtester closes and reopens. Live keeps the position and only re-arms. The adapter cannot reproduce both with one rule. Recommendation: keep the backtest behaviour inside the Terminal backtest broker and the live behaviour inside the Live broker, behind one explicit adapter setting `SameSideSignal = CloseAndReopen | RearmOnly`, so the golden trades stay identical and the difference is written down and spoken in the results ("Rules: terminal, same-side signal reopens"). Plan to remove the difference later, with Cody's say.
+2. **A limit signal.** Gap A. Every existing limit-type signal will trade differently once limit entries wait. Golden cases with a limit signal must be regenerated. Which built-ins send limit signals is found in step 3 by a grep and a golden run, before any change.
+3. **The entry bar's own stop check.** Today the backtester checks the stop on the bar after the fill decision is made, which for a market entry at the next open means the stop can be tested on the fill bar itself. The adapter keeps this under Terminal rules. It is wrong for live and for TradingView.
+4. **Partial rungs and rounding.** `CloseQuantity` rounds. A ladder of three on a tiny quantity can close a rung as zero. The adapter must use the same rounding. Any new broker that sizes portions its own way will drift.
+5. **Funding and borrow.** Today they are charged into the exit row that closes the quantity, in proportion. The new `TradeRecord.Carry` does the same. A Pine strategy under TradingView rules has no funding. That is not an adapter issue.
+6. **`OnOrderFilled`.** The adapter now calls it (gap B). That is a change, not a copy. See section 2.
+
+## 6. Migration of saved builder strategies
+
+Goal: every strategy in `strategies.json` opens in the new builder and produces the same trades. Nothing the user saved is lost.
+
+### 6.1 Rules
+
+1. The spec's side becomes the side of one entry named "Entry".
+2. The top group of the condition tree becomes a condition named "Entry condition". It is the entry's "When" part.
+3. Every nested group becomes its own named condition, named by place and kind, for example "Entry condition, group 1 (any of)". The parent uses the child by name. A group inside a group inside a group becomes three named conditions, each pointing at the next. Nesting is gone, the logic is the same.
+4. Each leaf keeps its signal id, its settings and its weight. Leaves stay inside the condition that held them.
+5. The logic words map as follows. And: "all of". Or: "any of". Not: "none of" (the old evaluator treated a Not with several children as Not of the And, so the migration writes it that way and says so in the note). Score with a threshold: "at least N points among", with each leaf's weight kept. Score with no threshold: "any of" (the old evaluator falls back to Or). Sequence: "in this order, within" with each leaf's "within N bars". The new outline must be able to say these four. If an old tree uses them, the shapes for them must exist in the builder.
+6. The risk plan becomes the entry's exits: the stop source, the ladder with portions, the breakeven or trailing setting, and the sizing mode. The minimum reward-to-risk becomes a limit sentence "Skip trades below N to 1 reward to risk" if the new model keeps that gate (open question 10).
+7. `ExecutionMode`, the dates and "auto activate" go to Properties. Signals on Heikin Ashi goes to Properties.
+8. A non-Immediate entry trigger: the old setup machine used these only in part, and the resolver ignored them. The migration keeps the value in a note on the entry ("The old strategy asked for entry on pullback; this was never applied.") and sets the entry to market, which is what ran. Migrated results therefore match the old backtest. The user can then choose a real limit entry.
+9. Roslyn source strategies move across unchanged to the C# tab. The `Provenance` field is kept.
+
+### 6.2 Safeguards
+
+- The migration never overwrites. It writes the new file next to the old one. The old `strategies.json` is copied once to `strategies.pre-outline.json` and left alone.
+- Each migrated strategy carries a test run. On the first load the app backtests the old spec through the old path and the new through the new, on a fixed history held in the test suite, and the golden suite asserts equal trades for every shipped example. A user's own strategy cannot be tested this way at load time without a history. Instead the migrated strategy is marked "Migrated. Run a backtest to compare." until the user does so, and the old spec stays readable from the backup.
+- A migration that cannot map something keeps the old text in a note on the strategy and is flagged by Check as "Not migrated: ...". It does not drop it.
+
+### 6.3 Proof
+
+- A round-trip test: for each tree shape (And, Or, Not, Score, Sequence, nesting three deep, every leaf kind), migrate, run both versions on the same bars and assert equal trades.
+- The sabotage for it: change the migration of Not or of nesting and watch the test go red.
+
+## 7. Fill model rules
+
+Each list is in the order the checks run inside one bar. A bar is open, high, low, close, with the previous close known.
+
+### 7.1 Terminal (the default)
+
+Matches today's backtester, so the golden fixtures hold.
+
+1. Carry (funding and borrow) accrues for the bar for the open position.
+2. Exits on the open position are checked against this bar.
+   - The stop is checked first. If the bar gapped through the stop (the open is beyond it), the fill is the open (`BarFill.StopExit`). Otherwise it fills at the stop price. Both include slippage and half the spread against the trader.
+   - Then the target rungs, in order. A gap through a target fills at the open (`BarFill.TargetExit`). Otherwise at the target price.
+   - If one bar reaches both the stop and a target, the stop wins. This is the pessimistic rule. All the remaining quantity goes at the stop.
+   - After the first rung fills, the stop moves (breakeven or trail). The moved stop is not tested again on the same bar. This is today's behaviour.
+   - Then the ATR trail is checked, if one is active.
+3. Equity is marked at the close.
+4. The strategy's `OnBar` runs and gives orders.
+5. Orders given on bar N: a market entry fills at the open of N+1, adverse by slippage plus half the spread. Warmup bars drop entries. With `FillOnBarClose` set the fill is at the close of bar N instead.
+6. A resting limit or stop entry (NEW) waits. Each later bar:
+   - Limit buy: it fills if the low is at or below the limit. If the bar opens at or below the limit (a gap through it), it fills at the open, which is better than the limit. Otherwise it fills at the limit. A limit sell is the mirror.
+   - Touch versus through: a bar that only touches the limit exactly does fill under Terminal rules, at the limit price. (TradingView needs the price to trade through it by a tick on some data. Terminal chooses the plain rule.) This is open question 4.
+   - Stop buy: fills if the high reaches the stop. If the bar opens above it, it fills at the open. Slippage and spread are added, since a stop becomes a market order. A stop sell is the mirror.
+   - Stop-limit: the stop triggers first. The limit then rests, and may fill on the same bar or a later one under the limit rule.
+   - A limit fill takes no slippage, only commission. A limit order is a price promise. The half spread is charged only if the venue's model says the book is crossed. Terminal charges the half spread on market and stop fills only. This is open question 5.
+   - Orders that are not filled stay until cancelled, or until their time limit, or until the next signal of the adapter replaces them.
+7. If a pending entry and an exit on the same bar both can fill, exits go first. A new entry cannot fill and be stopped out in the same step inside Terminal, except the entry-bar stop check kept for market entries (section 5, item 3).
+8. Costs: commission on every fill (entry and exit). Slippage and half the spread at both ends for market and stop fills. Carry apportioned to the exit rows by the quantity they close.
+9. Pyramiding: an entry with a new id adds to the position if the count of entries is under `PyramidingLimit`. Beyond it the order is ignored and noted in the result ("Entry 3 was skipped: pyramiding limit 2"). An entry with an id that is already open does nothing in Terminal (TradingView has the same rule).
+10. OCA: when one order in a group fills, the others in the group are cancelled. A group may also reduce, as TradingView does. That is a TradingView feature only.
+11. The last bar: whatever is open closes at its close with reason "End of data".
+
+### 7.2 TradingView
+
+Used to check an imported Pine strategy against TradingView's own trade list. It follows the Strategy Tester's published rules. Where the published rules are not clear, the trade lists Cody captures decide, and this list is corrected.
+
+1. The bar path. TradingView assumes: open, then whichever of high and low is nearer the open, then the other, then the close. If the open is closer to the high, the path is open, high, low, close. Otherwise open, low, high, close.
+2. Orders that are waiting are tested along that path. The first order whose price the path reaches fills first. So a stop and a target on the same bar are decided by the path, not by "stop first".
+3. A market order given on bar N fills at the open of bar N+1. With `FillOnBarClose` (`process_orders_on_close`) it fills at the close of bar N.
+4. A limit order fills at the limit price, or at the open if the open is better (gap). A stop order fills at the stop price, or at the open if the open is worse (gap). Stop-limit works in two steps.
+5. Slippage is a number of ticks, not a percent. It applies to market and stop orders (and the stop leg of stop-limit), against the trader. It does not apply to limit orders.
+6. Commission is per order, percent or fixed per contract or per order, as TradingView lets the script set it. The properties record must therefore hold the commission kind, not only a rate. `StrategyProperties.CommissionRate` in section 4.3 is Terminal's shape. The TradingView shape needs `CommissionKind` and `SlippageTicks`. Added in step 4. Open question 7.
+7. There is no spread, no funding and no borrow under TradingView rules.
+8. Pyramiding follows the script's setting. `strategy.entry` with the same id while a position is open in the same direction adds only if the limit allows. In the opposite direction, it reverses (it closes the position and opens the other way in one step), unless the script uses `strategy.order`.
+9. `strategy.exit` creates a stop or limit (or trail) for the entry named in `from_entry`. An exit placed on bar N is active from bar N+1, or from the same bar if the entry fills on that bar and the exit was in the same call (TradingView's own rule, to be confirmed by a captured trade list).
+10. `strategy.close` and `strategy.close_all` are market orders for the next open.
+11. `strategy.cancel` and `strategy.cancel_all` remove waiting orders.
+12. OCA groups: `cancel` cancels the others on a fill, `reduce` reduces the others by the filled size, `none` does nothing.
+13. Margin calls and the "calc on every tick" and "calc on order fills" settings are not in the first version. A strategy that sets them is refused with a reason when it is imported. They are listed so they are not forgotten.
+
+### 7.3 What both do the same
+
+- Orders never see the bar they are decided on. This is the causal rule, and the causality probe checks it.
+- A gap fills at the open, not at the missed level.
+- Results name the rules. Speech does too, in the first line.
+
+## 8. Live: the switch, the refusals and what stays
+
+- The Live broker is the existing path made into a broker: the order service with every refusal, `StrategyPositionManager` for exits and persistence, restart reconciliation, and the dead-man's switch. Nothing is loosened.
+- Resting entries (limit, stop) become real orders at the venue. A venue with no support for the type refuses the order, said as a refusal in words ("This venue does not take stop-limit orders. The entry was not placed.").
+- Adding to a position needs the per-strategy switch "Allow adding to a position". Off by default. When it is off and the strategy's limit is more than 1, Auto mode is refused up front with a sentence that names the number. Suggestion mode works. The limit is not silently lowered.
+- When it is on, an add is still checked by the existing risk limits (maximum order size, maximum position, daily loss and the others). A refused add is announced and the strategy goes on.
+- Each add is spoken: "Added to long BTC. Entry 2 of 3, 0.2 at 41,250. Position 0.5, average 41,120."
+- `StrategyPositionManager` keeps one record per named entry, plus the shared stop and ladder logic. The persisted file gains a version and reads the old single position as entry "signal".
+- Live exits stay market orders sent at bar close (today's behaviour) in step 6. Whether to place resting stops at the venue is a separate decision (open question 8).
+- `OnFill` is called when `OrderFilledEvent` arrives for the strategy's order. This closes gap B live. The engine subscribes once and routes by order id.
+
+## 9. What the user hears
+
+Wording is for the Interface channel unless noted. Short sentences. No jargon the user did not choose.
+
+### Fills
+
+- "Bought 0.5 BTC at 41,200. Entry Trend. Stop 40,800. Target 1 at 41,800."
+- "Limit order filled. Bought 0.5 at 41,000. The price opened below your limit, so you got the better price." (a gap through the limit)
+- "Target 1 hit. Sold half, 0.25 at 41,800. Stop moved to your entry."
+- "Stopped out. Sold 0.5 at 40,790. The bar opened below your stop, so the fill is worse than 40,800."
+- "Added to long. Entry 2 of 3. Position 0.5, average 41,120."
+
+### Refusals
+
+- "This strategy adds up to 3 entries. Allow adding to a position to run it live."
+- "Entry 2 was not placed. Adding would take the position over your maximum."
+- "This venue does not take stop-limit orders. The entry was not placed."
+- "Not run. The strategy has a problem at Exit 2: target 2 is below target 1."
+
+### Check problems (F8 steps through them, each names its place)
+
+- "Condition Pullback: it uses Trend up, which does not exist."
+- "Entry 1: no size. Set a default size in Properties."
+- "Exit 2: target 2 is below target 1."
+- "Limit 3: maximum daily loss is zero."
+- "Condition Trend up uses itself."
+- "Pine line 12, column 5: unknown name close2."
+- "3 problems. Press F8 for the first."
+
+### Results
+
+- First line always names the rules: "Backtest on Terminal rules: stop first, spread, slippage and funding charged."
+- "42 trades. Net 3.1 percent. Largest drawdown 6.4 percent. Win rate 48 percent."
+- "Entry 3 was skipped 5 times: pyramiding limit 2."
+- "Backtest on TradingView rules, 18 trades. Matches the TradingView list: 18 of 18."
+- "Does not match the TradingView list. Trade 7 differs: exit price 41,790 against 41,800."
+
+## 10. What changes in the Pine plan
+
+`docs/PINE_SCRIPT_DESIGN.md`, phase 12 ("Strategies"), says a Pine strategy runs through a separate broker emulator that follows TradingView's Strategy Tester rules, "not through StrategyBacktester", and that running Pine strategies on paper or live is not in that stage. This design replaces it.
+
+- A Pine strategy compiles to an `IRunnableStrategy`. Its `strategy.*` calls call the `IStrategyContext` from section 4.
+- It runs through the same runner. By default it runs under Terminal rules like any other strategy. Under TradingView rules it is used to compare with TradingView's list.
+- Paper and live use the same Simulated and Live brokers. The pyramiding switch (section 8) applies.
+- Phase 12 shrinks. The emulator is not built. What is left of it is the `strategy.*` mapping and the TradingView fill model. The phase size (XL) should be re-estimated once steps 3 and 4 are done.
+- The edit to `PINE_SCRIPT_DESIGN.md` is made in step 4, when the mapping is built. It is not made here, so this branch changes no doc that another branch is editing.
+
+## 11. How each step is verified
+
+### Step 1: the gap tests (done)
+
+Each test was run unskipped and went red for the stated reason (section 2). Each is now skipped with a reason that names the step that fixes it. A skipped test that is never unskipped is a failure of step 3 or 4, so the unskip is on the step's checklist.
+
+### Step 2: this document
+
+An accessibility review of the builder outline (sentence reading, the short form, Add shapes, F8 problems, the tab and list pattern) before anything is built. The review is of the design. It is not a review of a build.
+
+### Step 3: runner and simulated broker under today's strategies
+
+- Golden trade fixtures under `AccessibleTrader.Tests/StrategyGolden/`. Every existing strategy case must give identical trades through the new runner. Identical means the same entries, exits, prices, quantities, costs and metrics, to the precision the fixtures store.
+- Each fixture guard is proven to fail. Change the rounding in `CloseQuantity`, change "stop first" to "target first", drop slippage on exits, skip the carry charge, and drop the entry-bar stop check. Each sabotage must turn a named golden case red. A sabotage that stays green means the fixtures do not cover that rule, and a case is added. Restore with cp and touch, never `git checkout --`.
+- The two gap B tests are unskipped here. The two gap A tests are unskipped here too if limit entries are built in this step, otherwise at step 4.
+- A change meant to alter trades (gap B changing Kelly sizes, the limit signal) regenerates only the affected cases, with the reason written in the fixture's note and in `docs/CHANGES.md`.
+- The causality probe is run through the runner for every script strategy.
+- Full suites run on GitHub Actions. Locally only the pieces built.
+
+### Step 4: new orders and features, then Pine
+
+- Each new order kind and each rule in section 7 has a test with a hand-made bar sequence that gives the right fill. Each has a sabotage.
+- Property tests: no fill price outside the bar's range except on a gap, no negative quantity, position equals the sum of fills, OCA never leaves two filled.
+- Pine `strategy.*` conformance: Cody logs in to TradingView himself and exports the list of trades and the strategy's settings for chosen scripts and symbols. Those raw exports are NEVER committed, because they come from TradingView. What is committed is the Pine source (ours), our own conclusions and, for each case, a small derived fixture: only our own run's trade list, plus a one-line statement of how it compared. The comparison runs on Cody's machine. Where it differs, the TradingView rules in section 7.2 are corrected and the case is added to the derived fixtures.
+- No PineTS, PyneCore or pynescript source is opened or copied.
+
+### Step 5: builder and Strategies window
+
+- Sentence rendering tests (each line reads as its full sentence). Check tests (each problem names its place). Migration round trip tests (section 6.3), with sabotage.
+- UI tests against the real window for roving tabs, the list actions, GatedButton reasons, F8 and Shift+F8, and the unsaved-changes question, copied from the Custom indicators pattern.
+- Accessibility review of the built window. Spoken wording is checked against section 9.
+- Cody hears it. Not marked as heard until he says so.
+
+### Step 6: the live broker
+
+- Needs Cody's go and the trading safety rules. Every existing refusal test must still pass. New tests for the switch, the up-front refusal, the announcements, restart with several entries, and the dead-man's switch.
+- First on a practice account (Gemini sandbox, Alpaca paper), as with the earlier live work. Cody tests locally.
+
+## 12. Risks and open questions for Cody
+
+Each has a recommendation. They are in rough order of importance.
+
+1. **Same-side signal: backtest reopens, live re-arms.** The two differ today. Recommendation: keep both behind an explicit adapter setting at first, say which one a result used, and aim to move the backtest to the live behaviour later when Cody agrees, since live is what really happens.
+2. **Step 3 will change some golden trades on purpose** (gap B changes Kelly sizing, gap A changes any limit signal). Recommendation: do the golden run first, list exactly which cases move, and show Cody the list before regenerating.
+3. **Strategies with a limit signal today.** I have not yet found which built-ins send one. Recommendation: grep in step 3 before any change. If none do, gap A has no effect on shipped strategies, only on user and script strategies.
+4. **Touch versus through for a limit.** Terminal fills when the price just touches the limit. TradingView may need it to go through. Recommendation: Terminal fills on touch, as the simplest rule. Treat the TradingView rule as unknown until a captured list settles it.
+5. **Spread on limit fills.** Recommendation: no spread and no slippage on a limit fill, only commission, because a limit fills at its price or better.
+6. **Gap B and Kelly sizing.** Making the runner call `OnOrderFilled` makes Kelly-sized strategies size differently, since their real-fill record starts to fill. Recommendation: accept it, since the code was written to work that way, and show the change.
+7. **Commission and slippage shapes.** Terminal uses percent. TradingView uses ticks and per-contract commission. Recommendation: `StrategyProperties` holds a commission kind and a slippage unit from the start, to avoid a second change to a public record.
+8. **Resting stops at the venue.** Live exits are market orders sent when a bar closes, so a live stop can fill worse than a backtest stop, and a fast move between bar closes is not stopped. Recommendation: a later, separate decision with its own safety review. It is the largest gap between backtest and live after this design, and the results should say so.
+9. **The higher-timeframe defect in `ConditionEvaluator`.** Recommendation: leave it until after step 3, then fix it as its own change with a before and after of the Strategy Lab numbers it moves.
+10. **Minimum reward-to-risk gate.** Today a plan can skip a setup if the ratio is too low. Recommendation: keep it as a limit sentence in the builder, since removing it changes trades.
+11. **Where the plans meet.** `docs/PINE_SCRIPT_DESIGN.md` phase 12 is superseded (section 10). Recommendation: edit it in step 4. The sentence about paper and live not being in phase 12 stops being true.
+12. **Skip text for gap A.** The tests say "fixed in step 3". Limit entries that wait are step 4 in Cody's list. Recommendation: build the limit and stop entries of the simulated broker in step 3, since the gap is a defect in the existing backtester and not a new feature. If Cody prefers step 4, the skip text for the two Gap A tests changes to say so.
+13. **Several entries need a new live position model.** `StrategyPositionManager` holds one position. Recommendation: step 6 gives it named entries. Until then Live refuses any strategy with a pyramiding limit above 1, in line with section 8.
+14. **Migration of Score and Sequence.** The builder outline must have sentence shapes for them. Recommendation: include them in the accessibility review in step 2, since they are the hardest to say in one line.
+15. **Pine plan size.** Phase 12 (XL) may shrink a lot. Recommendation: re-estimate after step 3.
+16. **Alerts and the builder's limits.** "Wait after a loss" and "max trades a day" are new live logic and need their own announcements. Recommendation: build them as strategy-level gates in the runner so backtest and live share them.
+
+## 13. Inconsistencies found while writing this
+
+- `docs/PINE_SCRIPT_DESIGN.md` says Pine strategies run through a separate emulator and not in paper or live. The decision of 2026-12-22 contradicts it (section 10).
+- The backtester and the live engine disagree on a same-side signal (section 5).
+- The live exit is a market order at bar close. The backtest fills at the level (section 3).
+- `BaseStrategy` keeps a real-fill record that nothing feeds (gap B).
+- `EntryTrigger` kinds other than Immediate are stored and shown in the editor but not applied (section 3).
+- The `docs/CUSTOM_INDICATORS_WINDOW.md` layout this design copies is on branch `att-pine-text` and is not yet in this branch's tree. The window layout in section 1.3 is a description of it, and should be checked against it when the branches meet.
+- The golden fixtures directory `AccessibleTrader.Tests/StrategyGolden/` does not exist yet in this branch.
