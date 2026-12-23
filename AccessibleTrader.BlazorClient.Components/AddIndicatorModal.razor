@@ -137,23 +137,7 @@
 
     protected override void OnInitialized()
     {
-        // IndicatorService.GetAvailableIndicators() includes VPVR, VPFR, and TPO from
-        // ProfileIndicatorProvider (registered under "Volume Profile" category).
-        // Do NOT add synthetic duplicates here — use the registry as the sole source of truth.
-        // In the public demo the list is narrowed to the curated indicator codes.
-        // The same list the Go bar's IND uses: demo-allowed and not retired. It lives in
-        // IndicatorCatalog so a typed IND can never offer a different set from this dialog.
-        _allIndicators = IndicatorCatalog.Available(IndicatorService, Demo).ToList();
-
-        _categories = _allIndicators.Select(i => i.Category).Distinct().OrderBy(c => c).ToList();
-        _filteredIndicators = _allIndicators;
-
-        if (_filteredIndicators.Any())
-        {
-            _selectedIndicatorCode = _filteredIndicators.First().Code;
-            UpdateSelectedMeta();
-        }
-
+        RebuildIndicators();
         // InvokeAsync ensures StateHasChanged is called on the Blazor sync context
         // even if this event is published from a non-Blazor thread.
         _eventSub = EventBus.Subscribe<OpenAddIndicatorEvent>(_ =>
@@ -164,8 +148,37 @@
         });
     }
 
+    private void RebuildIndicators()
+    {
+        // IndicatorService.GetAvailableIndicators() includes VPVR, VPFR, and TPO from
+        // ProfileIndicatorProvider (registered under "Volume Profile" category).
+        // Do NOT add synthetic duplicates here — use the registry as the sole source of truth.
+        // In the public demo the list is narrowed to the curated indicator codes.
+        // The same list the Go bar's IND uses: demo-allowed and not retired. It lives in
+        // IndicatorCatalog so a typed IND can never offer a different set from this dialog.
+        _allIndicators = IndicatorCatalog.Available(IndicatorService, Demo).ToList();
+
+        _categories = _allIndicators.Select(i => i.Category).Distinct().OrderBy(c => c).ToList();
+        _search = "";
+        _selectedCategory = "";
+        _filteredIndicators = _allIndicators;
+
+        if (_filteredIndicators.Any())
+        {
+            _selectedIndicatorCode = _filteredIndicators.First().Code;
+            UpdateSelectedMeta();
+        }
+        else
+        {
+            _selectedIndicatorCode = "";
+            _selectedMeta = null;
+            _editParams = new Dictionary<string, object>();
+        }
+    }
+
     private async Task ShowAsync()
     {
+        RebuildIndicators();
         _isVisible = true;
         EventBus.Publish(new ModalStateChangedEvent(true, "Add indicator"));
         StateHasChanged();

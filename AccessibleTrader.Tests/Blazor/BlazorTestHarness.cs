@@ -78,6 +78,8 @@ public sealed class BlazorTestHarness : IDisposable
     public IMarketOrchestrator MarketOrchestrator { get; }
     public IJournalService JournalService { get; }
     public PineScriptLibrary PineLibrary { get; }
+    public CSharpIndicatorLibrary CSharpLibrary =>
+        Ctx.Services.GetRequiredService<CSharpIndicatorLibrary>();
     public string PineRoot => _pineRoot;
     public void SeedPineStore(IReadOnlyList<PineScriptRecord> records) =>
         new PineScriptStore(new HarnessPaths(_pineRoot)).Save(records);
@@ -286,13 +288,20 @@ public sealed class BlazorTestHarness : IDisposable
         Ctx.Services.AddSingleton(Substitute.For<AccessibleTrader.Core.Services.Analysis.ILevelProvenanceService>());
         Ctx.Services.AddSingleton(Substitute.For<AccessibleTrader.Core.Services.Analysis.IMaRespectRanker>());
         Ctx.Services.AddSingleton(Substitute.For<IAlertOrchestrator>());
-        Ctx.Services.AddSingleton(Substitute.For<IRoslynScriptingService>());
+        var scriptingService = Substitute.For<IRoslynScriptingService>();
+        Ctx.Services.AddSingleton(scriptingService);
         var runtimeRegistry = new AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry();
         Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Indicators.IRuntimeIndicatorRegistry>(runtimeRegistry);
         _pineRoot = TestTemp.NewDir("att-harness-pine-");
         PineLibrary = new PineScriptLibrary(
             new PineScriptStore(new HarnessPaths(_pineRoot)), runtimeRegistry, EventBus);
         Ctx.Services.AddSingleton(PineLibrary);
+        var customRegistry = new AccessibleTrader.Core.Services.Indicators.CustomIndicatorRegistry();
+        Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Indicators.ICustomIndicatorRegistry>(customRegistry);
+        Ctx.Services.AddSingleton(sp => new CSharpIndicatorLibrary(
+            SettingsManager,
+            scriptingService,
+            customRegistry, runtimeRegistry, EventBus, JournalService));
         Ctx.Services.AddSingleton(Substitute.For<IAIAnalystService>());
         Ctx.Services.AddSingleton(Substitute.For<IWorkspaceInitializer>());
         Ctx.Services.AddSingleton(Substitute.For<IAudioDriver>());

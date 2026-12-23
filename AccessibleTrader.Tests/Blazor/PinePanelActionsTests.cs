@@ -153,7 +153,7 @@ public class PinePanelActionsTests
         Assert.Equal(2, options.Count);
         Assert.Single(options, o => o.GetAttribute("tabindex") == "0");
         Assert.Single(options, o => o.GetAttribute("tabindex") == "-1");
-        Assert.Contains("version 6", options[0].TextContent);
+        Assert.DoesNotContain("version", options[0].TextContent);
         Assert.Contains("on 1 chart", options[0].TextContent);
         Assert.Contains("not on a chart", options[1].TextContent);
 
@@ -170,7 +170,7 @@ public class PinePanelActionsTests
     }
 
     [Fact]
-    public void Edit_loads_source_save_rebuilds_and_stop_clears()
+    public void Open_loads_source_save_rebuilds_and_new_clears()
     {
         using var h = new BlazorTestHarness();
         SeedChart(h);
@@ -180,10 +180,8 @@ public class PinePanelActionsTests
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
 
-        cut.Find("#pine-edit").Click();
-        cut.WaitForAssertion(() => Assert.Contains("Editing Tiny Test.", feedback.Select(f => f.Message)));
-        Assert.Contains("Editing Tiny Test.",
-            cut.Find("#pine-editing").TextContent);
+        cut.Find("#pine-open").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Opened Tiny Test. 3 lines.", feedback.Select(f => f.Message)));
         Assert.Contains("Source of Tiny Test", cut.Find("label[for='pine-source']").TextContent);
         Assert.Contains("tiny test", (cut.Find("#pine-source").GetAttribute("value") ?? "").ToLowerInvariant());
         Assert.Equal("", cut.Find("#pine-source").TextContent);
@@ -197,19 +195,16 @@ public class PinePanelActionsTests
         feedback.Clear();
         cut.Find("#pine-save").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Saved Tiny Test. It runs with the new source on 2 charts.",
+        cut.WaitForAssertion(() => Assert.Contains("Saved Tiny Test. Now 1 saved. Updated on 2 charts.",
             feedback.Select(f => f.Message)));
         Assert.Contains(changed, h.PineLibrary.Find(entry.Id)!.Record.Source);
         h.SeriesManager.Received().RebuildSeriesOf(entry.Code);
-        Assert.NotEmpty(cut.FindAll("#pine-editing"));
+        Assert.Contains("Source of Tiny Test", cut.Find("label[for='pine-source']").TextContent);
 
         feedback.Clear();
-        cut.Find("#pine-stop-edit").Click();
-        cut.WaitForAssertion(() => Assert.Contains("Stopped editing. Unsaved changes were not kept.",
-            feedback.Select(f => f.Message)));
-        Assert.Empty(cut.FindAll("#pine-editing"));
-        Assert.Equal("Paste Pine Script source", cut.Find("label[for='pine-source']").TextContent.Trim());
-        Assert.Equal("", cut.Find("#pine-source").GetAttribute("value"));
+        cut.Find("#pine-new").Click();
+        cut.WaitForAssertion(() => Assert.Equal("", cut.Find("#pine-source").GetAttribute("value")));
+        Assert.Equal("Source of a new Pine indicator", cut.Find("label[for='pine-source']").TextContent.Trim());
         h.WaitForFocus("pine-source");
     }
 
@@ -223,17 +218,15 @@ public class PinePanelActionsTests
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
 
-        cut.Find("#pine-edit").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-editing")));
+        cut.Find("#pine-open").Click();
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").Contains("Opened Tiny Test")));
         string changed = Good + "hline(30, \"Oversold\")\n";
         InputSource(cut, changed);
         cut.Find("#pine-check").Click();
         feedback.Clear();
         cut.Find("#pine-add").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Saved and added Tiny Test.",
-            feedback.Select(f => f.Message)));
-        Assert.Single(feedback, f => f.Message == "Saved and added Tiny Test.");
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => f.Message!.StartsWith("Added Tiny Test:")));
         Assert.Contains(changed, h.PineLibrary.Find(entry.Id)!.Record.Source);
         h.SeriesManager.Received().RebuildSeriesOf(entry.Code);
         h.SeriesManager.Received().RegisterSeriesFromMetadata(
@@ -249,6 +242,8 @@ public class PinePanelActionsTests
         var cut = Open(h);
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        cut.Find("#pine-open").Click();
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").Contains("Opened Tiny Test")));
 
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-delete-confirm")));
@@ -267,7 +262,7 @@ public class PinePanelActionsTests
         feedback.Clear();
         cut.Find("#pine-delete-confirm").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Deleted Tiny Test. It stays on 1 chart, marked not running.",
+        cut.WaitForAssertion(() => Assert.Contains("Deleted Tiny Test. 0 saved.",
             feedback.Select(f => f.Message)));
         Assert.Empty(h.PineLibrary.Scripts);
         h.SeriesManager.Received().RebuildSeriesOf(entry.Code);
@@ -283,6 +278,8 @@ public class PinePanelActionsTests
         var cut = Open(h);
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        cut.Find("#pine-open").Click();
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").Contains("Opened Tiny Test")));
 
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.Equal(
@@ -302,7 +299,7 @@ public class PinePanelActionsTests
 
         cut.Find("#pine-export").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Exported A/B: C to A_B_ C.pine.",
+        cut.WaitForAssertion(() => Assert.Contains("Exported A/B: C.",
             feedback.Select(f => f.Message)));
         var call = h.Ctx.JSInterop.Invocations.Last(i => i.Identifier == "accessibleTrader.downloadBlob");
         Assert.Equal("A_B_ C.pine", call.Arguments[0]);

@@ -65,7 +65,7 @@ public class CustomScriptsPineTests
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
-        await cut.InvokeAsync(() => cut.Find("button[aria-label='Close custom scripts']").Click());
+        await cut.InvokeAsync(() => cut.Find("#cs-close").Click());
 
         await cut.InvokeAsync(() => h.EventBus.Publish(new OpenCustomScriptsEvent()));
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#cs-tab").GetAttribute("aria-selected")));
@@ -113,7 +113,7 @@ public class CustomScriptsPineTests
         Assert.Contains("Line 3, column", button.TextContent);
         Assert.Null(button.GetAttribute("aria-label"));
         Assert.Contains("Problems (1)", cut.Find("#pine-report").TextContent);
-        Assert.Equal("true", cut.Find("#pine-add").GetAttribute("aria-disabled"));
+        Assert.Null(cut.Find("#pine-add").GetAttribute("aria-disabled"));
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class CustomScriptsPineTests
 
         var said = Assert.Single(feedback);
         Assert.Equal(FeedbackType.Boundary, said.Type);
-        Assert.Equal("Paste a script first.", said.Message);
+        Assert.Equal("Nothing to check.", said.Message);
         h.WaitForFocus("pine-source");
     }
 
@@ -162,8 +162,7 @@ public class CustomScriptsPineTests
 
         Assert.Empty(cut.FindAll("#pine-report"));
         Assert.Equal("", Status(cut));
-        Assert.Equal("true", cut.Find("#pine-add").GetAttribute("aria-disabled"));
-        Assert.Contains("Check the script first.", cut.Find(".gated-reason").TextContent);
+        Assert.Null(cut.Find("#pine-add").GetAttribute("aria-disabled"));
     }
 
     [Fact]

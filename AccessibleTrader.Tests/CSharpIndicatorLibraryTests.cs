@@ -28,6 +28,24 @@ public class CSharpIndicatorLibraryTests
         }
         """;
 
+    private static string EchoSource(string id, string name) => $$"""
+        public sealed class {{id}}Indicator : ICustomIndicator
+        {
+            public string Id => "{{id}}";
+            public string DisplayName => "{{name}}";
+            public string[] ComponentNames => new[] { "Close" };
+            public ComponentDisplayType[] DisplayTypes => new[] { ComponentDisplayType.Line };
+            public Dictionary<string, double> DefaultParameters => new();
+
+            public double[][] Calculate(System.ReadOnlySpan<Ohlcv> data, Dictionary<string, double> parameters)
+            {
+                var closes = new double[data.Length];
+                for (int i = 0; i < data.Length; i++) closes[i] = data[i].Close;
+                return new[] { closes };
+            }
+        }
+        """;
+
     private const string BrokenSource = """
         public sealed class BrokenIndicator : ICustomIndicator
         {
@@ -138,6 +156,36 @@ public class CSharpIndicatorLibraryTests
         finally
         {
             scripting.UnloadScript("ECHO_CLOSE");
+        }
+    }
+
+    [Fact]
+    public async Task UpdatingASavedIndicator_ReRegistersUnderTheNewId()
+    {
+        var workerPath = ScriptWorkerPath.ResolveIfBuilt();
+        if (workerPath is null) return;
+
+        var settings = new DictSettings();
+        var scripting = Scripting(workerPath);
+        var custom = new CustomIndicatorRegistry();
+        var runtime = new RuntimeIndicatorRegistry();
+        var lib = new CSharpIndicatorLibrary(settings, scripting, custom, runtime);
+        var first = await lib.SaveAsync(null, EchoSource("ECHO_ONE", "Echo One"));
+        Assert.True(first.Ok, first.Error);
+        var second = await lib.SaveAsync(first.Entry!.Id, EchoSource("ECHO_TWO", "Echo Two"));
+        try
+        {
+            Assert.True(second.Ok, second.Error);
+            Assert.False(custom.TryGet("ECHO_ONE", out _), "old registration should be gone");
+            Assert.True(custom.TryGet("ECHO_TWO", out _));
+            Assert.Single(lib.Scripts);
+            Assert.False(runtime.TryGet("ECHO_ONE", out _), "old provider should be gone");
+            Assert.True(runtime.TryGet("ECHO_TWO", out _));
+        }
+        finally
+        {
+            scripting.UnloadScript("ECHO_ONE");
+            scripting.UnloadScript("ECHO_TWO");
         }
     }
 

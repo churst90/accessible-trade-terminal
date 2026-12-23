@@ -157,6 +157,7 @@ public sealed class CSharpIndicatorLibrary
             }
             _customRegistry.Unregister(indicator.Id);
             _customRegistry.Register(indicator);
+            _runtimeRegistry.Register(new CSharpIndicatorProvider(indicator));
 
             if (existingIndex >= 0) _entries[existingIndex] = entry;
             else _entries.Add(entry);
@@ -225,6 +226,7 @@ public sealed class CSharpIndicatorLibrary
                     entry = new CSharpIndicatorEntry(record with { Name = compiled.Indicator.DisplayName },
                         compiled.Indicator, null);
                     _customRegistry.Register(compiled.Indicator);
+                    _runtimeRegistry.Register(new CSharpIndicatorProvider(compiled.Indicator));
                 }
                 else
                 {
@@ -270,11 +272,7 @@ public sealed class CSharpIndicatorLibrary
                 if (_customRegistry.TryGet(code, out var live) && live is not null) return false;
                 if (_runtimeRegistry.TryGet(code, out var provider) && provider is not null) return false;
             }
-            // Only claim a code this library knows about or that a failed record names.
-            var failed = Scripts.FirstOrDefault(e => !e.IsRunning && e.CandidateIds()
-                .Any(c => string.Equals(c, code, StringComparison.OrdinalIgnoreCase)));
-            if (failed is null) return false;
-            reason = TrimStop(failed.LoadError);
+            reason = "the indicator is not in your saved indicators";
             return true;
         }
         if (entry.IsRunning) return false;

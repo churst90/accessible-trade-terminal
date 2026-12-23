@@ -1,291 +1,84 @@
-@using System.IO
-@using System.IO.Compression
 @using AccessibleTrader.Core.Models
-@using AccessibleTrader.Core.Services
-@using AccessibleTrader.Core.Services.Accessibility
-@using AccessibleTrader.Core.Services.Indicators
-@using AccessibleTrader.Sdk.Interfaces
-@using AccessibleTrader.Sdk.Models
+@using Microsoft.AspNetCore.Components.Web
 @inject IEventBus EventBus
 @inject IJSRuntime JSRuntime
-@inject IRoslynScriptingService ScriptingService
-@inject ISeriesManagementService SeriesManager
-@inject IWorkspaceStore Store
-@inject IRuntimePlatform RuntimePlatform
-@inject ISettingsManager Settings
-@inject IRuntimeIndicatorRegistry RuntimeIndicators
-@inject IJournalService JournalService
 @implements IDisposable
 
 @if (_isVisible)
 {
-    <div class="modal-overlay" role="none" @onclick="Close">
+    <div class="modal-overlay" role="none" @onclick="RequestCloseAsync">
         <div class="modal-content"
-             role="dialog" data-modal-name="Custom scripts"
+             role="dialog" data-modal-name="Custom indicators"
              aria-modal="true"
              aria-labelledby="scripts-title"
              style="max-width:820px; min-height:560px;"
              @onclick:stopPropagation="true">
 
-            <h2 id="scripts-title" tabindex="-1">Custom Scripts</h2>
+            <h2 id="scripts-title" tabindex="-1">Custom indicators</h2>
 
-            <div role="tablist" aria-label="Script types" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
+            <div role="tablist" aria-label="Indicator languages" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
                  style="display:flex; border-bottom:1px solid var(--border-color); margin-bottom:12px;">
                 <button type="button" role="tab" id="pine-tab"
+                        tabindex="@(_activeTab == "pine" ? "0" : "-1")"
                         class="@(_activeTab == "pine" ? "active" : "")"
                         aria-selected="@(_activeTab == "pine" ? "true" : "false")"
                         aria-controls="pine-tabpanel"
                         style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "pine" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "pine" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
                         @onclick='() => _activeTab = "pine"'>Pine Script</button>
                 <button type="button" role="tab" id="cs-tab"
+                        tabindex="@(_activeTab == "cs" ? "0" : "-1")"
                         class="@(_activeTab == "cs" ? "active" : "")"
                         aria-selected="@(_activeTab == "cs" ? "true" : "false")"
                         aria-controls="cs-tabpanel"
                         style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "cs" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "cs" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
-                        @onclick='() => _activeTab = "cs"'>C# scripts</button>
+                        @onclick='() => _activeTab = "cs"'>C#</button>
             </div>
 
-            <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab"
-                 hidden="@(_activeTab != "pine")"
-                 style="overflow-y:auto; @(_activeTab != "pine" ? "display:none;" : "")">
-                <PineScriptsPanel @ref="_pinePanel" OnClose="Close" />
-            </div>
-
-            <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab"
-                 hidden="@(_activeTab != "cs")"
-                 style="overflow-y:auto; @(_activeTab != "cs" ? "display:none;" : "")">
-            <div style="display:flex; gap:16px; height:480px;">
-
-                @* ── Script List ─────────────────────────────────────────────── *@
-                <div style="width:200px; display:flex; flex-direction:column; gap:8px;">
-                    <h3 style="margin:0; font-size:0.9rem;">Scripts</h3>
-                    <div role="listbox" aria-label="Custom scripts"
-                         style="flex:1; overflow-y:auto; border:1px solid var(--border-color); border-radius:4px;">
-                        @foreach (var s in _scripts)
-                        {
-                            var sid = s.Id;
-                            <div role="option"
-                                 aria-selected="@(s.Id == _selectedId ? "true" : "false")"
-                                 tabindex="0"
-                                 style="padding:6px 10px; cursor:pointer; @(s.Id == _selectedId ? "background:color-mix(in srgb, var(--accent-color) 26%, transparent); font-weight:bold; border-left:4px solid currentColor;" : "border-left:4px solid transparent;")"
-                                 @onclick="() => SelectScript(sid)"
-                                 @onkeydown="e => OnScriptKeyDown(e, sid)">
-                                <div style="font-size:0.9rem;">@s.Name</div>
-                                <div style="font-size:0.75rem; color:@(s.IsEnabled ? "#8f8" : "#888");">
-                                    @(s.IsEnabled ? "Active" : "Saved")
-                                </div>
-                            </div>
-                        }
-                        @if (!_scripts.Any())
-                        {
-                            <div style="padding:10px; color:var(--text-muted); font-style:italic;">No scripts yet</div>
-                        }
-                    </div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <button @onclick="NewScript" aria-label="New script">+ New</button>
-                        <GatedButton OnClick="DeleteScript" Gate="DeleteScriptGate"
-                                aria-label="Delete script" style="color:#f88;">Delete</GatedButton>
-                    </div>
+            @if (_activeTab == "pine")
+            {
+                <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab"
+                     style="overflow-y:auto;">
+                    <IndicatorScriptsPanel @ref="_pinePanel" Language="pine" OnClose="Close" />
                 </div>
-
-                @* ── Editor ──────────────────────────────────────────────────── *@
-                <div style="flex:1; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
-                    @if (_selectedScript != null)
-                    {
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="cs-name" style="white-space:nowrap;">Script Name</label>
-                            <input id="cs-name" type="text" style="flex:1;"
-                                   value="@_editName"
-                                   @onchange="e => _editName = e.Value?.ToString() ?? _editName" />
-                        </div>
-
-                        <textarea id="cs-code"
-                                  aria-label="Script code editor"
-                                  rows="16"
-                                  style="flex:1; width:100%; font-family:monospace; font-size:0.82rem; resize:none; background:#1a1a2e; color:#e0e0ff; border:1px solid var(--border-color); border-radius:4px; padding:8px;"
-                                  placeholder="@_codePlaceholder"
-                                  @bind="_editCode"
-                                  @bind:event="oninput"></textarea>
-
-                        @* Compile feedback ─────────────────────────────────── *@
-                        @if (_compileErrors.Length > 0)
-                        {
-                            <div role="alert" aria-live="assertive"
-                                 style="background:#2a0000; border:1px solid #f44; border-radius:4px; padding:8px; font-size:0.8rem; color:#f88; max-height:80px; overflow-y:auto;">
-                                @foreach (var err in _compileErrors)
-                                {
-                                    <div>@err</div>
-                                }
-                            </div>
-                        }
-                        @if (_compileSuccess)
-                        {
-                            <div role="status" aria-live="polite"
-                                 style="background:#002200; border:1px solid #4f4; border-radius:4px; padding:6px 10px; font-size:0.8rem; color:#8f8;">
-                                Compiled successfully. @(_compiledIndicator != null ? $"Indicator: {_compiledIndicator.DisplayName}" : "")
-                            </div>
-                        }
-
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <button @onclick="SaveScript" aria-label="Save script">Save</button>
-                            <button @onclick="CompileScript" aria-label="Compile script">
-                                &#9881; Compile
-                            </button>
-                            @if (_compiledIndicator != null)
-                            {
-                                <button @onclick="AddToChart" aria-label="Add to Chart: the compiled custom indicator" class="primary">
-                                    + Add to Chart
-                                </button>
-                            }
-                            <button @onclick="ExportAtpkg" aria-label="Export .atpkg package file">
-                                Export .atpkg
-                            </button>
-                        </div>
-                    }
-                    else
-                    {
-                        <p style="color:var(--text-muted); font-style:italic; margin-top:16px;">
-                            Select or create a script to edit.
-                        </p>
-                    }
+            }
+            else
+            {
+                <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab"
+                     style="overflow-y:auto;">
+                    <IndicatorScriptsPanel @ref="_csPanel" Language="cs" OnClose="Close" />
                 </div>
-            </div>
-
-            @* ── Import ──────────────────────────────────────────────────────── *@
-            <details style="margin-top:12px;">
-                <summary style="cursor:pointer; font-weight:bold; padding:4px 0;"><h3 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Import .atpkg</h3></summary>
-                <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
-                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                        <button @onclick="ImportAtpkgFromFile" aria-label="Import from file: an .atpkg package on disk">
-                            <svg class="inline-icon" aria-hidden="true" focusable="false"><use href="#icon-load-workspace"></use></svg> Import from file…
-                        </button>
-                        @* The instruction that was already on screen is the field's label. A
-                           placeholder alone is not a name: it vanishes once the field has content. *@
-                        <label for="cs-import-json" style="font-size:0.8rem; color:var(--text-muted);">— or paste legacy JSON below —</label>
-                    </div>
-                    <textarea id="cs-import-json" rows="3" style="width:100%; font-family:monospace; font-size:0.8rem;"
-                              placeholder='Paste legacy .atpkg JSON: {"Name":"...","Code":"..."}'
-                              @bind="_importJson"></textarea>
-                    <div style="display:flex; gap:8px;">
-                        <button @onclick="ImportAtpkgJson">Import JSON</button>
-                        @if (!string.IsNullOrEmpty(_importFeedback))
-                        {
-                            <span role="status" aria-live="polite"
-                                  style="color:@(_importSuccess ? "#8f8" : "#f88"); font-size:0.85rem;">
-                                @_importFeedback
-                            </span>
-                        }
-                    </div>
-                </div>
-            </details>
-            </div>
+            }
 
             <div style="margin-top:16px; display:flex; justify-content:flex-end;">
-                <button @onclick="Close" aria-label="Close custom scripts">Close</button>
+                <button id="@($"{_activeTab}-close")" @onclick="RequestCloseAsync">Close</button>
             </div>
         </div>
     </div>
 }
 
 @code {
-    /// <summary>Null when a script can be deleted; otherwise why it cannot.</summary>
-    private string? DeleteScriptGate() =>
-        _selectedScript == null ? "Choose a script from the list first." : null;
-
     private bool _isVisible;
     private bool _hasOpenedBefore;
-    private PineScriptsPanel? _pinePanel;
+    private IndicatorScriptsPanel? _pinePanel;
+    private IndicatorScriptsPanel? _csPanel;
     private string _activeTab = "pine";
     private IDisposable? _eventSub;
     private IDisposable? _closeSub;
 
-    private List<CustomScript> _scripts = new();
-    private string? _selectedId;
-    private CustomScript? _selectedScript;
-
-    private string _editName = "";
-    private string _editCode = "";
-    private string[] _compileErrors = Array.Empty<string>();
-    private bool _compileSuccess;
-    private ICustomIndicator? _compiledIndicator;
-
-    private string _importJson = "";
-    private string _importFeedback = "";
-    private bool _importSuccess;
-
     private string[] TabKeys => new[] { "pine", "cs" };
     private string[] TabIds => new[] { "pine-tab", "cs-tab" };
 
-    private const string _codePlaceholder =
-        "// Implement ICustomIndicator:\n" +
-        "// public class MyIndicator : ICustomIndicator {\n" +
-        "//     public string Id => \"MY_IND\";\n" +
-        "//     public string DisplayName => \"My Indicator\";\n" +
-        "//     public string[] ComponentNames => new[] { \"Value\" };\n" +
-        "//     public ComponentDisplayType[] DisplayTypes => new[] { ComponentDisplayType.Line };\n" +
-        "//     public Dictionary<string,double> DefaultParameters => new() { [\"Period\"] = 14 };\n" +
-        "//     public double[][] Calculate(ReadOnlySpan<Ohlcv> data, Dictionary<string,double> p) { ... }\n" +
-        "// }";
-
-    /// <summary>
-    /// Where the scripts live between sessions.
-    ///
-    /// <para>They did not, until 2026-09-04. <c>_scripts</c> was a plain field, the file
-    /// referenced no service at all, and the only thing that could have persisted them —
-    /// <c>ICustomScriptService</c>, which declares <c>SaveScripts()</c> — has no implementation
-    /// and no DI registration anywhere in the tree. The Save button compiled, reported success,
-    /// and dropped everything on exit. A button that says Save and does not is the same defect
-    /// as a Close button that silently saves, pointing the other way (Cody, 2026-09-04).</para>
-    ///
-    /// <para>Through <c>ISettingsManager</c> rather than a new service: the settings file is
-    /// already the app's per-user store, already written atomically, and already backed up. A
-    /// script is a name and a string of code; it does not need a store of its own.</para>
-    /// </summary>
-    private const string ScriptsKey = "scripts.custom";
-
-    private void LoadScripts()
-    {
-        try
-        {
-            var token = Settings.GetSetting(ScriptsKey);
-            _scripts = token?.ToObject<List<CustomScript>>() ?? new List<CustomScript>();
-        }
-        catch
-        {
-            // A settings file hand-edited into something that will not deserialise must not take
-            // the dialog with it; an empty list is recoverable, an exception on open is not.
-            _scripts = new List<CustomScript>();
-        }
-    }
-
-    private void PersistScripts()
-    {
-        try
-        {
-            Settings.SetSetting(ScriptsKey, Newtonsoft.Json.Linq.JToken.FromObject(_scripts));
-            Settings.SaveSettings();
-        }
-        catch (Exception ex)
-        {
-            // Spoken, not swallowed: this is the one moment the user believes their work is safe.
-            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error,
-                $"Could not save scripts: {ex.Message}", true));
-        }
-    }
+    private IndicatorScriptsPanel? ActivePanel => _activeTab == "pine" ? _pinePanel : _csPanel;
 
     protected override void OnInitialized()
     {
-        LoadScripts();
         _eventSub = EventBus.Subscribe<OpenCustomScriptsEvent>(e => InvokeAsync(() => ShowAsync(e)));
         _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
         {
-            // Escape backs out of the Pine panel's open question or log first, then closes the
-            // panel, the SettingsModal way: keyboard.js sends Escape to the dispatcher from the
-            // window, so a component's own Escape handler would never get to it first.
-            if (!_isVisible || e.ModalName != "Custom scripts") return;
+            if (!_isVisible || e.ModalName != "Custom indicators") return;
             InvokeAsync(async () =>
             {
-                if (_activeTab == "pine" && _pinePanel != null && await _pinePanel.BackOutAsync()) return;
+                if (ActivePanel != null && await ActivePanel.BackOutAsync()) return;
                 Close();
             });
         });
@@ -295,14 +88,28 @@
     {
         bool wasVisible = _isVisible;
         if (ev.Tab == "pine") _activeTab = "pine";
+        else if (ev.Tab == "cs") _activeTab = "cs";
         else if (!_hasOpenedBefore) _activeTab = "pine";
         _hasOpenedBefore = true;
         _isVisible = true;
-        if (!wasVisible) EventBus.Publish(new ModalStateChangedEvent(true, "Custom scripts"));
+        if (!wasVisible) EventBus.Publish(new ModalStateChangedEvent(true, "Custom indicators"));
         StateHasChanged();
         await Task.Yield();
-        string target = ev.Tab == "pine" ? "pine-source" : "scripts-title";
-        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", target); } catch { }
+        if (ev.Tab == "pine" && ActivePanel != null) ActivePanel.ResetToNewForGoBar();
+        await Task.Yield();
+        if (ActivePanel != null)
+        {
+            await ActivePanel.FocusInitialAsync(forceSource: ev.Tab == "pine");
+        }
+        else
+        {
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement",
+                    ev.Tab == "pine" ? "pine-source" : "scripts-title");
+            }
+            catch { }
+        }
     }
 
     private async Task OnTabListKeyDown(KeyboardEventArgs e)
@@ -317,274 +124,22 @@
         catch { }
     }
 
-    private void OnScriptKeyDown(KeyboardEventArgs e, string id)
+    private async Task RequestCloseAsync()
     {
-        if (e.Key == "Enter" || e.Key == " ") SelectScript(id);
-    }
-
-    private void SelectScript(string id)
-    {
-        _selectedId = id;
-        _selectedScript = _scripts.FirstOrDefault(s => s.Id == id);
-        if (_selectedScript == null) return;
-        _editName = _selectedScript.Name;
-        _editCode = _selectedScript.Code;
-        _compileErrors = Array.Empty<string>();
-        _compileSuccess = false;
-        _compiledIndicator = null;
-    }
-
-    private void NewScript()
-    {
-        var s = new CustomScript(Guid.NewGuid().ToString(), "New Script", "", false);
-        _scripts.Add(s);
-        PersistScripts();
-        SelectScript(s.Id);
-    }
-
-    private void DeleteScript()
-    {
-        if (_selectedId == null) return;
-        _scripts.RemoveAll(s => s.Id == _selectedId);
-        PersistScripts();
-        _selectedId = null;
-        _selectedScript = null;
-        _compiledIndicator = null;
-        _compileErrors = Array.Empty<string>();
-        _compileSuccess = false;
-        if (_scripts.Any()) SelectScript(_scripts[0].Id);
-    }
-
-    private void SaveScript()
-    {
-        if (_selectedScript == null) return;
-        int idx = _scripts.FindIndex(s => s.Id == _selectedId);
-        if (idx < 0) return;
-        var updated = new CustomScript(_selectedScript.Id, _editName.Trim(), _editCode, _selectedScript.IsEnabled);
-        _scripts[idx] = updated;
-        _selectedScript = updated;
-        PersistScripts();
-        // Spoken. Save was silent here and in the sound designer, while the theme editor, save
-        // workspace, properties, API keys and watchlists all announce — and for a blind user the
-        // announcement IS the evidence that the button did anything.
-        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
-            $"{updated.Name} saved.", true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
-    }
-
-    private async Task CompileScript()
-    {
-        _compileErrors = Array.Empty<string>();
-        _compileSuccess = false;
-        _compiledIndicator = null;
-        StateHasChanged();
-
-        // Running user-authored C# at runtime requires an OS process sandbox
-        // (phase 4 adds one on Windows/macOS/Android). iOS has no equivalent
-        // and doesn't accept runtime compilation under App Review policy, so
-        // every path into CompileIndicatorAsync is refused on iOS — not just
-        // .atpkg imports. The editor textarea still works as a text editor;
-        // it just can't execute.
-        if (RuntimePlatform.IsIos)
+        if (ActivePanel != null)
         {
-            _compileErrors = new[] { IosRefusalMessage };
-            StateHasChanged();
+            await ActivePanel.RequestCloseAsync();
             return;
         }
-
-        var result = await ScriptingService.CompileIndicatorAsync(_editCode);
-        if (result.Success)
-        {
-            _compileSuccess = true;
-            _compiledIndicator = result.Indicator;
-        }
-        else
-        {
-            _compileErrors = result.Errors;
-        }
-    }
-
-    private void AddToChart()
-    {
-        if (_compiledIndicator == null) return;
-        SaveScript();
-        SeriesManager.AddCustomIndicator(_compiledIndicator, Store.State);
-        // Mark script as enabled
-        int idx = _scripts.FindIndex(s => s.Id == _selectedId);
-        if (idx >= 0)
-        {
-            _scripts[idx] = _scripts[idx] with { IsEnabled = true };
-            _selectedScript = _scripts[idx];
-            PersistScripts();
-        }
-    }
-
-    private async Task ExportAtpkg()
-    {
-        if (_selectedScript == null) return;
-        SaveScript();
-
-        // Build zip in memory: manifest.json + source.cs
-        using var ms = new MemoryStream();
-        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var manifest = new
-            {
-                Version = "1.0",
-                Name    = _editName,
-                Author  = "",
-                Type    = "indicator",
-            };
-            string manifestJson = Newtonsoft.Json.JsonConvert.SerializeObject(manifest, Newtonsoft.Json.Formatting.Indented);
-
-            var manifestEntry = zip.CreateEntry("manifest.json");
-            using (var w = new StreamWriter(manifestEntry.Open()))
-                w.Write(manifestJson);
-
-            var sourceEntry = zip.CreateEntry("source.cs");
-            using (var w = new StreamWriter(sourceEntry.Open()))
-                w.Write(_editCode);
-        }
-
-        string base64 = Convert.ToBase64String(ms.ToArray());
-        string filename = $"{_editName.Replace(' ', '_')}.atpkg";
-        await JSRuntime.InvokeVoidAsync("accessibleTrader.downloadBlob", filename, base64, "application/zip");
-    }
-
-    // iOS has no process-isolation primitive we can use for an untrusted-code
-    // sandbox (no AppContainer / isolatedProcess equivalent), and iOS App
-    // Review will not accept arbitrary C# compilation at runtime anyway. So
-    // .atpkg imports are refused on iOS outright — not consent-prompted.
-    // Users who want custom indicators can sideload on Android, or use the
-    // desktop build on Windows / macOS. See docs/SANDBOX_DESIGN.md "iOS —
-    // deferred" for the long-form rationale.
-    private const string IosRefusalMessage =
-        "Custom script imports are disabled on iOS. " +
-        "iOS does not provide a process sandbox we can run untrusted code in. " +
-        "Use the desktop build on Windows or macOS to import .atpkg files.";
-
-    private async Task ImportAtpkgFromFile()
-    {
-        _importFeedback = "";
-        _importSuccess = false;
-        if (RuntimePlatform.IsIos)
-        {
-            _importFeedback = IosRefusalMessage;
-            _importSuccess = false;
-            return;
-        }
-        try
-        {
-            string base64 = await JSRuntime.InvokeAsync<string>("accessibleTrader.readFileAsBase64", ".atpkg,.json");
-            byte[] zipBytes = Convert.FromBase64String(base64);
-
-            using var ms = new MemoryStream(zipBytes);
-            using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
-
-            string? name = null, code = null;
-
-            var manifestEntry = zip.GetEntry("manifest.json");
-            if (manifestEntry != null)
-            {
-                using var r = new StreamReader(manifestEntry.Open());
-                var payload = Newtonsoft.Json.JsonConvert.DeserializeObject<AtpkgPayload>(r.ReadToEnd());
-                name = payload?.Name;
-            }
-
-            var sourceEntry = zip.GetEntry("source.cs");
-            if (sourceEntry != null)
-            {
-                using var r = new StreamReader(sourceEntry.Open());
-                code = r.ReadToEnd();
-            }
-
-            if (string.IsNullOrWhiteSpace(code))
-            { _importFeedback = "Invalid .atpkg — no source.cs found."; return; }
-
-            // Trust prompt: a .atpkg is arbitrary C# source from outside the app.
-            // Even with the Roslyn semantic sandbox in place, the user should
-            // explicitly consent before we stash the code in their script list.
-            // We stage the payload but do not compile/run until the user hits
-            // "Compile" — which runs through the sandbox pipeline.
-            bool confirmed = await JSRuntime.InvokeAsync<bool>(
-                "confirm",
-                $"Import untrusted script '{name ?? "Imported Script"}'?\n\n" +
-                "This file contains C# source code from outside the application. It will be sandboxed, " +
-                "but review the code before pressing Compile. Continue?");
-            if (!confirmed)
-            {
-                _importFeedback = "Import cancelled.";
-                return;
-            }
-
-            var s = new CustomScript(Guid.NewGuid().ToString(), name ?? "Imported Script", code, false);
-            _scripts.Add(s);
-            PersistScripts();
-            SelectScript(s.Id);
-            _importFeedback = $"Imported: {s.Name} (review source before compiling)";
-            _importSuccess = true;
-        }
-        catch (Exception ex)
-        {
-            _importFeedback = $"Import failed: {ex.Message}";
-        }
-    }
-
-    private async Task ImportAtpkgJson()
-    {
-        if (string.IsNullOrWhiteSpace(_importJson)) return;
-        if (RuntimePlatform.IsIos)
-        {
-            _importFeedback = IosRefusalMessage;
-            _importSuccess = false;
-            return;
-        }
-        try
-        {
-            var pkg = Newtonsoft.Json.JsonConvert.DeserializeObject<AtpkgPayload>(_importJson);
-            if (pkg == null || string.IsNullOrWhiteSpace(pkg.Code))
-            { _importFeedback = "Invalid .atpkg — missing Code field."; _importSuccess = false; return; }
-
-            bool confirmed = await JSRuntime.InvokeAsync<bool>(
-                "confirm",
-                $"Import untrusted script '{pkg.Name ?? "Imported Script"}'?\n\n" +
-                "This JSON payload contains C# source code from outside the application. It will be sandboxed, " +
-                "but review the code before pressing Compile. Continue?");
-            if (!confirmed)
-            {
-                _importFeedback = "Import cancelled.";
-                _importSuccess = false;
-                return;
-            }
-
-            var s = new CustomScript(Guid.NewGuid().ToString(), pkg.Name ?? "Imported Script", pkg.Code, false);
-            _scripts.Add(s);
-            PersistScripts();
-            SelectScript(s.Id);
-            _importJson = "";
-            _importFeedback = $"Imported: {s.Name} (review source before compiling)";
-            _importSuccess = true;
-        }
-        catch (Exception ex)
-        {
-            _importFeedback = $"Parse error: {ex.Message}";
-            _importSuccess = false;
-        }
+        Close();
     }
 
     private void Close()
     {
         _isVisible = false;
-        EventBus.Publish(new ModalStateChangedEvent(false, "Custom scripts"));
+        EventBus.Publish(new ModalStateChangedEvent(false, "Custom indicators"));
         StateHasChanged();
     }
 
     public void Dispose() { _eventSub?.Dispose(); _closeSub?.Dispose(); }
-
-    private class AtpkgPayload
-    {
-        public string? Version { get; set; }
-        public string? Name    { get; set; }
-        public string? Author  { get; set; }
-        public string? Code    { get; set; }
-    }
 }

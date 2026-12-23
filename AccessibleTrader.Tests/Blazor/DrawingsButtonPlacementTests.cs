@@ -92,7 +92,7 @@ public class DrawingsButtonPlacementTests
                 .ToList();
 
             Assert.Equal(
-                new[] { "Add indicator to chart", "Custom Scripts (Alt+Comma)", "Drawings" },
+                new[] { "Add indicator to chart", "Custom indicators (Alt+Comma)", "Drawings" },
                 labels);
         });
     }

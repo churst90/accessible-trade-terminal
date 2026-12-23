@@ -103,10 +103,13 @@ public class PineGoBarAndNotRunningTests
         dispatcher.Dispatch(SystemCommand.CloseModal);
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
-        Assert.NotEmpty(cut.FindAll("[data-modal-name='Custom scripts']"));
-        Assert.Equal("Custom scripts", stack.Top);
+        Assert.NotEmpty(cut.FindAll("[data-modal-name='Custom indicators']"));
+        Assert.Equal("Custom indicators", stack.Top);
 
         dispatcher.Dispatch(SystemCommand.CloseModal);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
+        cut.Find("#pine-unsaved-discard").Click();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[role='dialog']")));
         Assert.False(stack.IsAnyOpen);
@@ -174,10 +177,7 @@ public class PineGoBarAndNotRunningTests
         var option = cut.Find("[role='option']");
         Assert.Contains("Broken Pine", option.TextContent);
         Assert.Contains("not running", option.TextContent);
-        var add = cut.Find("#pine-row-add");
-        Assert.Equal("true", add.GetAttribute("aria-disabled"));
-        string? reasonId = add.GetAttribute("aria-describedby");
-        Assert.False(string.IsNullOrWhiteSpace(reasonId));
-        Assert.Contains("Broken Pine is not running:", cut.Find("#" + reasonId).TextContent);
+        Assert.Contains("Broken Pine, not running, not on a chart", option.TextContent);
+        Assert.Equal("Saved Pine indicators", cut.Find("[role='listbox']").GetAttribute("aria-label"));
     }
 }

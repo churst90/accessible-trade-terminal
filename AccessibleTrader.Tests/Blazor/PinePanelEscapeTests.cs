@@ -10,7 +10,7 @@ using NSubstitute;
 namespace AccessibleTrader.Tests.Blazor;
 
 // In the browser Escape never reaches a component's own @onkeydown first: keyboard.js listens on the
-// window and sends it to the dispatcher, which closes the top modal ("Custom scripts"). So the panel's
+// window and sends it to the dispatcher, which closes the top modal ("Custom indicators"). So the panel's
 // inner layers (the log, an armed delete) must be backed out of through CloseTopModalEvent, the
 // SettingsModal way, or one Escape throws the whole panel away. These tests press Escape the way the
 // browser does: through the dispatcher.
@@ -45,8 +45,8 @@ public class PinePanelEscapeTests
         cut.InvokeAsync(() => dispatcher.Dispatch(SystemCommand.CloseModal));
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-log")));
-        Assert.NotEmpty(cut.FindAll("[data-modal-name='Custom scripts']"));
-        Assert.Equal("Custom scripts", stack.Top);
+        Assert.NotEmpty(cut.FindAll("[data-modal-name='Custom indicators']"));
+        Assert.Equal("Custom indicators", stack.Top);
         h.WaitForFocus("pine-view-log");
 
         cut.InvokeAsync(() => dispatcher.Dispatch(SystemCommand.CloseModal));
@@ -65,13 +65,15 @@ public class PinePanelEscapeTests
             bus => bus.Publish(new OpenCustomScriptsEvent()));
         var feedback = new List<FeedbackRequestEvent>();
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        cut.Find("#pine-open").Click();
+        cut.WaitForAssertion(() => Assert.Contains(feedback, f => (f.Message ?? "").Contains("Opened Tiny Test")));
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-delete-confirm")));
 
         cut.InvokeAsync(() => dispatcher.Dispatch(SystemCommand.CloseModal));
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-delete-confirm")));
-        Assert.NotEmpty(cut.FindAll("[data-modal-name='Custom scripts']"));
+        Assert.NotEmpty(cut.FindAll("[data-modal-name='Custom indicators']"));
         Assert.Single(h.PineLibrary.Scripts);
         Assert.Equal("Cancelled. Tiny Test was not deleted.", feedback.Last().Message);
         h.WaitForFocus("pine-delete");

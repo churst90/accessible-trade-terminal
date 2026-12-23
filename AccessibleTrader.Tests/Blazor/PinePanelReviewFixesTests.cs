@@ -42,12 +42,13 @@ public class PinePanelReviewFixesTests
         h.PineLibrary.Add(WithInputs);
         var cut = Open(h);
 
-        cut.Find("#pine-row-add").Click();
+        cut.Find("#pine-open").Click();
+        cut.Find("#pine-add").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
         cut.Find("#pine-confirm-cancel").Click();
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
-        h.WaitForFocus("pine-row-add");
+        h.WaitForFocus("pine-add");
     }
 
     [Fact]
@@ -57,6 +58,7 @@ public class PinePanelReviewFixesTests
         SeedChart(h);
         h.PineLibrary.Add(Good);
         var cut = Open(h);
+        cut.Find("#pine-open").Click();
 
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-delete-confirm")));
@@ -136,6 +138,7 @@ public class PinePanelReviewFixesTests
         h.PineLibrary.Add(Good);
         h.PineLibrary.Add("//@version=6\nindicator(\"Second\")\nplot(high)\n");
         var cut = Open(h);
+        cut.Find("#pine-open").Click();
         cut.Find("#pine-delete").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-delete-confirm-box")));
 

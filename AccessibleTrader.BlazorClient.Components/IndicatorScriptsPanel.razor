@@ -1,0 +1,148 @@
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.PineScript.Host
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Sdk.Models
+@using Microsoft.AspNetCore.Components.Web
+@inject IEventBus EventBus
+@inject IJSRuntime JSRuntime
+@inject IWorkspaceStore Store
+@inject ISeriesManagementService SeriesManager
+@inject IJournalService JournalService
+@inject PineScriptLibrary Library
+@inject CSharpIndicatorLibrary CSharpLibrary
+@implements IDisposable
+
+<div class="indicator-scripts-panel" data-language="@Language">
+    <section aria-labelledby="@($"{Language}-list-h")">
+        <h4 id="@($"{Language}-list-h")">@($"{_backend.ListHeading} ({Items.Count})")</h4>
+        @if (Items.Count == 0)
+        {
+            <p id="@($"{Language}-empty")">None saved yet. Paste a script below, or choose Import.</p>
+        }
+        else
+        {
+            <div role="listbox" aria-label="@_backend.ListHeading"
+                 @onkeydown="OnListKeyDown"
+                 style="border:1px solid var(--border-color); border-radius:4px; max-height:180px; overflow-y:auto;">
+                @foreach (var entry in Items)
+                {
+                    var e = entry;
+                    <div role="option" id="@OptId(e.Id)"
+                         tabindex="@(e.Id == _selectedId ? "0" : "-1")"
+                         aria-selected="@(e.Id == _selectedId ? "true" : "false")"
+                         style="padding:6px 10px; cursor:pointer; @(e.Id == _selectedId ? "background:color-mix(in srgb, var(--accent-color) 26%, transparent); font-weight:bold; border-left:4px solid currentColor;" : "border-left:4px solid transparent;")"
+                         @onclick="() => SelectEntry(e.Id)">@OptionText(e)</div>
+                }
+            </div>
+        }
+
+        <div role="group" aria-label="Saved indicators actions"
+             style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" id="@($"{Language}-open")" @onclick="OpenSelectedAsync">Open</button>
+            <button type="button" id="@($"{Language}-new")" @onclick="NewAsync">New</button>
+            <button type="button" id="@($"{Language}-import")" @onclick="ImportAsync">Import</button>
+            <GatedButton ElementId="@($"{Language}-export")" Gate="ExportGate" OnClick="ExportSelectedAsync">Export</GatedButton>
+        </div>
+    </section>
+
+    <div style="margin-top:12px;">
+        <label for="@($"{Language}-source")">@SourceLabel</label>
+        @* value, not child text: once the user has typed, the browser stops showing changes
+           to a textarea's child text. *@
+        <textarea id="@($"{Language}-source")" rows="14"
+                  spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"
+                  style="width:100%; font-family:monospace;"
+                  value="@_source"
+                  @oninput="OnSourceInput" @onchange="OnSourceInput"
+                  @onkeydown="OnSourceKeyDown"></textarea>
+    </div>
+
+    <div role="group" aria-label="Indicator actions"
+         style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" id="@($"{Language}-check")" @onclick="CheckAsync">Check</button>
+        <button type="button" id="@($"{Language}-save")" @onclick="SaveClickAsync">Save</button>
+        <GatedButton ElementId="@($"{Language}-add")" Gate="AddGate" OnClick="AddClickAsync">Add to chart</GatedButton>
+        <GatedButton ElementId="@($"{Language}-delete")" Gate="DeleteGate" OnClick="ArmDeleteAsync">Delete</GatedButton>
+        <GatedButton ElementId="@($"{Language}-view-log")" Gate="ViewLogGate" OnClick="OpenLogAsync">View log</GatedButton>
+    </div>
+
+    @if (_deleteArmId != null)
+    {
+        <div id="@($"{Language}-delete-confirm-box")" role="group" aria-label="@($"Confirm deleting {_deleteArmName}")"
+             style="margin-top:8px; border:1px solid var(--border-color); border-radius:4px; padding:8px;">
+            <p id="@($"{Language}-delete-question")">@_deleteArmSentence</p>
+            <button type="button" id="@($"{Language}-delete-confirm")" aria-describedby="@($"{Language}-delete-question")" @onclick="ConfirmDeleteAsync">Confirm delete</button>
+            <button type="button" id="@($"{Language}-delete-cancel")" aria-label="@($"Cancel deleting {_deleteArmName}")" @onclick="CancelDeleteAsync">Cancel</button>
+        </div>
+    }
+
+    @if (_question != null)
+    {
+        <div id="@($"{Language}-unsaved-box")" role="group" aria-label="@_question.Text"
+             style="margin-top:8px; border:1px solid var(--border-color); border-radius:4px; padding:8px;">
+            <p id="@($"{Language}-unsaved-question")">@_question.Text</p>
+            <button type="button" id="@($"{Language}-unsaved-save")" @onclick="QuestionSaveAndContinueAsync">Save and continue</button>
+            <button type="button" id="@($"{Language}-unsaved-discard")" @onclick="QuestionDiscardAsync">Discard changes</button>
+            <button type="button" id="@($"{Language}-unsaved-cancel")" @onclick="QuestionCancelAsync">Cancel</button>
+        </div>
+    }
+
+    <p id="@($"{Language}-status")">@_status</p>
+
+    @if (_reportShown)
+    {
+        <section id="@($"{Language}-report")" aria-labelledby="@($"{Language}-report-h")">
+            <h4 id="@($"{Language}-report-h")">Check result</h4>
+            @if (_problems.Count > 0)
+            {
+                <h5>Problems (@_problems.Count)</h5>
+                <ul>
+                    @for (int i = 0; i < _problems.Count; i++)
+                    {
+                        int index = i;
+                        var p = _problems[i];
+                        <li>
+                            <button type="button" @onclick="() => GoToProblemAsync(index)">
+                                @p.Message Line @p.Line, column @p.Column: <code>@p.Snippet</code>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (_drawItems.Count > 0)
+            {
+                <h5>What it draws</h5>
+                <ul>
+                    @foreach (var item in _drawItems)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+            }
+            @if (_leftOut.Count > 0)
+            {
+                <h5>Left out</h5>
+                <ul>
+                    @foreach (var item in _leftOut)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+
+    @if (_pendingConfirmName != null && _confirmInputs.Count > 0)
+    {
+        <PineConfirmDialog Name="@_pendingConfirmName" Inputs="@_confirmInputs"
+                           OtherInputCount="@_confirmOtherCount"
+                           OnAdd="ConfirmAddAsync" OnCancel="ConfirmCancelAsync" OnSay="ChildSayAsync" />
+    }
+
+    @if (_logId != null && _logItem != null && _backend.SupportsLog)
+    {
+        <PineLogView @ref="_logView" @key="_logId" Name="@_logItem.Name" Log="@(_backend.LogFor(_logItem.Id)!)"
+                     OnClose="CloseLogAsync" OnSay="ChildSayAsync" />
+    }
+</div>
