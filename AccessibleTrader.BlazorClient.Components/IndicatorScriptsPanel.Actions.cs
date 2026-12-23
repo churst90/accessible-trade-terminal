@@ -26,6 +26,7 @@ public partial class IndicatorScriptsPanel
         else return;
         _selectedId = items[next].Id;
         _deleteArmId = null;
+        _trustRead = null;
         StateHasChanged();
         await Task.Yield();
         await FocusAsync(OptId(_selectedId));
@@ -36,7 +37,7 @@ public partial class IndicatorScriptsPanel
         var item = _selectedId != null ? _backend.Find(_selectedId) : null;
         if (item == null)
         {
-            Speak(FeedbackType.Boundary, "Choose an indicator from the list first.");
+            Speak(FeedbackType.Boundary, Items.Count == 0 ? "Nothing is saved yet." : "Choose an indicator from the list first.");
             return;
         }
         if (IsDirty)
@@ -65,6 +66,7 @@ public partial class IndicatorScriptsPanel
         ClearReport();
         _status = "";
         _deleteArmId = null;
+        _trustRead = null;
         _logId = null;
         _logItem = null;
         _question = null;
@@ -109,6 +111,7 @@ public partial class IndicatorScriptsPanel
         ClearReport();
         _status = "";
         _deleteArmId = null;
+        _trustRead = null;
         _logId = null;
         _logItem = null;
         _question = null;
@@ -160,6 +163,7 @@ public partial class IndicatorScriptsPanel
         _stale = false;
         _checkedPass = true;
         _deleteArmId = null;
+        _trustRead = null;
         if (speakSuccess) Speak(FeedbackType.StateChange, SaveSuccessSentence(outcome));
         StateHasChanged();
         return true;
@@ -184,7 +188,9 @@ public partial class IndicatorScriptsPanel
     private void ArmQuestion(UnsavedQuestion q)
     {
         _question = q;
+        _crossTabClose = false;
         _deleteArmId = null;
+        _trustRead = null;
     }
 
     private async Task PerformQuestionActionAsync(UnsavedQuestion q)
@@ -213,6 +219,7 @@ public partial class IndicatorScriptsPanel
         var q = _question;
         if (q == null) return;
         _question = null;
+        _crossTabClose = false;
         StateHasChanged();
         await Task.Yield();
         bool ok = await SaveCurrentAsync(focusFieldOnFailure: true, speakSuccess: true);
@@ -229,6 +236,10 @@ public partial class IndicatorScriptsPanel
         var q = _question;
         if (q == null) return;
         _question = null;
+        _crossTabClose = false;
+        // Discard on a close question means gone: if another tab's question follows and is
+        // cancelled, this tab must not come back with the edits just discarded.
+        if (q.Action == "close") _source = _baselineSource;
         StateHasChanged();
         await Task.Yield();
         await PerformQuestionActionAsync(q);
@@ -239,24 +250,31 @@ public partial class IndicatorScriptsPanel
         var q = _question;
         if (q == null) return;
         _question = null;
+        bool crossTab = _crossTabClose;
+        _crossTabClose = false;
         StateHasChanged();
         await Task.Yield();
-        if (!q.OriginId.EndsWith("-source", StringComparison.Ordinal))
-            await FocusAsync(q.OriginId);
-        else
-            await FocusAsync(q.OriginId);
+        await FocusAsync(q.OriginId);
+        if (crossTab) Speak(FeedbackType.StateChange, $"Staying on the {_backend.TabName} tab.");
     }
 
-    public async Task RequestCloseAsync()
+    /// <param name="fromOtherTab">True when the window switched to this tab to ask, because
+    /// the tab the user closed from had nothing unsaved. The question then names the tab.</param>
+    public async Task RequestCloseAsync(bool fromOtherTab = false)
     {
         if (_question != null) return;
         if (IsDirty)
         {
-            ArmQuestion(new UnsavedQuestion(
-                $"{CurrentName()} has unsaved changes. Save them before closing?",
-                $"{Language}-close", "close", null, null, null, null, null));
+            string text = !fromOtherTab
+                ? $"{CurrentName()} has unsaved changes. Save them before closing?"
+                : _openId != null && _openName != null
+                    ? $"{_openName} on the {_backend.TabName} tab has unsaved changes. Save them before closing?"
+                    : $"The {_backend.TabName} tab has a new indicator with unsaved changes. Save them before closing?";
+            ArmQuestion(new UnsavedQuestion(text, $"{Language}-close", "close", null, null, null, null, null));
+            _crossTabClose = fromOtherTab;
             StateHasChanged();
             await Task.Yield();
+            if (fromOtherTab) Speak(FeedbackType.StateChange, $"Closing: the {_backend.TabName} tab has unsaved changes.");
             await FocusAsync($"{Language}-unsaved-save");
             return;
         }
@@ -265,6 +283,11 @@ public partial class IndicatorScriptsPanel
 
     public async Task<bool> BackOutAsync()
     {
+        if (_trustRead != null)
+        {
+            await CancelImportTrustAsync();
+            return true;
+        }
         if (_question != null)
         {
             await QuestionCancelAsync();
@@ -309,17 +332,21 @@ public partial class IndicatorScriptsPanel
 
     public void ResetToNewForGoBar()
     {
+        // The window was already open with edits in the field: keep them rather than discard.
+        if (IsDirty) return;
         _openId = null;
         _openName = null;
         _source = "";
         _baselineSource = "";
         _question = null;
         _deleteArmId = null;
+        _trustRead = null;
         _logId = null;
         _logItem = null;
         ClearReport();
         _status = "";
         _hasChecked = false;
+        StateHasChanged();
     }
 
     private async Task ExportSelectedAsync()
@@ -340,6 +367,7 @@ public partial class IndicatorScriptsPanel
         var item = _backend.Find(_openId);
         if (item == null) return;
         _deleteArmId = item.Id;
+        _trustRead = null;
         _deleteArmName = item.Name;
         _deleteArmSentence = DeleteArmSentence(item);
         StateHasChanged();
@@ -368,6 +396,7 @@ public partial class IndicatorScriptsPanel
     {
         string name = _deleteArmName;
         _deleteArmId = null;
+        _trustRead = null;
         StateHasChanged();
         await Task.Yield();
         Speak(FeedbackType.StateChange, $"Cancelled. {name} was not deleted.");
@@ -379,6 +408,7 @@ public partial class IndicatorScriptsPanel
         if (_deleteArmId == null) return;
         string id = _deleteArmId;
         _deleteArmId = null;
+        _trustRead = null;
         var item = _backend.Find(id);
         var items = Items.ToList();
         int index = items.FindIndex(s => s.Id == id);

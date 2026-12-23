@@ -30,7 +30,7 @@ Each tab, top to bottom:
 3. **The buttons**, all acting on what is in the field: **Check**, **Save**, **Add to chart**,
    **Delete**, **View log**, as the group "Indicator actions". The row is the same on both
    tabs. Buttons that cannot act yet stay focusable and give their reason (the existing GatedButton):
-   Export with nothing selected in the list: "Choose an indicator from the list first."; Delete on a new
+   Export with nothing selected in the list: "Choose an indicator from the list first." ("Nothing is saved yet." when the list is empty); Delete on a new
    indicator: "Save this indicator first."; Add to chart without a chart:
    GatedButton's existing wording; View log on the C# tab: "C# indicators have no log." Check and Save
    are never disabled: on an empty field they say "Nothing to check." / "Nothing to save."
@@ -72,7 +72,7 @@ Moving through the list never changes the field. The field is unsaved only when 
 what was last opened or saved. Open, New, Import (when it fills the field), or closing the dialog (Escape or Close) while it
 is unsaved asks inline first, a group named by its question, the way Delete does:
 
-- "{Name} has unsaved changes. Save them before opening {Target}?" ("This new indicator has unsaved
+- "{Name} has unsaved changes. Save them before opening {Target}?" ("This new Pine Script indicator" or "This new C# indicator has unsaved
   changes. ..."; "... before starting a new indicator?"; "... before importing {file}?"; "... before
   closing?")
 - Buttons **Save and continue**, **Discard changes**, **Cancel**. Focus goes to Save and continue.

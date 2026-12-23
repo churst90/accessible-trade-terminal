@@ -136,8 +136,8 @@ public class CSharpIndicatorLibraryTests
         var settings = new DictSettings();
         settings.SetSetting("scripts.custom", JToken.FromObject(new List<CustomScript>
         {
-            new("BROKEN_ONE", "Broken One", BrokenSource, false),
-            new("ECHO_CLOSE", "Echo Close", EchoCloseSource, false),
+            new("BROKEN_ONE", "Broken One", BrokenSource, true),
+            new("ECHO_CLOSE", "Echo Close", EchoCloseSource, true),
         }));
         var scripting = Scripting(workerPath);
         var lib = new CSharpIndicatorLibrary(settings, scripting, new CustomIndicatorRegistry(),

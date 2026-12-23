@@ -1,3 +1,4 @@
+using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Indicators;
@@ -43,7 +44,7 @@ public class CSharpIndicatorStartupTests
         var settings = new DictSettings();
         settings.SetSetting("scripts.custom", JToken.FromObject(new List<CustomScript>
         {
-            new("START_ONE", "Start One", "class X {}", false),
+            new("START_ONE", "Start One", "class X {}", true),
         }));
         var scripting = Substitute.For<IRoslynScriptingService>();
         scripting.CompileIndicatorAsync(Arg.Any<string>())
@@ -73,5 +74,36 @@ public class CSharpIndicatorStartupTests
 
         Assert.True(custom.TryGet("START_ONE", out var loaded));
         Assert.NotNull(loaded);
+    }
+
+    [Fact]
+    public async Task Startup_DoesNotRunCodeTheUserNeverRan_AndSaveMarksItRunnable()
+    {
+        var settings = new DictSettings();
+        settings.SetSetting("scripts.custom", JToken.FromObject(new List<CustomScript>
+        {
+            new("START_ONE", "Start One", "class X {}", false),
+        }));
+        var scripting = Substitute.For<IRoslynScriptingService>();
+        scripting.CompileIndicatorAsync(Arg.Any<string>())
+            .Returns(Task.FromResult(new CompileResult(true, new FakeIndicator(), Array.Empty<string>())));
+        var bus = new SpyEventBus();
+        var custom = new CustomIndicatorRegistry();
+        var library = new CSharpIndicatorLibrary(settings, scripting, custom, new RuntimeIndicatorRegistry(), bus);
+
+        var failed = await library.LoadAtStartupAsync();
+
+        await scripting.DidNotReceive().CompileIndicatorAsync(Arg.Any<string>());
+        Assert.False(custom.TryGet("START_ONE", out _));
+        Assert.Single(failed);
+        Assert.Equal(CSharpIndicatorLibrary.NotRunYetReason, library.Find("START_ONE")!.LoadError);
+        Assert.True(library.TryGetNotRunning("START_ONE", out var reason));
+        Assert.Contains("press Save to run it", reason);
+        Assert.Empty(bus.Log.OfType<FeedbackRequestEvent>());
+
+        var saved = await library.SaveAsync("START_ONE", "class X {}");
+        Assert.True(saved.Ok);
+        var stored = settings.GetSetting("scripts.custom")!.ToObject<List<CustomScript>>()!;
+        Assert.True(Assert.Single(stored).IsEnabled);
     }
 }

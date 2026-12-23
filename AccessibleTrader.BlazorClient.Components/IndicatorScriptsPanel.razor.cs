@@ -38,6 +38,9 @@ public partial class IndicatorScriptsPanel : IDisposable
     private string _deleteArmName = "";
     private string _deleteArmSentence = "";
     private UnsavedQuestion? _question;
+    private IndicatorImportRead? _trustRead;
+    private bool _crossTabClose;
+    private string _trustSentence = "";
     private string? _logId;
     private IndicatorScriptItem? _logItem;
     private PineLogView? _logView;
@@ -50,6 +53,7 @@ public partial class IndicatorScriptsPanel : IDisposable
 
     private IReadOnlyList<IndicatorScriptItem> Items => _backend.Items;
     private bool IsDirty => _source != _baselineSource;
+    public bool HasUnsavedChanges => IsDirty;
 
     private string SourceLabel => _openId != null && _openName != null
         ? $"Source of {_openName}"
@@ -105,6 +109,7 @@ public partial class IndicatorScriptsPanel : IDisposable
     {
         _selectedId = id;
         _deleteArmId = null;
+        _trustRead = null;
         StateHasChanged();
     }
 
@@ -148,9 +153,11 @@ public partial class IndicatorScriptsPanel : IDisposable
         if (_problems.Count > 0)
         {
             _reportShown = true;
+            var first = _problems[0];
             string sentence = _problems.Count == 1
-                ? "1 problem. Press Tab to reach it."
-                : $"{_problems.Count} problems. Press Tab to reach the list.";
+                ? $"1 problem. It is on line {first.Line}, column {first.Column}. Press F8 in the source field to go to it."
+                : $"{_problems.Count} problems. The first is on line {first.Line}, column {first.Column}. " +
+                  "Press F8 in the source field to go to it.";
             Speak(FeedbackType.Error, sentence);
             return;
         }
@@ -207,11 +214,6 @@ public partial class IndicatorScriptsPanel : IDisposable
 
     private async Task OnSourceKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape")
-        {
-            await OnSourceEscapeAsync();
-            return;
-        }
         if (e.Key != "F8") return;
         if (!_hasChecked || _stale)
         {
@@ -257,19 +259,6 @@ public partial class IndicatorScriptsPanel : IDisposable
         }
     }
 
-    private async Task OnSourceEscapeAsync()
-    {
-        if (IsDirty && _question == null)
-        {
-            ArmQuestion(new UnsavedQuestion(
-                $"{CurrentName()} has unsaved changes. Save them before closing?",
-                $"{Language}-source", "close", null, null, null, null, null));
-            StateHasChanged();
-            await Task.Yield();
-            await FocusAsync($"{Language}-unsaved-save");
-        }
-    }
-
     private async Task MoveToProblemWithCountAsync(int index)
     {
         var p = _problems[index];
@@ -281,7 +270,7 @@ public partial class IndicatorScriptsPanel : IDisposable
     private string? ExportGate()
     {
         if (_selectedId == null || _backend.Find(_selectedId) == null)
-            return "Choose an indicator from the list first.";
+            return Items.Count == 0 ? "Nothing is saved yet." : "Choose an indicator from the list first.";
         return null;
     }
 
@@ -293,7 +282,8 @@ public partial class IndicatorScriptsPanel : IDisposable
 
     private string? DeleteGate()
     {
-        if (_openId == null) return "Save this indicator first.";
+        if (_openId == null)
+            return string.IsNullOrWhiteSpace(_source) ? "Open an indicator from the list first." : "Save this indicator first.";
         return null;
     }
 
@@ -330,7 +320,7 @@ public partial class IndicatorScriptsPanel : IDisposable
         try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", id); } catch { }
     }
 
-    private string CurrentName() => _openId != null && _openName != null ? _openName : "This new indicator";
+    private string CurrentName() => _openId != null && _openName != null ? _openName : $"This new {_backend.TabName} indicator";
 
     private static int LineCount(string source)
     {

@@ -14,8 +14,8 @@
 @implements IDisposable
 
 <div class="indicator-scripts-panel" data-language="@Language">
-    <section aria-labelledby="@($"{Language}-list-h")">
-        <h4 id="@($"{Language}-list-h")">@($"{_backend.ListHeading} ({Items.Count})")</h4>
+    <div>
+        <h3 id="@($"{Language}-list-h")">@($"{_backend.ListHeading} ({Items.Count})")</h3>
         @if (Items.Count == 0)
         {
             <p id="@($"{Language}-empty")">None saved yet. Paste a script below, or choose Import.</p>
@@ -44,7 +44,7 @@
             <button type="button" id="@($"{Language}-import")" @onclick="ImportAsync">Import</button>
             <GatedButton ElementId="@($"{Language}-export")" Gate="ExportGate" OnClick="ExportSelectedAsync">Export</GatedButton>
         </div>
-    </section>
+    </div>
 
     <div style="margin-top:12px;">
         <label for="@($"{Language}-source")">@SourceLabel</label>
@@ -77,12 +77,22 @@
         </div>
     }
 
+    @if (_trustRead != null)
+    {
+        <div id="@($"{Language}-import-trust-box")" role="group" aria-label="@($"Confirm importing {TrustName}")"
+             style="margin-top:8px; border:1px solid var(--border-color); border-radius:4px; padding:8px;">
+            <p id="@($"{Language}-import-trust-question")">@_trustSentence</p>
+            <button type="button" id="@($"{Language}-import-trust-confirm")" aria-describedby="@($"{Language}-import-trust-question")" @onclick="ConfirmImportTrustAsync">Import and run</button>
+            <button type="button" id="@($"{Language}-import-trust-cancel")" aria-label="@($"Cancel importing {TrustName}")" aria-describedby="@($"{Language}-import-trust-question")" @onclick="CancelImportTrustAsync">Cancel</button>
+        </div>
+    }
+
     @if (_question != null)
     {
         <div id="@($"{Language}-unsaved-box")" role="group" aria-label="@_question.Text"
              style="margin-top:8px; border:1px solid var(--border-color); border-radius:4px; padding:8px;">
             <p id="@($"{Language}-unsaved-question")">@_question.Text</p>
-            <button type="button" id="@($"{Language}-unsaved-save")" @onclick="QuestionSaveAndContinueAsync">Save and continue</button>
+            <button type="button" id="@($"{Language}-unsaved-save")" aria-describedby="@($"{Language}-unsaved-question")" @onclick="QuestionSaveAndContinueAsync">Save and continue</button>
             <button type="button" id="@($"{Language}-unsaved-discard")" @onclick="QuestionDiscardAsync">Discard changes</button>
             <button type="button" id="@($"{Language}-unsaved-cancel")" aria-label="@($"Cancel {( _question?.Action == "close" ? "closing" : "and stay")}")" @onclick="QuestionCancelAsync">Cancel</button>
         </div>
@@ -92,11 +102,15 @@
 
     @if (_reportShown)
     {
-        <section id="@($"{Language}-report")" aria-labelledby="@($"{Language}-report-h")">
-            <h4 id="@($"{Language}-report-h")">Check result</h4>
+        <div id="@($"{Language}-report")" role="group" aria-labelledby="@($"{Language}-report-h")">
+            <h3 id="@($"{Language}-report-h")">Check result</h3>
+            @if (_problems.Count == 0 && _drawItems.Count == 0 && _leftOut.Count == 0)
+            {
+                <p>No problems found.</p>
+            }
             @if (_problems.Count > 0)
             {
-                <h5>Problems (@_problems.Count)</h5>
+                <h4>Problems (@_problems.Count)</h4>
                 <ul>
                     @for (int i = 0; i < _problems.Count; i++)
                     {
@@ -112,7 +126,7 @@
             }
             @if (_drawItems.Count > 0)
             {
-                <h5>What it draws</h5>
+                <h4>What it draws</h4>
                 <ul>
                     @foreach (var item in _drawItems)
                     {
@@ -122,7 +136,7 @@
             }
             @if (_leftOut.Count > 0)
             {
-                <h5>Left out</h5>
+                <h4>Left out</h4>
                 <ul>
                     @foreach (var item in _leftOut)
                     {
@@ -130,7 +144,7 @@
                     }
                 </ul>
             }
-        </section>
+        </div>
     }
 
     @if (_pendingConfirmName != null && _confirmInputs.Count > 0)

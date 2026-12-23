@@ -107,12 +107,15 @@ public class CustomScriptsPineTests
 
         var said = Assert.Single(feedback);
         Assert.Equal(FeedbackType.Error, said.Type);
-        Assert.Equal("1 problem. Press Tab to reach it.", said.Message);
+        Assert.StartsWith("1 problem. It is on line ", said.Message);
+        Assert.EndsWith(". Press F8 in the source field to go to it.", said.Message);
         Assert.Equal(said.Message, Status(cut));
         var button = cut.Find("#pine-report li button");
         Assert.Contains("Line 3, column", button.TextContent);
         Assert.Null(button.GetAttribute("aria-label"));
         Assert.Contains("Problems (1)", cut.Find("#pine-report").TextContent);
+        Assert.Equal("H3", cut.Find("#pine-report-h").TagName);
+        Assert.Equal("Problems (1)", cut.Find("#pine-report h4").TextContent.Trim());
         Assert.Null(cut.Find("#pine-add").GetAttribute("aria-disabled"));
     }
 

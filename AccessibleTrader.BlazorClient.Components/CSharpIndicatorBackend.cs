@@ -227,6 +227,17 @@ public sealed class CSharpIndicatorBackend : IIndicatorBackend
         }
     }
 
+    public string? ImportTrustQuestion(IndicatorImportRead read)
+    {
+        string who = string.IsNullOrWhiteSpace(read.Name) ? "This file" : read.Name.Trim();
+        string sentence = $"{who} is C# code from outside the terminal. Importing it runs it now and " +
+                          "each time the terminal starts, inside the script sandbox.";
+        if (AccessibleTrader.Core.Services.Scripting.SandboxPolicy.AllowUnsandboxedFallback)
+            sentence += $" {AccessibleTrader.Core.Services.Scripting.SandboxPolicy.OverrideEnvVar} is set, " +
+                        "so if the sandbox is missing it runs without one and can read your files and API keys.";
+        return sentence + " Only import code you trust. Import and run it?";
+    }
+
     public async Task<IndicatorImportSaveOutcome> SaveImportedAsync(string source, string? name)
     {
         string norm = IndicatorBackendText.NormalizeSource(source);

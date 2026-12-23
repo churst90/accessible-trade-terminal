@@ -108,7 +108,54 @@ public partial class IndicatorScriptsPanel
             return;
         }
 
-        var check = await _backend.CheckAsync(read.Source);
+        // Checking C# runs it, so the user says yes before anything from the file runs.
+        string? trust = _backend.ImportTrustQuestion(read);
+        if (trust != null)
+        {
+            _question = null;
+            _deleteArmId = null;
+            _trustRead = read;
+            _trustSentence = trust;
+            StateHasChanged();
+            await Task.Yield();
+            Speak(FeedbackType.StateChange, trust);
+            await FocusAsync($"{Language}-import-trust-cancel");
+            return;
+        }
+
+        await CheckAndImportAsync(read);
+    }
+
+    private string TrustName => string.IsNullOrWhiteSpace(_trustRead?.Name)
+        ? _trustRead?.FileName ?? "the file"
+        : _trustRead!.Name!.Trim();
+
+    private async Task ConfirmImportTrustAsync()
+    {
+        var read = _trustRead;
+        string name = TrustName;
+        _trustRead = null;
+        if (read?.Source == null) return;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync($"{Language}-import");
+        Speak(FeedbackType.StateChange, $"Importing {name}.");
+        await CheckAndImportAsync(read);
+    }
+
+    private async Task CancelImportTrustAsync()
+    {
+        string name = TrustName;
+        _trustRead = null;
+        StateHasChanged();
+        await Task.Yield();
+        Speak(FeedbackType.StateChange, $"Cancelled. {name} was not imported.");
+        await FocusAsync($"{Language}-import");
+    }
+
+    private async Task CheckAndImportAsync(IndicatorImportRead read)
+    {
+        var check = await _backend.CheckAsync(read.Source!);
         if (check.Ok && check.Problems.Count == 0)
         {
             await SaveValidImportAsync(read);
@@ -165,6 +212,7 @@ public partial class IndicatorScriptsPanel
         _source = source;
         _baselineSource = "";
         _deleteArmId = null;
+        _trustRead = null;
         _logId = null;
         _logItem = null;
         _hasChecked = true;

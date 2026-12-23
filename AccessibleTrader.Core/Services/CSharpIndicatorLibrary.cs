@@ -47,6 +47,9 @@ public sealed class CSharpIndicatorLibrary
 {
     private const string ScriptsKey = "scripts.custom";
 
+    public const string NotRunYetReason =
+        "it has not run since it was imported. Open it and press Save to run it";
+
     public const string IosRefusalMessage =
         "Custom script imports are disabled on iOS. " +
         "iOS does not provide a process sandbox we can run untrusted code in. " +
@@ -138,7 +141,9 @@ public sealed class CSharpIndicatorLibrary
 
             var old = existingIndex >= 0 ? _entries[existingIndex] : null;
             string recordId = old?.Record.Id ?? indicator.Id;
-            var record = new CustomScript(recordId, indicator.DisplayName, code, old?.Record.IsEnabled ?? false);
+            // IsEnabled records that the user saved it through a passing check, so it may run at
+            // startup. Records left false by the old window (imported or never added) do not.
+            var record = new CustomScript(recordId, indicator.DisplayName, code, true);
             var entry = new CSharpIndicatorEntry(record, indicator, null);
 
             var next = _entries.ToList();
@@ -215,9 +220,19 @@ public sealed class CSharpIndicatorLibrary
         }
 
         var results = new List<CSharpIndicatorEntry>();
+        var notRunYet = new List<CSharpIndicatorEntry>();
         foreach (var record in records)
         {
             CSharpIndicatorEntry entry;
+            if (!record.IsEnabled)
+            {
+                // Compiling runs the code, so code the user never ran (an old import, or one never
+                // added to a chart) waits for them to open it and press Save.
+                entry = new CSharpIndicatorEntry(record, null, NotRunYetReason);
+                notRunYet.Add(entry);
+                results.Add(entry);
+                continue;
+            }
             try
             {
                 var compiled = await _scripting.CompileIndicatorAsync(record.Code).ConfigureAwait(false);
@@ -251,7 +266,7 @@ public sealed class CSharpIndicatorLibrary
             _entries.AddRange(results);
             failed = _entries.Where(e => !e.IsRunning).ToList();
         }
-        SayLoadFailures(failed);
+        SayLoadFailures(failed.Except(notRunYet).ToList());
         Changed?.Invoke();
         return failed;
     }

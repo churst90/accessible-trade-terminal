@@ -102,13 +102,16 @@ public class IndicatorScriptsPanelTests
     }
 
     [Fact]
-    public void Dialog_Frame_Tabs_Roving_Tabindex_And_Only_Active_Panel_Rendered()
+    public void Dialog_Frame_Tabs_Roving_Tabindex_And_Only_Active_Panel_Shown()
     {
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         var dialog = cut.Find("[role='dialog']");
         Assert.Equal("Custom indicators", dialog.GetAttribute("data-modal-name"));
         Assert.Equal("Custom indicators", cut.Find("h2").TextContent.Trim());
+        // No skipped heading level under the h2, and no region landmark per list.
+        Assert.Equal("H3", cut.Find("#pine-list-h").TagName);
+        Assert.Empty(cut.FindAll("#pine-tabpanel section"));
         var close = cut.Find("#pine-close");
         Assert.Equal("Close", close.TextContent.Trim());
         Assert.Null(close.GetAttribute("aria-label"));
@@ -117,16 +120,16 @@ public class IndicatorScriptsPanelTests
         Assert.Equal("C#", cut.Find("#cs-tab").TextContent.Trim());
         Assert.Equal("0", cut.Find("#pine-tab").GetAttribute("tabindex"));
         Assert.Equal("-1", cut.Find("#cs-tab").GetAttribute("tabindex"));
-        Assert.NotEmpty(cut.FindAll("#pine-source"));
-        Assert.Empty(cut.FindAll("#cs-source"));
+        Assert.False(cut.Find("#pine-tabpanel").HasAttribute("hidden"));
+        Assert.True(cut.Find("#cs-tabpanel").HasAttribute("hidden"));
 
         cut.Find("#pine-tab").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#cs-tab").GetAttribute("aria-selected")));
         Assert.Equal("-1", cut.Find("#pine-tab").GetAttribute("tabindex"));
         Assert.Equal("0", cut.Find("#cs-tab").GetAttribute("tabindex"));
         h.WaitForFocus("cs-tab");
-        Assert.Empty(cut.FindAll("#pine-source"));
-        Assert.NotEmpty(cut.FindAll("#cs-source"));
+        Assert.True(cut.Find("#pine-tabpanel").HasAttribute("hidden"));
+        Assert.False(cut.Find("#cs-tabpanel").HasAttribute("hidden"));
     }
 
     [Fact]
@@ -223,7 +226,7 @@ public class IndicatorScriptsPanelTests
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
         var box = cut.Find("#pine-unsaved-box");
         Assert.Equal("group", box.GetAttribute("role"));
-        Assert.Equal("This new indicator has unsaved changes. Save them before opening Second Test?",
+        Assert.Equal("This new Pine Script indicator has unsaved changes. Save them before opening Second Test?",
             box.GetAttribute("aria-label"));
         Assert.Equal(new[] { "Save and continue", "Discard changes", "Cancel" },
             cut.FindAll("#pine-unsaved-box button").Select(b => b.TextContent.Trim()).ToArray());
@@ -273,14 +276,14 @@ public class IndicatorScriptsPanelTests
         cut.Find("#pine-close").Click();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
-        Assert.Equal("This new indicator has unsaved changes. Save them before closing?",
+        Assert.Equal("This new Pine Script indicator has unsaved changes. Save them before closing?",
             cut.Find("#pine-unsaved-box").GetAttribute("aria-label"));
         cut.Find("#pine-unsaved-cancel").Click();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-unsaved-box")));
         h.WaitForFocus("pine-close");
         Assert.NotEmpty(cut.FindAll("[role='dialog']"));
 
-        cut.Find("#pine-source").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        dispatcher.Dispatch(SystemCommand.CloseModal);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
         cut.Find("#pine-unsaved-cancel").Click();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-unsaved-box")));
@@ -297,7 +300,11 @@ public class IndicatorScriptsPanelTests
         var delete = cut.Find("#pine-delete");
         Assert.Equal("true", delete.GetAttribute("aria-disabled"));
         string? reasonId = delete.GetAttribute("aria-describedby");
-        Assert.Contains("Save this indicator first.", cut.Find("#" + reasonId).TextContent);
+        Assert.Contains("Open an indicator from the list first.", cut.Find("#" + reasonId).TextContent);
+        cut.Find("#pine-source").Input(Good);
+        Assert.Contains("Save this indicator first.",
+            cut.Find("#" + cut.Find("#pine-delete").GetAttribute("aria-describedby")).TextContent);
+        cut.Find("#pine-source").Input("");
 
         cut.Find("#pine-open").Click();
         cut.Find("#pine-source").Input(Good + "hline(70)\n");
@@ -317,7 +324,7 @@ public class IndicatorScriptsPanelTests
         var export = cut.Find("#pine-export");
         Assert.Equal("true", export.GetAttribute("aria-disabled"));
         string? expId = export.GetAttribute("aria-describedby");
-        Assert.Contains("Choose an indicator from the list first.", cut.Find("#" + expId).TextContent);
+        Assert.Contains("Nothing is saved yet.", cut.Find("#" + expId).TextContent);
 
         cut.Find("#cs-tab").Click();
         var log = cut.Find("#cs-view-log");
@@ -424,6 +431,7 @@ public class IndicatorScriptsPanelTests
         h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
         await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
         await cut.InvokeAsync(() => cut.Find("#cs-import").Click());
+        await cut.InvokeAsync(() => cut.Find("#cs-import-trust-confirm").Click());
 
         cut.WaitForAssertion(() => Assert.Equal(
             "Imported Fake One. Now 1 saved. It is selected in the list.", feedback.Last().Message));
@@ -432,9 +440,168 @@ public class IndicatorScriptsPanelTests
         SetUpCSharpCompile(h, success: false);
         await cut.InvokeAsync(() => cut.Find("#cs-new").Click());
         await cut.InvokeAsync(() => cut.Find("#cs-import").Click());
+        await cut.InvokeAsync(() => cut.Find("#cs-import-trust-confirm").Click());
         cut.WaitForAssertion(() => Assert.StartsWith("Not imported. 1 problem.", feedback.Last().Message));
         Assert.Single(h.CSharpLibrary.Scripts);
         Assert.Contains("public sealed class X", cut.Find("#cs-source").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task CSharp_Import_AsksBeforeAnythingRuns_CancelImportsNothing()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        SetUpCSharpCompile(h);
+        ProvideAtpkgImport(h, "Fake One", "public sealed class X : ICustomIndicator { }");
+        var scripting = (IRoslynScriptingService)h.Ctx.Services.GetRequiredService(typeof(IRoslynScriptingService));
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+        scripting.ClearReceivedCalls();
+        await cut.InvokeAsync(() => cut.Find("#cs-import").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#cs-import-trust-box")));
+        Assert.StartsWith("Fake One is C# code from outside the terminal. Importing it runs it now",
+            feedback.Last().Message);
+        Assert.EndsWith("Only import code you trust. Import and run it?", feedback.Last().Message);
+        Assert.Equal("cs-import-trust-cancel",
+            h.Ctx.JSInterop.Invocations["accessibleTrader.focusElement"].Last().Arguments[0]);
+        await scripting.DidNotReceive().CompileIndicatorAsync(Arg.Any<string>());
+
+        Assert.Equal("cs-import-trust-question", cut.Find("#cs-import-trust-cancel").GetAttribute("aria-describedby"));
+        await cut.InvokeAsync(() => cut.Find("#cs-import-trust-cancel").Click());
+        cut.WaitForAssertion(() => Assert.Equal("Cancelled. Fake One was not imported.", feedback.Last().Message));
+        Assert.Empty(cut.FindAll("#cs-import-trust-box"));
+        Assert.Empty(h.CSharpLibrary.Scripts);
+        await scripting.DidNotReceive().CompileIndicatorAsync(Arg.Any<string>());
+        Assert.Equal("cs-import",
+            h.Ctx.JSInterop.Invocations["accessibleTrader.focusElement"].Last().Arguments[0]);
+    }
+
+    [Fact]
+    public async Task CSharp_ImportQuestion_EscapeCancelsIt_AndTheDialogStays()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        SetUpCSharpCompile(h);
+        ProvideAtpkgImport(h, "Fake One", "public sealed class X : ICustomIndicator { }");
+        using var stack = new ModalStack(h.EventBus);
+        using var dispatcher = new CommandDispatcher(h.EventBus, Substitute.For<INavigationEngine>(),
+            h.WorkspaceStore, Substitute.For<IBarDetailService>(),
+            new IndicatorCrossingEngine(h.WorkspaceStore, h.EventBus), modalStack: stack);
+        var cut = h.OpenModal<CustomScriptsModal>(b => b.Publish(new OpenCustomScriptsEvent()));
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+        await cut.InvokeAsync(() => cut.Find("#cs-import").Click());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#cs-import-trust-box")));
+
+        dispatcher.Dispatch(SystemCommand.CloseModal);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#cs-import-trust-box")));
+        Assert.NotEmpty(cut.FindAll("[role='dialog']"));
+        Assert.Empty(h.CSharpLibrary.Scripts);
+    }
+
+    [Fact]
+    public async Task TabSwitch_KeepsUnsavedEdits_AndHidesTheOtherPanel()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        await cut.InvokeAsync(() => cut.Find("#pine-source").Input("//@version=5\nindicator(\"Mine\")"));
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+
+        Assert.True(cut.Find("#pine-tabpanel").HasAttribute("hidden"));
+        Assert.False(cut.Find("#cs-tabpanel").HasAttribute("hidden"));
+
+        await cut.InvokeAsync(() => cut.Find("#pine-tab").Click());
+        Assert.False(cut.Find("#pine-tabpanel").HasAttribute("hidden"));
+        Assert.True(cut.Find("#cs-tabpanel").HasAttribute("hidden"));
+        Assert.Equal("//@version=5\nindicator(\"Mine\")", cut.Find("#pine-source").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Close_WithEditsOnlyInTheHiddenTab_ShowsThatTabAndAsks()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        await cut.InvokeAsync(() => cut.Find("#pine-source").Input("//@version=5\nindicator(\"Mine\")"));
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+
+        await cut.InvokeAsync(() => cut.Find("#cs-close").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
+        Assert.Equal("true", cut.Find("#pine-tab").GetAttribute("aria-selected"));
+        Assert.NotEmpty(cut.FindAll("[role='dialog']"));
+        h.WaitForFocus("pine-unsaved-save");
+        Assert.Equal("pine-unsaved-question", cut.Find("#pine-unsaved-save").GetAttribute("aria-describedby"));
+        Assert.Equal("The Pine Script tab has a new indicator with unsaved changes. Save them before closing?",
+            cut.Find("#pine-unsaved-box").GetAttribute("aria-label"));
+        Assert.Contains(feedback,
+            f => f.Message == "Closing: the Pine Script tab has unsaved changes.");
+
+        await cut.InvokeAsync(() => cut.Find("#pine-unsaved-discard").Click());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[role='dialog']")));
+    }
+
+    [Fact]
+    public async Task Close_DiscardOnOneTab_ThenCancelOnTheOther_LosesTheDiscardedEditsAndSaysWhereItStays()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        await cut.InvokeAsync(() => cut.Find("#pine-source").Input("//@version=5\nindicator(\"Mine\")"));
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+        await cut.InvokeAsync(() => cut.Find("#cs-source").Input("public sealed class Y { }"));
+
+        await cut.InvokeAsync(() => cut.Find("#cs-close").Click());
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#cs-unsaved-box")));
+        Assert.Equal("This new C# indicator has unsaved changes. Save them before closing?",
+            cut.Find("#cs-unsaved-box").GetAttribute("aria-label"));
+        await cut.InvokeAsync(() => cut.Find("#cs-unsaved-discard").Click());
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
+        await cut.InvokeAsync(() => cut.Find("#pine-unsaved-cancel").Click());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-unsaved-box")));
+        Assert.Equal("Staying on the Pine Script tab.",
+            feedback.Last().Message);
+        Assert.NotEmpty(cut.FindAll("[role='dialog']"));
+
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+        Assert.Equal("", cut.Find("#cs-source").GetAttribute("value") ?? "");
+    }
+
+    [Fact]
+    public void EmptyList_OpenAndExport_SayNothingIsSaved()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        var export = cut.Find("#pine-export");
+        Assert.Equal("Nothing is saved yet.", cut.Find("#" + export.GetAttribute("aria-describedby")).TextContent.Trim());
+        cut.Find("#pine-open").Click();
+        Assert.Equal("Nothing is saved yet.", feedback.Last().Message);
+    }
+
+    [Fact]
+    public async Task GoBarPine_OnAnOpenWindowWithEdits_KeepsThem()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        await cut.InvokeAsync(() => cut.Find("#pine-source").Input("//@version=5\nindicator(\"Mine\")"));
+        await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
+
+        await cut.InvokeAsync(() => h.EventBus.Publish(new OpenCustomScriptsEvent("pine")));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#pine-tab").GetAttribute("aria-selected")));
+        Assert.Equal("//@version=5\nindicator(\"Mine\")", cut.Find("#pine-source").GetAttribute("value"));
     }
 
     [Fact]

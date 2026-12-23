@@ -258,6 +258,8 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
         }
     }
 
+    public string? ImportTrustQuestion(IndicatorImportRead read) => null;
+
     public async Task<IndicatorImportRead> ReadImportAsync()
     {
         try

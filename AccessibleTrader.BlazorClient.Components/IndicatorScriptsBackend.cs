@@ -76,6 +76,9 @@ public interface IIndicatorBackend
     Task<string?> CancelPendingAddAsync();
     Task<IndicatorExportOutcome> ExportAsync(string id);
     Task<IndicatorImportRead> ReadImportAsync();
+    /// <summary>The question asked before an import is checked, or null when checking runs nothing.
+    /// Checking C# compiles and starts the code, so C# asks first.</summary>
+    string? ImportTrustQuestion(IndicatorImportRead read);
     Task<IndicatorImportSaveOutcome> SaveImportedAsync(string source, string? name);
     Task<IndicatorDeleteOutcome> DeleteAsync(string id);
 }

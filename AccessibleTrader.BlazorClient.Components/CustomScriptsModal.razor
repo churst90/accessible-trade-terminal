@@ -34,20 +34,16 @@
                         @onclick='() => _activeTab = "cs"'>C#</button>
             </div>
 
-            @if (_activeTab == "pine")
-            {
-                <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab"
-                     style="overflow-y:auto;">
-                    <IndicatorScriptsPanel @ref="_pinePanel" Language="pine" OnClose="Close" />
-                </div>
-            }
-            else
-            {
-                <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab"
-                     style="overflow-y:auto;">
-                    <IndicatorScriptsPanel @ref="_csPanel" Language="cs" OnClose="Close" />
-                </div>
-            }
+            @* Both panels stay rendered so a tab switch keeps unsaved edits; the hidden one is out of
+               the accessibility tree and the Tab order. *@
+            <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab" hidden="@(_activeTab != "pine")"
+                 style="overflow-y:auto;">
+                <IndicatorScriptsPanel @ref="_pinePanel" Language="pine" OnClose="PanelClosedAsync" />
+            </div>
+            <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab" hidden="@(_activeTab != "cs")"
+                 style="overflow-y:auto;">
+                <IndicatorScriptsPanel @ref="_csPanel" Language="cs" OnClose="PanelClosedAsync" />
+            </div>
 
             <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button id="@($"{_activeTab}-close")" @onclick="RequestCloseAsync">Close</button>
@@ -79,7 +75,7 @@
             InvokeAsync(async () =>
             {
                 if (ActivePanel != null && await ActivePanel.BackOutAsync()) return;
-                Close();
+                await PanelClosedAsync();
             });
         });
     }
@@ -129,6 +125,22 @@
         if (ActivePanel != null)
         {
             await ActivePanel.RequestCloseAsync();
+            return;
+        }
+        Close();
+    }
+
+    // The active tab is done with closing. The other tab's panel is still alive (hidden), so its
+    // unsaved edits would go with the window: show that tab and let it ask first.
+    private async Task PanelClosedAsync()
+    {
+        var other = _activeTab == "pine" ? _csPanel : _pinePanel;
+        if (other != null && other.HasUnsavedChanges)
+        {
+            _activeTab = _activeTab == "pine" ? "cs" : "pine";
+            StateHasChanged();
+            await Task.Yield();
+            await other.RequestCloseAsync(fromOtherTab: true);
             return;
         }
         Close();
