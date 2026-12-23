@@ -29,7 +29,7 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 ## Strategy design (2026-12-22): one system for builder, Pine and C#
 
-Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). Branch `att-strategy-design`, not merged. The two gap tests are done and skipped (step 1). What is left: the accessibility review of the builder outline (step 2), then steps 3 to 6 (runner and simulated broker under golden trade fixtures, new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). Cody has 16 open questions to answer, listed in section 12 of the design.
+Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two gap tests are done and skipped (step 1). The design and the accessibility review of the builder outline (section 14) are done (step 2). What is left: Cody's answers to section 12 and section 14.9, then steps 3 to 6 (runner and simulated broker under golden trade fixtures, new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). Cody's open questions: 16 in section 12 (number 3 now answered: no app strategy sends a limit signal) and 9 in section 14.9.
 
 ## Cody to do
 

@@ -1,6 +1,6 @@
 # One strategy system: design
 
-Status: design, before build. Nothing in this document is built. Step 1 (the gap tests) is done and skipped. Steps 2 to 6 are open.
+Status: design, before build. Nothing in this document is built. Step 1 (the gap tests) is done and skipped. Step 2 (this document and the accessibility review of the builder, section 14) is done; Cody's answers to sections 12 and 14.9 are open. Steps 3 to 6 are open.
 
 Date: 2026-12-22. Branch: `att-strategy-design`.
 
@@ -24,7 +24,7 @@ This document records what Cody decided on 2026-12-22 and works out how to build
 ### 1.3 One "Strategies" window
 
 - The layout is the same as the Custom indicators window. Tabs: Builder, Pine Script, C#.
-- A list with Open, New, Import and Export sits beside the editor.
+- A list with Open, New, Import and Export sits above the editor, as in the sibling window. Buttons that cannot act stay focusable and give their reason. The groups are "Saved strategies actions" and "Strategy actions".
 - Buttons: Check (lists problems with their place, F8 steps through them), Save, Backtest, Run on chart (Suggestion or Auto) and Delete.
 
 ### 1.4 The builder is an outline of sentences
@@ -33,11 +33,11 @@ It replaces the nested AND/OR tree. The outline holds:
 
 - **Properties.**
 - **Conditions.** Each has a name the user gives it. Deeper logic comes from using one name inside another. Conditions never nest.
-- **Entries.** Example: "When Trend up and Pullback, enter Long 1, market, at the next bar's open".
+- **Entries.** Example: "Entry 1: when Long setup, go long, 1 percent of equity, market, at the next bar's open". The "when" part names one condition; "Long setup" is itself a condition such as "all of Trend up, Pullback".
 - **Exits, per entry.** A stop from price, ATR, swing or percent. A target ladder with portions. Breakeven after target 1. Trailing. Exit on a condition. Exit after N bars. Reverse on the opposite signal.
 - **Limits.** Hours, max daily loss, max drawdown halt, wait after a loss, max trades a day.
 
-Each line is one item and is read as its full sentence. Enter opens it as a short form whose fields are the blanks of the sentence. Add condition, Add entry, Add exit and Add limit start from sentence shapes. Check names problems by place, for example "Exit 2: target 2 is below target 1".
+Each line is one item and is read as its full sentence. Enter opens it as a short form whose fields are the blanks of the sentence. Add condition, Add entry, Add exit and Add limit start from sentence shapes. Check names problems by place, for example "Entry 1, exit 2: target 2 is below target 1". Section 14 holds the decided widget, keys and wording.
 
 Built strategies stay data. Strategy Lab can still grade, vary, narrate and check them. There is a one-way "Copy as Pine" export.
 
@@ -288,7 +288,7 @@ The adapter makes every existing strategy and built-in run unchanged. The golden
 ### What cannot map exactly
 
 1. **Same-side signal while in a position.** The backtester and the live engine disagree today. The backtester closes and reopens. Live keeps the position and only re-arms. The adapter cannot reproduce both with one rule. Recommendation: keep the backtest behaviour inside the Terminal backtest broker and the live behaviour inside the Live broker, behind one explicit adapter setting `SameSideSignal = CloseAndReopen | RearmOnly`, so the golden trades stay identical and the difference is written down and spoken in the results ("Rules: terminal, same-side signal reopens"). Plan to remove the difference later, with Cody's say.
-2. **A limit signal.** Gap A. Every existing limit-type signal will trade differently once limit entries wait. Golden cases with a limit signal must be regenerated. Which built-ins send limit signals is found in step 3 by a grep and a golden run, before any change.
+2. **A limit signal.** Gap A. Every existing limit-type signal will trade differently once limit entries wait. Golden cases with a limit signal must be regenerated. No built-in or builder strategy sends one (open question 3), so only hand-written test and user strategies move.
 3. **The entry bar's own stop check.** Today the backtester checks the stop on the bar after the fill decision is made, which for a market entry at the next open means the stop can be tested on the fill bar itself. The adapter keeps this under Terminal rules. It is wrong for live and for TradingView.
 4. **Partial rungs and rounding.** `CloseQuantity` rounds. A ladder of three on a tiny quantity can close a rung as zero. The adapter must use the same rounding. Any new broker that sizes portions its own way will drift.
 5. **Funding and borrow.** Today they are charged into the exit row that closes the quantity, in proportion. The new `TradeRecord.Carry` does the same. A Pine strategy under TradingView rules has no funding. That is not an adapter issue.
@@ -302,12 +302,19 @@ Goal: every strategy in `strategies.json` opens in the new builder and produces 
 
 1. The spec's side becomes the side of one entry named "Entry".
 2. The top group of the condition tree becomes a condition named "Entry condition". It is the entry's "When" part.
-3. Every nested group becomes its own named condition, named by place and kind, for example "Entry condition, group 1 (any of)". The parent uses the child by name. A group inside a group inside a group becomes three named conditions, each pointing at the next. Nesting is gone, the logic is the same.
+3. Every nested group becomes its own named condition, named "Entry group 1", "Entry group 2" and so on (generated names follow the same naming rule as typed ones: no comma, colon or semicolon). The parent uses the child by name. A group inside a group inside a group becomes three named conditions, each pointing at the next. Nesting is gone, the logic is the same.
 4. Each leaf keeps its signal id, its settings and its weight. Leaves stay inside the condition that held them.
-5. The logic words map as follows. And: "all of". Or: "any of". Not: "none of" (the old evaluator treated a Not with several children as Not of the And, so the migration writes it that way and says so in the note). Score with a threshold: "at least N points among", with each leaf's weight kept. Score with no threshold: "any of" (the old evaluator falls back to Or). Sequence: "in this order, within" with each leaf's "within N bars". The new outline must be able to say these four. If an old tree uses them, the shapes for them must exist in the builder.
+5. The logic words map as follows. They were checked against `ConditionEvaluator.EvaluateNode` and `EvaluateSequence` on 2026-12-22.
+   - And: "all of". Or: "any of".
+   - Not: the evaluator computes Not of the And of its children, so a Not with several children becomes "not all of" (true unless every one is true). A Not with one child becomes "none of" with that one member. Writing "none of" for several children would say something different from what ran.
+   - Score with a threshold: "at least N points among", each member's points kept. A leaf's points count only when above 0 (`Math.Max(0, Score)`).
+   - Score with no threshold: the evaluator fires when the points of the true leaves add up to more than 0. That is not "any of" when a leaf has 0 points. It becomes "more than 0 points among", with the points kept, so a 0-point member still never fires it.
+   - Points inside a nested group under Score: the evaluator adds the points of every true leaf in the nested group even when the group itself is false. A migrated member that is a named condition must therefore count "the points of its true signals", not "its points if it is true". The new evaluator keeps this for migrated strategies, and the condition's note says so; whether new strategies keep it is open item 9 in section 14.9.
+   - Sequence: the evaluator walks back from the current bar. The last step must fire within its own count of bars ending at the current bar. Each earlier step must fire within its own count of bars ending the bar before the step after it. A count of 0 means 1. So the sentence is "in this order: A at most 5 bars before B, B at most 3 bars before C, C within the last 2 bars". A group inside a Sequence makes the evaluator return false every time; migration keeps such a strategy, marks the condition "Never true: a group inside a sequence", and Check lists it.
+   The new outline must be able to say all of these, and section 14 gives the shapes.
 6. The risk plan becomes the entry's exits: the stop source, the ladder with portions, the breakeven or trailing setting, and the sizing mode. The minimum reward-to-risk becomes a limit sentence "Skip trades below N to 1 reward to risk" if the new model keeps that gate (open question 10).
 7. `ExecutionMode`, the dates and "auto activate" go to Properties. Signals on Heikin Ashi goes to Properties.
-8. A non-Immediate entry trigger: the old setup machine used these only in part, and the resolver ignored them. The migration keeps the value in a note on the entry ("The old strategy asked for entry on pullback; this was never applied.") and sets the entry to market, which is what ran. Migrated results therefore match the old backtest. The user can then choose a real limit entry.
+8. A non-Immediate entry trigger: the old setup machine used these only in part, and the resolver ignored them. The migration keeps the value in a note on the entry ("The old strategy asked for entry on pullback; this was never applied.") and sets the entry to market, which is what ran. Migrated results therefore match the old backtest. Notes are heard in the line's Space detail and as "Note" lines (not problems) in Check. The user can then choose a real limit entry.
 9. Roslyn source strategies move across unchanged to the C# tab. The `Provenance` field is kept.
 
 ### 6.2 Safeguards
@@ -393,28 +400,28 @@ Wording is for the Interface channel unless noted. Short sentences. No jargon th
 
 ### Fills
 
-- "Bought 0.5 BTC at 41,200. Entry Trend. Stop 40,800. Target 1 at 41,800."
+- "Bought 0.5 BTC at 41,200. Entry 1, Trend. Stop 40,800. Target 1 at 41,800."
 - "Limit order filled. Bought 0.5 at 41,000. The price opened below your limit, so you got the better price." (a gap through the limit)
 - "Target 1 hit. Sold half, 0.25 at 41,800. Stop moved to your entry."
 - "Stopped out. Sold 0.5 at 40,790. The bar opened below your stop, so the fill is worse than 40,800."
-- "Added to long. Entry 2 of 3. Position 0.5, average 41,120."
+- "Added to long. Entry 2, Pullback, 2 of 3 allowed. Position 0.5, average 41,120."
 
 ### Refusals
 
 - "This strategy adds up to 3 entries. Allow adding to a position to run it live."
 - "Entry 2 was not placed. Adding would take the position over your maximum."
 - "This venue does not take stop-limit orders. The entry was not placed."
-- "Not run. The strategy has a problem at Exit 2: target 2 is below target 1."
+- "Not run. 2 problems. The first is Entry 1, exit 2: target 2 is below target 1."
 
 ### Check problems (F8 steps through them, each names its place)
 
 - "Condition Pullback: it uses Trend up, which does not exist."
 - "Entry 1: no size. Set a default size in Properties."
-- "Exit 2: target 2 is below target 1."
+- "Entry 1, exit 2: target 2 is below target 1."
 - "Limit 3: maximum daily loss is zero."
-- "Condition Trend up uses itself."
+- "Condition Trend up: it uses itself."
 - "Pine line 12, column 5: unknown name close2."
-- "3 problems. Press F8 for the first."
+- "3 problems. The first is Condition Pullback: it uses Trend up, which does not exist. Press F8 to go to it."
 
 ### Results
 
@@ -478,7 +485,7 @@ Each has a recommendation. They are in rough order of importance.
 
 1. **Same-side signal: backtest reopens, live re-arms.** The two differ today. Recommendation: keep both behind an explicit adapter setting at first, say which one a result used, and aim to move the backtest to the live behaviour later when Cody agrees, since live is what really happens.
 2. **Step 3 will change some golden trades on purpose** (gap B changes Kelly sizing, gap A changes any limit signal). Recommendation: do the golden run first, list exactly which cases move, and show Cody the list before regenerating.
-3. **Strategies with a limit signal today.** I have not yet found which built-ins send one. Recommendation: grep in step 3 before any change. If none do, gap A has no effect on shipped strategies, only on user and script strategies.
+3. **Strategies with a limit signal today.** None of the app's own. `ConfigurableStrategy` always sends `LimitPrice: null`, and `OrderType.Limit` appears in Core only in the order services (`GeneralOrderService`, `PaperTradingProvider`, `QuickTradeExecutor`), never in a strategy. So gap A changes no built-in or builder strategy; only C# and script strategies a user wrote with a limit signal. Recommendation: fix it in step 3 as planned, and say so in the release notes for script authors.
 4. **Touch versus through for a limit.** Terminal fills when the price just touches the limit. TradingView may need it to go through. Recommendation: Terminal fills on touch, as the simplest rule. Treat the TradingView rule as unknown until a captured list settles it.
 5. **Spread on limit fills.** Recommendation: no spread and no slippage on a limit fill, only commission, because a limit fills at its price or better.
 6. **Gap B and Kelly sizing.** Making the runner call `OnOrderFilled` makes Kelly-sized strategies size differently, since their real-fill record starts to fill. Recommendation: accept it, since the code was written to work that way, and show the change.
@@ -489,7 +496,7 @@ Each has a recommendation. They are in rough order of importance.
 11. **Where the plans meet.** `docs/PINE_SCRIPT_DESIGN.md` phase 12 is superseded (section 10). Recommendation: edit it in step 4. The sentence about paper and live not being in phase 12 stops being true.
 12. **Skip text for gap A.** The tests say "fixed in step 3". Limit entries that wait are step 4 in Cody's list. Recommendation: build the limit and stop entries of the simulated broker in step 3, since the gap is a defect in the existing backtester and not a new feature. If Cody prefers step 4, the skip text for the two Gap A tests changes to say so.
 13. **Several entries need a new live position model.** `StrategyPositionManager` holds one position. Recommendation: step 6 gives it named entries. Until then Live refuses any strategy with a pyramiding limit above 1, in line with section 8.
-14. **Migration of Score and Sequence.** The builder outline must have sentence shapes for them. Recommendation: include them in the accessibility review in step 2, since they are the hardest to say in one line.
+14. **Migration of Score and Sequence.** Settled: section 14.4 gives the shapes, checked against the evaluator (6.1 rule 5). Two choices remain, in 14.9 items 8 and 9.
 15. **Pine plan size.** Phase 12 (XL) may shrink a lot. Recommendation: re-estimate after step 3.
 16. **Alerts and the builder's limits.** "Wait after a loss" and "max trades a day" are new live logic and need their own announcements. Recommendation: build them as strategy-level gates in the runner so backtest and live share them.
 
@@ -502,3 +509,74 @@ Each has a recommendation. They are in rough order of importance.
 - `EntryTrigger` kinds other than Immediate are stored and shown in the editor but not applied (section 3).
 - The `docs/CUSTOM_INDICATORS_WINDOW.md` layout this design copies is on branch `att-pine-text` and is not yet in this branch's tree. The window layout in section 1.3 is a description of it, and should be checked against it when the branches meet.
 - The golden fixtures directory `AccessibleTrader.Tests/StrategyGolden/` does not exist yet in this branch.
+
+## 14. Builder outline: decided
+
+From the accessibility review of the builder design, 2026-12-22. This is a design, not a build; step 5 builds it and is reviewed again then. Wording in section 9 and the examples above already follow it.
+
+### 14.1 The widget
+
+1. Five sections, Properties, Conditions, Entries, Exits, Limits. Each is a heading with its count ("Conditions (3)") and one listbox with the same name. Not a tree (it would bring back nesting), not a treegrid (cells for one-sentence lines), not a list of buttons (no selection, no "2 of 5"). In browse mode H and Shift+H jump between sections and every line reads as text.
+2. Real roving focus on the options (tabindex), not aria-activedescendant, because Orca follows real focus better. Each option also opens on a click, since Enter in browse mode sends a click.
+3. Two Tab stops per section: the listbox, then a toolbar named "Conditions actions" (Add condition, Edit, Move up, Move down, Delete) with arrows moving between its buttons. Buttons that cannot act stay focusable and say why ("Choose a condition first."). An empty section shows "No conditions yet. Choose Add condition." and the Add button. Properties is a fixed list with no toolbar.
+4. Keys in a listbox: Up, Down, Home, End, first-letter type-ahead; Enter edits; Delete asks inline; Alt+Up and Alt+Down move the line ("Moved to 2 of 5."); Page Up and Page Down go to the previous or next section. F2 is not used, since F2 is the chart and narration mute.
+5. One Exits listbox, in entry order. Every exit line starts with its entry: "Entry 1, exit 2: ...".
+6. The panel's first paragraph is a summary, not a live region: "Trend Pullback. 3 conditions, 2 entries, 3 exits, 2 limits. Not checked." A "Read outline" button reads every line through the app's speech; Escape stops it.
+
+### 14.2 The sentence on each line
+
+7. The accessible name is the whole visible sentence, starting with the place label that Check also uses: "Entry 1: when Long setup, go long, 1 percent of equity, market, at the next bar's open." A line with a problem starts "Problem." in both its name and its visible text. Nothing is shown by colour or icon alone.
+8. Lists inside a sentence: up to 4 members said in full; past that, the first three and "and N more", as elsewhere in the app. Equal target rungs collapse: "4 targets of 25 percent each, at 1, 2, 3 and 4 R". Unequal ones: "4 targets: 1 R for 40 percent, 2 R for 30 percent, and 2 more".
+9. Space on a line speaks the full detail through the app's speech: every member, every rung, who uses this condition, any migration note. Long detail is not put in aria-describedby, which screen readers read unevenly on options.
+10. Arrowing through a listbox is read by the screen reader only; the app stays silent there, as in the Custom indicators window.
+
+### 14.3 Editing a line (the short form)
+
+11. Inline, not a dialog. A group named "Edit Entry 1" or "New condition" takes the place of that section's listbox and toolbar while it is open; the other sections stay.
+12. Focus goes to the first field (a condition's name first). Buttons Apply and Cancel. Enter in a one-line field applies; Escape cancels. Afterwards focus returns to the line, or to the Add button when a new item was cancelled (a cancelled new item is not created). Apply says "Applied." and the sentence; Cancel says "Cancelled."
+13. The blanks become ordinary labelled controls named by meaning: "Side", "Order type", "Fills at", "Size", "Condition". The form starts with a plain paragraph "Sentence: ...". A field that depends on another (Limit price after Order type) comes straight after it, so Tab follows the sentence. A bad number is marked invalid with its message; Apply goes to that field and says the message. Apply does not run Check: an unfinished item can be applied and Check lists it later.
+14. Hearing the sentence change: after a field's change event, and 700 ms with no further change, the whole sentence is said once: "Now: ...". The "Sentence:" paragraph updates too.
+
+### 14.4 Condition kinds, all flat
+
+15. A condition's form has a "Kind" choice: all of; any of; none of; not all of; at least N points among; more than 0 points among (only from migration); in this order. Below it, members, each a group named "Member 2 of 4" with: kind of member (Signal or Condition), which one, and Points (point kinds) or Bars (in this order). Add member puts focus on the new member and says "Member 3 added." In this order has Earlier and Later on each member.
+16. Sentences:
+    - "Long setup: all of Trend up, Pullback."
+    - "Breakout: any of Close above upper band, Volume spike."
+    - "Calm: none of Gap up, Gap down." (true when every one is false)
+    - "Calm: not all of A, B." (true unless every one is true)
+    - "Setup: at least 3 points among: A (2 points), B (1 point), C (1 point)."
+    - "Setup: in this order: A at most 5 bars before B, B at most 3 bars before C, C within the last 2 bars." (this is what the evaluator does; see 6.1 rule 5)
+17. Check for kinds: a points threshold above the most possible ("Condition Setup: needs 3 points but the most possible is 2."), an in-this-order condition with fewer than 2 steps, a member with nothing chosen.
+
+### 14.5 Using one condition in another
+
+18. A member or an entry's "when" is picked from a plain select labelled "Condition" (not an ARIA combobox). It lists only names that can be used: not the condition itself, and not one that already uses it ("Conditions that use this one are not listed."). Check still reports a condition that uses itself or goes round in a circle, since those can arrive by migration or import.
+19. A name that no longer exists shows in the sentence as "Trend up, missing" and in Check as "Condition Pullback: it uses Trend up, which does not exist."
+20. Names are unique ignoring case, at most 40 characters, with no comma, colon or semicolon (the sentences use them). Rename updates every use without asking and says "Renamed Trend up to Uptrend. Updated 2 conditions and 1 entry."
+21. Delete asks inline, a group named by its question. Used: "Delete condition Trend up? It is used by Pullback, Long setup and Entry 1. They keep the name, marked missing, and Check will list them. This cannot be undone." Not used: "Delete condition Trend up? This cannot be undone." Buttons Delete and Cancel, focus on Cancel, Escape cancels. Afterwards focus goes to the next line (else the previous, else Add) and it says "Deleted Trend up. 2 conditions." A condition's form shows "Used by: ...".
+
+### 14.6 Adding from a shape
+
+22. Add opens an inline group "Add condition" with a radio group "Shape" (one Tab stop, arrows move). Each label is the shape and one line of help ("Any of. True when at least one holds."). Continue (or Enter on a radio) opens the form with that kind chosen, which can still be changed; Escape cancels. When only one shape exists the step is skipped. Add exit asks "For which entry", preset when there is one entry.
+
+### 14.7 Check and F8
+
+23. Check marks the problem lines. Each problem has its item, maybe a field, and a message starting with the place. Said through the app's speech, shown in a paragraph that is not a live region: "3 problems. The first is Condition Pullback: it uses Trend up, which does not exist. Press F8 to go to it."
+24. F8 and Shift+F8 work anywhere in the Builder tab and move to the line with the problem, or to the field when its form is open. A problem with no line ("No entries") goes to that section's heading or its Add button. It says "Problem 2 of 3. Target 2 is below target 1." At the ends: "Last problem. 3 of 3." with no wrap. With none: "No problems. Press Check." Applying an edit clears only that item's problem. The results are also a listbox "Problems (3)" where Enter does what F8 does.
+
+### 14.8 Taken from the Custom indicators window
+
+25. Roving tabs, the status paragraph that is not a live region, and the unsaved-changes question. The Builder is unsaved when the strategy differs from what was last opened or saved. Open, New, Import, Run on chart and closing ask inline first ("{Name} has unsaved changes. Save them before ...?" Save and continue, Discard changes, Cancel; focus on Save and continue). Opening a strategy puts focus on the first section's listbox.
+
+### 14.9 Open items for Cody
+
+1. An entry's "when" names exactly one condition (recommended), so joining two needs a named "all of" condition. The other choice, "when A and B" inline, brings nesting back.
+2. Entries have a number and an optional name, both always said ("Entry 1, Trend"). Recommended.
+3. Offer both "none of" and "not all of" (recommended), or one.
+4. Page Up and Page Down to jump sections, beside Tab. Must be tried with a screen reader in the real window, since it may take those keys.
+5. Undo (Ctrl+Z) for the last Apply or Delete. A builder has more to lose than one source field.
+6. Four members said in full before "and N more", or longer lists in full.
+7. 700 ms before the changed sentence is said, or shorter.
+8. In this order: keep the evaluator's backward counting (each step "at most N bars before the next"), as written above, or change to "within N bars after the step before" for new strategies (that would change trades for migrated ones, so they would keep the old rule).
+9. Points from a nested condition: migrated strategies keep the old rule (points of its true signals even when it is false). For new strategies, recommended: a condition member scores its points only when it is true.
