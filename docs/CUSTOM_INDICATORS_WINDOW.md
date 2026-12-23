@@ -19,18 +19,19 @@ Each tab, top to bottom:
 1. **The list.** Heading "Saved Pine indicators (N)" / "Saved C# indicators (N)", always there. Under
    it the listbox "Saved Pine indicators" / "Saved C# indicators" (one Tab stop, Up/Down/Home/End
    select), or, when there are none, the paragraph "None saved yet. Paste a script below, or choose
-   Import file." Each option says its name, then "not running" first when it cannot load, then where it
+   Import." Each option says its name, then "not running" first when it cannot load, then where it
    is: "RSI Bands, not running, on 2 charts" / "RSI Bands, not on a chart". Enter, or the **Open** button
    beside the list, puts the selected indicator in the source field. **New** empties the field for a new
-   indicator. **Import file** loads a file into the field as a new indicator (Pine: a `.pine` or `.txt`
-   file; C#: an `.atpkg` package). These three are a group, "Saved indicators actions".
+   indicator. **Import** and **Export** are the pair for files (below). These four are a group, "Saved
+   indicators actions".
 2. **The source field.** One multi-line field, labelled "Source of {Name}" when an indicator is open and
    "Source of a new Pine indicator" / "Source of a new C# indicator" when not. No spell check, no
    autocapitalise, no wrap (so line and column match what F8 says); Tab leaves the field.
 3. **The buttons**, all acting on what is in the field: **Check**, **Save**, **Add to chart**,
-   **Export**, **Delete**, **View log**, as the group "Indicator actions". The row is the same on both
+   **Delete**, **View log**, as the group "Indicator actions". The row is the same on both
    tabs. Buttons that cannot act yet stay focusable and give their reason (the existing GatedButton):
-   Export and Delete on a new indicator: "Save this indicator first."; Add to chart without a chart:
+   Export with nothing selected in the list: "Choose an indicator from the list first."; Delete on a new
+   indicator: "Save this indicator first."; Add to chart without a chart:
    GatedButton's existing wording; View log on the C# tab: "C# indicators have no log." Check and Save
    are never disabled: on an empty field they say "Nothing to check." / "Nothing to save."
 4. **The status line and the Check result**: what it draws, problems with line and column, F8 /
@@ -47,7 +48,15 @@ Each tab, top to bottom:
   "Updated on {N} charts.". C# Check and Save results are spoken, as Pine's are (C# Compile was silent).
 - **Add to chart** saves, then adds to the focused chart; the dialog closes and says "Added {Name}: ...".
   Pine scripts with `confirm=true` inputs open the Set inputs dialog first (unchanged).
-- **Export** downloads the saved indicator (Pine: `.pine` text with the id line; C#: `.atpkg`).
+- **Import** (beside the list) picks a file (Pine: `.pine` or `.txt`; C#: `.atpkg`), checks it and
+  saves it at once: it joins the list, is selected, and is in the Add indicator dialog (Alt+A) from then
+  on, like any saved indicator. Says "Imported {Name}. Now {N} saved." A file with problems is not
+  saved: its source goes into the field as a new indicator with the problems shown, "Not imported. {N}
+  problems. ...". A file already saved (same source, or a Pine export's id line) is not saved twice:
+  "{Name} is already saved." and it is selected. Import asks the unsaved question first only when the
+  field is unsaved and the import will put a source into it (a file with problems).
+- **Export** (beside Import) downloads the indicator selected in the list (Pine: `.pine` text with the
+  id line; C#: `.atpkg`).
 - **Delete** asks inline (phase 7's question, on both tabs): "Delete {Name}? This cannot be undone."
   plus, when on charts, "It is on {N} charts: {list}. They keep it, marked not running.", plus, with
   unsaved edits, "Your unsaved changes will also be lost.". Escape cancels. Then "Deleted {Name}. {N}
@@ -57,7 +66,7 @@ Each tab, top to bottom:
 ## Opening another indicator with unsaved changes
 
 Moving through the list never changes the field. The field is unsaved only when its text differs from
-what was last opened or saved. Open, New, Import file, or closing the dialog (Escape or Close) while it
+what was last opened or saved. Open, New, Import (when it fills the field), or closing the dialog (Escape or Close) while it
 is unsaved asks inline first, a group named by its question, the way Delete does:
 
 - "{Name} has unsaved changes. Save them before opening {Target}?" ("This new indicator has unsaved
@@ -66,7 +75,7 @@ is unsaved asks inline first, a group named by its question, the way Delete does
 - Buttons **Save and continue**, **Discard changes**, **Cancel**. Focus goes to Save and continue.
 - Save and continue with problems does not continue: the question closes, the status says "Not saved.
   N problems. ...", focus returns to the field.
-- Escape is Cancel and returns focus to the control that asked (Open, New, Import file, Close; the
+- Escape is Cancel and returns focus to the control that asked (Open, New, Import, Close; the
   field for Escape).
 
 ## Keys and focus
@@ -76,9 +85,10 @@ is unsaved asks inline first, a group named by its question, the way Delete does
   indicator and focus in the source field (unchanged).
 - Escape backs out of the innermost layer (an inline question, the log), then closes the dialog, through
   the dispatcher as phase 7 does.
+- After Import the focus goes to the imported indicator in the list (to the field when it had problems).
 - After Save the focus stays on Save; after Delete it goes to the list (or the field if the list is now
   empty); after Open it goes to the field with the caret at the start and says "Opened {Name}. {N}
-  lines."; after Import file, the field, "Imported {file} as a new Pine indicator. Not saved yet."
+  lines."
 - Tabs: the tablist "Indicator languages", tabs "Pine Script" and "C#", roving tabindex (today both tabs
   are Tab stops). The hidden tab's panel is not rendered, so the two panels never share ids.
 - Spoken results go through the app's speech (the Interface channel) and are also shown in the status
@@ -95,8 +105,7 @@ engine, the C# compiler and its sandbox, the iOS refusal of C# (its existing mes
 - The C# "Active" / "Saved" words: replaced by "on N charts" / "not on a chart", counted like Pine's.
 - Phase 7's Edit source / Stop editing mode and the per-row action buttons: opening an indicator is now
   the only way to edit it, and the buttons under the field act on it.
-- The C# tab's legacy JSON paste box: `.atpkg` files only. (Ask Cody whether anyone still has the old
-  JSON form.)
+- The C# tab's legacy JSON paste box: `.atpkg` files only (Cody, 2026-12-22: "you can remove it").
 - The Market Cipher sentence (already gone, fc05b5a4).
 
 ## Found while designing: C# indicators do not survive a restart
@@ -111,6 +120,21 @@ Not seen in the app (that needs a restart with a C# indicator on a chart).
 
 Fix: at startup compile each saved C# indicator that is on a chart and register it; one that fails
 is "not running" with its reason, as a Pine script is. Then "on N charts" means the same on both tabs.
+
+## Saved means in Alt+A (Cody, 2026-12-22)
+
+"importing adds it to the indicator registry so it appears in the alt a add indicators dialog...should
+work that way be it c# or pine". So every saved indicator, Pine or C#, saved by Save, Import or Add to
+chart, is in the Add indicator dialog from then on, and after a restart; Delete takes it out. Found in
+the code (to be shown by a test before the fix):
+
+- C# indicators are never in Alt+A: the dialog lists the built-in providers plus
+  `IRuntimeIndicatorRegistry` (where Pine scripts go); C# indicators go only into
+  `ICustomIndicatorRegistry`, which the list never reads. Fix: a saved C# indicator is also registered in
+  the runtime registry through a small provider that describes it (name, components, display types,
+  parameters, category "Custom").
+- Alt+A builds its list once, when the app starts (`AddIndicatorModal.OnInitialized`), so an indicator
+  saved during the session is missing until a restart. Fix: rebuild the list each time the dialog opens.
 
 ## The name
 
