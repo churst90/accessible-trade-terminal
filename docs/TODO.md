@@ -38,6 +38,9 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 - [ ] Hear the Custom indicators window with a screen reader: both tabs, the saved list, Open, New, Import, Export, Check, Save, Add to chart, Delete, View log, the unsaved question and the C# spoken results.
 - [ ] Restart the app with a saved C# indicator on a chart and confirm it runs. The fix is tested through `IndicatorEngine.CalculateWithBandsAsync`, not with the app restarted.
 - [ ] Check the native Mac app for C# compile and import; it was not tried.
+- [ ] Hear the C# Import question ("Only import code you trust. Import and run it?") and a close with unsaved text only on the other tab ("Closing: the C# tab has unsaved changes.", then the question naming the tab).
+- [ ] Decide: should Delete also act on the indicator selected in the list, not only the open one? Now it says "Open an indicator from the list first.".
+- [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong); the saved list has no first-letter type-ahead; Escape inside the Pine Set inputs dialog was not checked to cancel only that dialog.
 - [ ] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
 
 - **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,
