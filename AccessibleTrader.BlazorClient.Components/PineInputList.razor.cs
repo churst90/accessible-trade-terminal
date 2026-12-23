@@ -54,6 +54,7 @@ public partial class PineInputList : ComponentBase
             _rawEdits.Clear();
             _customText.Clear();
             _customForced.Clear();
+            _keyCommitted.Clear();
         }
     }
 
@@ -61,6 +62,58 @@ public partial class PineInputList : ComponentBase
 
     private void FieldKeyDown(KeyboardEventArgs e, bool ctrlRequired, bool allowed) =>
         _ = OnFieldKeyDown.InvokeAsync((e, ctrlRequired, allowed));
+
+    // A typed field commits on change, and the browser fires that change AFTER the keydown of
+    // the Enter that commits it; Ctrl+Enter in a textarea fires no change at all. Measured in
+    // Chromium 2026-12-22 (keydown:Enter, then change). So the Add dialog's Enter used to read
+    // the value from before the typing: type 20 over Length 14, press Enter, and the script was
+    // added at 14. The Enter that acts now reads the field's live value and commits it first,
+    // quietly: the dialog's "Not added." sentence names an invalid entry, so it is said once.
+    // The Enter awaits that read, and the change the browser sent behind it can be handled
+    // during the wait, so the change must not judge the text either way round: one arriving
+    // while the Enter is pending is left to the Enter's commit (kept in case the read fails),
+    // and one arriving after it with the text the Enter committed is skipped. Any other key in
+    // the field, or a reset, forgets what the Enter committed, so a later edit always counts.
+    private readonly Dictionary<string, string> _keyCommitted = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _enterPending = new(StringComparer.Ordinal);
+    private bool _quietCommit;
+
+    private async Task TextFieldKeyDown(KeyboardEventArgs e, string elementId, bool ctrlRequired,
+        Func<string?, Task> commit)
+    {
+        if (e.Key == "Enter" && (!ctrlRequired || e.CtrlKey) && OnFieldKeyDown.HasDelegate)
+        {
+            _enterPending[elementId] = null;
+            string? raw = null;
+            try { raw = await JSRuntime.InvokeAsync<string?>("accessibleTrader.getElementValue", elementId); }
+            catch { }
+            _enterPending.Remove(elementId, out var heldChange);
+            raw ??= heldChange;
+            if (raw != null)
+            {
+                _keyCommitted[elementId] = raw;
+                _quietCommit = true;
+                try { await commit(raw); }
+                finally { _quietCommit = false; }
+            }
+        }
+        else
+        {
+            _keyCommitted.Remove(elementId);
+        }
+        await OnFieldKeyDown.InvokeAsync((e, ctrlRequired, true));
+    }
+
+    private Task TextFieldChange(string elementId, string? raw, Func<string?, Task> commit)
+    {
+        if (_enterPending.ContainsKey(elementId))
+        {
+            _enterPending[elementId] = raw ?? "";
+            return Task.CompletedTask;
+        }
+        if (_keyCommitted.Remove(elementId, out var done) && done == (raw ?? "")) return Task.CompletedTask;
+        return commit(raw);
+    }
 
     /// <summary>Validates every active field, shows every error and returns the first invalid
     /// field id in script order, or null. Never speaks: Apply owns the "Not applied" sentence.</summary>
@@ -323,8 +376,11 @@ public partial class PineInputList : ComponentBase
 
     // ── change handlers ──────────────────────────────────────────────────────
 
-    private void Speak(FeedbackType type, string text) =>
+    private void Speak(FeedbackType type, string text)
+    {
+        if (_quietCommit) return;
         EventBus.Publish(new FeedbackRequestEvent(type, text, Channel: SpeechChannel.Interface));
+    }
 
     private void InvalidChange(int index, IndicatorParameterMetadata meta, string label, string targetId,
         string message, string? raw)
@@ -553,6 +609,9 @@ public partial class PineInputList : ComponentBase
         _errors.Remove(id);
         _customForced.Remove(id);
         _customText.Remove(id);
+        _keyCommitted.Remove(id);
+        _keyCommitted.Remove(id + "-opacity");
+        _keyCommitted.Remove(id + "-custom");
     }
 
     private async Task ResetOne(int index)

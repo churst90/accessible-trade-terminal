@@ -81,6 +81,11 @@ items below (the ladder, bars ago, forming signals, background looks, colours by
 sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
 trust, so that item stays open until he has run 2.18.0.
 
+- [ ] **Ctrl editing keys in text fields** (2026-12-22, branch `att-text-keys`, not merged). In the
+  Custom Scripts panel's Pine source field: paste with Ctrl+V, select all with Ctrl+A, undo with Ctrl+Z,
+  move by word with Ctrl+Left and Ctrl+Right, Ctrl+Home to the top. Then Add a script with `confirm=true`
+  inputs, type a new value and press Enter: it should be added with the value you typed. Measured in
+  headless Chromium only.
 - [ ] **The NEWS list after a restart** (2026-12-19, local main, not in 2.18.0). Let headlines come in
   for a few minutes, close the terminal, open it again, and type NEWS in the Go bar: what you had
   should still be there, including other symbols and filings, with the ones you heard not marked

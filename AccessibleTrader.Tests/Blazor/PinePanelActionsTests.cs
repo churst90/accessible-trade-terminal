@@ -5,7 +5,9 @@ using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.PineScript.Runtime;
 using AccessibleTrader.Sdk.Models;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using NSubstitute;
 
 namespace AccessibleTrader.Tests.Blazor;
@@ -434,4 +436,146 @@ public class PinePanelActionsTests
         Assert.Contains("on 2 charts", cut.Find("[role='option']").TextContent);
     }
 
+    // ── Enter commits the field it is pressed in (2026-12-22) ──────────────────
+    //
+    // A browser fires a field's change event AFTER the keydown of the Enter that commits it, and
+    // a textarea fires none on Ctrl+Enter. The dialog's Enter read the value from before the
+    // typing, so a test that Change()d first and then pressed Enter could never see it. These
+    // tests hold the typed text where a browser does, in the field and not yet changed: the
+    // planned getElementValue answer.
+
+    private const string WithTextArea = "//@version=6\nindicator(\"Notes Test\")\nnote = input.text_area(\"old\", \"Notes\", confirm=true)\nplot(close, \"Close\")\n";
+
+    private static IRenderedComponent<AccessibleTrader.BlazorClient.Components.CustomScriptsModal>
+        OpenConfirm(BlazorTestHarness h, string source)
+    {
+        SeedChart(h);
+        var cut = Open(h);
+        CheckAddable(cut, source);
+        cut.Find("#pine-add").Click();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
+        return cut;
+    }
+
+    private static void Typed(BlazorTestHarness h, string elementId, string text) =>
+        h.Ctx.JSInterop.Setup<string?>("accessibleTrader.getElementValue", elementId).SetResult(text);
+
+    [Fact]
+    public void Enter_in_a_field_adds_the_value_typed_there_not_the_one_before()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = OpenConfirm(h, WithInputs);
+        Typed(h, "pine-confirm-0", "20");
+
+        cut.Find("#pine-confirm-0").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
+        h.SeriesManager.Received().RegisterSeriesFromMetadata(
+            Arg.Is<IndicatorMetadata>(m => m.Name == "Inputs Test"),
+            Arg.Is<Dictionary<string, object>>(d => Convert.ToDouble(d["in_0"]) == 20d));
+    }
+
+    [Fact]
+    public void Ctrl_Enter_in_a_text_area_adds_the_typed_text_and_plain_Enter_does_not_add()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = OpenConfirm(h, WithTextArea);
+        Typed(h, "pine-confirm-0", "new\ntext");
+
+        cut.Find("#pine-confirm-0").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Assert.NotEmpty(cut.FindAll("[data-modal-name='Set Pine inputs']"));
+        h.SeriesManager.DidNotReceive().RegisterSeriesFromMetadata(
+            Arg.Any<IndicatorMetadata>(), Arg.Any<Dictionary<string, object>>());
+
+        cut.Find("#pine-confirm-0").KeyDown(new KeyboardEventArgs { Key = "Enter", CtrlKey = true });
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
+        h.SeriesManager.Received().RegisterSeriesFromMetadata(
+            Arg.Is<IndicatorMetadata>(m => m.Name == "Notes Test"),
+            Arg.Is<Dictionary<string, object>>(d => (string)d["in_0"] == "new\ntext"));
+    }
+
+    [Fact]
+    public void Enter_on_an_invalid_typed_value_refuses_once_and_its_change_is_not_judged_again()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = OpenConfirm(h, WithInputs);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        Typed(h, "pine-confirm-0", "abc");
+
+        cut.Find("#pine-confirm-0").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+
+        cut.WaitForAssertion(() => Assert.Single(feedback));
+        Assert.StartsWith("Not added. ", feedback[0].Message);
+        Assert.Equal("true", cut.Find("#pine-confirm-0").GetAttribute("aria-invalid"));
+        h.SeriesManager.DidNotReceive().RegisterSeriesFromMetadata(
+            Arg.Any<IndicatorMetadata>(), Arg.Any<Dictionary<string, object>>());
+
+        // The browser's change for the same Enter arrives after it, with the same text.
+        cut.Find("#pine-confirm-0").Change("abc");
+        Assert.Single(feedback);
+    }
+
+    // The Enter awaits its read of the field, and the browser's change for the same Enter can be
+    // handled during that wait. These tests hold the read open so the change lands first.
+
+    [Fact]
+    public async Task A_change_handled_while_the_Enter_reads_the_field_is_not_judged_twice()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = OpenConfirm(h, WithInputs);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        var read = h.Ctx.JSInterop.Setup<string?>("accessibleTrader.getElementValue", "pine-confirm-0");
+
+        var enter = cut.Find("#pine-confirm-0").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        await cut.Find("#pine-confirm-0").ChangeAsync(new ChangeEventArgs { Value = "abc" });
+        Assert.Empty(feedback);
+        read.SetResult("abc");
+        await enter;
+
+        cut.WaitForAssertion(() => Assert.Single(feedback));
+        Assert.StartsWith("Not added. ", feedback[0].Message);
+        h.SeriesManager.DidNotReceive().RegisterSeriesFromMetadata(
+            Arg.Any<IndicatorMetadata>(), Arg.Any<Dictionary<string, object>>());
+    }
+
+    [Fact]
+    public async Task A_change_handled_while_the_Enter_reads_the_field_is_used_when_the_read_fails()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = OpenConfirm(h, WithInputs);
+        var read = h.Ctx.JSInterop.Setup<string?>("accessibleTrader.getElementValue", "pine-confirm-0");
+
+        var enter = cut.Find("#pine-confirm-0").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        await cut.Find("#pine-confirm-0").ChangeAsync(new ChangeEventArgs { Value = "20" });
+        read.SetException(new JSException("gone"));
+        await enter;
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-modal-name='Set Pine inputs']")));
+        h.SeriesManager.Received().RegisterSeriesFromMetadata(
+            Arg.Is<IndicatorMetadata>(m => m.Name == "Inputs Test"),
+            Arg.Is<Dictionary<string, object>>(d => Convert.ToDouble(d["in_0"]) == 20d));
+    }
+
+    [Fact]
+    public void After_a_refused_Enter_typing_again_makes_the_same_text_count_as_a_new_edit()
+    {
+        using var h = new BlazorTestHarness();
+        var cut = OpenConfirm(h, WithInputs);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+        Typed(h, "pine-confirm-0", "abc");
+        cut.Find("#pine-confirm-0").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        cut.WaitForAssertion(() => Assert.Single(feedback));
+
+        // No change followed that Enter (the text was unchanged). The user edits and leaves with
+        // the same text: that change is theirs and is judged.
+        cut.Find("#pine-confirm-0").KeyDown(new KeyboardEventArgs { Key = "c" });
+        cut.Find("#pine-confirm-0").Change("abc");
+
+        Assert.Equal(2, feedback.Count);
+        Assert.DoesNotContain("Not added", feedback[1].Message);
+    }
 }

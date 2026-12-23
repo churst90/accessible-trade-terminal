@@ -300,12 +300,108 @@ test('AltGr characters are typed, not chorded: AltGr+W (å) in a field reaches t
   assert.deepEqual(keysSent(h2.calls), []);
 });
 
-test('plain Alt+Arrow (pane scrolling) and Ctrl+Arrow (jumps) in a field are unchanged', () => {
-  // The carve-out is exactly Alt+Shift; the neighbouring chords keep their existing routing.
+test('plain Alt+Arrow (pane scrolling) in a field is unchanged; Ctrl+Arrow is the field\'s word move', () => {
+  // The carve-out above is exactly Alt+Shift; plain Alt+Arrow keeps its routing. Ctrl+Arrow
+  // used to be trapped here too, which pinned the defect below: NavLeftJump is chart-scoped,
+  // so the dispatcher dropped it in a field and the word move was lost for nothing.
   const h = makeHarness();
   assert.equal(h.press('ArrowUp', h.node('INPUT'), { alt: true }), true);
-  assert.equal(h.press('ArrowLeft', h.node('INPUT'), { ctrl: true }), true);
-  assert.deepEqual(keysSent(h.calls), ['UP', 'LEFT']);
+  assert.equal(h.press('ArrowLeft', h.node('INPUT'), { ctrl: true }), false);
+  assert.deepEqual(keysSent(h.calls), ['UP']);
+});
+
+// ── Ctrl text-editing chords belong to the text field (2026-12-22) ─────────
+//
+// Every Ctrl chord in a text field was cancelled and sent to .NET, so on Windows and Linux
+// nobody could paste a Pine script with Ctrl+V, copy, select all, undo, or move by word.
+// Measured with real key presses in headless Chromium before the fix.
+
+const EDITING_CHORDS = [
+  ['v'], ['c'], ['x'], ['a'], ['z'], ['y'], ['V', { shift: true }], ['Z', { shift: true }],
+  ['Home'], ['End'], ['ArrowLeft'], ['ArrowRight'], ['ArrowUp'], ['ArrowDown'],
+  ['ArrowLeft', { shift: true }], ['End', { shift: true }],
+  ['Backspace'], ['Delete'], ['Insert'], ['Enter'],
+];
+
+test('Ctrl editing chords in a textarea, text input, contenteditable and typed inputs reach the field', () => {
+  const targets = (h) => {
+    const editable = h.node('DIV'); editable.isContentEditable = true;
+    const typed = ['search', 'url', 'email', 'password', 'number', 'tel', 'TEXT'].map(type => {
+      const n = h.node('INPUT'); n.type = type; return n;
+    });
+    return [h.node('TEXTAREA'), h.node('INPUT'), editable, ...typed];
+  };
+  for (const [key, mods = {}] of EDITING_CHORDS) {
+    const h = makeHarness();
+    for (const target of targets(h)) {
+      const ev = h.pressEvent(key, target, { ...mods, ctrl: true });
+      const where = `Ctrl+${mods.shift ? 'Shift+' : ''}${key} in ${target.tagName}${target.type ? ' ' + target.type : ''}`;
+      assert.equal(ev.defaultPrevented, false, `${where}: cancelled, so the field never edits`);
+      assert.equal(ev.stopped, false, `${where}: stopped, so the field's own handler never sees it`);
+    }
+    assert.deepEqual(keysSent(h.calls), [], `Ctrl+${key}: a field's edit must not also reach the dispatcher`);
+  }
+});
+
+test('the same chords off a text field keep their routing (chart, button, checkbox, select)', () => {
+  // The chart owns Ctrl+Z (undo a drawing edit) and Ctrl+Left (jump); a button, checkbox or
+  // <select> is not edited by these keys. Ctrl+Enter on the chart is the market quick trade.
+  for (const make of [
+    (h) => h.node('DIV'), (h) => h.node('BUTTON'), (h) => h.node('SELECT'),
+    (h) => { const n = h.node('INPUT'); n.type = 'checkbox'; return n; },
+    (h) => { const n = h.node('INPUT'); n.type = 'range'; return n; },
+  ]) {
+    const h = makeHarness();
+    const t = make(h);
+    assert.equal(h.press('z', t, { ctrl: true }), true, `${t.tagName} ${t.type ?? ''} Ctrl+Z`);
+    assert.equal(h.press('ArrowLeft', t, { ctrl: true }), true, `${t.tagName} ${t.type ?? ''} Ctrl+Left`);
+    assert.deepEqual(keysSent(h.calls), ['Z', 'LEFT']);
+  }
+});
+
+test('Ctrl chords that are not text editing still fire from a text field', () => {
+  // Ctrl+T new tab, Ctrl+W close tab, Ctrl+Tab next tab, Ctrl+Space play: global or app
+  // chords with no meaning to a field.
+  const h = makeHarness();
+  h.press('t', h.node('TEXTAREA'), { ctrl: true });
+  h.press('w', h.node('INPUT'), { ctrl: true });
+  h.press('Tab', h.node('INPUT'), { ctrl: true });
+  h.press(' ', h.node('INPUT'), { ctrl: true });
+  assert.deepEqual(keysSent(h.calls), ['T', 'W', 'TAB', 'SPACE']);
+});
+
+test('getElementValue reads a field\'s live text, and every member PineInputList calls exists', () => {
+  // PineInputList's Enter commits the field before the dialog adds; it reads the text here,
+  // because the browser's change event arrives after the keydown. A renamed member on either
+  // side would leave bUnit green (it plans the call by name) and Enter adding the old value.
+  const h = makeHarness();
+  const field = { value: 'typed' };
+  h.doc.getElementById = (id) => (id === 'pine-confirm-0' ? field : null);
+  assert.equal(h.api.getElementValue('pine-confirm-0'), 'typed');
+  assert.equal(h.api.getElementValue('missing'), null);
+  const cs = ['PineInputList.razor.cs', 'PineInputList.razor']
+    .map(f => readFileSync(join(root, 'AccessibleTrader.BlazorClient.Components', f), 'utf8')).join('\n');
+  const called = [...cs.matchAll(/"accessibleTrader\.(\w+)"/g)].map(m => m[1]);
+  assert.ok(called.includes('getElementValue'), 'the scan found nothing, so it checks nothing');
+  for (const name of called) assert.equal(typeof h.api[name], 'function', `accessibleTrader.${name}`);
+});
+
+test('on a non-Latin layout a Ctrl letter chord is matched by its physical key', () => {
+  // A Russian layout reports Ctrl+V as the Cyrillic letter on that key; e.code is still KeyV.
+  const h = makeHarness();
+  for (const [key, code] of [['\u043c', 'KeyV'], ['\u0441', 'KeyC'], ['\u0444', 'KeyA'], ['\u044f', 'KeyZ']]) {
+    const ev = h.pressEvent(key, h.node('TEXTAREA'), { ctrl: true, code });
+    assert.equal(ev.defaultPrevented, false, `Ctrl+${code} (${key}) cancelled in a textarea`);
+  }
+  // A non-editing letter on the same layout is still not released: Ctrl+S's key is KeyS.
+  assert.equal(h.press('\u044b', h.node('TEXTAREA'), { ctrl: true, code: 'KeyS' }), true);
+});
+
+test('an editing key with Alt as well is still a chord, not an edit (Ctrl+Alt+Z, Alt+V)', () => {
+  const h = makeHarness();
+  assert.equal(h.press('z', h.node('TEXTAREA'), { ctrl: true, alt: true }), true);
+  assert.equal(h.press('v', h.node('INPUT'), { alt: true }), true);
+  assert.deepEqual(keysSent(h.calls), ['Z', 'V']);
 });
 
 // ── The Space bug ───────────────────────────────────────────────────────────

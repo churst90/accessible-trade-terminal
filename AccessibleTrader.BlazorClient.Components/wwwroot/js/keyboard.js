@@ -32,6 +32,31 @@ const SCROLL_KEYS = [
     'Home', 'End', 'PageUp', 'PageDown',
 ];
 
+// Ctrl chords a text field edits with (paste, copy, cut, select all, undo, redo, Ctrl+Insert
+// copy, word and field moves, word deletes, Ctrl+Enter). Released to a text field, never sent
+// to .NET. See the guard in the keydown handler. Letters are matched by textChordKey.
+const TEXT_EDITING_CHORD_KEYS = [
+    'a', 'c', 'v', 'x', 'z', 'y',
+    'Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+    'Backspace', 'Delete', 'Insert', 'Enter',
+];
+
+// A chord's key as TEXT_EDITING_CHORD_KEYS names it. A letter is lower-cased. On a non-Latin
+// layout Ctrl+V reports the layout's letter (a Russian layout gives the Cyrillic letter on
+// that key), so a letter outside A-Z falls back to the physical key, e.code 'KeyV', as
+// normalizeKeyName does for Option on a Mac.
+function textChordKey(e) {
+    const key = e.key;
+    if (typeof key !== 'string' || key.length !== 1) return key;
+    if (/^[A-Za-z]$/.test(key)) return key.toLowerCase();
+    if (typeof e.code === 'string' && /^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+    return key;
+}
+
+// <input> types that take typed text. A checkbox, radio, range or button input is not edited
+// by the chords above.
+const TEXT_INPUT_TYPES = ['text', 'search', 'url', 'email', 'password', 'number', 'tel'];
+
 // Composite widgets that consume arrow keys themselves. Focus inside one of these keeps the
 // trapped behaviour even while a modal is open, because the widget's own handler needs the
 // key and relies on this file to suppress the browser's scroll.
@@ -582,6 +607,33 @@ window.accessibleTrader = {
             const isEditable = e.target.isContentEditable === true;
             const isFunctionKey = /^F\d{1,2}$/.test(e.key) && !(e.key === 'F10' && isShifted);
             if ((isFormControl || isEditable) && !isModified && e.key !== 'Escape' && !isFunctionKey) return;
+
+            // A Ctrl text-editing chord belongs to the text field it is pressed in.
+            //
+            // Until 2026-12-22 every Ctrl chord in a text field fell through to the
+            // preventDefault() at the bottom, because `isModified` only lets an UNmodified key go
+            // above. Measured in headless Chromium (a synthetic keydown on a textarea and a text
+            // input): Ctrl+V, C, X, A, Z, Y, Ctrl+Home, End, Ctrl+Arrow (with or without Shift),
+            // Ctrl+Backspace, Delete and Ctrl+Enter were all cancelled and sent to .NET. So on
+            // Windows and Linux nobody could paste a script, copy, select all, undo or jump to the
+            // top of a field by keyboard; only Shift+Insert and the context menu pasted. (Mac's
+            // Cmd chords were never affected: metaKey is not in `isModified`.)
+            //
+            // Nothing is lost by releasing them. Every app command on one of these chords is
+            // chart-scoped (UndoChartEdit Ctrl+Z, RedoChartEdit Ctrl+Y, NavLeftJump/NavRightJump
+            // Ctrl+Left/Right, NavComponentInPane Ctrl+Up/Down, QuickPlaceMarket Ctrl+Enter;
+            // CommandDispatcher.IsChartScopedCommand), so the dispatcher drops it unless the chart
+            // has focus, and a text field never is the chart. Global Ctrl chords (Ctrl+T, W, Tab,
+            // Space) are not text-editing keys and still go through. Ctrl+Enter reaching the
+            // field is also what lets a dialog's own @onkeydown see it (the Pine "Set inputs"
+            // dialog adds on Ctrl+Enter in a textarea): stopImmediatePropagation below, in the
+            // window's capture phase, kept it from every handler on the page.
+            //
+            // Text entry only: a checkbox, button or <select> is not edited by these keys.
+            const isTextEntry = isEditable || tag === 'TEXTAREA' ||
+                (tag === 'INPUT' && TEXT_INPUT_TYPES.indexOf((e.target.type || 'text').toLowerCase()) >= 0);
+            if (isTextEntry && e.ctrlKey && !e.altKey && !isAltGr &&
+                TEXT_EDITING_CHORD_KEYS.indexOf(textChordKey(e)) >= 0) return;
 
             // A Shift-modified arrow belongs to the field it is pressed in, Alt or no Alt.
             //
@@ -1146,6 +1198,13 @@ window.accessibleTrader = {
             const e = end === undefined || end === null ? s : Math.max(0, Number(end) || 0);
             el.setSelectionRange(s, e);
         } catch { /* best effort, like focusElement */ }
+    },
+
+    // The live text of a field, for a key that acts before the field's change event arrives
+    // (PineInputList's Enter). Null when there is no such element.
+    getElementValue: function (elementId) {
+        const el = document.getElementById(elementId);
+        return el && typeof el.value === 'string' ? el.value : null;
     },
 
     getSelectionStart: function (elementId) {

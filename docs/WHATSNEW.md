@@ -10,6 +10,12 @@
 
 Not released yet, and not heard by Cody.
 
+- **Ctrl+V, Ctrl+C, Ctrl+A, Ctrl+Z and the other editing keys work in text fields.** On Windows
+  and Linux the terminal used to swallow them, so you could not paste a Pine script with Ctrl+V, select
+  all, undo, or move by word. They now belong to the field. Shortcuts with Alt, Escape and the function
+  keys still work from a field. Mac was not affected.
+- **Enter in "Set inputs" adds the value you typed.** It used to add the script with the value the
+  field had before you typed.
 - **Pine scripts can be pasted in and run on a chart.** The Custom Scripts panel has a Pine Script tab: paste, press Check, fix any problems with F8 and Shift+F8, then Add to chart. A script that asks for inputs when you add it opens "Set Pine inputs". Your imported scripts stay in a list for editing, exporting, deleting and reading their log, and after a restart they are still there. Alt+Comma opens the panel and the Go bar command PINE opens the Pine Script tab ready to paste.
 - **A deleted or broken Pine script stays on its charts, marked not running.** Delete keeps the series so nothing you set is lost, and the series list, object tree and Properties say "(not running)" instead of silently dropping it.
 - **A Pine Script's inputs have their own Inputs tab in Properties.** Numbers, checkboxes, choices, colours with opacity when used, source lists, timeframes with Custom, symbols, sessions, prices, times in UTC and text fields, grouped and described, with validation on change, per-input Reset, and "Reset all inputs". Save says "Not applied. ..." when a field is invalid, or says "{Name} recalculated." once the new values are in.

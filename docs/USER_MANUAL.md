@@ -61,6 +61,12 @@ events and company earnings on the bars they happened on, SEC filings and news w
 and in a list, a one-sentence market pulse, what changed while you were away, and a morning brief
 of all three. *Reading the Chart* covers each of them.
 
+In any text field the editing keys belong to the field: Ctrl+V pastes, Ctrl+C copies, Ctrl+X cuts,
+Ctrl+A selects all, Ctrl+Z and Ctrl+Y undo and redo, Ctrl with Left and Right moves by word,
+Ctrl+Backspace deletes a word, and Ctrl+Home and Ctrl+End go to the start and end. The function keys,
+Escape, chords with Alt, and Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Space still reach the terminal from a
+field. On a Mac these are the Command chords, as always.
+
 ### The Hybrid Voice model
 
 The central idea, which everything else builds on, is what the application calls the

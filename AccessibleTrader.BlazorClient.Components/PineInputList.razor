@@ -100,8 +100,8 @@
                                        aria-disabled="@AriaDisabledAttr(active)"
                                        aria-invalid="@InvalidAttr(index, opacityId)"
                                        aria-describedby="@DescribedBy(index, meta, opacityId)"
-                                       @onkeydown="e => FieldKeyDown(e, false, true)"
-                                       @onchange="e => OnOpacityChange(index, meta, e.Value?.ToString())" />
+                                       @onkeydown="e => TextFieldKeyDown(e, opacityId, false, raw => OnOpacityChange(index, meta, raw))"
+                                       @onchange="e => TextFieldChange(opacityId, e.Value?.ToString(), raw => OnOpacityChange(index, meta, raw))" />
                             }
                             <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
                                                Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
@@ -153,8 +153,8 @@
                                        aria-disabled="@AriaDisabledAttr(active)"
                                        aria-invalid="@InvalidAttr(index, customId)"
                                        aria-describedby="@DescribedBy(index, meta, customId)"
-                                       @onkeydown="e => FieldKeyDown(e, false, true)"
-                                       @onchange="e => OnCustomTimeframeChange(index, meta, e.Value?.ToString())" />
+                                       @onkeydown="e => TextFieldKeyDown(e, customId, false, raw => OnCustomTimeframeChange(index, meta, raw))"
+                                       @onchange="e => TextFieldChange(customId, e.Value?.ToString(), raw => OnCustomTimeframeChange(index, meta, raw))" />
                             }
                             <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
                                                Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
@@ -168,8 +168,8 @@
                                    aria-disabled="@AriaDisabledAttr(active)"
                                    aria-invalid="@InvalidAttr(index, id)"
                                    aria-describedby="@DescribedBy(index, meta, id)"
-                                   @onkeydown="e => FieldKeyDown(e, false, true)"
-                                   @onchange="e => OnNumberChange(index, meta, e.Value?.ToString())" />
+                                   @onkeydown="e => TextFieldKeyDown(e, id, false, raw => OnNumberChange(index, meta, raw))"
+                                   @onchange="e => TextFieldChange(id, e.Value?.ToString(), raw => OnNumberChange(index, meta, raw))" />
                             <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
                                                Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
                         }
@@ -182,8 +182,8 @@
                                    aria-disabled="@AriaDisabledAttr(active)"
                                    aria-invalid="@InvalidAttr(index, id)"
                                    aria-describedby="@DescribedBy(index, meta, id)"
-                                   @onkeydown="e => FieldKeyDown(e, false, true)"
-                                   @onchange="e => OnTimeChange(index, meta, e.Value?.ToString())" />
+                                   @onkeydown="e => TextFieldKeyDown(e, id, false, raw => OnTimeChange(index, meta, raw))"
+                                   @onchange="e => TextFieldChange(id, e.Value?.ToString(), raw => OnTimeChange(index, meta, raw))" />
                             <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
                                                Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
                         }
@@ -195,8 +195,8 @@
                                       aria-disabled="@AriaDisabledAttr(active)"
                                       aria-invalid="@InvalidAttr(index, id)"
                                       aria-describedby="@DescribedBy(index, meta, id)"
-                                      @onkeydown="e => FieldKeyDown(e, true, true)"
-                                      @onchange="e => OnTextChange(index, meta, e.Value?.ToString())">@(editRaw ?? TextValue(index))</textarea>
+                                      @onkeydown="e => TextFieldKeyDown(e, id, true, raw => OnTextChange(index, meta, raw))"
+                                      @onchange="e => TextFieldChange(id, e.Value?.ToString(), raw => OnTextChange(index, meta, raw))">@(editRaw ?? TextValue(index))</textarea>
                             <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
                                                Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
                         }
@@ -209,8 +209,8 @@
                                    aria-disabled="@AriaDisabledAttr(active)"
                                    aria-invalid="@InvalidAttr(index, id)"
                                    aria-describedby="@DescribedBy(index, meta, id)"
-                                   @onkeydown="e => FieldKeyDown(e, false, true)"
-                                   @onchange="e => OnTextChange(index, meta, e.Value?.ToString())" />
+                                   @onkeydown="e => TextFieldKeyDown(e, id, false, raw => OnTextChange(index, meta, raw))"
+                                   @onchange="e => TextFieldChange(id, e.Value?.ToString(), raw => OnTextChange(index, meta, raw))" />
                             <PineFieldMessages Id="@id" Error="@(ErrorFor(index)?.Message)"
                                                Description="@DescriptionFor(meta)" Hint="@HintFor(meta)" />
                         }
