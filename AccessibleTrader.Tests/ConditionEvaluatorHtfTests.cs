@@ -131,6 +131,66 @@ namespace AccessibleTrader.Tests
             Assert.DoesNotContain("leafA", eval.LastDegradation!);
         }
 
+        // ── No timeframe service (Strategy Lab) ───────────────────────────────
+        // Until 2026-12-24 a leaf on another timeframe read the CHART's series when no service was
+        // given, so "1d close above 2.5" on a 5m chart tested the 5m close (STRATEGY_DESIGN
+        // decision 9). These pin the fix: false and said why, as the crossed-line path already was.
+
+        [Fact]
+        public void Evaluate_HigherTimeframeLeafWithNoTimeframeService_IsFalseAndSaysWhy()
+        {
+            var eval = new ConditionEvaluator(new StubCatalog(), mtf: null, levels: null);
+            var leaf = new ConditionLeaf("leafD", "CANDLES.body", LeafOperator.GreaterThan, Value: 2.5, Timeframe: "1d");
+
+            // The 5m close is 3, above 2.5: reading the chart's series would make this true.
+            var result = eval.Evaluate(leaf, NewHistory(new[] { 1.0, 2.0, 3.0 }), StubState());
+
+            Assert.False(result.OverallTrue, "a 1d leaf with no timeframe service read the 5m chart instead");
+            Assert.NotNull(eval.LastDegradation);
+            Assert.Contains("1d", eval.LastDegradation!);
+            Assert.Contains("Candles", eval.LastDegradation!);
+        }
+
+        [Fact]
+        public void Evaluate_LeafOnTheChartsOwnTimeframeWithNoTimeframeService_ReadsTheChart()
+        {
+            var eval = new ConditionEvaluator(new StubCatalog(), mtf: null, levels: null);
+            var leaf = new ConditionLeaf("leaf5", "CANDLES.body", LeafOperator.GreaterThan, Value: 2.5, Timeframe: "5m");
+
+            var result = eval.Evaluate(leaf, NewHistory(new[] { 1.0, 2.0, 3.0 }), StubState());
+
+            Assert.True(result.OverallTrue, $"a 5m leaf on a 5m chart was refused: {eval.LastDegradation}");
+            Assert.Null(eval.LastDegradation);
+        }
+
+        /// <summary>
+        /// Why the fix moved no Strategy Lab number: no catalogue spec names a timeframe in its
+        /// tree, and the Lab runs catalogue specs only. A spec added with one would be false in
+        /// every Lab run (the Lab has no timeframe service), so this says so before anyone reads
+        /// a Lab result for it.
+        /// </summary>
+        [Fact]
+        public void No_lab_catalogue_spec_names_a_timeframe_in_its_conditions()
+        {
+            static IEnumerable<ConditionLeaf> Leaves(ConditionNode n) => n switch
+            {
+                ConditionLeaf l => new[] { l },
+                ConditionGroup g => g.Children.SelectMany(Leaves),
+                _ => Array.Empty<ConditionLeaf>(),
+            };
+
+            var specs = AccessibleTrader.StrategyLab.Catalogue.StrategyCatalogue.AllSpecs().ToList();
+            Assert.NotEmpty(specs);
+            var named = specs
+                .SelectMany(s => Leaves(s.Conditions)
+                    .Where(l => !string.IsNullOrEmpty(l.Timeframe) || !string.IsNullOrEmpty(l.SecondTimeframe))
+                    .Select(l => $"{s.Id}: {l.SignalDescriptorId} on {l.Timeframe ?? l.SecondTimeframe}"))
+                .ToList();
+
+            Assert.True(named.Count == 0,
+                "The Strategy Lab has no timeframe service, so these leaves are false in every Lab run:\n" + string.Join("\n", named));
+        }
+
         [Fact]
         public void Evaluate_HtfLeafMissingDataTwice_DebugWritesOnlyOncePerLeaf()
         {

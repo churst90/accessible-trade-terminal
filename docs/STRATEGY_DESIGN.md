@@ -111,7 +111,7 @@ One consequence of Gap B. `BaseStrategy` keeps its own record of real fills in `
 - The live exit is a market order sent when a bar closes. The backtest fills at the level, or at the open on a gap. So live and backtest already differ in exit price. Nothing in this design makes the live exit a resting order. That is a decision for Cody (open question 8).
 - `StrategySpec.Side` is one side per spec. A reversal strategy is two specs today. The new model has several entries, each with its own side.
 - `EntryTrigger` kinds other than Immediate are stored but ignored by the resolver and the setup machine only partly uses them. Migration must not pretend they worked. Section 6 says what it does.
-- `ConditionEvaluator` has a known, deliberate defect with higher-timeframe leaves when no timeframe service is given (Strategy Lab). It was left so Strategy Lab results do not move. This design does not touch it. If the runner gets a proper timeframe service for every host, results of Lab runs that use higher-timeframe leaves will change. See open question 9.
+- `ConditionEvaluator` used to read the chart's own series for a higher-timeframe leaf when no timeframe service was given (Strategy Lab). Fixed 2026-12-24 after step 3 (decision 9): such a leaf is now false and records why. No Lab number moved, because no catalogue spec names a timeframe (a test pins that). The Lab still cannot test higher-timeframe leaves; giving it a timeframe service built from its own snapshots is a separate job.
 
 ## 4. The contracts
 

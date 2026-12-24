@@ -11,9 +11,9 @@ namespace AccessibleTrader.Core.Services.Strategies
     /// Multi-timeframe leaves (those with <see cref="ConditionLeaf.Timeframe"/> set) read the
     /// pre-warmed cache of <see cref="IMultiTimeframeDataService"/>, and only the line they name:
     /// missing data is false and recorded on <see cref="LastDegradation"/>, never another series.
-    /// With no timeframe service at all (the StrategyLab passes none) they still read the
-    /// active-TF series. That is the same wrong-series defect, left in place on purpose in 2026-10
-    /// because fixing it changes StrategyLab results; it is Cody's call, not a quiet edit.
+    /// With no timeframe service at all (the StrategyLab passes none) a leaf on another timeframe
+    /// is false and recorded the same way; one on the chart's own timeframe reads the chart.
+    /// Until 2026-12-24 such leaves read the active-TF series (STRATEGY_DESIGN decision 9).
     /// </summary>
     public class ConditionEvaluator : IConditionEvaluator
     {
@@ -219,9 +219,16 @@ namespace AccessibleTrader.Core.Services.Strategies
             // chart bar's open, excluding the still-forming bar and all later values. Price and
             // volume lines come from those bars; indicator lines come from the matching cached
             // HTF calculation. A missing line returns false with LastDegradation; an indicator
-            // never falls through to the raw HTF close or active-timeframe data. The active-TF path
-            // below still applies when no MTF service is supplied. StrategyLab passes mtf: null, so
-            // its timeframe-qualified leaves continue to read the active-TF series.
+            // never falls through to the raw HTF close or active-timeframe data. With no MTF service
+            // (StrategyLab passes none) a leaf on another timeframe is false and says why, as the
+            // crossed-line path does. Until 2026-12-24 it read the active-TF series instead.
+            if (!string.IsNullOrEmpty(leaf.Timeframe) && _mtf == null
+                && !SameTimeframe(leaf.Timeframe, state.Identity.Timeframe))
+            {
+                Degrade($"nomtf|{leaf.Id}", $"nothing here can load {leaf.Timeframe} data for {desc.DisplayLabel}",
+                    "Higher-timeframe data is not available in this part of the app.");
+                return false;
+            }
             if (!string.IsNullOrEmpty(leaf.Timeframe) && _mtf != null)
             {
                 string prov = state.Identity.Provider ?? string.Empty;
