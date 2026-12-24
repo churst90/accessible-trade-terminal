@@ -1,0 +1,128 @@
+using AccessibleTrader.Core.Services.Trading;
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Plugins;
+using AccessibleTrader.Sdk.Strategies;
+
+namespace AccessibleTrader.Core.Strategies;
+
+internal sealed partial class SimulatedBroker
+{
+    public BrokerSnapshot Snapshot
+    {
+        get
+        {
+            double size = _lots.Sum(l => Buy(l) ? l.Remaining : -l.Remaining);
+            double held = _lots.Sum(l => l.Remaining);
+            double average = held > 0 ? _lots.Sum(l => l.EntryPrice * l.Remaining) / held : 0.0;
+            var open = _lots.Select(l => new TradeInfo(
+                l.Id, l.Side, l.Remaining, l.EntryPrice, l.Time,
+                Commission: l.InitialQty > 0 ? l.EntryCommission * l.Remaining / l.InitialQty : 0.0,
+                EntryBarIndex: l.BarIndex, EntryComment: l.Comment)).ToList();
+            return new BrokerSnapshot(_equity, size, average, open, _closedInfo, _openProfit);
+        }
+    }
+
+    /// <summary>
+    /// Books one exit fill: the exit row, the equity, the closed-trade info and the fill the
+    /// strategy is told about. The lot is gone, with its exits, when nothing is left of it.
+    /// </summary>
+    private void BookExit(Lot lot, int index, Ohlcv bar, double qty, double price, string reason, string exitId,
+        string? exitComment, List<FillInfo> fills, bool stop, bool target)
+    {
+        double commission = _fill.Commission(price, qty, _props);
+        double carry = TakeCarry(lot, qty);
+        double pnl = Buy(lot)
+            ? (price - lot.EntryPrice) * qty - commission - carry
+            : (lot.EntryPrice - price) * qty - commission - carry;
+
+        _equity += pnl;
+        SampleDrawdown(_equity);
+        _episodePnl += pnl;
+
+        double risk = lot.InitialStop.HasValue ? Math.Abs(lot.EntryPrice - lot.InitialStop.Value) * qty : 0.0;
+        _trades.Add(new TradeRecord(
+            lot.Id, exitId, lot.Side, lot.Time, lot.EntryPrice, bar.Date, price,
+            qty, pnl, commission, carry, risk > 0 ? pnl / risk : double.NaN, reason,
+            PositionId: lot.PositionId, StopPrice: lot.InitialStop,
+            BarsInTrade: index - lot.BarIndex, FeatureSnapshot: lot.Snapshot));
+
+        // One closed trade per exit fill: the part of the entry this fill closed, after its costs.
+        double entryShare = lot.InitialQty > 0 ? lot.EntryCommission * qty / lot.InitialQty : 0.0;
+        _closedInfo.Add(new TradeInfo(
+            lot.Id, lot.Side, qty, lot.EntryPrice, lot.Time, price, bar.Date, pnl - entryShare,
+            Commission: entryShare + commission, EntryBarIndex: lot.BarIndex, ExitBarIndex: index,
+            ExitId: exitId, EntryComment: lot.Comment, ExitComment: exitComment));
+
+        lot.Remaining -= qty;
+        if (lot.Remaining <= ManagedExitRules.QuantityEpsilon)
+        {
+            _lots.Remove(lot);
+            _legs.RemoveAll(l => l.Lot == lot);
+        }
+
+        bool flat = _lots.Count == 0;
+        double episode = _episodePnl;
+        if (flat) _episodePnl = 0.0;
+
+        fills.Add(new FillInfo(exitId, lot.Id, ManagedExitRules.ClosingSide(lot.Side), qty, price, bar.Date,
+            IsEntry: false, reason, commission,
+            PositionClosed: flat, RealizedPnl: pnl, PositionPnl: flat ? episode : null,
+            StopFill: stop, TargetFill: target));
+    }
+
+    private static double TakeCarry(Lot lot, double closeQty)
+    {
+        if (lot.Carry == 0.0 || lot.Remaining <= 0 || closeQty <= 0) return 0.0;
+        double taken = lot.Carry * Math.Min(1.0, closeQty / lot.Remaining);
+        lot.Carry -= taken;
+        return taken;
+    }
+
+    private void SampleDrawdown(double value)
+    {
+        if (value > _peak) _peak = value;
+        double drawdown = _peak > 0 ? (_peak - value) / _peak : 0;
+        if (drawdown > _maxDrawdown) _maxDrawdown = drawdown;
+    }
+
+    public void MarkToMarket(int index, Ohlcv bar)
+    {
+        // Drawdown and the equity curve belong to the account, not just its closed trades. Marked
+        // once at the bar close so an intrabar move that recovers before the close is not counted.
+        double unrealised = _lots.Sum(l => (Buy(l)
+            ? (bar.Close - l.EntryPrice) * l.Remaining
+            : (l.EntryPrice - bar.Close) * l.Remaining) - l.Carry);
+        double marked = _equity + unrealised;
+        _openProfit = unrealised;
+        SampleDrawdown(marked);
+
+        var point = new EquityPoint(bar.Date, index == 0 ? _equity : marked);
+        // A bar can be marked twice (fills at the close come after the first mark); the later one stands.
+        if (_lastMarkIndex == index && _curve.Count > 0) _curve[^1] = point;
+        else _curve.Add(point);
+        _lastMarkIndex = index;
+    }
+
+    public IReadOnlyList<FillInfo> EndOfData(int index, Ohlcv lastBar, Ohlcv? previous)
+    {
+        var fills = new List<FillInfo>();
+        foreach (var lot in _lots.ToList())
+        {
+            // The bar loop stops one short of the last bar, so its holding interval never accrued.
+            // Without this the last bar of every run is held for free.
+            if (_fill.Rules == FillRules.Terminal && previous != null && lot.BarIndex < index && lot.CarryThrough < index)
+            {
+                lot.Carry += StrategyBacktester.CarryCostForInterval(
+                    previous.Value.Date, lastBar.Date, lastBar.Close, lot.Remaining, lot.Side, _carry);
+                lot.CarryThrough = index;
+            }
+
+            double price = _fill.Exit(lastBar.Close, lot.Side, _props);
+            BookExit(lot, index, lastBar, lot.Remaining, price, "End of data", "end-of-data", "End of data",
+                fills, stop: false, target: false);
+        }
+
+        _curve.Add(new EquityPoint(lastBar.Date, _equity));
+        return fills;
+    }
+}

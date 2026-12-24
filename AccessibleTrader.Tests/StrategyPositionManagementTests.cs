@@ -1049,7 +1049,8 @@ namespace AccessibleTrader.Tests
         {
             // The replay's exits now live in the simulated broker, and its ladder is built by the
             // signal adapter; StrategyBacktester itself is a thin driver over the runner.
-            string backtester = File.ReadAllText(SourceFile("SimulatedBroker.cs"))
+            string backtester = string.Concat(new[] { "SimulatedBroker.cs", "SimulatedBroker.Exits.cs" }
+                                  .Select(f => File.ReadAllText(SourceFile(f))))
                               + File.ReadAllText(SourceFile("SignalStrategyAdapter.cs"));
             string manager    = File.ReadAllText(SourceFile("StrategyPositionManager.cs"));
 

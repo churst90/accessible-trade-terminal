@@ -77,7 +77,9 @@ internal sealed class SignalStrategyAdapter : IRunnableStrategy
         SubmitExits(ctx, signal);
     }
 
-    private static void SubmitExits(IStrategyContext ctx, StrategySignal signal)
+    private int _mostRungs;
+
+    private void SubmitExits(IStrategyContext ctx, StrategySignal signal)
     {
         var (prices, portions) = ManagedExitRules.BuildLadder(signal);
         var rungPrices = prices.ToArray();
@@ -94,6 +96,11 @@ internal sealed class SignalStrategyAdapter : IRunnableStrategy
 
         for (int i = 0; i < rungPrices.Length; i++)
             ctx.Exit(new ExitOrder($"tp{i + 1}", EntryId, rungPrices[i], null, null, rungPortions[i]));
+
+        // A new signal replaces the whole set of exits. Exits are replaced by id, so a rung the
+        // new signal does not have is cancelled.
+        for (int i = rungPrices.Length; i < _mostRungs; i++) ctx.Cancel(new CancelOrder($"tp{i + 1}"));
+        _mostRungs = Math.Max(_mostRungs, rungPrices.Length);
     }
 
     public void OnFill(IStrategyContext ctx, FillInfo fill)

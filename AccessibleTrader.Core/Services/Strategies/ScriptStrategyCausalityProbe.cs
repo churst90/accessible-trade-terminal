@@ -291,7 +291,7 @@ namespace AccessibleTrader.Core.Services.Strategies
             var trace = new Trace();
             var recorder = new Recorder(strategy, trace);
             var props = new StrategyProperties(Capital: 10000, SizeMode: SizeMode.FixedQuantity, SizeValue: 1.0);
-            var broker = new SimulatedBroker(props, default, new TerminalFillModel(), bars);
+            var broker = new SimulatedBroker(props, default, null, bars);
             var adapter = new SignalStrategyAdapter(recorder, props, new FixedSizePositionSizer(),
                 allowReverse: true, SameSideSignal.CloseAndReopen, restingEntries: true, notifyFills: false);
             var runner = new StrategyRunner(adapter, broker, new RunnerOptions());

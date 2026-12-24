@@ -68,6 +68,14 @@ internal sealed class StrategyRunner
         _broker.MarkToMarket(_index, bar);
 
         _strategy.OnBar(_context, market with { Index = _index, InWarmup = warmup });
+
+        // FillOnBarClose: what the strategy just ordered fills at this bar's close.
+        var closeFills = _broker.FillAtBarClose(_index, bar);
+        if (closeFills.Count > 0)
+        {
+            Notify(closeFills);
+            _broker.MarkToMarket(_index, bar);
+        }
         _previous = bar;
     }
 
@@ -131,7 +139,7 @@ internal sealed class StrategyRunner
             + "A live fill can come later or worse than this replay shows.");
 
         return new StrategyResult(
-            FillRules.Terminal, props, trades, curve,
+            _broker.Rules, props, trades, curve,
             RunnerMetrics.Compute(trades, curve, _broker.MaxDrawdown, props.Capital),
             notes, _options.SameSideSignal);
     }

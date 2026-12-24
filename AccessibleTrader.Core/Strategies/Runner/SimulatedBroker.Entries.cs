@@ -1,0 +1,211 @@
+using AccessibleTrader.Core.Services.Trading;
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Plugins;
+using AccessibleTrader.Sdk.Strategies;
+
+namespace AccessibleTrader.Core.Strategies;
+
+internal sealed partial class SimulatedBroker
+{
+    /// <summary>
+    /// Market entries and closes. They fill at <paramref name="price"/>, which is the bar's open
+    /// (orders given on the bar before) or its close (<see cref="StrategyProperties.FillOnBarClose"/>).
+    /// </summary>
+    private void FillMarketOrders(int index, Ohlcv bar, double price, List<FillInfo> fills)
+    {
+        var closes = _pendingCloses.ToList();
+        _pendingCloses.Clear();
+        var market = _pending.Where(p => p.Order.Kind == OrderKind.Market).OrderBy(p => p.Seq).ToList();
+        foreach (var m in market) _pending.Remove(m);
+
+        foreach (var entry in market)
+        {
+            double fillPrice = _fill.MarketEntry(price, entry.Order.Side, _props);
+            double qty = ResolveQuantity(entry.Order, fillPrice, entry, out var why);
+            if (!(qty > 0) || !double.IsFinite(qty))
+            {
+                _notes.Add($"Entry {entry.Order.Id} was skipped: {why ?? "its size is not above zero"}.");
+                _legs.RemoveAll(l => l.Waiting == entry);
+                continue;
+            }
+
+            // An entry with a whole-position close beside it is a reversal: both legs fill at the
+            // one price the entry gets, which is the replay's behaviour since it began.
+            var beside = closes.FirstOrDefault(c => string.IsNullOrEmpty(c.FromEntry) && c.Quantity == null && c.Portion >= 1.0);
+            if (beside != null && _lots.Count > 0)
+            {
+                closes.Remove(beside);
+                CloseEverything(index, bar, fillPrice, beside.Reason ?? "Closed", beside.Id, fills);
+            }
+
+            TryOpen(index, bar, entry, fillPrice, qty, noExit: false, fills);
+        }
+
+        // A close with no entry beside it exits like any other exit: against the trader.
+        foreach (var close in closes) ExecuteClose(close, index, bar, price, fills);
+    }
+
+    /// <summary>Terminal rules: a resting entry waits for the market to reach it (section 7.1 items 3 and 6).</summary>
+    private void FillResting(int index, Ohlcv bar, IRestingFillModel model, List<FillInfo> fills)
+    {
+        foreach (var entry in _pending.Where(p => p.Order.Kind != OrderKind.Market).OrderBy(p => p.Seq).ToList())
+        {
+            if (!_pending.Contains(entry)) continue;   // cancelled by an OCA partner this bar
+
+            double? price = model.TryFillResting(entry.Order, entry.StopTriggered, bar, _props, out bool triggered);
+            if (triggered) entry.StopTriggered = true;
+            if (price is not double fillPrice) continue;
+            FillPending(index, bar, entry, fillPrice, fills);
+        }
+    }
+
+    /// <summary>A resting entry has been reached and fills at <paramref name="fillPrice"/>.</summary>
+    private void FillPending(int index, Ohlcv bar, PendingEntry entry, double fillPrice, List<FillInfo> fills)
+    {
+        _pending.Remove(entry);
+        double qty = ResolveQuantity(entry.Order, fillPrice, entry, out var why) - entry.Reduced;
+        if (!(qty > 0) || !double.IsFinite(qty))
+        {
+            _notes.Add($"Entry {entry.Order.Id} was skipped: {why ?? "it had no usable size"}.");
+            _legs.RemoveAll(l => l.Waiting == entry);
+            return;
+        }
+        // It filled inside this bar, in an order nobody can know: it is not stopped out on the bar
+        // it filled on (7.1 item 7).
+        TryOpen(index, bar, entry, fillPrice, qty, noExit: true, fills);
+    }
+
+    /// <summary>
+    /// Opens the entry as a lot, after the pyramiding and reversal rules: the same side adds while
+    /// the count of open entries is under the limit; the other side closes the whole position at
+    /// this one price and opens the new one.
+    /// </summary>
+    private bool TryOpen(int index, Ohlcv bar, PendingEntry entry, double fillPrice, double qty, bool noExit,
+        List<FillInfo> fills)
+    {
+        if (_lots.Count > 0)
+        {
+            if (_lots[0].Side == entry.Order.Side)
+            {
+                if (_lots.Count >= _props.PyramidingLimit)
+                {
+                    _notes.Add($"Entry {entry.Order.Id} was skipped: pyramiding limit {_props.PyramidingLimit}");
+                    _legs.RemoveAll(l => l.Waiting == entry);
+                    return false;
+                }
+            }
+            else
+            {
+                CloseEverything(index, bar, fillPrice, $"Reversed by entry {entry.Order.Id}", entry.Order.Id, fills);
+            }
+        }
+
+        OpenLot(index, bar, entry, fillPrice, qty, noExit, fills);
+        OcaAfterEntry(entry, qty);
+        return true;
+    }
+
+    private void OpenLot(int index, Ohlcv bar, PendingEntry entry, double fillPrice, double qty, bool noExit,
+        List<FillInfo> fills)
+    {
+        // The entry is charged UNCONDITIONALLY: a reversal pays to get out and pays again to get in.
+        double entryCommission = _fill.Commission(fillPrice, qty, _props);
+        _equity -= entryCommission;
+
+        var lot = new Lot
+        {
+            Id = entry.Order.Id,
+            Side = entry.Order.Side,
+            EntryPrice = fillPrice,
+            InitialQty = qty,
+            Remaining = qty,
+            Time = bar.Date,
+            BarIndex = index,
+            Comment = entry.Order.Comment,
+            EntryCommission = entryCommission,
+            Snapshot = entry.Snapshot,
+            PositionId = ++_positionId,
+            NoExitBar = noExit ? index : -1,
+        };
+        _lots.Add(lot);
+
+        // The exits that waited for this entry now belong to the lot, priced from its own fill.
+        foreach (var leg in _legs.Where(l => l.Waiting == entry).ToList())
+        {
+            leg.Waiting = null;
+            leg.Lot = lot;
+            Attach(leg, lot);
+        }
+
+        fills.Add(new FillInfo(entry.Order.Id, entry.Order.Id, entry.Order.Side, qty, fillPrice, bar.Date,
+            IsEntry: true, entry.Order.Comment ?? "Entry", entryCommission));
+    }
+
+    /// <summary>Closes every open lot at one price and one reason (a reversal, or a whole-position close beside an entry).</summary>
+    private void CloseEverything(int index, Ohlcv bar, double price, string reason, string exitId, List<FillInfo> fills)
+    {
+        foreach (var lot in _lots.ToList())
+            BookExit(lot, index, bar, lot.Remaining, price, reason, exitId, reason, fills, stop: false, target: false);
+    }
+
+    /// <summary>A close given on an earlier bar, executed at <paramref name="price"/> (against the trader).</summary>
+    private void ExecuteClose(CloseOrder close, int index, Ohlcv bar, double price, List<FillInfo> fills)
+    {
+        var targets = (string.IsNullOrEmpty(close.FromEntry)
+            ? _lots.ToList()
+            : _lots.Where(l => l.Id == close.FromEntry).ToList());
+        double open = targets.Sum(l => l.Remaining);
+        if (open <= 0) return;
+
+        double want = close.Quantity ?? (close.Portion >= 1.0 ? open : open * close.Portion);
+        want = Math.Min(want, open);
+        string reason = close.Reason ?? "Closed by the strategy";
+
+        foreach (var lot in targets)   // oldest first
+        {
+            if (want <= ManagedExitRules.QuantityEpsilon) break;
+            double take = Math.Min(lot.Remaining, want);
+            double px = _fill.Exit(price, lot.Side, _props);
+            BookExit(lot, index, bar, take, px, reason, close.Id, reason, fills, stop: false, target: false);
+            want -= take;
+        }
+    }
+
+    private double ResolveQuantity(EntryOrder order, double price, PendingEntry? entry, out string? why)
+    {
+        why = null;
+        if (order.Quantity.HasValue) return order.Quantity.Value;
+        switch (_props.SizeMode)
+        {
+            case SizeMode.FixedQuantity: return _props.SizeValue;
+            case SizeMode.FixedCash: return price > 0 ? _props.SizeValue / price : 0.0;
+            case SizeMode.PercentOfEquity: return price > 0 ? _equity * _props.SizeValue / 100.0 / price : 0.0;
+            case SizeMode.RiskToStop:
+            {
+                // Size so that the loss at the stop is SizeValue percent of equity.
+                double? distance = StopDistance(entry, price);
+                if (distance is not double d || !(d > 0))
+                {
+                    why = "its size is set by the risk to the stop and it has no stop";
+                    return 0.0;
+                }
+                return _equity * _props.SizeValue / 100.0 / d;
+            }
+            default: return 0.0;
+        }
+    }
+
+    /// <summary>How far the first loss-bearing exit waiting on this entry sits from the fill price.</summary>
+    private double? StopDistance(PendingEntry? entry, double price)
+    {
+        if (entry == null) return null;
+        foreach (var leg in _legs.Where(l => l.Waiting == entry).OrderBy(l => l.Seq))
+        {
+            var s = leg.Spec;
+            if (s.LossPrice is double lp) return Math.Abs(price - lp);
+            if (s.LossDistance is double ld) return ld;
+            if (s.Trail?.OffsetPrice is double off) return off;
+        }
+        return null;
+    }
+}

@@ -283,7 +283,7 @@ public class StrategyBacktester : IStrategyBacktester
             CommissionRate: config.CommissionRate, SlippagePercent: config.SlippagePercent,
             SpreadPercent: config.SpreadPercent, PyramidingLimit: 1);
         var carry = new CarryTerms(config.FundingRatePerInterval, config.FundingIntervalHours, config.BorrowRateAnnual);
-        var broker = new SimulatedBroker(props, carry, new TerminalFillModel(), data);
+        var broker = new SimulatedBroker(props, carry, null, data);
         var adapter = new SignalStrategyAdapter(strategy, props, sizer, config.AllowReverseOnSignal,
             config.SameSideSignal, restingEntries: RestingLimitEntries, notifyFills: NotifyStrategyOfFills);
         var runner = new StrategyRunner(adapter, broker, new RunnerOptions(

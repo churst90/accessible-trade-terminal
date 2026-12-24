@@ -28,6 +28,15 @@ internal interface IStrategyBroker
     /// </summary>
     IReadOnlyList<FillInfo> ProcessBar(int index, Ohlcv bar, Ohlcv? previous, bool lastBar);
 
+    /// <summary>
+    /// With <see cref="StrategyProperties.FillOnBarClose"/>, fills the market orders given on this
+    /// bar at its close. Called by the runner after the strategy has run. Otherwise nothing.
+    /// </summary>
+    IReadOnlyList<FillInfo> FillAtBarClose(int index, Ohlcv bar);
+
+    /// <summary>The fill rules this broker runs under.</summary>
+    FillRules Rules { get; }
+
     /// <summary>Marks equity at the bar's close, for drawdown and the equity curve.</summary>
     void MarkToMarket(int index, Ohlcv bar);
 
