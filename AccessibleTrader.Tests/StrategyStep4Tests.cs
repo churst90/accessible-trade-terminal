@@ -89,14 +89,14 @@ namespace AccessibleTrader.Tests
         }
 
         // Same orders, bar 3 is 100/103/102/102.5: it fires at 102 and the low of 102 never reaches
-        // the limit of 101.5, so the limit rests. Bar 4 is 102/102/101/101.5: it touches 101.5 and
-        // fills there (the open of 102 is above the limit, so no better price).
+        // the limit of 101.5, so the limit rests. Bar 4 is 101.8/101.9/101/101.5: its high is under the
+        // stop, so only a limit that is already resting can fill; it touches 101.5 and fills there.
         [Fact]
         public void A_stop_limit_buy_that_fired_keeps_its_limit_resting_for_later_bars()
         {
             var bars = Flat(12);
             Set(bars, 3, 100, 103, 102, 102.5);
-            Set(bars, 4, 102, 102, 101, 101.5);
+            Set(bars, 4, 101.8, 101.9, 101, 101.5);
             var o = Go(Props(), bars, (i, c) => { if (i == 2) c.Entry(Buy("s", limit: 101.5, stop: 102)); });
 
             var e = Assert.Single(o.Entries);
@@ -406,6 +406,23 @@ namespace AccessibleTrader.Tests
         // The protective order with Portion 1 covers what is left after a rung: entry 4, rung takes 2 at
         // 103 (bar 5), then the stop at 98 takes the remaining 2 (bar 7 low 97.5). The stop has been
         // "moved" (AfterFirstTarget None leaves the price alone), and the legacy reason says so.
+        // An exit that names a quantity larger than the entry closes only what is left: 2, not 5.
+        [Fact]
+        public void An_exit_quantity_is_capped_at_what_is_left()
+        {
+            var bars = Flat(12);
+            Set(bars, 5, 100, 103.5, 99, 103);
+            var o = Go(Props(), bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("A", 2));
+                c.Exit(new ExitOrder("t", "A", 103, null, null, Quantity: 5));
+            });
+
+            Assert.Equal(2.0, Assert.Single(o.Trades).Quantity, 9);
+            Assert.Equal(2.0, o.Fills.Where(f => !f.IsEntry).Sum(f => f.Quantity), 9);
+        }
+
         [Fact]
         public void A_protective_stop_covers_what_is_left_after_a_rung()
         {
@@ -638,7 +655,7 @@ namespace AccessibleTrader.Tests
             {
                 if (i != 2) return;
                 c.Entry(Buy("up", 1, limit: 99, group: "g"));
-                c.Entry(Sell("down", 1, limit: 101, group: "g"));
+                c.Entry(Sell("down", 5, limit: 101, group: "g"));
             });
 
             Assert.Equal("up", Assert.Single(o.Entries).OrderId);
@@ -689,10 +706,11 @@ namespace AccessibleTrader.Tests
             });
 
             Assert.Equal("A", Assert.Single(o.Entries).OrderId);
+            Assert.DoesNotContain(o.Result.Notes, n => n.Contains("skipped"));   // cancelled, not tried and skipped
         }
 
-        // Exits in one group: the stop and the target are separate orders. Bar 5 reaches the target
-        // (103), which cancels the stop; bar 6 trades to 96 and nothing fills.
+        // Exits in one group: the stop and a half-size target are separate orders. Bar 5 reaches the target
+        // (103) and closes 1 of 2, which cancels the stop; bar 6 trades to 96 and nothing fills.
         [Fact]
         public void A_group_of_exits_cancels_the_rest_when_one_fills()
         {
@@ -703,12 +721,13 @@ namespace AccessibleTrader.Tests
             {
                 if (i != 2) return;
                 c.Entry(Buy("A", 2));
-                c.Exit(new ExitOrder("tp", "A", 103, null, null, OcaGroup: "x"));
+                c.Exit(new ExitOrder("tp", "A", 103, null, null, Portion: 0.5, OcaGroup: "x"));
                 c.Exit(new ExitOrder("sl", "A", null, 98, null, OcaGroup: "x"));
             });
 
-            var t = Assert.Single(o.Trades);
-            Assert.Equal((103.0, 2.0), (t.ExitPrice, t.Quantity));
+            // The rung takes 1 of 2 and cancels the stop in its group, so the 96 of bar 6 stops nothing.
+            Assert.Equal(new[] { (103.0, 1.0, "TP rung hit at 103.0000"), (100.0, 1.0, "End of data") },
+                o.Trades.Select(t => (t.ExitPrice, t.Quantity, t.ExitReason)).ToArray());
         }
 
         // ── Sizing ───────────────────────────────────────────────────────────
