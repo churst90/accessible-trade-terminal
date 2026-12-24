@@ -19,10 +19,11 @@ public enum OcaType
 /// the strategy's default size property". Giving the same <see cref="Id"/> again while the first
 /// order is still waiting replaces it.
 ///
-/// <para>Same side as the open position: a new id adds to it while the count of open entries is
+/// <para>Same side as the open position: the entry adds to it while the count of open entries is
 /// under <see cref="StrategyProperties.PyramidingLimit"/>, otherwise it is skipped and the result
-/// says so. An id that is already open adds nothing. Opposite side: the whole position is closed
-/// and the new entry opened, both at the one fill (a reversal), whatever the pyramiding limit.</para>
+/// says so. The id need not be new: with a limit of 2, "Long" given twice is two open entries both
+/// named "Long", as TradingView does. Opposite side: the whole position is closed and the new entry
+/// opened, both at the one fill (a reversal), whatever the pyramiding limit.</para>
 /// </summary>
 /// <param name="Limit">The most a buy will pay, the least a sell will take. Waits until the market reaches it.</param>
 /// <param name="Stop">Triggers when the market trades through it, then fills as a market order. With <paramref name="Limit"/> as well, it is a stop-limit: the stop triggers, then the limit waits.</param>
