@@ -95,7 +95,8 @@ public class PineStrategyCommandTests
         Assert.Equal("long", row[1]);
         Assert.Equal("2026-01-05T03:00:00Z", row[2]);
         Assert.Equal("100.02", row[3]);
-        Assert.Equal("Close Long", row[4]);
+        // The exit id is the close order's id; its comment ("Close Long") is a separate field.
+        Assert.Equal("close Long", row[4]);
         Assert.Equal("2026-01-05T05:00:00Z", row[5]);
         Assert.Equal("99.98", row[6]);
         Assert.Equal("1", row[7]);
