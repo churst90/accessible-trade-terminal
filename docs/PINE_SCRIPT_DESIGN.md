@@ -538,6 +538,12 @@ Paper and, later, live use the same brokers as every strategy, so the pyramiding
 refusal apply. Live is step 6 of the strategy design and needs Cody's go. Results are read in the
 existing results dialog, whose first line names the rules used.
 
+**Built so far (2026-12-24).** The Pine lane is built and tested on the shared contract: declaration to
+properties with refusals, `strategy.*` orders and reads on `IStrategyContext`, `PineStrategy` as an
+`IRunnableStrategy`, and `StrategyLab pine-strategy` to print properties, refusals and trades as CSV.
+TradingView fill rules and the broker-side features (pyramiding, brackets, tick distances, OCA reduce)
+are not built yet. Every other `strategy.*` name is refused by name at check time.
+
 ## Verification
 
 ### The conformance bank (phase 0, grows every phase)
