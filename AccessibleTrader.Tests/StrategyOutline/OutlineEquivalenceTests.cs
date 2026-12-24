@@ -111,6 +111,48 @@ public sealed class OutlineEquivalenceTests
 
         yield return new object[]
         {
+            "Score over a false And whose true signal still scores",
+            OutlineTestSupport.Spec(OutlineTestSupport.Score(2,
+                OutlineTestSupport.And(
+                    OutlineTestSupport.Osc("up", LeafOperator.GreaterThan, 50, score: 2),
+                    OutlineTestSupport.Marker("marker", score: 1)))),
+            false
+        };
+
+        yield return new object[]
+        {
+            "Score over a Not, a nested Score and a Sequence",
+            OutlineTestSupport.Spec(OutlineTestSupport.Score(2,
+                OutlineTestSupport.Not(OutlineTestSupport.Osc("hi", LeafOperator.GreaterThan, 70, score: 1)),
+                OutlineTestSupport.Score(1,
+                    OutlineTestSupport.Marker("m", score: 1),
+                    OutlineTestSupport.Osc("lo", LeafOperator.LessThan, 30, score: 1)),
+                OutlineTestSupport.Sequence(
+                    OutlineTestSupport.Marker("s1", within: 4, score: 5),
+                    OutlineTestSupport.Marker("s2", within: 2, score: 5)))),
+            false
+        };
+
+        yield return new object[]
+        {
+            "Score with a negative-point leaf, clamped to 0",
+            OutlineTestSupport.Spec(OutlineTestSupport.Score(null,
+                OutlineTestSupport.Osc("neg", LeafOperator.GreaterThan, 50, score: -1),
+                OutlineTestSupport.Marker("one", score: 1))),
+            false
+        };
+
+        yield return new object[]
+        {
+            "And with an empty Score of threshold 0",
+            OutlineTestSupport.Spec(OutlineTestSupport.And(
+                OutlineTestSupport.Marker("m"),
+                OutlineTestSupport.Score(0))),
+            true
+        };
+
+        yield return new object[]
+        {
             "Single leaf at the top",
             OutlineTestSupport.Spec(OutlineTestSupport.Marker("only")),
             false
@@ -176,6 +218,54 @@ public sealed class OutlineEquivalenceTests
         Assert.Equal(spec.RoslynSource, rebuilt.RoslynSource);
         Assert.Equal(spec.Provenance, rebuilt.Provenance);
         Assert.Equal(risk, rebuilt.Risk);
+    }
+
+    // Outlines the migrator did not produce: their old-tree form must still mean the same thing.
+    [Fact]
+    public void ToSpec_of_none_of_several_signals_evaluates_the_same_on_every_bar()
+    {
+        var outline = OutlineTestSupport.Outline(new[]
+        {
+            new OutlineCondition("Entry condition", ConditionKind.NoneOf, new[]
+            {
+                OutlineTestSupport.SignalMember(OutlineTestSupport.Osc("osc", LeafOperator.GreaterThan, 50), points: 1),
+                OutlineTestSupport.SignalMember(OutlineTestSupport.Marker("marker"), points: 1),
+            }, null, PointsRule.TrueSignalsInside, null),
+        });
+        AssertOutlineMatchesItsSpec(outline, "none of two signals");
+    }
+
+    [Fact]
+    public void In_this_order_uses_the_member_bars_not_the_signal_own_count()
+    {
+        var outline = OutlineTestSupport.Outline(new[]
+        {
+            new OutlineCondition("Entry condition", ConditionKind.InThisOrder, new[]
+            {
+                OutlineTestSupport.SignalMember(OutlineTestSupport.Marker("first", within: 1), points: 1, bars: 5),
+                OutlineTestSupport.SignalMember(OutlineTestSupport.Marker("second", within: 1), points: 1, bars: 3),
+                OutlineTestSupport.SignalMember(OutlineTestSupport.Marker("third", within: 1), points: 1, bars: 0),
+            }, null, PointsRule.TrueSignalsInside, null),
+        });
+        AssertOutlineMatchesItsSpec(outline, "in this order with member bars");
+    }
+
+    private static void AssertOutlineMatchesItsSpec(StrategyOutline outline, string label)
+    {
+        var spec = new OutlineMigrator().ToSpec(outline);
+        var inner = OutlineTestSupport.Evaluator();
+        var outlineEvaluator = new OutlineConditionEvaluator(inner);
+        int trues = 0, falses = 0;
+        for (int i = 0; i < OutlineTestSupport.Bars.Count; i++)
+        {
+            var history = new PrefixHistory(OutlineTestSupport.Bars, i + 1);
+            bool viaOutline = outlineEvaluator.Evaluate(outline, "Entry condition", history, OutlineTestSupport.State);
+            bool viaTree = inner.Evaluate(spec.Conditions, history, OutlineTestSupport.State).OverallTrue;
+            if (viaOutline != viaTree)
+                Assert.Fail($"{label} differs first at bar {i}: outline={viaOutline}, tree={viaTree}.");
+            if (viaTree) trues++; else falses++;
+        }
+        Assert.True(trues >= 3 && falses >= 3, $"{label}: true on {trues} bars, false on {falses}.");
     }
 
     [Fact]

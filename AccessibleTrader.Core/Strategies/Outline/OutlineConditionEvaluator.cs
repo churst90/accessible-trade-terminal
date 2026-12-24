@@ -35,7 +35,13 @@ public sealed class OutlineConditionEvaluator
             if (!visiting.Add(condition.Name)) return new ConditionResult(false, 0);
 
             ConditionResult result;
-            if (condition.Kind == ConditionKind.InThisOrder)
+            // A condition with no members is false whatever its kind, as an empty group is in the
+            // old evaluator; without this "at least 0 points" of nothing would be true.
+            if (condition.Members.Count == 0)
+            {
+                result = new ConditionResult(false, 0);
+            }
+            else if (condition.Kind == ConditionKind.InThisOrder)
             {
                 result = EvalInThisOrder(condition);
             }
