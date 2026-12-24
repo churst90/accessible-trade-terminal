@@ -185,5 +185,38 @@ namespace AccessibleTrader.Tests
             var t = Assert.Single(o.Trades);
             Assert.Equal(("End of data", 100.5), (t.ExitReason, t.ExitPrice));
         }
+
+        // Review item 1. Buy limit 99.5 with 0.5 price units of slippage. Bar 3 is 100/101/99/100: the
+        // high and the low are both 1 from the open, a tie goes to the low, so the path is 100, 99, 101,
+        // 100 and the limit is met going down at 99.5. A limit entry pays no slippage: 99.5, not 100.
+        [Fact]
+        public void A_limit_entry_pays_no_slippage()
+        {
+            var o = Go(Tv(slippage: 0.5), Flat(8), (i, c) => { if (i == 2) c.Entry(Buy("A", 1, limit: 99.5)); });
+
+            Assert.Equal(99.5, Assert.Single(o.Entries).Price, 9);
+        }
+
+        // Review item 2. Long fills at 100 on bar 3 (100/100.5/99.8/100: the low 99.8 is nearer, no
+        // trigger of the initial stop at 99). Trail with no activation, offset 1: stop 99 at the fill,
+        // 99.5 after bar 3. Bar 4 is 103/104/100/101: path 103, 104, 100, 101. At the open best is 103
+        // (stop 102); at the high best is 104 (stop 103); going down to 100 the stop at 103 fills at 103.
+        // Without the update at the high the stop would still be 102 and fill there.
+        [Fact]
+        public void A_price_trail_follows_each_vertex_of_the_path_within_the_bar()
+        {
+            var bars = Flat(12);
+            Set(bars, 3, 100, 100.5, 99.8, 100);
+            Set(bars, 4, 103, 104, 100, 101);
+            var o = Go(Tv(), bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("A", 1));
+                c.Exit(new ExitOrder("trail", "A", null, null, new TrailSpec(null, 1, null)));
+            });
+
+            var t = Assert.Single(o.Trades);
+            Assert.Equal((103.0, "Trailing stop hit", bars[4].Date), (t.ExitPrice, t.ExitReason, t.ExitTime));
+        }
     }
 }

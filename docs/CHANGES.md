@@ -18,7 +18,8 @@ All notable changes to this project will be documented in this file.
 - Closed trades carry their pro-rata share of the entry commission: `TradeInfo.Pnl` is net of it and `Commission` is entry share plus exit. Equity is unchanged. No golden moved.
 - `StrategyProperties.FillRules` picks Terminal (default) or TradingView: bar path open, nearer extreme, other extreme, close; slippage in price units; no spread or carry; the result reports the rules used.
 - C# strategies that implement `IRunnableStrategy` compile and run through the runner on the in-process development path; the sandboxed worker refuses them with a reason. Their orders are not look-ahead checked yet.
-- Tests: 77 hand-bar tests plus 18 seeded property cases; 32 sabotages, survivors listed in TODO.
+- Tests: 90 step 4 tests (70 hand-bar Terminal, 14 TradingView, 2 script, plus 18 seeded property cases counted among them; every rule has a hand-worked expectation beside it). 46 sabotages in all: 32 mine, then 11 survivors found by an independent review (limit entry slippage under TradingView, trail ratchet at path vertices, percent-of-equity divisor, trail-offset risk distance, close from one entry, partial close beside an entry, trail activation direction long and short, no-activation trail stop, exit-group copies, reduce on a fixed-quantity sibling, open-trade commission share), all now pinned and red under their sabotage.
+- Not verified against TradingView: percent-of-equity sizing uses realized equity (capital plus closed profit minus entry commissions), without open profit; TradingView's strategy.equity includes open profit, so a pyramided add can size differently there.
 
 
 **Higher-timeframe leaves with no timeframe service, 2026-12-24.** Local main, not pushed, not heard. Decision 9 of `docs/STRATEGY_DESIGN.md`, done after step 3 as its own change.

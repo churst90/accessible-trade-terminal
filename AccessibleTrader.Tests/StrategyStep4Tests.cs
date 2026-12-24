@@ -838,5 +838,202 @@ namespace AccessibleTrader.Tests
             Assert.Equal(4.0, o.Trades.Sum(t => t.Quantity), 9);
             Assert.Equal(3, o.Trades.Count);
         }
+
+        // ── Review round: rules pinned after an independent sabotage run ─────
+
+        // Item 3. 10 percent of 10000 at a fill of 100 is 10 units.
+        [Fact]
+        public void Percent_of_equity_sizes_as_equity_times_percent_over_fill_price()
+        {
+            var o = Go(Props(mode: SizeMode.PercentOfEquity, size: 10), Flat(8),
+                (i, c) => { if (i == 2) c.Entry(new EntryOrder("A", OrderSide.Buy, null, null, null)); });
+
+            Assert.Equal(10.0, Assert.Single(o.Entries).Quantity, 9);
+        }
+
+        // Item 3, the open-profit question. Equity here is REALIZED equity (capital + closed profit
+        // - entry commissions); open profit is not in it. A is 10 units at 100. B fills at bar 4's open of
+        // 120: A has 200 of open profit, but B is sized on 10000: 10000 * 10 / 100 / 120 = 8.3333 (it
+        // would be 8.5 if open profit counted). TradingView's strategy.equity includes open profit:
+        // this difference is unverified against TradingView and is noted in CHANGES.
+        [Fact]
+        public void A_pyramided_add_is_sized_on_realized_equity_without_open_profit()
+        {
+            var bars = Flat(12);
+            Set(bars, 4, 120, 121, 119, 120);
+            var o = Go(Props(pyramiding: 2, mode: SizeMode.PercentOfEquity, size: 10), bars, (i, c) =>
+            {
+                if (i == 2) c.Entry(new EntryOrder("A", OrderSide.Buy, null, null, null));
+                if (i == 3) c.Entry(new EntryOrder("B", OrderSide.Buy, null, null, null));
+            });
+
+            Assert.Equal(new[] { 10.0, 10000.0 * 10 / 100 / 120 }, o.Entries.Select(e => e.Quantity).ToArray());
+        }
+
+        // Item 4. Risk 1 percent of 10000 = 100 with only a trail of offset 5: distance 5, so 20 units.
+        [Fact]
+        public void Risk_to_stop_with_only_a_trail_uses_the_trail_offset_as_the_distance()
+        {
+            var o = Go(Props(mode: SizeMode.RiskToStop, size: 1.0), Flat(12), (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(new EntryOrder("A", OrderSide.Buy, null, null, null));
+                c.Exit(new ExitOrder("t", "A", null, null, new TrailSpec(null, 5, null)));
+            });
+
+            Assert.Equal(20.0, Assert.Single(o.Entries).Quantity, 9);
+        }
+
+        // Item 5. A and B are open (1 each). A close from entry A on bar 5 closes A at bar 6's open and
+        // leaves B to the end of the data.
+        [Fact]
+        public void A_close_from_one_entry_leaves_the_other_entry_open()
+        {
+            var o = Go(Props(pyramiding: 2), Flat(12), (i, c) =>
+            {
+                if (i == 2) c.Entry(Buy("A", 1));
+                if (i == 3) c.Entry(Buy("B", 1));
+                if (i == 5) c.Close(new CloseOrder("c", Reason: "only A", FromEntry: "A"));
+            });
+
+            Assert.Equal(new[] { ("A", "only A"), ("B", "End of data") },
+                o.Trades.Select(t => (t.EntryId, t.ExitReason)).ToArray());
+        }
+
+        // Item 6. Long A of 2, then on bar 5 a half close and a same-side add B of 1 together. The half
+        // close is not the reversal close (it is not the whole position): it runs after the entry, as any
+        // close does, so it is half of the 3 now open, 1.5, taken FIFO from A. A closes 1.5 with reason
+        // "half"; the other 0.5 of A and all of B run to the end. (Taken for the reversal close it would
+        // close all of A, 2, at the entry's price.)
+        [Fact]
+        public void A_partial_close_beside_an_entry_is_not_taken_for_a_reversal_close()
+        {
+            var o = Go(Props(pyramiding: 2), Flat(12), (i, c) =>
+            {
+                if (i == 2) c.Entry(Buy("A", 2));
+                if (i == 5)
+                {
+                    c.Close(new CloseOrder("c", 0.5, "half"));
+                    c.Entry(Buy("B", 1));
+                }
+            });
+
+            Assert.Equal(new[] { ("A", 1.5, "half"), ("A", 0.5, "End of data"), ("B", 1.0, "End of data") },
+                o.Trades.Select(t => (t.EntryId, t.Quantity, t.ExitReason)).OrderBy(x => x.Item3 == "half" ? 0 : 1)
+                    .ThenBy(x => x.Item1).ToArray());
+        }
+
+        // Item 7, a long. Activation distance 2 from the fill of 100 is 102. Bar 4 only reaches 101.5, so
+        // the trail never starts and nothing stops the long (a wrong direction would put activation at 98,
+        // start trailing at once and stop it on the later bars). It runs to the end of the data.
+        [Fact]
+        public void A_trail_activation_distance_is_measured_up_from_a_long_fill()
+        {
+            var bars = Flat(12);
+            Set(bars, 4, 101, 101.5, 100.2, 100.5);
+            var o = Go(Props(), bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("A", 1));
+                c.Exit(new ExitOrder("t", "A", null, null, new TrailSpec(null, 1, null, ActivationDistance: 2)));
+            });
+
+            Assert.Equal("End of data", Assert.Single(o.Trades).ExitReason);
+        }
+
+        // Item 7, a short. The same trail from a short fill of 100 activates at 98 (down, the profit
+        // direction). Bar 4 only reaches 98.5, so it never starts.
+        [Fact]
+        public void A_trail_activation_distance_is_measured_down_from_a_short_fill()
+        {
+            var bars = Flat(12);
+            Set(bars, 4, 99, 99.8, 98.5, 99.5);
+            var o = Go(Props(), bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Sell("A", 1));
+                c.Exit(new ExitOrder("t", "A", null, null, new TrailSpec(null, 1, null, ActivationDistance: 2)));
+            });
+
+            Assert.Equal("End of data", Assert.Single(o.Trades).ExitReason);
+        }
+
+        // Item 8. A trail with no activation is a stop 2 behind the fill at once: 98. Bar 3 (the fill bar,
+        // 100/101/97.5/100) trades to 97.5, so it stops at 98 on that very bar, before any later bar moves it.
+        [Fact]
+        public void A_trail_with_no_activation_is_a_stop_one_offset_behind_the_fill_from_the_start()
+        {
+            var bars = Flat(12);
+            Set(bars, 3, 100, 101, 97.5, 100);
+            var o = Go(Props(), bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("A", 1));
+                c.Exit(new ExitOrder("t", "A", null, null, new TrailSpec(null, 2, null)));
+            });
+
+            var t = Assert.Single(o.Trades);
+            Assert.Equal((98.0, 3), (t.ExitPrice, (int)(t.ExitTime - T0).TotalHours));
+        }
+
+        // Item 9. One exit (id "s", group "g", profit distance 3) with no entry named covers A and B
+        // separately. A fills at 100 (bar 3's open) so its target is 103; B fills at 104 (bar 4's open) so
+        // its target is 107. Bar 5 (104/105/103.5/104) reaches 103 only: A's target fills. Bar 6
+        // (105/107.5/105/106) reaches 107: B's copy of the same exit survived A's group and fills too.
+        [Fact]
+        public void When_one_entrys_copy_of_an_exit_fills_the_same_exit_on_the_other_entry_survives()
+        {
+            var bars = Flat(12);
+            Set(bars, 4, 104, 104.5, 103.5, 104);
+            Set(bars, 5, 104, 105, 103.5, 104);
+            Set(bars, 6, 105, 107.5, 105, 106);
+            var o = Go(Props(pyramiding: 2), bars, (i, c) =>
+            {
+                if (i == 2) c.Entry(Buy("A", 1));
+                if (i == 3) c.Entry(Buy("B", 1));
+                if (i == 4) c.Exit(new ExitOrder("s", "", null, null, null, ProfitDistance: 3, OcaGroup: "g"));
+            });
+
+            Assert.Equal(new[] { ("A", "TP rung hit at 103.0000"), ("B", "TP rung hit at 107.0000") },
+                o.Trades.Select(t => (t.EntryId, t.ExitReason)).ToArray());
+        }
+
+        // Item 10. X (1, from the properties' fixed size) and Y (no quantity of its own, so the
+        // properties' fixed size of 1 too) share a reduce group. Both limits are touched on bar 3; X fills
+        // 1, which takes all of Y: Y is gone quietly (no entry, and no "skipped" note).
+        [Fact]
+        public void An_oca_reduce_takes_all_of_a_sibling_sized_by_the_fixed_quantity_property()
+        {
+            var o = Go(Props(pyramiding: 2), Flat(8), (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("X", 1, limit: 99.5, group: "g", oca: OcaType.Reduce));
+                c.Entry(new EntryOrder("Y", OrderSide.Buy, null, 99.2, null, "g", null, OcaType.Reduce));
+            });
+
+            Assert.Equal("X", Assert.Single(o.Entries).OrderId);
+            Assert.DoesNotContain(o.Result.Notes, n => n.Contains("skipped"));
+        }
+
+        // Item 11. 1 percent commission. A of 2 at 100 pays 2.00 to get in. A target for 1 at 101 (bar 3
+        // reaches it) closes half; the open trade left is 1 unit and carries half of the entry commission, 1.00.
+        [Fact]
+        public void An_open_trade_after_a_partial_exit_carries_only_its_remaining_share_of_the_entry_commission()
+        {
+            IReadOnlyList<TradeInfo>? open = null;
+            Go(Props(commission: 0.01), Flat(12), (i, c) =>
+            {
+                if (i == 2)
+                {
+                    c.Entry(Buy("A", 2));
+                    c.Exit(new ExitOrder("tp", "A", 101, null, null, Quantity: 1));
+                }
+                if (i == 6) open = c.OpenTrades.ToList();
+            });
+
+            var t = Assert.Single(open!);
+            Assert.Equal(1.0, t.Quantity, 9);
+            Assert.Equal(1.0, t.Commission, 9);
+        }
     }
 }
