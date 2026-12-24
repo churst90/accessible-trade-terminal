@@ -83,6 +83,8 @@ $app   = Join-Path $stage 'app'
 New-Item -ItemType Directory -Force -Path $app | Out-Null
 Copy-Item -Path (Join-Path $PublishDir '*') -Destination $app -Recurse -Force
 Copy-Item $launcherExe (Join-Path $stage 'Accessible Trader.exe')
+# A copy rides inside app\ so that, after an update, the launcher can replace itself with the new one.
+Copy-Item $launcherExe (Join-Path $stage 'app/launcher.exe')
 (Get-Content (Join-Path $PSScriptRoot 'README.txt') -Raw).Replace('{VERSION}', $Version).Replace('{RUNTIME}', $minRuntime) |
     Set-Content (Join-Path $stage 'README.txt') -NoNewline -Encoding utf8
 
@@ -97,7 +99,7 @@ $setupMarker = Join-Path $work 'update-package-setup.json'
 Set-Content $setupMarker -NoNewline -Encoding utf8 `
     -Value (@{ kind = 'windows-setup'; asset = 'AccessibleTrader-{version}-Windows-Setup.exe' } | ConvertTo-Json -Compress)
 
-$published = @(Get-ChildItem $PublishDir -Recurse -File).Count + 1   # + update-package.json
+$published = @(Get-ChildItem $PublishDir -Recurse -File).Count + 2   # + update-package.json and launcher.exe
 $staged    = @(Get-ChildItem $app -Recurse -File).Count
 if ($published -ne $staged) { throw "Staged $staged files into app\ from a publish of $published." }
 $loose = @(Get-ChildItem $stage -File | ForEach-Object Name)

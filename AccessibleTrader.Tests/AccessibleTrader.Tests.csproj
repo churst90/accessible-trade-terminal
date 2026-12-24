@@ -148,4 +148,10 @@
     <Copy SourceFiles="$(FixturePluginSource)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" Condition="Exists('$(FixturePluginSource)')" />
   </Target>
 
+  <!-- The launcher is a NativeAOT WinExe that no project references; its update swap is plain
+       file work, so the tests compile that one file in. -->
+  <ItemGroup>
+    <Compile Include="..\AccessibleTrader.Launcher\AppFolderSwap.cs" Link="Updates\AppFolderSwap.cs" />
+  </ItemGroup>
+
 </Project>

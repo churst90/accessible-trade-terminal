@@ -14,10 +14,18 @@ namespace AccessibleTrader.Launcher;
 /// is a console program and this exe has no console, so Windows gives the server its own
 /// console window: that window is the running server, and closing it stops it.
 /// </para>
+///
+/// <para>
+/// It also puts updates in place (docs/UPDATER_DESIGN.md section 5). The app, having unpacked a
+/// new version into <c>app.new</c>, starts this with <c>--apply-update &lt;its process id&gt;</c>
+/// and exits; this waits for it to end, swaps the folders (<see cref="AppFolderSwap"/>) and starts
+/// the new version with the arguments that follow. A finished <c>app.new</c> left waiting goes in
+/// at any start.
+/// </para>
 /// </summary>
 internal static partial class Program
 {
-    internal const string AppFolder = "app";
+    internal const string AppFolder = AppFolderSwap.AppFolder;
 #if WEBHOST
     internal const string AppExe = "AccessibleTrader.WebHost.exe";
 #else
@@ -26,7 +34,11 @@ internal static partial class Program
 
     private static int Main(string[] args)
     {
-        string dir = Path.Combine(AppContext.BaseDirectory, AppFolder);
+        string root = AppContext.BaseDirectory;
+        string self = Environment.ProcessPath ?? Path.Combine(root, "Accessible Trader.exe");
+        args = AppFolderSwap.BeforeStart(root, self, args, WaitForExit);
+
+        string dir = Path.Combine(root, AppFolder);
         string exe = Path.Combine(dir, AppExe);
 
         if (!File.Exists(exe))
@@ -55,6 +67,18 @@ internal static partial class Program
             Show($"Accessible Trader could not start {exe}.\n\n{ex.Message}");
             return 1;
         }
+    }
+
+    /// <summary>Waits for the app that asked for the update to end, for at most a minute.</summary>
+    private static void WaitForExit(int pid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            p.WaitForExit(TimeSpan.FromMinutes(1));
+        }
+        catch (ArgumentException) { }          // it has already ended
+        catch (InvalidOperationException) { }
     }
 
 #if WEBHOST

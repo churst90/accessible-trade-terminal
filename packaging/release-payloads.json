@@ -28,6 +28,12 @@
       "head": "the MAUI Windows desktop app",
       "required": [
         {
+          "file": "launcher.exe",
+          "why": "the launcher's own copy, for the in-app updater (docs/UPDATER_DESIGN.md section 5): after an update the launcher outside app\\ replaces itself with it. Without it every later fix to the launcher, the program that puts updates in place, never reaches a copy that updates itself",
+          "stagedBy": "packaging-script",
+          "script": "packaging/windows/package.ps1"
+        },
+        {
           "file": "update-package.json",
           "updateKind": "windows-zip",
           "why": "the in-app updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates from. Without it the updater is off and the user is never told of a new version; with the wrong kind or file name it downloads the wrong file and refuses it",
@@ -273,6 +279,12 @@
       "root": "AccessibleTrader-WebHost-*/",
       "head": "the Windows WebHost download's own top folder",
       "required": [
+        {
+          "file": "app/launcher.exe",
+          "why": "the launcher's own copy, for the in-app updater (docs/UPDATER_DESIGN.md section 5): after an update the launcher outside app\\ replaces itself with it. Without it every later fix to the launcher, the program that puts updates in place, never reaches a copy that updates itself",
+          "stagedBy": "packaging-script",
+          "script": "packaging/webhost/package.ps1"
+        },
         {
           "file": "app/update-package.json",
           "updateKind": "webhost-windows",
