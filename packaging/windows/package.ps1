@@ -86,7 +86,18 @@ Copy-Item $launcherExe (Join-Path $stage 'Accessible Trader.exe')
 (Get-Content (Join-Path $PSScriptRoot 'README.txt') -Raw).Replace('{VERSION}', $Version).Replace('{RUNTIME}', $minRuntime) |
     Set-Content (Join-Path $stage 'README.txt') -NoNewline -Encoding utf8
 
-$published = @(Get-ChildItem $PublishDir -Recurse -File).Count
+# The updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates
+# from. The zip says windows-zip; the installer leaves this one out and installs its own,
+# windows-setup, so an installed copy updates by running the next setup.
+$zipAsset = $ZipName.Replace($Version, '{version}')
+if ($zipAsset -notlike '*{version}*') { throw "The zip name $ZipName does not contain the version $Version." }
+Set-Content (Join-Path $stage 'app/update-package.json') -NoNewline -Encoding utf8 `
+    -Value (@{ kind = 'windows-zip'; asset = $zipAsset } | ConvertTo-Json -Compress)
+$setupMarker = Join-Path $work 'update-package-setup.json'
+Set-Content $setupMarker -NoNewline -Encoding utf8 `
+    -Value (@{ kind = 'windows-setup'; asset = 'AccessibleTrader-{version}-Windows-Setup.exe' } | ConvertTo-Json -Compress)
+
+$published = @(Get-ChildItem $PublishDir -Recurse -File).Count + 1   # + update-package.json
 $staged    = @(Get-ChildItem $app -Recurse -File).Count
 if ($published -ne $staged) { throw "Staged $staged files into app\ from a publish of $published." }
 $loose = @(Get-ChildItem $stage -File | ForEach-Object Name)
@@ -107,7 +118,8 @@ if (-not (Test-Path $iscc)) {
 $setupBase = "AccessibleTrader-$Version-Windows-Setup"
 $isccArgs = @(
     "/DAppVersion=$Version", "/DNumericVersion=$NumericVersion",
-    "/DSourceDir=$stage", "/DOutputBaseName=$setupBase", "/DMinRuntime=$minRuntime", "/O$OutDir")
+    "/DSourceDir=$stage", "/DOutputBaseName=$setupBase", "/DMinRuntime=$minRuntime",
+    "/DSetupMarker=$setupMarker", "/O$OutDir")
 if ($ico) { $isccArgs += "/DSetupIcon=$($ico.FullName)" }
 & $iscc @isccArgs (Join-Path $PSScriptRoot 'AccessibleTrader.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed (exit $LASTEXITCODE)." }
@@ -153,6 +165,11 @@ function Hashes([string] $root) {
 function Assert-SameTree([string] $when) {
     $want = Hashes $stage
     $got  = Hashes $dir
+    # The one file the installer does not take from the stage: its own update marker.
+    $marker = 'app\update-package.json'
+    $kind = if ($got.ContainsKey($marker)) { (Get-Content (Join-Path $dir $marker) -Raw | ConvertFrom-Json).kind } else { '(none)' }
+    if ($kind -ne 'windows-setup') { throw "$when, the installed update marker says '$kind', not windows-setup." }
+    $want.Remove($marker); $got.Remove($marker)
     $missing = @($want.Keys | Where-Object { -not $got.ContainsKey($_) })
     $extra   = @($got.Keys  | Where-Object { -not $want.ContainsKey($_) })
     $changed = @($want.Keys | Where-Object { $got.ContainsKey($_) -and $got[$_] -ne $want[$_] })

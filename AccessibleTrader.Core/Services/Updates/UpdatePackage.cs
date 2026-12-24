@@ -30,6 +30,16 @@ public sealed record UpdatePackage(string Kind, string Asset)
 
     public string AssetFor(UpdateVersion version) => Asset.Replace("{version}", version.ToString(), StringComparison.Ordinal);
 
+    /// <summary>
+    /// The Mac app. It carries no marker: writing one into the bundle after the build would break
+    /// its signature, and it is the only download built for Mac Catalyst, so the platform says it.
+    /// </summary>
+    public static readonly UpdatePackage MacOsApp = new(KindMacOsApp, "AccessibleTrader-macOS-{version}-universal.zip");
+
+    /// <summary>This copy's package: its marker, or the Mac app on Mac Catalyst, or null (no updater).</summary>
+    public static UpdatePackage? Detect(string appDirectory) =>
+        TryLoad(appDirectory) ?? (OperatingSystem.IsMacCatalyst() ? MacOsApp : null);
+
     /// <summary>The marker in <paramref name="appDirectory"/>, or null when there is none or it is not usable.</summary>
     public static UpdatePackage? TryLoad(string appDirectory)
     {

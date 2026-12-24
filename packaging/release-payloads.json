@@ -28,6 +28,13 @@
       "head": "the MAUI Windows desktop app",
       "required": [
         {
+          "file": "update-package.json",
+          "updateKind": "windows-zip",
+          "why": "the in-app updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates from. Without it the updater is off and the user is never told of a new version; with the wrong kind or file name it downloads the wrong file and refuses it",
+          "stagedBy": "packaging-script",
+          "script": "packaging/windows/package.ps1"
+        },
+        {
           "file": "plugins_trusted.manifest",
           "why": "without it PluginTrustPolicy.RequireTrusted enforces an empty allow-list and refuses all 33 plugin DLLs — the market dropdown offers only the built-in providers, with nothing saying why",
           "stagedBy": "msbuild-target"
@@ -267,6 +274,13 @@
       "head": "the Windows WebHost download's own top folder",
       "required": [
         {
+          "file": "app/update-package.json",
+          "updateKind": "webhost-windows",
+          "why": "the in-app updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates from. Without it the updater is off and the user is never told of a new version; with the wrong kind or file name it downloads the wrong file and refuses it",
+          "stagedBy": "packaging-script",
+          "script": "packaging/webhost/package.ps1"
+        },
+        {
           "file": "Accessible Trader.exe",
           "why": "the one program at the top of the download (AccessibleTrader.Launcher built with LauncherApp=WebHost); it starts app\\AccessibleTrader.WebHost.exe from inside app\\, where the server reads appsettings.json and so its port, and says in a message box if the server stops as it starts. Without it the user is back to finding one exe among about 470 files",
           "stagedBy": "packaging-script",
@@ -286,6 +300,13 @@
       "root": "AccessibleTrader-WebHost-*/",
       "head": "the Linux WebHost download's own top folder",
       "required": [
+        {
+          "file": "app/update-package.json",
+          "updateKind": "webhost-linux",
+          "why": "the in-app updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates from. Without it the updater is off and the user is never told of a new version; with the wrong kind or file name it downloads the wrong file and refuses it",
+          "stagedBy": "packaging-script",
+          "script": "packaging/webhost/package.sh"
+        },
         {
           "file": "accessible-trader",
           "why": "the one file to run; it starts app/AccessibleTrader.WebHost from inside app/, where the server reads appsettings.json. Started from anywhere else the server binds port 5000 instead of 5145 and says nothing about it. It must keep its executable bit in the zip, or ./accessible-trader is refused",
@@ -307,6 +328,13 @@
       "root": "AccessibleTrader-WebHost-*/",
       "head": "the macOS WebHost download's own top folder",
       "required": [
+        {
+          "file": "app/update-package.json",
+          "updateKind": "webhost-macos",
+          "why": "the in-app updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates from. Without it the updater is off and the user is never told of a new version; with the wrong kind or file name it downloads the wrong file and refuses it",
+          "stagedBy": "packaging-script",
+          "script": "packaging/webhost/package.sh"
+        },
         {
           "file": "Accessible Trader.command",
           "why": "the one file to open; Finder runs a .command file in Terminal, and it starts app/AccessibleTrader.WebHost from inside app/, where the server reads appsettings.json. It must keep its executable bit in the zip, or Finder will not run it",

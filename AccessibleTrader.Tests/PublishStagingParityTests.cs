@@ -247,7 +247,10 @@ public sealed class PublishStagingParityTests
         // duplicate with a console line nobody reads. A case that silently stops running is the
         // failure mode this entire file exists to prevent, so it is not allowed to happen here.
         foreach (var name in ReleasePayloadManifestTests.Rules()
-                     .Where(r => r.Asset == "maui-windows" && r.StagedBy != "project-reference")
+                     // A packaging-script payload (the updater's marker) is written into the stage
+                     // by packaging/windows/package.ps1, not by the csproj; ReleasePayloadManifestTests
+                     // checks the script for it.
+                     .Where(r => r.Asset == "maui-windows" && r.StagedBy is not ("project-reference" or "packaging-script"))
                      .Select(r => r.Name.TrimEnd('*', '/'))
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(n => n, StringComparer.OrdinalIgnoreCase))

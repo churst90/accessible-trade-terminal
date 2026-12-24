@@ -179,6 +179,25 @@ def entries_under_root(names: list[str], root: str) -> list[str] | None:
     return out
 
 
+def check_update_marker(data: bytes, kind: str, asset_name: str, file: str, why: str) -> list[str]:
+    """The updater's marker must name this asset's kind, and its file name with {version} filled
+    in must be this asset's own name, whatever version that is."""
+    try:
+        marker = json.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        return [f"{file} is not JSON ({e}) — {why}"]
+    got_kind, asset = marker.get("kind"), marker.get("asset")
+    if got_kind != kind:
+        return [f"{file} says kind {got_kind!r}, not {kind!r} — {why}"]
+    # A name with a folder in it never equals the zip's own name, so the match below refuses it.
+    if not isinstance(asset, str) or "{version}" not in asset:
+        return [f"{file} names the file {asset!r}, which has no {{version}} in it — {why}"]
+    pattern = "^" + re.escape(asset).replace(re.escape("{version}"), r"[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?") + "$"
+    if not re.match(pattern, asset_name):
+        return [f"{file} names {asset!r}, which is not this asset ({asset_name}) — {why}"]
+    return []
+
+
 def check_asset(path: Path, spec: dict, runtime: str = "") -> tuple[list[str], list[str]]:
     """
     Returns (failures, advisories). A failure blocks the release; an advisory is printed and
@@ -211,6 +230,9 @@ def check_asset(path: Path, spec: dict, runtime: str = "") -> tuple[list[str], l
             if "file" in rule:
                 if rule["file"].lower() not in lower:
                     failures.append(f"MISSING {rule['file']} — {why}")
+                elif "updateKind" in rule:
+                    member = next(n for n in raw_names if n.lower().endswith(lower[rule["file"].lower()].lower()))
+                    failures.extend(check_update_marker(zf.read(member), rule["updateKind"], path.name, rule["file"], why))
                 elif rule.get("executable"):
                     # A Unix mode lives in the top 16 bits of external_attr, and only an entry
                     # made on Unix (create_system 3) has one; Compress-Archive's entries do not.

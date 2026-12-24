@@ -96,7 +96,11 @@ Copy-Item $launcherExe (Join-Path $stage 'Accessible Trader.exe')
 (Get-Content (Join-Path $PSScriptRoot 'README-windows.txt') -Raw).Replace('{VERSION}', $Version) |
     Set-Content (Join-Path $stage 'README.txt') -NoNewline -Encoding utf8
 
-$published = @(Get-ChildItem $PublishDir -Recurse -File).Count
+# The updater's marker (docs/UPDATER_DESIGN.md section 1): which release file this copy updates from.
+Set-Content (Join-Path $stage 'app/update-package.json') -NoNewline -Encoding utf8 `
+    -Value (@{ kind = 'webhost-windows'; asset = 'AccessibleTrader-WebHost-{version}-win-x64.zip' } | ConvertTo-Json -Compress)
+
+$published = @(Get-ChildItem $PublishDir -Recurse -File).Count + 1   # + update-package.json
 $staged    = @(Get-ChildItem $app -Recurse -File).Count
 if ($published -ne $staged) { throw "Staged $staged files into app\ from a publish of $published." }
 $loose = @(Get-ChildItem $stage -File | ForEach-Object Name)

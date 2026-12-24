@@ -234,7 +234,7 @@ public sealed class ReleasePayloadManifestTests
     {
         string text = File.ReadAllText(Path.Combine(RepoRoot(), script));
         Assert.Matches(new System.Text.RegularExpressions.Regex(
-                @"Join-Path\s+\$stage\s+'" + System.Text.RegularExpressions.Regex.Escape(name) + "'"),
+                @"Join-Path\s+\$(stage|app)\s+'(app/)?" + System.Text.RegularExpressions.Regex.Escape(name) + "'"),
             text);
     }
 

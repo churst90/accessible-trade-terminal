@@ -76,7 +76,14 @@ sed -e "s/{VERSION}/$version/g" -e "s/{ARCH}/${arch:-}/g" \
     -e "s/{ARCH_LONG}/${arch_long:-}/g" -e "s/{OTHER_LONG}/${other_long:-}/g" \
     "$here/$readme" > "$stage/README.txt"
 
-published=$(find "$publish_dir" -type f | wc -l)
+# The updater (docs/UPDATER_DESIGN.md): the marker says which release file this copy updates
+# from, and a copy of the starter rides inside app/ so an update can replace the one outside it.
+case "$rid" in linux-x64) kind='webhost-linux' ;; *) kind='webhost-macos' ;; esac
+printf '{"kind":"%s","asset":"AccessibleTrader-WebHost-{version}-%s.zip"}' "$kind" "$rid" > "$stage/app/update-package.json"
+cp "$here/$starter" "$stage/app/$starter"
+chmod 755 "$stage/app/$starter"
+
+published=$(( $(find "$publish_dir" -type f | wc -l) + 2 ))   # + update-package.json and the starter
 staged=$(find "$stage/app" -type f | wc -l)
 [ "$published" -eq "$staged" ] || { echo "Staged $staged files into app/ from a publish of $published." >&2; exit 1; }
 if grep -q '{[A-Z_]*}' "$stage/README.txt"; then echo "README.txt still has a placeholder: $(grep -o '{[A-Z_]*}' "$stage/README.txt" | head -1)" >&2; exit 1; fi
@@ -105,7 +112,7 @@ port=${TRIAL_PORT:-5197}
 log="$trial/server.log"
 # Its own HOME and XDG folders, so the trial reads and writes nothing of the runner's, and no
 # session bus, so the tray stays out of it.
-# No subshell: $! has to be the server itself (the starter execs it) for the kill to reach it.
+# No subshell: $! has to be the starter itself, which passes the kill on to the server.
 cd "$trial/elsewhere"
 env HOME="$trial/home" XDG_DATA_HOME= XDG_CACHE_HOME= XDG_CONFIG_HOME= \
     DBUS_SESSION_BUS_ADDRESS='disabled:' Kestrel__Endpoints__Http__Url="http://127.0.0.1:$port" \

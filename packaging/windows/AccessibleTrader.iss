@@ -20,6 +20,7 @@
 ;   OutputBaseName  AccessibleTrader-<version>-Windows-Setup
 ;   SetupIcon       optional, the app's .ico
 ;   MinRuntime      the Desktop Runtime the app's runtimeconfig.json asks for, e.g. 10.0.15
+;   SetupMarker     update-package.json saying windows-setup, installed in place of the zip's
 
 #ifndef AppVersion
   #error Pass /DAppVersion=<version>
@@ -32,6 +33,9 @@
 #endif
 #ifndef SourceDir
   #error Pass /DSourceDir=<staged folder>
+#endif
+#ifndef SetupMarker
+  #error Pass /DSetupMarker=<update-package.json for the installer>
 #endif
 #ifndef OutputBaseName
   #define OutputBaseName "AccessibleTrader-" + AppVersion + "-Windows-Setup"
@@ -84,7 +88,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\app"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\app\update-package.json"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The updater's marker: an installed copy updates by running the next setup (docs/UPDATER_DESIGN.md).
+Source: "{#SetupMarker}"; DestDir: "{app}\app"; DestName: "update-package.json"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Accessible Trader"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}\app"
@@ -92,6 +98,9 @@ Name: "{autodesktop}\Accessible Trader"; Filename: "{app}\{#AppExe}"; WorkingDir
 
 [Run]
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}\app"; Description: "{cm:LaunchProgram,Accessible Trader}"; Flags: nowait postinstall skipifsilent
+; The in-app updater runs this setup with /VERYSILENT /RELAUNCH after the app has closed, and the
+; app opens again once the files are in. A silent install without /RELAUNCH opens nothing.
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}\app"; Flags: nowait runasoriginaluser; Check: WizardSilent and RelaunchAsked
 
 [UninstallDelete]
 ; Files the app made in its own folder after install (none expected; the Strategies folder is
@@ -126,6 +135,17 @@ begin
     finally
       FindClose(F);
     end;
+end;
+
+// The in-app updater passes /RELAUNCH (docs/UPDATER_DESIGN.md section 5).
+function RelaunchAsked(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+      Result := True;
 end;
 
 function InitializeSetup(): Boolean;
