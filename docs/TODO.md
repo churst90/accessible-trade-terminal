@@ -29,7 +29,7 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 ## Strategy design (2026-12-22): one system for builder, Pine and C#
 
-Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two gap tests are done and skipped (step 1). The design and the accessibility review of the builder outline (section 14) are done (step 2). What is left: Cody's answers to section 12 and section 14.9, then steps 3 to 6 (runner and simulated broker under golden trade fixtures, new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). Cody's open questions: 16 in section 12 (number 3 now answered: no app strategy sends a limit signal) and 9 in section 14.9.
+Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two gap tests are done and skipped (step 1). The design and the accessibility review of the builder outline (section 14) are done (step 2). Cody accepted every recommendation in sections 12 and 14.9 on 2026-12-24. The golden trade fixtures are on main (25 cases). What is left: steps 3 to 6 (runner and simulated broker under the golden fixtures, new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). Step 3 must show Cody the list of golden cases it changes on purpose before regenerating them.
 
 ## Cody to do
 

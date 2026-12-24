@@ -1,6 +1,6 @@
 # One strategy system: design
 
-Status: design, before build. Nothing in this document is built. Step 1 (the gap tests) is done and skipped. Step 2 (this document and the accessibility review of the builder, section 14) is done; Cody's answers to sections 12 and 14.9 are open. Steps 3 to 6 are open.
+Status: design, before build. Nothing in this document is built. Step 1 (the gap tests) is done and skipped. Step 2 (this document and the accessibility review of the builder, section 14) is done. On 2026-12-24 Cody accepted every recommendation in sections 12 and 14.9; both are now decisions. Steps 3 to 6 are open.
 
 Date: 2026-12-22. Branch: `att-strategy-design`.
 
@@ -481,6 +481,8 @@ An accessibility review of the builder outline (sentence reading, the short form
 
 ## 12. Risks and open questions for Cody
 
+**Decided 2026-12-24: Cody accepted every recommendation below.** Where the text says "open question N" elsewhere in this document, read it as this decision. In particular: limit and stop entries that wait are built in step 3 (item 12), so the Gap A skip text stays "step 3"; a limit fills on touch, with commission only (items 4 and 5); `StrategyProperties` holds a commission kind and a slippage unit from the start (item 7); the list of golden cases that step 3 changes on purpose is shown to Cody before any regeneration (item 2).
+
 Each has a recommendation. They are in rough order of importance.
 
 1. **Same-side signal: backtest reopens, live re-arms.** The two differ today. Recommendation: keep both behind an explicit adapter setting at first, say which one a result used, and aim to move the backtest to the live behaviour later when Cody agrees, since live is what really happens.
@@ -570,6 +572,8 @@ From the accessibility review of the builder design, 2026-12-22. This is a desig
 25. Roving tabs, the status paragraph that is not a live region, and the unsaved-changes question. The Builder is unsaved when the strategy differs from what was last opened or saved. Open, New, Import, Run on chart and closing ask inline first ("{Name} has unsaved changes. Save them before ...?" Save and continue, Discard changes, Cancel; focus on Save and continue). Opening a strategy puts focus on the first section's listbox.
 
 ### 14.9 Open items for Cody
+
+**Decided 2026-12-24: Cody accepted every recommendation below.** For the items with two choices: 3 = offer both "none of" and "not all of"; 4 = Page Up and Page Down, to be tried with a screen reader in the real window; 5 = Undo with Ctrl+Z; 6 = four members in full, then "and N more"; 7 = 700 ms; 8 = keep the evaluator's backward counting; 9 = new strategies score a condition member only when it is true, migrated ones keep the old rule.
 
 1. An entry's "when" names exactly one condition (recommended), so joining two needs a named "all of" condition. The other choice, "when A and B" inline, brings nesting back.
 2. Entries have a number and an optional name, both always said ("Entry 1, Trend"). Recommended.
