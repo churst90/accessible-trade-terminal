@@ -132,6 +132,35 @@ public class PineStrategyTests
     }
 
     [Fact]
+    public void A_second_entry_while_a_position_is_open_is_skipped()
+    {
+        // Signals on bar 2 and bar 4. Bar 3 opens 102 and fills the first buy.
+        // Bar 5 opens 103 while the first trade is still open, so the second entry is skipped.
+        // Last bar 5 closes 104, so the one trade runs from 102 to 104 for a profit of 2.
+        var bars = new List<Ohlcv>
+        {
+            Bar(0, 100, 101, 99, 100),
+            Bar(1, 100, 101, 99, 100),
+            Bar(2, 100, 101, 99, 100),
+            Bar(3, 102, 103, 101, 102),
+            Bar(4, 102, 103, 101, 102),
+            Bar(5, 103, 105, 102, 104),
+        };
+        const string script = """
+            //@version=5
+            strategy("One")
+            if bar_index == 2 or bar_index == 4
+                strategy.entry("Long", strategy.long)
+            """;
+        var result = RunE2E(script, bars, out _);
+
+        var t = Assert.Single(result.Trades);
+        Assert.Equal(102, t.EntryPrice, 9);
+        Assert.Equal(104, t.ExitPrice, 9);
+        Assert.Contains(result.Notes, n => n.Contains("pyramiding limit") && n.Contains("Long"));
+    }
+
+    [Fact]
     public void Strategy_close_exits_at_the_next_open()
     {
         // Entry signal bar 2 fills at bar 3 open 102. Close signal on bar 4.
