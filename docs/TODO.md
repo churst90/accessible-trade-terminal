@@ -36,6 +36,10 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 
 ## Cody to do
 
+### Strategy step 4: TradingView trade lists (built 2026-12-24)
+
+- [ ] Export a few TradingView "List of trades" for Pine strategies that Claude will pick (brackets, pyramiding, a trail, a stop-limit, a percent commission, and one v6 script with no size arguments to settle the v6 defaults). Raw exports stay in the gitignored `strategy-lab-data/pine-bank/`; only our own derived fixture and a one-line comparison get committed. These settle what is unverified now: the v6 `strategy()` defaults, percent-of-equity sizing on realized equity for a pyramided add, the label TradingView prints for a close with no comment, and the TradingView path fill rules.
+
 ### Custom indicators and C# startup (built 2026-12-22, not heard)
 
 - [ ] Hear the Custom indicators window with a screen reader: both tabs, the saved list, Open, New, Import, Export, Check, Save, Add to chart, Delete, View log, the unsaved question and the C# spoken results.
