@@ -7,6 +7,72 @@ public interface IUpdateFetcher
 {
     /// <summary>The body, or null for a 404. Throws <see cref="HttpRequestException"/> or <see cref="TaskCanceledException"/> otherwise.</summary>
     Task<byte[]?> GetAsync(Uri uri, CancellationToken ct);
+
+    /// <summary>
+    /// Copies the body into <paramref name="to"/>, reporting the fraction done when the size is
+    /// known. False for a 404; throws as <see cref="GetAsync"/> does otherwise.
+    /// </summary>
+    Task<bool> DownloadAsync(Uri uri, Stream to, IProgress<double>? progress, CancellationToken ct);
+}
+
+/// <summary>
+/// The real fetcher. The only thing it sends beyond the request is its User-Agent,
+/// <c>AccessibleTrader/&lt;version&gt; (&lt;kind&gt;)</c> (docs/UPDATER_DESIGN.md section 3).
+/// </summary>
+public sealed class HttpUpdateFetcher : IUpdateFetcher
+{
+    private readonly HttpClient _http;
+
+    public HttpUpdateFetcher(HttpClient http, UpdateVersion running, string kind)
+    {
+        _http = http;
+        UserAgent = $"AccessibleTrader/{running} ({kind})";
+    }
+
+    public string UserAgent { get; }
+
+    private HttpRequestMessage Request(Uri uri)
+    {
+        if (uri.Scheme != Uri.UriSchemeHttps) throw new HttpRequestException($"{uri} is not HTTPS.");
+        var r = new HttpRequestMessage(HttpMethod.Get, uri);
+        r.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+        return r;
+    }
+
+    public async Task<byte[]?> GetAsync(Uri uri, CancellationToken ct)
+    {
+        using var req = Request(uri);
+        using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        res.EnsureSuccessStatusCode();
+        // latest.json and the manifest are a few hundred bytes; anything large is not one of them.
+        if (res.Content.Headers.ContentLength > MaxSmallFile) throw new HttpRequestException($"{uri} is too large.");
+        byte[] body = await res.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        if (body.Length > MaxSmallFile) throw new HttpRequestException($"{uri} is too large.");
+        return body;
+    }
+
+    private const int MaxSmallFile = 1 << 20;
+
+    public async Task<bool> DownloadAsync(Uri uri, Stream to, IProgress<double>? progress, CancellationToken ct)
+    {
+        using var req = Request(uri);
+        using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return false;
+        res.EnsureSuccessStatusCode();
+        long? total = res.Content.Headers.ContentLength;
+        await using var from = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        var buffer = new byte[81920];
+        long done = 0;
+        int n;
+        while ((n = await from.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            await to.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
+            done += n;
+            if (total > 0) progress?.Report(Math.Min(1.0, (double)done / total.Value));
+        }
+        return true;
+    }
 }
 
 public enum UpdateCheckOutcome { UpToDate, Available, Failed }

@@ -20,16 +20,6 @@ public class UpdateCheckerTests
         public void Dispose() => Ecdsa.Dispose();
     }
 
-    private sealed class Fetcher : IUpdateFetcher
-    {
-        public readonly Dictionary<string, byte[]> Files = new();
-        public Exception? Throw;
-        public Task<byte[]?> GetAsync(Uri uri, CancellationToken ct)
-        {
-            if (Throw != null) throw Throw;
-            return Task.FromResult(Files.TryGetValue(uri.ToString(), out var b) ? b : null);
-        }
-    }
 
     private static byte[] Utf8(string s) => Encoding.UTF8.GetBytes(s);
 
@@ -37,10 +27,10 @@ public class UpdateCheckerTests
         $$"""{ "version": "{{version}}", "assets": { "{{asset}}": "{{Hash}}" } }""";
 
     /// <summary>The website says <paramref name="latest"/>; that tag's release holds <paramref name="manifest"/> signed by <paramref name="signer"/>.</summary>
-    private static Fetcher Site(string latest, string manifest, Key signer, string? tag = null)
+    private static FakeUpdateFetcher Site(string latest, string manifest, Key signer, string? tag = null)
     {
         tag ??= "v" + latest;
-        var f = new Fetcher();
+        var f = new FakeUpdateFetcher();
         f.Files[UpdateChecker.LatestUri.ToString()] = Utf8($$"""{ "version": "{{latest}}", "tag": "{{tag}}", "notes": "https://accessibletrader.com/notes" }""");
         byte[] m = Utf8(manifest);
         f.Files[UpdateChecker.AssetUri(tag, UpdateManifest.FileName).ToString()] = m;
@@ -48,7 +38,7 @@ public class UpdateCheckerTests
         return f;
     }
 
-    private static Task<UpdateCheckResult> Check(Fetcher f, Key trusted) =>
+    private static Task<UpdateCheckResult> Check(FakeUpdateFetcher f, Key trusted) =>
         new UpdateChecker(f, new[] { trusted.Public }).CheckAsync(Running, Linux, CancellationToken.None);
 
     [Fact]
@@ -145,7 +135,7 @@ public class UpdateCheckerTests
     public async Task A_network_failure_says_nothing_changed()
     {
         using var key = new Key();
-        var f = new Fetcher { Throw = new HttpRequestException("down") };
+        var f = new FakeUpdateFetcher { Throw = new HttpRequestException("down") };
         var r = await Check(f, key);
         Assert.Equal(UpdateCheckOutcome.Failed, r.Outcome);
         Assert.Equal(UpdateChecker.NetworkFailure, r.Message);
