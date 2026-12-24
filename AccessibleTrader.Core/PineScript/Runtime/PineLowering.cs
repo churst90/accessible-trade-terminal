@@ -178,7 +178,9 @@ public sealed partial class PineLowering
         }
         if (symbol.BuiltinValue is { } value)
         {
-            if (!IsSupportedValueName(value.Name))
+            bool strategyOnly = value.Name.StartsWith("strategy.", StringComparison.Ordinal) &&
+                _bound.Kind != PineScriptKind.Strategy;
+            if (strategyOnly || !IsSupportedValueName(value.Name))
                 RecordUnsupported(value.Name, node.Span);
         }
     }
