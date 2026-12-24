@@ -101,6 +101,7 @@ internal sealed class SimulatedBroker : IStrategyBroker
     private double _equity;
     private double _peak;
     private double _maxDrawdown;
+    private double _openProfit;   // as of the last bar marked
 
     // The ATR the trail reads, kept for the period it was computed with.
     private double[] _trailAtr = Array.Empty<double>();
@@ -138,7 +139,7 @@ internal sealed class SimulatedBroker : IStrategyBroker
                 _equity,
                 _pos is { } q ? (q.Side == OrderSide.Buy ? q.RemainingQty : -q.RemainingQty) : 0.0,
                 _pos?.EntryPrice ?? 0.0,
-                open, _closedInfo);
+                open, _closedInfo, _openProfit);
         }
     }
 
@@ -513,6 +514,7 @@ internal sealed class SimulatedBroker : IStrategyBroker
                 : (pos.EntryPrice - bar.Close) * pos.RemainingQty - pos.Carry;
             marked += unrealised;
         }
+        _openProfit = marked - _equity;
         SampleDrawdown(marked);
         if (index == 0) _curve.Add(new EquityPoint(bar.Date, _equity));
         else _curve.Add(new EquityPoint(bar.Date, marked));

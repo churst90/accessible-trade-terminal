@@ -157,6 +157,7 @@ internal sealed class StrategyRunner
         public double PositionSize => _r._broker.Snapshot.PositionSize;
         public double AveragePrice => _r._broker.Snapshot.AveragePrice;
         public double Equity => _r._broker.Snapshot.Equity;
+        public double OpenProfit => _r._broker.Snapshot.OpenProfit;
         public int OpenTradeCount => _r._broker.Snapshot.OpenTrades.Count;
         public IReadOnlyList<TradeInfo> OpenTrades => _r._broker.Snapshot.OpenTrades;
         public IReadOnlyList<TradeInfo> ClosedTrades => _r._broker.Snapshot.ClosedTrades;

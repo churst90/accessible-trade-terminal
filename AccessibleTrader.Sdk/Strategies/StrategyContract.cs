@@ -12,10 +12,19 @@ namespace AccessibleTrader.Sdk.Strategies;
 public sealed record StrategyMarket(
     Ohlcv Bar, IReadOnlyList<Ohlcv> History, WorkspaceState State, int Index, bool InWarmup = false);
 
-/// <summary>One position's entry, as the strategy sees it.</summary>
+/// <summary>
+/// One trade as the strategy sees it. An OPEN trade is one named entry and what is left of it.
+/// A CLOSED trade is one exit fill and the part of its entry it closed, so an entry closed in three
+/// rungs is three closed trades (TradingView counts them the same way).
+/// </summary>
+/// <param name="Quantity">Always positive; <paramref name="Side"/> gives the direction.</param>
+/// <param name="Commission">Paid on this trade so far: the entry's share, and the exit's when closed.</param>
+/// <param name="Pnl">Closed trades: the result after costs. Open trades: null.</param>
 public sealed record TradeInfo(
     string EntryId, OrderSide Side, double Quantity, double EntryPrice, DateTime EntryTime,
-    double? ExitPrice = null, DateTime? ExitTime = null, double? Pnl = null);
+    double? ExitPrice = null, DateTime? ExitTime = null, double? Pnl = null,
+    double Commission = 0, int EntryBarIndex = -1, int? ExitBarIndex = null,
+    string? ExitId = null, string? EntryComment = null, string? ExitComment = null);
 
 /// <summary>One fill. <see cref="IsEntry"/> is false for every exit, rung, stop and close.</summary>
 public sealed record FillInfo(
@@ -37,6 +46,7 @@ public interface IStrategyContext
     double PositionSize { get; }          // signed, + long, - short
     double AveragePrice { get; }
     double Equity { get; }                // realised: the starting capital plus closed results
+    double OpenProfit { get; }            // what the open entries would make at this bar's close, after carry
     int OpenTradeCount { get; }
     IReadOnlyList<TradeInfo> OpenTrades { get; }
     IReadOnlyList<TradeInfo> ClosedTrades { get; }

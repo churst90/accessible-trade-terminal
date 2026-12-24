@@ -6,7 +6,8 @@ namespace AccessibleTrader.Core.Strategies;
 /// <summary>What a strategy may read about the account at the bar being processed.</summary>
 internal sealed record BrokerSnapshot(
     double Equity, double PositionSize, double AveragePrice,
-    IReadOnlyList<TradeInfo> OpenTrades, IReadOnlyList<TradeInfo> ClosedTrades);
+    IReadOnlyList<TradeInfo> OpenTrades, IReadOnlyList<TradeInfo> ClosedTrades,
+    double OpenProfit = 0);
 
 /// <summary>
 /// Where orders go. <see cref="SimulatedBroker"/> is pure and deterministic; the live broker

@@ -520,18 +520,23 @@ autocomplete; that editor is not in this stage.
 
 ## Strategies (phase 12)
 
-`strategy()` scripts run through a **broker emulator that follows TradingView's Strategy Tester
-rules**, not through `StrategyBacktester`, whose fill model differs (next-bar open with spread and
-slippage, funding): market orders at the next bar's open unless `process_orders_on_close`, limit and
-stop fills from the bar's assumed path (TradingView assumes the open, then whichever of high or low is
-nearer, then the other, then the close), `pyramiding`, commission and slippage types, `strategy.exit`
-with profit, loss, trailing and partial quantities, OCA groups, `strategy.risk.*`, margin calls,
-`calc_on_order_fills`, and the bar magnifier refused by name. Checked against TradingView's captured
-"List of trades".
+**Replaced 2026-12-24 by `docs/STRATEGY_DESIGN.md` (Cody's decisions of 2026-12-22, section 10 there).**
+There is no separate broker emulator. A `strategy()` script compiles to an `IRunnableStrategy`; its
+`strategy.*` calls are calls on the shared `IStrategyContext` (entries, exits, closes, cancels, OCA) and
+its `strategy.*` variables read the same context (position size, average price, equity, open and closed
+trades). It runs through the one runner and the simulated broker like every other strategy: by default
+under Terminal rules, and under TradingView rules (the open, then the nearer of high and low, then the
+other, then the close; slippage in ticks; TradingView's commission kinds; no spread or carry) when it is
+being checked against TradingView's own "List of trades". `strategy()` arguments become the strategy's
+properties (capital, default size, commission, slippage, pyramiding, orders on bar close).
 
-Results are read in the existing strategy results dialog, with a line saying they follow TradingView's
-fill rules. Running a Pine strategy on paper or live accounts is **not in this stage**; it needs its own
-decision from Cody, the dead-man's switch and the trading safety rules applied, and its own plan.
+Not in the first version, each refused by name with a reason when the script is checked:
+`calc_on_every_tick`, `calc_on_order_fills`, margin calls, the bar magnifier, `strategy.order` (it nets
+instead of reversing and needs its own broker rule) and `strategy.risk.*`.
+
+Paper and, later, live use the same brokers as every strategy, so the pyramiding switch and every live
+refusal apply. Live is step 6 of the strategy design and needs Cody's go. Results are read in the
+existing results dialog, whose first line names the rules used.
 
 ## Verification
 
@@ -1163,7 +1168,7 @@ relative (S, M, L, XL), not promises.
 | 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |
 | 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M |
-| 12. Strategies | the broker emulator and results | bank strategy cases match TradingView's List of trades | XL |
+| 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |
 
 **The first release line is after phase 7.** From then on the manual says, truthfully, what runs: "Pine
 Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or
