@@ -173,6 +173,13 @@ namespace AccessibleTrader.Core.Services.Strategies
         /// </summary>
         Task<bool> PlaceExitsAsync(IReadOnlyList<StrategyExitOrder> orders);
 
+        /// <summary>
+        /// Raised with the instance id and the venue's order id each time a managed exit order is
+        /// accepted, so the engine can tell the strategy about the fill when the venue reports it.
+        /// A default no-op so an implementation that places no exits need not declare it.
+        /// </summary>
+        event Action<string, string>? ExitOrderPlaced { add { } remove { } }
+
         /// <summary>Confirms an exit order went to the venue; drops the rollback snapshot.</summary>
         void ExitAccepted(string exitId);
 

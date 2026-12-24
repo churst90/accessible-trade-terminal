@@ -88,7 +88,7 @@ namespace AccessibleTrader.Tests
 
         // ── Gap B ────────────────────────────────────────────────────────────
 
-        [Fact(Skip = "Gap B: fixed in step 3 of docs/STRATEGY_DESIGN.md")]
+        [Fact]
         public async Task B_a_strategy_run_by_the_backtester_is_told_about_its_fill()
         {
             var market = new StrategySignal(OrderSide.Buy, OrderType.Market, 1.0, null, null, null, "buy", 0.9);
@@ -102,7 +102,7 @@ namespace AccessibleTrader.Tests
                 + $"{strategy.Fills.Count} time(s).");
         }
 
-        [Fact(Skip = "Gap B: fixed in step 3 of docs/STRATEGY_DESIGN.md")]
+        [Fact]
         public async Task B_a_strategy_run_live_by_the_engine_is_told_about_its_fill()
         {
             var bus = new EventBus();

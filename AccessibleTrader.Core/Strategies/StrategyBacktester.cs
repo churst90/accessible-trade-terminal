@@ -381,7 +381,7 @@ public class StrategyBacktester : IStrategyBacktester
     private const bool RestingLimitEntries = false;
 
     /// <summary>The strategy's <c>OnOrderFilled</c> is told about each replay fill (gap B).</summary>
-    private const bool NotifyStrategyOfFills = false;
+    private const bool NotifyStrategyOfFills = true;
 
     // Internal for test access (Sharpe annualisation pins in StrategyBacktesterTests).
     internal static double ComputeSharpe(List<(DateTime Date, double EquityValue)> curve)

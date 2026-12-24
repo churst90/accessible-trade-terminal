@@ -45,6 +45,16 @@ namespace AccessibleTrader.Core.Services
         // Pending signals awaiting user confirmation (Suggestion mode)
         private readonly Dictionary<string, StrategySignal> _pendingSignals = new();
 
+        // Gap B of docs/STRATEGY_DESIGN.md: a strategy is told about its fills. Order id -> the
+        // instance that placed it (entries here, managed exits through the position manager).
+        // A fill can be published before PlaceOrderAsync has returned the id, so unmatched fills
+        // wait a short while (bounded) and are delivered when the owner is registered.
+        private readonly object _ownerGate = new();
+        private readonly Dictionary<string, string> _orderOwners = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<Sdk.Trading.OrderUpdate>> _unmatchedFills = new(StringComparer.Ordinal);
+        private const int MaxUnmatchedFillOrders = 64;
+        private readonly IDisposable _fillSub;
+
 
         public IReadOnlyList<ActiveStrategy> ActiveStrategies => _activeStrategies;
 
@@ -71,6 +81,8 @@ namespace AccessibleTrader.Core.Services
             _indicatorCache = indicatorCache;
 
             _dataManager.DataUpdated += OnDataUpdated;
+            _fillSub = _eventBus.Subscribe<OrderFilledEvent>(OnVenueFill);
+            if (_positions != null) _positions.ExitOrderPlaced += RegisterOrderOwner;
 
             // The live bar-close driver (2026-07-22 keyed-feeds fix): DataUpdated
             // has NEVER fired for live ticks, so focused-chart strategies only
@@ -82,6 +94,60 @@ namespace AccessibleTrader.Core.Services
                 _feedHub.FocusedFeedUpdated += OnFocusedFeedUpdated;
 
             // (StrategyConfirmedEvent subscription removed — event was never published)
+        }
+
+        /// <summary>Remembers which instance placed an order and delivers any fill that arrived first.</summary>
+        private void RegisterOrderOwner(string instanceId, string orderId)
+        {
+            if (string.IsNullOrEmpty(orderId)) return;
+            List<Sdk.Trading.OrderUpdate>? early;
+            lock (_ownerGate)
+            {
+                _orderOwners[orderId] = instanceId;
+                _unmatchedFills.Remove(orderId, out early);
+            }
+            if (early != null)
+                foreach (var update in early) DeliverFill(instanceId, update);
+        }
+
+        private void OnVenueFill(OrderFilledEvent e)
+        {
+            var update = e.Order;
+            if (update == null || string.IsNullOrEmpty(update.OrderId)) return;
+            string? owner;
+            lock (_ownerGate)
+            {
+                if (!_orderOwners.TryGetValue(update.OrderId, out owner))
+                {
+                    // Not ours yet, or not ours at all. Keep a few, so a fill that beats the
+                    // placement's return is not lost; drop the oldest-by-count beyond the cap.
+                    if (_unmatchedFills.Count >= MaxUnmatchedFillOrders && !_unmatchedFills.ContainsKey(update.OrderId))
+                        _unmatchedFills.Remove(_unmatchedFills.Keys.First());
+                    if (!_unmatchedFills.TryGetValue(update.OrderId, out var list))
+                        _unmatchedFills[update.OrderId] = list = new List<Sdk.Trading.OrderUpdate>();
+                    if (list.Count < 16) list.Add(update);
+                    return;
+                }
+                if (update.Status == Sdk.Trading.OrderStatus.Filled) _orderOwners.Remove(update.OrderId);
+            }
+            DeliverFill(owner, update);
+        }
+
+        private void DeliverFill(string instanceId, Sdk.Trading.OrderUpdate update)
+        {
+            if (update.FilledQuantity <= 0) return;
+            // Under the evaluation gate: OnOrderFilled and OnBar must not run on one instance at once.
+            lock (_evalGate)
+            {
+                var active = _activeStrategies.FirstOrDefault(a => a.InstanceId == instanceId);
+                if (active == null) return;
+                try { active.Strategy.OnOrderFilled(update); }
+                catch (Exception ex)
+                {
+                    _logger.LogError($"Strategy '{active.Strategy.Name}' threw in OnOrderFilled: {ex.Message}",
+                        nameof(StrategyEngine), ex);
+                }
+            }
         }
 
         private void OnDataUpdated()
@@ -436,6 +502,8 @@ namespace AccessibleTrader.Core.Services
                 // The reference price is the close of the bar the signal was decided on; the real
                 // fill replaces it when the venue reports it (OrderFilledEvent), because a
                 // breakeven stop anchored on a price nobody traded at is not breakeven.
+                RegisterOrderOwner(active.InstanceId, placement.OrderId ?? placement.Raw);
+
                 if (_positions != null)
                 {
                     double reference = LastClose(state);
@@ -547,6 +615,8 @@ namespace AccessibleTrader.Core.Services
         public void Dispose()
         {
             _dataManager.DataUpdated -= OnDataUpdated;
+            _fillSub.Dispose();
+            if (_positions != null) _positions.ExitOrderPlaced -= RegisterOrderOwner;
             if (_feedHub != null)
                 _feedHub.FocusedFeedUpdated -= OnFocusedFeedUpdated;
 

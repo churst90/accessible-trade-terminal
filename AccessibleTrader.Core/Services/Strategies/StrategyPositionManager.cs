@@ -346,6 +346,8 @@ namespace AccessibleTrader.Core.Services.Strategies
             return all;
         }
 
+        public event Action<string, string>? ExitOrderPlaced;
+
         private async Task<bool> PlaceExitAsync(StrategyExitOrder order)
         {
             try
@@ -365,6 +367,7 @@ namespace AccessibleTrader.Core.Services.Strategies
                 if (placement.Succeeded)
                 {
                     ExitAccepted(order.ExitId);
+                    ExitOrderPlaced?.Invoke(order.InstanceId, placement.OrderId ?? placement.Raw);
                     Announce(FeedbackType.Info,
                         $"{order.StrategyName} closed {Qty(order.Quantity)} {order.Symbol} on {order.Reason}.");
                     return true;
