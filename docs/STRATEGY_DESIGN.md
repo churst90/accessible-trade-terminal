@@ -298,6 +298,8 @@ The adapter makes every existing strategy and built-in run unchanged. The golden
 
 Goal: every strategy in `strategies.json` opens in the new builder and produces the same trades. Nothing the user saved is lost.
 
+The outline model, its migration and the old-tree round trip exist in code in `AccessibleTrader.Core/Strategies/Outline/` (`StrategyOutline.cs`, `OutlineMigrator.cs`, `OutlineConditionEvaluator.cs`, `OutlineChecker.cs`); reading and writing `strategies.json` and copying it to `strategies.pre-outline.json` are still to do.
+
 ### 6.1 Rules
 
 1. The spec's side becomes the side of one entry named "Entry".
