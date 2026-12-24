@@ -66,6 +66,17 @@ public sealed class PineRuntimeOptions
     public int TimeframeMultiplier { get; init; } = 60;
     public string TimeframePeriod { get; init; } = "60";
     public double MinTick { get; init; } = double.NaN;
+
+    /// <summary>
+    /// The tick size the script works in: <see cref="MinTick"/> when it is given, else the
+    /// symbol's. Arguments given in ticks and <c>syminfo.mintick</c> both read this one, so a
+    /// distance written as <c>x / syminfo.mintick</c> comes back as <c>x</c>.
+    /// </summary>
+    internal double? KnownMinTick =>
+        Usable(MinTick) ? MinTick : SymbolInfo?.Mintick is double s && Usable(s) ? s : null;
+
+    private static bool Usable(double tick) => tick > 0 && !double.IsNaN(tick) && !double.IsInfinity(tick);
+
     public string TimeZone { get; init; } = "Etc/UTC";
     public PineSymbolInfo? SymbolInfo { get; init; }
     public PineChartOptions? Chart { get; init; }

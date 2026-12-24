@@ -200,7 +200,7 @@ internal static class PineLibraryValues
         if (text is not null) return PineValue.StringValue(text);
         double? number = field switch
         {
-            "mintick" => info?.Mintick,
+            "mintick" => run.Options.KnownMinTick,
             "mincontract" => info?.Mincontract,
             "minmove" => info?.Minmove,
             "pointvalue" => info?.PointValue,

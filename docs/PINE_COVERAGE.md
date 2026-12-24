@@ -646,7 +646,7 @@ strategy.max_runup	named in unit tests only
 strategy.max_runup_percent	not yet (phase 12)
 strategy.netprofit	named in unit tests only
 strategy.netprofit_percent	not yet (phase 12)
-strategy.oca.cancel	built, not checked
+strategy.oca.cancel	named in unit tests only
 strategy.oca.none	named in unit tests only
 strategy.oca.reduce	named in unit tests only
 strategy.openprofit	named in unit tests only
@@ -928,7 +928,7 @@ shape: 12 entries, TradingView capture 4, unit tests only 3, built not checked 5
 size: 6 entries, TradingView capture 3, unit tests only 1, built not checked 2, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
-strategy: 96 entries, TradingView capture 0, unit tests only 52, built not checked 5, not yet 39
+strategy: 96 entries, TradingView capture 0, unit tests only 53, built not checked 4, not yet 39
 syminfo: 40 entries, TradingView capture 0, unit tests only 40, built not checked 0, not yet 0
 ta: 67 entries, TradingView capture 47, unit tests only 20, built not checked 0, not yet 0
 table: 23 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 23

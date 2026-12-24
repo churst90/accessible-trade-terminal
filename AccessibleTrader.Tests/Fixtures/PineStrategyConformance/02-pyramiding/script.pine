@@ -1,0 +1,8 @@
+//@version=5
+// Pyramiding on one id, percent-of-equity sizing, a close with no comment, commission per order.
+strategy("ATT conformance 2 pyramiding", overlay=true, initial_capital=10000, pyramiding=3, default_qty_type=strategy.percent_of_equity, default_qty_value=20, commission_type=strategy.commission.cash_per_order, commission_value=1)
+basis = ta.sma(close, 50)
+if close > basis and close > close[1] and close[1] > close[2]
+    strategy.entry("Add", strategy.long)
+if ta.crossunder(close, basis)
+    strategy.close("Add")

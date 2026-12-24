@@ -10,6 +10,7 @@
 
 Not released yet, and not heard by Cody.
 
+- **`syminfo.mintick` has a value in Pine scripts.** It was always na in the terminal, so a script that wrote a distance as `price / syminfo.mintick` lost that argument without saying so.
 - **For script authors: a limit signal now rests at its price.** A strategy that returned a limit signal used to be filled as a market order at the next open, with the limit price ignored. It now waits: a buy limit fills when a bar's low touches the limit (at the open if the bar opens below it), a sell limit when the high touches it. A limit fill pays commission only, no slippage and no spread. If the market never reaches the price, there is no trade. A stop entry waits for its price and then fills like a market order. Backtests of such scripts will show different trades and results than before.
 - **A strategy is told about its fills, in backtests and live.** `OnOrderFilled` is now called, so the Kelly and other position sizers that learn from real fills start from the first trade, and sizes change after about ten trades.
 - **Live Auto mode refuses a strategy that adds to a position.** A strategy allowed more than one entry at a time starts in Suggestion mode, and the terminal says so in a sentence. Backtests still run it.

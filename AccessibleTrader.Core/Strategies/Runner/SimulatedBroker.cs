@@ -116,11 +116,29 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
         }
         foreach (var lot in open)
         {
+            var replaced = _legs.FirstOrDefault(l => l.Lot == lot && l.Spec.Id == order.Id);
             _legs.RemoveAll(l => l.Lot == lot && l.Spec.Id == order.Id);
             var leg = new ExitLeg { Spec = order, Seq = ++_seq, Lot = lot };
             _legs.Add(leg);
             Attach(leg, lot);
+            if (replaced != null) KeepRunningTrail(replaced, leg, lot);
         }
+    }
+
+    /// <summary>
+    /// An exit given again with the same id replaces the order, but a price trail that has started
+    /// keeps the best price it has seen: a Pine script calls <c>strategy.exit</c> on every bar, and
+    /// starting the trail over each time would mean it never fires.
+    /// </summary>
+    private static void KeepRunningTrail(ExitLeg replaced, ExitLeg leg, Lot lot)
+    {
+        if (!replaced.Trailing || leg.Spec.Trail?.OffsetPrice is not double offset) return;
+        double best = leg.Trailing
+            ? (Buy(lot) ? Math.Max(leg.TrailBest, replaced.TrailBest) : Math.Min(leg.TrailBest, replaced.TrailBest))
+            : replaced.TrailBest;
+        leg.Trailing = true;
+        leg.TrailBest = best;
+        leg.Loss = TightenToward(lot, leg.Loss, Buy(lot) ? best - offset : best + offset);
     }
 
     public void Submit(CloseOrder order)

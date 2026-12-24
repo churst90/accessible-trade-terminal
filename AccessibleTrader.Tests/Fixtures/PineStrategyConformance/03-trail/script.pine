@@ -1,0 +1,6 @@
+//@version=5
+// A trail with activation and offset in ticks plus a loss, commission per contract.
+strategy("ATT conformance 3 trail", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=0.01, commission_type=strategy.commission.cash_per_contract, commission_value=2)
+if ta.crossover(ta.rsi(close, 14), 55) and strategy.position_size == 0
+    strategy.entry("Long", strategy.long)
+strategy.exit("Trail", "Long", trail_points=500 / syminfo.mintick, trail_offset=200 / syminfo.mintick, loss=1000 / syminfo.mintick)

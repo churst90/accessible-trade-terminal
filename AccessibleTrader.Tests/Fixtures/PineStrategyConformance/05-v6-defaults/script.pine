@@ -1,0 +1,9 @@
+//@version=6
+// No size arguments: settles the v6 strategy() defaults.
+strategy("ATT conformance 5 v6 defaults", overlay=true)
+fast = ta.ema(close, 12)
+slow = ta.ema(close, 26)
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.close("Long", comment="cross down")

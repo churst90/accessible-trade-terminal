@@ -1,0 +1,10 @@
+//@version=5
+// A breakout pair of stop-limit entries in one cancel group, each with a stop exit.
+strategy("ATT conformance 4 stop-limit", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=0.01)
+hi = ta.highest(high, 20)
+lo = ta.lowest(low, 20)
+if strategy.position_size == 0
+    strategy.entry("Up", strategy.long, stop=hi, limit=hi * 1.002, oca_name="box", oca_type=strategy.oca.cancel)
+    strategy.entry("Dn", strategy.short, stop=lo, limit=lo * 0.998, oca_name="box", oca_type=strategy.oca.cancel)
+strategy.exit("XU", "Up", stop=lo, comment="up out")
+strategy.exit("XD", "Dn", stop=hi, comment="down out")

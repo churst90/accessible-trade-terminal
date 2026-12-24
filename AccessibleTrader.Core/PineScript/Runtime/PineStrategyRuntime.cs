@@ -119,14 +119,7 @@ public static partial class PineBuiltinRegistry
         return value.Number;
     }
 
-    private static double EffectiveMintick(in PineCallContext ctx)
-    {
-        double tick = ctx.Options.MinTick;
-        if (tick > 0 && !double.IsNaN(tick) && !double.IsInfinity(tick)) return tick;
-        double symbolTick = ctx.Options.SymbolInfo?.Mintick ?? double.NaN;
-        if (symbolTick > 0 && !double.IsNaN(symbolTick) && !double.IsInfinity(symbolTick)) return symbolTick;
-        return double.NaN;
-    }
+    private static double EffectiveMintick(in PineCallContext ctx) => ctx.Options.KnownMinTick ?? double.NaN;
 
     private static double? TickDistance(in PineCallContext ctx, PineValue[] args, string name, int fallback)
     {

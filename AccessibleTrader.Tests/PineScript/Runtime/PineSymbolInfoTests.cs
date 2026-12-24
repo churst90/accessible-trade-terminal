@@ -110,6 +110,28 @@ plot(na(syminfo.mintick) ? 1 : 0, "isna")
     }
 
     [Fact]
+    public void Mintick_reads_the_given_tick_size_when_the_symbol_has_none()
+    {
+        // The app and StrategyLab give the tick size as MinTick and leave the symbol's empty.
+        // syminfo.mintick read only the symbol's, so it was na and "x / syminfo.mintick" was na.
+        const string source = """
+//@version=6
+indicator("tick")
+plot(syminfo.mintick, "mintick")
+""";
+        var runner = PineRuntimeTestSupport.Run(source, 1, options: new PineRuntimeOptions { MinTick = 0.25 });
+        Assert.Null(runner.Error);
+        Assert.Equal(0.25, PineRuntimeTestSupport.Plot(runner, "mintick")[0]);
+        Assert.Empty(runner.MissingSymbolInfo);
+
+        var both = PineRuntimeTestSupport.Run(source, 1, options: new PineRuntimeOptions
+        {
+            MinTick = 0.25, SymbolInfo = new PineSymbolInfo { Mintick = 0.5 },
+        });
+        Assert.Equal(0.25, PineRuntimeTestSupport.Plot(both, "mintick")[0]);
+    }
+
+    [Fact]
     public void InputsAndChartValuesUseDefaultsAndGivenOptions()
     {
         const string source = """
