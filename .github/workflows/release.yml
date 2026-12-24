@@ -533,6 +533,36 @@ jobs:
         shell: bash
         run: python3 src/scripts/verify_release_payloads.py release
 
+      # The in-app updater (docs/UPDATER_DESIGN.md section 2) installs only what this signed
+      # manifest lists. The private key is the UPDATE_SIGNING_KEY secret; the public half is
+      # UpdateSignature.ReleaseKey2026 in the app, and the last step checks the two belong together,
+      # so a wrong secret fails here and not on every user's machine. A pre-release gets no
+      # manifest: the updater never offers one.
+      - name: Write + sign the update manifest
+        if: ${{ needs.meta.outputs.version == needs.meta.outputs.display_version }}
+        shell: bash
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${UPDATE_SIGNING_KEY}" ]; then
+            echo "::error::UPDATE_SIGNING_KEY is not set; this release could not be installed by the updater."; exit 1
+          fi
+          python3 src/scripts/write_update_manifest.py release "${{ needs.meta.outputs.version }}" src/Directory.Build.props
+          umask 077
+          KEY="$RUNNER_TEMP/update-signing-key.pem"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$KEY"
+          openssl dgst -sha256 -sign "$KEY" -out release/update-manifest.json.sig release/update-manifest.json
+          rm -f "${KEY:?}"
+          python3 - src/AccessibleTrader.Core/Services/Updates/UpdateSignature.cs "$RUNNER_TEMP/pub.der" <<'PY'
+          import base64, re, sys
+          m = re.search(r'ReleaseKey2026\s*=\s*"([A-Za-z0-9+/=]+)"', open(sys.argv[1], encoding="utf-8").read())
+          if not m: sys.exit("ReleaseKey2026 not found")
+          open(sys.argv[2], "wb").write(base64.b64decode(m.group(1)))
+          PY
+          openssl pkey -pubin -inform DER -in "$RUNNER_TEMP/pub.der" -out "$RUNNER_TEMP/pub.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/pub.pem" -signature release/update-manifest.json.sig release/update-manifest.json
+
       - name: Publish GitHub Release
         if: ${{ github.event_name == 'push' || inputs.publish }}
         uses: softprops/action-gh-release@v2
@@ -551,3 +581,4 @@ jobs:
             release/*.zip
             release/*.exe
             release/SHA256SUMS.txt
+            release/update-manifest.json*
