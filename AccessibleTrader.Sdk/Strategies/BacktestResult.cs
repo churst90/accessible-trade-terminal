@@ -48,7 +48,7 @@ public record BacktestTrade(
 /// <param name="ProfitFactor">Sum(winning P&amp;L) / Sum(|losing P&amp;L|). NaN when no losers.</param>
 /// <param name="AverageBarsInTrade">Mean hold time across all closed trades.</param>
 /// <param name="LongestLosingStreak">Largest run of consecutive losing trades.</param>
-public record BacktestResult(
+public partial record BacktestResult(
     StrategyMetrics Metrics,
     IReadOnlyList<BacktestTrade> Trades,
     IReadOnlyList<(DateTime Date, double EquityValue)> EquityCurve,

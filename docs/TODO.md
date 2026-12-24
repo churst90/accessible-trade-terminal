@@ -36,6 +36,17 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 
 ## Cody to do
 
+### AssetFeed plugin in the terminal (2026-12-24)
+- [ ] Cody: rebuild and restart, then load an AssetFeed chart (provider AssetFeed, a symbol such as
+  AAPL_MOOD, timeframe 1d). Save the AssetFeed key in API Keys (Alt+K) first. "Chart load failed" was our SDK
+  dropping a constructor the plugin calls (fixed, see CHANGES); not yet tried in his terminal.
+- [ ] Unverified, not fixed: on a chart's first load, a plugin's own reason for an empty chart ("AssetFeed needs a
+  key", "No readings yet") is not heard; only "No data for ... The chart is empty." is. `DataManager` returns before
+  `StartLiveUpdates`, which is where the provider's error stream is subscribed (`LiveStreamManager.SubscribeToProvider`).
+  Read from the code during the AssetFeed review; not run.
+- [ ] Doc fix: `IndicatorMetadata.cs` (around line 274) says speech templates take `{date}`; `SpeechFormatter` has no
+  such token.
+
 ### Strategy step 4: TradingView trade lists (built 2026-12-24)
 
 - [ ] Export TradingView trade lists for the five scripts in `AccessibleTrader.Tests/Fixtures/PineStrategyConformance/` (each folder's `script.pine`). On TradingView: open `BITSTAMP:BTCUSD` on the 4 hour chart; for each script, open the Pine Editor, paste it, press Add to chart, then in the Strategy Tester open List of trades and export it. Once, with script 1 on the chart, also use Export chart data from the chart's menu: it gives the bars TradingView used and the tick size (the "mintick" column), so our run uses the same bars. Put every file in `strategy-lab-data/pine-bank/conformance/` (gitignored); name each export after its folder (for example `03-trail-trades.csv`). Only our own run and a one-line comparison get committed. This settles: the v6 `strategy()` defaults (script 5), percent-of-equity sizing on realized equity for a pyramided add and the label for a close with no comment (script 2), the trail kept across calls given again every bar (script 3), stop-limit and cancel groups (script 4), and the TradingView path fill rules (all of them). Then Claude writes the TradingView CSV reader and the comparison.

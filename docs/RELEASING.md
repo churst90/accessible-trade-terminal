@@ -90,6 +90,19 @@ pin rises, the README's and QUICKSTART's "10.0.16 or later" rise with it. On the
 `-p:PinShippedRuntime=true` too, after installing that runtime: its runtimeconfig then asks for it,
 so the services cannot quietly start on an older one.
 
+**Then, the SDK's list.** Plugins call the SDK by exact signature, so each release's public members
+are kept in `AccessibleTrader.Tests/Fixtures/SdkSurface/<version>.txt` and `SdkReleasedSurfaceTests`
+fails when a later commit drops one (a parameter added to a positional record does that; 2026-12-24,
+the AssetFeed plugin). Write the list from the commit being tagged and commit it with the release:
+
+```bash
+ATT_WRITE_SDK_SURFACE=$PWD/AccessibleTrader.Tests/Fixtures/SdkSurface/1.0.0.txt NO_AT_BRIDGE=1 \
+  dotnet test AccessibleTrader.Tests/AccessibleTrader.Tests.csproj --filter SdkReleasedSurfaceTests
+```
+
+When the test reports a missing member, put it back in
+`AccessibleTrader.Sdk/Compatibility/ReleasedSignatures.cs`; never take it off a list.
+
 ```bash
 git tag v1.0.0
 git push origin v1.0.0

@@ -4,7 +4,7 @@ namespace AccessibleTrader.Sdk.Models
     /// Describes a reference level line declared by an indicator provider.
     /// All audio fields default to off so providers only need to declare what they use.
     /// </summary>
-    public record LevelDescriptor(
+    public partial record LevelDescriptor(
         string Name,
         double Value,
         string ColorHex,

@@ -88,7 +88,7 @@ namespace AccessibleTrader.Sdk.Strategies;
 /// <param name="DiagnosticCsvDirectory">
 /// Directory for the optional trade-level diagnostic CSV. Null (the default) disables the export.
 /// </param>
-public record BacktestConfig(
+public partial record BacktestConfig(
     double StartingCapital = 10000.0,
     double CommissionRate = 0.001,      // 0.1% per trade
     double SlippagePercent = 0.0005,    // 0.05% slippage

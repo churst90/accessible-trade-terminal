@@ -254,7 +254,7 @@ namespace AccessibleTrader.Sdk.Models
     /// </summary>
     public sealed record RestoredTabLoad(ChartIdentity Identity, DateTime? HistoryFrom);
 
-    public record WorkspaceState(
+    public partial record WorkspaceState(
         ChartIdentity Identity,
         TimeSeriesBuffer<Ohlcv> Data,
         ImmutableList<ChartSeries> ActiveSeries,
