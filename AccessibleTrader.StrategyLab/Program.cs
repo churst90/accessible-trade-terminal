@@ -337,6 +337,7 @@ try
         "pine-coverage" => PineCoverageCommand.Run(args.Skip(1).ToArray()),
         "pine-parse" => PineParseCommand.Run(args.Skip(1).ToArray()),
         "pine-bind" => PineBindCommand.Run(args.Skip(1).ToArray()),
+        "pine-strategy" => PineStrategyCommand.Run(args.Skip(1).ToArray()),
         "spec-variants" => await SpecVariantsCommand.RunAsync(
             GetFlag(args.Skip(1).ToArray(), "--snapshots") ?? "../strategy-lab-data",
             all: HasFlag(args.Skip(1).ToArray(), "--all")),
@@ -378,6 +379,7 @@ static int PrintUsage()
     Console.WriteLine("           [--node <path>] [--json <out file>] [--verbose]   # Pine conformance bank report");
     Console.WriteLine("  StrategyLab pine-parse <file or folder>... [--tsv <out>] [--compare <pyne-verdicts.tsv>] [--verbose]");
     Console.WriteLine("  StrategyLab pine-bind <file or folder>... [--tsv <out>] [--verbose]");
+    Console.WriteLine("  StrategyLab pine-strategy --script <file.pine> --snapshot <bars.json> [--rules terminal|tradingview] [--mintick <x>]");
     Console.WriteLine("  StrategyLab pine-selfcheck --reference <folder> [--bars <case folder>]");
     Console.WriteLine("  StrategyLab pine-coverage [--out <file>] [--bank <cases>]   # generated catalogue coverage");
     Console.WriteLine("  StrategyLab edges list [--class crypto] [--evidence ControlTested]  # what we have MEASURED");
