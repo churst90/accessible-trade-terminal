@@ -58,7 +58,7 @@ namespace AccessibleTrader.Tests
 
         // ── Gap A ────────────────────────────────────────────────────────────
 
-        [Fact(Skip = "Gap A: fixed in step 3 of docs/STRATEGY_DESIGN.md")]
+        [Fact]
         public async Task A_limit_buy_below_a_market_that_never_reaches_it_is_never_filled()
         {
             // Limit 90 while every bar trades 99 to 101. Live, this is a resting order that never
@@ -73,7 +73,7 @@ namespace AccessibleTrader.Tests
                 + $"{result.Trades.FirstOrDefault()?.EntryPrice}.");
         }
 
-        [Fact(Skip = "Gap A: fixed in step 3 of docs/STRATEGY_DESIGN.md")]
+        [Fact]
         public async Task A_limit_buy_the_market_reaches_fills_at_the_limit_not_at_the_open()
         {
             // Limit 99.5. The next bar opens at 100 and trades down to 99, so it reaches the

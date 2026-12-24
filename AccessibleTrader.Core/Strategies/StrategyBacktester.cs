@@ -376,9 +376,9 @@ public class StrategyBacktester : IStrategyBacktester
 
     /// <summary>
     /// A limit signal rests until the market reaches its price (gap A of docs/STRATEGY_DESIGN.md).
-    /// Off in the first commit of step 3, so every golden case still holds.
+    /// On since the gap A commit of step 3: a limit fills on touch, at its price or better.
     /// </summary>
-    private const bool RestingLimitEntries = false;
+    private const bool RestingLimitEntries = true;
 
     /// <summary>The strategy's <c>OnOrderFilled</c> is told about each replay fill (gap B).</summary>
     private const bool NotifyStrategyOfFills = true;
