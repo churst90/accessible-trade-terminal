@@ -1047,10 +1047,13 @@ namespace AccessibleTrader.Tests
         [Fact]
         public void The_replay_and_the_live_walk_share_one_set_of_exit_rules()
         {
-            string backtester = File.ReadAllText(SourceFile("StrategyBacktester.cs"));
+            // The replay's exits now live in the simulated broker, and its ladder is built by the
+            // signal adapter; StrategyBacktester itself is a thin driver over the runner.
+            string backtester = File.ReadAllText(SourceFile("SimulatedBroker.cs"))
+                              + File.ReadAllText(SourceFile("SignalStrategyAdapter.cs"));
             string manager    = File.ReadAllText(SourceFile("StrategyPositionManager.cs"));
 
-            foreach (var (name, body) in new[] { ("StrategyBacktester", backtester), ("StrategyPositionManager", manager) })
+            foreach (var (name, body) in new[] { ("The replay (SimulatedBroker and SignalStrategyAdapter)", backtester), ("StrategyPositionManager", manager) })
             {
                 Assert.True(body.Contains("ManagedExitRules.StopHit", StringComparison.Ordinal),
                     $"{name} does not test the stop through ManagedExitRules.");

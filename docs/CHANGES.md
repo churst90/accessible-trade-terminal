@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Strategy design step 3, phase 1: the runner and the simulated broker, 2026-12-24.** Branch `att-strategy-runner`, not merged, not heard. No behaviour change: all 25 golden cases pass unchanged and `git diff --stat -- AccessibleTrader.Tests/Fixtures/StrategyGolden` is empty.
+
+- **New contracts** in `AccessibleTrader.Sdk/Strategies`: `EntryOrder`, `ExitOrder`, `CloseOrder`, `CancelOrder`, `TrailSpec`, `IStrategyContext`, `IRunnableStrategy`, `StrategyMarket`, `FillInfo`, `TradeInfo`, `StrategyProperties` (with `CommissionKind` and `SlippageUnit` from the start), `StrategyResult` and `TradeRecord`. Two small additions to section 4 of the design: `ExitOrder.AfterFirstTarget` (what the stop does after the first target) and `CloseOrder.Reason`.
+- **New in Core** (`AccessibleTrader.Core/Strategies/Runner`): `IStrategyBroker`, `IFillModel`, `TerminalFillModel`, `SimulatedBroker`, `StrategyRunner`, `RunnerMetrics` and `SignalStrategyAdapter`. The broker is the old backtest loop's position, exit, carry and equity code moved over with its arithmetic in the same order.
+- **`StrategyBacktester.Run` is a thin driver** over the runner. Its public surface is the same. It still does the cache clears, the Heikin-Ashi and brick guards, the date filter, the indicator-cache and profile replay per bar, and builds the speech string. `CarryCostForInterval` gained a `CarryTerms` overload; the `BacktestConfig` one calls it.
+- **Public API additions** (optional trailing parameters): `BacktestConfig.WaitBarsAfterLoss`, `MaxTradesPerDay`, `SameSideSignal`; `BacktestResult.SameSideSignalUsed` and `Notes`. Nothing a plugin calls changed.
+- **Causality probe** now drives each script strategy through the adapter and the runner, and still compares the signals it returns bar by bar.
+- **A guard test follows the code**: `The_replay_and_the_live_walk_share_one_set_of_exit_rules` read `StrategyBacktester.cs` for the `ManagedExitRules` calls; the replay's exits now live in `SimulatedBroker.cs` and the ladder in `SignalStrategyAdapter.cs`, so it reads those.
+- **Caveats.** The wait-after-loss and max-trades-a-day gates and the same-side choice exist on the runner but nothing sets them yet; live does not go through the runner in step 3. `StrategyRunner.Result` says live stops are sent at bar close, not left resting at the venue. `PineRuntimeRollbackTests` and `PineLibraryTaRollbackTests` failed once each in the wide run and passed alone (load flakes).
+
 **Strategy outline model and migration, 2026-12-24.** New files only, under `AccessibleTrader.Core/Strategies/Outline/` and tests under `AccessibleTrader.Tests/StrategyOutline/`. Nothing uses the outline yet: no UI, storage, runner, backtester or existing evaluator changed.
 
 - **Model.** `StrategyOutline.cs` has the serialisable records and enums for properties, flat named conditions (`AllOf`, `AnyOf`, `NoneOf`, `NotAllOf`, `AtLeastPoints`, `MoreThanZeroPoints`, `InThisOrder`), members (a whole `ConditionLeaf` or a condition name, points, bars), entries keeping their `RiskPlan` whole, and the points rule (`WhenTrue` for new strategies, `TrueSignalsInside` for migrated ones). No limit kind was added because `MinRewardRiskRatio` lives inside `RiskPlan`, which the entry keeps whole.

@@ -59,5 +59,7 @@ public record BacktestResult(
     double Expectancy = double.NaN,
     double ProfitFactor = double.NaN,
     double AverageBarsInTrade = 0.0,
-    int LongestLosingStreak = 0
+    int LongestLosingStreak = 0,
+    SameSideSignal SameSideSignalUsed = SameSideSignal.CloseAndReopen,
+    IReadOnlyList<string>? Notes = null
 );

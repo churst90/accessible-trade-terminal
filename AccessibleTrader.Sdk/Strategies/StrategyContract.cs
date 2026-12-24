@@ -1,0 +1,51 @@
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Plugins;
+
+namespace AccessibleTrader.Sdk.Strategies;
+
+/// <summary>What a strategy is shown for the bar being processed. Nothing here is ahead of that bar.</summary>
+/// <param name="Bar">The bar that just closed.</param>
+/// <param name="History">Every bar up to and including <paramref name="Bar"/>.</param>
+/// <param name="State">The workspace the strategy reads indicators from.</param>
+/// <param name="Index">Zero-based position of <paramref name="Bar"/> in the run.</param>
+/// <param name="InWarmup">True while the run is still warming up: orders given now are dropped.</param>
+public sealed record StrategyMarket(
+    Ohlcv Bar, IReadOnlyList<Ohlcv> History, WorkspaceState State, int Index, bool InWarmup = false);
+
+/// <summary>One position's entry, as the strategy sees it.</summary>
+public sealed record TradeInfo(
+    string EntryId, OrderSide Side, double Quantity, double EntryPrice, DateTime EntryTime,
+    double? ExitPrice = null, DateTime? ExitTime = null, double? Pnl = null);
+
+/// <summary>One fill. <see cref="IsEntry"/> is false for every exit, rung, stop and close.</summary>
+public sealed record FillInfo(
+    string OrderId, string EntryId, OrderSide Side, double Quantity, double Price, DateTime Time,
+    bool IsEntry, string Reason, double Commission,
+    bool PositionClosed = false, double? RealizedPnl = null, double? PositionPnl = null,
+    bool StopFill = false, bool TargetFill = false);
+
+public interface IStrategyContext
+{
+    // Doing
+    void Entry(EntryOrder order);
+    void Exit(ExitOrder order);
+    void Close(CloseOrder order);
+    void Cancel(CancelOrder order);
+    void CloseAll(string? comment = null);
+
+    // Reading (values are as of the bar being processed; never ahead)
+    double PositionSize { get; }          // signed, + long, - short
+    double AveragePrice { get; }
+    double Equity { get; }                // realised: the starting capital plus closed results
+    int OpenTradeCount { get; }
+    IReadOnlyList<TradeInfo> OpenTrades { get; }
+    IReadOnlyList<TradeInfo> ClosedTrades { get; }
+    StrategyProperties Properties { get; }
+}
+
+public interface IRunnableStrategy
+{
+    StrategyProperties Properties { get; }
+    void OnBar(IStrategyContext context, StrategyMarket market);
+    void OnFill(IStrategyContext context, FillInfo fill);   // replaces OnOrderFilled
+}

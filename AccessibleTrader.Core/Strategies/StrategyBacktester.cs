@@ -133,6 +133,12 @@ public class StrategyBacktester : IStrategyBacktester
     internal static double CarryCostForInterval(
         DateTime from, DateTime to, double markPrice, double quantity,
         OrderSide side, BacktestConfig config)
+        => CarryCostForInterval(from, to, markPrice, quantity, side,
+            new CarryTerms(config.FundingRatePerInterval, config.FundingIntervalHours, config.BorrowRateAnnual));
+
+    internal static double CarryCostForInterval(
+        DateTime from, DateTime to, double markPrice, double quantity,
+        OrderSide side, CarryTerms config)
     {
         if (quantity <= 0 || markPrice <= 0 || to <= from) return 0.0;
 
@@ -188,27 +194,17 @@ public class StrategyBacktester : IStrategyBacktester
         BacktestConfig config,
         WorkspaceState state)
     {
-        // ── HTF cache invalidation ────────────────────────────────────────────
-        // The MultiTimeframeDataService cache is keyed by (provider, symbol, TF) and is
-        // populated once per ConfigurableStrategy.Initialize via PrewarmIndicatorAsync.
-        // The prewarm path explicitly skips when an existing cache entry has Count > 0,
-        // which is correct for live use but catastrophic for back-to-back backtests:
-        // running first-half then second-half on the same chart leaves the second run
-        // reading first-run HTF indicator values, which has no relationship to the
-        // second-half date range. Symptom: second-half backtests with HTF leaves show
-        // wildly degraded WR/PF as the strategy reacts to stale HTF context.
-        // Clearing here at the start of every run guarantees the next prewarm computes
-        // fresh against the (now potentially-different) date range.
+        // The MultiTimeframeDataService cache is keyed by (provider, symbol, TF) and populated
+        // once per strategy Initialize. Its prewarm skips when an entry already has data, which is
+        // right live and wrong for back-to-back backtests: a second-half run would read the first
+        // run's higher-timeframe values. Clearing at the start of every run makes the next prewarm
+        // compute against this run's date range.
         _mtf?.Clear();
         _profileCache?.Clear();
 
-        // ── The candles the strategy reads ────────────────────────────────────
-        // The same state the live engine hands it (StrategyCandles): series on the real bars for
-        // the stops, targets and every price an order sits at; Heikin-Ashi series beside them when
-        // the strategy reads its signals there. Built over the whole history handed in, before the
-        // date filter, because the chart's series are aligned with it. Until 2026-10-22 a backtest
-        // on a Heikin-Ashi chart read the chart's Heikin-Ashi indicators against real fills while
-        // the live engine recomputed them on the real bars: the test and the trade disagreed.
+        // The candles the strategy reads: the same state the live engine hands it
+        // (StrategyCandles). Built over the whole history handed in, before the date filter,
+        // because the chart's series are aligned with it.
         bool heikinAshiSignals = Services.Strategies.StrategyCandles.WantsHeikinAshi(strategy);
         bool brickChart = state.ChartStyle.IsBrickStyle();
         if (_indicators != null && Services.Strategies.StrategyCandles.NeedsRebuild(state, heikinAshiSignals))
@@ -222,19 +218,10 @@ public class StrategyBacktester : IStrategyBacktester
                 Array.Empty<(DateTime, double)>(),
                 "This chart draws bricks, and this backtest has no indicator service to compute the indicators on the market's own bars.", 0, 0);
 
-        // Apply optional date-range filter for walk-forward testing. Slicing here (before any
-        // other work) means warmup, indicator buffers, and the strategy lifecycle all see the
-        // narrower window — there's no leak from outside the window into the run. The trade-off
-        // is that any indicator settling that would have happened in the discarded prefix has
-        // to repeat inside warmup; the user should set WarmupBars accordingly.
-        //
-        // v11 diagnostic FIX: track the offset between data[0] (post-filter) and the original
-        // data parameter, so the feature snapshot capture can map the loop index back to the
-        // correct position in the workspace's ComponentData arrays. The workspace's indicator
-        // buffers are aligned with the *original* full chart history — when we date-filter we
-        // need to add this offset before reading. Without this fix, H1 and H2 both read
-        // arr[0..filtered.Count-1] from the same shared workspace arrays and produce identical
-        // duplicate snapshots at different dates.
+        // Optional date-range filter for walk-forward testing. Slicing here, before any other
+        // work, means warmup, indicator buffers and the strategy lifecycle all see the narrower
+        // window. featureCaptureOffset maps a loop index back to the workspace's full-history
+        // component arrays.
         int featureCaptureOffset = 0;
         if (config.StartDate.HasValue || config.EndDate.HasValue)
         {
@@ -261,118 +248,16 @@ public class StrategyBacktester : IStrategyBacktester
                 Array.Empty<(DateTime, double)>(), "Insufficient data for backtest.", 0, 0);
         }
 
-        // Warmup gate. The strategy still receives every bar via OnBar (so its internal
-        // state and any IStrategyIndicatorCache entries can converge) but signals returned
-        // before bar index >= warmupBars are dropped. Without this, indicators with long
-        // settling periods (Ichimoku ~78, SMA(200), Cipher C stability window 66, etc.) emit
-        // unreliable signals during warmup that skew win rate and drawdown numbers.
-        // Clamp so warmup never consumes the entire dataset — at least 2 evaluated bars.
+        // Warmup gate: the strategy still receives every bar (so its indicators settle) but
+        // signals before bar index >= warmupBars are dropped. Clamped so at least 2 bars are evaluated.
         int warmupBars = Math.Max(0, Math.Min(config.WarmupBars, data.Count - 2));
 
         var sizer = config.PositionSizer ?? new FixedSizePositionSizer();
 
-        // Slippage and half the quoted spread, resolved once. Every fill site below is adverse
-        // by this fraction; see PerSideAdverseFraction for why it is HALF the spread.
-        double adverse = PerSideAdverseFraction(config);
-
-        double equity = config.StartingCapital;
-        double peakEquity = equity;
-        double maxDrawdown = 0.0;
-
-        var trades = new List<BacktestTrade>();
-        var equityCurve = new List<(DateTime Date, double EquityValue)>();
-        equityCurve.Add((data[0].Date, equity));
-
-        // ── Open-position state ───────────────────────────────────────────────
-        // Tracks every detail needed to honor stop / TP ladder exits during the bar loop.
-        // RemainingQty decrements as TP rungs hit; the position is fully closed when it
-        // reaches zero or when the stop is hit (which closes the entire remainder).
-        OrderSide? openSide = null;
-        double openEntryPrice = 0;
-        double openInitialQty = 0;
-        double openRemainingQty = 0;
-        DateTime openTime = default;
-        double? openStop = null;
-        // The stop the position was OPENED with. `openStop` moves (breakeven, ATR trail) and is
-        // what the exit checks test against; this one never moves, and it is what every exit
-        // row's StopPrice carries, because R is measured against the risk taken at entry. Until
-        // 2026-10-18 the rows carried `openStop`, so after a breakeven move every later row had
-        // zero risk and was dropped from Average R, and a trailed runner was divided by the
-        // trail's distance — a 2R/4R ladder that reached 4R scored +2R.
-        double? openInitialStop = null;
-        int openBarIndex = 0;
-        // TP ladder queues — popped as each rung hits. Mirrors so prices and portions advance together.
-        var openTpPrices    = new Queue<double>();
-        var openTpPortions  = new Queue<double>();
-        bool stopMovedToBreakeven = false;
-        StopAdjustOnTp1 openStopAdjust = StopAdjustOnTp1.MoveToBreakeven;
-        int openTrailAtrPeriod = 14;
-        double openTrailAtrMultiple = 1.5;
-        // Wilder's ATR for the trail, kept for the period it was computed with.
-        double[] trailAtr = Array.Empty<double>();
-        int trailAtrPeriod = -1;
-        // Which POSITION the exit rows below belong to. Every row this method emits is an
-        // EXIT: a 3-rung take-profit ladder produces three rows from one entry. Stamping the
-        // position lets the metrics aggregate per position while the log keeps every rung.
-        int positionId = 0;
-
-        // ── Carry accrued on the open position, in account currency ───────────
-        // Funding and borrow are not per-fill costs; they accumulate for as long as the
-        // position is held. They are charged into the PnL of whichever exit row closes the
-        // quantity they accrued on — apportioned by the fraction of the remainder that row
-        // closes — rather than deducted straight from equity. That is what keeps a held short's
-        // borrow visible in win rate and profit factor, which is where the finding said the
-        // omission mattered: metrics read from trade rows, and a cost that only ever moved
-        // equity would leave every per-position number as flattering as it was before.
-        double openCarryCost = 0.0;
-
-        double TakeCarry(double closeQty)
-        {
-            if (openCarryCost == 0.0 || openRemainingQty <= 0 || closeQty <= 0) return 0.0;
-            double taken = openCarryCost * Math.Min(1.0, closeQty / openRemainingQty);
-            openCarryCost -= taken;
-            return taken;
-        }
-
-        void SampleDrawdown(double value)
-        {
-            if (value > peakEquity) peakEquity = value;
-            double drawdown = peakEquity > 0 ? (peakEquity - value) / peakEquity : 0;
-            if (drawdown > maxDrawdown) maxDrawdown = drawdown;
-        }
-
-        // v11 diagnostic: feature snapshot captured at the entry decision bar of the open
-        // position. Persists across the open-position lifecycle so every BacktestTrade row
-        // produced from this position (initial fill, TP rungs, stop, end-of-data close)
-        // carries the same entry-bar feature context. Cleared when a new position opens.
-        IReadOnlyDictionary<string, double>? openFeatureSnapshot = null;
-
-        // The workspace state is what the strategy reads ActiveSeries from. ConfigurableStrategy
-        // and any other strategy that uses condition trees / indicator references depends on the
-        // live state being passed in — see IStrategyBacktester.RunAsync XML doc.
-        // Stamp IsBacktesting=true so ConfigurableStrategy (and any other event-publishing
-        // strategy) skips IEventBus publication during the replay — otherwise SetupSonifier
-        // speaks every Armed/Dropped/Reconfirm event for thousands of replayed bars.
-        // Re-align the workspace's indicator buffers with the date-filtered window.
-        //
-        // Every consumer downstream of here locates "the strategy's current bar" the same way:
-        // it takes the growing history window's Count and indexes the component array with it
-        // (ConditionEvaluator's leaf read, CipherSrLevelProvider, IchimokuLevelProvider). That
-        // identity only holds when array index == history index. The workspace's arrays are
-        // computed over the FULL chart, so a date-filtered run breaks it: at loop bar 0 of an
-        // H2 window starting at absolute bar 1200, history.Count is 1 and the read lands on
-        // absolute bar 0 — 1200 bars of the wrong market, at every bar of the run.
-        //
-        // Slicing here rather than threading an offset through the evaluator is deliberate: the
-        // offset would have to reach four unrelated consumers (and any future one), and each
-        // would be free to forget it. After the slice there is no offset to forget — index and
-        // history agree again, which is the invariant every one of them already assumes.
-        //
-        // Arrays shorter than the offset slice to empty, which reads as "this indicator has no
-        // data in this window" and makes the leaf false — the conservative answer, and the true
-        // one. Config, drawings and profile bins are carried across untouched; only the
-        // per-bar component buffers are re-based. The caller's state is not mutated: every
-        // ChartSeries here is a new instance over a new SeriesDataBuffer.
+        // IsBacktesting=true so event-publishing strategies stay silent during the replay. The
+        // workspace's indicator buffers are re-aligned with the date-filtered window: every
+        // consumer locates "the strategy's current bar" by indexing the component array with the
+        // history Count, which only holds when array index == history index.
         var liveState = state with { IsBacktesting = true };
         if (featureCaptureOffset > 0)
             liveState = liveState with
@@ -381,17 +266,10 @@ public class StrategyBacktester : IStrategyBacktester
                 HeikinAshiSeries = liveState.HeikinAshiSeries is { } ha ? SliceSeriesFrom(ha, featureCaptureOffset) : null,
             };
 
-        // Build a growing history window; use immutable list for type compat
         var historyBuffer = ImmutableList<Ohlcv>.Empty;
+        strategy.Initialize(historyBuffer, liveState, new Dictionary<string, object>());
 
-        // Initialize with first bar
-        var initParams = new Dictionary<string, object>();
-        strategy.Initialize(historyBuffer, liveState, initParams);
-
-        // Detect profile indicator series for per-bar replay. We snapshot the indicator codes
-        // up front so we don't pay the lookup cost on every bar.
-        // The parameters ride along because a fixed-range or anchored profile is sliced by its
-        // anchor, and that slice must mean the same thing here as on the live chart.
+        // Profile indicator series are replayed per bar; the codes are looked up once.
         var profileCodes = config.ReplayProfiles && _profileService != null && _profileCache != null
             ? liveState.ActiveSeries
                 .Where(s => ProfileAnchoring.IsProfileCode(s.IndicatorCode))
@@ -400,448 +278,110 @@ public class StrategyBacktester : IStrategyBacktester
                 .ToList()
             : new List<(string Code, IReadOnlyDictionary<string, double>? Parameters)>();
 
+        var props = new StrategyProperties(
+            Capital: config.StartingCapital, SizeMode: SizeMode.FixedQuantity, SizeValue: 1.0,
+            CommissionRate: config.CommissionRate, SlippagePercent: config.SlippagePercent,
+            SpreadPercent: config.SpreadPercent, PyramidingLimit: 1);
+        var carry = new CarryTerms(config.FundingRatePerInterval, config.FundingIntervalHours, config.BorrowRateAnnual);
+        var broker = new SimulatedBroker(props, carry, new TerminalFillModel(), data);
+        var adapter = new SignalStrategyAdapter(strategy, props, sizer, config.AllowReverseOnSignal,
+            config.SameSideSignal, restingEntries: RestingLimitEntries, notifyFills: NotifyStrategyOfFills);
+        var runner = new StrategyRunner(adapter, broker, new RunnerOptions(
+            warmupBars, config.WaitBarsAfterLoss, config.MaxTradesPerDay, config.SameSideSignal,
+            idx => CaptureFeatureSnapshot(liveState, idx)));
+
         try
         {
-
-        for (int i = 0; i < data.Count - 1; i++)
-        {
-            historyBuffer = historyBuffer.Add(data[i]);
-            var bar = data[i];
-
-            // Advance IStrategyIndicatorCache to this bar. The cache keys values by
-            // (series identity, indicator, period, current bar count) and the engine's live
-            // loop opens a scope once per bar via OnDataUpdated. During backtest we grow
-            // historyBuffer a bar at a time and re-feed it into the strategy, so the scope
-            // must be re-opened at each step or a cached SMA/EMA/RSI/BB value from a prior
-            // bar leaks into the current evaluation. Without this the first OnBar populates
-            // the cache at historyBuffer.Count==1 and every subsequent bar reads stale values
-            // since the data-length key never advances. Passing state.Identity is also what
-            // keeps this replay from reading — or poisoning — a live evaluation of a
-            // different symbol that happens to sit at the same bar count. Optional
-            // dependency — tests that run the backtester without the cache still work.
-            _indicatorCache?.BeginSeries(state.Identity, historyBuffer.Count);
-
-            // Per-bar profile replay: recompute VPVR/TPO bins from history[0..i] so the level
-            // provider reads bar-i snapshots instead of the workspace's final-state bins.
-            if (profileCodes.Count > 0)
+            for (int i = 0; i < data.Count - 1; i++)
             {
-                foreach (var (code, parameters) in profileCodes)
+                historyBuffer = historyBuffer.Add(data[i]);
+
+                // Advance the indicator cache to this bar, or a value cached at an earlier bar
+                // leaks into this one. Passing the identity also keeps the replay from reading, or
+                // poisoning, a live evaluation of another symbol at the same bar count.
+                _indicatorCache?.BeginSeries(state.Identity, historyBuffer.Count);
+
+                // Per-bar profile replay: bins from history[0..i], not the workspace's final state.
+                if (profileCodes.Count > 0)
                 {
-                    // No viewport in a backtest: the visible window is the whole history so far
-                    // and the session is the newest one — ProfileAnchoring documents both.
-                    var window = ProfileAnchoring.Slice(code, historyBuffer, parameters, 0, historyBuffer.Count);
-                    var bins = ProfileAnchoring.CountsTime(code)
-                        ? _profileService!.CalculateMarketProfile(window)
-                        : _profileService!.CalculateVolumeProfile(window);
-                    _profileCache!.Set(code, bins);
-                }
-            }
-
-            // ── CARRY ACCRUAL ─────────────────────────────────────────────────
-            // Funding and borrow for the interval this bar just spanned, before any exit is
-            // processed — a position stopped out on bar i was still held across that interval
-            // and owes for it. `openBarIndex < i` excludes the bar the position opened ON: the
-            // fill happens at that bar's OPEN, so it was not held over the interval that ended
-            // there. Accruing here rather than at the exit sites means the charge is right for
-            // a position closed by any of the four paths, including the ones that never look
-            // at the calendar.
-            if (openSide.HasValue && i > 0 && openBarIndex < i)
-            {
-                openCarryCost += CarryCostForInterval(
-                    data[i - 1].Date, bar.Date, bar.Close, openRemainingQty, openSide.Value, config);
-            }
-
-            // ── EXIT CHECK ────────────────────────────────────────────────────
-            // Before processing any new strategy signal, walk this bar's range against the
-            // open position (if any) and apply stop / TP exits. Stop has priority — if both
-            // a stop AND a TP could hit on the same bar we conservatively assume the worse
-            // outcome (stop) hit first. After TP1 fires, the stop optionally moves to breakeven
-            // so the runner is protected. Multiple TPs can hit on the same bar (fast spike)
-            // and are processed in order.
-            if (openSide.HasValue && openStop.HasValue)
-            {
-                // ManagedExitRules, not a local comparison: StrategyPositionManager walks live
-                // bars against the same open position and every one of these tests has to give
-                // the same answer there, or the ladder the user was shown is not the ladder the
-                // broker runs. See the note on that class.
-                bool stopHit = ManagedExitRules.StopHit(openSide.Value, openStop.Value, bar);
-                if (stopHit)
-                {
-                    // Not openStop.Value. When the bar OPENS past the stop the market
-                    // gapped through it and was never at that price — booking the loss
-                    // at the stop invents a fill nobody could have got, and does it in
-                    // the direction that flatters every strategy this engine scores.
-                    // Slippage on the EXIT too. It used to be applied only to entries, which
-                    // is systematically flattering and worst exactly where real slippage is
-                    // worst — a stop firing into a fast move. With SlippagePercent covering
-                    // only half the round trip, the default 0.0005 was really 0.00025.
-                    double exitPrice = ExitWithSlippage(
-                        BarFill.StopExit(openStop.Value, bar.Open, openSide.Value),
-                        openSide.Value, adverse);
-                    double commission = exitPrice * openRemainingQty * config.CommissionRate;
-                    double carry = TakeCarry(openRemainingQty);
-                    double pnl = openSide.Value == OrderSide.Buy
-                        ? (exitPrice - openEntryPrice) * openRemainingQty - commission - carry
-                        : (openEntryPrice - exitPrice) * openRemainingQty - commission - carry;
-
-                    equity += pnl;
-                    SampleDrawdown(equity);
-
-                    trades.Add(new BacktestTrade(
-                        openTime, openEntryPrice, openSide.Value, openRemainingQty,
-                        bar.Date, exitPrice, pnl,
-                        stopMovedToBreakeven ? "Breakeven stop" : "Stop hit",
-                        StopPrice:   openInitialStop,
-                        BarsInTrade: i - openBarIndex,
-                        FeatureSnapshot: openFeatureSnapshot,
-                        PositionId: positionId));
-
-                    openSide = null;
-                    openRemainingQty = 0;
-                    openTpPrices.Clear();
-                    openTpPortions.Clear();
-                    stopMovedToBreakeven = false;
-                }
-            }
-
-            // After the stop check, see how many TP rungs (if any) this bar reaches. Each rung
-            // closes its configured portion of the *initial* quantity. If a rung's portion
-            // exceeds the remaining quantity (because earlier rungs already closed most of it
-            // or because the stop almost-but-not-quite hit), we just close whatever is left.
-            while (openSide.HasValue && openTpPrices.Count > 0)
-            {
-                double tpPrice = openTpPrices.Peek();
-                if (!ManagedExitRules.TargetHit(openSide.Value, tpPrice, bar)) break;
-
-                openTpPrices.Dequeue();
-                double portion = openTpPortions.Count > 0 ? openTpPortions.Dequeue() : 1.0;
-                double closeQty = ManagedExitRules.CloseQuantity(openRemainingQty, openInitialQty, portion);
-                if (closeQty <= 0) break;
-
-                // Same correction as the stop above, opposite sign: a bar that opened
-                // beyond the rung filled there, which is better than the rung, not at
-                // it. Leaving this uncorrected while correcting the stop would make
-                // the two exit paths disagree about what a gap means.
-                double fillPx = ExitWithSlippage(
-                    BarFill.TargetExit(tpPrice, bar.Open, openSide.Value),
-                    openSide.Value, adverse);
-
-                double commission = fillPx * closeQty * config.CommissionRate;
-                // A rung pays its share of the carry accrued so far; the runner keeps the rest
-                // and pays it when it closes. Apportioning it here is what stops a laddered
-                // position from carrying its whole funding bill on the final rung.
-                double carry = TakeCarry(closeQty);
-                double pnl = openSide.Value == OrderSide.Buy
-                    ? (fillPx - openEntryPrice) * closeQty - commission - carry
-                    : (openEntryPrice - fillPx) * closeQty - commission - carry;
-
-                equity += pnl;
-                SampleDrawdown(equity);
-
-                trades.Add(new BacktestTrade(
-                    openTime, openEntryPrice, openSide.Value, closeQty,
-                    bar.Date, fillPx, pnl,
-                    $"TP rung hit at {tpPrice:F4}",
-                    StopPrice:   openInitialStop,
-                    BarsInTrade: i - openBarIndex,
-                    FeatureSnapshot: openFeatureSnapshot,
-                    PositionId: positionId));
-
-                openRemainingQty -= closeQty;
-                // Adjust stop after the first TP rung clears based on the signal's StopAdjust mode.
-                if (!stopMovedToBreakeven)
-                {
-                    // Breakeven and TrailByAtr both anchor at the entry; the trail then ratchets
-                    // away from it below. Shared with the live manager.
-                    openStop = ManagedExitRules.StopAfterFirstTarget(openStopAdjust, openEntryPrice, openStop);
-                    stopMovedToBreakeven = true;
+                    foreach (var (code, parameters) in profileCodes)
+                    {
+                        var window = ProfileAnchoring.Slice(code, historyBuffer, parameters, 0, historyBuffer.Count);
+                        var bins = ProfileAnchoring.CountsTime(code)
+                            ? _profileService!.CalculateMarketProfile(window)
+                            : _profileService!.CalculateVolumeProfile(window);
+                        _profileCache!.Set(code, bins);
+                    }
                 }
 
-                if (openRemainingQty <= ManagedExitRules.QuantityEpsilon)
+                runner.OnBar(data[i], new StrategyMarket(data[i], historyBuffer, liveState, i));
+            }
+
+            runner.Finish(data[^1]);
+
+            var run = runner.Result(props);
+            var trades = run.Trades.Select(RunnerMetrics.ToBacktestTrade).ToList();
+            var equityCurve = run.Equity.Select(e => (e.Date, e.Equity)).ToList();
+            double equity = equityCurve[^1].Item2;
+
+            if (config.DiagnosticCsvDirectory is { } diagnosticCsvDirectory)
+                TryWriteDiagnosticCsv(trades, diagnosticCsvDirectory);
+
+            var metrics = run.Metrics;
+            double totalReturn = config.StartingCapital > 0 ? metrics.TotalPnL / config.StartingCapital * 100.0 : 0.0;
+            int evaluatedBars = Math.Max(0, data.Count - 1 - warmupBars);
+
+            // R-multiples: one per POSITION (the list the bootstrap CI resamples).
+            var rMultiples = Services.Strategies.BootstrapCi.ExtractRs(trades);
+            double avgR       = rMultiples.Count > 0 ? rMultiples.Average() : double.NaN;
+            double expectancy = avgR;
+            double profitFactor = metrics.GrossLoss > 0 ? metrics.GrossProfit / metrics.GrossLoss : double.NaN;
+            double avgBars = trades.Count > 0 ? trades.Average(t => (double)t.BarsInTrade) : 0.0;
+
+            int curStreak = 0, longestStreak = 0;
+            foreach (var t in trades)
+            {
+                if (t.PnL.GetValueOrDefault() < 0)
                 {
-                    openSide = null;
-                    openRemainingQty = 0;
-                    openTpPrices.Clear();
-                    openTpPortions.Clear();
-                    stopMovedToBreakeven = false;
-                    break;
+                    curStreak++;
+                    if (curStreak > longestStreak) longestStreak = curStreak;
                 }
+                else curStreak = 0;
             }
 
-            // ── ATR TRAIL ─────────────────────────────────────────────────────
-            // After TP1 fires with TrailByAtr mode, update the trailing stop each bar.
-            // The stop ratchets forward (longs) / backward (shorts) but never retreats.
-            if (openSide.HasValue && stopMovedToBreakeven && openStopAdjust == StopAdjustOnTp1.TrailByAtr
-                && openStop.HasValue)
-            {
-                // The average (Wilder's, as the chart reads it) and the ratchet live in
-                // ManagedExitRules so the live trail sits exactly where this one does. The series
-                // is worked out once per period, not once per bar.
-                if (trailAtrPeriod != openTrailAtrPeriod)
-                {
-                    trailAtr = ManagedExitRules.TrailAtrSeries(data, openTrailAtrPeriod);
-                    trailAtrPeriod = openTrailAtrPeriod;
-                }
-                if (i < trailAtr.Length)
-                    openStop = ManagedExitRules.AtrTrailStop(
-                        trailAtr[i], bar.Close, openTrailAtrMultiple, openSide.Value, openStop.Value);
-            }
+            string rText = double.IsNaN(avgR) ? "" : $" Average R: {avgR:F2}.";
+            string speech = $"{metrics.TotalSignals} trades, {metrics.WinRate * 100.0:F1} percent win rate, " +
+                            $"maximum drawdown {metrics.MaxDrawdown * 100.0:F1} percent, " +
+                            $"total return {totalReturn:F1} percent." + rText + " " +
+                            $"{warmupBars} warmup bars, {evaluatedBars} bars evaluated.";
 
-            // Drawdown and the equity curve belong to the account, not just its closed trades.
-            // Mark once at the bar close so an intrabar move that recovers before the close is not counted.
-            double markedEquity = equity;
-            if (openSide.HasValue)
-            {
-                double unrealised = openSide.Value == OrderSide.Buy
-                    ? (bar.Close - openEntryPrice) * openRemainingQty - openCarryCost
-                    : (openEntryPrice - bar.Close) * openRemainingQty - openCarryCost;
-                markedEquity += unrealised;
-            }
-            SampleDrawdown(markedEquity);
-            if (i >= 1)
-                equityCurve.Add((bar.Date, markedEquity));
-
-            // ── STRATEGY EVALUATION ───────────────────────────────────────────
-            var signal = strategy.OnBar(bar, historyBuffer, liveState);
-
-            // Drop signals emitted while indicators are still warming up.
-            if (i < warmupBars) signal = null;
-
-            // Reverse-on-signal opt-out (research-harness use): when AllowReverseOnSignal is
-            // false and a position is already open, drop incoming signals on the floor so the
-            // existing position can ride to its stop / TP / end-of-data without a "Reversed by"
-            // exit. Lets us isolate the entry signal's standalone edge from the structural
-            // benefit of frequent counter-signal exits. Default true preserves all production
-            // behavior (live trading + the live-app backtest button).
-            if (signal != null && openSide.HasValue && !config.AllowReverseOnSignal)
-                signal = null;
-
-            if (signal != null)
-            {
-                var liveMetrics = strategy.GetMetrics();
-                double qty = signal.Quantity ?? sizer.CalculateSize(signal, equity, liveMetrics);
-
-                // Simulate fill at next bar open + slippage
-                double fillPrice = WithSlippage(data[i + 1].Open, signal.Side, adverse);
-
-                // A REVERSAL IS TWO FILLS, and they are different sizes.
-                //
-                // This used to compute one `commission` from the incoming signal's `qty` and
-                // then (a) subtract it from the CLOSING trade's PnL, which should have used
-                // `openRemainingQty`, and (b) skip the entry charge entirely — the guard was
-                // `if (!openSide.HasValue) equity -= commission;`, and in the reverse branch
-                // `openSide` has not been cleared yet, so it is still non-null and the entry
-                // commission was never charged at all. With `AllowReverseOnSignal: true` — the
-                // default and the documented live behaviour — a reversal-heavy strategy
-                // under-reported its costs by one full commission per reversal.
-                double entryCommission = fillPrice * qty * config.CommissionRate;
-                double closeCommission = fillPrice * openRemainingQty * config.CommissionRate;
-
-                if (openSide.HasValue)
-                {
-                    // Reverse: close existing remainder at next-bar open, then open new in signal direction.
-                    double closeCarry = TakeCarry(openRemainingQty);
-                    double pnl = openSide.Value == OrderSide.Buy
-                        ? (fillPrice - openEntryPrice) * openRemainingQty - closeCommission - closeCarry
-                        : (openEntryPrice - fillPrice) * openRemainingQty - closeCommission - closeCarry;
-
-                    equity += pnl;
-                    SampleDrawdown(equity);
-
-                    trades.Add(new BacktestTrade(
-                        openTime, openEntryPrice, openSide.Value, openRemainingQty,
-                        data[i + 1].Date, fillPrice, pnl,
-                        $"Reversed by {signal.Rationale}",
-                        StopPrice:   openInitialStop,
-                        BarsInTrade: (i + 1) - openBarIndex,
-                        FeatureSnapshot: openFeatureSnapshot,
-                        PositionId: positionId));
-                }
-
-                // Open new position (whether reversing or opening fresh). The entry is charged
-                // UNCONDITIONALLY — a reversal pays to get out and pays again to get in.
-                equity -= entryCommission;
-                positionId++;
-                openCarryCost = 0.0;   // the new position starts owing nothing
-                openSide = signal.Side;
-                openEntryPrice = fillPrice;
-                openInitialQty = qty;
-                openRemainingQty = qty;
-                openTime = data[i + 1].Date;
-                openStop = signal.StopLoss;
-                openInitialStop = signal.StopLoss;
-                openBarIndex = i + 1;
-                stopMovedToBreakeven = false;
-                openStopAdjust = signal.StopAdjust;
-                openTrailAtrPeriod = signal.TrailAtrPeriod;
-                openTrailAtrMultiple = signal.TrailAtrMultiple;
-
-                // v11 diagnostic: capture every numeric indicator component value at the
-                // DECISION bar (i, not i+1 — the signal was generated reading bar i's data
-                // and bars before it, the fill happens at i+1's open). This snapshot is
-                // attached to every BacktestTrade row produced from this position so the
-                // CSV export can correlate winners vs losers against feature values that
-                // may not even be in the strategy's leaf set. `i` is the correct index with no
-                // offset added: liveState's component arrays were re-based to the date-filtered
-                // window above, so loop index and array index are the same thing again. This
-                // used to add featureCaptureOffset because the arrays were still the full
-                // chart's — adding it now would double-count the shift and put H2's snapshots
-                // past the end of every array.
-                openFeatureSnapshot = CaptureFeatureSnapshot(liveState, i);
-
-                // Capture the TP ladder so the exit check on subsequent bars can fire each rung.
-                // Falls back to the single TakeProfit field if no ladder was provided (e.g. by a
-                // strategy other than ConfigurableStrategy).
-                var (ladderPrices, ladderPortions) = ManagedExitRules.BuildLadder(signal);
-                openTpPrices = ladderPrices;
-                openTpPortions = ladderPortions;
-
-            }
-        }
-
-        // Close any open position at last bar close (whatever remainder is left after the
-        // exit-check loop has processed every TP rung that fit in the data window).
-        if (openSide.HasValue && data.Count > 0 && openRemainingQty > 0)
-        {
-            var lastBar = data[^1];
-
-            // The bar loop stops at data.Count - 2, so the final bar's holding interval never
-            // accrued in it. Without this the last bar of every run is held for free — and on a
-            // strategy that mostly exits on "End of data" that is most of the carry bill.
-            if (data.Count >= 2 && openBarIndex < data.Count - 1)
-            {
-                openCarryCost += CarryCostForInterval(
-                    data[^2].Date, lastBar.Date, lastBar.Close, openRemainingQty, openSide.Value, config);
-            }
-
-            double fillPrice = ExitWithSlippage(lastBar.Close, openSide.Value, adverse);
-            double commission = fillPrice * openRemainingQty * config.CommissionRate;
-            double carry = TakeCarry(openRemainingQty);
-            double pnl = openSide.Value == OrderSide.Buy
-                ? (fillPrice - openEntryPrice) * openRemainingQty - commission - carry
-                : (openEntryPrice - fillPrice) * openRemainingQty - commission - carry;
-
-            equity += pnl;
-            SampleDrawdown(equity);
-
-            trades.Add(new BacktestTrade(
-                openTime, openEntryPrice, openSide.Value, openRemainingQty,
-                lastBar.Date, fillPrice, pnl, "End of data",
-                StopPrice:   openInitialStop,
-                BarsInTrade: (data.Count - 1) - openBarIndex,
-                FeatureSnapshot: openFeatureSnapshot,
-                PositionId: positionId));
-        }
-
-        equityCurve.Add((data[^1].Date, equity));
-
-        // Opt-in export for StrategyLab's `run` command: write the trade log and feature
-        // snapshots only when that console tool requests them. A write failure must not
-        // prevent the backtest result from returning.
-        if (config.DiagnosticCsvDirectory is { } diagnosticCsvDirectory)
-            TryWriteDiagnosticCsv(trades, diagnosticCsvDirectory);
-
-        // ── Metrics are per POSITION, not per exit row ────────────────────────
-        //
-        // Every row in `trades` is an EXIT. A 3-rung take-profit ladder emits three rows for
-        // one entry, and `totalTrades = trades.Count` with `winningTrades` incremented per row
-        // made win rate and profit factor incomparable to any external number: a ladder that
-        // filled TP1 and then stopped out at breakeven reported 1 win / 1 loss = 50% WR on
-        // what was a small NET WIN, and one that filled all three rungs reported three wins
-        // from a single entry. LabRunner.HalfStats ranks its survivor gate on per-row
-        // R-multiples, so the inflation propagated into the bootstrap CI.
-        //
-        // The rows stay — the log wants every rung — and the aggregation groups them.
-        // PositionId 0 means "not attributed" (a hand-built row, or a result deserialised from
-        // before this field existed); those fall back to per-row counting so an old result is
-        // scored exactly as it was rather than collapsing into one enormous position.
-        var positions = PositionPnLs(trades);
-
-        int totalTrades = positions.Count;
-        int winners = positions.Count(p => p > 0);
-        double winRate = totalTrades > 0 ? (double)winners / totalTrades : 0.0;
-        double totalPnL = equity - config.StartingCapital;
-        double totalReturn = config.StartingCapital > 0 ? totalPnL / config.StartingCapital * 100.0 : 0.0;
-
-        // Sharpe: (annualised return) / (annualised stddev of bar returns)
-        double sharpe = ComputeSharpe(equityCurve);
-
-        // Gross profit/loss feed both the profit factor below and position sizers
-        // (Kelly needs real avg win/loss, not a net-PnL approximation) — so they are per
-        // position too, or Kelly sizes off an average win that is really an average RUNG.
-        double grossProfit = positions.Where(p => p > 0).Sum();
-        double grossLoss   = positions.Where(p => p < 0).Sum(p => -p);
-
-        var metrics = new StrategyMetrics(
-            TotalSignals: totalTrades,
-            WinningTrades: winners,
-            WinRate: winRate,
-            MaxDrawdown: maxDrawdown,
-            TotalPnL: totalPnL,
-            SharpeRatio: sharpe,
-            GrossProfit: grossProfit,
-            GrossLoss: grossLoss
-        );
-
-        int evaluatedBars = Math.Max(0, data.Count - 1 - warmupBars);
-
-        // R-multiple metrics are meaningful only for entries with a StopLoss. ConfigurableStrategy
-        // carries its resolved risk-plan stop. Script strategies loaded by RoslynScriptingService
-        // (including BaseStrategy subclasses) and other ITradingStrategy implementations may omit
-        // the nullable StopLoss; when no trade has one, the R fields are NaN and the modal shows "—".
-        //
-        // One R per POSITION, the same list the bootstrap CI resamples (BootstrapCi.ExtractRs):
-        // the quantity-weighted sum of its exits over the initial risk. Averaging exit ROWS
-        // counted a two-rung ladder twice and a one-row loser once.
-        var rMultiples = Services.Strategies.BootstrapCi.ExtractRs(trades);
-        double avgR       = rMultiples.Count > 0 ? rMultiples.Average() : double.NaN;
-        double expectancy = avgR; // expectancy in R per trade is the same statistic
-
-        // Profit factor: sum of winning P&L over absolute sum of losing P&L.
-        double profitFactor = grossLoss > 0 ? grossProfit / grossLoss : double.NaN;
-
-        // Average bars-in-trade.
-        double avgBars = trades.Count > 0 ? trades.Average(t => (double)t.BarsInTrade) : 0.0;
-
-        // Longest losing streak.
-        int curStreak = 0, longestStreak = 0;
-        foreach (var t in trades)
-        {
-            if (t.PnL.GetValueOrDefault() < 0)
-            {
-                curStreak++;
-                if (curStreak > longestStreak) longestStreak = curStreak;
-            }
-            else curStreak = 0;
-        }
-
-        string rText = double.IsNaN(avgR) ? "" : $" Average R: {avgR:F2}.";
-        string speech = $"{totalTrades} trades, {winRate * 100.0:F1} percent win rate, " +
-                        $"maximum drawdown {maxDrawdown * 100.0:F1} percent, " +
-                        $"total return {totalReturn:F1} percent." + rText + " " +
-                        $"{warmupBars} warmup bars, {evaluatedBars} bars evaluated.";
-
-        return new BacktestResult(
-            metrics, trades, equityCurve, speech, warmupBars, evaluatedBars,
-            AverageR: avgR,
-            Expectancy: expectancy,
-            ProfitFactor: profitFactor,
-            AverageBarsInTrade: avgBars,
-            LongestLosingStreak: longestStreak);
+            return new BacktestResult(
+                metrics, trades, equityCurve, speech, warmupBars, evaluatedBars,
+                AverageR: avgR,
+                Expectancy: expectancy,
+                ProfitFactor: profitFactor,
+                AverageBarsInTrade: avgBars,
+                LongestLosingStreak: longestStreak,
+                SameSideSignalUsed: run.SameSideSignalUsed,
+                Notes: run.Notes);
         }
         finally
         {
-            // Always clear both caches when the run finishes. The profile cache's IsActive must
-            // drop back to false so subsequent live evaluations of VolumeProfileLevelProvider
-            // fall through to series.ProfileBins instead of reading the stale final-bar snapshot.
-            // The MTF cache is cleared for the same reason — stale HTF indicator values from a
-            // date-filtered run must not leak into a subsequent run or live evaluation.
-            // Belt-and-suspenders: both caches are also cleared at the START of Run() (above)
-            // so even if a prior run threw between the try and finally, the next run starts clean.
+            // Both caches are cleared when the run ends so a later live evaluation does not read
+            // a stale final-bar profile or stale higher-timeframe values.
             _profileCache?.Clear();
             _mtf?.Clear();
         }
     }
+
+    /// <summary>
+    /// A limit signal rests until the market reaches its price (gap A of docs/STRATEGY_DESIGN.md).
+    /// Off in the first commit of step 3, so every golden case still holds.
+    /// </summary>
+    private const bool RestingLimitEntries = false;
+
+    /// <summary>The strategy's <c>OnOrderFilled</c> is told about each replay fill (gap B).</summary>
+    private const bool NotifyStrategyOfFills = false;
 
     // Internal for test access (Sharpe annualisation pins in StrategyBacktesterTests).
     internal static double ComputeSharpe(List<(DateTime Date, double EquityValue)> curve)

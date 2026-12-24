@@ -1,0 +1,41 @@
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Strategies;
+
+namespace AccessibleTrader.Core.Strategies;
+
+/// <summary>What a strategy may read about the account at the bar being processed.</summary>
+internal sealed record BrokerSnapshot(
+    double Equity, double PositionSize, double AveragePrice,
+    IReadOnlyList<TradeInfo> OpenTrades, IReadOnlyList<TradeInfo> ClosedTrades);
+
+/// <summary>
+/// Where orders go. <see cref="SimulatedBroker"/> is pure and deterministic; the live broker
+/// (step 6) talks to the order service. Strategy authors never see this.
+/// </summary>
+internal interface IStrategyBroker
+{
+    void Submit(EntryOrder order, IReadOnlyDictionary<string, double>? featureSnapshot = null);
+    void Submit(ExitOrder order);
+    void Submit(CloseOrder order);
+    void Cancel(string id);
+    void CloseAll(string? comment = null);
+
+    /// <summary>
+    /// Called by the runner once per bar, in the fixed order of section 7.1: orders given on the
+    /// previous bar fill, carry accrues, exits are checked. With <paramref name="lastBar"/> only
+    /// the fills happen, because the last bar is reserved for closing what is left.
+    /// </summary>
+    IReadOnlyList<FillInfo> ProcessBar(int index, Ohlcv bar, Ohlcv? previous, bool lastBar);
+
+    /// <summary>Marks equity at the bar's close, for drawdown and the equity curve.</summary>
+    void MarkToMarket(int index, Ohlcv bar);
+
+    /// <summary>Closes what is left at the last close, reason "End of data", and finishes the curve.</summary>
+    IReadOnlyList<FillInfo> EndOfData(int index, Ohlcv lastBar, Ohlcv? previous);
+
+    BrokerSnapshot Snapshot { get; }
+    double MaxDrawdown { get; }
+    IReadOnlyList<TradeRecord> Trades { get; }
+    IReadOnlyList<EquityPoint> EquityCurve { get; }
+    IReadOnlyList<string> Notes { get; }
+}

@@ -2,8 +2,11 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using AccessibleTrader.Core.Services.Indicators;
+using AccessibleTrader.Core.Services.Trading;
+using AccessibleTrader.Core.Strategies;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Strategies;
+using AccessibleTrader.Sdk.Trading;
 
 namespace AccessibleTrader.Core.Services.Strategies
 {
@@ -280,14 +283,24 @@ namespace AccessibleTrader.Core.Services.Strategies
             var parameters = DefaultParameters(strategy);
             strategy.Initialize(ImmutableList<Ohlcv>.Empty, state, parameters);
 
+            // Driven through the same runner a backtest uses: the adapter turns each signal into
+            // orders and the broker fills them, so the strategy is exercised on exactly the path a
+            // replay takes. The recorder sees each signal as the strategy returns it, which is what
+            // is compared. Every bar goes through OnBar (a backtest leaves the last to the closing
+            // step), so the last bar's decision is checked too.
             var trace = new Trace();
+            var recorder = new Recorder(strategy, trace);
+            var props = new StrategyProperties(Capital: 10000, SizeMode: SizeMode.FixedQuantity, SizeValue: 1.0);
+            var broker = new SimulatedBroker(props, default, new TerminalFillModel(), bars);
+            var adapter = new SignalStrategyAdapter(recorder, props, new FixedSizePositionSizer(),
+                allowReverse: true, SameSideSignal.CloseAndReopen, restingEntries: true, notifyFills: false);
+            var runner = new StrategyRunner(adapter, broker, new RunnerOptions());
             var history = ImmutableList<Ohlcv>.Empty;
             for (int i = 0; i < bars.Count; i++)
             {
                 history = history.Add(bars[i]);
                 trace.Dates.Add(bars[i].Date);
-                var signal = strategy.OnBar(bars[i], history, state);
-                if (signal != null) trace.Signals[bars[i].Date] = Fingerprint(signal);
+                runner.OnBar(bars[i], new StrategyMarket(bars[i], history, state, i));
             }
 
             try { strategy.OnStop(); } catch { /* a strategy's own teardown is not the probe's business */ }
@@ -377,6 +390,31 @@ namespace AccessibleTrader.Core.Services.Strategies
 
         private static ScriptStrategyCausalityReport Failure(string id, string error) =>
             new(id, Refused: true, new[] { error }, Array.Empty<string>(), SignalsSeen: 0);
+
+        /// <summary>Passes every call to the strategy and notes the signal it returns, by bar date.</summary>
+        private sealed class Recorder : ITradingStrategy
+        {
+            private readonly ITradingStrategy _inner;
+            private readonly Trace _trace;
+            public Recorder(ITradingStrategy inner, Trace trace) { _inner = inner; _trace = trace; }
+
+            public string Id => _inner.Id;
+            public string Name => _inner.Name;
+            public string Description => _inner.Description;
+            public StrategyComplexityLevel Complexity => _inner.Complexity;
+            public IReadOnlyList<StrategyParameter> Parameters => _inner.Parameters;
+            public void Initialize(IReadOnlyList<Ohlcv> history, WorkspaceState state, IDictionary<string, object> p)
+                => _inner.Initialize(history, state, p);
+            public StrategySignal? OnBar(Ohlcv newBar, IReadOnlyList<Ohlcv> history, WorkspaceState state)
+            {
+                var signal = _inner.OnBar(newBar, history, state);
+                if (signal != null) _trace.Signals[newBar.Date] = Fingerprint(signal);
+                return signal;
+            }
+            public void OnOrderFilled(OrderUpdate fill) => _inner.OnOrderFilled(fill);
+            public void OnStop() => _inner.OnStop();
+            public StrategyMetrics GetMetrics() => _inner.GetMetrics();
+        }
 
         /// <summary>One run's decisions: the bars it saw, and the order it emitted on each.</summary>
         private sealed class Trace

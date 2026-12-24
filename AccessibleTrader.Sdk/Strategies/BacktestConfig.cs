@@ -82,6 +82,9 @@ namespace AccessibleTrader.Sdk.Strategies;
 /// Default 0. This is the term whose absence most distorted this repo's research corpus: it
 /// grows with hold time, so it is worst exactly on the swing strategies the catalogue favours.
 /// </param>
+/// <param name="WaitBarsAfterLoss">After a position closes at a loss, new entries are refused for this many bars. 0 is off.</param>
+/// <param name="MaxTradesPerDay">Most entries filled on one calendar day. 0 is off.</param>
+/// <param name="SameSideSignal">What a signal on the side already held does: close and reopen (the replay's way) or only re-arm the stop and targets (live's way).</param>
 /// <param name="DiagnosticCsvDirectory">
 /// Directory for the optional trade-level diagnostic CSV. Null (the default) disables the export.
 /// </param>
@@ -99,7 +102,10 @@ public record BacktestConfig(
     double FundingRatePerInterval = 0.0,
     double FundingIntervalHours = 8.0,
     double BorrowRateAnnual = 0.0,
-    string? DiagnosticCsvDirectory = null
+    string? DiagnosticCsvDirectory = null,
+    int WaitBarsAfterLoss = 0,
+    int MaxTradesPerDay = 0,
+    SameSideSignal SameSideSignal = SameSideSignal.CloseAndReopen
 )
 {
     /// <summary>The default backtest warmup and the minimum history for factory-created live strategies.</summary>

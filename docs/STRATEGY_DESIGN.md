@@ -1,6 +1,6 @@
 # One strategy system: design
 
-Status: design, before build. Nothing in this document is built. Step 1 (the gap tests) is done and skipped. Step 2 (this document and the accessibility review of the builder, section 14) is done. On 2026-12-24 Cody accepted every recommendation in sections 12 and 14.9; both are now decisions. Steps 3 to 6 are open.
+Status: step 3 phase 1 is built on branch `att-strategy-runner` (runner, simulated broker, adapter; the backtester is a thin call into it; goldens unchanged). Phase 2 (gaps A and B, the gates, live pyramiding refusal) follows in separate commits. Before that: design, before build. Step 1 (the gap tests) is done and skipped. Step 2 (this document and the accessibility review of the builder, section 14) is done. On 2026-12-24 Cody accepted every recommendation in sections 12 and 14.9; both are now decisions. Steps 3 to 6 are open.
 
 Date: 2026-12-22. Branch: `att-strategy-design`.
 
