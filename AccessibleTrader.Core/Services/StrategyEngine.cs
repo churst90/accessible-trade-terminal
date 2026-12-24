@@ -96,6 +96,29 @@ namespace AccessibleTrader.Core.Services
             // (StrategyConfirmedEvent subscription removed — event was never published)
         }
 
+        /// <summary>
+        /// Live holds one position per strategy until step 6 of docs/STRATEGY_DESIGN.md gives the
+        /// position manager named entries. A strategy that states a pyramiding limit above 1 is
+        /// therefore refused in Auto mode, with a sentence that names the number. Suggestion mode
+        /// works. The limit is never silently lowered. Null when nothing is refused.
+        /// </summary>
+        public static string? PyramidingRefusal(ITradingStrategy strategy)
+        {
+            if (strategy is not IRunnableStrategy runnable) return null;
+            int limit = runnable.Properties.PyramidingLimit;
+            if (limit <= 1) return null;
+            return $"{strategy.Name} adds up to {limit} entries. Adding to a position is not available live yet, "
+                 + "so it cannot run in Auto mode. Suggestion mode still works.";
+        }
+
+        // A restore at startup also goes through AddStrategy: an Error-type message there takes the
+        // Critical channel and holds it for seconds, so that path says it as Info.
+        private void AnnounceRefusal(string sentence, FeedbackType type = FeedbackType.Error)
+        {
+            _logger.LogError(sentence, nameof(StrategyEngine));
+            _eventBus.Publish(new FeedbackRequestEvent(type, sentence, true));
+        }
+
         /// <summary>Remembers which instance placed an order and delivers any fill that arrived first.</summary>
         private void RegisterOrderOwner(string instanceId, string orderId)
         {
@@ -403,6 +426,13 @@ namespace AccessibleTrader.Core.Services
                 var providerName = chart.Provider;
                 if (string.IsNullOrEmpty(providerName)) return;
 
+                // Last line: whatever put this instance in Auto mode, a pyramiding strategy places nothing.
+                if (PyramidingRefusal(active.Strategy) is { } pyramiding)
+                {
+                    AnnounceRefusal(pyramiding);
+                    return;
+                }
+
                 // ── A signal with no size is not an order ────────────────────────
                 // This used to default to 1.0, which on a live venue is one whole BTC,
                 // one whole ETH or one whole contract — chosen by nobody, from a strategy
@@ -543,6 +573,12 @@ namespace AccessibleTrader.Core.Services
             var instanceId = Guid.NewGuid().ToString("N");
             var @params = parameters ?? new Dictionary<string, object>();
 
+            if (mode == StrategyExecutionMode.Auto && PyramidingRefusal(strategy) is { } refusal)
+            {
+                AnnounceRefusal(refusal, FeedbackType.Info);
+                mode = StrategyExecutionMode.Suggestion;
+            }
+
             // Initialise with current history: the real bars, never the drawn bricks.
             var state = _store.State;
             strategy.Initialize(state.MarketBars, state, @params);
@@ -607,6 +643,15 @@ namespace AccessibleTrader.Core.Services
 
         public void SetExecutionMode(string instanceId, StrategyExecutionMode mode)
         {
+            if (mode == StrategyExecutionMode.Auto)
+            {
+                var target = _activeStrategies.FirstOrDefault(a => a.InstanceId == instanceId);
+                if (target != null && PyramidingRefusal(target.Strategy) is { } refusal)
+                {
+                    AnnounceRefusal(refusal);
+                    return;
+                }
+            }
             _activeStrategies = _activeStrategies.Select(a =>
                 a.InstanceId == instanceId ? a with { ExecutionMode = mode } : a
             ).ToImmutableList();
