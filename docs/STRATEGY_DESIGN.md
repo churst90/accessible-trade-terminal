@@ -1,6 +1,6 @@
 # One strategy system: design
 
-Status: step 3 is built on branch `att-strategy-runner`, not merged: runner, simulated broker and adapter; gap B (`OnOrderFilled` called in the backtest and live); gap A (resting limit and stop entries); the two gates; live refusal of a pyramiding limit above 1. Three golden cases moved on purpose and wait for Cody (`plain_limit_order`, `sizer_kelly`, `sizer_risk_percent`). Steps 4 to 6 are open. Step 1 (the gap tests) and step 2 (this document and the accessibility review, section 14) are done. On 2026-12-24 Cody accepted every recommendation in sections 12 and 14.9; both are now decisions.
+Status: step 3 is built and on local main: runner, simulated broker and adapter; gap B (`OnOrderFilled` called in the backtest and live); gap A (resting limit and stop entries); the two gates; live refusal of a pyramiding limit above 1. Three golden cases moved on purpose and were regenerated with Cody's yes (`plain_limit_order`, `sizer_kelly`, `sizer_risk_percent`). Steps 4 to 6 are open. Step 1 (the gap tests) and step 2 (this document and the accessibility review, section 14) are done. On 2026-12-24 Cody accepted every recommendation in sections 12 and 14.9; both are now decisions.
 
 Date: 2026-12-22. Branch: `att-strategy-design`.
 
