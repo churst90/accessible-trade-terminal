@@ -1,6 +1,7 @@
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.PineScript.Host;
 using AccessibleTrader.Core.PineScript.Runtime;
+using AccessibleTrader.Core.PineScript.Semantics;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Trading;
 using AccessibleTrader.Core.Strategies;
@@ -318,6 +319,15 @@ public class PineStrategyTests
             new PineRuntimeOptions { MinTick = 0.01 });
         Assert.Null(created.Strategy);
         Assert.NotEmpty(created.Problems);
+    }
+
+    [Fact]
+    public void An_indicator_reading_a_strategy_value_is_not_runnable()
+    {
+        var bound = PineCompiler.Check("//@version=5\nindicator(\"I\")\nplot(strategy.position_size)\n");
+        var runner = PineRunner.Create(bound, new PineRuntimeOptions { MinTick = 0.01 });
+
+        Assert.Contains(runner.Unsupported, u => u.Name == "strategy.position_size");
     }
 
     [Fact]

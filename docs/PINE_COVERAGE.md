@@ -663,7 +663,7 @@ strategy.opentrades.max_drawdown	not yet (phase 12)
 strategy.opentrades.max_drawdown_percent	not yet (phase 12)
 strategy.opentrades.max_runup	not yet (phase 12)
 strategy.opentrades.max_runup_percent	not yet (phase 12)
-strategy.opentrades.profit	built, not checked
+strategy.opentrades.profit	named in unit tests only
 strategy.opentrades.profit_percent	not yet (phase 12)
 strategy.opentrades.size	named in unit tests only
 strategy.order	not yet (phase 12)
@@ -928,7 +928,7 @@ shape: 12 entries, TradingView capture 4, unit tests only 3, built not checked 5
 size: 6 entries, TradingView capture 3, unit tests only 1, built not checked 2, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
-strategy: 96 entries, TradingView capture 0, unit tests only 51, built not checked 6, not yet 39
+strategy: 96 entries, TradingView capture 0, unit tests only 52, built not checked 5, not yet 39
 syminfo: 40 entries, TradingView capture 0, unit tests only 40, built not checked 0, not yet 0
 ta: 67 entries, TradingView capture 47, unit tests only 20, built not checked 0, not yet 0
 table: 23 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 23

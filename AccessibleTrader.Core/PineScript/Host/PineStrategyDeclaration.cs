@@ -43,9 +43,13 @@ public static class PineStrategyDeclaration
         var constants = CollectConstants(bound);
         var args = ReadArguments(bound, call, constants, refusals);
 
-        double capital = Number(args, "initial_capital", 1_000_000, refusals);
-        SizeMode sizeMode = ReadSizeMode(args, refusals);
-        double sizeValue = Number(args, "default_qty_value", 1, refusals);
+        // The defaults differ by version. TradingView's v6 reference: percent_of_equity, 100 and
+        // capital 100000. The v5 reference (our catalogue): fixed, 1 and capital 1000000. Not yet
+        // checked against a TradingView trade list.
+        bool v6 = bound.Version >= 6;
+        double capital = Number(args, "initial_capital", v6 ? 100_000 : 1_000_000, refusals);
+        SizeMode sizeMode = ReadSizeMode(args, refusals, v6);
+        double sizeValue = Number(args, "default_qty_value", v6 ? 100 : 1, refusals);
         int pyramiding = (int)Math.Truncate(Number(args, "pyramiding", 0, refusals));
         CommissionKind commissionKind = ReadCommissionKind(args, refusals);
         double commissionValue = Number(args, "commission_value", 0, refusals);
@@ -311,10 +315,12 @@ public static class PineStrategyDeclaration
         return fallback;
     }
 
-    private static SizeMode ReadSizeMode(IReadOnlyDictionary<string, object?> args, List<string> refusals)
+    private static SizeMode ReadSizeMode(IReadOnlyDictionary<string, object?> args, List<string> refusals,
+        bool v6)
     {
         string? name = args.TryGetValue("default_qty_type", out var v) ? v as string : null;
-        if (name is null or "strategy.fixed") return SizeMode.FixedQuantity;
+        if (name is null) return v6 ? SizeMode.PercentOfEquity : SizeMode.FixedQuantity;
+        if (name == "strategy.fixed") return SizeMode.FixedQuantity;
         if (name == "strategy.cash") return SizeMode.FixedCash;
         if (name == "strategy.percent_of_equity") return SizeMode.PercentOfEquity;
         refusals.Add($"default_qty_type {name} is not available yet.");

@@ -214,4 +214,21 @@ public class PineStrategyRuntimeReadTests
         Assert.Equal(1, Last(runner, "c"));
         Assert.Equal(1, Last(runner, "o"));
     }
+
+    [Fact]
+    public void Open_trade_profit_is_signed_by_side_from_the_bar_close()
+    {
+        // One bar: close 100 (MakeBars). Long 2 from 90 with 1 commission: (100 - 90) * 2 - 1 = 19.
+        // Short 3 from 110 with 2 commission: (110 - 100) * 3 - 2 = 28.
+        var ctx = new RecordingContext();
+        ctx.OpenTradesList.Add(new TradeInfo("L", OrderSide.Buy, 2, 90, T0, Commission: 1));
+        ctx.OpenTradesList.Add(new TradeInfo("S", OrderSide.Sell, 3, 110, T0, Commission: 2));
+        var runner = RunScript("""
+            plot(strategy.opentrades.profit(0), "l")
+            plot(strategy.opentrades.profit(1), "s")
+            """, ctx);
+
+        Assert.Equal(19, Last(runner, "l"), 9);
+        Assert.Equal(28, Last(runner, "s"), 9);
+    }
 }

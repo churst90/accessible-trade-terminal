@@ -29,6 +29,27 @@ public class PineStrategyDeclarationTests
         Assert.Equal(FillRules.Terminal, p.FillRules);
     }
 
+    [Fact]
+    public void Version_6_defaults_follow_the_v6_reference()
+    {
+        var r = PineStrategyDeclaration.Read("//@version=6\nstrategy(\"Test\")\nplot(close)\n", 0.01);
+
+        Assert.Empty(r.Refusals);
+        Assert.Equal(100_000, r.Properties.Capital);
+        Assert.Equal(SizeMode.PercentOfEquity, r.Properties.SizeMode);
+        Assert.Equal(100, r.Properties.SizeValue);
+    }
+
+    [Fact]
+    public void Version_6_explicit_fixed_size_is_kept()
+    {
+        var r = PineStrategyDeclaration.Read(
+            "//@version=6\nstrategy(\"Test\", default_qty_type=strategy.fixed, default_qty_value=2)\nplot(close)\n", 0.01);
+
+        Assert.Equal(SizeMode.FixedQuantity, r.Properties.SizeMode);
+        Assert.Equal(2, r.Properties.SizeValue);
+    }
+
     [Theory]
     [InlineData("initial_capital=25000", 25000.0)]
     [InlineData("initial_capital=25000.5", 25000.5)]
