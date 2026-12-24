@@ -29,14 +29,41 @@ public class PineStrategyCommandTests
         return (scriptPath, snapshotPath);
     }
 
-    [Fact]
-    public void Tradingview_rules_are_refused_with_exit_code_two()
+    [Theory]
+    // Every bar is open 100, high 101, low 99. A buy limit at 99.5 with a stop at 99.2 fills on
+    // bar 1. TradingView's path (a tie goes to the low first) meets the limit, then the stop, on
+    // that bar; the Terminal rules never stop an entry out on the bar a resting order filled.
+    [InlineData("tradingview", "TradingView", "2026-01-05T01:00:00Z")]
+    [InlineData("terminal", "Terminal", "2026-01-05T02:00:00Z")]
+    public void The_rules_option_picks_the_fill_model(string rules, string printed, string exitTime)
     {
+        const string script = """
+            //@version=5
+            strategy("Rules")
+            if bar_index == 0
+                strategy.entry("L", strategy.long, limit=99.5)
+                strategy.exit("x", "L", stop=99.2)
+            """;
+        var (scriptPath, snapshotPath) = Files(script);
         var output = new StringWriter();
         var error = new StringWriter();
-        int code = PineStrategyCommand.Run(new[] { "--rules", "tradingview" }, output, error);
-        Assert.Equal(2, code);
-        Assert.Contains("TradingView rules are not built yet", output.ToString());
+
+        int code = PineStrategyCommand.Run(
+            new[] { "--script", scriptPath, "--snapshot", snapshotPath, "--mintick", "0.01", "--rules", rules },
+            output, error);
+
+        Assert.Equal(0, code);
+        string text = output.ToString();
+        Assert.Contains("fill_rules=" + printed, text);
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        int headerIndex = Array.FindIndex(lines, l => l.StartsWith("entry id,"));
+        var row = lines[headerIndex + 1].Split(',');
+        Assert.Equal("L", row[0]);
+        Assert.Equal("2026-01-05T01:00:00Z", row[2]);
+        Assert.Equal("99.5", row[3]);
+        Assert.Equal("x", row[4]);
+        Assert.Equal(exitTime, row[5]);
+        Assert.Equal("99.2", row[6]);
     }
 
     [Theory]

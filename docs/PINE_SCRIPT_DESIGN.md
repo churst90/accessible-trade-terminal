@@ -541,8 +541,9 @@ existing results dialog, whose first line names the rules used.
 **Built so far (2026-12-24).** The Pine lane is built and tested on the shared contract: declaration to
 properties with refusals, `strategy.*` orders and reads on `IStrategyContext`, `PineStrategy` as an
 `IRunnableStrategy`, and `StrategyLab pine-strategy` to print properties, refusals and trades as CSV.
-TradingView fill rules and the broker-side features (pyramiding, brackets, tick distances, OCA reduce)
-are not built yet. Every other `strategy.*` name is refused by name at check time.
+The step 4 broker landed the same day with TradingView fill rules, pyramiding, brackets, tick
+distances and OCA reduce; `pine-strategy --rules tradingview` runs on it. Nothing is checked against a
+TradingView trade list yet. Every other `strategy.*` name is refused by name at check time.
 
 ## Verification
 

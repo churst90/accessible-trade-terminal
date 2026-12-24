@@ -61,11 +61,6 @@ public static class PineStrategyCommand
             }
         }
 
-        if (rules == "tradingview")
-        {
-            output.WriteLine("TradingView rules are not built yet");
-            return 2;
-        }
         if (scriptPath is null)
         {
             error.WriteLine("pine-strategy: --script is needed");
@@ -110,7 +105,8 @@ public static class PineStrategyCommand
             MinTick = mintick,
             CancellationToken = cancellationToken,
         };
-        var created = PineStrategy.Create(source, options, FillRules.Terminal);
+        var created = PineStrategy.Create(source, options,
+            rules == "tradingview" ? FillRules.TradingView : FillRules.Terminal);
 
         if (created.Properties is { } readProperties)
             PrintProperties(output, readProperties);
@@ -134,7 +130,7 @@ public static class PineStrategyCommand
         var props = created.Properties ?? new StrategyProperties();
         var bars = snapshot.Bars ?? new List<Ohlcv>();
         var strategy = created.Strategy;
-        var broker = new SimulatedBroker(props, new CarryTerms(0, 8, 0), new TerminalFillModel(), bars);
+        var broker = new SimulatedBroker(props, new CarryTerms(0, 8, 0), FillModels.For(props), bars);
         var runner = new StrategyRunner(strategy, broker, new RunnerOptions());
         for (int i = 0; i < bars.Count - 1; i++)
         {
