@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AccessibleTrader.Core.PineScript.Semantics;
+using AccessibleTrader.Sdk.Strategies;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
@@ -59,6 +60,11 @@ public sealed class PineRunner
     };
     public IReadOnlyList<string> MissingSymbolInfo => _missingSymbolInfo;
     public PineRuntimeError? Error { get; private set; }
+
+    internal void AttachStrategyContext(IStrategyContext context)
+    {
+        if (_context is not null) _context.StrategyContext = context;
+    }
 
     internal void RecordMissingSymbolInfo(string name)
     {
@@ -120,6 +126,7 @@ public sealed class PineRunner
                 _context.IsLast = i == bars.Count - 1;
                 _context.IsLastConfirmedHistory = i == bars.Count - 1;
                 _context.PendingCompletion = PineCompletion.None;
+                _context.TrackStrategyEquity();
                 _program.GlobalBody(_globalFrame);
                 _context.PendingCompletion = PineCompletion.None;
                 _context.CheckTimeBudget();
@@ -166,6 +173,7 @@ public sealed class PineRunner
             _context.LastBarIndex = barIndex;
             _context.LastBarTime = bar.Time;
             _context.PendingCompletion = PineCompletion.None;
+            _context.TrackStrategyEquity();
             _program.GlobalBody(_globalFrame);
             _context.PendingCompletion = PineCompletion.None;
             _context.CheckTimeBudget();
@@ -211,6 +219,7 @@ public sealed class PineRunner
             _context.LastBarIndex = barIndex;
             _context.LastBarTime = bar.Time;
             _context.PendingCompletion = PineCompletion.None;
+            _context.TrackStrategyEquity();
             _program.GlobalBody(_globalFrame);
             _context.PendingCompletion = PineCompletion.None;
             _context.CheckTimeBudget();

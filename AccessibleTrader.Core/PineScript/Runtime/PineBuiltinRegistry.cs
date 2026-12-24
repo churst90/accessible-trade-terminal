@@ -70,6 +70,7 @@ public static partial class PineBuiltinRegistry
         RegisterLibraryTime();
         RegisterLibraryGlobals();
         RegisterLibraryInputs();
+        RegisterLibraryStrategy();
     }
 
     public static bool Has(string name) => Registry.ContainsKey(name);

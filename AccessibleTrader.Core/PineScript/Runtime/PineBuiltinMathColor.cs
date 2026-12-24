@@ -137,6 +137,20 @@ public static partial class PineBuiltinRegistry
         {
             ["session.regular"] = "regular",
             ["session.extended"] = "extended",
+            ["strategy.long"] = "long",
+            ["strategy.short"] = "short",
+            ["strategy.direction.long"] = "long",
+            ["strategy.direction.short"] = "short",
+            ["strategy.direction.all"] = "all",
+            ["strategy.fixed"] = "fixed",
+            ["strategy.cash"] = "cash",
+            ["strategy.percent_of_equity"] = "percent_of_equity",
+            ["strategy.commission.percent"] = "percent",
+            ["strategy.commission.cash_per_contract"] = "cash_per_contract",
+            ["strategy.commission.cash_per_order"] = "cash_per_order",
+            ["strategy.oca.none"] = "none",
+            ["strategy.oca.cancel"] = "cancel",
+            ["strategy.oca.reduce"] = "reduce",
         };
         foreach (string name in PineBuiltins.Instance.Constants.Keys)
         {

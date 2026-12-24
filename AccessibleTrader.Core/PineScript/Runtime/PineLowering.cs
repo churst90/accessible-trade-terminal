@@ -79,7 +79,8 @@ public sealed partial class PineLowering
 
     internal static bool IsSupportedValueName(string name) =>
         SupportedValues.Contains(name) || PineBuiltinRegistry.IsSupportedConstant(name) ||
-        PineBuiltinRegistry.IsSupportedTaVariable(name) || PineLibraryValues.IsLibraryValueName(name);
+        PineBuiltinRegistry.IsSupportedTaVariable(name) || PineLibraryValues.IsLibraryValueName(name) ||
+        PineStrategyRuntime.IsSupportedValueName(name);
 
     private readonly PineBoundScript _bound;
     private readonly PineRuntimeOptions _options;

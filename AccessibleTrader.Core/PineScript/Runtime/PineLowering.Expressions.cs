@@ -123,6 +123,8 @@ public sealed partial class PineLowering
             return LowerTaVariableValue(name, scope);
         if (PineLibraryValues.IsLibraryValueName(name))
             return frame => PineLibraryValues.Read(frame.Run, name);
+        if (PineStrategyRuntime.IsSupportedValueName(name))
+            return frame => PineStrategyRuntime.ReadVariable(frame.Run, name);
         switch (name)
         {
             case "na":

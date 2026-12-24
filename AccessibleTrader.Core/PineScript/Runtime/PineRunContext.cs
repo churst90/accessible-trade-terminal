@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AccessibleTrader.Sdk.Strategies;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
@@ -131,6 +132,42 @@ internal sealed class PineRunContext
     public int? IndicatorPrecision { get; set; }
     public bool Overlay { get; set; }
     public int? MaxBarsBack { get; set; }
+
+    public IStrategyContext? StrategyContext { get; set; }
+    private readonly List<string> _strategyOrderIds = new();
+    private readonly HashSet<string> _strategyOrderIdSet = new(StringComparer.Ordinal);
+    public IReadOnlyList<string> StrategyOrderIds => _strategyOrderIds;
+    public double StrategyMaxDrawdown { get; private set; }
+    public double StrategyMaxRunup { get; private set; }
+    private double _strategyPeakEquity;
+    private double _strategyTroughEquity;
+    private bool _strategyEquityTracked;
+
+    public void RememberStrategyOrderId(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        if (_strategyOrderIdSet.Add(id)) _strategyOrderIds.Add(id);
+    }
+
+    public void TrackStrategyEquity()
+    {
+        if (StrategyContext is null) return;
+        double equity = StrategyContext.Equity + StrategyContext.OpenProfit;
+        if (double.IsNaN(equity)) return;
+        if (!_strategyEquityTracked)
+        {
+            _strategyPeakEquity = equity;
+            _strategyTroughEquity = equity;
+            _strategyEquityTracked = true;
+            return;
+        }
+        if (_strategyPeakEquity - equity > StrategyMaxDrawdown)
+            StrategyMaxDrawdown = _strategyPeakEquity - equity;
+        if (equity - _strategyTroughEquity > StrategyMaxRunup)
+            StrategyMaxRunup = equity - _strategyTroughEquity;
+        if (equity > _strategyPeakEquity) _strategyPeakEquity = equity;
+        if (equity < _strategyTroughEquity) _strategyTroughEquity = equity;
+    }
 
     public PineValue ReadBarSeries(PineBarSeriesKind kind, int offset)
     {
