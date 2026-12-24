@@ -595,6 +595,17 @@ namespace AccessibleTrader.Core.Services
                 // load into a collectible ALC here so breakpoints hit — strictly weaker, since a
                 // sandbox escape then runs inside the trading process.
                 var assemblyBytes = ms.ToArray();
+
+                // A script that places its own orders needs the sandbox pipe to carry orders out and
+                // position reads in, which it does not yet. Until it does, such a script loads only on
+                // the in-process dev path, and the default path says so instead of "no class found".
+                if (!InProcessOptIn && DeclaresRunnableStrategy(compilation, syntaxTree))
+                    return new CompileStrategyResult(false, null, new[]
+                    {
+                        "A strategy that places its own orders (IRunnableStrategy) cannot run in the sandboxed worker yet: " +
+                        "the worker pipe does not carry orders. It loads on the in-process development path only."
+                    });
+
                 return InProcessOptIn
                     ? LoadStrategyInProcess(assemblyBytes)
                     : await LoadStrategyOutOfProcessAsync(assemblyBytes).ConfigureAwait(false);
@@ -603,6 +614,15 @@ namespace AccessibleTrader.Core.Services
             {
                 return new CompileStrategyResult(false, null, new[] { ex.Message });
             }
+        }
+
+        private static bool DeclaresRunnableStrategy(CSharpCompilation compilation, SyntaxTree tree)
+        {
+            var model = compilation.GetSemanticModel(tree);
+            return tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax>()
+                .Select(c => model.GetDeclaredSymbol(c))
+                .Any(sym => sym != null && !sym.IsAbstract
+                            && sym.AllInterfaces.Any(i => i.Name == "IRunnableStrategy"));
         }
 
         /// <summary>
@@ -620,7 +640,32 @@ namespace AccessibleTrader.Core.Services
                                      && typeof(ITradingStrategy).IsAssignableFrom(t));
 
             if (stratType == null)
-                return new CompileStrategyResult(false, null, new[] { "No class implementing ITradingStrategy found in the script." });
+            {
+                // A class that places its own orders (IRunnableStrategy). It travels as an
+                // ITradingStrategy with an inert signal side; the backtest hands it to the runner as is.
+                var runnableType = assembly.GetTypes()
+                    .FirstOrDefault(t => !t.IsAbstract && !t.IsInterface
+                                         && typeof(IRunnableStrategy).IsAssignableFrom(t));
+                if (runnableType == null)
+                {
+                    alc.Unload();
+                    return new CompileStrategyResult(false, null, new[] { "No class implementing ITradingStrategy or IRunnableStrategy found in the script." });
+                }
+
+                if (Activator.CreateInstance(runnableType) is not IRunnableStrategy runnable)
+                {
+                    alc.Unload();
+                    return new CompileStrategyResult(false, null, new[] { "Failed to instantiate strategy class." });
+                }
+
+                var wrapped = new AccessibleTrader.Core.Strategies.RunnableScriptStrategy(runnable);
+                _contexts[wrapped.Id] = alc;
+                return new CompileStrategyResult(true, wrapped, new[]
+                {
+                    "This strategy places its own orders. Its orders have not been checked for look-ahead yet: "
+                    + "the causality check still reads signals only."
+                });
+            }
 
             var instance = (ITradingStrategy?)Activator.CreateInstance(stratType);
             if (instance == null)

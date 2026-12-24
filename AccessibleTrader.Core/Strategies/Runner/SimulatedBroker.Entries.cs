@@ -16,10 +16,11 @@ internal sealed partial class SimulatedBroker
         var closes = _pendingCloses.ToList();
         _pendingCloses.Clear();
         var market = _pending.Where(p => p.Order.Kind == OrderKind.Market).OrderBy(p => p.Seq).ToList();
-        foreach (var m in market) _pending.Remove(m);
 
         foreach (var entry in market)
         {
+            // An earlier market order of the same one-cancels-all group may have cancelled this one.
+            if (!_pending.Remove(entry)) continue;
             double fillPrice = _fill.MarketEntry(price, entry.Order.Side, _props);
             double qty = ResolveQuantity(entry.Order, fillPrice, entry, out var why);
             if (!(qty > 0) || !double.IsFinite(qty))

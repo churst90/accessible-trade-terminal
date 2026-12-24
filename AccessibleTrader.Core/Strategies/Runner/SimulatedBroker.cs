@@ -117,7 +117,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
         foreach (var lot in open)
         {
             _legs.RemoveAll(l => l.Lot == lot && l.Spec.Id == order.Id);
-            var leg = new ExitLeg { Spec = order, Seq = ++_seq };
+            var leg = new ExitLeg { Spec = order, Seq = ++_seq, Lot = lot };
             _legs.Add(leg);
             Attach(leg, lot);
         }

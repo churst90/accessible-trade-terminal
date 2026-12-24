@@ -278,15 +278,32 @@ public class StrategyBacktester : IStrategyBacktester
                 .ToList()
             : new List<(string Code, IReadOnlyDictionary<string, double>? Parameters)>();
 
+        // A strategy that places its own orders (a script class implementing IRunnableStrategy) is
+        // handed to the runner as it is, with the properties it states; the engine's capital and
+        // cost settings fill in what it left at the defaults. Every other strategy goes through the
+        // signal adapter, as before.
         var props = new StrategyProperties(
             Capital: config.StartingCapital, SizeMode: SizeMode.FixedQuantity, SizeValue: 1.0,
             CommissionRate: config.CommissionRate, SlippagePercent: config.SlippagePercent,
             SpreadPercent: config.SpreadPercent, PyramidingLimit: 1);
+        IRunnableStrategy runnable;
+        if (strategy is IRunnableStrategy own)
+        {
+            props = own.Properties with
+            {
+                Capital = config.StartingCapital, CommissionRate = config.CommissionRate,
+                SlippagePercent = config.SlippagePercent, SpreadPercent = config.SpreadPercent,
+            };
+            runnable = own;
+        }
+        else
+        {
+            runnable = new SignalStrategyAdapter(strategy, props, sizer, config.AllowReverseOnSignal,
+                config.SameSideSignal, restingEntries: RestingLimitEntries, notifyFills: NotifyStrategyOfFills);
+        }
         var carry = new CarryTerms(config.FundingRatePerInterval, config.FundingIntervalHours, config.BorrowRateAnnual);
         var broker = new SimulatedBroker(props, carry, null, data);
-        var adapter = new SignalStrategyAdapter(strategy, props, sizer, config.AllowReverseOnSignal,
-            config.SameSideSignal, restingEntries: RestingLimitEntries, notifyFills: NotifyStrategyOfFills);
-        var runner = new StrategyRunner(adapter, broker, new RunnerOptions(
+        var runner = new StrategyRunner(runnable, broker, new RunnerOptions(
             warmupBars, config.WaitBarsAfterLoss, config.MaxTradesPerDay, config.SameSideSignal,
             idx => CaptureFeatureSnapshot(liveState, idx)));
 
