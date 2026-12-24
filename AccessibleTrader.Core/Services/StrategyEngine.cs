@@ -532,7 +532,7 @@ namespace AccessibleTrader.Core.Services
                 // The reference price is the close of the bar the signal was decided on; the real
                 // fill replaces it when the venue reports it (OrderFilledEvent), because a
                 // breakeven stop anchored on a price nobody traded at is not breakeven.
-                RegisterOrderOwner(active.InstanceId, placement.OrderId ?? placement.Raw);
+                RegisterOrderOwner(active.InstanceId, placement.OrderId ?? "");
 
                 if (_positions != null)
                 {

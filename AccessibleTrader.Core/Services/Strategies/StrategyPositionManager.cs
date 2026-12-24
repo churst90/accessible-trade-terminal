@@ -367,7 +367,7 @@ namespace AccessibleTrader.Core.Services.Strategies
                 if (placement.Succeeded)
                 {
                     ExitAccepted(order.ExitId);
-                    ExitOrderPlaced?.Invoke(order.InstanceId, placement.OrderId ?? placement.Raw);
+                    if (placement.OrderId != null) ExitOrderPlaced?.Invoke(order.InstanceId, placement.OrderId);
                     Announce(FeedbackType.Info,
                         $"{order.StrategyName} closed {Qty(order.Quantity)} {order.Symbol} on {order.Reason}.");
                     return true;

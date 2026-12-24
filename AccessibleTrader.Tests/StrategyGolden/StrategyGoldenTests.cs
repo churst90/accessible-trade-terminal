@@ -40,18 +40,26 @@ public sealed class StrategyGoldenTests
             Assert.Fail($"Regenerated {written} golden files; unset the variable and run again.");
         }
 
+        // Every case is run and every difference is listed, so a change meant to move trades shows
+        // the whole list of cases it moves in one run, not just the first.
+        var diffs = new List<string>();
         foreach (var c in cases)
         {
             string path = GoldenPath(c.Name);
             if (!File.Exists(path))
-                Assert.Fail($"No golden file for {c.Name}. Regenerate with ATT_REGENERATE_STRATEGY_GOLDEN=1.");
+            {
+                diffs.Add($"No golden file for {c.Name}. Regenerate with ATT_REGENERATE_STRATEGY_GOLDEN=1.");
+                continue;
+            }
 
             var result = await RunCaseAsync(c);
             string actual = GoldenRecorder.Record(c.Name, result);
             string expected = File.ReadAllText(path);
             string? diff = GoldenRecorder.FirstDifference(c.Name, expected, actual);
-            if (diff != null) Assert.Fail(diff);
+            if (diff != null) diffs.Add(diff);
         }
+        if (diffs.Count > 0)
+            Assert.Fail($"{diffs.Count} of {cases.Count} golden cases differ:\n" + string.Join("\n", diffs));
     }
 
     [Fact]
