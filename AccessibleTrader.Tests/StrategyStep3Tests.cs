@@ -385,6 +385,98 @@ namespace AccessibleTrader.Tests
             Assert.Empty(heard);
         }
 
+        // ── The fill rules the runner kept from the old loop ─────────────────
+
+        private static StrategyProperties Fixed1(double slippage = 0.0) =>
+            new(Capital: 10000, SizeMode: SizeMode.FixedQuantity, SizeValue: 1.0, SlippagePercent: slippage);
+
+        [Fact]
+        public void A_ladder_closes_exact_fractions_of_the_initial_quantity()
+        {
+            double third = 1.0 / 3.0;
+            var fills = Drive(Fixed1(), FlatBars(12), (i, ctx) =>
+            {
+                if (i != 3) return;
+                ctx.Entry(new EntryOrder("e", OrderSide.Buy, 1.0, null, null));
+                ctx.Exit(new ExitOrder("t1", "e", 100.2, null, null, third));
+                ctx.Exit(new ExitOrder("t2", "e", 100.4, null, null, third));
+                ctx.Exit(new ExitOrder("t3", "e", 100.6, null, null, third));
+            });
+
+            var rungs = fills.Where(f => !f.IsEntry).ToList();
+            Assert.Equal(3, rungs.Count);
+            foreach (var rung in rungs) Assert.Equal(third, rung.Quantity, 12);
+        }
+
+        [Fact]
+        public void When_one_bar_reaches_both_the_stop_and_a_target_the_stop_wins_the_whole_position()
+        {
+            var fills = Drive(Fixed1(), FlatBars(12), (i, ctx) =>
+            {
+                if (i != 3) return;
+                ctx.Entry(new EntryOrder("e", OrderSide.Buy, 1.0, null, null));
+                ctx.Exit(new ExitOrder("stop", "e", null, 99.5, null));
+                ctx.Exit(new ExitOrder("tp", "e", 100.5, null, null, 0.5));   // the bar's range is 99 to 101: both reached
+            });
+
+            var exit = Assert.Single(fills, f => !f.IsEntry);
+            Assert.True(exit.StopFill, "The stop should be the exit.");
+            Assert.Equal(1.0, exit.Quantity, 12);
+        }
+
+        [Fact]
+        public void A_market_entry_can_be_stopped_out_on_the_bar_it_filled_on()
+        {
+            var fills = Drive(Fixed1(), FlatBars(12), (i, ctx) =>
+            {
+                if (i != 3) return;
+                ctx.Entry(new EntryOrder("e", OrderSide.Buy, 1.0, null, null));
+                ctx.Exit(new ExitOrder("stop", "e", null, 99.5, null));
+            });
+
+            var exit = Assert.Single(fills, f => !f.IsEntry);
+            Assert.Equal(T0.AddHours(4), exit.Time);   // the fill bar itself, not the one after
+        }
+
+        [Fact]
+        public void An_exit_pays_slippage_against_the_trader()
+        {
+            var fills = Drive(Fixed1(slippage: 0.01), FlatBars(12), (i, ctx) =>
+            {
+                if (i != 3) return;
+                ctx.Entry(new EntryOrder("e", OrderSide.Buy, 1.0, null, null));
+                ctx.Exit(new ExitOrder("stop", "e", null, 99.5, null));
+            });
+
+            var exit = Assert.Single(fills, f => !f.IsEntry);
+            Assert.Equal(99.5 * 0.99, exit.Price, 9);
+        }
+
+        [Fact]
+        public void Holding_a_position_costs_the_carry_for_the_interval()
+        {
+            static double Pnl(CarryTerms carry)
+            {
+                var props = Fixed1();
+                var bars = FlatBars(12);
+                var strategy = new ScriptedRunnable(props, (i, ctx) =>
+                {
+                    if (i == 3) ctx.Entry(new EntryOrder("e", OrderSide.Buy, 1.0, null, null));
+                });
+                var broker = new SimulatedBroker(props, carry, new TerminalFillModel(), bars);
+                var runner = new StrategyRunner(strategy, broker, new RunnerOptions());
+                for (int i = 0; i < bars.Count - 1; i++)
+                    runner.OnBar(bars[i], new StrategyMarket(bars[i], bars.Take(i + 1).ToList(), WorkspaceState.Initial, 0));
+                runner.Finish(bars[^1]);
+                return strategy.Fills.Single(f => !f.IsEntry).RealizedPnl!.Value;
+            }
+
+            double free = Pnl(new CarryTerms(0, 1, 0));
+            double charged = Pnl(new CarryTerms(0.001, 1, 0));
+
+            Assert.True(charged < free - 0.1, $"Funding should cost something: {charged} against {free}.");
+        }
+
         // ── A small driver for the runner itself ─────────────────────────────
 
         private sealed class ScriptedRunnable : IRunnableStrategy
