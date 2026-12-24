@@ -1,0 +1,195 @@
+using System.Reflection;
+using AccessibleTrader.Core.PineScript.Runtime;
+using AccessibleTrader.Core.PineScript.Semantics;
+using AccessibleTrader.Core.PineScript.Syntax;
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Strategies;
+
+namespace AccessibleTrader.Core.PineScript.Host;
+
+public sealed class PineStrategy : IRunnableStrategy
+{
+    public sealed record CreationResult(
+        PineStrategy? Strategy,
+        IReadOnlyList<string> Problems,
+        StrategyProperties? Properties = null);
+
+    private static readonly HashSet<string> SupportedStrategyNames = new(StringComparer.Ordinal)
+    {
+        "strategy",
+        "strategy.entry", "strategy.exit", "strategy.close", "strategy.close_all",
+        "strategy.cancel", "strategy.cancel_all",
+        "strategy.opentrades.entry_id", "strategy.opentrades.entry_price",
+        "strategy.opentrades.entry_time", "strategy.opentrades.entry_bar_index",
+        "strategy.opentrades.entry_comment", "strategy.opentrades.profit",
+        "strategy.opentrades.size", "strategy.opentrades.commission",
+        "strategy.closedtrades.entry_id", "strategy.closedtrades.entry_price",
+        "strategy.closedtrades.entry_time", "strategy.closedtrades.entry_bar_index",
+        "strategy.closedtrades.entry_comment", "strategy.closedtrades.exit_id",
+        "strategy.closedtrades.exit_price", "strategy.closedtrades.exit_time",
+        "strategy.closedtrades.exit_bar_index", "strategy.closedtrades.exit_comment",
+        "strategy.closedtrades.profit", "strategy.closedtrades.size",
+        "strategy.closedtrades.commission",
+        "strategy.position_size", "strategy.position_avg_price", "strategy.position_entry_name",
+        "strategy.equity", "strategy.netprofit", "strategy.openprofit",
+        "strategy.initial_capital", "strategy.opentrades", "strategy.closedtrades",
+        "strategy.wintrades", "strategy.losstrades", "strategy.eventrades",
+        "strategy.grossprofit", "strategy.grossloss",
+        "strategy.max_drawdown", "strategy.max_runup",
+        "strategy.long", "strategy.short", "strategy.direction.long",
+        "strategy.direction.short", "strategy.direction.all",
+        "strategy.fixed", "strategy.cash", "strategy.percent_of_equity",
+        "strategy.commission.percent", "strategy.commission.cash_per_contract",
+        "strategy.commission.cash_per_order",
+        "strategy.oca.none", "strategy.oca.cancel", "strategy.oca.reduce",
+    };
+
+    private readonly PineRunner _runner;
+    private readonly List<string> _notes = new();
+    private bool _errorRecorded;
+
+    private PineStrategy(PineRunner runner, StrategyProperties properties)
+    {
+        _runner = runner;
+        Properties = properties;
+    }
+
+    public StrategyProperties Properties { get; }
+    public IReadOnlyList<string> Notes => _notes;
+
+    public static CreationResult Create(
+        string source, PineRuntimeOptions? options = null, FillRules fillRules = FillRules.Terminal)
+    {
+        options ??= new PineRuntimeOptions();
+        var problems = new List<string>();
+        var tree = PineParser.Parse(source ?? string.Empty);
+        if (tree.Diagnostics.Count > 0)
+        {
+            foreach (var d in tree.Diagnostics)
+                problems.Add($"Line {d.Span.Line}, column {d.Span.Column}: {d.Message}");
+            return new CreationResult(null, problems);
+        }
+
+        var bound = PineBinder.Bind(tree);
+        if (bound.Diagnostics.Count > 0)
+        {
+            foreach (var d in bound.Diagnostics)
+                problems.Add($"Line {d.Span.Line}, column {d.Span.Column}: {d.Message}");
+            return new CreationResult(null, problems);
+        }
+        if (bound.Kind != PineScriptKind.Strategy)
+        {
+            problems.Add("The script is not a strategy script.");
+            return new CreationResult(null, problems);
+        }
+
+        double mintick = options.MinTick;
+        if (!(mintick > 0) || double.IsNaN(mintick) || double.IsInfinity(mintick))
+            mintick = options.SymbolInfo?.Mintick ?? double.NaN;
+
+        var declaration = PineStrategyDeclaration.Read(bound, mintick, fillRules);
+        problems.AddRange(declaration.Refusals);
+
+        foreach (string name in PineIndicatorProvider.CollectUsedNames(bound).OrderBy(n => n, StringComparer.Ordinal))
+        {
+            if (!name.StartsWith("strategy.", StringComparison.Ordinal)) continue;
+            if (SupportedStrategyNames.Contains(name)) continue;
+            AddProblem(problems, $"{name} is not available yet.");
+        }
+        foreach (var call in CollectCalls(bound.Tree))
+        {
+            string? name = call.Callee switch
+            {
+                PineNameExpression n => n.Name,
+                PineMemberExpression m when m.Target is PineNameExpression root => root.Name + "." + m.Name,
+                _ => null,
+            };
+            if (name is not ("strategy.close" or "strategy.close_all")) continue;
+            foreach (var arg in call.Arguments)
+            {
+                if (arg.Name != "immediately") continue;
+                if (arg.Value is PineLiteralExpression { Kind: PineLiteralKind.Bool, Value: true } ||
+                    arg.Value is PineNameExpression { Name: "true" })
+                    AddProblem(problems, "immediately is not available yet.");
+            }
+        }
+
+        var runner = PineRunner.Create(bound, options);
+        foreach (var u in runner.Unsupported)
+        {
+            if (u.Name.StartsWith("strategy.", StringComparison.Ordinal)) continue;
+            AddProblem(problems, $"{u.Name} is not available yet.");
+        }
+
+        if (problems.Count > 0)
+            return new CreationResult(null, problems, declaration.Properties);
+
+        return new CreationResult(new PineStrategy(runner, declaration.Properties), problems, declaration.Properties);
+    }
+
+    private static void AddProblem(List<string> problems, string sentence)
+    {
+        if (!problems.Contains(sentence, StringComparer.Ordinal)) problems.Add(sentence);
+    }
+
+    public void OnBar(IStrategyContext context, StrategyMarket market)
+    {
+        if (_runner.Error is not null)
+        {
+            RecordError();
+            return;
+        }
+        _runner.AttachStrategyContext(context);
+        _runner.CloseBar(ToPineBar(market.Bar));
+        if (_runner.Error is not null) RecordError();
+    }
+
+    public void OnFill(IStrategyContext context, FillInfo fill) { }
+
+    private void RecordError()
+    {
+        if (_errorRecorded || _runner.Error is null) return;
+        _errorRecorded = true;
+        _notes.Add(_runner.Error.Message);
+    }
+
+    private static PineBar ToPineBar(Ohlcv bar)
+    {
+        long time = new DateTimeOffset(DateTime.SpecifyKind(bar.Date, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+        return new PineBar(time, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume);
+    }
+
+    private static IEnumerable<PineCallExpression> CollectCalls(object root)
+    {
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<object>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            object? current = stack.Pop();
+            if (current is null || current is string || current is SourceSpan) continue;
+            if (current is PineCallExpression call) yield return call;
+            if (!seen.Add(current)) continue;
+            if (current is System.Collections.IEnumerable seq)
+            {
+                foreach (var item in seq)
+                    if (item is PineNode) stack.Push(item);
+                continue;
+            }
+            Type type = current.GetType();
+            if (!type.Namespace?.StartsWith("AccessibleTrader.Core.PineScript", StringComparison.Ordinal) ?? true)
+                continue;
+            foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (prop.GetIndexParameters().Length != 0) continue;
+                object? value;
+                try { value = prop.GetValue(current); }
+                catch { continue; }
+                if (value is PineNode node) stack.Push(node);
+                else if (value is System.Collections.IEnumerable items && value is not string)
+                    foreach (var item in items)
+                        if (item is PineNode) stack.Push(item);
+            }
+        }
+    }
+}
