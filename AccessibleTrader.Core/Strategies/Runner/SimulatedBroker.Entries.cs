@@ -42,7 +42,13 @@ internal sealed partial class SimulatedBroker
             if (beside != null && _lots.Count > 0)
             {
                 closes.Remove(beside);
-                CloseEverything(index, bar, fillPrice, beside.Reason ?? "Closed", beside.Id, fills);
+                // TradingView fills the entry first: one that reverses closes the position itself,
+                // under its own name and in its one order, and the close finds nothing left to
+                // close (a close_all beside a reversing strategy.entry, probe p4). Beside an entry
+                // on the SAME side its behaviour there is unverified; the Terminal path runs.
+                bool reverses = _lots[0].Side != entry.Order.Side;
+                if (!(reverses && _fill.Rules == FillRules.TradingView))
+                    CloseEverything(index, bar, fillPrice, beside.Reason ?? "Closed", beside.Id, fills);
             }
 
             TryOpen(index, bar, entry, fillPrice, qty, noExit: false, fills);
@@ -96,6 +102,7 @@ internal sealed partial class SimulatedBroker
     private bool TryOpen(int index, Ohlcv bar, PendingEntry entry, double fillPrice, double qty, bool noExit,
         List<FillInfo> fills)
     {
+        double orderShare = 1.0;
         if (_lots.Count > 0)
         {
             if (_lots[0].Side == entry.Order.Side)
@@ -109,20 +116,28 @@ internal sealed partial class SimulatedBroker
             }
             else
             {
-                CloseEverything(index, bar, fillPrice, $"Reversed by entry {entry.Order.Id}", entry.Order.Id, fills);
+                // TradingView sends a reversal as ONE order (the closing quantity plus the new
+                // entry's), so a per-order commission is paid once and split by quantity across
+                // the trades it closes and the one it opens.
+                double closing = _lots.Sum(l => l.Remaining);
+                if (_fill.Rules == FillRules.TradingView && _props.CommissionKind == CommissionKind.PerOrder)
+                    orderShare = qty / (closing + qty);
+                CloseEverything(index, bar, fillPrice, $"Reversed by entry {entry.Order.Id}", entry.Order.Id, fills,
+                    alsoOpening: orderShare < 1.0 ? qty : 0.0);
             }
         }
 
-        OpenLot(index, bar, entry, fillPrice, qty, noExit, fills);
+        OpenLot(index, bar, entry, fillPrice, qty, noExit, fills, orderShare);
         OcaAfterEntry(entry, qty);
         return true;
     }
 
     private void OpenLot(int index, Ohlcv bar, PendingEntry entry, double fillPrice, double qty, bool noExit,
-        List<FillInfo> fills)
+        List<FillInfo> fills, double orderShare = 1.0)
     {
-        // The entry is charged UNCONDITIONALLY: a reversal pays to get out and pays again to get in.
-        double entryCommission = _fill.Commission(fillPrice, qty, _props);
+        // The entry is charged UNCONDITIONALLY: a reversal pays to get out and pays again to get in
+        // (under the TradingView rules a per-order commission is one charge, shared; see TryOpen).
+        double entryCommission = _fill.Commission(fillPrice, qty, _props) * orderShare;
         _equity -= entryCommission;
 
         var lot = new Lot
@@ -155,9 +170,10 @@ internal sealed partial class SimulatedBroker
     }
 
     /// <summary>Closes every open lot at one price and one reason (a reversal, or a whole-position close beside an entry).</summary>
-    private void CloseEverything(int index, Ohlcv bar, double price, string reason, string exitId, List<FillInfo> fills)
+    private void CloseEverything(int index, Ohlcv bar, double price, string reason, string exitId, List<FillInfo> fills,
+        double alsoOpening = 0.0)
     {
-        double total = _lots.Sum(l => l.Remaining);
+        double total = _lots.Sum(l => l.Remaining) + alsoOpening;
         foreach (var lot in _lots.ToList())
             BookExit(lot, index, bar, lot.Remaining, price, reason, exitId, reason, fills, stop: false, target: false,
                 orderShare: total > 0 ? lot.Remaining / total : 1.0);

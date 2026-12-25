@@ -231,7 +231,8 @@ public static partial class PineBuiltinRegistry
         if (BoolArg(ctx, args, "immediately", 2))
             throw new PineRuntimeException(PineErrorCodes.ScriptError, "immediately is not available yet.");
         string? comment = NonEmptyString(ctx, args, "comment", 0);
-        context.CloseAll(comment);
+        // TradingView's own name for the exit, as strategy.close's is "Close entry(s) order <id>".
+        context.CloseAll(comment ?? "Close position order");
         return PineValue.Na;
     }
 

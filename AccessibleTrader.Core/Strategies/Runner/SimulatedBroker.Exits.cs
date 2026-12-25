@@ -163,7 +163,12 @@ internal sealed partial class SimulatedBroker
             double offset = leg.Spec.Trail!.OffsetPrice!.Value;
             if (!leg.Trailing)
             {
-                bool reached = leg.Activation is double a && (Buy(lot) ? high >= a : low <= a);
+                // TradingView activates on the price rounded to the nearest tick: a 64657.92 high
+                // reaches a 64658 activation (probe p3, bar 5566). Its best price stays the real one.
+                bool tv = _fill.Rules == FillRules.TradingView;
+                double h = tv ? TradingViewFillModel.ToTick(high, _props.Mintick) : high;
+                double l = tv ? TradingViewFillModel.ToTick(low, _props.Mintick) : low;
+                bool reached = leg.Activation is double a && (Buy(lot) ? h >= a : l <= a);
                 if (!reached) continue;
                 leg.Trailing = true;
                 leg.TrailBest = leg.Activation!.Value;

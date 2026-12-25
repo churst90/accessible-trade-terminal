@@ -42,12 +42,31 @@ internal sealed class TradingViewFillModel : IPathFillModel
         // binary representation (a price a hair under .5 of a tick is still .5).
         double rounded = how switch
         {
-            TickRounding.Down => Math.Floor(ticks + 1e-9),
-            TickRounding.Up => Math.Ceiling(ticks - 1e-9),
+            TickRounding.Down => Math.Floor(OnFloatTick(price, tick) ?? ticks + 1e-9),
+            TickRounding.Up => Math.Ceiling(OnFloatTick(price, tick) ?? ticks - 1e-9),
             _ => Math.Floor(ticks + 0.5 + 1e-9),
         };
         return rounded * tick;
     }
+
+    /// <summary>
+    /// TradingView keeps prices as 32-bit floats, and a stop that lands within that precision of a
+    /// whole tick sits ON the tick rather than one below (or above) it: a long trailing 1 tick under
+    /// a 69438.99 high (69438.9921875 as a float) exits at 69438, under a 61969.99 high
+    /// (61969.98828125) at 61968. The tick count when the price is that close to one, else null.
+    /// Worked out from 2,256 of 2,257 same-bar trailing exits on BITSTAMP:BTCUSD 4h (tick 1);
+    /// whether the closeness is relative (as here) or a fixed part of a tick was not separable
+    /// there.
+    /// </summary>
+    private static double? OnFloatTick(double price, double tick)
+    {
+        double ticks = (float)price / tick;
+        double nearest = Math.Round(ticks);
+        return Math.Abs(ticks - nearest) <= Math.Abs(nearest) * FloatEpsilon ? nearest : null;
+    }
+
+    /// <summary>The gap between 1 and the next 32-bit float (2^-23).</summary>
+    private const double FloatEpsilon = 1.1920928955078125e-7;
 
     public double MarketEntry(double price, OrderSide side, StrategyProperties props)
     {

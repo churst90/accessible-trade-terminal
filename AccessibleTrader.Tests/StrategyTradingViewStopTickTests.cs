@@ -245,13 +245,13 @@ namespace AccessibleTrader.Tests
         }
 
         // Per order, 1 each; pyramiding 3. A (qty 1) opens on bar 3 and B (qty 3) on bar 4; entry R
-        // (sell 2) is given on bar 6 and fills at bar 7's open: it reverses, closing A and B in ONE
-        // order. ASSUMED, not from TradingView data (no trade list we hold covers a reversal): that one
-        // closing order pays 1 once, split by quantity like a whole-position close: A 1/4 = 0.25,
-        // B 3/4 = 0.75. Each trade carries its own entry's 1 as well: A 1.25, B 1.75. This pins OUR
-        // choice. The Terminal rules charge the reversal's exit row 1 per lot: 1 each.
+        // (sell 2) is given on bar 6 and fills at bar 7's open: it reverses. TradingView sends that as
+        // ONE order of 6 (the 4 it closes and the 2 it opens) and splits its 1 by quantity: A 1/6,
+        // B 3/6, R's own entry 2/6. Each closed trade carries its own entry's 1 as well: A 1 1/6,
+        // B 1.5. From TradingView probe p4 (BITSTAMP:BTCUSD 4h, 1,866 closed trades, every one
+        // agreeing). The Terminal rules charge the reversal's exit row 1 per lot and R 1 in full.
         [Fact]
-        public void A_reversal_splits_one_closing_orders_commission_by_quantity()
+        public void A_reversal_is_one_order_whose_commission_is_split_by_quantity()
         {
             Action<int, IStrategyContext> s = (i, c) =>
             {
@@ -263,14 +263,86 @@ namespace AccessibleTrader.Tests
             // (R's own short is closed at the end of the data, a third trade: not under test.)
             var rev = tv.Trades.Where(t => t.ExitId == "R").ToList();
             Assert.Equal(2, rev.Count);
-            Assert.Equal(1.25, rev[0].Commission, 9);
-            Assert.Equal(1.75, rev[1].Commission, 9);
+            Assert.Equal(1 + 1.0 / 6, rev[0].Commission, 9);
+            Assert.Equal(1.5, rev[1].Commission, 9);
+            Assert.Equal(2.0 / 6, tv.Entries.Single(f => f.OrderId == "R").Commission, 9);
 
             var terminal = Go(new StrategyProperties(Capital: 10000, SizeMode: SizeMode.FixedQuantity, SizeValue: 1,
                 CommissionRate: 1, PyramidingLimit: 3, CommissionKind: CommissionKind.PerOrder), Flat(12), s);
             var terminalRev = terminal.Trades.Where(t => t.ExitId == "R").ToList();
             Assert.Equal(2, terminalRev.Count);
             Assert.All(terminalRev, t => Assert.Equal(1.0, t.Commission, 9));
+            Assert.Equal(1.0, terminal.Entries.Single(f => f.OrderId == "R").Commission, 9);
+        }
+
+        // A close of the whole position given on the same bar as an entry that reverses it: under
+        // TradingView rules the entry fills first and closes the position itself, under its own name
+        // and in its one order; the close finds nothing to close. Long A (1) on bar 3; on bar 5 a sell
+        // S (1) and a close-all, filling at bar 6's open. A's trade ends "S", commission 1 + 1/2, and
+        // S stays open to the end of the data. From probe p4 (strategy.close_all beside a reversing
+        // strategy.entry on every 37th bar). The Terminal rules close under the close's name first.
+        [Fact]
+        public void A_close_all_beside_a_reversing_entry_leaves_the_closing_to_the_entry()
+        {
+            Action<int, IStrategyContext> s = (i, c) =>
+            {
+                if (i == 2) c.Entry(Buy("A", 1));
+                if (i == 4) { c.Entry(Sell("S", 1)); c.CloseAll("Close position order"); }
+            };
+            var tv = Go(Tv(commission: 1), Flat(12), s);
+            var a = tv.Trades.Single(t => t.EntryId == "A");
+            Assert.Equal("S", a.ExitId);
+            Assert.Equal(1.5, a.Commission, 9);
+            Assert.Equal("end-of-data", tv.Trades.Single(t => t.EntryId == "S").ExitId);
+
+            var terminal = Go(Terminal(), Flat(12), s);
+            Assert.NotEqual("S", terminal.Trades.Single(t => t.EntryId == "A").ExitId);
+        }
+
+        // TradingView keeps prices as 32-bit floats. A long trailing 1 tick under the high: a 69438.99
+        // high is 69438.9921875 as a float, within float precision of 69439, so the stop is 69438; a
+        // 61969.99 high is 61969.98828125, not that close, so the stop is 61968.99 -> 61968 (down,
+        // against the trader). Entry at bar 3's open; activation 1 tick above it; the path goes up to
+        // the high first (it is nearer the open) and then falls through the stop. From probe p3
+        // (2,256 of 2,257 same-bar trailing exits) and script 03 trade 263.
+        [Theory]
+        [InlineData(69353.07, 69438.99, 66948.02, 69438)]
+        [InlineData(60264.01, 61969.99, 58000.00, 61968)]
+        public void A_trailing_stop_on_a_float_tick_rests_on_it(double open, double high, double low, double expected)
+        {
+            var bars = Flat(12);
+            for (int i = 3; i < bars.Count; i++) Set(bars, i, open, high, low, open);
+            var o = Go(Tv() with { Capital = 1_000_000 }, bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("A"));
+                c.Exit(new ExitOrder("trail", "A", null, null, new TrailSpec(null, 1, null, ActivationDistance: 1)));
+            });
+            Assert.Equal(expected, o.Trades.First().ExitPrice, 9);
+        }
+
+        // The trail activates when the price ROUNDED to the nearest tick reaches the activation:
+        // entry 64657 (open 64657.23), activation 64658, and a high of 64657.92 (64658 on the tick)
+        // activates it; the best price is then the activation, the stop 64657, and the fall to
+        // 63944 exits there in the same bar. From probe p3, bar 5566 (2026-07-16 16:00), where
+        // TradingView took this trade and every later one followed. Compared unrounded, the trail
+        // would not start and the trade would carry on.
+        [Fact]
+        public void A_trail_activates_on_the_price_rounded_to_the_tick()
+        {
+            var bars = Flat(12);
+            Set(bars, 3, 64657.23, 64657.92, 63944.01, 64222.63);
+            for (int i = 4; i < bars.Count; i++) Set(bars, i, 64222, 64230, 64200, 64222);
+            var o = Go(Tv() with { Capital = 1_000_000 }, bars, (i, c) =>
+            {
+                if (i != 2) return;
+                c.Entry(Buy("A"));
+                c.Exit(new ExitOrder("trail", "A", null, null, new TrailSpec(null, 1, null, ActivationDistance: 1)));
+            });
+            var t = o.Trades.First();
+            Assert.Equal(64657.0, t.EntryPrice, 9);
+            Assert.Equal(64657.0, t.ExitPrice, 9);
+            Assert.Equal(bars[3].Date, t.ExitTime);
         }
     }
 }

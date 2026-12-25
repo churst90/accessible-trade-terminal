@@ -1,1 +1,1 @@
-2026-12-25, BITSTAMP:BTCUSD 4 hour, the 6537 bars TradingView used (2024-01-01 to 2026-12-25 08:00), --rules tradingview --mintick 1: 290 trades; 289 agree on every field; one trail exit, entered and left within one bar, is one tick apart (TradingView 79186, ours 79185), not explained.
+2026-12-25, BITSTAMP:BTCUSD 4 hour, the 6537 bars TradingView used (2024-01-01 to 2026-12-25 08:00), --rules tradingview --mintick 1: 290 trades; all 290 agree on every field. (Until the float-tick trail rule, one same-bar trail exit was a tick apart: TradingView 79186, ours 79185.)

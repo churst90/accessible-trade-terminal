@@ -218,7 +218,7 @@ public class PineStrategyTests
 
         var t = Assert.Single(result.Trades);
         Assert.Equal(106, t.ExitPrice, 9);
-        Assert.Equal("Closed by the strategy", t.ExitReason);
+        Assert.Equal("Close position order", t.ExitReason);
     }
 
     [Fact]

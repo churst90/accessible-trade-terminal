@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**TradingView rules: four more from probes, 2026-12-25.** Three probe strategies were run on TradingView
+(`BITSTAMP:BTCUSD` 4h, chart memory, raw data gitignored): p3 long and short (a 1-tick trail entered every
+bar from 2026-06-01; 1,159 and 1,152 trades) and p4 (pyramiding 3, reversals of 1+3 longs and 2+1 shorts,
+`close_all` every 37th bar, 5 per order; 1,868 trades). What they showed, now built in
+`TradingViewFillModel`, `SimulatedBroker` and the Pine runtime:
+
+- **Stops on a float tick.** TradingView keeps prices as 32-bit floats; a stop within float precision
+  (2^-23, relative) of a whole tick sits on it. This explains script 03's trade 263 (TradingView 79186,
+  ours 79185), the one trade that did not agree; all 290 agree now.
+- **Trail activation** uses the price rounded to the nearest tick (a 64657.92 high starts a 64658 trail).
+  Missing it put our long-trail run 13 trades behind from 2026-07-16.
+- **A reversal is one order**: a per-order commission is split by quantity across the trades it closes
+  AND the entry it opens. We charged the closing part in full and the entry in full again; 1,709 of 1,868
+  p4 trades had the wrong commission.
+- **`strategy.close_all`'s default label** is "Close position order" (was "Closed by the strategy"), and a
+  `close_all` on the same bar as a reversing entry does nothing under the TradingView rules (the entry
+  closes the position itself). The label also applies under the Terminal rules, as `strategy.close`'s
+  "Close entry(s) order" already did.
+
+Result: every closed trade of the four probes and the five scripts agrees on every field (the only
+differences are trades TradingView still held at capture). Probe p1 and p2 unchanged. Six new or rewritten
+tests in `StrategyTradingViewStopTickTests`; seven sabotages, all red (no float snap, a looser snap, raw
+activation, no reversal split, a split without the new entry, the close run beside a reversal, the
+old label); a looser snap also turns the Bitstamp guard for script 04 red. Script 03's Bitstamp list and
+fixtures regenerated (one line, the trade above). Caveats: only tick 1 was probed, so a relative float
+closeness and a fixed fraction of a tick cannot be told apart; a `close_all` beside a same-side entry is
+not seen.
+
 **Pine strategy regression guard on Bitstamp's own candles, 2026-12-25.** A committed snapshot of
 Bitstamp's public 4h BTC/USD candles (`bitstamp-btcusd-4h.csv`, 6,536 bars, 2024-01-01 to 2026-12-25 04:00,
 fetched 2026-12-25) and `PineStrategyBitstampRegressionTests`: each of the five conformance scripts is run

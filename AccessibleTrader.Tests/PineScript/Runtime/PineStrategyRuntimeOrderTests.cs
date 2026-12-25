@@ -200,7 +200,8 @@ public class PineStrategyRuntimeOrderTests
         RunScript("strategy.close_all()\nstrategy.close_all(\"done\")", ctx);
         var calls = ctx.Calls.OfType<RecordingContext.CloseAllCall>().ToList();
         Assert.Equal(2, calls.Count);
-        Assert.Null(calls[0].Comment);
+        // TradingView's own name for the exit when the script gives none (probe p4).
+        Assert.Equal("Close position order", calls[0].Comment);
         Assert.Equal("done", calls[1].Comment);
     }
 

@@ -17,9 +17,8 @@ namespace AccessibleTrader.Tests;
 /// five bars differ from the ones TradingView showed (2024-01-14 00:00 low, 2024-03-09 00:00 low,
 /// 2025-02-21 00:00 close, 2025-02-21 04:00 open, and the forming 2026-12-25 08:00 bar, which is not in
 /// the snapshot). On these bars, every closed trade of all five scripts equals TradingView's own trade
-/// list as checked on 2026-12-25 (the one known difference, script 03 trade 263, is a tick on the exit
-/// price of a same-bar trail and is recorded here as our value). TradingView's numbers are not in the
-/// repository. Open end-of-data trades are left out because they move with the last bar.
+/// list as checked on 2026-12-25 (script 03 trade 263, a same-bar trail exit once a tick apart, agrees
+/// since the float-tick trail rule). TradingView's numbers are not in the repository. Open end-of-data trades are left out because they move with the last bar.
 ///
 /// If a trade changes, the fill model, the sizing or the script runtime changed behaviour. Check it
 /// against TradingView before regenerating the lists.
