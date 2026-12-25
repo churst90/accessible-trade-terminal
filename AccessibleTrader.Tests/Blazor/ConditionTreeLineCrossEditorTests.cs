@@ -250,6 +250,28 @@ public class ConditionTreeLineCrossEditorTests
         Assert.Equal(nameof(LeafOperator.Fired), cut.Find("#leaf-operator").GetAttribute("value"));
     }
 
+    /// <summary>
+    /// One spelling: the editor's row names a line with <see cref="AccessibleTrader.Core.Services.Strategies.SignalLineNames"/>,
+    /// the same helper the outline's sentences use. The row for an unbound leaf starts with exactly what
+    /// the helper says, with and without parameters, for price, a one-line and a several-line indicator.
+    /// </summary>
+    [Theory]
+    [InlineData("CANDLES.body", false)]
+    [InlineData("Cipher.Wave", false)]
+    [InlineData("Sma.Sma", true)]
+    public void The_row_names_a_line_exactly_as_the_core_helper_does(string id, bool withParameters)
+    {
+        var (h, spec, leaf, _, _) = Setup(id);
+        using var _h = h;
+        leaf.Value = 70;
+        if (withParameters) leaf.Parameters = new Dictionary<string, double> { ["lookbackPeriods"] = 200 };
+        var cut = Render(h, spec);
+
+        string expected = AccessibleTrader.Core.Services.Strategies.SignalLineNames.Name(Cat, id, leaf.Parameters)!;
+        Assert.Equal($"{expected} is greater than 70", cut.Find($"#cond-node-{leaf.Id}").GetAttribute("aria-label"));
+        Assert.Equal("weekly", Editor.TimeframeWord("1w"));
+    }
+
     [Fact]
     public void T6_tree_rows_are_spoken_sentences()
     {

@@ -522,13 +522,7 @@ else if (Spec.SelectedNode != null && Spec.SelectedNode.IsGroup)
     };
 
     /// <summary>"weekly", "4-hour" — a timeframe as a row says it ("[1w]" was read "1 w").</summary>
-    internal static string TimeframeWord(string? tf) => tf switch
-    {
-        null or "" => "",
-        "5m" => "5-minute", "15m" => "15-minute", "30m" => "30-minute",
-        "1h" => "hourly", "4h" => "4-hour", "1d" => "daily", "1w" => "weekly",
-        _ => tf
-    };
+    internal static string TimeframeWord(string? tf) => SignalLineNames.TimeframeWord(tf);
 
     private static string Number(double v) => v.ToString("G", System.Globalization.CultureInfo.CurrentCulture);
 
@@ -541,25 +535,12 @@ else if (Spec.SelectedNode != null && Spec.SelectedNode.IsGroup)
     {
         var desc = string.IsNullOrEmpty(descriptorId) ? null : SignalCatalog.GetById(descriptorId);
         if (desc == null) return "(no indicator chosen)";
-        switch ((desc.IndicatorCode.ToUpperInvariant(), desc.ComponentName.ToLowerInvariant()))
-        {
-            case ("CANDLES", "body"):       return "Price close";
-            case ("CANDLES", "upper_wick"): return "Price high";
-            case ("CANDLES", "lower_wick"): return "Price low";
-            case ("PRICE", "line"):         return "Price";
-            case ("VOLUME", "volume"):      return "Volume";
-        }
-
         var instances = InstancesOf(desc.IndicatorCode);
         var instance = parameters is { Count: > 0 } p
             ? instances.FirstOrDefault(s => ConditionEvaluator.ParametersMatch(s.Parameters, p))
             : instances.FirstOrDefault();
-        int sep = desc.DisplayLabel.IndexOf(" — ", System.StringComparison.Ordinal);
-        string indicator = instance != null ? InstanceName(instance)
-            : (sep > 0 ? desc.DisplayLabel[..sep] : desc.IndicatorCode)
-              + (parameters is { Count: > 0 } ? $" ({ConditionEvaluator.DescribeParameters(parameters)})" : "");
-        string component = sep > 0 ? desc.DisplayLabel[(sep + 3)..] : desc.ComponentName;
-        return SignalCatalog.GetForIndicator(desc.IndicatorCode).Count > 1 ? $"{indicator} {component}" : indicator;
+        return SignalLineNames.Name(SignalCatalog, descriptorId, parameters, instance != null ? InstanceName(instance) : null)
+            ?? "(no indicator chosen)";
     }
 
     private string LineWithTimeframe(string? descriptorId, IReadOnlyDictionary<string, double>? parameters, string? timeframe) =>

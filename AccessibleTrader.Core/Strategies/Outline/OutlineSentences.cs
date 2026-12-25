@@ -1,5 +1,6 @@
 using System.Globalization;
 using AccessibleTrader.Core.Services.Alerts;
+using AccessibleTrader.Core.Services.Strategies;
 using AccessibleTrader.Sdk.Plugins;
 using AccessibleTrader.Sdk.Strategies;
 
@@ -58,7 +59,7 @@ public static class OutlineSentences
     // ----- Every line -------------------------------------------------------------------------
 
     /// <summary>All lines in section order. Pass the check result to mark lines that have a problem.</summary>
-    public static IReadOnlyList<OutlineLine> Lines(StrategyOutline outline, OutlineCheckResult? checkResult = null)
+    public static IReadOnlyList<OutlineLine> Lines(StrategyOutline outline, OutlineCheckResult? checkResult = null, ISignalCatalog? catalog = null)
     {
         var problemPlaces = new HashSet<string>(
             (checkResult?.Problems ?? Array.Empty<OutlineProblem>()).Select(p => p.Place),
@@ -78,8 +79,8 @@ public static class OutlineSentences
             lines.Add(Make(
                 OutlineSection.Conditions,
                 OutlinePlaces.Condition(condition),
-                ConditionSentence(outline, condition),
-                ConditionDetail(outline, condition)));
+                ConditionSentence(outline, condition, catalog),
+                ConditionDetail(outline, condition, catalog)));
 
         foreach (var entry in outline.Entries)
             lines.Add(Make(
@@ -129,16 +130,16 @@ public static class OutlineSentences
     // ----- Conditions -------------------------------------------------------------------------
 
     /// <summary>"Long setup: all of Trend up, Pullback." (section 14.4, item 16)</summary>
-    public static string ConditionSentence(StrategyOutline outline, OutlineCondition condition) =>
-        ConditionText(outline, condition, full: false);
+    public static string ConditionSentence(StrategyOutline outline, OutlineCondition condition, ISignalCatalog? catalog = null) =>
+        ConditionText(outline, condition, full: false, catalog);
 
-    private static string ConditionText(StrategyOutline outline, OutlineCondition condition, bool full)
+    private static string ConditionText(StrategyOutline outline, OutlineCondition condition, bool full, ISignalCatalog? catalog)
     {
         var known = KnownNames(outline);
         string head = $"{condition.Name}: ";
         var members = condition.Members;
 
-        string Member(OutlineMember m) => MemberText(m, known, showPoints: false);
+        string Member(OutlineMember m) => MemberText(m, known, showPoints: false, catalog: catalog);
 
         switch (condition.Kind)
         {
@@ -154,28 +155,28 @@ public static class OutlineSentences
             {
                 string needed = condition.PointsNeeded.HasValue ? Num(condition.PointsNeeded.Value) : "no";
                 return head + $"at least {needed} points among: " +
-                       MemberList(members.Select(m => MemberText(m, known, showPoints: true, rule: condition.PointsRule)).ToList(), full) + ".";
+                       MemberList(members.Select(m => MemberText(m, known, showPoints: true, rule: condition.PointsRule, catalog: catalog)).ToList(), full) + ".";
             }
             case ConditionKind.MoreThanZeroPoints:
                 return head + "more than 0 points among: " +
-                       MemberList(members.Select(m => MemberText(m, known, showPoints: true, rule: condition.PointsRule)).ToList(), full) + ".";
+                       MemberList(members.Select(m => MemberText(m, known, showPoints: true, rule: condition.PointsRule, catalog: catalog)).ToList(), full) + ".";
             case ConditionKind.InThisOrder:
-                return head + "in this order: " + OrderSteps(members, known, full) + ".";
+                return head + "in this order: " + OrderSteps(members, known, full, catalog) + ".";
             default:
                 return head + condition.Kind + ".";
         }
     }
 
-    private static string OrderSteps(IReadOnlyList<OutlineMember> members, HashSet<string> known, bool full)
+    private static string OrderSteps(IReadOnlyList<OutlineMember> members, HashSet<string> known, bool full, ISignalCatalog? catalog)
     {
         var steps = new List<string>(members.Count);
         for (int i = 0; i < members.Count; i++)
         {
-            string name = MemberText(members[i], known, showPoints: false);
+            string name = MemberText(members[i], known, showPoints: false, catalog: catalog);
             int bars = Math.Max(1, members[i].Bars);
             if (i < members.Count - 1)
             {
-                string next = MemberText(members[i + 1], known, showPoints: false);
+                string next = MemberText(members[i + 1], known, showPoints: false, catalog: catalog);
                 steps.Add($"{name} at most {Count(bars, "bar", "bars")} before {next}");
             }
             else if (members.Count == 1)
@@ -190,12 +191,13 @@ public static class OutlineSentences
         OutlineMember member,
         HashSet<string> known,
         bool showPoints,
-        PointsRule rule = PointsRule.WhenTrue)
+        PointsRule rule = PointsRule.WhenTrue,
+        ISignalCatalog? catalog = null)
     {
         string name;
         bool isNamed = false;
         if (member.Signal != null && string.IsNullOrWhiteSpace(member.ConditionName))
-            name = LeafWords(member.Signal);
+            name = LeafWords(member.Signal, catalog);
         else if (!string.IsNullOrWhiteSpace(member.ConditionName))
         {
             isNamed = true;
@@ -217,9 +219,9 @@ public static class OutlineSentences
         return string.Join(", ", items.Take(3)) + $", and {items.Count - 3} more";
     }
 
-    private static string ConditionDetail(StrategyOutline outline, OutlineCondition condition)
+    private static string ConditionDetail(StrategyOutline outline, OutlineCondition condition, ISignalCatalog? catalog)
     {
-        var parts = new List<string> { ConditionText(outline, condition, full: true) };
+        var parts = new List<string> { ConditionText(outline, condition, full: true, catalog) };
 
         var users = new List<string>();
         foreach (var other in outline.Conditions)
@@ -388,13 +390,20 @@ public static class OutlineSentences
     // ----- Signals ----------------------------------------------------------------------------
 
     /// <summary>
-    /// A signal member in words: its descriptor id and what it does with it. ASSUMED: the outline
-    /// has no signal catalog, so the id is said as saved ("RSI.value is above 70").
+    /// A signal member in words. With a catalog the line is named as the builder names it
+    /// ("SMA (period 50) crosses above Price close on the weekly chart"); an id the catalog does
+    /// not know reads "RSI.value, missing". Without a catalog the id is said as saved
+    /// ("RSI.value is above 70"). No em dash reaches the sentence.
     /// </summary>
-    public static string LeafWords(ConditionLeaf leaf)
+    public static string LeafWords(ConditionLeaf leaf, ISignalCatalog? catalog = null)
     {
-        string id = leaf.SignalDescriptorId;
-        string second = string.IsNullOrWhiteSpace(leaf.SecondSignalDescriptorId) ? "its second line" : leaf.SecondSignalDescriptorId!;
+        string id = LineWords(catalog, leaf.SignalDescriptorId, leaf.Parameters);
+        string second = string.IsNullOrWhiteSpace(leaf.SecondSignalDescriptorId)
+            ? "its second line"
+            : LineWords(catalog, leaf.SecondSignalDescriptorId, leaf.SecondParameters)
+              + (catalog != null && !string.IsNullOrWhiteSpace(leaf.SecondTimeframe)
+                 && !string.Equals(leaf.SecondTimeframe, leaf.Timeframe, StringComparison.Ordinal)
+                    ? $", {SignalLineNames.TimeframeWord(leaf.SecondTimeframe)}" : "");
         string v = Num(leaf.Value);
         string v2 = leaf.Value2.HasValue ? Num(leaf.Value2.Value) : "?";
         string bars = Count(leaf.WithinNBars, "bar", "bars");
@@ -427,9 +436,17 @@ public static class OutlineSentences
             LeafOperator.PercentileAbove => $"is at or above the {v} percentile of the last {bars}",
             _ => leaf.Operator.ToString()
         };
-        string tf = string.IsNullOrWhiteSpace(leaf.Timeframe) ? "" : $" on {leaf.Timeframe}";
-        return $"{id} {what}{tf}";
+        string tf = string.IsNullOrWhiteSpace(leaf.Timeframe) ? ""
+            : catalog == null ? $" on {leaf.Timeframe}"
+            : $" on the {SignalLineNames.TimeframeWord(leaf.Timeframe)} chart";
+        return NoEmDash($"{id} {what}{tf}");
     }
+
+    private static string LineWords(ISignalCatalog? catalog, string? id, IReadOnlyDictionary<string, double>? parameters) =>
+        catalog == null ? id ?? "" : SignalLineNames.Name(catalog, id, parameters) ?? $"{id}, missing";
+
+    /// <summary>Speech never gets a dash: " — " (as in an indicator label) becomes a space.</summary>
+    private static string NoEmDash(string text) => text.Replace(" — ", " ").Replace("—", " ");
 
     // ----- Helpers ----------------------------------------------------------------------------
 
