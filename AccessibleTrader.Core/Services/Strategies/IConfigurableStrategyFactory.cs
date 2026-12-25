@@ -106,8 +106,7 @@ namespace AccessibleTrader.Core.Services.Strategies
         public AccessibleTrader.Sdk.Strategies.ITradingStrategy? CreateFromOutline(
             AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline, string? instanceId = null)
         {
-            if (outline.PreOutlineSpec != null || outline.Entries.Count == 0 || !string.IsNullOrWhiteSpace(outline.RoslynSource))
-                return null;
+            if (!CanBuildFromOutline(outline)) return null;
             int warmup = BacktestConfig.DefaultWarmupBars;
             try
             {
@@ -117,6 +116,10 @@ namespace AccessibleTrader.Core.Services.Strategies
             catch (Exception) { /* an outline the old spec cannot hold: the default floor */ }
             return BuildOutlineStrategy(outline, instanceId, warmup);
         }
+
+        /// <summary>False for an outline <see cref="CreateFromOutline"/> refuses: not migrated, no entries, or a script.</summary>
+        public static bool CanBuildFromOutline(AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline) =>
+            outline.PreOutlineSpec == null && outline.Entries.Count > 0 && string.IsNullOrWhiteSpace(outline.RoslynSource);
 
         private AccessibleTrader.Sdk.Strategies.ITradingStrategy BuildOutlineStrategy(
             AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline, string? instanceId, int warmup) =>

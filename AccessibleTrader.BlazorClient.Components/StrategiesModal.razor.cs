@@ -80,10 +80,16 @@ public partial class StrategiesModal
     private bool SelectedIsRunning => !string.IsNullOrEmpty(_selectedId) &&
         Coordinator.ActiveStrategies.Any(a => string.Equals(a.Strategy.Id, _selectedId, StringComparison.OrdinalIgnoreCase));
 
+    private const string NotRunnableReason = "This strategy cannot be run. It has no entries or it is a script.";
+
+    /// <summary>A strategy runs through its spec view, or as its outline when the old spec cannot hold it and the factory accepts it.</summary>
+    private bool CanRun(StrategyOutline? o) =>
+        o != null && (StrategyLibrary.GetById(o.Id) != null || ConfigurableStrategyFactory.CanBuildFromOutline(o));
+
     // Gates: null means go ahead, otherwise the reason, spoken when the button is pressed.
     private string? StartGate() =>
           string.IsNullOrEmpty(_selectedId) || SelectedOutline == null ? "Choose a strategy first."
-        : StrategyLibrary.GetById(_selectedId) == null ? "This strategy has no runnable form yet."
+        : !CanRun(SelectedOutline) ? NotRunnableReason
         : null;
 
     private string? DeleteGate() =>
@@ -92,7 +98,7 @@ public partial class StrategiesModal
     private string? BacktestGate() =>
           _btRunning ? "A backtest is already running. Wait for it to finish."
         : string.IsNullOrEmpty(_selectedId) ? "Choose a strategy first."
-        : StrategyLibrary.GetById(_selectedId) == null ? "This strategy has no runnable form yet."
+        : !CanRun(SelectedOutline) ? NotRunnableReason
         : (Store.State.MarketBars == null || !Store.State.MarketBars.Any()) ? "Open a chart first."
         : null;
 
@@ -292,7 +298,7 @@ public partial class StrategiesModal
         }
         // Going live must not take one press: a strategy that places orders by itself asks first.
         var spec = StrategyLibrary.GetById(_selectedId);
-        if (spec != null && spec.ExecutionMode == StrategyExecutionMode.Auto)
+        if ((spec?.ExecutionMode ?? o.Properties.ExecutionMode) == StrategyExecutionMode.Auto)
         {
             _askAuto = true;
             StateHasChanged();

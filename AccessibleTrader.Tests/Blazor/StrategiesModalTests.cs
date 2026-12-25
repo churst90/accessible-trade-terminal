@@ -508,6 +508,88 @@ public class StrategiesModalTests
         Assert.Empty(lib.All);
     }
 
+    /// <summary>An outline the old spec cannot hold (two entries) has no spec view; the window must still start it.</summary>
+    private static AccessibleTrader.Core.Strategies.Outline.StrategyOutline OutlineOnly(string id = "only.two", bool noEntries = false)
+    {
+        var o = new AccessibleTrader.Core.Strategies.Outline.OutlineMigrator().Migrate(PickSeed() with { Id = id, Name = "Only two" });
+        return o with
+        {
+            Entries = noEntries ? Array.Empty<AccessibleTrader.Core.Strategies.Outline.OutlineEntry>()
+                                : new[] { o.Entries[0], o.Entries[0] with { Number = 2 } },
+        };
+    }
+
+    [Fact]
+    public void StrategiesModal_StartingAnOutlineWithNoSpecView_GoesToTheCoordinator()
+    {
+        var (ctx, coord, lib, _, bus) = BuildContext();
+        ((StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>()).Extra.Add(OutlineOnly());
+        Assert.Null(lib.GetById("only.two"));
+        var cut = OpenModal(ctx, bus);
+        Spoken(bus, out var said);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-start").Click();
+
+        Assert.Equal(new[] { "only.two" }, coord.StartCalls);
+        Assert.DoesNotContain(said, m => m.Contains("no runnable form"));
+    }
+
+    [Fact]
+    public void StrategiesModal_AnOutlineWithNoSpecViewThatIsRunning_OffersStopAndStopsIt()
+    {
+        var (ctx, coord, _, _, bus) = BuildContext();
+        ((StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>()).Extra.Add(OutlineOnly());
+        var running = NSubstitute.Substitute.For<AccessibleTrader.Sdk.Strategies.ITradingStrategy>();
+        running.Id.Returns("only.two");
+        running.Name.Returns("Only two");
+        running.GetMetrics().Returns(new StrategyMetrics(0, 0, 0, 0, 0, 0));
+        coord.Active.Add(new ActiveStrategy("inst-1", running, new Dictionary<string, object>(),
+            StrategyExecutionMode.Suggestion, false, null, "only.two"));
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        // The Running tab lists it too.
+        Assert.Contains("Only two", cut.Find("#strategies-panel-running").TextContent);
+        Assert.Equal("Stop", cut.Find("#strategies-start").TextContent.Trim());
+        cut.Find("#strategies-start").Click();
+
+        Assert.Equal(new[] { "only.two" }, coord.StopCalls);
+        Assert.Empty(coord.StartCalls);
+    }
+
+    [Fact]
+    public void StrategiesModal_AnOutlineTheFactoryRefuses_SaysSoInPlainWords()
+    {
+        var (ctx, coord, _, _, bus) = BuildContext();
+        ((StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>()).Extra.Add(OutlineOnly(noEntries: true));
+        var cut = OpenModal(ctx, bus);
+        Spoken(bus, out var said);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-start").Click();
+
+        Assert.Empty(coord.StartCalls);
+        Assert.Contains(said, m => m.Contains("cannot be run"));
+        Assert.DoesNotContain(said, m => m.Contains("no runnable form"));
+    }
+
+    [Fact]
+    public void StrategiesModal_BacktestOfAnOutlineWithNoSpecView_IsNotRefusedForWantOfARunnableForm()
+    {
+        var (ctx, _, _, _, bus) = BuildContext();
+        ((StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>()).Extra.Add(OutlineOnly());
+        var cut = OpenModal(ctx, bus);
+        Spoken(bus, out var said);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-run-backtest").Click();
+
+        // No chart is open in this test, so the only refusal left is the one about the chart.
+        Assert.Contains(said, m => m.Contains("Open a chart first."));
+        Assert.DoesNotContain(said, m => m.Contains("no runnable form"));
+    }
+
     /// <summary>With nothing chosen, Start refuses out loud with the reason instead of vanishing.</summary>
     [Fact]
     public void StrategiesModal_StartWithNothingChosen_SaysWhy()

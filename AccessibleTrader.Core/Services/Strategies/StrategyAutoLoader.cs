@@ -26,6 +26,7 @@ namespace AccessibleTrader.Core.Services.Strategies
         private readonly IAppLogger _logger;
         private readonly IStrategyPositionManager? _positions;
         private readonly IEventBus? _eventBus;
+        private readonly IOutlineLibrary? _outlines;
         private bool _hasLoaded;
 
         public StrategyAutoLoader(
@@ -35,8 +36,10 @@ namespace AccessibleTrader.Core.Services.Strategies
             IAppLogger logger,
             IRoslynScriptingService? roslyn = null,
             IStrategyPositionManager? positions = null,
-            IEventBus? eventBus = null)
+            IEventBus? eventBus = null,
+            IOutlineLibrary? outlines = null)
         {
+            _outlines = outlines;
             _library = library;
             _factory = factory;
             _engine  = engine;
@@ -133,6 +136,40 @@ namespace AccessibleTrader.Core.Services.Strategies
                         $"Auto-load failed for strategy '{spec.Name}' ({spec.Id}): {ex.Message}",
                         nameof(StrategyAutoLoader));
                     AnnounceNotLoaded(spec.Name, ex.Message);
+                }
+            }
+
+            // An outline the old spec cannot hold has no spec view, so the loop above never saw it.
+            // One with a spec view was loaded above (as its outline, through the factory), so it is
+            // skipped here: a strategy is never loaded twice.
+            if (_outlines != null)
+            {
+                foreach (var outline in _outlines.Outlines.ToList())
+                {
+                    if (!outline.Properties.IsAutoActivate) continue;
+                    if (_library.GetById(outline.Id) != null) continue;
+                    try
+                    {
+                        var strategy = _factory.CreateFromOutline(outline);
+                        if (strategy == null)
+                        {
+                            _logger.LogWarning(
+                                $"Auto-load could not build outline strategy '{outline.Name}' ({outline.Id}).",
+                                nameof(StrategyAutoLoader));
+                            AnnounceNotLoaded(outline.Name, "it cannot be run as saved");
+                            continue;
+                        }
+                        _engine.AddStrategy(strategy, new System.Collections.Generic.Dictionary<string, object>(),
+                                            outline.Properties.ExecutionMode, specId: outline.Id);
+                        count++;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(
+                            $"Auto-load failed for outline strategy '{outline.Name}' ({outline.Id}): {ex.Message}",
+                            nameof(StrategyAutoLoader));
+                        AnnounceNotLoaded(outline.Name, ex.Message);
+                    }
                 }
             }
 

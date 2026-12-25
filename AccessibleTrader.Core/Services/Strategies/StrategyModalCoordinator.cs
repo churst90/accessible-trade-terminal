@@ -1,5 +1,6 @@
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Plugins;
+using AccessibleTrader.Core.Strategies.Outline;
 using AccessibleTrader.Sdk.Strategies;
 
 namespace AccessibleTrader.Core.Services.Strategies
@@ -78,6 +79,11 @@ namespace AccessibleTrader.Core.Services.Strategies
         private readonly IStrategyLibrary _library;
         private readonly IConfigurableStrategyFactory _factory;
         private readonly IRoslynScriptingService _roslyn;
+        private readonly IOutlineLibrary? _outlines;
+        private static readonly AccessibleTrader.Core.Strategies.Outline.OutlineMigrator _migrator = new();
+
+        private const string OutlineNotRunnable =
+            "This strategy cannot be run. It has no entries, it is a script, or it was not moved into the outline.";
 
         public StrategyModalCoordinator(
             IStrategyEngine engine,
@@ -85,8 +91,10 @@ namespace AccessibleTrader.Core.Services.Strategies
             IBacktestWarmupAnalyzer warmup,
             IStrategyLibrary library,
             IConfigurableStrategyFactory factory,
-            IRoslynScriptingService roslyn)
+            IRoslynScriptingService roslyn,
+            IOutlineLibrary? outlines = null)
         {
+            _outlines   = outlines;
             _engine     = engine;
             _backtester = backtester;
             _warmup     = warmup;
@@ -103,7 +111,10 @@ namespace AccessibleTrader.Core.Services.Strategies
             {
                 var spec = _library.GetById(specId);
                 if (spec == null)
+                {
+                    if (OutlineOnly(specId) is { } only) return StartOutline(only);
                     return StrategyCoordinatorResult.Error("Spec not found in library.");
+                }
 
                 RemoveExistingInstancesOfSpec(specId);
 
@@ -128,6 +139,8 @@ namespace AccessibleTrader.Core.Services.Strategies
                 var spec = _library.GetById(specId);
                 if (spec != null)
                     _library.Upsert(spec with { IsAutoActivate = false });
+                else
+                    SetOutlineAutoActivate(specId, false);
                 return StrategyCoordinatorResult.Ok("Stopped.");
             }
             catch (Exception ex)
@@ -146,6 +159,8 @@ namespace AccessibleTrader.Core.Services.Strategies
                     var spec = _library.GetById(active.Strategy.Id);
                     if (spec != null)
                         _library.Upsert(spec with { IsAutoActivate = false });
+                    else
+                        SetOutlineAutoActivate(active.Strategy.Id, false);
                 }
                 _engine.RemoveStrategy(instanceId);
                 return StrategyCoordinatorResult.Ok("Removed.");
@@ -175,7 +190,19 @@ namespace AccessibleTrader.Core.Services.Strategies
                 return (-1, StrategyCoordinatorResult.Error("Select a strategy from the dropdown first."));
             var spec = _library.GetById(specId);
             if (spec == null)
+            {
+                if (OutlineOnly(specId) is { } only)
+                {
+                    // The analyzer reads a spec. An outline the old spec cannot hold has no spec
+                    // view, so it gets the default floor, the same as CreateFromOutline.
+                    int bars = BacktestConfig.DefaultWarmupBars;
+                    try { bars = Math.Max(bars, _warmup.RecommendedWarmup(_migrator.ToSpec(only))); }
+                    catch (Exception) { }
+                    return (bars,
+                        StrategyCoordinatorResult.Ok($"Warmup auto-set to {bars} bars based on '{only.Name}'."));
+                }
                 return (-1, StrategyCoordinatorResult.Error("Selected spec not found in library."));
+            }
 
             int recommended = _warmup.RecommendedWarmup(spec);
             return (recommended,
@@ -194,12 +221,15 @@ namespace AccessibleTrader.Core.Services.Strategies
                 return (null, StrategyCoordinatorResult.Error("Not enough price data loaded. Load a chart first."));
 
             var spec = _library.GetById(specId);
-            if (spec == null)
+            StrategyOutline? outline = spec == null ? OutlineOnly(specId) : null;
+            if (spec == null && outline == null)
                 return (null, StrategyCoordinatorResult.Error("Selected spec not found in library."));
 
             try
             {
-                var instance = _factory.Create(spec);
+                var instance = spec != null ? _factory.Create(spec) : _factory.CreateFromOutline(outline!);
+                if (instance == null)
+                    return (null, StrategyCoordinatorResult.Error(OutlineNotRunnable));
                 var result = await _backtester.RunAsync(instance, data, config, state);
                 return (result, StrategyCoordinatorResult.Ok($"Backtest complete. {result.SpeechSummary}"));
             }
@@ -271,6 +301,30 @@ namespace AccessibleTrader.Core.Services.Strategies
             {
                 return StrategyCoordinatorResult.Error($"Unexpected error: {ex.Message}");
             }
+        }
+
+        /// <summary>The saved outline with this id when it has no spec view, else null.</summary>
+        private StrategyOutline? OutlineOnly(string id) =>
+            _outlines?.GetOutlineById(id);
+
+        private StrategyCoordinatorResult StartOutline(StrategyOutline outline)
+        {
+            var strategy = _factory.CreateFromOutline(outline);
+            if (strategy == null)
+                return StrategyCoordinatorResult.Error(OutlineNotRunnable);
+            RemoveExistingInstancesOfSpec(outline.Id);
+            _engine.AddStrategy(strategy, new Dictionary<string, object>(), outline.Properties.ExecutionMode, specId: outline.Id);
+            SetOutlineAutoActivate(outline.Id, true);
+            return StrategyCoordinatorResult.Ok(
+                $"'{outline.Name}' started ({outline.Properties.ExecutionMode}). Will auto-activate on restart.");
+        }
+
+        private void SetOutlineAutoActivate(string id, bool on)
+        {
+            var outline = _outlines?.GetOutlineById(id);
+            if (outline == null || outline.Properties.IsAutoActivate == on) return;
+            _outlines!.Upsert(outline with { Properties = outline.Properties with { IsAutoActivate = on } });
+            _outlines.Save();
         }
 
         /// <summary>Remove every engine instance whose <c>Strategy.Id</c> matches the given

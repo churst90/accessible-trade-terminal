@@ -37,4 +37,26 @@ public class OutlineFactoryWiringTests
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         Assert.Same(outlines, field.GetValue(Assert.IsType<ConfigurableStrategyFactory>(factory)));
     }
+
+    [Fact]
+    public void The_hosted_coordinator_and_auto_loader_are_given_the_outline_library()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDataProtection();
+        services.AddSingleton(new DemoPolicy(isDemo: false));
+        services.AddAccessibleTraderWebHostServices();
+        var outlines = Substitute.For<IOutlineLibrary>();
+        services.AddScoped(_ => outlines);
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope = provider.CreateScope();
+
+        var coordinator = scope.ServiceProvider.GetRequiredService<IStrategyModalCoordinator>();
+        var loader = scope.ServiceProvider.GetRequiredService<StrategyAutoLoader>();
+
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        Assert.Same(outlines, typeof(StrategyModalCoordinator).GetField("_outlines", flags)!
+            .GetValue(Assert.IsType<StrategyModalCoordinator>(coordinator)));
+        Assert.Same(outlines, typeof(StrategyAutoLoader).GetField("_outlines", flags)!.GetValue(loader));
+    }
 }
