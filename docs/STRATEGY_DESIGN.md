@@ -652,7 +652,7 @@ Built: the window frame, the ported tabs, the outline editor (stage B) and bundl
 9. **The window's modal name is "Strategies"** (was "Strategy manager"); the heading id is `strategies-title`.
 10. **The delete question mentions Undo** ("Control Z takes it back") and names who uses a condition ("It is used by Entry 1").
 11. **Add opens the form with the new line already in the outline.** Cancel (button or Escape) takes the line back out and says "Cancelled. Nothing was added."
-12. **Editing a member from a condition form** works on a copy: Apply returns to the condition form; the condition's other unsaved fields typed before opening the member are reset to the saved values.
+12. **Editing a member from a condition form** works on a copy: Apply or Cancel returns to the condition form, and the condition's other unsaved fields typed before opening the member are kept as typed (the form stashes them and puts them back; nothing is applied until Apply on the condition form). Fixed 2026-12-25 after the accessibility review found they were silently reset. Focus returns to the member just worked on, or to Add signal when there are none.
 13. **Import is not guarded by the unsaved question** (it only adds, never replaces).
 14. **Read outline** speaks one line per step, paced by length (55 ms a character, 0.7 to 7 seconds), stoppable with Escape; it does not move focus.
 15. **Properties is one form**, not a list of lines; the Properties list has a single line, "Properties".
@@ -661,4 +661,7 @@ Built: the window frame, the ported tabs, the outline editor (stage B) and bundl
 18. **Undo depth is 20**; dirty is judged by comparing the saved JSON, so changing something and changing it back is not dirty.
 19. **Ctrl+Z and Alt+Up/Down are owned by the outline** inside `data-owns-keys="outline"`; keyboard.js leaves them alone there. F8 was never trapped.
 20. **Bundle format 2** holds an `Outlines` list beside `Strategies`. A bundle with no outlines is still written as format 1. Import follows the same rules as specs (never overwrite, never auto-start, no program code); an outline whose id matches a saved spec or outline is skipped.
-
+21. **Ctrl+Z inside an open form or over the delete question is the field's own undo** (2026-12-25). The outline's undo runs only when no form is open and no delete question is showing. Undo says what it reverted: "Undone. Entry 1 is back.", "Undone. Entry 1 is gone.", "Undone. Move reverted." or "Undone. {line} reverted."
+22. **Export** (2026-12-25): a Builder fieldset before Import. "Export selected strategy" and "Export all strategies" write a version 2 bundle (specs and outlines, source "Accessible Trade Terminal") into a read-only box, then offer Copy to clipboard and Save as file (`strategy-<name>.json`, `strategies-<yyyy-MM-dd>.json`). The file holds the saved version; with unsaved edits open the usual unsaved question comes first. Decided by the builder.
+23. **A choice that adds or removes form fields says so** ("Now 1 more field: Points needed."). Not done: marking one invalid field with aria-invalid, because the form validators return one message for the whole form and do not name a field.
+24. **The Builder tab order is** saved list, actions (Start, Delete, Run backtest), any open question, New strategy, then the editor. Progress lines in the Lab are shown but only the first and last are spoken. The delete question for a strategy is spoken, and a repeated identical result is spoken again.
