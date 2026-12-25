@@ -178,6 +178,7 @@ internal sealed partial class SimulatedBroker
     private bool Affordable(OrderSide side, double qty, double fillPrice)
     {
         if (_fill.Rules != FillRules.TradingView) return true;
+        if ((side == OrderSide.Buy ? _props.MarginLong : _props.MarginShort) <= 0) return true;
         double equity = _equity;
         double tied = 0.0;
         foreach (var lot in _lots)

@@ -92,5 +92,34 @@ namespace AccessibleTrader.Tests
             Assert.Equal(0.0, tv.Trades.First(t => t.EntryId == "Up").Pnl, 9);
             Assert.Equal(new[] { "Up" }, terminal.Entries.Select(f => f.EntryId).ToArray());
         }
+
+        // Same bars as the unaffordable-entry test (100 units at 101 = 10100 against 10000): with the
+        // margin at 0 (a v5 script's default) the entry is taken; at 100 (v6's default) it is not.
+        [Fact]
+        public void Margin_zero_never_skips_an_entry_and_margin_100_does()
+        {
+            Action<int, IStrategyContext> s = (i, c) => { if (i == 2) c.Entry(Auto("A")); };
+            var dear = Flat(10); Set(dear, 3, 101, 102, 100, 101);
+
+            var none = Pct(FillRules.TradingView, 100) with { MarginLong = 0, MarginShort = 0 };
+            var full = Pct(FillRules.TradingView, 100) with { MarginLong = 100, MarginShort = 100 };
+
+            Assert.Equal(100.0, Go(none, dear, s).Entries.Single().Quantity, 9);
+            Assert.Empty(Go(full, dear, s).Entries);
+            // Only the side's own margin counts: a long entry with margin_short 0 is still checked.
+            Assert.Empty(Go(full with { MarginShort = 0 }, dear, s).Entries);
+        }
+
+        // v5 and older: no margin arguments means 0; v6 means 100; an explicit 100 on v5 is 100.
+        [Theory]
+        [InlineData("//@version=5\nstrategy(\"T\")\nplot(close)\n", 0, 0)]
+        [InlineData("//@version=6\nstrategy(\"T\")\nplot(close)\n", 100, 100)]
+        [InlineData("//@version=5\nstrategy(\"T\", margin_long=100, margin_short=100)\nplot(close)\n", 100, 100)]
+        [InlineData("//@version=6\nstrategy(\"T\", margin_long=0, margin_short=0)\nplot(close)\n", 0, 0)]
+        public void Pine_margin_defaults_follow_the_version(string source, double lng, double shrt)
+        {
+            var r = AccessibleTrader.Core.PineScript.Host.PineStrategyDeclaration.Read(source, 1.0, FillRules.TradingView);
+            Assert.Equal((lng, shrt), (r.Properties.MarginLong, r.Properties.MarginShort));
+        }
     }
 }

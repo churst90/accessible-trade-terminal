@@ -86,7 +86,14 @@ public static class PineStrategyDeclaration
             FillOnBarClose: fillOnBarClose,
             FillRules: fillRules,
             CommissionKind: commissionKind,
-            SlippageUnit: SlippageUnit.PriceUnits);
+            SlippageUnit: SlippageUnit.PriceUnits)
+        {
+            // TradingView probes on the same bars: a v5 script with no margin arguments took every
+            // entry (margin 0); the same logic with margin_long/short=100, and v6's default, skipped
+            // the ones it could not pay for.
+            MarginLong = Number(args, "margin_long", v6 ? 100 : 0, refusals),
+            MarginShort = Number(args, "margin_short", v6 ? 100 : 0, refusals),
+        };
 
         return new PineStrategyDeclarationResult(properties, refusals, true);
     }

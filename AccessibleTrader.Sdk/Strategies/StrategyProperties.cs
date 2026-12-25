@@ -46,4 +46,13 @@ public sealed record StrategyProperties(
     bool FillOnBarClose = false,
     FillRules FillRules = FillRules.Terminal,
     CommissionKind CommissionKind = CommissionKind.Percent,
-    SlippageUnit SlippageUnit = SlippageUnit.Percent);
+    SlippageUnit SlippageUnit = SlippageUnit.Percent)
+{
+    /// <summary>
+    /// Margin percent for long and short entries (TradingView's margin_long and margin_short). At
+    /// 100 under the TradingView rules an entry that costs more than the free equity is not filled;
+    /// at 0 it always fills. Init-only so the constructor signature of earlier releases is kept.
+    /// </summary>
+    public double MarginLong { get; init; } = 100;
+    public double MarginShort { get; init; } = 100;
+}
