@@ -145,8 +145,10 @@ internal sealed partial class SimulatedBroker
     /// <summary>Closes every open lot at one price and one reason (a reversal, or a whole-position close beside an entry).</summary>
     private void CloseEverything(int index, Ohlcv bar, double price, string reason, string exitId, List<FillInfo> fills)
     {
+        double total = _lots.Sum(l => l.Remaining);
         foreach (var lot in _lots.ToList())
-            BookExit(lot, index, bar, lot.Remaining, price, reason, exitId, reason, fills, stop: false, target: false);
+            BookExit(lot, index, bar, lot.Remaining, price, reason, exitId, reason, fills, stop: false, target: false,
+                orderShare: total > 0 ? lot.Remaining / total : 1.0);
     }
 
     /// <summary>A close given on an earlier bar, executed at <paramref name="price"/> (against the trader).</summary>
@@ -160,6 +162,7 @@ internal sealed partial class SimulatedBroker
 
         double want = close.Quantity ?? (close.Portion >= 1.0 ? open : open * close.Portion);
         want = Math.Min(want, open);
+        double wantAtStart = want;
         string reason = close.Reason ?? "Closed by the strategy";
 
         foreach (var lot in targets)   // oldest first
@@ -167,7 +170,11 @@ internal sealed partial class SimulatedBroker
             if (want <= ManagedExitRules.QuantityEpsilon) break;
             double take = Math.Min(lot.Remaining, want);
             double px = _fill.Exit(price, lot.Side, _props);
-            BookExit(lot, index, bar, take, px, reason, close.Id, reason, fills, stop: false, target: false);
+            // TradingView names the exit row by its comment (or the default text); the one close
+            // order is split across the entries by quantity.
+            string label = _fill.Rules == FillRules.TradingView ? reason : close.Id;
+            BookExit(lot, index, bar, take, px, reason, label, reason, fills, stop: false, target: false,
+                orderShare: take / wantAtStart);
             want -= take;
         }
     }

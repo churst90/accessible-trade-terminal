@@ -86,7 +86,10 @@ public static class PineStrategyDeclaration
             FillOnBarClose: fillOnBarClose,
             FillRules: fillRules,
             CommissionKind: commissionKind,
-            SlippageUnit: SlippageUnit.PriceUnits);
+            SlippageUnit: SlippageUnit.PriceUnits)
+        {
+            Mintick = mintick > 0 && !double.IsNaN(mintick) && !double.IsInfinity(mintick) ? mintick : 0.0,
+        };
 
         return new PineStrategyDeclarationResult(properties, refusals, true);
     }

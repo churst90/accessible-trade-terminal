@@ -130,6 +130,32 @@ public class PineStrategyCommandTests
         Assert.NotEqual("0", row[9]);
     }
 
+    // Under the TradingView rules a close with no comment is labelled with TradingView's own text,
+    // and the trade carries the entry commission too: 0.1 percent of 100.02 and of 99.98 (quantity 1).
+    [Fact]
+    public void A_close_with_no_comment_is_labelled_the_TradingView_way_and_carries_both_commissions()
+    {
+        const string script = """
+            //@version=5
+            strategy("Cmd", initial_capital=50000, commission_type=strategy.commission.percent, commission_value=0.1, slippage=2)
+            if bar_index == 2
+                strategy.entry("Long", strategy.long)
+            if bar_index == 4
+                strategy.close("Long")
+            """;
+        var (scriptPath, snapshotPath) = Files(script);
+        var output = new StringWriter();
+        int code = PineStrategyCommand.Run(
+            new[] { "--script", scriptPath, "--snapshot", snapshotPath, "--mintick", "0.01", "--rules", "tradingview" },
+            output, new StringWriter());
+
+        Assert.Equal(0, code);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var row = lines[Array.FindIndex(lines, l => l.StartsWith("entry id,")) + 1].Split(',');
+        Assert.Equal("Close entry(s) order Long", row[4].Trim('"'));
+        Assert.Equal(0.10002 + 0.09998, double.Parse(row[9], System.Globalization.CultureInfo.InvariantCulture), 6);
+    }
+
     [Fact]
     public void Refusals_are_printed_and_the_exit_code_is_two()
     {

@@ -46,4 +46,12 @@ public sealed record StrategyProperties(
     bool FillOnBarClose = false,
     FillRules FillRules = FillRules.Terminal,
     CommissionKind CommissionKind = CommissionKind.Percent,
-    SlippageUnit SlippageUnit = SlippageUnit.Percent);
+    SlippageUnit SlippageUnit = SlippageUnit.Percent)
+{
+    /// <summary>
+    /// The symbol's tick size. Under the TradingView rules fill prices are rounded to it; zero (the
+    /// default) rounds nothing. An init property, not a constructor parameter, so the released
+    /// constructor keeps its shape.
+    /// </summary>
+    public double Mintick { get; init; }
+}

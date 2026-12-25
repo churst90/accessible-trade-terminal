@@ -184,7 +184,7 @@ public class PineStrategyRuntimeOrderTests
         Assert.Equal("close Long", closes[0].Id);
         Assert.Equal(1.0, closes[0].Portion, 12);
         Assert.Null(closes[0].Quantity);
-        Assert.Equal("Close Long", closes[0].Reason);
+        Assert.Equal("Close entry(s) order Long", closes[0].Reason);
         Assert.Equal("Long", closes[0].FromEntry);
         Assert.Equal("close Short", closes[1].Id);
         Assert.Equal(0.25, closes[1].Portion, 12);

@@ -190,7 +190,7 @@ public class PineStrategyTests
         Assert.Equal(bars[5].Date, t.ExitTime);
         Assert.Equal(106, t.ExitPrice, 9);
         Assert.Equal(4, t.Pnl, 9);
-        Assert.Equal("Close Long", t.ExitReason);
+        Assert.Equal("Close entry(s) order Long", t.ExitReason);
     }
 
     [Fact]

@@ -27,9 +27,14 @@ internal sealed partial class SimulatedBroker
     /// strategy is told about. The lot is gone, with its exits, when nothing is left of it.
     /// </summary>
     private void BookExit(Lot lot, int index, Ohlcv bar, double qty, double price, string reason, string exitId,
-        string? exitComment, List<FillInfo> fills, bool stop, bool target)
+        string? exitComment, List<FillInfo> fills, bool stop, bool target, double orderShare = 1.0)
     {
-        double commission = _fill.Commission(price, qty, _props);
+        // TradingView charges a per-order commission once per ORDER: a close that ends several
+        // entries is one order, and each trade carries its quantity's share of it.
+        bool tv = _fill.Rules == FillRules.TradingView;
+        double commission = tv && _props.CommissionKind == CommissionKind.PerOrder
+            ? _props.CommissionRate * orderShare
+            : _fill.Commission(price, qty, _props);
         double carry = TakeCarry(lot, qty);
         double pnl = Buy(lot)
             ? (price - lot.EntryPrice) * qty - commission - carry
@@ -40,14 +45,18 @@ internal sealed partial class SimulatedBroker
         _episodePnl += pnl;
 
         double risk = lot.InitialStop.HasValue ? Math.Abs(lot.EntryPrice - lot.InitialStop.Value) * qty : 0.0;
+        // TradingView's trade carries the entry's commission as well as the exit's (its profit is
+        // after both). The Terminal rules keep the exit row's own figures, as they always have.
+        double entryShare = lot.InitialQty > 0 ? lot.EntryCommission * qty / lot.InitialQty : 0.0;
+        double rowPnl = tv ? pnl - entryShare : pnl;
+        double rowCommission = tv ? commission + entryShare : commission;
         _trades.Add(new TradeRecord(
             lot.Id, exitId, lot.Side, lot.Time, lot.EntryPrice, bar.Date, price,
-            qty, pnl, commission, carry, risk > 0 ? pnl / risk : double.NaN, reason,
+            qty, rowPnl, rowCommission, carry, risk > 0 ? rowPnl / risk : double.NaN, reason,
             PositionId: lot.PositionId, StopPrice: lot.InitialStop,
             BarsInTrade: index - lot.BarIndex, FeatureSnapshot: lot.Snapshot));
 
         // One closed trade per exit fill: the part of the entry this fill closed, after its costs.
-        double entryShare = lot.InitialQty > 0 ? lot.EntryCommission * qty / lot.InitialQty : 0.0;
         _closedInfo.Add(new TradeInfo(
             lot.Id, lot.Side, qty, lot.EntryPrice, lot.Time, price, bar.Date, pnl - entryShare,
             Commission: entryShare + commission, EntryBarIndex: lot.BarIndex, ExitBarIndex: index,
