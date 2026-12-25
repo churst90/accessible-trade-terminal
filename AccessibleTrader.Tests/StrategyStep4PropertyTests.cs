@@ -47,6 +47,7 @@ namespace AccessibleTrader.Tests
             var bars = RandomBars(rng, 300);
             var byTime = bars.ToDictionary(b => b.Date);
             var groupOf = new Dictionary<string, string>();       // entry id -> its cancel group
+            var restingIds = new HashSet<string>();               // entries with a limit or a stop
             int serial = 0;
             double running = 0;
             var seen = 0;
@@ -84,6 +85,7 @@ namespace AccessibleTrader.Tests
                             break;
                     }
                     if (group != null) groupOf[id] = group;
+                    if (limit != null || stop != null) restingIds.Add(id);
                     c.Entry(new EntryOrder(id, side, qty, limit, stop, group));
                     if (rng.Next(2) == 0)
                         c.Exit(new ExitOrder($"x{serial}", id,
@@ -109,7 +111,15 @@ namespace AccessibleTrader.Tests
             if (Math.Abs(sum) > 1e-6) violations.Add($"the fills end at {sum}, not flat");
 
             foreach (var g in o.Entries.Where(f => groupOf.ContainsKey(f.OrderId)).GroupBy(f => groupOf[f.OrderId]))
-                if (g.Count() > 1) violations.Add($"group {g.Key} filled {g.Count()} entries");
+            {
+                // TradingView lets market orders of one cancel group fill together on the bar they
+                // were given for; anything that rested is cancelled by the first fill.
+                var first = g.OrderBy(f => f.Time).First();
+                int allowed = rules == FillRules.TradingView
+                    ? g.Count(f => f == first || (!restingIds.Contains(f.OrderId) && f.Time == first.Time && !restingIds.Contains(first.OrderId)))
+                    : 1;
+                if (g.Count() > allowed) violations.Add($"group {g.Key} filled {g.Count()} entries");
+            }
 
             Assert.True(o.Fills.Count > 20, "the stream must trade, or the checks prove nothing");
             Assert.Empty(violations);

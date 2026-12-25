@@ -11,7 +11,7 @@ internal sealed partial class SimulatedBroker
     /// Market entries and closes. They fill at <paramref name="price"/>, which is the bar's open
     /// (orders given on the bar before) or its close (<see cref="StrategyProperties.FillOnBarClose"/>).
     /// </summary>
-    private void FillMarketOrders(int index, Ohlcv bar, double price, List<FillInfo> fills)
+    private void FillMarketOrders(int index, Ohlcv bar, double price, List<FillInfo> fills, double? signalClose = null)
     {
         var closes = _pendingCloses.ToList();
         _pendingCloses.Clear();
@@ -22,10 +22,16 @@ internal sealed partial class SimulatedBroker
             // An earlier market order of the same one-cancels-all group may have cancelled this one.
             if (!_pending.Remove(entry)) continue;
             double fillPrice = _fill.MarketEntry(price, entry.Order.Side, _props);
-            double qty = ResolveQuantity(entry.Order, fillPrice, entry, out var why);
+            double qty = ResolveQuantity(entry.Order, fillPrice, entry, out var why, signalClose ?? price);
             if (!(qty > 0) || !double.IsFinite(qty))
             {
                 _notes.Add($"Entry {entry.Order.Id} was skipped: {why ?? "its size is not above zero"}.");
+                _legs.RemoveAll(l => l.Waiting == entry);
+                continue;
+            }
+            if (!Affordable(entry.Order.Side, qty, fillPrice))
+            {
+                _notes.Add($"Entry {entry.Order.Id} was skipped: not enough funds.");
                 _legs.RemoveAll(l => l.Waiting == entry);
                 continue;
             }
@@ -68,6 +74,12 @@ internal sealed partial class SimulatedBroker
         if (!(qty > 0) || !double.IsFinite(qty))
         {
             _notes.Add($"Entry {entry.Order.Id} was skipped: {why ?? "it had no usable size"}.");
+            _legs.RemoveAll(l => l.Waiting == entry);
+            return;
+        }
+        if (!Affordable(entry.Order.Side, qty, fillPrice))
+        {
+            _notes.Add($"Entry {entry.Order.Id} was skipped: not enough funds.");
             _legs.RemoveAll(l => l.Waiting == entry);
             return;
         }
@@ -172,7 +184,8 @@ internal sealed partial class SimulatedBroker
         }
     }
 
-    private double ResolveQuantity(EntryOrder order, double price, PendingEntry? entry, out string? why)
+    private double ResolveQuantity(EntryOrder order, double price, PendingEntry? entry, out string? why,
+        double? signalClose = null)
     {
         why = null;
         if (order.Quantity.HasValue) return order.Quantity.Value;
@@ -180,7 +193,9 @@ internal sealed partial class SimulatedBroker
         {
             case SizeMode.FixedQuantity: return _props.SizeValue;
             case SizeMode.FixedCash: return price > 0 ? _props.SizeValue / price : 0.0;
-            case SizeMode.PercentOfEquity: return price > 0 ? _equity * _props.SizeValue / 100.0 / price : 0.0;
+            case SizeMode.PercentOfEquity:
+                if (_fill.Rules == FillRules.TradingView) return TradingViewPercentQuantity(signalClose ?? price);
+                return price > 0 ? _equity * _props.SizeValue / 100.0 / price : 0.0;
             case SizeMode.RiskToStop:
             {
                 // Size so that the loss at the stop is SizeValue percent of equity.

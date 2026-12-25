@@ -151,4 +151,40 @@ internal sealed partial class SimulatedBroker
     {
         foreach (var lot in _lots.ToList()) UpdatePriceTrails(lot, price, price);
     }
+
+    /// <summary>
+    /// TradingView sizes a percent-of-equity order from the bar the order was given on: the
+    /// equity there (realised result, entry commissions paid, and the open profit marked at that
+    /// bar's close) times the percent, less a cash-per-order commission, divided by that close,
+    /// rounded DOWN to six decimals. The fill price plays no part in the size.
+    /// </summary>
+    private double TradingViewPercentQuantity(double signalClose)
+    {
+        if (!(signalClose > 0)) return 0.0;
+        double equity = _equity;
+        foreach (var lot in _lots)
+            equity += (lot.Side == OrderSide.Buy ? signalClose - lot.EntryPrice : lot.EntryPrice - signalClose) * lot.Remaining;
+        double cash = equity * _props.SizeValue / 100.0;
+        if (_props.CommissionKind == CommissionKind.PerOrder) cash -= _props.CommissionRate;
+        double q = cash / signalClose;
+        return Math.Floor(q * 1e6 + 1e-7) / 1e6;
+    }
+
+    /// <summary>
+    /// TradingView at 100 percent margin fills an entry only if it can pay for it: the quantity
+    /// at the fill price must not exceed the equity not already tied up in an open position on the
+    /// same side. An entry that cannot be paid for is never opened. Terminal rules: always true.
+    /// </summary>
+    private bool Affordable(OrderSide side, double qty, double fillPrice)
+    {
+        if (_fill.Rules != FillRules.TradingView) return true;
+        double equity = _equity;
+        double tied = 0.0;
+        foreach (var lot in _lots)
+        {
+            equity += (lot.Side == OrderSide.Buy ? fillPrice - lot.EntryPrice : lot.EntryPrice - fillPrice) * lot.Remaining;
+            if (lot.Side == side) tied += lot.Remaining * fillPrice;
+        }
+        return qty * fillPrice <= equity - tied + 1e-9;
+    }
 }

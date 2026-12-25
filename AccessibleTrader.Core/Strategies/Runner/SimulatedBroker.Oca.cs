@@ -16,7 +16,15 @@ internal sealed partial class SimulatedBroker
 
         foreach (var other in _pending.Where(p => p.Order.OcaGroup == group && p != filled).ToList())
         {
-            if (filled.Order.OcaType == OcaType.Cancel) { RemovePending(other); continue; }
+            // TradingView: market orders of one cancel group that fill on the same bar all fill
+            // (the second reverses the first at the same price); only orders still resting are
+            // cancelled. A market order still pending here was given on the same bar as this one.
+            if (filled.Order.OcaType == OcaType.Cancel)
+            {
+                if (_fill.Rules == FillRules.TradingView && other.Order.Kind == OrderKind.Market) continue;
+                RemovePending(other);
+                continue;
+            }
 
             other.Reduced += qty;
             double? size = other.Order.Quantity

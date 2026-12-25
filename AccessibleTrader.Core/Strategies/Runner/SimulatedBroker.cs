@@ -45,6 +45,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
     private double _openProfit;      // as of the last bar marked
     private double _episodePnl;      // the result of the position since it was last flat
     private int _lastMarkIndex = -1;
+    private double? _lastClose;      // the bar before: the bar market orders were given on
 
     // The ATR the trail reads, kept for the period it was computed with.
     private double[] _trailAtr = Array.Empty<double>();
@@ -172,10 +173,11 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
         if (_fullSeries == null) _seen.Add(bar);
 
         // 1. Orders given on the previous bar fill. A market order fills at this bar's open.
-        FillMarketOrders(index, bar, bar.Open, fills);
+        FillMarketOrders(index, bar, bar.Open, fills, _lastClose ?? bar.Open);
 
         if (_fill is IPathFillModel path) WalkPath(index, bar, previous, lastBar, path, fills);
         else BarLevel(index, bar, previous, lastBar, (IRestingFillModel)_fill, fills);
+        _lastClose = bar.Close;
         return fills;
     }
 
