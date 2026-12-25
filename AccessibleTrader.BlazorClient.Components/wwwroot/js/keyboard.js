@@ -607,11 +607,14 @@ window.accessibleTrader = {
             // an armed quick trade as a limit (QuickPlaceLimit); until 2026-11-02 it returned
             // here, because Shift alone is not a modifier, and the order was never placed.
             // Ctrl+Enter (market) always got through as a modified chord.
-            // A row of the Strategies outline or its saved list is a listbox option. Space,
-            // PageUp, PageDown, Home and End on it would scroll the dialog behind the row (Space
-            // is released below as an activation key, PageUp and PageDown are not trapped at
-            // all). Cancel the scroll and leave the key for Blazor's own handler. Narrow on
-            // purpose: only an option inside the outline or the saved list, never modified.
+            // A row of the Strategies outline or its saved list is a listbox option. Space on it
+            // scrolled the dialog behind the row: the Space-activation release below lets it
+            // through to the browser. PageUp, PageDown, Home and End were already cancelled by the
+            // composite-widget rule under a modal (ARROW_WIDGET_SELECTOR); they are listed here
+            // too so this one rule states what an option in these lists keeps. Cancel the scroll
+            // and leave the key for Blazor's own handler. Narrow on purpose: only an option
+            // inside the outline or the saved list, never modified. Removing Space alone turns
+            // StrategiesWindowKeyBrowserTests red; removing PageDown alone does not (see above).
             if (!e.ctrlKey && !e.altKey && !e.metaKey && e.target.closest &&
                 e.target.closest('[role="option"]') &&
                 e.target.closest('[data-owns-keys="outline"], #strategies-saved-list') &&
