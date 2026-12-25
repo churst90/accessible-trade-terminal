@@ -1,0 +1,9 @@
+//@version=6
+indicator("ATT d14", overlay=true)
+var table a = table.new(position.top_right, 1, 1)
+var table b = table.new(position.bottom_left, 1, 1)
+if bar_index == 3
+    b.set_position(position.top_right)
+plot(table.all.size(), "tables")
+plot(na(a) ? 1 : 0, "a na")
+plot(na(b) ? 1 : 0, "b na")

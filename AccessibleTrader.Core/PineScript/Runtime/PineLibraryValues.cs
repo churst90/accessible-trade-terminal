@@ -9,6 +9,7 @@ internal static class PineLibraryValues
             or "ask" or "bid" or "aggressor_side"
             or "year" or "month" or "weekofyear" or "dayofmonth" or "dayofweek"
             or "hour" or "minute" or "second" or "runtime.calculation.mode"
+            or "line.all" or "label.all" or "box.all" or "linefill.all" or "polyline.all" or "table.all"
         || name.StartsWith("syminfo.", StringComparison.Ordinal)
         || name.StartsWith("timeframe.", StringComparison.Ordinal)
         || name.StartsWith("session.", StringComparison.Ordinal)
@@ -19,6 +20,12 @@ internal static class PineLibraryValues
         var options = run.Options;
         switch (name)
         {
+            case "line.all": return PineBuiltinRegistry.AllDrawings(run, PineDrawingKind.Line);
+            case "label.all": return PineBuiltinRegistry.AllDrawings(run, PineDrawingKind.Label);
+            case "box.all": return PineBuiltinRegistry.AllDrawings(run, PineDrawingKind.Box);
+            case "linefill.all": return PineBuiltinRegistry.AllDrawings(run, PineDrawingKind.Linefill);
+            case "polyline.all": return PineBuiltinRegistry.AllDrawings(run, PineDrawingKind.Polyline);
+            case "table.all": return PineBuiltinRegistry.AllDrawings(run, PineDrawingKind.Table);
             case "time_close":
             {
                 var chart = PineSessions.ParseTimeframe(options.TimeframePeriod);

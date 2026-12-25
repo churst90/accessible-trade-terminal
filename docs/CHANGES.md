@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script drawings run: lines, labels, boxes, linefills, polylines, tables and chart points** (2026-12-25, Pine
+  phase 10 part 1, in Core only: nothing is drawn or heard yet). `PineLibraryDrawings` registers every constructor
+  (both the x/y and the `chart.point` overloads), getter, setter, `copy`, `delete`, `.all`, `array.new_line/label/box/
+  linefill/table` and identity casts; `PineDrawingStore` (on `PineRunContext.Drawings`, read by `PineRunner.Drawings`)
+  holds them in creation order per kind. The constants carry TradingView's own strings (`line.style_dashed` is "dsh",
+  `label.style_label_down` "ldn", `size.*` are the words, so the `size.` prefix no longer counts as a numeric
+  constant). Rules, each from a TradingView probe on BITSTAMP:BTCUSD 60 (nine committed as fixtures under
+  `Fixtures/PineScript/Runtime/Drawings`, 54 plot lines over 600 bars, all matching): default limit 50, set by
+  `max_*_count` on `indicator()` and `strategy()`, linefills share the line limit; a kind runs up to five over and the
+  creation that makes it six over trims oldest first back to the limit, skipping the new drawing and any held directly
+  by a variable slot (any frame) now or at the previous bar's end (`RememberHeld` at commit), not one held only in an
+  array or field; a deleted or trimmed drawing reads `na` (`PineOps.IsNa`), its getters give `na` and setters do
+  nothing; deleting a line deletes its linefills, trimming does not; the same pair filled again gives the existing fill;
+  one table per position (`table.new` and `set_position`); `xloc.bar_index` more than 500 ahead or 5,000 back stops the
+  script (new errors PINE3014, PINE3015), by-time has no limit; `line.get_price` on a by-time line is PINE3016, on a
+  vertical line `na`, else extrapolated; a table cell outside the table PINE3017. Every drawing change on a forming
+  bar is journalled and undone with it. `chart.point` is a synthetic type with fields time, index, price. The binder
+  now takes a method call on a dotted built-in value (`line.all.size()`). Fixed on the way: `DrawingStringConstants`
+  was declared after the initializer that reads it (type initializer crash). 34 unit tests (`PineDrawingTests`, every
+  setter and constant), the probe theory (`PineDrawingTradingViewProbeTests`, with a vacuity check), coverage report:
+  every drawing name is matched by a capture or a unit test. Not built, refused by name: `text.format_*`,
+  `*_set_text_formatting`, `tile.*`. Unverified: `label.new`'s default text colour (white, from the reference) and
+  whether a reused linefill takes the new colour (ours does).
+  In the app, Check now says so, naming the kinds the script makes (`PineIndicatorProvider.DrawnKinds`, from the
+  `*.new` calls it uses): a script with plots gets "Its lines and labels are not shown yet." before "Ready to add.", and
+  one that only draws says "{Title} draws only labels. The terminal does not show them yet, so there is nothing to
+  add." instead of "draws nothing" (bUnit `Check_says_drawings_are_not_shown_yet`; wording from the accessibility
+  lead's review). Before, such a script was refused by name at Check. The sentence goes when part 2 shows them.
+  20 sabotages, each red in Debug and Release. Speed: `indicator()` and `strategy()` run on every bar, and reading the
+  four `max_*_count` arguments each time made a 20,000-bar history about 6% slower than before (162 against 172 ms
+  pinned to one core); they are now read on the first bar only (`PineDrawingStore.TakeDeclaration`), which brings it
+  back. `RememberHeld` also skips its walk over the frames when no drawing is live. The history test's budget is
+  1,500 ms and under full-suite load main itself measured up to 1,490 ms, so it can still fail on a busy machine
+  (seen here, not in CI). Also fixed: phase 11's `PineAlertMessage` had no
+  entry in `DeclaredKnobObservabilityTests.Unobservable`, so that test was red on local main since 75bfabf1; it now
+  names its readers (AlertsModal, pinned by AlertsModalScriptAlertTests and PineAlertConditionTests).
 - **A Pine Script indicator can ask for a higher timeframe of the chart's own symbol** (2026-12-25, Pine phase 9
   part 1, not heard). `request.security` used to give `na` in tests and was refused in practice. The binder now records
   the call (`PineSpecialBuiltins.BindRequest` was missing `RecordCallBinding`, which is why every value was `na`), and

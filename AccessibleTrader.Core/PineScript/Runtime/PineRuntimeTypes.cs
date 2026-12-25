@@ -116,6 +116,10 @@ public static class PineErrorCodes
     public const string NaCollection = "PINE3011";
     public const string MatrixSizeNegative = "PINE3012";
     public const string MatrixSingular = "PINE3013";
+    public const string DrawingTooFarAhead = "PINE3014";
+    public const string DrawingTooFarBack = "PINE3015";
+    public const string LinePriceNeedsBarIndex = "PINE3016";
+    public const string TableCellOutOfRange = "PINE3017";
 }
 
 public sealed class PineRuntimeException : Exception

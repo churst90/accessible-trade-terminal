@@ -39,12 +39,14 @@ public static class PineOps
             case PineTypeKind.Matrix:
             case PineTypeKind.Map:
             case PineTypeKind.User:
-            case PineTypeKind.Reference:
             case PineTypeKind.Tuple:
             case PineTypeKind.Enum:
             case PineTypeKind.AnyEnum:
             case PineTypeKind.Unique:
                 return value.Reference is null;
+            case PineTypeKind.Reference:
+                // A deleted drawing, or one dropped over the script's limit, reads as na (TradingView, probe d4).
+                return value.Reference is null or PineDrawing { IsDeleted: true };
             case PineTypeKind.Na:
                 return true;
             case PineTypeKind.Any:

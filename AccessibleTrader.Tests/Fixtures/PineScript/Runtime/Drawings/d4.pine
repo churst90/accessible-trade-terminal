@@ -1,0 +1,16 @@
+//@version=6
+indicator("ATT d4", overlay=true, max_lines_count=10)
+var arr = array.new<line>()
+arr.push(line.new(bar_index, high, bar_index + 1, low))
+var line d = na
+if bar_index == 5
+    d := line.new(bar_index, 1, bar_index + 3, 4)
+if bar_index == 6
+    line.delete(d)
+plot(line.all.size(), "lines")
+plot(arr.size(), "arr size")
+plot(line.get_x1(arr.get(0)), "arr0 x1")
+plot(line.get_x1(line.all.get(0)), "all0 x1")
+plot(na(d) ? 1 : 0, "d na")
+plot(line.get_x1(d), "d x1")
+plot(line.get_y2(d), "d y2")

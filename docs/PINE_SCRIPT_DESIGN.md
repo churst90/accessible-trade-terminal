@@ -1235,7 +1235,7 @@ relative (S, M, L, XL), not promises.
 | 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built and reviewed in tests 2026-12-22 (accessibility lead signed off after fixes); not yet heard; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
 | 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **part 1 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; Phase 9 part 1, above), not heard** |
-| 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |
+| 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L, **part 1 (the runtime) done in tests 2026-12-25 (Phase 10 part 1, below); part 2 (drawn, heard, the labels list and Script tables view) not started** |
 | 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M, **done in tests 2026-12-25 (part 1 `alertcondition` and placeholders, part 2 `alert()`), not heard** |
 | 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |
 
@@ -1245,6 +1245,36 @@ in 54, a `line`/`label`/`box`/`table`/`linefill`/`polyline` `.new` in 51, `alert
 `alert()` in 12, a library `import` in 1. Alerts go first though fewer scripts use them: the phase is
 the smallest (M), it rides on the alert dialog and evaluator that already exist, and an alert is what
 a trader away from the chart hears. Requests and drawings follow by use; libraries are last.
+
+**Phase 10 part 1 (the drawing runtime) is done in tests (2026-12-25, nothing drawn or heard yet).**
+`line`, `label`, `box`, `linefill`, `polyline`, `table` and `chart.point` run in Core
+(`PineLibraryDrawings`, `PineDrawingStore`): every constructor, getter, setter, `copy`, `delete`,
+`.all`, `array.new_*` and the drawing constants, with TradingView's own strings for styles and
+places. Fourteen TradingView probes on BITSTAMP:BTCUSD 60 settled the rules, and nine of them are
+committed as fixtures (`Fixtures/PineScript/Runtime/Drawings`, 54 plot lines over 600 bars, all
+matching):
+
+- Limits: 50 of each kind by default, set by `max_lines_count`, `max_labels_count`,
+  `max_boxes_count` and `max_polylines_count` on `indicator()` or `strategy()` (1 to 500, polylines
+  to 100). Linefills share the line limit. A kind may run five over its limit; the creation that makes
+  it six over deletes the oldest until it is back at the limit.
+- Protected from that trimming: the new drawing, and any drawing a variable holds directly (in any
+  frame, `var` or not) now or at the end of the previous bar. One held only inside an array or an
+  object's field is not protected.
+- A deleted or trimmed drawing reads `na`; getters on it give `na` and setters do nothing.
+- Deleting a line deletes the linefills that use it; a line trimmed over the limit does not.
+  Filling the same two lines again, in either order, gives back the existing fill.
+- One table per screen position: a new table, or `table.set_position`, onto a taken position deletes
+  the table there.
+- `xloc.bar_index` positions more than 500 bars ahead or 5,000 back stop the script with
+  TradingView's message; `xloc.bar_time` has no limit. `line.get_price` on a by-time line is an error,
+  on a vertical line `na`, and otherwise extends the line past its ends.
+- A table cell outside the table stops the script, naming the column or row.
+- Drawing changes on a forming bar are undone with the bar, like variables.
+
+Unbuilt and refused by name: `text.format_*` and the `*_set_text_formatting` setters, and the
+`tile.*` family. Unverified: the default text colour of `label.new` (white, from the reference, not
+probed) and whether filling the same pair again takes the new colour (ours does).
 
 **Phase 11 part 1 (`alertcondition`) is done in tests (2026-12-25, not heard).** Each `alertcondition`
 is a component the alerts dialog offers with the one condition "Is true", once per bar; the dialog

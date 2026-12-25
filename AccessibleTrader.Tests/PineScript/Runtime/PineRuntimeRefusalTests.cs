@@ -28,11 +28,11 @@ public class PineRuntimeRefusalTests
     [Fact]
     public void LoweringListsEachDistinctUnsupportedNameOnceAtFirstUse()
     {
-        string source = "//@version=6\nindicator(\"t\")\na = request.security_lower_tf(\"a\", \"D\", close)\nb = ta.ema(close, 2)\nc = array.new_label()\nplot(b, \"x\")";
+        string source = "//@version=6\nindicator(\"t\")\na = request.security_lower_tf(\"a\", \"D\", close)\nb = ta.ema(close, 2)\nc = request.financial(syminfo.tickerid, \"TOTAL_REVENUE\", \"FY\")\nplot(b, \"x\")";
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0);
         var result = PineLowering.Lower(bound, new PineRuntimeOptions());
-        Assert.Equal(new[] { "request.security_lower_tf", "array.new_label" }, result.Unsupported.Select(u => u.Name).ToArray());
+        Assert.Equal(new[] { "request.security_lower_tf", "request.financial" }, result.Unsupported.Select(u => u.Name).ToArray());
         Assert.Equal(3, result.Unsupported[0].Span.Line);
         Assert.False(result.Succeeded);
     }

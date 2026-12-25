@@ -1,0 +1,15 @@
+//@version=6
+indicator("ATT d2", overlay=true)
+var line first = na
+l = line.new(bar_index, high, bar_index + 1, low)
+if bar_index == 0
+    first := l
+label.new(bar_index, high, "x")
+box.new(bar_index, high, bar_index + 1, low)
+polyline.new(array.from(chart.point.from_index(bar_index, high), chart.point.from_index(bar_index + 1, low)))
+plot(line.all.size(), "lines")
+plot(label.all.size(), "labels")
+plot(box.all.size(), "boxes")
+plot(polyline.all.size(), "polylines")
+plot(line.get_x1(line.all.get(0)), "oldest x1")
+plot(na(first) ? 1 : 0, "first na")

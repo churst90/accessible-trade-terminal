@@ -143,6 +143,9 @@ internal sealed class PineRunContext
         }
     }
 
+    private PineDrawingStore? _drawings;
+    public PineDrawingStore Drawings => _drawings ??= new PineDrawingStore(this);
+
     public string? IndicatorTitle { get; set; }
     public string? IndicatorShortTitle { get; set; }
     public string? IndicatorFormat { get; set; }

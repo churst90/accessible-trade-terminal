@@ -156,12 +156,12 @@ plotbar(open, high, low, close)
     [Fact]
     public void EveryOutputConstantLowersAndTwoDifferentConstantsAreNeverEqual()
     {
-        string[] prefixes = { "shape.", "location.", "size.", "plot.", "hline.", "display.", "format." };
+        string[] prefixes = { "shape.", "location.", "plot.", "hline.", "display.", "format." };
         var names = PineBuiltins.Instance.Constants.Keys
             .Where(n => prefixes.Any(p => n.StartsWith(p, StringComparison.Ordinal)))
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(52, names.Count);
+        Assert.Equal(46, names.Count);
         // Within one family no two constants share a value; display.* carry TradingView's own flags
         // (probe o5), which a script adds and subtracts.
         var families = new Dictionary<string, HashSet<double>>();
@@ -187,5 +187,19 @@ plotbar(open, high, low, close)
         Assert.Empty(bound.Diagnostics);
         var runner = PineRunner.Create(bound, new PineRuntimeOptions());
         Assert.Empty(runner.Unsupported);
+    }
+
+    // size.* are TradingView's own words (probe d1), because v6 drawings take a word or a number of points.
+    [Fact]
+    public void SizeConstantsAreTheirOwnWords()
+    {
+        var sizes = PineBuiltins.Instance.Constants.Keys
+            .Where(n => n.StartsWith("size.", StringComparison.Ordinal))
+            .ToDictionary(n => n, n => PineBuiltinRegistry.ConstantValue(n).AsString);
+        Assert.Equal(new Dictionary<string, string?>
+        {
+            ["size.auto"] = "auto", ["size.tiny"] = "tiny", ["size.small"] = "small",
+            ["size.normal"] = "normal", ["size.large"] = "large", ["size.huge"] = "huge",
+        }, sizes);
     }
 }

@@ -181,6 +181,12 @@ public sealed class DeclaredKnobObservabilityTests
             "Read by PineSpeech.LoadedSpeechNote for the Properties dialog, and only before bars "
             + "load: once they do, the note measured on them replaces it. PineSpeechPropertiesTests "
             + "pins the dialog's note.",
+
+        ["PineAlertMessage"] =
+            "Not a user knob: an alertcondition's message, copied from the script on every load. "
+            + "Read only by AlertsModal, which fills a new Is true alert's Message field with it; "
+            + "the alert then says it when it fires. No frame, sound or bar reading carries it. "
+            + "AlertsModalScriptAlertTests and PineAlertConditionTests pin those readers.",
     };
 
     // ── The channels ────────────────────────────────────────────────────────

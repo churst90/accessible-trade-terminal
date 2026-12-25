@@ -515,6 +515,15 @@ public sealed partial class PineLowering
 
     private void BuildTypes()
     {
+        // chart.point is a built-in object with three fields (PineBuiltinRegistry.NewPoint makes them).
+        _types["chart.point"] = new PineTypePlan
+        {
+            Name = "chart.point",
+            FieldNames = new[] { "time", "index", "price" },
+            FieldTypes = new[] { PineValueType.IntType, PineValueType.IntType, PineValueType.FloatType },
+            FieldDefaults = new PineEval?[3],
+            FieldVarip = new bool[3],
+        };
         foreach (var statement in _bound.Tree.Statements)
         {
             if (statement is not PineTypeDeclaration typeDecl) continue;

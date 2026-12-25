@@ -1,0 +1,15 @@
+//@version=6
+indicator("ATT d3", overlay=true, max_lines_count=10, max_labels_count=500, max_boxes_count=3)
+var line keep = na
+l = line.new(bar_index, high, bar_index + 1, low)
+if bar_index == 2
+    keep := l
+label.new(bar_index, high, "x")
+box.new(bar_index, high, bar_index + 1, low)
+plot(line.all.size(), "lines")
+plot(label.all.size(), "labels")
+plot(box.all.size(), "boxes")
+plot(line.get_x1(line.all.get(0)), "oldest x1")
+plot(line.all.size() > 1 ? line.get_x1(line.all.get(1)) : na, "second x1")
+plot(label.get_x(label.all.get(0)), "oldest label x")
+plot(line.get_x1(keep), "keep x1")

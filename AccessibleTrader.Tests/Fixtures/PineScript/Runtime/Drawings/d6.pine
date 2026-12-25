@@ -1,0 +1,12 @@
+//@version=6
+indicator("ATT d6", overlay=true, max_lines_count=20)
+var line a = line.new(0, 1, 1, 2)
+var line b = line.new(0, 3, 1, 4)
+linefill.new(a, b, color.red)
+t1 = table.new(position.top_right, 2, 2)
+t2 = table.new(position.bottom_left, 2, 2)
+var table keep = table.new(position.middle_center, 1, 1)
+plot(linefill.all.size(), "linefills")
+plot(table.all.size(), "tables")
+plot(na(keep) ? 1 : 0, "keep na")
+plot(line.all.size(), "lines")

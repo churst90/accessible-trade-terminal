@@ -208,6 +208,15 @@ public sealed partial class PineBinder
                 return BindBuiltinCall(call, full, function, receiver: null, member, args);
             }
 
+            // A method on a dotted built-in variable: line.all.size(), label.all.get(0).
+            if (member.Target is PineMemberExpression && DottedName(member.Target) is { } owner
+                && _builtins.FindValue(owner) is not null)
+            {
+                var targetType = BindExpression(member.Target);
+                var args = BindArguments(call);
+                return BindMethodCall(call, member, targetType, args);
+            }
+
             if (_builtins.FindValue(full) is { } value)
             {
                 BindArguments(call);

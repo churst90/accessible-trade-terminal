@@ -71,6 +71,7 @@ public static partial class PineBuiltinRegistry
         RegisterLibraryGlobals();
         RegisterLibraryInputs();
         RegisterLibraryStrategy();
+        RegisterLibraryDrawings();
     }
 
     public static bool Has(string name) => Registry.ContainsKey(name);
@@ -320,6 +321,7 @@ public static partial class PineBuiltinRegistry
             int maxBarsIndex = ParameterIndex(ctx, "max_bars_back", 6);
             if (Present(args, maxBarsIndex, out var maxBars) && !double.IsNaN(maxBars.Number))
                 ctx.Run.MaxBarsBack = (int)Math.Truncate(maxBars.Number);
+            ApplyDrawingLimits(ctx, args);
             return PineValue.Na;
         });
     }

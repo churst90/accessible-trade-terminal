@@ -1,0 +1,22 @@
+//@version=6
+indicator("ATT d12", overlay=true, max_lines_count=3)
+type Holder
+    line l
+line f = na
+f := bar_index == 0 ? line.new(0, 1, 1, 2) : f[1]
+var Holder h = Holder.new(line.new(0, 5, 1, 6))
+keepInFn() =>
+    var line k = line.new(0, 7, 1, 8)
+    k
+k = keepInFn()
+var line[] arr = array.from(line.new(0, 9, 1, 10))
+var line g = line.new(0, 11, 1, 12)
+if bar_index == 2
+    g := line.new(0, 13, 1, 14)
+line.new(bar_index, 1, bar_index + 1, 2)
+plot(na(f) ? 1 : 0, "f na")
+plot(na(h.l) ? 1 : 0, "h na")
+plot(na(k) ? 1 : 0, "k na")
+plot(na(arr.get(0)) ? 1 : 0, "arr na")
+plot(line.all.size(), "lines")
+plot(line.get_y1(line.all.get(0)), "oldest y1")

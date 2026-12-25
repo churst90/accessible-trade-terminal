@@ -29,6 +29,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly bool _lookahead;
     // The script calls alert() somewhere (PineIndicatorProvider.Alerts.cs).
     private readonly bool _callsAlert;
+    // The kinds of drawing the script makes, as plural words in a fixed order; not shown yet (phase 10).
+    private readonly IReadOnlyList<string> _drawnKinds = Array.Empty<string>();
     private readonly string[] _sourceLines;
     private string? _infoFormat;
     private int? _infoPrecision;
@@ -71,6 +73,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         var used = CollectUsedNames(_bound);
         _lookahead = LookaheadNames.Any(used.Contains);
         _callsAlert = used.Contains("alert");
+        _drawnKinds = DrawingConstructors.Where(d => used.Contains(d.Name)).Select(d => d.Words).ToList();
 
         var probe = PineRunner.Create(_bound, ProbeOptions());
         _unsupported = probe.Unsupported.ToList();
@@ -104,6 +107,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     public IReadOnlyList<PineUnsupported> Unsupported => _unsupported;
     internal IReadOnlyList<OutputBinding> Bindings => _bindings;
     public bool IsLookahead => _lookahead;
+    public IReadOnlyList<string> DrawnKinds => _drawnKinds;
     public int PlotCount => _bindings.Count(b => !b.IsFill);
     public int LevelCount => _levels.Count;
 
@@ -153,6 +157,12 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         var tree = PineParser.Parse(source);
         return tree.Diagnostics.ToList();
     }
+
+    private static readonly (string Name, string Words)[] DrawingConstructors =
+    {
+        ("line.new", "lines"), ("label.new", "labels"), ("box.new", "boxes"),
+        ("linefill.new", "fills between lines"), ("polyline.new", "polylines"), ("table.new", "tables"),
+    };
 
     private static readonly string[] LookaheadNames =
     {

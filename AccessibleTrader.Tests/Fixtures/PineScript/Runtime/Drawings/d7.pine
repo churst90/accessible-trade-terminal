@@ -1,0 +1,16 @@
+//@version=6
+indicator("ATT d7", overlay=true, max_lines_count=20)
+linefill.new(line.new(bar_index, 1, bar_index + 1, 2), line.new(bar_index, 3, bar_index + 1, 4), color.red)
+var table old = table.new(position.top_right, 1, 1)
+if bar_index == 3
+    table.new(position.top_right, 2, 2)
+var line p = line.new(0, 1, 1, 2)
+var line q = line.new(0, 3, 1, 4)
+var linefill f1 = linefill.new(p, q, color.red)
+var linefill f2 = na
+if bar_index == 2
+    f2 := linefill.new(q, p, color.blue)
+plot(linefill.all.size(), "linefills")
+plot(table.all.size(), "tables")
+plot(na(old) ? 1 : 0, "old na")
+plot(na(f1) ? 1 : 0, "f1 na")

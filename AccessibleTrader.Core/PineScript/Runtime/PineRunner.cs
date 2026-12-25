@@ -25,6 +25,7 @@ public sealed class PineRunner
     internal List<PineBar> CommittedBars => _committedBars;
     internal PineBoundScript Bound => _bound;
     internal PineRunContext? Context => _context;
+    internal PineFrame? GlobalFrame => _globalFrame;
     // True while a forming bar's run is waiting to be rolled back or closed.
     internal bool HasFormingBar => _snapshot is not null;
 
@@ -70,6 +71,8 @@ public sealed class PineRunner
         Precision = _context.IndicatorPrecision,
     };
     public IReadOnlyList<string> MissingSymbolInfo => _missingSymbolInfo;
+    /// <summary>The script's live lines, labels, boxes, linefills, polylines and tables, oldest first.</summary>
+    public IReadOnlyList<PineDrawing> Drawings => _context is null ? Array.Empty<PineDrawing>() : _context.Drawings.All();
     public PineRuntimeError? Error { get; private set; }
 
     internal void AttachStrategyContext(IStrategyContext context)
@@ -308,6 +311,7 @@ public sealed class PineRunner
     private void Commit(PineBar bar)
     {
         _globalFrame!.PushSeries();
+        _context!.Drawings.RememberHeld();
         _committedBars.Add(bar);
     }
 }

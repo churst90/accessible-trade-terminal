@@ -523,6 +523,16 @@ needed: "don't worry about the custom scripts on the hosted vps".
   on (the dialog says so); two instances of one script on a chart both fire an alert set on it (no instance
   match); **question for Cody**: `freq_all` on a fast chart can speak on every price update, should it have
   a cooldown? Next: phase 10 drawings and tables, then phase 8 libraries.
+- [ ] **Pine phase 10, drawings and tables.** Part 1, the runtime, is done in tests (2026-12-25, see CHANGES):
+  every `line`, `label`, `box`, `linefill`, `polyline`, `table` and `chart.point` call runs with TradingView's limits,
+  trimming, protection and errors; nothing is drawn or heard. Part 2: draw them on the chart (read-only, never saved as
+  user drawings), list lines and boxes with the user's drawings under the script's name, a labels list with a key,
+  say a new label on the last bar at bar close ("3 new labels" for several), the Script tables view with its key
+  (checked against `docs/SHORTCUTS.md`) and Go bar `TABLES`, then the accessibility lead's review (design "Outputs"
+  and "The Script tables view"). Not built: `text.format_*` and the `*_set_text_formatting` setters, `tile.*`.
+  Unverified: `label.new`'s default text colour (white, not probed); whether filling the same two lines again takes
+  the new colour (ours does). When part 2 shows drawings, remove Check's "Its ... are not shown yet." sentence and
+  the drawings-only refusal (`PineIndicatorBackend.CheckAsync`) and the manual's matching lines.
 - [ ] **Pine phase 9, requests.** Part 1 is done in tests (2026-12-25, see CHANGES), not heard:
   `request.security` on the chart's own symbol at its own or a higher timeframe, built from the chart's
   bars. Checked against three local TradingView captures (BTCUSD 4h and 1h, AEP daily). To hear: a
@@ -759,6 +769,15 @@ shapes are in the archive (the 2026-11-21 block at its end).
     failed once in a 1721-test filter run and passed 4 of 4 alone. It waits on the real clock
     (`Thread.Sleep(PausedTypingReader.Pause * 3)`, since a52c6d1d); give PausedTypingReader an injected
     timer if it recurs.
+  - **Local, 2026-12-25, 12 runs of the Pine and Blazor filters (about 3,000 tests) back to back, 6 red**:
+    `PineRuntimePerformanceTests.HistoryOfTwentyThousandBars...` 3 times (median 1,520 to 1,917 ms against a 1,500 ms
+    budget; 160 to 280 ms alone; main measured up to 1,490 ms under the same load), the search-count test above once
+    more, and bUnit `UnknownEventHandlerIdException` once each in
+    `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` and
+    `TradingDashboardMoneyTests.AStaleStopLossIsNamed` (an element found before a re-render, then clicked);
+    `PineInputListTests.Reset_after_refused_custom_timeframe_text_leaves_nothing_behind` once in a separate run
+    (message not captured). Fix the two stale-handler tests by finding the element again after each render, and
+    run the performance test alone (or raise its budget) if CI ever trips it.
   - **It recurred on CI** (4def4063, xunit run 46170939862 attempt 1, 2026-11-28: `Assert.Contains`
     looked for "DIA" in ["AAVE/USD", "BTC/USD"], so the stock tab got the crypto list), with two
     `SettledEventDispatchTests.A_trigger_fired_while_the_renderer_is_busy_has_run_its_handler_when_it_returns`

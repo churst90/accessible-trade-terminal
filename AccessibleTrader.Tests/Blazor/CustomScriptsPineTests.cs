@@ -94,6 +94,31 @@ public class CustomScriptsPineTests
     }
 
     [Fact]
+    public void Check_says_drawings_are_not_shown_yet()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+
+        InputSource(cut, Good + "label.new(bar_index, high, \"Hi\")\n");
+        cut.Find("#pine-check").Click();
+        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level. Its labels are not shown yet. Ready to add.",
+            feedback.Last().Message);
+
+        InputSource(cut, Good + "t = table.new(position.top_right, 1, 1)\nb = box.new(0, 1, 1, 0)\nl = line.new(0, 1, 1, 2)\n");
+        cut.Find("#pine-check").Click();
+        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level. Its lines, boxes and tables are not shown yet. Ready to add.",
+            feedback.Last().Message);
+
+        InputSource(cut, "//@version=6\nindicator(\"Only Labels\", overlay=true)\nlabel.new(bar_index, high, \"Hi\")\n");
+        cut.Find("#pine-check").Click();
+        Assert.Equal("Only Labels draws only labels. The terminal does not show them yet, so there is nothing to add.",
+            Status(cut));
+    }
+
+    [Fact]
     public void Check_problems_show_buttons_without_aria_label_and_a_one_sentence_status()
     {
         using var h = new BlazorTestHarness();

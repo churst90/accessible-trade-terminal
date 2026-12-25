@@ -57,6 +57,10 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
 
     public string? ViewLogGate() => null;
 
+    // "labels", "lines and labels", "lines, labels and boxes".
+    private static string KindList(IReadOnlyList<string> kinds) =>
+        kinds.Count == 1 ? kinds[0] : $"{string.Join(", ", kinds.Take(kinds.Count - 1))} and {kinds[^1]}";
+
     public Task<IndicatorCheckOutcome> CheckAsync(string source)
     {
         var kind = PineCompiler.Check(source).Kind;
@@ -84,7 +88,9 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
             string title = provider.Title ?? "Pine Script";
             return Task.FromResult(new IndicatorCheckOutcome(false, title,
                 Array.Empty<IndicatorProblem>(), Array.Empty<string>(), Array.Empty<string>(),
-                null, $"{title} draws nothing. Nothing to add."));
+                null, provider.DrawnKinds.Count > 0
+                    ? $"{title} draws only {KindList(provider.DrawnKinds)}. The terminal does not show them yet, so there is nothing to add."
+                    : $"{title} draws nothing. Nothing to add."));
         }
 
         string kindWord = kind switch
@@ -94,7 +100,10 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
             _ => "indicator",
         };
         string counts = string.Join(", ", BuildPassCounts(provider, meta));
-        string pass = $"{provider.Title ?? provider.Name}, version {provider.Version} {kindWord}: {counts}. Ready to add.";
+        // Said before "Ready to add" so a listener who stops there has heard it; goes when drawings are shown.
+        string notShown = provider.DrawnKinds.Count > 0
+            ? $" Its {KindList(provider.DrawnKinds)} are not shown yet." : string.Empty;
+        string pass = $"{provider.Title ?? provider.Name}, version {provider.Version} {kindWord}: {counts}.{notShown} Ready to add.";
         return Task.FromResult(new IndicatorCheckOutcome(true, provider.Title,
             Array.Empty<IndicatorProblem>(), BuildDrawItems(provider, meta), Array.Empty<string>(), pass, null));
     }

@@ -106,7 +106,7 @@ public static partial class PineBuiltinRegistry
 
     private static readonly string[] OutputConstantPrefixes =
     {
-        "shape.", "location.", "size.", "plot.", "hline.", "format.",
+        "shape.", "location.", "plot.", "hline.", "format.",
     };
 
     // display.* are TradingView's real bit flags (see PineDisplay), because scripts add and subtract them.
@@ -119,6 +119,27 @@ public static partial class PineBuiltinRegistry
         ["display.status_line"] = (double)PineDisplay.StatusLine,
         ["display.pine_screener"] = (double)PineDisplay.PineScreener,
         ["display.all"] = (double)PineDisplay.All,
+    };
+
+    // Declared before ExtraStringConstants, which reads it while the class starts up.
+    private static readonly Dictionary<string, string> DrawingStringConstants = new(StringComparer.Ordinal)
+    {
+        ["xloc.bar_index"] = "bi", ["xloc.bar_time"] = "bt",
+        ["yloc.price"] = "pr", ["yloc.abovebar"] = "ab", ["yloc.belowbar"] = "bl",
+        ["extend.none"] = "n", ["extend.left"] = "l", ["extend.right"] = "r", ["extend.both"] = "b",
+        ["line.style_solid"] = "sol", ["line.style_dotted"] = "dot", ["line.style_dashed"] = "dsh",
+        ["line.style_arrow_left"] = "al", ["line.style_arrow_right"] = "ar", ["line.style_arrow_both"] = "ab",
+        ["label.style_none"] = "n", ["label.style_xcross"] = "xcr", ["label.style_cross"] = "cr",
+        ["label.style_triangleup"] = "tup", ["label.style_triangledown"] = "tdn", ["label.style_flag"] = "flg",
+        ["label.style_circle"] = "cir", ["label.style_arrowup"] = "aup", ["label.style_arrowdown"] = "adn",
+        ["label.style_label_up"] = "lup", ["label.style_label_down"] = "ldn",
+        ["label.style_label_left"] = "llf", ["label.style_label_right"] = "lrg",
+        ["label.style_label_lower_left"] = "llwlf", ["label.style_label_lower_right"] = "llwrg",
+        ["label.style_label_upper_left"] = "luplf", ["label.style_label_upper_right"] = "luprg",
+        ["label.style_label_center"] = "lcn", ["label.style_square"] = "sq", ["label.style_diamond"] = "dia",
+        ["label.style_text_outline"] = "to",
+        ["text.wrap_auto"] = "auto", ["text.wrap_none"] = "none",
+        ["font.family_default"] = "default", ["font.family_monospace"] = "monospace",
     };
 
     private static readonly Dictionary<string, string> ExtraStringConstants = BuildStringConstants();
@@ -162,10 +183,19 @@ public static partial class PineBuiltinRegistry
             ["barmerge.lookahead_off"] = "lookahead_off",
             ["barmerge.lookahead_on"] = "lookahead_on",
         };
+        // Drawing constants carry TradingView's own strings (probed 2026-12-25), because scripts compare
+        // them and print them.
+        foreach (var pair in DrawingStringConstants) map[pair.Key] = pair.Value;
         foreach (string name in PineBuiltins.Instance.Constants.Keys)
         {
             if (name.StartsWith("currency.", StringComparison.Ordinal))
                 map[name] = name["currency.".Length..];
+            else if (name.StartsWith("size.", StringComparison.Ordinal))
+                map[name] = name["size.".Length..];
+            else if (name.StartsWith("position.", StringComparison.Ordinal))
+                map[name] = name["position.".Length..];
+            else if (name.StartsWith("text.align_", StringComparison.Ordinal))
+                map[name] = name["text.align_".Length..];
         }
         return map;
     }
@@ -210,7 +240,15 @@ public static partial class PineBuiltinRegistry
     // value is not one of that family.
     internal static string? ConstantSuffix(PineValue value, string prefix)
     {
-        if (value.IsMissing || double.IsNaN(value.Number)) return null;
+        if (value.IsMissing) return null;
+        if (value.Reference is string text)
+        {
+            foreach (var pair in ExtraStringConstants)
+                if (pair.Value == text && pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                    return pair.Key[prefix.Length..];
+            return null;
+        }
+        if (double.IsNaN(value.Number)) return null;
         foreach (var pair in OtherConstantIds.Value)
             if (pair.Value == value.Number && pair.Key.StartsWith(prefix, StringComparison.Ordinal))
                 return pair.Key[prefix.Length..];

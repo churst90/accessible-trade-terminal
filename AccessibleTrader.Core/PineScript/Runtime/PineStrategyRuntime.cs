@@ -74,7 +74,11 @@ public static partial class PineBuiltinRegistry
 {
     private static void RegisterLibraryStrategy()
     {
-        Register("strategy", (ctx, args) => PineValue.Na);
+        Register("strategy", (ctx, args) =>
+        {
+            ApplyDrawingLimits(ctx, args);
+            return PineValue.Na;
+        });
         Register("strategy.entry", (ctx, args) => StrategyEntry(ctx, args));
         Register("strategy.exit", (ctx, args) => StrategyExit(ctx, args));
         Register("strategy.close", (ctx, args) => StrategyClose(ctx, args));

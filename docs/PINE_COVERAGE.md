@@ -37,15 +37,15 @@ array.min	matches a TradingView capture
 array.mode	matches a TradingView capture
 array.new	matches a TradingView capture
 array.new_bool	named in unit tests only
-array.new_box	not yet (phase 10)
+array.new_box	named in unit tests only
 array.new_color	named in unit tests only
 array.new_float	named in unit tests only
 array.new_int	named in unit tests only
-array.new_label	not yet (phase 10)
-array.new_line	not yet (phase 10)
-array.new_linefill	not yet (phase 10)
+array.new_label	named in unit tests only
+array.new_line	named in unit tests only
+array.new_linefill	named in unit tests only
 array.new_string	named in unit tests only
-array.new_table	not yet (phase 10)
+array.new_table	named in unit tests only
 array.percentile_linear_interpolation	matches a TradingView capture
 array.percentile_nearest_rank	matches a TradingView capture
 array.percentrank	matches a TradingView capture
@@ -86,37 +86,37 @@ barstate.isrealtime	named in unit tests only
 bgcolor	matches a TradingView capture
 bid	named in unit tests only
 bool	named in unit tests only
-box	not yet (phase 10)
-box.all	not yet (phase 10)
-box.copy	not yet (phase 10)
-box.delete	not yet (phase 10)
-box.get_bottom	not yet (phase 10)
-box.get_left	not yet (phase 10)
-box.get_right	not yet (phase 10)
-box.get_top	not yet (phase 10)
-box.new	not yet (phase 10)
-box.set_bgcolor	not yet (phase 10)
-box.set_border_color	not yet (phase 10)
-box.set_border_style	not yet (phase 10)
-box.set_border_width	not yet (phase 10)
-box.set_bottom	not yet (phase 10)
-box.set_bottom_right_point	not yet (phase 10)
-box.set_extend	not yet (phase 10)
-box.set_left	not yet (phase 10)
-box.set_lefttop	not yet (phase 10)
-box.set_right	not yet (phase 10)
-box.set_rightbottom	not yet (phase 10)
-box.set_text	not yet (phase 10)
-box.set_text_color	not yet (phase 10)
-box.set_text_font_family	not yet (phase 10)
+box	named in unit tests only
+box.all	matches a TradingView capture
+box.copy	named in unit tests only
+box.delete	named in unit tests only
+box.get_bottom	named in unit tests only
+box.get_left	named in unit tests only
+box.get_right	named in unit tests only
+box.get_top	named in unit tests only
+box.new	matches a TradingView capture
+box.set_bgcolor	named in unit tests only
+box.set_border_color	named in unit tests only
+box.set_border_style	named in unit tests only
+box.set_border_width	named in unit tests only
+box.set_bottom	named in unit tests only
+box.set_bottom_right_point	named in unit tests only
+box.set_extend	named in unit tests only
+box.set_left	named in unit tests only
+box.set_lefttop	named in unit tests only
+box.set_right	named in unit tests only
+box.set_rightbottom	named in unit tests only
+box.set_text	named in unit tests only
+box.set_text_color	named in unit tests only
+box.set_text_font_family	named in unit tests only
 box.set_text_formatting	not yet (phase 10)
-box.set_text_halign	not yet (phase 10)
-box.set_text_size	not yet (phase 10)
-box.set_text_valign	not yet (phase 10)
-box.set_text_wrap	not yet (phase 10)
-box.set_top	not yet (phase 10)
-box.set_top_left_point	not yet (phase 10)
-box.set_xloc	not yet (phase 10)
+box.set_text_halign	named in unit tests only
+box.set_text_size	named in unit tests only
+box.set_text_valign	named in unit tests only
+box.set_text_wrap	named in unit tests only
+box.set_top	named in unit tests only
+box.set_top_left_point	named in unit tests only
+box.set_xloc	named in unit tests only
 chart.bg_color	named in unit tests only
 chart.fg_color	named in unit tests only
 chart.is_heikinashi	named in unit tests only
@@ -127,11 +127,11 @@ chart.is_range	named in unit tests only
 chart.is_renko	named in unit tests only
 chart.is_standard	named in unit tests only
 chart.left_visible_bar_time	named in unit tests only
-chart.point.copy	not yet (phase 10)
-chart.point.from_index	not yet (phase 10)
-chart.point.from_time	not yet (phase 10)
-chart.point.new	not yet (phase 10)
-chart.point.now	not yet (phase 10)
+chart.point.copy	named in unit tests only
+chart.point.from_index	matches a TradingView capture
+chart.point.from_time	named in unit tests only
+chart.point.new	named in unit tests only
+chart.point.now	named in unit tests only
 chart.right_visible_bar_time	named in unit tests only
 close	named in unit tests only
 color	matches a TradingView capture
@@ -243,16 +243,16 @@ earnings.future_period_end_time	not yet (phase 9)
 earnings.future_revenue	not yet (phase 9)
 earnings.future_time	not yet (phase 9)
 earnings.standardized	not yet (phase 9)
-extend.both	not yet (phase 5)
-extend.left	not yet (phase 5)
-extend.none	not yet (phase 5)
-extend.right	not yet (phase 5)
+extend.both	named in unit tests only
+extend.left	named in unit tests only
+extend.none	named in unit tests only
+extend.right	named in unit tests only
 false	named in unit tests only
 fill	matches a TradingView capture
 fixnan	named in unit tests only
 float	matches a TradingView capture
-font.family_default	not yet (phase 5)
-font.family_monospace	not yet (phase 5)
+font.family_default	named in unit tests only
+font.family_monospace	named in unit tests only
 footprint.buy_volume	not yet (phase 9)
 footprint.delta	not yet (phase 9)
 footprint.get_row_by_price	not yet (phase 9)
@@ -267,7 +267,7 @@ format.mintick	built, not checked
 format.percent	matches a TradingView capture
 format.price	matches a TradingView capture
 format.volume	matches a TradingView capture
-high	named in unit tests only
+high	matches a TradingView capture
 hl2	named in unit tests only
 hlc3	named in unit tests only
 hlcc4	named in unit tests only
@@ -292,89 +292,89 @@ input.text_area	named in unit tests only
 input.time	named in unit tests only
 input.timeframe	named in unit tests only
 int	matches a TradingView capture
-label	not yet (phase 10)
-label.all	not yet (phase 10)
-label.copy	not yet (phase 10)
-label.delete	not yet (phase 10)
-label.get_text	not yet (phase 10)
-label.get_x	not yet (phase 10)
-label.get_y	not yet (phase 10)
-label.new	not yet (phase 10)
-label.set_color	not yet (phase 10)
-label.set_point	not yet (phase 10)
-label.set_size	not yet (phase 10)
-label.set_style	not yet (phase 10)
-label.set_text	not yet (phase 10)
-label.set_text_font_family	not yet (phase 10)
+label	named in unit tests only
+label.all	matches a TradingView capture
+label.copy	named in unit tests only
+label.delete	named in unit tests only
+label.get_text	named in unit tests only
+label.get_x	matches a TradingView capture
+label.get_y	named in unit tests only
+label.new	matches a TradingView capture
+label.set_color	named in unit tests only
+label.set_point	named in unit tests only
+label.set_size	named in unit tests only
+label.set_style	named in unit tests only
+label.set_text	named in unit tests only
+label.set_text_font_family	named in unit tests only
 label.set_text_formatting	not yet (phase 10)
-label.set_textalign	not yet (phase 10)
-label.set_textcolor	not yet (phase 10)
-label.set_tooltip	not yet (phase 10)
-label.set_x	not yet (phase 10)
-label.set_xloc	not yet (phase 10)
-label.set_xy	not yet (phase 10)
-label.set_y	not yet (phase 10)
-label.set_yloc	not yet (phase 10)
-label.style_arrowdown	not yet (phase 10)
-label.style_arrowup	not yet (phase 10)
-label.style_circle	not yet (phase 10)
-label.style_cross	not yet (phase 10)
-label.style_diamond	not yet (phase 10)
-label.style_flag	not yet (phase 10)
-label.style_label_center	not yet (phase 10)
-label.style_label_down	not yet (phase 10)
-label.style_label_left	not yet (phase 10)
-label.style_label_lower_left	not yet (phase 10)
-label.style_label_lower_right	not yet (phase 10)
-label.style_label_right	not yet (phase 10)
-label.style_label_up	not yet (phase 10)
-label.style_label_upper_left	not yet (phase 10)
-label.style_label_upper_right	not yet (phase 10)
-label.style_none	not yet (phase 10)
-label.style_square	not yet (phase 10)
-label.style_text_outline	not yet (phase 10)
-label.style_triangledown	not yet (phase 10)
-label.style_triangleup	not yet (phase 10)
-label.style_xcross	not yet (phase 10)
+label.set_textalign	named in unit tests only
+label.set_textcolor	named in unit tests only
+label.set_tooltip	named in unit tests only
+label.set_x	named in unit tests only
+label.set_xloc	named in unit tests only
+label.set_xy	named in unit tests only
+label.set_y	named in unit tests only
+label.set_yloc	named in unit tests only
+label.style_arrowdown	named in unit tests only
+label.style_arrowup	named in unit tests only
+label.style_circle	named in unit tests only
+label.style_cross	named in unit tests only
+label.style_diamond	named in unit tests only
+label.style_flag	named in unit tests only
+label.style_label_center	named in unit tests only
+label.style_label_down	named in unit tests only
+label.style_label_left	named in unit tests only
+label.style_label_lower_left	named in unit tests only
+label.style_label_lower_right	named in unit tests only
+label.style_label_right	named in unit tests only
+label.style_label_up	named in unit tests only
+label.style_label_upper_left	named in unit tests only
+label.style_label_upper_right	named in unit tests only
+label.style_none	named in unit tests only
+label.style_square	named in unit tests only
+label.style_text_outline	named in unit tests only
+label.style_triangledown	named in unit tests only
+label.style_triangleup	named in unit tests only
+label.style_xcross	named in unit tests only
 last_bar_index	named in unit tests only
 last_bar_time	named in unit tests only
 library	not yet (phase 8)
-line	not yet (phase 10)
-line.all	not yet (phase 10)
-line.copy	not yet (phase 10)
-line.delete	not yet (phase 10)
-line.get_price	not yet (phase 10)
-line.get_x1	not yet (phase 10)
-line.get_x2	not yet (phase 10)
-line.get_y1	not yet (phase 10)
-line.get_y2	not yet (phase 10)
-line.new	not yet (phase 10)
-line.set_color	not yet (phase 10)
-line.set_extend	not yet (phase 10)
-line.set_first_point	not yet (phase 10)
-line.set_second_point	not yet (phase 10)
-line.set_style	not yet (phase 10)
-line.set_width	not yet (phase 10)
-line.set_x1	not yet (phase 10)
-line.set_x2	not yet (phase 10)
-line.set_xloc	not yet (phase 10)
-line.set_xy1	not yet (phase 10)
-line.set_xy2	not yet (phase 10)
-line.set_y1	not yet (phase 10)
-line.set_y2	not yet (phase 10)
-line.style_arrow_both	not yet (phase 10)
-line.style_arrow_left	not yet (phase 10)
-line.style_arrow_right	not yet (phase 10)
-line.style_dashed	not yet (phase 10)
-line.style_dotted	not yet (phase 10)
-line.style_solid	not yet (phase 10)
-linefill	not yet (phase 10)
-linefill.all	not yet (phase 10)
-linefill.delete	not yet (phase 10)
-linefill.get_line1	not yet (phase 10)
-linefill.get_line2	not yet (phase 10)
-linefill.new	not yet (phase 10)
-linefill.set_color	not yet (phase 10)
+line	named in unit tests only
+line.all	matches a TradingView capture
+line.copy	matches a TradingView capture
+line.delete	matches a TradingView capture
+line.get_price	named in unit tests only
+line.get_x1	matches a TradingView capture
+line.get_x2	matches a TradingView capture
+line.get_y1	matches a TradingView capture
+line.get_y2	matches a TradingView capture
+line.new	matches a TradingView capture
+line.set_color	named in unit tests only
+line.set_extend	named in unit tests only
+line.set_first_point	named in unit tests only
+line.set_second_point	named in unit tests only
+line.set_style	named in unit tests only
+line.set_width	named in unit tests only
+line.set_x1	named in unit tests only
+line.set_x2	matches a TradingView capture
+line.set_xloc	named in unit tests only
+line.set_xy1	named in unit tests only
+line.set_xy2	named in unit tests only
+line.set_y1	named in unit tests only
+line.set_y2	named in unit tests only
+line.style_arrow_both	named in unit tests only
+line.style_arrow_left	named in unit tests only
+line.style_arrow_right	named in unit tests only
+line.style_dashed	named in unit tests only
+line.style_dotted	named in unit tests only
+line.style_solid	named in unit tests only
+linefill	named in unit tests only
+linefill.all	matches a TradingView capture
+linefill.delete	named in unit tests only
+linefill.get_line1	matches a TradingView capture
+linefill.get_line2	named in unit tests only
+linefill.new	matches a TradingView capture
+linefill.set_color	named in unit tests only
 location.abovebar	matches a TradingView capture
 location.absolute	matches a TradingView capture
 location.belowbar	matches a TradingView capture
@@ -383,7 +383,7 @@ location.top	matches a TradingView capture
 log.error	named in unit tests only
 log.info	named in unit tests only
 log.warning	named in unit tests only
-low	named in unit tests only
+low	matches a TradingView capture
 map.clear	named in unit tests only
 map.contains	matches a TradingView capture
 map.copy	matches a TradingView capture
@@ -501,18 +501,18 @@ plotbar	matches a TradingView capture
 plotcandle	matches a TradingView capture
 plotchar	matches a TradingView capture
 plotshape	matches a TradingView capture
-polyline.all	not yet (phase 10)
-polyline.delete	not yet (phase 10)
-polyline.new	not yet (phase 10)
-position.bottom_center	not yet (phase 5)
-position.bottom_left	not yet (phase 5)
-position.bottom_right	not yet (phase 5)
-position.middle_center	not yet (phase 5)
-position.middle_left	not yet (phase 5)
-position.middle_right	not yet (phase 5)
-position.top_center	not yet (phase 5)
-position.top_left	not yet (phase 5)
-position.top_right	not yet (phase 5)
+polyline.all	matches a TradingView capture
+polyline.delete	named in unit tests only
+polyline.new	matches a TradingView capture
+position.bottom_center	named in unit tests only
+position.bottom_left	matches a TradingView capture
+position.bottom_right	named in unit tests only
+position.middle_center	matches a TradingView capture
+position.middle_left	named in unit tests only
+position.middle_right	named in unit tests only
+position.top_center	named in unit tests only
+position.top_left	named in unit tests only
+position.top_right	matches a TradingView capture
 request.currency_rate	not yet (phase 9)
 request.dividends	not yet (phase 9)
 request.earnings	not yet (phase 9)
@@ -557,9 +557,9 @@ shape.triangledown	built, not checked
 shape.triangleup	matches a TradingView capture
 shape.xcross	matches a TradingView capture
 size.auto	matches a TradingView capture
-size.huge	built, not checked
+size.huge	named in unit tests only
 size.large	named in unit tests only
-size.normal	built, not checked
+size.normal	named in unit tests only
 size.small	matches a TradingView capture
 size.tiny	matches a TradingView capture
 splits.denominator	not yet (phase 9)
@@ -787,40 +787,40 @@ ta.wad	named in unit tests only
 ta.wma	matches a TradingView capture
 ta.wpr	named in unit tests only
 ta.wvad	named in unit tests only
-table	not yet (phase 10)
-table.all	not yet (phase 10)
-table.cell	not yet (phase 10)
-table.cell_set_bgcolor	not yet (phase 10)
-table.cell_set_height	not yet (phase 10)
-table.cell_set_text	not yet (phase 10)
-table.cell_set_text_color	not yet (phase 10)
-table.cell_set_text_font_family	not yet (phase 10)
+table	named in unit tests only
+table.all	matches a TradingView capture
+table.cell	named in unit tests only
+table.cell_set_bgcolor	named in unit tests only
+table.cell_set_height	named in unit tests only
+table.cell_set_text	named in unit tests only
+table.cell_set_text_color	named in unit tests only
+table.cell_set_text_font_family	named in unit tests only
 table.cell_set_text_formatting	not yet (phase 10)
-table.cell_set_text_halign	not yet (phase 10)
-table.cell_set_text_size	not yet (phase 10)
-table.cell_set_text_valign	not yet (phase 10)
-table.cell_set_tooltip	not yet (phase 10)
-table.cell_set_width	not yet (phase 10)
-table.clear	not yet (phase 10)
-table.delete	not yet (phase 10)
-table.merge_cells	not yet (phase 10)
-table.new	not yet (phase 10)
-table.set_bgcolor	not yet (phase 10)
-table.set_border_color	not yet (phase 10)
-table.set_border_width	not yet (phase 10)
-table.set_frame_color	not yet (phase 10)
-table.set_frame_width	not yet (phase 10)
-table.set_position	not yet (phase 10)
-text.align_bottom	not yet (phase 5)
-text.align_center	not yet (phase 5)
-text.align_left	not yet (phase 5)
-text.align_right	not yet (phase 5)
-text.align_top	not yet (phase 5)
+table.cell_set_text_halign	named in unit tests only
+table.cell_set_text_size	named in unit tests only
+table.cell_set_text_valign	named in unit tests only
+table.cell_set_tooltip	named in unit tests only
+table.cell_set_width	named in unit tests only
+table.clear	named in unit tests only
+table.delete	named in unit tests only
+table.merge_cells	named in unit tests only
+table.new	matches a TradingView capture
+table.set_bgcolor	named in unit tests only
+table.set_border_color	named in unit tests only
+table.set_border_width	named in unit tests only
+table.set_frame_color	named in unit tests only
+table.set_frame_width	named in unit tests only
+table.set_position	matches a TradingView capture
+text.align_bottom	named in unit tests only
+text.align_center	named in unit tests only
+text.align_left	named in unit tests only
+text.align_right	named in unit tests only
+text.align_top	named in unit tests only
 text.format_bold	not yet (phase 5)
 text.format_italic	not yet (phase 5)
 text.format_none	not yet (phase 5)
-text.wrap_auto	not yet (phase 5)
-text.wrap_none	not yet (phase 5)
+text.wrap_auto	named in unit tests only
+text.wrap_none	named in unit tests only
 ticker.heikinashi	not yet (phase 9)
 ticker.inherit	not yet (phase 9)
 ticker.kagi	not yet (phase 9)
@@ -877,39 +877,39 @@ volume_row.sell_volume	not yet (phase 9)
 volume_row.total_volume	not yet (phase 9)
 volume_row.up_price	not yet (phase 9)
 weekofyear	matches a TradingView capture
-xloc.bar_index	not yet (phase 5)
-xloc.bar_time	not yet (phase 5)
+xloc.bar_index	named in unit tests only
+xloc.bar_time	named in unit tests only
 year	matches a TradingView capture
-yloc.abovebar	not yet (phase 5)
-yloc.belowbar	not yet (phase 5)
-yloc.price	not yet (phase 5)
+yloc.abovebar	named in unit tests only
+yloc.belowbar	named in unit tests only
+yloc.price	named in unit tests only
 
 Totals by namespace:
-(global): 60 entries, TradingView capture 27, unit tests only 27, built not checked 0, not yet 6
+(global): 60 entries, TradingView capture 29, unit tests only 30, built not checked 0, not yet 1
 adjustment: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 aggressor: 2 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 0
 alert: 3 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 0
-array: 55 entries, TradingView capture 39, unit tests only 11, built not checked 0, not yet 5
+array: 55 entries, TradingView capture 39, unit tests only 16, built not checked 0, not yet 0
 backadjustment: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 barmerge: 4 entries, TradingView capture 0, unit tests only 2, built not checked 2, not yet 0
 barstate: 7 entries, TradingView capture 0, unit tests only 7, built not checked 0, not yet 0
-box: 30 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 30
-chart: 16 entries, TradingView capture 0, unit tests only 11, built not checked 0, not yet 5
+box: 30 entries, TradingView capture 2, unit tests only 27, built not checked 0, not yet 1
+chart: 16 entries, TradingView capture 1, unit tests only 15, built not checked 0, not yet 0
 color: 24 entries, TradingView capture 24, unit tests only 0, built not checked 0, not yet 0
 currency: 56 entries, TradingView capture 0, unit tests only 56, built not checked 0, not yet 0
 dayofweek: 7 entries, TradingView capture 0, unit tests only 7, built not checked 0, not yet 0
 display: 7 entries, TradingView capture 7, unit tests only 0, built not checked 0, not yet 0
 dividends: 5 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 5
 earnings: 7 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 7
-extend: 4 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 4
-font: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
+extend: 4 entries, TradingView capture 0, unit tests only 4, built not checked 0, not yet 0
+font: 2 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 0
 footprint: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
 format: 5 entries, TradingView capture 3, unit tests only 0, built not checked 2, not yet 0
 hline: 3 entries, TradingView capture 2, unit tests only 1, built not checked 0, not yet 0
 input: 13 entries, TradingView capture 2, unit tests only 11, built not checked 0, not yet 0
-label: 43 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 43
-line: 28 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 28
-linefill: 6 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 6
+label: 43 entries, TradingView capture 3, unit tests only 39, built not checked 0, not yet 1
+line: 28 entries, TradingView capture 9, unit tests only 19, built not checked 0, not yet 0
+linefill: 6 entries, TradingView capture 3, unit tests only 3, built not checked 0, not yet 0
 location: 5 entries, TradingView capture 4, unit tests only 1, built not checked 0, not yet 0
 log: 3 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 0
 map: 11 entries, TradingView capture 9, unit tests only 2, built not checked 0, not yet 0
@@ -917,25 +917,25 @@ math: 28 entries, TradingView capture 21, unit tests only 7, built not checked 0
 matrix: 49 entries, TradingView capture 32, unit tests only 17, built not checked 0, not yet 0
 order: 2 entries, TradingView capture 1, unit tests only 1, built not checked 0, not yet 0
 plot: 14 entries, TradingView capture 7, unit tests only 4, built not checked 3, not yet 0
-polyline: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
-position: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
+polyline: 3 entries, TradingView capture 2, unit tests only 1, built not checked 0, not yet 0
+position: 9 entries, TradingView capture 3, unit tests only 6, built not checked 0, not yet 0
 request: 11 entries, TradingView capture 0, unit tests only 1, built not checked 0, not yet 10
 runtime: 4 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 2
 scale: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 session: 9 entries, TradingView capture 0, unit tests only 9, built not checked 0, not yet 0
 settlement_as_close: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 shape: 12 entries, TradingView capture 4, unit tests only 3, built not checked 5, not yet 0
-size: 6 entries, TradingView capture 3, unit tests only 1, built not checked 2, not yet 0
+size: 6 entries, TradingView capture 3, unit tests only 3, built not checked 0, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
 strategy: 96 entries, TradingView capture 0, unit tests only 56, built not checked 3, not yet 37
 syminfo: 40 entries, TradingView capture 0, unit tests only 40, built not checked 0, not yet 0
 ta: 67 entries, TradingView capture 47, unit tests only 20, built not checked 0, not yet 0
-table: 23 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 23
-text: 10 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 10
+table: 23 entries, TradingView capture 3, unit tests only 19, built not checked 0, not yet 1
+text: 10 entries, TradingView capture 0, unit tests only 7, built not checked 0, not yet 3
 ticker: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
 tile: 17 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 17
 timeframe: 14 entries, TradingView capture 1, unit tests only 13, built not checked 0, not yet 0
 volume_row: 8 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 8
-xloc: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
-yloc: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
+xloc: 2 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 0
+yloc: 3 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 0

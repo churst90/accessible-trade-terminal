@@ -1,0 +1,27 @@
+//@version=6
+indicator("ATT d13", overlay=true, max_lines_count=3)
+type Holder
+    line l
+line f = na
+f := bar_index == 0 ? line.new(0, 1, 1, 2) : f[1]
+var Holder h = Holder.new(line.new(0, 5, 1, 6))
+keepInFn() =>
+    var line k = line.new(0, 7, 1, 8)
+    k
+k = keepInFn()
+var line[] arr = array.from(line.new(0, 9, 1, 10))
+var line g = line.new(0, 11, 1, 12)
+if bar_index == 2
+    g := line.new(0, 13, 1, 14)
+line.new(bar_index, 100 + bar_index, bar_index + 1, 2)
+pos(i) => line.all.size() > i ? line.get_y1(line.all.get(i)) : na
+plot(pos(0), "p0")
+plot(pos(1), "p1")
+plot(pos(2), "p2")
+plot(pos(3), "p3")
+plot(pos(4), "p4")
+plot(pos(5), "p5")
+plot(pos(6), "p6")
+plot(pos(7), "p7")
+plot(pos(8), "p8")
+plot(pos(9), "p9")
