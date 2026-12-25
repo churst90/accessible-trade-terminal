@@ -139,7 +139,8 @@ public partial class StrategiesModal
     private Func<Task>? _afterUnsaved;
     private string _unsavedWhat = "continuing";
 
-    private bool EditorDirty => _editor?.IsDirty == true;
+    // A deleted strategy's editor can still be referenced after the delete; only the open strategy's edits count.
+    private bool EditorDirty => _editor?.IsDirty == true && _editor.Working?.Id == _selectedId && SelectedOutline != null;
 
     /// <summary>Runs <paramref name="then"/> now, or after the unsaved-changes question when the outline has edits.</summary>
     private bool Guard(Func<Task> then, string what)
@@ -329,11 +330,15 @@ public partial class StrategiesModal
         await FocusAsync("strategies-start");
     }
 
+    private string DeleteSentence() =>
+        $"Delete {SelectedOutline?.Name} for good? This cannot be undone." + (SelectedIsRunning ? " It is running and will be stopped." : "");
+
     private async Task AskDelete()
     {
         _askDelete = true;
         StateHasChanged();
         await Task.Yield();
+        Speak(FeedbackType.Error, DeleteSentence());
         await FocusAsync("strategies-delete-cancel");
     }
 
@@ -355,11 +360,12 @@ public partial class StrategiesModal
         _askDelete = false;
         _selectedId = string.Empty;
         _labSpecId = string.Empty;
-        _libraryMessage = $"Deleted {name}.";
+        _editor = null;
+        _libraryMessage = Outlines.Count > 0 ? $"Deleted {name}." : $"Deleted {name}. There are no saved strategies.";
         _libraryError = false;
         StateHasChanged();
         await Task.Yield();
-        await FocusAsync(Outlines.Count > 0 ? OptionId(Outlines[0].Id) : "strategies-saved-heading");
+        await FocusAsync(Outlines.Count > 0 ? OptionId(Outlines[0].Id) : "strategies-new");
     }
 
     private async Task RunBacktestAsync()
@@ -612,12 +618,22 @@ public partial class StrategiesModal
         StateHasChanged();
     }
 
-    private void RemoveStrategy(string instanceId)
+    private async Task RemoveStrategy(string instanceId)
     {
+        var rows = Coordinator.ActiveStrategies.ToList();
+        int at = rows.FindIndex(a => a.InstanceId == instanceId);
+        string name = at >= 0 ? rows[at].Strategy.Name : "The strategy";
+        // Focus goes to the row that takes its place, else the one above, else the heading.
+        string? neighbour = at < 0 ? null : at + 1 < rows.Count ? rows[at + 1].InstanceId : at > 0 ? rows[at - 1].InstanceId : null;
         Coordinator.RemoveActive(instanceId);
         _libraryMessage = null;
+        Speak(FeedbackType.StateChange, $"Removed {name}.");
         StateHasChanged();
+        await Task.Yield();
+        await FocusAsync(neighbour != null ? PauseId(neighbour) : "strategies-running-heading");
     }
+
+    private static string PauseId(string instanceId) => "strategies-pause-" + instanceId;
 
     /// <summary>
     /// Auto-detect the recommended warmup for the currently-selected backtest spec by walking

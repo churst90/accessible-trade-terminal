@@ -57,6 +57,7 @@ public class StrategiesModalTests
         public StrategyCoordinatorResult RemoveActive(string instanceId)
         {
             RemoveCalls.Add(instanceId);
+            Active.RemoveAll(a => a.InstanceId == instanceId);
             return StrategyCoordinatorResult.Ok("");
         }
 
@@ -112,7 +113,7 @@ public class StrategiesModalTests
         public AccessibleTrader.Core.Strategies.Outline.StrategyOutline? GetOutlineById(string id) =>
             Outlines.FirstOrDefault(o => o.Id == id);
         public void Upsert(AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline) => Saved[outline.Id] = outline;
-        public void RemoveOutline(string id) { Removed.Add(id); _lib.Remove(id); }
+        public void RemoveOutline(string id) { Removed.Add(id); _lib.Remove(id); Extra.RemoveAll(o => o.Id == id); Saved.Remove(id); }
         public void Save() => SaveCalls++;
         public void Reload() { }
     }

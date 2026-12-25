@@ -154,7 +154,12 @@ public partial class StrategyOutlineEditor : IDisposable
 
     private async Task OnRootKeyDown(KeyboardEventArgs e)
     {
-        if (e.CtrlKey && !e.AltKey && !e.ShiftKey && string.Equals(e.Key, "z", StringComparison.OrdinalIgnoreCase)) { UndoNow(); return; }
+        // Inside a form (or over the delete question) Ctrl+Z belongs to the field: the browser undoes the typing.
+        if (e.CtrlKey && !e.AltKey && !e.ShiftKey && string.Equals(e.Key, "z", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_form == null && !_askDelete) UndoNow();
+            return;
+        }
         if (e.Key == "F8" && !e.CtrlKey && !e.AltKey) { await NextProblemAsync(e.ShiftKey ? -1 : 1); }
     }
 
@@ -803,7 +808,7 @@ public partial class StrategyOutlineEditor : IDisposable
         string kind = _form!;
         _form = null; _formError = null;
         Speak(FeedbackType.StateChange, spoken);
-        if (kind == "member" && _memberFromCondition) { _memberFromCondition = false; OpenForm("condition", _fa, 0, false); _pendingFocus = "outline-members-list"; return; }
+        if (kind == "member" && _memberFromCondition) { _memberFromCondition = false; ReopenCondition(); return; }
         var s = kind switch { "property" => OutlineSection.Properties, "condition" => OutlineSection.Conditions, "entry" => OutlineSection.Entries, "exit" => OutlineSection.Exits, _ => OutlineSection.Limits };
         FocusRow(s, _cur[s]);
     }
@@ -816,8 +821,7 @@ public partial class StrategyOutlineEditor : IDisposable
             _memberFromCondition = false;
             if (_memberIsNew && _undo.Count > 0) { _work = _undo[^1]; _undo.RemoveAt(_undo.Count - 1); _check = null; }
             _memberIsNew = false;
-            OpenForm("condition", _fa, 0, false);
-            _pendingFocus = "outline-members-list";
+            ReopenCondition();
             return;
         }
         bool wasNew = _formIsNew;
@@ -833,6 +837,18 @@ public partial class StrategyOutlineEditor : IDisposable
     // ----- members of a condition ------------------------------------------------------------
 
     private bool _memberIsNew;
+    // The condition form's unapplied fields, kept while a member form is open so coming back does not refill them from the saved line.
+    private Dictionary<string, string>? _conditionStash;
+
+    private void StashCondition() { if (_form == "condition") _conditionStash = new Dictionary<string, string>(_vals); }
+
+    private void ReopenCondition()
+    {
+        var stash = _conditionStash; _conditionStash = null;
+        OpenForm("condition", _fa, 0, false);
+        if (stash != null) foreach (var kv in stash) _vals[kv.Key] = kv.Value;
+        _pendingFocus = "outline-members-list";
+    }
 
     private string MemberText(OutlineMember m)
     {
@@ -846,6 +862,7 @@ public partial class StrategyOutlineEditor : IDisposable
 
     private void AddMember(bool signal)
     {
+        StashCondition();
         var c = _work!.Conditions[_fa];
         var first = Catalog.All.FirstOrDefault();
         var m = signal
@@ -859,6 +876,7 @@ public partial class StrategyOutlineEditor : IDisposable
 
     private void EditMember(int i)
     {
+        StashCondition();
         _fm = i; _memberFromCondition = true; _memberIsNew = false;
         OpenForm("member", _fa, 0, false);
     }

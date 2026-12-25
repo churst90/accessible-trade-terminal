@@ -19,7 +19,7 @@ namespace AccessibleTrader.Tests.Blazor;
 /// </summary>
 public class StrategiesOutlineEditorTests
 {
-    private static StrategyOutline Fixture(string id = "o.one", string name = "Outline one")
+    internal static StrategyOutline Fixture(string id = "o.one", string name = "Outline one")
     {
         var o = new StrategyOutline(id, name, "", new OutlineProperties(StrategyExecutionMode.Suggestion, false, false),
             Array.Empty<OutlineCondition>(), Array.Empty<OutlineEntry>(), Array.Empty<OutlineLimit>(),
@@ -33,10 +33,10 @@ public class StrategiesOutlineEditorTests
         return OutlineEdits.AddLimit(o, new OutlineLimit(OutlineLimitKind.MinRewardRisk, 2));
     }
 
-    private sealed record Rig(TestContext Ctx, IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal> Cut,
+    internal sealed record Rig(TestContext Ctx, IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal> Cut,
         StrategiesModalTests.StubOutlines Outlines, IEventBus Bus, List<string> Spoken);
 
-    private static Rig Open(params StrategyOutline[] outlines)
+    internal static Rig Open(params StrategyOutline[] outlines)
     {
         var (ctx, _, _, _, bus) = StrategiesModalTests.BuildContext();
         var lib = (StrategiesModalTests.StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>();
@@ -47,12 +47,12 @@ public class StrategiesOutlineEditorTests
         return new Rig(ctx, cut, lib, bus, spoken);
     }
 
-    private static IReadOnlyList<string> Focused(Rig r) =>
+    internal static IReadOnlyList<string> Focused(Rig r) =>
         r.Ctx.JSInterop.Invocations.Where(i => i.Identifier == "accessibleTrader.focusElement").Select(i => (string)i.Arguments[0]!).ToList();
 
-    private static string[] Texts(Rig r, string listId) => r.Cut.FindAll($"#{listId} [role=option]").Select(e => e.TextContent.Trim()).ToArray();
+    internal static string[] Texts(Rig r, string listId) => r.Cut.FindAll($"#{listId} [role=option]").Select(e => e.TextContent.Trim()).ToArray();
 
-    private static void Key(Rig r, string selector, string key, bool ctrl = false, bool alt = false, bool shift = false)
+    internal static void Key(Rig r, string selector, string key, bool ctrl = false, bool alt = false, bool shift = false)
     {
         var args = new KeyboardEventArgs { Key = key, CtrlKey = ctrl, AltKey = alt, ShiftKey = shift };
         if (selector.StartsWith("#outline-list-"))
@@ -270,7 +270,7 @@ public class StrategiesOutlineEditorTests
     }
 
     /// <summary>Open the editor with two named lines in the signal catalog, so a member form has something to pick.</summary>
-    private static Rig OpenWithSignals()
+    internal static Rig OpenWithSignals()
     {
         var (ctx, _, _, _, bus) = StrategiesModalTests.BuildContext();
         var catalog = Substitute.For<ISignalCatalog>();
@@ -288,7 +288,7 @@ public class StrategiesOutlineEditorTests
         return new Rig(ctx, cut, lib, bus, spoken);
     }
 
-    private static void OpenNewMember(Rig r)
+    internal static void OpenNewMember(Rig r)
     {
         Key(r, "#outline-list-Conditions", "Enter");
         r.Cut.Find("#outline-member-add-condition").Click();

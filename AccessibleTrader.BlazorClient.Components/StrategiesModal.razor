@@ -104,8 +104,8 @@
                     @if (_askDelete && SelectedOutline is { } del)
                     {
                         <div role="group" aria-label="Delete strategy" id="strategies-delete-question">
-                            <p>Delete @del.Name for good? This cannot be undone.</p>
-                            <button type="button" id="strategies-delete-cancel" aria-label="Cancel, do not delete the strategy" @onclick="CancelDeleteAsync">Cancel</button>
+                            <p id="strategies-delete-text">@DeleteSentence()</p>
+                            <button type="button" id="strategies-delete-cancel" aria-describedby="strategies-delete-text" aria-label="Cancel, do not delete the strategy" @onclick="CancelDeleteAsync">Cancel</button>
                             <button type="button" id="strategies-delete-confirm" @onclick="ConfirmDelete">Delete @del.Name</button>
                         </div>
                     }
@@ -430,7 +430,7 @@ public class MyStrategy : BaseStrategy
 
             <section id="strategies-panel-running" role="tabpanel" aria-labelledby="strategies-tab-running"
                      hidden="@(_activeTab != "running")" style="margin-top:20px;">
-                <h3>Running strategies</h3>
+                <h3 id="strategies-running-heading" tabindex="-1">Running strategies</h3>
 
                 @if (Coordinator.ActiveStrategies.Any())
                 {
@@ -470,7 +470,7 @@ public class MyStrategy : BaseStrategy
                                         @(m.TotalSignals == 0 ? "-" : m.MaxDrawdown.ToString("P2"))
                                     </td>
                                     <td style="padding: 6px 8px; white-space: nowrap;">
-                                        <button @onclick="() => TogglePause(active.InstanceId, active.IsPaused)"
+                                        <button id="@PauseId(active.InstanceId)" @onclick="() => TogglePause(active.InstanceId, active.IsPaused)"
                                                 aria-label="@(active.IsPaused ? "Resume" : "Pause") @active.Strategy.Name strategy">
                                             @(active.IsPaused ? "Resume" : "Pause")
                                         </button>
