@@ -542,8 +542,14 @@ existing results dialog, whose first line names the rules used.
 properties with refusals, `strategy.*` orders and reads on `IStrategyContext`, `PineStrategy` as an
 `IRunnableStrategy`, and `StrategyLab pine-strategy` to print properties, refusals and trades as CSV.
 The step 4 broker landed the same day with TradingView fill rules, pyramiding, brackets, tick
-distances and OCA reduce; `pine-strategy --rules tradingview` runs on it. Nothing is checked against a
-TradingView trade list yet. Every other `strategy.*` name is refused by name at check time.
+distances and OCA reduce; `pine-strategy --rules tradingview` runs on it. Every other `strategy.*` name
+is refused by name at check time.
+
+**Checked against TradingView (2026-12-25).** The five conformance scripts and two margin probes, on
+the bars TradingView used, agree with TradingView's trade list on every field of every closed trade but
+one (1,390 trades in all); each folder's `comparison.txt` says how. Six rules were wrong or missing and
+are fixed (strategy design section 7.2, items 14 to 19). `margin_long` and `margin_short` (0 or 100)
+are now read.
 
 ## Verification
 

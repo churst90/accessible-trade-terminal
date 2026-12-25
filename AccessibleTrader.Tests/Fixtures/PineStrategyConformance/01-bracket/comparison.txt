@@ -1,0 +1,1 @@
+2026-12-25, BITSTAMP:BTCUSD 4 hour, the 6537 bars TradingView used (2024-01-01 to 2026-12-25 08:00), --rules tradingview --mintick 1: 261 of 261 trades agree on every field (ids, times, prices, quantity, commission, profit); net profit -304.26 on both.

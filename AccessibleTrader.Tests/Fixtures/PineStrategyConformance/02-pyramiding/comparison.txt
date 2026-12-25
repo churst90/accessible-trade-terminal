@@ -1,0 +1,1 @@
+2026-12-25, BITSTAMP:BTCUSD 4 hour, the 6537 bars TradingView used (2024-01-01 to 2026-12-25 08:00), --rules tradingview --mintick 1: 391 trades; the 388 closed ones agree on every field; the last 3 were still open on TradingView at capture (valued at the live price) and ours close at the last finished bar.

@@ -363,7 +363,7 @@ Matches today's backtester, so the golden fixtures hold.
 
 ### 7.2 TradingView
 
-Used to check an imported Pine strategy against TradingView's own trade list. It follows the Strategy Tester's published rules. Where the published rules are not clear, the trade lists Cody captures decide, and this list is corrected.
+Used to check an imported Pine strategy against TradingView's own trade list. It follows the Strategy Tester's published rules. Where the published rules are not clear, captured TradingView trade lists decide, and this list is corrected (items 14 to 19 came that way).
 
 1. The bar path. TradingView assumes: open, then whichever of high and low is nearer the open, then the other, then the close. If the open is closer to the high, the path is open, high, low, close. Otherwise open, low, high, close.
 2. Orders that are waiting are tested along that path. The first order whose price the path reaches fills first. So a stop and a target on the same bar are decided by the path, not by "stop first".
@@ -378,6 +378,17 @@ Used to check an imported Pine strategy against TradingView's own trade list. It
 11. `strategy.cancel` and `strategy.cancel_all` remove waiting orders.
 12. OCA groups: `cancel` cancels the others on a fill, `reduce` reduces the others by the filled size, `none` does nothing.
 13. Margin calls and the "calc on every tick" and "calc on order fills" settings are not in the first version. A strategy that sets them is refused with a reason when it is imported. They are listed so they are not forgotten.
+
+**Learned from TradingView's own trade lists (2026-12-25).** Five scripts and two probes on `BITSTAMP:BTCUSD` 4 hour, compared trade by trade (see `AccessibleTrader.Tests/Fixtures/PineStrategyConformance/*/comparison.txt`). These rules are built and agree with every closed trade but one:
+
+14. Prices sit on the symbol's tick. Market fills, gap fills, limit entries and targets round to the nearest tick (a half up). A resting stop rounds against the trader: a buy stop up, a sell stop down, a trailing stop included; that rounding also decides whether the bar reached the stop. A stop level in ticks is measured from the rounded entry.
+15. Percent-of-equity size is taken on the bar the order was given on: equity (realised result, entry commissions paid, open profit at that close) times the percent, less a cash-per-order commission, divided by that bar's close rounded to the tick, then rounded down to six decimals. The fill price plays no part.
+16. With `margin_long` or `margin_short` at 100, an entry whose size at the fill price costs more than the equity not already held on that side is not opened. At 0 it always opens. v6 defaults to 100, v5 and older to 0 (a v5 probe with no margin took all 123 entries; with 100 it took 71).
+17. A trade's commission is its entry's share plus its exit's. A cash-per-order close that ends several entries is one order, split across them by quantity.
+18. A market order in an OCA cancel group does not cancel its sibling: both fill at the open, and the second reverses the first. Resting orders are still cancelled when a sibling fills.
+19. Exit rows are named: a `strategy.exit` by its comment, else its id; a `strategy.close` by its comment, else "Close entry(s) order <id>".
+
+Not settled by the data: a trail exit entered and left within one bar was one tick above the floor (1 of 290); a short's trail rounding up, and the split of a per-order commission on a reversal, are mirrors of what was seen, not seen themselves; `strategy.close_all`'s default label.
 
 ### 7.3 What both do the same
 
@@ -466,7 +477,7 @@ An accessibility review of the builder outline (sentence reading, the short form
 
 - Each new order kind and each rule in section 7 has a test with a hand-made bar sequence that gives the right fill. Each has a sabotage.
 - Property tests: no fill price outside the bar's range except on a gap, no negative quantity, position equals the sum of fills, OCA never leaves two filled.
-- Pine `strategy.*` conformance: Cody logs in to TradingView himself and exports the list of trades and the strategy's settings for chosen scripts and symbols. Those raw exports are NEVER committed, because they come from TradingView. What is committed is the Pine source (ours), our own conclusions and, for each case, a small derived fixture: only our own run's trade list, plus a one-line statement of how it compared. The comparison runs on Cody's machine. Where it differs, the TradingView rules in section 7.2 are corrected and the case is added to the derived fixtures.
+- Pine `strategy.*` conformance: the list of trades and the strategy's settings come from TradingView for chosen scripts and symbols (since 2026-12-25 Claude reads them from the Strategy Tester's report in a TradingView session Cody logged in to; no CSV export is needed). Those raw exports are NEVER committed, because they come from TradingView. What is committed is the Pine source (ours), our own conclusions and, for each case, a small derived fixture: only our own run's trade list, plus a one-line statement of how it compared. The comparison runs on Cody's machine. Where it differs, the TradingView rules in section 7.2 are corrected and the case is added to the derived fixtures.
 - No PineTS, PyneCore or pynescript source is opened or copied.
 
 ### Step 5: builder and Strategies window
