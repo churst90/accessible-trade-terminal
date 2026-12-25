@@ -88,13 +88,9 @@ internal sealed partial class SimulatedBroker
                 var lot = leg.Lot!;
                 var closing = ManagedExitRules.ClosingSide(lot.Side);
                 if (leg.Loss is double loss)
-                    list.Add(new Candidate(0, leg.Seq, loss, StopLike: true, closing, price =>
+                    list.Add(new Candidate(0, leg.Seq, StopOnTick(loss, closing), StopLike: true, closing, price =>
                     {
                         if (!_legs.Contains(leg) || !_lots.Contains(lot)) return;
-                        // A trailing stop rounds against the trader; any other stop to the nearest tick.
-                        if (leg.Trailing)
-                            price = TradingViewFillModel.ToTick(price, _props.Mintick,
-                                Buy(lot) ? TickRounding.Down : TickRounding.Up);
                         double px = _fill.Exit(price, lot.Side, _props);
                         FillLeg(leg, lot, index, bar, px, StopReason(leg), fills, stop: true, target: false);
                     }));
@@ -119,11 +115,11 @@ internal sealed partial class SimulatedBroker
                         price => EntryFilled(p, price, slip: false)));
                     break;
                 case OrderKind.Stop:
-                    list.Add(new Candidate(2, p.Seq, o.Stop!.Value, true, o.Side,
+                    list.Add(new Candidate(2, p.Seq, StopOnTick(o.Stop!.Value, o.Side), true, o.Side,
                         price => EntryFilled(p, price, slip: true)));
                     break;
                 case OrderKind.StopLimit when !p.StopTriggered:
-                    list.Add(new Candidate(2, p.Seq, o.Stop!.Value, true, o.Side, price =>
+                    list.Add(new Candidate(2, p.Seq, StopOnTick(o.Stop!.Value, o.Side), true, o.Side, price =>
                     {
                         // The stop fires and becomes a limit order, which fills at once if the
                         // price is already inside the limit.
@@ -153,6 +149,16 @@ internal sealed partial class SimulatedBroker
         }
     }
 
+    /// <summary>
+    /// A stop order rests on the symbol's tick, rounded against the trader: a buy stop up, a sell
+    /// stop down (a long's trailing stop included). Worked out from TradingView trade lists (stop
+    /// entries and stop exits at 20-bar highs and lows with cents, and trailing exits). The
+    /// rounding also decides whether the bar reached the stop; a bar that opens through it fills
+    /// at the open, on the nearest tick.
+    /// </summary>
+    private double StopOnTick(double level, OrderSide side) =>
+        TradingViewFillModel.ToTick(level, _props.Mintick, side == OrderSide.Buy ? TickRounding.Up : TickRounding.Down);
+
     private void UpdateTrailsAt(double price)
     {
         foreach (var lot in _lots.ToList()) UpdatePriceTrails(lot, price, price);
@@ -167,6 +173,8 @@ internal sealed partial class SimulatedBroker
     private double TradingViewPercentQuantity(double signalClose)
     {
         if (!(signalClose > 0)) return 0.0;
+        // TradingView sizes from the signal close on the symbol's tick (63558.21 sizes as 63558).
+        signalClose = TradingViewFillModel.ToTick(signalClose, _props.Mintick);
         double equity = _equity;
         foreach (var lot in _lots)
             equity += (lot.Side == OrderSide.Buy ? signalClose - lot.EntryPrice : lot.EntryPrice - signalClose) * lot.Remaining;

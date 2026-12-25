@@ -115,7 +115,9 @@ internal sealed partial class SimulatedBroker
         _legs.Remove(leg);
         if (qty <= 0) return;
 
-        BookExit(lot, index, bar, qty, price, reason, leg.Spec.Id, leg.Spec.Comment ?? reason, fills, stop, target);
+        // TradingView names the exit row by the exit's comment when it has one, else by its id.
+        string label = _fill.Rules == FillRules.TradingView && leg.Spec.Comment != null ? leg.Spec.Comment : leg.Spec.Id;
+        BookExit(lot, index, bar, qty, price, reason, label, leg.Spec.Comment ?? reason, fills, stop, target);
         OcaAfterExit(leg);
 
         if (target && _lots.Contains(lot)) MoveStopsAfterFirstTarget(lot);
