@@ -69,10 +69,11 @@ public sealed class OutlineStrategyOrdersTests
         new RiskPlanResolver(null));
 
     /// <summary>Runs the bars in order, letting the test change the context before each one.</summary>
-    private static (Ctx Ctx, OutlineStrategy Strategy) Drive(StrategyOutline outline, int bars, Action<int, Ctx, OutlineStrategy>? before = null)
+    private static (Ctx Ctx, OutlineStrategy Strategy) Drive(StrategyOutline outline, int bars, Action<int, Ctx, OutlineStrategy>? before = null,
+        bool allowReverse = true, SameSideSignal sameSide = SameSideSignal.CloseAndReopen)
     {
         var strategy = Make(outline);
-        strategy.UseRunSettings(true, SameSideSignal.CloseAndReopen);
+        strategy.UseRunSettings(allowReverse, sameSide);
         strategy.Initialize(Array.Empty<Ohlcv>(), State, new Dictionary<string, object>());
         var ctx = new Ctx();
         for (int i = 0; i < bars; i++)
@@ -374,6 +375,74 @@ public sealed class OutlineStrategyOrdersTests
         var (open, _) = Drive(Base(null, new OutlineLimit(OutlineLimitKind.MaxTradesPerDay, 2)), FirstSignal + 1,
             (i, c, s) => { if (i == 3) s.OnFill(c, Entered(Data[3].Date)); });
         Assert.Single(open.Entries);
+    }
+
+    // ----- Run settings, wrap-around hours and the edges of the limits ---------------------------
+
+    private static void Holding(int i, Ctx c, OutlineStrategy _)
+    {
+        c.Position = 1;
+        c.Open = new() { Open("1", OrderSide.Buy, 2) };
+    }
+
+    [Fact]
+    public void With_reversing_off_a_signal_while_a_position_is_open_gives_nothing()
+    {
+        Assert.Empty(Drive(Base(), FirstSignal + 1, Holding, allowReverse: false).Ctx.Orders);
+        var (on, _) = Drive(Base(), FirstSignal + 1, Holding, allowReverse: true);
+        Assert.Single(on.Closes);
+        Assert.Single(on.Entries);
+    }
+
+    [Fact]
+    public void Re_arm_only_resets_the_exits_and_adds_nothing_while_the_position_is_open()
+    {
+        var (ctx, _) = Drive(Base(), FirstSignal + 1, Holding, sameSide: SameSideSignal.RearmOnly);
+        Assert.Empty(ctx.Entries);
+        Assert.Empty(ctx.Closes);
+        Assert.Equal(new[] { "1-stop", "1-tp1" }, ctx.Exits.Select(x => x.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task The_backtester_gives_the_outline_the_reverse_setting()
+    {
+        // A stop and target too far away to hit, so the position stays open and the next signal meets it.
+        var far = Base(e => e with { Exits = new[]
+        {
+            new OutlineExit(OutlineExitKind.Stop, Stop: new StopSource(StopSourceKind.PercentOfPrice, PercentValue: 60)),
+            new OutlineExit(OutlineExitKind.Targets, Rungs: new[] { new TpLadderRung(TargetSourceKind.PercentOfPrice, PercentValue: 500, ClosePortion: 1.0) })
+        } });
+        async Task<int> Trades(bool reverse) =>
+            (await new StrategyBacktester().RunAsync(Make(far), Data, new BacktestConfig(WarmupBars: 0, ReplayProfiles: false, AllowReverseOnSignal: reverse), State)).Trades.Count;
+        Assert.True(await Trades(true) >= 2);
+        Assert.Equal(1, await Trades(false));
+    }
+
+    [Fact]
+    public void Hours_that_wrap_past_midnight_let_in_a_bar_on_the_early_side_of_the_end()
+    {
+        double at = Minutes(FirstSignal);
+        Assert.True(at < 1300);
+        // Start after the signal, end after it too, start later than end: the signal is inside only by the wrap.
+        var wrapped = Base(null, new OutlineLimit(OutlineLimitKind.TradingHours, at + 100, EndValue: at + 50));
+        Assert.Single(Drive(wrapped, FirstSignal + 1).Ctx.Entries);
+    }
+
+    [Fact]
+    public void A_daily_loss_exactly_at_the_limit_refuses()
+    {
+        var outline = Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 12.5));
+        Assert.Empty(Drive(outline, FirstSignal + 1, (i, c, _) => c.EquityValue = i == 0 ? 10000 : 8750).Ctx.Entries);
+    }
+
+    [Fact]
+    public void The_wait_after_a_loss_counts_the_bars_from_the_loss_bar()
+    {
+        // The loss is booked on bar 2, the signal comes on bar 6: four bars have passed.
+        FillInfo Loss2() => new("x", "1", OrderSide.Buy, 1, 100, Data[2].Date, false, "Stop hit", 0, PositionClosed: true, RealizedPnl: -5, PositionPnl: -5, StopFill: true);
+        void Book(int i, Ctx c, OutlineStrategy s) { if (i == 2) s.OnFill(c, Loss2()); }
+        Assert.Single(Drive(Base(null, new OutlineLimit(OutlineLimitKind.WaitBarsAfterLoss, 4)), FirstSignal + 1, Book).Ctx.Entries);
+        Assert.Empty(Drive(Base(null, new OutlineLimit(OutlineLimitKind.WaitBarsAfterLoss, 5)), FirstSignal + 1, Book).Ctx.Entries);
     }
 
     // ----- Properties and the run -----------------------------------------------------------------
