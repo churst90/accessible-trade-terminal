@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Strategy builder, step 5 piece 2: the outline runs as orders, 2026-12-25.** No window yet; nothing a
+user can hear, and today's strategies run exactly as before. Built by a Sonnet agent, reviewed by Claude.
+
+- The outline can now hold: trading hours, a maximum daily loss, a drawdown halt, a wait after a losing
+  trade, a maximum number of trades a day; limit, stop and stop-limit entries priced by an offset from
+  the signal close (percent or ATR) with an optional cancel time; exits after N bars, on a condition, and
+  reversing on the other side's signal; a trail with its own ATR numbers; a size as a percent of equity;
+  several numbered entries; the pyramiding limit and the fill rules. Each has its sentence ("limit order
+  2 percent below the signal close", "after a losing trade, wait 5 bars before entering again.") and its
+  checks by place.
+- `OutlineStrategy` runs an outline through the step 4 orders (entries, brackets per entry, closes,
+  cancels). Limits work by not entering, and each refusal is counted in the run's notes.
+- An outline made from each of the 18 builder strategies in the golden trade tests gives the same trades,
+  every field, as today's path. A sabotage that made every target close the whole position turned 3 of
+  them red.
+- The backtester hands an outline the run's reverse and same-side settings and adds its notes; nothing
+  else in it changed.
+- 79 new tests; 23 sabotages by the agent (6 survived at first and got new tests) and one by Claude.
+- **Caveats.** Seventeen choices the design did not settle were made by the builder and are listed in the
+  strategy design section 14.10 for Cody; two are open questions in TODO (hours and the daily-loss day are
+  on UTC; an entry without a stop passes Check but is not run). `OutlineStrategy` has no setup events,
+  speech, higher-timeframe warm-up or live path yet. The wait after a loss may be one bar off with
+  bar-close fills; not checked. The new "targets more than 100 percent" check will flag saved strategies
+  with four default targets (TODO).
+
 **Strategy builder, step 5 piece 1: sentences and Check, 2026-12-25.** No window yet; nothing a user
 can hear. Built by a Sonnet agent, reviewed by Claude.
 
