@@ -662,8 +662,12 @@ namespace AccessibleTrader.Core.Services
                 // so it cannot reflow the toolbar, which leaves this as the only place the reason
                 // is stated in full — and speaking it is better than making the user go and read
                 // a dropdown to find out why the chart will not load.
+                // Not an interrupt. Nobody asked for it at the moment it comes: it is said when the
+                // terminal opens, where it cut off whatever the page had just said (an update's
+                // "Accessible Trader 2.19.1 is installed.", in tools/update-e2e), and after a
+                // provider is chosen, where it would cut off the screen reader reading the choice.
                 _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
-                    $"{_selectedProvider}: {ApiKeyRequiredHelp}", true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+                    $"{_selectedProvider}: {ApiKeyRequiredHelp}", Interrupt: false, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
 
                 _pipelineUpdated.OnNext(Unit.Default);
                 return;

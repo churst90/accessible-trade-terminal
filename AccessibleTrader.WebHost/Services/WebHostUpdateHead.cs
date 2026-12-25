@@ -26,7 +26,14 @@ namespace AccessibleTrader.WebHost.Services
             _lifetime = lifetime;
             _logger = logger;
             _chimePath = Path.Combine(paths.AppDataDirectory, "sounds", UpdateChime.FileName);
-            HandOver = new UpdateHandOver(_lifetime.StopApplication);
+            HandOver = new UpdateHandOver(_lifetime.StopApplication)
+            {
+                // Longer than the host's own shutdown timeout, so "did not close" is said only when
+                // the server is still running after the host has given up waiting for it. At 30
+                // seconds, the same as the timeout, it raced a slow stop and was said, in the
+                // tools/update-e2e run, while the server was already on its way out.
+                StopWait = new HostOptions().ShutdownTimeout + TimeSpan.FromSeconds(15),
+            };
         }
 
         /// <summary>Starts the launcher and stops the server.</summary>
@@ -63,7 +70,7 @@ namespace AccessibleTrader.WebHost.Services
 
         public Task<string> HandOverAsync(UpdateRestartPlan plan)
         {
-            _logger.LogInformation("Handing over for the update: {File} {Code}.", plan.FileName, plan.ExitCode);
+            _logger.LogInformation("Handing over for the update to {File}, exit code {Code}.", plan.FileName ?? "the starter", plan.ExitCode);
             return HandOver.RunAsync(plan);
         }
 

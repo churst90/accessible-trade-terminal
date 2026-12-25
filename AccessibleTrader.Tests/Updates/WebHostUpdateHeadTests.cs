@@ -47,6 +47,7 @@ public sealed class WebHostUpdateHeadTests : IDisposable
         public readonly WebHostUpdateHead Head;
         public readonly List<ProcessStartInfo> Started = new();
         public int? ExitCode;
+        public readonly TimeSpan BuiltStopWait;
         private readonly ServiceProvider _sp;
         private readonly HeadlessSession _session;
 
@@ -65,6 +66,7 @@ public sealed class WebHostUpdateHeadTests : IDisposable
             Head = new WebHostUpdateHead(Presenter, _session, Lifetime, paths, NullLogger<WebHostUpdateHead>.Instance);
             Head.HandOver.Start = info => { Started.Add(info); return Process.GetCurrentProcess(); };
             Head.HandOver.SetExitCode = c => ExitCode = c;
+            BuiltStopWait = Head.HandOver.StopWait;
             Head.HandOver.StopWait = TimeSpan.Zero;
         }
 
@@ -125,6 +127,14 @@ public sealed class WebHostUpdateHeadTests : IDisposable
         Assert.Empty(rig.Started);
         Assert.Equal(75, rig.ExitCode);
         rig.Lifetime.Received(1).StopApplication();
+    }
+
+    [Fact]
+    public void It_says_the_terminal_did_not_close_only_after_the_host_has_given_up()
+    {
+        using var rig = new Rig(_root);
+        Assert.True(rig.BuiltStopWait > new HostOptions().ShutdownTimeout,
+            $"waits {rig.BuiltStopWait}, the host {new HostOptions().ShutdownTimeout}");
     }
 
     [Fact]

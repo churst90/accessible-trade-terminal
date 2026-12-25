@@ -574,6 +574,10 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
+// Open browser sessions are closed the moment the server starts stopping; without it every stop
+// with a tab open took 30 seconds. See SocketsCloseOnStop.
+app.UseMiddleware<SocketsCloseOnStop>();
+
 // Route AFTER UsePathBase, explicitly. Without this, WebApplication auto-inserts
 // endpoint routing at the very START of the pipeline, which matches against the
 // still-prefixed path (/terminal/..., /app/...). GETs survive that by accident —
