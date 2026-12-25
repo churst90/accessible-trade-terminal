@@ -63,6 +63,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     // The market's own clock (14.10 item 18): trading hours and the day of "trades a day" and
     // "daily loss" are read on it. UTC until the run says otherwise.
     private TimeZoneInfo _clock = TimeZoneInfo.Utc;
+    private TimeZoneInfo _marketClock = TimeZoneInfo.Utc;
     private TimeZoneInfo? _clockOverride;
 
     private bool _allowReverse = true;
@@ -130,7 +131,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     public void Initialize(IReadOnlyList<Ohlcv> history, WorkspaceState state, IDictionary<string, object> parameterValues)
     {
         // The run's market is the chart's (the workspace state). A host that knows better calls UseClock.
-        _clock = _clockOverride ?? MarketEventChartZone.For(state.SelectedMarketType);
+        _marketClock = MarketEventChartZone.For(state.SelectedMarketType);
+        _clock = _clockOverride ?? _marketClock;
         _states = NewStates();
         _skips.Clear();
         _skipOrder.Clear();
@@ -154,7 +156,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     public void UseClock(TimeZoneInfo? clock)
     {
         _clockOverride = clock;
-        _clock = clock ?? _clock;
+        _clock = clock ?? _marketClock;
     }
 
     /// <summary>The clock in use: the market's (New York for stock, index, options, futures and bonds), otherwise UTC.</summary>

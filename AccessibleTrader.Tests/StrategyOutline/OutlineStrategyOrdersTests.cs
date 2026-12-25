@@ -653,6 +653,18 @@ public sealed class OutlineStrategyOrdersTests
         Assert.Equal(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern, stock.Clock);
     }
 
+    [Fact]
+    public void Clearing_the_hosts_clock_goes_back_to_the_markets()
+    {
+        if (!NewYorkKnown) return;
+        var crypto = Make(Base());
+        crypto.Initialize(Array.Empty<Ohlcv>(), In(MarketType.Crypto), new Dictionary<string, object>());
+        crypto.UseClock(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern);
+        Assert.Equal(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern, crypto.Clock);
+        crypto.UseClock(null);
+        Assert.Equal(TimeZoneInfo.Utc, crypto.Clock);
+    }
+
     private static FillInfo EnteredAt(DateTime t) => new("e", "1", OrderSide.Buy, 1, 100, t, true, "", 0);
 
     private static bool EntersWithOneTradeToday(DateTime fillUtc, DateTime signalBarUtc, MarketType market) =>
