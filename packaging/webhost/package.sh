@@ -60,7 +60,15 @@ esac
 server="$publish_dir/AccessibleTrader.WebHost"
 [ -f "$server" ] || { echo "AccessibleTrader.WebHost is not in $publish_dir. Point --publish-dir at the WebHost's publish output for $rid." >&2; exit 1; }
 
-work="${RUNNER_TEMP:-$(mktemp -d)}/att-webhost-package-$rid"
+# CI clears RUNNER_TEMP itself; a local run's own temp folder goes when the script ends (it used to
+# stay, 165 MB a package, until /tmp filled).
+if [ -n "${RUNNER_TEMP:-}" ]; then
+    work="$RUNNER_TEMP/att-webhost-package-$rid"
+else
+    own_tmp=$(mktemp -d)
+    trap 'rm -rf "${own_tmp:?}"' EXIT
+    work="$own_tmp/att-webhost-package-$rid"
+fi
 rm -rf "$work"
 mkdir -p "$work/stage"
 
