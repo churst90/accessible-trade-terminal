@@ -251,6 +251,22 @@ public sealed class OutlineOnlyStrategyTests : IDisposable
         Assert.IsType<OutlineStrategy>(running.Strategy);
     }
 
+    // A restart must not change who places the orders: a Suggestion strategy that came back as
+    // Auto would trade the account by itself. Both modes, so neither can be a fixed default.
+    [Theory]
+    [InlineData(StrategyExecutionMode.Suggestion)]
+    [InlineData(StrategyExecutionMode.Auto)]
+    public async Task The_auto_loader_keeps_the_outline_execution_mode(StrategyExecutionMode mode)
+    {
+        var rig = WithOutlineOnly(_dir, auto: true);
+        var o = rig.Library.GetOutlineById("two")!;
+        rig.Library.Upsert(o with { Properties = o.Properties with { ExecutionMode = mode } });
+
+        await rig.Loader().LoadAllAsync();
+
+        Assert.Equal(mode, Assert.Single(rig.Engine.ActiveStrategies).ExecutionMode);
+    }
+
     [Fact]
     public async Task The_auto_loader_leaves_an_unarmed_outline_only_strategy_alone()
     {
