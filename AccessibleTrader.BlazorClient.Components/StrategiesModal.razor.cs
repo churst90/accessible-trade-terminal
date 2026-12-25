@@ -118,9 +118,93 @@ public partial class StrategiesModal
     /// <summary>Escape: cancel an open question first, then close the window.</summary>
     private async Task BackOutAsync()
     {
+        if (_askUnsaved) { await CancelUnsavedAsync(); return; }
         if (_askDelete) { await CancelDeleteAsync(); return; }
         if (_askAuto) { await CancelAutoAsync(); return; }
+        if (_editor != null && await _editor.BackOutAsync()) return;
+        RequestClose();
+    }
+
+    // ----- the outline editor and its unsaved-changes question ---------------------------------
+
+    private StrategyOutlineEditor? _editor;
+    private bool _askUnsaved;
+    private Func<Task>? _afterUnsaved;
+    private string _unsavedWhat = "continuing";
+
+    private bool EditorDirty => _editor?.IsDirty == true;
+
+    /// <summary>Runs <paramref name="then"/> now, or after the unsaved-changes question when the outline has edits.</summary>
+    private bool Guard(Func<Task> then, string what)
+    {
+        if (!EditorDirty) return false;
+        _afterUnsaved = then; _unsavedWhat = what; _askUnsaved = true;
+        Speak(FeedbackType.Error, UnsavedSentence());
+        _ = FocusAsync("strategies-unsaved-save");
+        return true;
+    }
+
+    private string UnsavedSentence() => $"{_editor?.Working?.Name} has unsaved changes. Save them before {_unsavedWhat}?";
+
+    private void RequestClose()
+    {
+        if (Guard(() => { Close(); return Task.CompletedTask; }, "closing")) return;
         Close();
+    }
+
+    private async Task CancelUnsavedAsync()
+    {
+        _askUnsaved = false; _afterUnsaved = null;
+        Speak(FeedbackType.StateChange, "Cancelled. Your changes are still there.");
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("outline-save");
+    }
+
+    private async Task SaveAndContinueAsync()
+    {
+        if (_editor != null) await _editor.SaveAsync();
+        await ContinueAfterUnsavedAsync();
+    }
+
+    private async Task DiscardAndContinueAsync()
+    {
+        _editor?.Discard();
+        await ContinueAfterUnsavedAsync();
+    }
+
+    private async Task ContinueAfterUnsavedAsync()
+    {
+        var then = _afterUnsaved;
+        _askUnsaved = false; _afterUnsaved = null;
+        if (then != null) await then();
+    }
+
+    private Task OnOutlineSaved(StrategyOutline saved)
+    {
+        _libraryMessage = $"Saved {saved.Name}.";
+        _spokenLibrary = _libraryMessage;
+        return Task.CompletedTask;
+    }
+
+    private async Task NewStrategyAsync()
+    {
+        if (Guard(NewStrategyAsync, "starting a new strategy")) return;
+        int n = Outlines.Count + 1;
+        string name;
+        do { name = n == 1 ? "New strategy" : $"New strategy {n}"; n++; }
+        while (Outlines.Any(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase)));
+        var now = DateTime.UtcNow;
+        var outline = new StrategyOutline(Guid.NewGuid().ToString("N"), name, "",
+            new OutlineProperties(StrategyExecutionMode.Suggestion, false, false),
+            Array.Empty<OutlineCondition>(), Array.Empty<OutlineEntry>(), Array.Empty<OutlineLimit>(),
+            Array.Empty<string>(), null, null, now, now);
+        OutlineLibrary.Upsert(outline);
+        OutlineLibrary.Save();
+        _libraryMessage = $"Created {name}. It is empty. Add a condition to begin.";
+        await SelectAsync(outline.Id);
+        _askUnsaved = false;
+        await FocusAsync("outline-conditions-add");
     }
 
     private async Task FocusAsync(string id)
@@ -182,6 +266,7 @@ public partial class StrategiesModal
 
     private async Task SelectAsync(string id)
     {
+        if (id != _selectedId && Guard(() => SelectAsync(id), "opening another strategy")) return;
         _selectedId = id;
         _labSpecId = id;
         _askDelete = false;
@@ -195,6 +280,7 @@ public partial class StrategiesModal
 
     private async Task StartSelectedAsync()
     {
+        if (Guard(StartSelectedAsync, "starting it")) return;
         var o = SelectedOutline;
         if (o == null) return;
         if (SelectedIsRunning)
@@ -271,6 +357,7 @@ public partial class StrategiesModal
 
     private async Task RunBacktestAsync()
     {
+        if (Guard(RunBacktestAsync, "running the backtest")) return;
         _btRunning = true;
         _btResult = null;
         _btMessage = null;

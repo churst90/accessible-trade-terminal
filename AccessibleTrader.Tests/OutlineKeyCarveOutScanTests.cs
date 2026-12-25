@@ -25,7 +25,7 @@ public class OutlineKeyCarveOutScanTests
     public void KeyboardJs_releases_the_three_keys_inside_the_outline_before_it_cancels_anything()
     {
         string js = File.ReadAllText(Path.Combine(Components(), "wwwroot", "js", "keyboard.js"));
-        int carve = js.IndexOf("data-owns-keys=\"outline\"", StringComparison.Ordinal);
+        int carve = js.IndexOf("closest('[data-owns-keys=\"outline\"]')", StringComparison.Ordinal);
         Assert.True(carve > 0, "keyboard.js has no carve-out for [data-owns-keys=\"outline\"].");
         string block = js.Substring(carve, 500);
         Assert.Contains("ArrowUp", block);

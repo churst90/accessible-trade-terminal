@@ -17,7 +17,7 @@
 
 @if (_isVisible)
 {
-    <div class="modal-overlay" role="none" @onclick="Close">
+    <div class="modal-overlay" role="none" @onclick="RequestClose">
         <div class="modal-content"
              role="dialog" data-modal-name="Strategies"
              aria-modal="true"
@@ -68,11 +68,15 @@
 
                     @if (SelectedOutline is { } sel)
                     {
-                        <h3 id="strategies-name-heading">@sel.Name</h3>
-                        <p id="strategies-summary">@OutlineSentences.Summary(sel)</p>
                         @if (IsNotMigrated(sel))
                         {
+                            <h3 id="strategies-name-heading">@sel.Name</h3>
+                            <p id="strategies-summary">@OutlineSentences.Summary(sel)</p>
                             <p id="strategies-not-migrated">@NotMigratedReason(sel)</p>
+                        }
+                        else
+                        {
+                            <StrategyOutlineEditor @ref="_editor" Source="sel" OnSaved="OnOutlineSaved" />
                         }
                         @if (!string.IsNullOrEmpty(sel.Description))
                         {
@@ -88,6 +92,15 @@
                         <GatedButton ElementId="strategies-run-backtest" class="primary" OnClick="RunBacktestAsync" Gate="BacktestGate">@(_btRunning ? "Running backtest..." : "Run backtest")</GatedButton>
                     </div>
 
+                    @if (_askUnsaved)
+                    {
+                        <div role="group" aria-label="Unsaved changes" id="strategies-unsaved-question">
+                            <p>@UnsavedSentence()</p>
+                            <button type="button" id="strategies-unsaved-save" @onclick="SaveAndContinueAsync">Save and continue</button>
+                            <button type="button" id="strategies-unsaved-discard" @onclick="DiscardAndContinueAsync">Discard changes</button>
+                            <button type="button" id="strategies-unsaved-cancel" @onclick="CancelUnsavedAsync">Cancel</button>
+                        </div>
+                    }
                     @if (_askDelete && SelectedOutline is { } del)
                     {
                         <div role="group" aria-label="Delete strategy" id="strategies-delete-question">
@@ -106,6 +119,7 @@
                     }
                 }
 
+                <button type="button" id="strategies-new" @onclick="NewStrategyAsync">New strategy</button>
                 @if (!string.IsNullOrEmpty(_libraryMessage))
                 {
                     <p id="strategies-status">@_libraryMessage</p>
@@ -607,7 +621,7 @@ public class MyStrategy : BaseStrategy
             </section>
 
             <div style="margin-top: 28px; display: flex; justify-content: flex-end;">
-                <button id="strategies-close" @onclick="Close">Close</button>
+                <button id="strategies-close" @onclick="RequestClose">Close</button>
             </div>
         </div>
     </div>

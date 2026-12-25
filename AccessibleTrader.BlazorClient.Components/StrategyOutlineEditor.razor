@@ -1,0 +1,150 @@
+@using AccessibleTrader.Core.Strategies.Outline
+@using AccessibleTrader.Core.Services.Strategies
+@using Microsoft.AspNetCore.Components.Web
+
+@if (_work != null)
+{
+    <div id="outline-root" data-owns-keys="outline" @onkeydown="OnRootKeyDown">
+        <h3 id="strategies-name-heading">@_work.Name</h3>
+        <p id="strategies-summary">@OutlineSentences.Summary(_work, _check)@(IsDirty ? " Unsaved changes." : "")</p>
+
+        <div role="toolbar" aria-label="Outline actions" id="outline-toolbar" style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;">
+            <GatedButton ElementId="outline-undo" Gate="UndoGate" OnClick="UndoNow">Undo</GatedButton>
+            <GatedButton ElementId="outline-check" Gate="() => null" OnClick="CheckNow">Check</GatedButton>
+            <GatedButton ElementId="outline-read" Gate="() => null" OnClick="ReadOutlineAsync">@(_reading ? "Reading, Escape stops" : "Read outline")</GatedButton>
+            <GatedButton ElementId="outline-save" Gate="SaveGate" OnClick="SaveAsync">Save</GatedButton>
+        </div>
+
+        @if (_check is { Problems.Count: > 0 })
+        {
+            <div id="outline-problems">
+                <h4 id="outline-problems-heading">Problems</h4>
+                <ul aria-labelledby="outline-problems-heading">
+                    @foreach (var p in _check.Problems)
+                    {
+                        <li>@p.ToString()</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @if (_askDelete)
+        {
+            <div role="group" aria-label="Delete line" id="outline-delete-question">
+                <p>@_askText</p>
+                <button type="button" id="outline-delete-cancel" @onclick="CancelDelete">Cancel</button>
+                <button type="button" id="outline-delete-confirm" @onclick="ConfirmDelete">Delete</button>
+            </div>
+        }
+
+        @if (_form != null)
+        {
+            <form id="outline-form" aria-label="@FormTitle().TrimEnd('.')" @onsubmit="ApplyFormAsync" @onsubmit:preventDefault="true">
+                <h4>@FormTitle().TrimEnd('.')</h4>
+                @foreach (var f in Fields())
+                {
+                    <div class="modal-row">
+                        <label for="outline-f-@f.Key">@f.Label</label>
+                        @if (f.Type == "select")
+                        {
+                            <select id="outline-f-@f.Key" value="@V(f.Key)" @onchange="e => SetVal(f.Key, e)">
+                                @if (f.Options!.All(o => o.Value != V(f.Key)))
+                                {
+                                    <option value="@V(f.Key)">@(string.IsNullOrEmpty(V(f.Key)) ? "none chosen" : V(f.Key))</option>
+                                }
+                                @foreach (var o in f.Options!)
+                                {
+                                    <option value="@o.Value" selected="@(o.Value == V(f.Key))">@o.Text</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input id="outline-f-@f.Key" type="@(f.Type == "number" ? "text" : "text")" inputmode="@(f.Type == "number" ? "decimal" : "text")"
+                                   value="@V(f.Key)" @onchange="e => SetVal(f.Key, e)" />
+                        }
+                    </div>
+                }
+                @if (_form == "condition" && !_formIsNew || _form == "condition")
+                {
+                    <h5 id="outline-members-heading">Members</h5>
+                    <div role="listbox" id="outline-members-list" aria-labelledby="outline-members-heading" tabindex="0">
+                        @for (int i = 0; i < _work.Conditions[_fa].Members.Count; i++)
+                        {
+                            int k = i;
+                            <div role="option" id="outline-member-@k" tabindex="@(k == _memberCur ? "0" : "-1")" aria-selected="@(k == _memberCur ? "true" : "false")"
+                                 @onclick="() => _memberCur = k"
+                                 @onkeydown="e => OnMemberKey(k, e)" @onkeydown:stopPropagation="true">@MemberText(_work.Conditions[_fa].Members[k])</div>
+                        }
+                    </div>
+                    <div role="group" aria-label="Member actions">
+                        <button type="button" id="outline-member-add-signal" @onclick="() => AddMember(true)">Add signal</button>
+                        <button type="button" id="outline-member-add-condition" @onclick="() => AddMember(false)">Add condition</button>
+                        <GatedButton ElementId="outline-member-edit" Gate="MemberGate" OnClick="() => EditMember(_memberCur)">Edit member</GatedButton>
+                        <GatedButton ElementId="outline-member-remove" Gate="MemberGate" OnClick="() => RemoveMember(_memberCur)">Remove member</GatedButton>
+                        <GatedButton ElementId="outline-member-up" Gate="MemberGate" OnClick="() => MoveMember(_memberCur, -1)">Move member up</GatedButton>
+                        <GatedButton ElementId="outline-member-down" Gate="MemberGate" OnClick="() => MoveMember(_memberCur, 1)">Move member down</GatedButton>
+                    </div>
+                }
+                @if (_formError != null)
+                {
+                    <p id="outline-form-error" tabindex="-1">@_formError</p>
+                }
+                <button type="submit" id="outline-form-apply">Apply</button>
+                <button type="button" id="outline-form-cancel" @onclick="CancelFormAsync">Cancel</button>
+            </form>
+        }
+
+        @foreach (var s in new[] { OutlineSection.Properties, OutlineSection.Conditions, OutlineSection.Entries, OutlineSection.Exits, OutlineSection.Limits })
+        {
+            var lines = LinesOf(s);
+            var section = s;
+            <section aria-labelledby="outline-h-@s">
+                <h4 id="outline-h-@s">@s (@lines.Count)</h4>
+                @if (lines.Count == 0)
+                {
+                    <p id="outline-empty-@s" style="color: var(--text-muted);">No @s.ToString().ToLowerInvariant() yet.</p>
+                }
+                else
+                {
+                    <div role="listbox" id="outline-list-@s" aria-labelledby="outline-h-@s" @onkeydown="e => OnListKeyDown(section, e)">
+                        @for (int i = 0; i < lines.Count; i++)
+                        {
+                            int row = i;
+                            <div role="option" id="@OptId(s, i)" tabindex="@(i == CurIndex(s) ? "0" : "-1")"
+                                 aria-selected="@(i == CurIndex(s) ? "true" : "false")"
+                                 @onclick="() => SelectRow(section, row)">@lines[i].Sentence</div>
+                        }
+                    </div>
+                }
+                <div role="toolbar" aria-label="@s actions" id="outline-toolbar-@s" @onkeydown="e => OnToolbarKeyDown(section, e)" style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 12px;">
+                    @foreach (var a in ToolbarActions(s))
+                    {
+                        string key = a.Key;
+                        <GatedButton ElementId="@BtnId(s, key)" tabindex="@(BtnId(s, key) == ToolbarStop(s) ? "0" : "-1")"
+                                     Gate="() => Gate(section, key)" OnClick="() => ToolbarClick(section, key)">@a.Label</GatedButton>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private string? MemberGate() => _work!.Conditions[_fa].Members.Count == 0 ? "This condition has no members yet." : null;
+
+    private async Task OnMemberKey(int i, KeyboardEventArgs e)
+    {
+        if (e.AltKey && !e.CtrlKey && (e.Key == "ArrowUp" || e.Key == "ArrowDown")) { MoveMember(i, e.Key == "ArrowUp" ? -1 : 1); _pendingFocus = "outline-member-" + _memberCur; return; }
+        int n = _work!.Conditions[_fa].Members.Count;
+        if (e.CtrlKey || e.AltKey || n == 0) return;
+        switch (e.Key)
+        {
+            case "ArrowDown": _memberCur = Math.Min(i + 1, n - 1); _pendingFocus = "outline-member-" + _memberCur; break;
+            case "ArrowUp": _memberCur = Math.Max(i - 1, 0); _pendingFocus = "outline-member-" + _memberCur; break;
+            case "Enter": EditMember(i); break;
+            case "Delete": RemoveMember(i); break;
+        }
+        await Task.CompletedTask;
+    }
+}

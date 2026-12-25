@@ -24,6 +24,7 @@ using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Strategies;
 using AccessibleTrader.StrategyLab.Catalogue;
 using Bunit;
+using NSubstitute;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -100,13 +101,19 @@ public class StrategiesModalTests
         public List<string> Removed { get; } = new();
         public StubOutlines(StubLibrary lib) => _lib = lib;
         public List<AccessibleTrader.Core.Strategies.Outline.StrategyOutline> Extra { get; } = new();
+        public Dictionary<string, AccessibleTrader.Core.Strategies.Outline.StrategyOutline> Saved { get; } = new();
+        public int SaveCalls { get; private set; }
         public IReadOnlyList<AccessibleTrader.Core.Strategies.Outline.StrategyOutline> Outlines =>
-            _lib.All.Select(sp => new AccessibleTrader.Core.Strategies.Outline.OutlineMigrator().Migrate(sp)).Concat(Extra).ToList();
+            _lib.All.Select(sp => new AccessibleTrader.Core.Strategies.Outline.OutlineMigrator().Migrate(sp))
+                .Select(o => Saved.TryGetValue(o.Id, out var kept) ? kept : o)
+                .Concat(Extra.Select(o => Saved.TryGetValue(o.Id, out var kept) ? kept : o))
+                .Concat(Saved.Values.Where(v => !_lib.All.Any(sp => sp.Id == v.Id) && !Extra.Any(x => x.Id == v.Id)))
+                .ToList();
         public AccessibleTrader.Core.Strategies.Outline.StrategyOutline? GetOutlineById(string id) =>
             Outlines.FirstOrDefault(o => o.Id == id);
-        public void Upsert(AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline) { }
+        public void Upsert(AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline) => Saved[outline.Id] = outline;
         public void RemoveOutline(string id) { Removed.Add(id); _lib.Remove(id); }
-        public void Save() { }
+        public void Save() => SaveCalls++;
         public void Reload() { }
     }
 
@@ -145,6 +152,9 @@ public class StrategiesModalTests
         ctx.Services.AddSingleton<IOutlineLibrary>(new StubOutlines(lib));
         ctx.Services.AddSingleton<IWorkspaceStore>(store);
         ctx.Services.AddSingleton(bus);
+        var catalog = NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Strategies.ISignalCatalog>();
+        catalog.All.Returns(new List<SignalDescriptor>());
+        ctx.Services.AddSingleton(catalog);
         // Lab tab (Part: in-app research harness) injects ILabRunner.
         ctx.Services.AddSingleton(NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Strategies.ILabRunner>());
         // The modal calls JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", ...)
