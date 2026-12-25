@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Pine Script indicator's `alertcondition` is an alert you can set** (2026-12-25, Pine phase 11 part 1). Each
+  `alertcondition` was a hidden, muted part of the indicator that nothing could watch. The alerts manager (Alt+J)
+  now lists it in Component as "{title} (alert condition)" and offers one condition, "Is true (the script's
+  condition holds), once per bar" (`AlertCondition.IsTrue`, saved by name), with no level. The Name is filled in
+  with the title and a "Message when it fires" field with the script's message (`ComponentConfig.PineAlertMessage`;
+  TradingView's stand-in "Alert Fired!" counts as no message); a name or message the user typed is kept across
+  components, a name the dialog filled is cleared aloud when the user moves to an ordinary line, and after Add
+  the name is left empty so a second Add cannot make a twin unheard. It fires once for the bar the value is 1,
+  saying "{name}: {message}" with TradingView's placeholders filled from that bar (`ScriptAlertMessage`:
+  close, open, high, low, volume, time and timenow in ISO UTC, ticker as our symbol, exchange as the provider,
+  interval as Pine's `timeframe.period`, `plot_N`, `plot("title")`; numbers as plain digits; an unknown
+  placeholder said as written), or "{name}: condition met." Reviewed by the accessibility lead: the hint names
+  the braces in words ("Words in double curly braces, such as {{close}} ...") because screen readers rarely say
+  them, and is there with the field empty; the field is announced when it appears ("Message filled in from the
+  script.", "No message from the script.", "Your message kept.") and never read out; the title is not said twice
+  when the option just read already says it. Caveats: whether TradingView's `{{plot_N}}` counts only `plot()`
+  lines (ours) or every output is unverified; `{{ticker}}` is "BTC/USDT" where TradingView says "BTCUSDT"; a
+  name the user blanks is filled in again (announced) on the next change of target or indicator (lead's
+  "consider", not done); the server's no-chart monitor still does not watch imported scripts (already said at
+  startup); `alert()` calls are part 2. Not heard, and never run in a browser. Guards: `PineAlertConditionTests`
+  (provider, evaluator, placeholders, once per bar, save and load) and `AlertsModalScriptAlertTests`;
+  28 sabotages, all red (20 over the feature, 8 over the review fixes).
 - **A plugin's own reason for an empty chart is heard on the first load** (2026-12-25). A plugin says why it has
   nothing on its error stream ("AssetFeed needs a key"), but that stream was only listened to once live updates
   started, and an empty load stops before they start. So the first load of such a chart said only "No data for

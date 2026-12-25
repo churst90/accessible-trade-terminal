@@ -566,6 +566,7 @@ namespace AccessibleTrader.Core.Services
                 ScriptLine = meta.ScriptLine,
                 ScriptOutputName = meta.ScriptOutputName,
                 PineTitle = meta.PineTitle,
+                PineAlertMessage = meta.PineAlertMessage,
                 PineText = meta.PineText,
                 PineFallbackName = meta.PineFallbackName,
                 PineFormat = meta.PineFormat,

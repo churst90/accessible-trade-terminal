@@ -557,7 +557,13 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             meta.IsVisible = false;
             meta.DefaultIsMuted = true;
         }
-        if (kind == PinePlotKind.AlertCondition) meta.DefaultIsDrawn = false;
+        if (kind == PinePlotKind.AlertCondition)
+        {
+            meta.DefaultIsDrawn = false;
+            // TradingView's stand-in for a missing message says nothing; the alert says "condition met".
+            meta.PineAlertMessage = plot.AlertMessage is { Length: > 0 } message
+                && message != PineOutputDefaults.AlertMessage ? message : null;
+        }
 
         string? staticColour = StaticColour(plot);
         meta.DefaultColorHex = staticColour;

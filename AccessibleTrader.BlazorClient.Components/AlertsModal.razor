@@ -84,6 +84,7 @@
                     <input id="alert-name"
                            type="text"
                            @bind="_newAlertName"
+                           @bind:after="OnNameTyped"
                            placeholder="e.g. Price crosses 50000" />
                 </div>
                 <div class="modal-row">
@@ -174,6 +175,20 @@
                         }
                     </select>
                 </div>
+                @if (_newAlertCondition == AlertCondition.IsTrue)
+                {
+                    @* A script's alertcondition: what it says when it fires, filled in with the
+                       script's own message and the user's to change. *@
+                    <div class="modal-row">
+                        <label for="alert-message">Message when it fires:</label>
+                        <input id="alert-message"
+                               type="text"
+                               aria-describedby="alert-message-hint"
+                               @bind="_newAlertMessage"
+                               @bind:after="OnMessageTyped" />
+                        <span id="alert-message-hint" style="font-size:0.85rem; color:var(--text-muted); margin-left:8px;">@MessageHint</span>
+                    </div>
+                }
                 @if (IsZoneCondition)
                 {
                     @* Only the zones this indicator has — its own overbought / oversold lines, from
@@ -353,6 +368,14 @@
     private bool _thresholdTyped;
     private double? _currentReading;
 
+    // A script alert's message and name: filled in from the script's alertcondition until the
+    // user types one, and never overwritten after that (as the threshold is).
+    private string _newAlertMessage = "";
+    private bool _messageTyped;
+    private bool _nameTyped;
+    private bool _nameFilled;
+    private bool _scriptAlertShown;
+
     // Indicator / component / zone selection. These three fields did not exist, which is
     // why every Target=Indicator and every zone alert was permanently silent. The indicator
     // is held by series ID since 2026-10-09 — by code, the picker could not tell an SMA 20
@@ -428,7 +451,27 @@
     private bool IsLeftOut(ComponentConfig c) => ChosenSeries?.Config.ExcludedComponents.Contains(c) == true;
 
     private string ComponentChoiceLabel(ComponentConfig c) =>
-        IsLeftOut(c) ? $"{ComponentLabel(c)} (left out)" : ComponentLabel(c);
+        (IsScriptAlert(c) ? $"{ComponentLabel(c)} (alert condition)" : ComponentLabel(c))
+        + (IsLeftOut(c) ? " (left out)" : "");
+
+    /// <summary>A Pine script's <c>alertcondition</c>: 1 where its condition holds, 0 where it
+    /// does not. The only question to ask of it is whether it is true.</summary>
+    private static bool IsScriptAlert(ComponentConfig? c) => c?.PineKind == "alert";
+
+    private ComponentConfig? ChosenComponent =>
+        _newAlertTarget == AlertTarget.Indicator && !string.IsNullOrEmpty(_newAlertComponentName)
+            ? ComponentsOfChosenIndicator.FirstOrDefault(c => c.Name.Equals(_newAlertComponentName, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    /// <summary>Said beside the Message field and read with it.</summary>
+    /// Screen readers rarely say braces, so the placeholder sentence names them in words, and it is
+    /// there with the field empty too: that is when someone is about to write a message.
+    private string MessageHint =>
+        (_messageTyped ? "Your own message. "
+            : !string.IsNullOrWhiteSpace(ChosenComponent?.PineAlertMessage) ? "Filled in with the script's message. "
+            : "The script gives no message, so this starts empty. ")
+        + "If left empty, the alert says condition met. "
+        + "Words in double curly braces, such as {{close}} or {{ticker}}, are replaced with live values when it fires.";
 
     private static string SeriesLabel(ChartSeries s) =>
         !string.IsNullOrWhiteSpace(s.FriendlyName) ? s.FriendlyName
@@ -450,6 +493,7 @@
     {
         get
         {
+            if (IsScriptAlert(ChosenComponent)) return new[] { AlertCondition.IsTrue };
             var list = new List<AlertCondition> { AlertCondition.CrossesAbove, AlertCondition.CrossesBelow, AlertCondition.Touches };
             if (_newAlertTarget is AlertTarget.Candle or AlertTarget.Indicator)
                 list.Add(AlertCondition.ChangesDirection);
@@ -497,6 +541,7 @@
         AlertCondition.Reversal => $"Reversal (a {BarNoun} the other way){WhenKnown}",
         AlertCondition.EntersZone => "Enters zone",
         AlertCondition.ExitsZone => "Exits zone",
+        AlertCondition.IsTrue => "Is true (the script's condition holds), once per bar",
         _ => c.ToString(),
     };
 
@@ -616,6 +661,12 @@
         var said = ReconcileChoices();
         PrefillThreshold();
         var comp = ComponentsOfChosenIndicator.FirstOrDefault(c => c.Name.Equals(_newAlertComponentName, StringComparison.OrdinalIgnoreCase));
+        // The option just read out already says the script alert's title; once is enough.
+        if (IsScriptAlert(comp))
+        {
+            string filled = $"Name filled in: {ComponentLabel(comp!)}.";
+            said = said.Select(s => s == filled ? "Name filled in." : s).ToList();
+        }
         Say(comp != null ? ComponentChoiceLabel(comp) : "No component", said);
     }
 
@@ -702,8 +753,52 @@
             }
             _newAlertLineKey = lineKey;
         }
+
+        // A script alert brings its own name and message; neither replaces one the user typed.
+        var comp = ChosenComponent;
+        if (IsScriptAlert(comp))
+        {
+            string title = ComponentLabel(comp!);
+            if (!_nameTyped && _newAlertName != title)
+            {
+                _newAlertName = title;
+                _nameFilled = true;
+                said.Add($"Name filled in: {title}.");
+            }
+            // The Message field appears, or its text changes, under the user: say so, never the
+            // message itself (it can be long and full of placeholders).
+            bool appeared = !_scriptAlertShown;
+            if (!_messageTyped)
+            {
+                string message = comp!.PineAlertMessage ?? "";
+                if (appeared || message != _newAlertMessage)
+                    said.Add(message.Length > 0 ? "Message filled in from the script." : "No message from the script.");
+                _newAlertMessage = message;
+            }
+            else if (appeared)
+            {
+                said.Add("Your message kept.");
+            }
+            _scriptAlertShown = true;
+        }
+        else if (_nameFilled && !_nameTyped)
+        {
+            // The script alert's title would name a different alert now.
+            _newAlertName = "";
+            _nameFilled = false;
+            said.Add("Name cleared.");
+        }
+        if (!IsScriptAlert(comp)) _scriptAlertShown = false;
         return said;
     }
+
+    private void OnNameTyped()
+    {
+        _nameTyped = !string.IsNullOrWhiteSpace(_newAlertName);
+        if (_nameTyped) _nameFilled = false;
+    }
+
+    private void OnMessageTyped() => _messageTyped = true;
 
     /// <summary>
     /// One utterance for one change of a select, led by what the user landed on. Not
@@ -899,6 +994,8 @@
             ComponentName = chosen == null || string.IsNullOrWhiteSpace(_newAlertComponentName) ? null : _newAlertComponentName,
             SeriesId = chosen?.Id,
             Zone = IsZoneCondition && !_advancedCondition ? _newAlertZone : null,
+            Message = !_advancedCondition && _newAlertCondition == AlertCondition.IsTrue
+                      && !string.IsNullOrWhiteSpace(_newAlertMessage) ? _newAlertMessage.Trim() : null,
         };
 
         // REFUSE an alert that cannot fire, rather than adding it and calling it live.
@@ -942,6 +1039,12 @@
         _newAlertName = "";
         // The typed number has been used; the next alert starts from the live reading again.
         _thresholdTyped = false;
+        _nameTyped = false;
+        _nameFilled = false;
+        _messageTyped = false;
+        // The script's message comes back for the next alert; its name does not, so a second Add
+        // cannot make an unheard twin under the same name.
+        _newAlertMessage = IsScriptAlert(ChosenComponent) ? ChosenComponent!.PineAlertMessage ?? "" : "";
         PrefillThreshold();
         if (_advancedCondition) _advancedSpec = new Core.Services.Strategies.EditableStrategySpec();
         RefreshAlerts();

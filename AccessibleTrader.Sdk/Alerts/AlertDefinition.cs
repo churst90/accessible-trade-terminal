@@ -35,6 +35,13 @@ public enum AlertCondition
 
     /// <summary>A drawn bar completes the other way from the bar before it; see <see cref="NewUpBar"/>.</summary>
     Reversal,
+
+    /// <summary>
+    /// The component's value is true on the live bar: a Pine script's <c>alertcondition</c>, whose
+    /// series is 1 where the script's condition holds and 0 where it does not. Once per bar, like
+    /// every simple condition. What is said is <see cref="AlertDefinition.Message"/> when it is set.
+    /// </summary>
+    IsTrue,
 }
 
 public enum AlertDelivery { Speech, Earcon, Both }
@@ -81,6 +88,14 @@ public record AlertDefinition
     public bool ComparesToLine() => !string.IsNullOrWhiteSpace(LineIndicatorCode) && !string.IsNullOrWhiteSpace(LineComponentName);
     public AlertZone? Zone { get; init; }
     public CandlePattern? Pattern { get; init; }
+
+    /// <summary>
+    /// What the alert says when it fires, with TradingView's placeholders (<c>{{close}}</c>,
+    /// <c>{{ticker}}</c>, <c>{{plot_0}}</c> and the others) filled in from the bar it fired on.
+    /// Filled in from a Pine <c>alertcondition</c>'s message when the alert is made, and the
+    /// user's to change. Used by <see cref="AlertCondition.IsTrue"/>; null = "condition met".
+    /// </summary>
+    public string? Message { get; init; }
     public required AlertDelivery Delivery { get; init; }
     public bool IsActive { get; init; } = true;
     public bool RepeatIfStillActive { get; init; } = false;

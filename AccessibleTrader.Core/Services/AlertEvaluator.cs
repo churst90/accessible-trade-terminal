@@ -213,6 +213,7 @@ namespace AccessibleTrader.Core.Services
             // Resolve current and previous values depending on target
             double currentValue;
             double prevValue;
+            ChartSeries? subjectSeries = null;
 
             // The LIVE BAR, not the navigation cursor — see AlertOrchestrator.EvaluateAlerts for
             // the full account. Every read below that indexes a series uses this.
@@ -237,6 +238,7 @@ namespace AccessibleTrader.Core.Services
                 // The part may be left out: it is still computed, and the alerts dialog offers it
                 // (Cody, 2026-11-17), so it is found among the left-out parts too.
                 var series = SubjectSeries(alert, state);
+                subjectSeries = series;
                 var comp = series == null ? null : ComponentInclusion.Find(series.Config, alert.ComponentName);
 
                 // The series is here but the component the alert reads is not: one the indicator no
@@ -339,6 +341,10 @@ namespace AccessibleTrader.Core.Services
                 AlertCondition.TrendChange    => EvaluateTrendChange(alert, state, live),
                 AlertCondition.EntersZone     => EvaluateZone(alert, state, live, entering: true),
                 AlertCondition.ExitsZone      => EvaluateZone(alert, state, live, entering: false),
+                // A Pine alertcondition's series: 1 where the script's condition holds. It fires
+                // whenever the live bar is true, once for that bar (the gate below), as
+                // TradingView's default "Once per bar" does.
+                AlertCondition.IsTrue         => alert.Target == AlertTarget.Indicator && currentValue >= 0.5,
                 _                             => false
             };
 
@@ -378,6 +384,16 @@ namespace AccessibleTrader.Core.Services
             if (!triggered) return null;
             _lastSimpleFire[alert.Id] = DateTime.UtcNow;
             _lastFiredBar[alert.Id]   = newBar.Date;
+
+            // A script's condition says the script's message, placeholders filled from this bar;
+            // a 1 or a 0 is not worth saying.
+            if (alert.Condition == AlertCondition.IsTrue)
+            {
+                string said = string.IsNullOrWhiteSpace(alert.Message)
+                    ? "condition met."
+                    : Alerts.ScriptAlertMessage.Fill(alert.Message!, state, subjectSeries, live, DateTime.UtcNow);
+                return new AlertFired(alert, currentValue, double.IsNaN(prevValue) ? null : prevValue, $"{alert.Name}: {said}");
+            }
 
             // Numbers as the add confirmation spoke them ("64,250.5"), not to six fixed decimals
             // ("64250.500000") — the alert must sound like the alert the user was told they set.
@@ -748,6 +764,7 @@ namespace AccessibleTrader.Core.Services
                 AlertCondition.NewUpBar        => "new up bar",
                 AlertCondition.NewDownBar      => "new down bar",
                 AlertCondition.Reversal        => "reversal",
+                AlertCondition.IsTrue          => "condition met",
                 _                              => alert.Condition.ToString()
             };
         }

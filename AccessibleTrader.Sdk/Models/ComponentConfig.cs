@@ -397,6 +397,9 @@ namespace AccessibleTrader.Sdk.Models
         public string? ScriptLine { get; set; }
         /// <summary>TradingView's own name for an untitled Pine output ("Shapes", "Chars", "Arrows").</summary>
         public string? ScriptOutputName { get; set; }
+        /// <summary>A Pine <c>alertcondition</c>'s message, when the script gave one: what the alerts
+        /// dialog fills its Message field with. Null for every other output.</summary>
+        public string? PineAlertMessage { get; set; }
         /// <summary>Raw Pine title, before marker naming rules.</summary>
         public string? PineTitle { get; set; }
         /// <summary>Tidied Pine marker text, if the script gave one.</summary>
@@ -483,7 +486,7 @@ namespace AccessibleTrader.Sdk.Models
                 SubscribedLevelNames = SubscribedLevelNames,
                 DeviationNorm = DeviationNorm,
                 PineKind = PineKind, ScriptLine = ScriptLine, ScriptOutputName = ScriptOutputName,
-                PineTitle = PineTitle, PineText = PineText, PineFallbackName = PineFallbackName,
+                PineTitle = PineTitle, PineAlertMessage = PineAlertMessage, PineText = PineText, PineFallbackName = PineFallbackName,
                 PineFormat = PineFormat, PinePrecision = PinePrecision, PineIsGradient = PineIsGradient,
                 PineIsContinuous = PineIsContinuous, SayColourChanges = SayColourChanges, UserSayColourChanges = UserSayColourChanges, SpeechNote = SpeechNote,
                 PineFillUpperName = PineFillUpperName, PineFillLowerName = PineFillLowerName

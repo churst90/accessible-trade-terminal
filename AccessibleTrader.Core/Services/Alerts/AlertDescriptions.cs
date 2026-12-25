@@ -98,6 +98,7 @@ namespace AccessibleTrader.Core.Services.Alerts
                 AlertCondition.NewUpBar => "closes a new up bar",
                 AlertCondition.NewDownBar => "closes a new down bar",
                 AlertCondition.Reversal => "reverses (a bar the other way)",
+                AlertCondition.IsTrue => "is true",
                 _ => a.Condition.ToString(),
             };
             return $"{symbol} {subject} {what}";

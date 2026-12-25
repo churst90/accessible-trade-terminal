@@ -1181,8 +1181,22 @@ relative (S, M, L, XL), not promises.
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
 | 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |
-| 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M |
+| 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M, **part 1 (`alertcondition`, placeholders) done in tests 2026-12-25, not heard; part 2 (`alert()`) next** |
 | 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |
+
+**The order after phase 7 (2026-12-25): 11, 9, 10, then 8.** Counted over the 732 distinct indicators
+in the local corpus (`strategy-lab-data/pine-bank/corpus/`, not committed): `request.*` or `security`
+in 54, a `line`/`label`/`box`/`table`/`linefill`/`polyline` `.new` in 51, `alertcondition` in 32,
+`alert()` in 12, a library `import` in 1. Alerts go first though fewer scripts use them: the phase is
+the smallest (M), it rides on the alert dialog and evaluator that already exist, and an alert is what
+a trader away from the chart hears. Requests and drawings follow by use; libraries are last.
+
+**Phase 11 part 1 (`alertcondition`) is done in tests (2026-12-25, not heard).** Each `alertcondition`
+is a component the alerts dialog offers with the one condition "Is true", once per bar; the dialog
+fills the name and an editable message from the script, and the alert says the message with
+TradingView's placeholders filled from the bar it fired on (`ScriptAlertMessage`). Unverified:
+whether TradingView's `{{plot_N}}` counts only `plot()` lines (ours does) or every output. Part 2,
+`alert()` calls through the alert channels, is next.
 
 **The first release line is after phase 7.** From then on the manual says, truthfully, what runs: "Pine
 Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or

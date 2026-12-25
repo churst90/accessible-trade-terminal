@@ -257,27 +257,10 @@ public sealed partial class PineIndicatorProvider
     private PineRuntimeOptions BuildOptions(Dictionary<string, object> parameters)
     {
         var t = _optionTemplate;
-        int multiplier = 60;
         string period = "60";
-        if (parameters.TryGetValue("__timeframe", out var tfObj)
-            && tfObj is string tf && !string.IsNullOrWhiteSpace(tf))
-        {
-            long ms = AccessibleTrader.Sdk.Models.TimeframeUtility.ToMilliseconds(tf);
-            if (ms > 0)
-            {
-                long seconds = ms / 1000L;
-                if (seconds % 2_592_000 == 0) { multiplier = (int)(seconds / 2_592_000); period = multiplier + "M"; }
-                else if (seconds % 604_800 == 0) { multiplier = (int)(seconds / 604_800); period = multiplier + "W"; }
-                else if (seconds % 86_400 == 0) { multiplier = (int)(seconds / 86_400); period = multiplier + "D"; }
-                else if (seconds % 60 == 0) { multiplier = (int)(seconds / 60); period = multiplier.ToString(CultureInfo.InvariantCulture); }
-                else { multiplier = (int)Math.Max(1, seconds); period = multiplier + "S"; }
-            }
-            else if (int.TryParse(tf, NumberStyles.Integer, CultureInfo.InvariantCulture, out int mins) && mins > 0)
-            {
-                multiplier = mins;
-                period = mins.ToString(CultureInfo.InvariantCulture);
-            }
-        }
+        int multiplier = 60;
+        if (parameters.TryGetValue("__timeframe", out var tfObj) && tfObj is string tf)
+            (multiplier, period) = TimeframePeriod(tf) ?? (multiplier, period);
 
         PineSymbolInfo? symbol = null;
         if (parameters.TryGetValue("__symbol", out var symObj)
@@ -302,6 +285,28 @@ public sealed partial class PineIndicatorProvider
             CancellationToken = t?.CancellationToken ?? CancellationToken.None,
             DisableFastPaths = t?.DisableFastPaths ?? false,
         };
+    }
+
+    /// <summary>A chart timeframe as Pine's <c>timeframe.period</c> spells it ("1", "60", "1D",
+    /// "1W", "1M", "30S") with its multiplier; null when the text is not a timeframe.</summary>
+    internal static (int Multiplier, string Period)? TimeframePeriod(string? tf)
+    {
+        if (string.IsNullOrWhiteSpace(tf)) return null;
+        long ms = AccessibleTrader.Sdk.Models.TimeframeUtility.ToMilliseconds(tf);
+        if (ms > 0)
+        {
+            long seconds = ms / 1000L;
+            int m;
+            if (seconds % 2_592_000 == 0) { m = (int)(seconds / 2_592_000); return (m, m + "M"); }
+            if (seconds % 604_800 == 0) { m = (int)(seconds / 604_800); return (m, m + "W"); }
+            if (seconds % 86_400 == 0) { m = (int)(seconds / 86_400); return (m, m + "D"); }
+            if (seconds % 60 == 0) { m = (int)(seconds / 60); return (m, m.ToString(CultureInfo.InvariantCulture)); }
+            m = (int)Math.Max(1, seconds);
+            return (m, m + "S");
+        }
+        if (int.TryParse(tf, NumberStyles.Integer, CultureInfo.InvariantCulture, out int mins) && mins > 0)
+            return (mins, mins.ToString(CultureInfo.InvariantCulture));
+        return null;
     }
 
     private static PineBar ToPineBar(Ohlcv bar)
