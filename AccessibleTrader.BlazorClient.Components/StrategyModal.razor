@@ -8,6 +8,7 @@
 @inject IStrategyLibrary StrategyLibrary
 @inject IWorkspaceStore Store
 @inject IEventBus EventBus
+@inject DemoPolicy Demo
 @inject IJSRuntime JSRuntime
 @inject AccessibleTrader.Core.Services.Strategies.ILabRunner LabRunner
 @implements IDisposable
@@ -75,14 +76,17 @@
                         style="padding: 6px 14px; background: @(_activeTab == "lab" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
                     Lab
                 </button>
-                <button role="tab"
-                        id="tab-custom"
-                        aria-selected="@(_activeTab == "custom" ? "true" : "false")"
-                        aria-controls="panel-custom"
-                        @onclick='() => _activeTab = "custom"'
-                        style="padding: 6px 14px; background: @(_activeTab == "custom" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
-                    Custom Script
-                </button>
+                @if (Demo.AllowCustomScripts)
+                {
+                    <button role="tab"
+                            id="tab-custom"
+                            aria-selected="@(_activeTab == "custom" ? "true" : "false")"
+                            aria-controls="panel-custom"
+                            @onclick='() => _activeTab = "custom"'
+                            style="padding: 6px 14px; background: @(_activeTab == "custom" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
+                        Custom Script
+                    </button>
+                }
             </div>
 
             @* ── Build Setup tab — no-code composer (Phase 11 Session D) ───────── *@
@@ -661,6 +665,8 @@
                 }
             </section>
 
+            @if (Demo.AllowCustomScripts)
+            {
             <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom"
                      hidden="@(_activeTab != "custom")" style="margin-top: 20px;">
                 <h3>Custom C# Strategy</h3>
@@ -735,6 +741,7 @@ public class MyStrategy : BaseStrategy
                     </div>
                 }
             </section>
+            }
 
             <div style="margin-top: 28px; display: flex; justify-content: flex-end;">
                 <button @onclick="Close" aria-label="Close strategy manager dialog">Close</button>
@@ -777,8 +784,14 @@ public class MyStrategy : BaseStrategy
     private string _activeTab = "library";
 
     // Tab ids in visual order, so the arrow handler and the markup cannot drift apart.
-    private static readonly string[] TabIds = { "tab-library", "tab-build", "tab-active", "tab-bt", "tab-lab", "tab-custom" };
-    private static readonly string[] TabKeys = { "library", "build", "active", "bt", "lab", "custom" };
+    // The Custom Script tab exists only where scripts may be compiled (Full mode); on the website
+    // and the demo the arrow keys must not land on it.
+    private string[] TabIds => Demo.AllowCustomScripts
+        ? new[] { "tab-library", "tab-build", "tab-active", "tab-bt", "tab-lab", "tab-custom" }
+        : new[] { "tab-library", "tab-build", "tab-active", "tab-bt", "tab-lab" };
+    private string[] TabKeys => Demo.AllowCustomScripts
+        ? new[] { "library", "build", "active", "bt", "lab", "custom" }
+        : new[] { "library", "build", "active", "bt", "lab" };
 
     /// <summary>
     /// Arrow / Home / End across the tab row. Selection follows focus, per WAI-ARIA:
@@ -788,14 +801,16 @@ public class MyStrategy : BaseStrategy
     /// </summary>
     private async Task OnTabListKeyDown(KeyboardEventArgs e)
     {
-        int current = Array.IndexOf(TabKeys, _activeTab);
-        int? target = TablistNavigator.Target(e.Key, current, TabKeys.Length);
+        var tabKeys = TabKeys;
+        var tabIds  = TabIds;
+        int current = Array.IndexOf(tabKeys, _activeTab);
+        int? target = TablistNavigator.Target(e.Key, current, tabKeys.Length);
         if (target == null) return;
 
-        _activeTab = TabKeys[target.Value];
+        _activeTab = tabKeys[target.Value];
         StateHasChanged();
         await Task.Yield();
-        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", TabIds[target.Value]); }
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", tabIds[target.Value]); }
         catch { /* best-effort focus, as everywhere else */ }
     }
 

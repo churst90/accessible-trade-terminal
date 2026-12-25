@@ -3586,7 +3586,8 @@ timeframe or switch from a $3 small cap to a $600 index fund. Measured across 1-
 4-hour, daily, 2-day and weekly bars on the same set of markets, the share of bars carrying
 an announcement stays between **8.1% and 9.2%**, and the number of announcements per
 formation stays between **1.69 and 1.71**. Those are the numbers you would want to be flat,
-and they are.
+and they are. These figures were measured before range detection was added, which adds roughly 5 percent more
+formations without moving the rate (source: `docs/CHART_PATTERN_NARRATION.md`, Timeframe stability).
 
 The one thing that *is* counted in bars rather than time is how long a formation may run: a
 shape must span at least 12 bars and at most 160. That is intentional — a "double top"
@@ -4190,15 +4191,18 @@ and the volume there. Left and Right still move the cursor through time as usual
 Each bin is a plain tone whose **pitch says which part of the profile it is in**, so
 you can find the landmarks without waiting for the words:
 
-- **Point of Control**, the single highest-volume price level: a high **chime** that
+- **Point of Control**, the single highest-volume price level: a high **chime** (880 Hz,
+  with an octave and a bell-like overtone above it) that
   clicks as it starts and rings longer than the rest. It is also announced "Point of
   Control".
 - **The value area**, the band of prices that accounts for roughly seventy percent of all
-  volume, its high and low edges included: a middle note.
-- **Outside the value area**: a lower note.
-- **High volume node**, a heavy bin inside the value area: a low tone.
-- **Low volume node**, a thin bin price moved through quickly: a lower tone.
-- **A bin with no volume at all**: the lowest tone, and always smooth.
+  volume, its high and low edges included: a middle note (440 Hz).
+- **Outside the value area**: a lower note (330 Hz).
+- **High volume node**, a bin inside the value area with more than 130 percent of the
+  average bin's volume: a low tone (220 Hz).
+- **Low volume node**, a thin bin price moved through quickly (under 40 percent of the
+  average bin's volume, or a single print): a lower tone (165 Hz).
+- **A bin with no volume at all**: the lowest tone (110 Hz), and always smooth.
 
 A bin's **size is grit**, the roughness volume bars and histograms have: the biggest
 bin is the roughest, a thin bin a clean tone. Every bin is **equally loud**, so a thin
@@ -4333,6 +4337,7 @@ Journal (Ctrl+Alt+Shift+J), and the one that switches narration off everywhere
 
 - **Plots.** A `plot` is named by its title, or "Plot 1", "Plot 2" if untitled. Its value follows the script's format and precision. Arrowing reads "{Name}: {value}, {colour}." on arrival, then the colour again only when its name changes.
 - **Not drawn and no value.** A transparent or `na` colour says "not drawn", and an `na` value says "no value". The detail key says "not drawn; value ..." and, for an untitled component, which script line it comes from ("from line 4").
+- **Colour words.** A colour is said by its Pine name when it is exactly one of Pine's 17 colour constants (aqua, black, blue, fuchsia, gray, green, lime, maroon, navy, olive, orange, purple, red, silver, teal, white, yellow), whatever its transparency. Any other colour is named from its hue, after its transparency is ignored (Pine colours are never said as "faint"). Nearly white (very light) is "white", very dark is "black", and a weak colour is a gray ("light gray", "gray" or "dark gray"). Otherwise the hue gives red, orange, yellow, green, teal, cyan, blue, purple, magenta or pink, with "light" or "dark" in front of very light or dark ones, and a dark orange is "brown".
 - **Colour speech.** Whether colour changes are spoken is decided on the bars this chart has loaded: on when the colour takes at most 3 names and changes on at most 20% of drawn bars. Properties (Speech tab) shows the measurement, and the checkbox there is your choice from then on, saved with the workspace.
 - **Markers.** A marker is named by its title, else its text ("TP"), else by shape and position ("Up triangle below bar"). A marker with both says them together ("Exit: TP"). At bar close it says "{Name} at {close}", with "up arrow" or "down arrow" for `plotarrow`. With **Settings (F12) → Speech → Describe how markers and lines are drawn** on, arrowing onto it also says what it looks like.
 - **Busy markers.** A marker firing on more than a quarter of this chart's bars is still drawn but not narrated at bar close until you pick it with N; Properties says the percentage.
@@ -4342,7 +4347,7 @@ Journal (Ctrl+Alt+Shift+J), and the one that switches narration off everywhere
 
 - **Levels.** An overlay script's `hline` levels join near-level ("Near resistance at 112.00, Upper band"). In a sub-pane they are read only when the script's own reading crosses them. An untitled level is "Level 70", and a zero level, or 50 on a 0 to 100 script, is treated as neutral.
 - **Fills.** A `fill` reads "{Fill name}: between {Upper} 105.00 and {Lower} 100.00, red." on arrival, then the two values only, with the colour when it changes. An untitled fill is "Fill between Upper and Lower".
-- **Background tints.** A tint reads "{Name}: green." while arrowing, and at bar close speaks when it starts, changes, or clears after at least 3 tinted bars.
+- **Background tints.** A tint reads "{Name}: green." while arrowing. At bar close it says "{Name} turned green." when it starts, "{Name} changed from green to red." when it changes, and "{Name} cleared." when it ends after at least 3 tinted bars. A tint or colour that changes on three closes in a row is said once as "{Name} is changing every bar, not announcing it." (a plot says "colour is changing every bar"), then stays quiet until it holds for 3 closes.
 - **Bar colours.** A script `barcolor` names its colour at bar close. On the price candles it adds "Painted red by {Script}" on arrival and on change, but only when the paint is a different colour family from the app's own candle in your theme (teal counts as green).
 - **Script candles.** `plotcandle` and `plotbar` read open, high, low and close, rising or falling, with the body colour on change and no candle pattern names.
 - **When it is quiet.** A stopped, hidden or muted script says none of it. F2 silences it and Shift+F2 does not. Playback speaks its markers only, never colour.
@@ -5417,9 +5422,14 @@ exploratory, as the in-app banner says — but the alerts are an everyday conven
 
 ### Alerts
 
-Press Alt+J for the alerts manager. The top of the dialog is a short form for adding
-one, read top to bottom, each choice narrowing the next:
+Press Alt+J for the alerts manager. The dialog lists the **Active Alerts** and then has an
+**Add Alert** form, read top to bottom, each choice narrowing the next:
 
+- **Name**: free text.
+- **Advanced condition (custom rule tree)**: a checkbox, off by default. On, the form below is
+  replaced by the condition-tree editor (see below).
+- **Break through mutes**: a checkbox, off by default. When on, the alert fires even when alerts
+  are muted with Shift+F2 / Shift+F3.
 - **Target**: Price, Candle or Indicator.
 - **Indicator** and **Component** (indicator alerts): every indicator on the chart is listed
   separately, so an SMA 20 and an SMA 50 are two choices. Parts you left out in Properties are
@@ -5456,7 +5466,7 @@ with the reason rather than added. Adding one says what it will do — *"Alert F
 price touches SMA 50."* — and the "Active Alerts" list reads each alert the same way, with a
 Delete button. There is no separate edit step — to change an alert, delete it and add a new one.
 
-**Advanced** swaps the form for the condition-tree editor, which combines conditions with AND, OR
+**Advanced condition** swaps the form for the condition-tree editor, which combines conditions with AND, OR
 and NOT. It can compare one line with another ("Crosses above another line": price close against
 an SMA, or an SMA 20 against an SMA 50), and either line can be read on a higher timeframe, so a
 daily chart can watch price crossing the weekly SMA 50. A higher timeframe that has not loaded yet
@@ -5471,7 +5481,7 @@ every system notification the terminal sends, with the timeframe floor beneath i
 Monitoring chapter explains the rule those follow. The hosted site has no desktop to reach
 and shows its browser-notification (Web Push) controls instead.
 
-When an alert fires it reaches you immediately. Per its Delivery setting it speaks,
+When an alert fires it reaches you immediately. Its **Delivery** choice (Speech, Earcon or Both) decides whether it speaks,
 interrupting whatever is being said — "{name}: crossed above {level}. Current value
 {value}." (or "touched", or "crossed above {line} at {level}") — and/or plays an alert earcon, and the event is written to the Journal so
 you can read it back. Alerts are never gated by your speech or sonification toggles —
@@ -5480,7 +5490,7 @@ Telegram, or webhooks under **Delivery settings** in this same dialog, fired ale
 sent there too, so you can be notified away from the keyboard. Webhooks are a **named
 list**: add as many as you like — "BTC channel", "Gold channel" — each pointing at a
 Discord webhook URL, a Slack incoming webhook, or any custom HTTPS endpoint, and
-each alert chooses which one it posts to from a dropdown when you create it. That is
+each alert chooses which one it posts to from the **Webhook** list when you create it ("none" by default). That is
 how a Bitcoin alert lands in your #btc Discord channel while a gold alert lands in
 #gold. Alerts are also **scoped to a symbol**: a new alert defaults to the chart
 it was created on and only evaluates there, so a BTC alert does not fire against
@@ -5503,9 +5513,8 @@ the add-alert form. The same rule-tree builder the strategy composer uses
 appears: groups (AND, OR, NOT, or a Score threshold) over leaves that test
 indicator components, with optional higher timeframes per leaf — "RSI below 30
 AND price above the 200-day EMA" is three clicks. The alert fires the moment
-the whole tree first becomes true, then re-arms when it goes false; turn on
-repeat-while-active and it re-announces on your cooldown while conditions hold.
-Score trees speak their score ("conditions met, score 7 of 9"). Delivery
+the whole tree first becomes true, then re-arms when it goes false. The form has no
+repeat or cooldown control. Score trees speak their score ("conditions met, score 7 of 9"). Delivery
 channels and symbol scoping apply unchanged. One requirement: leaves reference
 indicators by code, so add the indicator to the chart before building
 conditions on it — which is also why an advanced alert evaluates only while its
@@ -5518,7 +5527,8 @@ Press Alt+S for the Strategy Manager — labelled **EXPERIMENTAL**, with the sta
 caveat that backtested results do not guarantee live performance. It opens on a row of
 tabs: **Library** (your saved strategies, each with Start/Stop), **Build Setup** (the
 composer), **Active** (running strategies, with Pause/Resume and Remove), **Backtest**,
-**Lab** and **Custom Script**.
+**Lab** and **Custom Script**. The Strategy Manager is in the desktop app only; the website and the
+demo do not have it.
 
 **Your library starts empty, and that is deliberate.** This application ships the
 tools — the chart, the indicators, the condition builder, the backtester — and leaves
@@ -5586,12 +5596,21 @@ indistinguishable from luck. Rankings favour the weaker half: a strategy is
 only as good as its weaker regime. Results are tables your screen reader can
 walk, plus a spoken verdict.
 
-The Backtest tab runs a strategy over history with realistic settings — starting
-capital, commission, slippage, and a warm-up period you can auto-detect — over an
-optional date range, including one-press "first half / last half" buttons for
-walk-forward testing. Run it and the results read back as trade count, win rate, total
-P&L, max drawdown, Sharpe ratio, and an expandable trade log of each entry, exit, and
-reason. Because the whole feature is experimental, read those numbers as a study of
+The Backtest tab runs one saved strategy over the price data loaded on the chart. Pick it
+in the **Strategy** list ("Select a saved spec", then each strategy with its side). The
+fields, with their defaults: **Starting Capital** (10000), **Commission (%)** (0.1),
+**Slippage (%)** (0.05), **Bid-ask spread (%)** (0), **Perp funding per interval (%)** (0),
+**Funding interval (hours)** (8), **Short borrow (% / year)** (0), and **Warmup bars** (200).
+Spread, funding and borrow start at zero, so switching them on is your choice. The **Auto**
+button beside Warmup bars sets the warm-up from the strategy's own indicators (the longest
+one, times 1.2). **Start date (optional)** and **End date (optional)** drop bars outside the
+range. **Walk-fwd: first half** and **Walk-fwd: last half** set the dates to the earlier or
+later half of the loaded data, and **Clear range** removes them. Press **Run Backtest**.
+It runs with take-profit, stop and volume-profile replay on. A status line says how it went.
+The Results show Trades, Win Rate, Total P&L, Max Drawdown, Sharpe Ratio and Bars used
+(warm-up, evaluated, and one close-out bar). If there are trades, a **Trade Log** you can
+expand is a table with the columns Entry (date and time), Side, Entry $, Exit $, P&L and
+Exit Reason. Because the whole feature is experimental, read those numbers as a study of
 the rules, not a promise.
 
 The **Custom Script** tab takes a strategy written in C#: a class built on `BaseStrategy`
@@ -5599,8 +5618,8 @@ whose `OnBar` returns a signal (there is an example to expand at the top of the 
 a **Strategy Name**, paste the code into **C# Code**, choose an **Execution mode**, either
 **Suggestion** (signal only, no auto-trade) or **Auto** (place orders automatically), and press
 **Compile & add custom strategy**. It is compiled and run in the same sandbox as custom
-indicators. On the website and the demo the tab is there but compiling is refused, because
-user code would run on the server. A script that places its own orders (limit and stop entries, through
+indicators. The Strategy Manager is only in the desktop app: the website and the demo do not have
+it, because user code and automatic orders would run on the server. A script that places its own orders (limit and stop entries, through
 `IRunnableStrategy`) is not accepted in the app yet; you are told that it "cannot run in the
 sandboxed worker yet". Pine Script strategies do not run here either: they run only in the
 Strategy Lab, below. A signal can still ask for a limit entry (its order type set to Limit, with a
@@ -5822,7 +5841,7 @@ when it recovers. The alert sound is replaceable: drop your own WAV at `sounds/a
 the app-data folder. Pair the terminal with a systemd user service and it listens from login
 to shutdown.
 
-**Ctrl+Alt+Shift+M** speaks where things stand: which of the two switches is on, which tabs
+**Ctrl+Alt+Shift+M** speaks where things stand (so does the **Speak status** button in the Background monitoring group of Settings → General): which of the two switches is on, which tabs
 are watched and how fresh their data is, how many alerts and strategies are armed, and
 whether anything will be watched once the browser is closed.
 
@@ -5974,7 +5993,7 @@ fingerprint, compare the two (Copy puts it on the clipboard); if they differ, do
 
 Plugins waiting for you are under **Not loaded: waiting for your trust**. **Trust** asks
 first; **Confirm trust** moves the plugin to **Trusted by you**, and focus goes with it to its
-**Stop trusting** button. The change takes effect when you **restart the terminal**, and the
+**Stop trusting** button. **Stop trusting** needs no confirmation; the plugin leaves the list and focus goes to the "Trusted by you" heading. Either change takes effect when you **restart the terminal**, and the
 tab says so until you do. A changed file is a new fingerprint: when a plugin updates, it is
 refused again until you trust the new version, and the tab notes that it is a new version of
 one you trusted. Your choices are kept in `plugins_trusted.user.manifest`, beside the plugins

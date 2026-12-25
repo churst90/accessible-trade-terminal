@@ -122,7 +122,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
             var leg = new ExitLeg { Spec = order, Seq = ++_seq, Lot = lot };
             _legs.Add(leg);
             Attach(leg, lot);
-            if (replaced != null) KeepRunningTrail(replaced, leg, lot);
+            if (replaced != null) { KeepRunningTrail(replaced, leg, lot); KeepEarnedStop(replaced, leg, lot); }
         }
     }
 
@@ -140,6 +140,23 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
         leg.Trailing = true;
         leg.TrailBest = best;
         leg.Loss = TightenToward(lot, leg.Loss, Buy(lot) ? best - offset : best + offset);
+    }
+
+    /// <summary>
+    /// The same stop order given again (same stop price or distance, trail and after-target rule) keeps
+    /// what it has earned: a stop already moved to break-even by the first target, and an ATR trail's
+    /// ratchet. Different levels are a new order and start fresh, which is what a new signal means.
+    /// </summary>
+    private static void KeepEarnedStop(ExitLeg replaced, ExitLeg leg, Lot lot)
+    {
+        var a = replaced.Spec;
+        var b = leg.Spec;
+        if (a.LossPrice != b.LossPrice || a.LossDistance != b.LossDistance
+            || a.AfterFirstTarget != b.AfterFirstTarget || a.Trail != b.Trail) return;
+        bool atr = b.Trail?.AtrMultiple != null;
+        if (!replaced.Moved && !atr) return;
+        if (replaced.Loss is double earned) leg.Loss = TightenToward(lot, leg.Loss, earned);
+        leg.Moved = replaced.Moved;
     }
 
     public void Submit(CloseOrder order)

@@ -194,8 +194,8 @@ formations overlap, `;` and Shift+`;` pick the next or previous one at the bar; 
 you hear on every bar it covers, and it stays until you choose again.
 
 **Mouse and touch** work too: click a bar to hear it, Shift+click to measure, double-click for
-the newest bar, scroll to zoom, Shift+scroll to pan, right-click or Shift+F10 for the chart
-menu. Touch has a navigation toolbar under the chart.
+the newest bar, scroll to zoom, Shift+scroll to pan (a sideways swipe pans too), drag to pan, right-click or Shift+F10 for
+the chart menu (on a drawing's handle, or with a drawing focused, you get that drawing's menu). Touch has a navigation toolbar under the chart.
 
 ---
 
@@ -429,9 +429,9 @@ read before the first real order.
 
 ## 11. Alerts and monitoring
 
-**Alerts (Alt+J).** Name, target (price, candle, indicator, point of control), condition,
-level, delivery (speech, earcon, both). Alerts are scoped to the chart they were created on
-unless you choose "any symbol". **Delivery settings** in the same dialog holds email, Telegram,
+**Alerts (Alt+J).** Name, target (Price, Candle or Indicator), condition,
+level, delivery (Speech, Earcon or Both), and a "Break through mutes" checkbox. Alerts are scoped
+to the chart they were created on unless you choose "Any symbol". **Delivery settings** in the same dialog holds email, Telegram,
 named webhooks (Discord, Slack), the **Events you cannot see** notification switch, and the
 **Shortest timeframe to announce** floor. Advanced condition trees are available but evaluate
 only while their chart is open.
