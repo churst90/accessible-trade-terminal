@@ -166,6 +166,41 @@ public class EarconServiceTests
         AssertStaggered(sonify, () => svc.PlayStopHit(), notes: 3);
         AssertStaggered(sonify, () => svc.PlayTakeProfitHit(), notes: 4);
         AssertStaggered(sonify, () => svc.PlaySetupArmed(OrderSide.Buy), notes: 2);
+        AssertStaggered(sonify, () => svc.PlayUpdate(), notes: 3);
+    }
+
+    [Fact]
+    public void PlayUpdate_WithAssignedPatch_RoutesThroughPlayPatch()
+    {
+        var patch = new SoundPatch { Name = "bell" };
+        var overrides = new EarconSettings();
+        overrides.EarconPatchIds[EarconService.UpdateKey] = patch.Id;
+        var (sonify, lib) = Deps(overrides);
+        lib.GetPatch(patch.Id).Returns(patch);
+
+        new EarconService(sonify, lib).PlayUpdate();
+
+        sonify.Received(1).PlayPatch(patch, Arg.Any<float>(), Arg.Any<float>(), Arg.Any<bool>());
+        sonify.DidNotReceive().PlayNote(Arg.Any<double>(), Arg.Any<double>(), Arg.Any<string>(),
+            Arg.Any<float>(), Arg.Any<float>(), Arg.Any<double>(), Arg.Any<bool>());
+    }
+
+    [Fact]
+    public void The_update_chime_is_not_the_take_profit_or_success_sound()
+    {
+        var (sonify, lib) = Deps(new EarconSettings());
+        var svc = new EarconService(sonify, lib);
+        List<(double, string)> Notes(Action play)
+        {
+            sonify.ClearReceivedCalls();
+            play();
+            return sonify.ReceivedCalls().Where(c => c.GetMethodInfo().Name == nameof(ISonificationManager.PlayNote))
+                .Select(c => ((double)c.GetArguments()[0]!, (string)c.GetArguments()[2]!)).ToList();
+        }
+        var update = Notes(svc.PlayUpdate);
+        Assert.NotEqual(Notes(svc.PlayTakeProfitHit), update);
+        Assert.NotEqual(Notes(svc.PlaySuccess), update);
+        Assert.NotEqual(Notes(svc.PlayInfo), update);
     }
 
     private static void AssertStaggered(ISonificationManager sonify, Action play, int notes)

@@ -281,6 +281,7 @@ public class FeedbackTypeCoverageTests
         public void PlayOrderFill(OrderSide side) => OtherCount++;
         public void PlayStopHit() => OtherCount++;
         public void PlayTakeProfitHit() => OtherCount++;
+        public void PlayUpdate() => OtherCount++;
     }
 
     private sealed class RecordingSpeechRouter : ISpeechFeedbackRouter

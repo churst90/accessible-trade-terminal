@@ -129,6 +129,8 @@ namespace AccessibleTrader.Tests.Mocks
         public void PlayOrderFill(OrderSide side) { OrderFillCount++; LastOrderFillSide = side; }
         public void PlayStopHit() { StopHitCount++; }
         public void PlayTakeProfitHit() { TakeProfitHitCount++; }
+        public int UpdateCount;
+        public void PlayUpdate() { UpdateCount++; }
     }
 
     public class MockStylingService : IStylingService

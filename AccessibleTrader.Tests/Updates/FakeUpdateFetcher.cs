@@ -8,6 +8,8 @@ internal sealed class FakeUpdateFetcher : IUpdateFetcher
     public readonly Dictionary<string, byte[]> Files = new();
     public Exception? Throw;
     public readonly List<string> Asked = new();
+    /// <summary>The progress reported during a download, after the first half is written.</summary>
+    public double[] Steps = { 0.5, 1.0 };
 
     public Task<byte[]?> GetAsync(Uri uri, CancellationToken ct)
     {
@@ -23,9 +25,9 @@ internal sealed class FakeUpdateFetcher : IUpdateFetcher
         if (!Files.TryGetValue(uri.ToString(), out var b)) return false;
         int half = b.Length / 2;
         await to.WriteAsync(b.AsMemory(0, half), ct);
-        progress?.Report(0.5);
+        foreach (double s in Steps[..^1]) progress?.Report(s);
         await to.WriteAsync(b.AsMemory(half), ct);
-        progress?.Report(1.0);
+        progress?.Report(Steps[^1]);
         return true;
     }
 }

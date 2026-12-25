@@ -58,6 +58,7 @@ public sealed class DrawingAnchorNudgeTests
         public void PlayOrderFill(OrderSide side) { }
         public void PlayStopHit() { }
         public void PlayTakeProfitHit() { }
+        public void PlayUpdate() { }
     }
 
     private sealed class Harness

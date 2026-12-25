@@ -25,6 +25,16 @@ public class SoundDesignerModalTests
     }
 
     [Fact]
+    public void The_update_chime_can_be_given_a_patch()
+    {
+        using var h = new BlazorTestHarness();
+
+        var cut = Open(h);
+
+        Assert.Single(cut.FindAll("select[aria-label='Patch for Update earcon']"));
+    }
+
+    [Fact]
     public void SoundDesigner_AddOscillator_AddsALayerRow()
     {
         using var h = new BlazorTestHarness();

@@ -66,6 +66,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// Take-profit executed. Bright ascending arpeggio — unambiguously positive.
         /// </summary>
         void PlayTakeProfitHit();
+
+        /// <summary>
+        /// A new version of the terminal is available (docs/UPDATER_DESIGN.md section 4). An
+        /// Interface earcon: the terminal telling the user something about itself. "Update" in
+        /// the Sound Designer.
+        /// </summary>
+        void PlayUpdate();
     }
 
     public class EarconService : IEarconService
@@ -427,6 +434,22 @@ namespace AccessibleTrader.Core.Services.Accessibility
             _sonificationManager.PlayNote(784,  0.10, "sine", 0.12f, 0f, 220, force: true); // G5
             _sonificationManager.PlayNote(1046, 0.40, "sine", 0.13f, 0f, 330, force: true); // C6 sustained
         }
+
+        public void PlayUpdate()
+        {
+            if (!InterfaceEarconsAudible()) return;
+            if (!CanPlay("update")) return;
+            SignalVisual("Update available", "positive");
+            if (TryPlayPatch(UpdateKey)) return;
+            // An open fifth then the octave, on the soft triangle: a doorbell rather than the
+            // take-profit fanfare (sine major arpeggio) or Success's two-note octave.
+            _sonificationManager.PlayNote(784,  0.14, "triangle", 0.12f, 0f, force: true);      // G5
+            _sonificationManager.PlayNote(1175, 0.14, "triangle", 0.12f, 0f, 160, force: true); // D6
+            _sonificationManager.PlayNote(1568, 0.45, "triangle", 0.11f, 0f, 320, force: true); // G6 sustained
+        }
+
+        /// <summary>The Sound Designer key for <see cref="PlayUpdate"/>.</summary>
+        public const string UpdateKey = "Update";
 
         public void PlayConnectionState(ConnectionState state)
         {

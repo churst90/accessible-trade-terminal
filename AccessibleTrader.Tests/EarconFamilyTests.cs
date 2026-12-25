@@ -80,6 +80,7 @@ public class EarconFamilyTests
         svc.PlaySuccess();
         svc.PlayRetry();
         svc.PlayConnectionState(ConnectionState.Connected);
+        svc.PlayUpdate();
         AssertPlayed(sonify, played: false);
 
         svc.PlayAlert();
@@ -98,6 +99,7 @@ public class EarconFamilyTests
         svc.PlayNewBar();
         svc.PlayBoundary();
         svc.PlayInfo();
+        svc.PlayUpdate();
         AssertPlayed(sonify, played: false);
     }
 

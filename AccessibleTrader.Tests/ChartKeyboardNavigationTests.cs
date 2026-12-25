@@ -43,6 +43,7 @@ public sealed class ChartKeyboardNavigationTests
         public void PlayOrderFill(OrderSide side) => Played.Add("OrderFill");
         public void PlayStopHit() => Played.Add("StopHit");
         public void PlayTakeProfitHit() => Played.Add("TakeProfit");
+        public void PlayUpdate() => Played.Add("Update");
     }
 
     private sealed class Harness
