@@ -36,7 +36,7 @@
             @* ── Tab navigation ────────────────────────────────────────────────── *@
             <div role="tablist" aria-label="Strategy sections" aria-orientation="horizontal"
                  @onkeydown="OnTabListKeyDown" style="display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 4px;">
-                <button role="tab"
+                <button role="tab" tabindex="@(IsTabStop("library") ? "0" : "-1")"
                         id="tab-library"
                         aria-selected="@(_activeTab == "library" ? "true" : "false")"
                         aria-controls="panel-library"
@@ -44,7 +44,7 @@
                         style="padding: 6px 14px; background: @(_activeTab == "library" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
                     Library (@StrategyLibrary.All.Count)
                 </button>
-                <button role="tab"
+                <button role="tab" tabindex="@(IsTabStop("build") ? "0" : "-1")"
                         id="tab-build"
                         aria-selected="@(_activeTab == "build" ? "true" : "false")"
                         aria-controls="panel-build"
@@ -52,7 +52,7 @@
                         style="padding: 6px 14px; background: @(_activeTab == "build" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
                     Build Setup
                 </button>
-                <button role="tab"
+                <button role="tab" tabindex="@(IsTabStop("active") ? "0" : "-1")"
                         id="tab-active"
                         aria-selected="@(_activeTab == "active" ? "true" : "false")"
                         aria-controls="panel-active"
@@ -60,7 +60,7 @@
                         style="padding: 6px 14px; background: @(_activeTab == "active" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
                     Active (@Coordinator.ActiveStrategies.Count())
                 </button>
-                <button role="tab"
+                <button role="tab" tabindex="@(IsTabStop("bt") ? "0" : "-1")"
                         id="tab-bt"
                         aria-selected="@(_activeTab == "bt" ? "true" : "false")"
                         aria-controls="panel-bt"
@@ -68,7 +68,7 @@
                         style="padding: 6px 14px; background: @(_activeTab == "bt" ? "#2a4a7f" : "transparent"); border: none; color: #ccc; cursor: pointer; border-radius: 4px 4px 0 0;">
                     Backtest
                 </button>
-                <button role="tab"
+                <button role="tab" tabindex="@(IsTabStop("lab") ? "0" : "-1")"
                         id="tab-lab"
                         aria-selected="@(_activeTab == "lab" ? "true" : "false")"
                         aria-controls="panel-lab"
@@ -78,7 +78,7 @@
                 </button>
                 @if (Demo.AllowCustomScripts)
                 {
-                    <button role="tab"
+                    <button role="tab" tabindex="@(IsTabStop("custom") ? "0" : "-1")"
                             id="tab-custom"
                             aria-selected="@(_activeTab == "custom" ? "true" : "false")"
                             aria-controls="panel-custom"
@@ -792,6 +792,10 @@ public class MyStrategy : BaseStrategy
     private string[] TabKeys => Demo.AllowCustomScripts
         ? new[] { "library", "build", "active", "bt", "lab", "custom" }
         : new[] { "library", "build", "active", "bt", "lab" };
+
+    /// <summary>The one tab that is in the Tab order (roving tabindex). Falls back to the first
+    /// rendered tab when the selected key is not among them, so there is always exactly one stop.</summary>
+    private bool IsTabStop(string key) => (Array.IndexOf(TabKeys, _activeTab) >= 0 ? _activeTab : TabKeys[0]) == key;
 
     /// <summary>
     /// Arrow / Home / End across the tab row. Selection follows focus, per WAI-ARIA:

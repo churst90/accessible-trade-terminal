@@ -52,13 +52,13 @@
 
             <div role="tablist" aria-label="Market watch sections" aria-orientation="horizontal"
                  @onkeydown="OnTabListKeyDown" style="margin-bottom:12px;">
-                <button role="tab" id="watchlist-tab-lists"
+                <button role="tab" tabindex="@(_tab == Tab.Lists ? "0" : "-1")" id="watchlist-tab-lists"
                         aria-selected="@(_tab == Tab.Lists ? "true" : "false")" aria-controls="watchlist-panel"
                         @onclick="() => _tab = Tab.Lists">Watchlists</button>
-                <button role="tab" id="watchlist-tab-build"
+                <button role="tab" tabindex="@(_tab == Tab.Build ? "0" : "-1")" id="watchlist-tab-build"
                         aria-selected="@(_tab == Tab.Build ? "true" : "false")" aria-controls="watchlist-panel"
                         @onclick="() => _tab = Tab.Build">Build a screen</button>
-                <button role="tab" id="watchlist-tab-screen"
+                <button role="tab" tabindex="@(_tab == Tab.Screen ? "0" : "-1")" id="watchlist-tab-screen"
                         aria-selected="@(_tab == Tab.Screen ? "true" : "false")" aria-controls="watchlist-panel"
                         @onclick="() => _tab = Tab.Screen">Run screener</button>
             </div>
@@ -473,8 +473,7 @@
 
     private async Task OnTabListKeyDown(KeyboardEventArgs e)
     {
-        int? target = await NavigateTablistAsync(e.Key, (int)_tab, TabIds);
-        if (target != null) _tab = (Tab)target.Value;
+        await NavigateTablistAsync(e.Key, (int)_tab, TabIds, i => _tab = (Tab)i);
     }
     private string? _error;
     private string? _status;

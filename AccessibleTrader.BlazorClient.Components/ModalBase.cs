@@ -119,12 +119,17 @@ namespace AccessibleTrader.BlazorClient.Components
         /// <param name="key">The pressed key, from <c>KeyboardEventArgs.Key</c>.</param>
         /// <param name="current">Index of the currently selected tab.</param>
         /// <param name="tabElementIds">The tab buttons' HTML ids, in visual order.</param>
+        /// <param name="apply">Assigns the new selection from the target index; invoked before re-render and focus.</param>
         /// <param name="vertical">True for a vertically stacked tablist (Up/Down instead of Left/Right).</param>
         protected async Task<int?> NavigateTablistAsync(
-            string? key, int current, IReadOnlyList<string> tabElementIds, bool vertical = false)
+            string? key, int current, IReadOnlyList<string> tabElementIds, Action<int> apply, bool vertical = false)
         {
             int? target = TablistNavigator.Target(key, current, tabElementIds?.Count ?? 0, vertical);
             if (target == null) return null;
+
+            // Selection is applied BEFORE the re-render and the focus call, so focus never
+            // lands on a tab still rendered aria-selected="false".
+            apply(target.Value);
 
             StateHasChanged();
             await Task.Yield();

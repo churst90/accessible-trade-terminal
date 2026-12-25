@@ -49,14 +49,16 @@
                 @(_busy ? "Measuring…" : _summary)
             </div>
 
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-bottom:12px;">
             <div role="tablist" aria-label="Respect report sections" aria-orientation="horizontal"
-                 @onkeydown="OnTabListKeyDown" style="margin-bottom:12px;">
-                <button role="tab" id="lr-tab-levels"
+                 @onkeydown="OnTabListKeyDown" style="display:flex; gap:4px;">
+                <button role="tab" tabindex="@(_tab == Tab.Levels ? "0" : "-1")" id="lr-tab-levels"
                         aria-selected="@(_tab == Tab.Levels ? "true" : "false")" aria-controls="lr-panel"
                         @onclick="() => _tab = Tab.Levels">Levels near price</button>
-                <button role="tab" id="lr-tab-mas"
+                <button role="tab" tabindex="@(_tab == Tab.MovingAverages ? "0" : "-1")" id="lr-tab-mas"
                         aria-selected="@(_tab == Tab.MovingAverages ? "true" : "false")" aria-controls="lr-panel"
                         @onclick="() => _tab = Tab.MovingAverages">Moving-average ranking</button>
+            </div>
                 <GatedButton OnClick="RefreshAsync" Gate="RefreshGate">Re-measure</GatedButton>
                 <label>
                     <input type="checkbox" @bind="_reliableOnly" />
@@ -160,8 +162,7 @@
 
     private async Task OnTabListKeyDown(KeyboardEventArgs e)
     {
-        int? target = await NavigateTablistAsync(e.Key, (int)_tab, TabIds);
-        if (target != null) _tab = (Tab)target.Value;
+        await NavigateTablistAsync(e.Key, (int)_tab, TabIds, i => _tab = (Tab)i);
     }
     private bool _busy;
     private bool _reliableOnly = true;

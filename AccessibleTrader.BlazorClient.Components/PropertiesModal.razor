@@ -37,40 +37,40 @@
             <div class="tabs-header" role="tablist" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown">
                 @if (HasInputs)
                 {
-                    <button role="tab" id="props-tab-inputs"
+                    <button role="tab" tabindex="@(IsTabStop("Inputs") ? "0" : "-1")" id="props-tab-inputs"
                             class="@(_activeTab == "Inputs" ? "active" : "")"
                             aria-selected="@(_activeTab == "Inputs" ? "true" : "false")"
                             aria-controls="props-panel-inputs"
                             @onclick='() => _activeTab = "Inputs"'>Inputs (@PineInputsList.Count)</button>
                 }
-                <button role="tab" id="props-tab-general"
+                <button role="tab" tabindex="@(IsTabStop("General") ? "0" : "-1")" id="props-tab-general"
                         class="@(_activeTab == "General" ? "active" : "")"
                         aria-selected="@(_activeTab == "General" ? "true" : "false")"
                         aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "General"'>General</button>
-                <button role="tab" id="props-tab-appearance"
+                <button role="tab" tabindex="@(IsTabStop("Appearance") ? "0" : "-1")" id="props-tab-appearance"
                         class="@(_activeTab == "Appearance" ? "active" : "")"
                         aria-selected="@(_activeTab == "Appearance" ? "true" : "false")"
                         aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Appearance"'>Appearance</button>
-                <button role="tab" id="props-tab-levels"
+                <button role="tab" tabindex="@(IsTabStop("Levels") ? "0" : "-1")" id="props-tab-levels"
                         class="@(_activeTab == "Levels" ? "active" : "")"
                         aria-selected="@(_activeTab == "Levels" ? "true" : "false")"
                         aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Levels"'>Levels</button>
-                <button role="tab" id="props-tab-sonification"
+                <button role="tab" tabindex="@(IsTabStop("Sonification") ? "0" : "-1")" id="props-tab-sonification"
                         class="@(_activeTab == "Sonification" ? "active" : "")"
                         aria-selected="@(_activeTab == "Sonification" ? "true" : "false")"
                         aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Sonification"'>Sonification</button>
-                <button role="tab" id="props-tab-speech"
+                <button role="tab" tabindex="@(IsTabStop("Speech") ? "0" : "-1")" id="props-tab-speech"
                         class="@(_activeTab == "Speech" ? "active" : "")"
                         aria-selected="@(_activeTab == "Speech" ? "true" : "false")"
                         aria-controls="@MainPanelControls"
                         @onclick='() => _activeTab = "Speech"'>Speech</button>
                 @if (HasAdvanced)
                 {
-                    <button role="tab" id="props-tab-advanced"
+                    <button role="tab" tabindex="@(IsTabStop("Advanced") ? "0" : "-1")" id="props-tab-advanced"
                             class="@(_activeTab == "Advanced" ? "active" : "")"
                             aria-selected="@(_activeTab == "Advanced" ? "true" : "false")"
                             aria-controls="@MainPanelControls"
@@ -1077,6 +1077,10 @@
     private string[] BaseTabKeys => HasAdvanced
         ? new[] { "General", "Appearance", "Levels", "Sonification", "Speech", "Advanced" }
         : new[] { "General", "Appearance", "Levels", "Sonification", "Speech" };
+    /// <summary>The one tab that is in the Tab order (roving tabindex). Falls back to the first
+    /// rendered tab when the selected key is not among them, so there is always exactly one stop.</summary>
+    private bool IsTabStop(string key) => (Array.IndexOf(TabKeys, _activeTab) >= 0 ? _activeTab : TabKeys[0]) == key;
+
     private string[] WithInputs(string[] keys) => HasInputs
         ? new[] { "props-tab-inputs" }.Concat(keys).ToArray()
         : keys;

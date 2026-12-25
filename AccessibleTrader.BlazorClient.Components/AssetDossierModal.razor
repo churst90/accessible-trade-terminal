@@ -42,12 +42,13 @@
 
             @if (_dossier != null)
             {
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-bottom:12px;">
                 <div role="tablist" aria-label="Dossier sections" aria-orientation="horizontal"
-                     @onkeydown="OnTabListKeyDown" style="margin-bottom:12px;">
+                     @onkeydown="OnTabListKeyDown" style="display:flex; flex-wrap:wrap; gap:4px;">
                     @foreach (var s in _dossier.Sections)
                     {
                         var isSel = s.Title == _tab;
-                        <button role="tab"
+                        <button role="tab" tabindex="@(IsTabStop(s.Title) ? "0" : "-1")"
                                 id="@TabId(s.Title)"
                                 aria-selected="@(isSel ? "true" : "false")"
                                 aria-controls="dossier-panel"
@@ -57,12 +58,13 @@
                     }
                     @if (_dossier.Flags.Count > 0)
                     {
-                        <button role="tab" id="@TabId(ChecksTab)"
+                        <button role="tab" tabindex="@(IsTabStop(ChecksTab) ? "0" : "-1")" id="@TabId(ChecksTab)"
                                 aria-selected="@(_tab == ChecksTab ? "true" : "false")" aria-controls="dossier-panel"
                                 @onclick="() => _tab = ChecksTab">
                             Checks (@_dossier.RaisedFlags.Count of @_dossier.Flags.Count flagged)
                         </button>
                     }
+                </div>
                     <GatedButton OnClick="RefreshAsync" Gate="RefreshGate">Rebuild</GatedButton>
                 </div>
 
@@ -198,12 +200,19 @@
         return tabs;
     }
 
+    /// <summary>The one tab in the Tab order (roving tabindex): the selected one, or the first
+    /// rendered tab when the selection is not among them.</summary>
+    private bool IsTabStop(string key)
+    {
+        var tabs = DossierTabs();
+        return (tabs.Contains(_tab) ? _tab : tabs.FirstOrDefault()) == key;
+    }
+
     private async Task OnTabListKeyDown(KeyboardEventArgs e)
     {
         var tabs = DossierTabs();
-        int? target = await NavigateTablistAsync(
-            e.Key, tabs.IndexOf(_tab), tabs.Select(TabId).ToList());
-        if (target != null) _tab = tabs[target.Value];
+        await NavigateTablistAsync(
+            e.Key, tabs.IndexOf(_tab), tabs.Select(TabId).ToList(), i => _tab = tabs[i]);
     }
     private string _symbol = "";
     private string _headline = "";

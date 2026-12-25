@@ -359,6 +359,131 @@ namespace AccessibleTrader.Tests
             Assert.DoesNotContain("@onkeydown", tags[1]);
         }
 
+        // ── Roving tabindex: every tab is a stop only when it is the selected one ─────
+
+        private static IEnumerable<string> RazorFiles()
+        {
+            string componentsDir = Path.Combine(RepoRoot(), "AccessibleTrader.BlazorClient.Components");
+            foreach (var file in Directory.EnumerateFiles(componentsDir, "*.razor", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
+                yield return file;
+            }
+        }
+
+        [Fact]
+        public void EveryTabCarriesATabindex()
+        {
+            // A role="tab" button with no tabindex is its own Tab stop, so Tab walks the whole
+            // row one tab at a time and the arrow keys the tablist promises are redundant.
+            // The selected tab gets tabindex 0 and the rest -1 (roving tabindex).
+            var failures = new List<string>();
+            var counts = new Dictionary<string, int>();
+            foreach (var file in RazorFiles())
+            {
+                string text = WithoutRazorComments(File.ReadAllText(file));
+                foreach (var tag in OpeningTagsContaining(text, "role=\"tab\""))
+                {
+                    string name = Path.GetFileName(file);
+                    counts[name] = counts.GetValueOrDefault(name) + 1;
+                    if (!Regex.IsMatch(tag, @"\stabindex\s*="))
+                        failures.Add($"{name}: a role=\"tab\" tag with no tabindex: {tag.Replace('\n', ' ')}");
+                }
+            }
+
+            // Path check: the scan must have seen every file that holds tabs, and all of the
+            // tags in the six windows this guard was written for.
+            var expected = new Dictionary<string, int>
+            {
+                ["AssetDossierModal.razor"] = 2, ["LevelReportModal.razor"] = 2, ["PropertiesModal.razor"] = 7,
+                ["StrategyModal.razor"] = 6, ["TradingDashboardModal.razor"] = 6, ["WatchlistModal.razor"] = 3,
+            };
+            foreach (var (file, n) in expected)
+                Assert.True(counts.GetValueOrDefault(file) == n,
+                    $"{file}: expected {n} role=\"tab\" tags, scan saw {counts.GetValueOrDefault(file)} (scan lost its source root, or a tab was added/removed: update both).");
+            string[] allFiles =
+            {
+                "AssetDossierModal.razor", "CustomScriptsModal.razor", "LevelReportModal.razor", "PropertiesModal.razor",
+                "SettingsModal.razor", "StrategyModal.razor", "TabBar.razor", "TradingDashboardModal.razor", "WatchlistModal.razor",
+            };
+            foreach (var f in allFiles)
+                Assert.True(counts.ContainsKey(f), $"The scan found no role=\"tab\" in {f}.");
+            Assert.Equal(allFiles.Length, counts.Count);
+
+            Assert.True(failures.Count == 0,
+                "Tabs that are each their own Tab stop. Add tabindex=\"@(selected ? \"0\" : \"-1\")\" "
+              + "(see CustomScriptsModal):\n  " + string.Join("\n  ", failures));
+        }
+
+        /// <summary>The markup between a tablist's opening tag and its matching close tag.</summary>
+        internal static IEnumerable<string> TablistBodies(string markup)
+        {
+            const string needle = "role=\"tablist\"";
+            int pos = 0;
+            while (true)
+            {
+                int hit = markup.IndexOf(needle, pos, StringComparison.Ordinal);
+                if (hit < 0) yield break;
+                pos = hit + needle.Length;
+                int start = markup.LastIndexOf('<', hit);
+                string tag = OpeningTagsContaining(markup.Substring(start), needle).First();
+                int bodyStart = start + tag.Length;
+                string name = Regex.Match(tag, @"^<(\w+)").Groups[1].Value;
+                int depth = 1, i = bodyStart;
+                var rx = new Regex($@"<(/?){name}\b[^>]*?(/?)>", RegexOptions.Singleline);
+                foreach (Match m in rx.Matches(markup.Substring(bodyStart)))
+                {
+                    if (m.Groups[2].Value == "/") continue;          // self-closing
+                    depth += m.Groups[1].Value == "/" ? -1 : 1;
+                    if (depth == 0) { i = bodyStart + m.Index; break; }
+                }
+                yield return markup.Substring(bodyStart, i - bodyStart);
+            }
+        }
+
+        [Fact]
+        public void ATablistContainsOnlyTabs()
+        {
+            // Arrow, Home and End keys bubble to the tablist's @onkeydown. A button, checkbox or
+            // select placed inside it would switch tabs when the user arrows on it (a Re-measure
+            // button and a checkbox did exactly that). Controls go beside the tablist, not in it.
+            var failures = new List<string>();
+            int tablists = 0;
+            foreach (var file in RazorFiles())
+            {
+                string text = WithoutRazorComments(File.ReadAllText(file));
+                foreach (var body in TablistBodies(text))
+                {
+                    tablists++;
+                    // The browser tab bar pairs each tab with a sibling close button by design
+                    // (see the comment in TabBar.razor) and owns its own key handling.
+                    if (Path.GetFileName(file) == "TabBar.razor") continue;
+                    foreach (Match m in Regex.Matches(body, @"<(button|input|select|textarea|a|GatedButton)\b", RegexOptions.IgnoreCase))
+                    {
+                        string tag = OpeningTagsContaining(body.Substring(m.Index), m.Value).FirstOrDefault() ?? m.Value;
+                        if (!tag.Contains("role=\"tab\"", StringComparison.Ordinal))
+                            failures.Add($"{Path.GetFileName(file)}: <{m.Groups[1].Value}> inside a role=\"tablist\" that is not a tab.");
+                    }
+                }
+            }
+            Assert.True(tablists >= 8, $"Only {tablists} tablists found: the scan has lost its source root.");
+            Assert.True(failures.Count == 0, string.Join("\n  ", failures));
+        }
+
+        [Fact]
+        public void TheTablistBodyScannerFindsAControlInsideAndNotOneBeside()
+        {
+            const string markup = """
+                <div class="row"><div role="tablist" style="a > b" @onkeydown="K">
+                  <button role="tab" id="a">A</button>
+                  <GatedButton OnClick="X">Rebuild</GatedButton>
+                </div><button>Beside</button></div>
+                """;
+            var body = Assert.Single(TablistBodies(markup));
+            Assert.Contains("GatedButton", body);
+            Assert.DoesNotContain("Beside", body);
+        }
+
         // ── ARIA state attributes must be strings ────────────────────────────
 
         /// <summary>
