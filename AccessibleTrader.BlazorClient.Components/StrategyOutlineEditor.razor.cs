@@ -62,6 +62,10 @@ public partial class StrategyOutlineEditor : IDisposable
     private string _askText = "";
     private string? _form;            // property, condition, member, entry, exit, limit
     private bool _formIsNew;
+    // What the outline was before a new line was added, and how deep the undo list was, so cancelling or applying
+    // the new line (after any trips into member forms) leaves exactly one undo step or none.
+    private StrategyOutline? _newBase;
+    private int _newDepth;
     private int _fa, _fb, _fm;        // indices: condition/entry/limit, exit, member
     private bool _memberFromCondition;
     private readonly Dictionary<string, string> _vals = new();
@@ -286,6 +290,7 @@ public partial class StrategyOutlineEditor : IDisposable
     private void AddNew(OutlineSection s)
     {
         _formOpener = BtnId(s, "add");
+        _newBase = _work; _newDepth = _undo.Count;
         switch (s)
         {
             case OutlineSection.Conditions:
@@ -392,8 +397,9 @@ public partial class StrategyOutlineEditor : IDisposable
         if (_undo.Count == 0) { Speak(FeedbackType.Error, "Nothing to undo."); return; }
         var before = AllLines.Select(l => (l.Place, l.Sentence)).ToList();
         _work = _undo[^1]; _undo.RemoveAt(_undo.Count - 1); _check = null; _problemAt = -1;
-        _form = null;
+        _form = null; _memberFromCondition = false; _memberIsNew = false; _conditionStash = null; _formIsNew = false; _newBase = null;
         foreach (var s in Sections) _cur[s] = Math.Clamp(_cur[s], 0, Math.Max(Count(s) - 1, 0));
+        FocusRow(_lastSection, _cur[_lastSection]);
         var after = AllLines.Select(l => (l.Place, l.Sentence)).ToList();
         Speak(FeedbackType.StateChange, "Undone." + UndoDetail(before, after));
     }
@@ -796,7 +802,7 @@ public partial class StrategyOutlineEditor : IDisposable
             return;
         }
         // The change was one undo step on top of "add" when the form was for a new line; fold them.
-        if (_formIsNew && _undo.Count >= 2) _undo.RemoveAt(_undo.Count - 2);
+        if (_formIsNew && _newBase != null && _undo.Count > _newDepth + 1) _undo.RemoveRange(_newDepth + 1, _undo.Count - _newDepth - 1);
         CloseForm(spoken);
         await Task.CompletedTask;
     }
@@ -853,14 +859,16 @@ public partial class StrategyOutlineEditor : IDisposable
         if (kind == "member" && _memberFromCondition)
         {
             _memberFromCondition = false;
+            bool memberWasNew = _memberIsNew;
             if (_memberIsNew && _undo.Count > 0) { _work = _undo[^1]; _undo.RemoveAt(_undo.Count - 1); _check = null; }
             _memberIsNew = false;
+            Speak(FeedbackType.StateChange, memberWasNew ? "Cancelled. Member not added." : "Cancelled. No change.");
             ReopenCondition();
             return;
         }
         bool wasNew = _formIsNew;
         _form = null; _formError = null;
-        if (wasNew && _undo.Count > 0) { _work = _undo[^1]; _undo.RemoveAt(_undo.Count - 1); _check = null; Speak(FeedbackType.StateChange, "Cancelled. Nothing was added."); }
+        if (wasNew && _newBase != null) { _work = _newBase; if (_undo.Count > _newDepth) _undo.RemoveRange(_newDepth, _undo.Count - _newDepth); _check = null; Speak(FeedbackType.StateChange, "Cancelled. Nothing was added."); }
         else Speak(FeedbackType.StateChange, "Cancelled. No change.");
         var s = kind switch { "property" => OutlineSection.Properties, "condition" => OutlineSection.Conditions, "entry" => OutlineSection.Entries, "exit" => OutlineSection.Exits, _ => OutlineSection.Limits };
         _cur[s] = Math.Clamp(_cur[s], 0, Math.Max(Count(s) - 1, 0));
@@ -874,12 +882,13 @@ public partial class StrategyOutlineEditor : IDisposable
     // The condition form's unapplied fields, kept while a member form is open so coming back does not refill them from the saved line.
     private Dictionary<string, string>? _conditionStash;
 
-    private void StashCondition() { if (_form == "condition") _conditionStash = new Dictionary<string, string>(_vals); }
+    private bool _stashIsNew;
+    private void StashCondition() { if (_form == "condition") { _conditionStash = new Dictionary<string, string>(_vals); _stashIsNew = _formIsNew; } }
 
     private void ReopenCondition()
     {
         var stash = _conditionStash; _conditionStash = null;
-        OpenForm("condition", _fa, 0, false);
+        OpenForm("condition", _fa, 0, _stashIsNew);
         if (stash != null) foreach (var kv in stash) _vals[kv.Key] = kv.Value;
         int n = _work!.Conditions[_fa].Members.Count;
         _memberCur = Math.Clamp(_memberCur, 0, Math.Max(n - 1, 0));
