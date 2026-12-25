@@ -30,7 +30,7 @@ paper trade, and gives you the keys you will look up most. The
 
 ## 1. What you are working with
 
-**Two voices at once.** Your screen reader (NVDA, JAWS, Narrator, VoiceOver, TalkBack, or Orca
+**Two voices at once.** Your screen reader (NVDA, JAWS, Narrator, VoiceOver, or Orca
 on the web host) speaks exact values: prices, indicator readings, dialog labels, confirmations.
 The built-in audio engine plays the shape of the market: pitch for value, timbre for character,
 bells for events. The terminal calls this the Hybrid Voice model. You can run either alone
@@ -107,8 +107,8 @@ history…" then "{Symbol} on {Provider}, {Timeframe}. Ready." From then on **Sh
 the symbol, provider and timeframe, and **Ctrl+Alt+Shift+C** focuses the chart with a fuller
 summary.
 
-**Is it live?** A live feed announces each bar close: a short bell and "Close 42,500 at 14:32,
-Doji. New bar: Open 42,510 at 14:33." Those announcements are your confirmation that data is flowing. Backslash
+**Is it live?** A live feed announces each bar close, led by the chart's name: a short bell and
+"BTCUSDT 1h: close 42,500 at 14:32, Doji. New bar: Open 42,510 at 14:33." Those announcements are your confirmation that data is flowing. Backslash
 (`\`) jumps to the newest bar; "No live data yet" means you ran off the end of what exists.
 
 ---
@@ -224,14 +224,16 @@ leaves the words; F2 mutes the words.
 
 **The bar close.** One sentence per bar: the closing candle and its pattern with the way it leans,
 then whatever your narrated indicators made of it (one indicator at a time, all of it),
-then the new bar's open. "Close 64,905 at 14:32, Bullish engulfing, bullish reversal. Buy dot, waves
+then the new bar's open. It starts with the symbol and timeframe, so you can tell tabs apart.
+"BTCUSDT 1h: close 64,905 at 14:32, Bullish engulfing, bullish reversal. Buy dot, waves
 crossed up from oversold. RSI 14: RSI overbought. New bar: Open 64,910 at 14:33."
 
 **N chooses what may speak.** Press **N** on a series (or on one component to narrow it) and its
 signals, level crossings, moving-average crosses and cloud entries are spoken at each bar
 close. **Ctrl+Alt+Shift+O** switches narration off everywhere. Settings → Narration holds the
 switches: Announce new bars, Narrate candle patterns as they form, Narrate chart patterns as
-they form (off by default), Narrate signals on bar close, Narrate during playback, Speak time
+they form (off by default), Narrate indicator signals as they form (a heads-up when a dot,
+arrow or cross appears on the forming bar and stays there), Narrate signals on bar close, Narrate during playback, Speak time
 landmarks during playback.
 
 **Where it goes.** Whatever is about the chart in front of you is spoken here. Anything else
@@ -274,16 +276,27 @@ measure speed and swing about a midline; volatility indicators (ATR, Bollinger B
 range; volume indicators weigh moves by participation. The manual's indicator primer explains
 the common ones.
 
-**Add one with Alt+A.** Categories: Multi-Signal, Trend, Momentum, Cycles, Positioning,
-Derivatives, Volatility, Volume, Profiles, Overlays, My Data. Arrow to it, Enter. The dialog
+**Add one with Alt+A.** Type in the Search box, or pick a Category (the list is alphabetical
+and starts with All categories: Cross-Asset, Cycles, Derivatives, Multi-Signal, Oscillators,
+Overlays, Positioning, Profile, Reference Level, Regime, Reversal, Sentiment, Trend, Volatility,
+Volume, and My Data, On-Chain, Order Flow, Pine Script and Custom when they apply). Arrow to the
+indicator and press the Add button. The dialog
 says whether it joins the price pane or gets its own. Drawing tools are not in this dialog;
 they are under Alt+D.
 
 **Reach it** with PageDown or Alt+PageDown, then Up and Down through its components.
 
+**Write or paste your own.** Alt+Comma opens Custom indicators, with a Pine Script tab and a C#
+tab. Paste a script, press Check, go through any problems with F8 and Shift+F8, then Save to keep
+it or Add to chart to use it. A Pine script with inputs asks for them when you add it, and keeps
+an Inputs tab in Properties. Saved scripts are in the Alt+A list from then on, under Pine Script
+or Custom, and come back after a restart. The manual's *Custom indicators* section has the
+details. On the website and the demo, custom scripts are off.
+
 **Tune it with P (or Shift+F12).** Five tabs: General (parameters), Appearance, Levels,
 Sonification (a sound patch per component, with bullish/bearish or above/below-midline pairs),
-Speech. **Save as Defaults** makes the next indicator of that type start this way.
+Speech. A Pine Script indicator with inputs also has an Inputs tab, first in the row, and a few
+indicators have an Advanced tab at the end. **Save as Defaults** makes the next indicator of that type start this way.
 
 **0 marks the line that matters.** On an oscillator, 0 toggles the pane's declared neutral
 (50 on RSI, zero on MACD, −50 on Williams %R). On the price pane, a drawing, or a pane with no
@@ -305,6 +318,10 @@ The price pane always holds the candles *and* every visible overlay, so a Bollin
 swings wider than the bars widens the pane instead of running off it. That matters to the ear as
 much as the eye, because the pane's range is also its pitch range. To give the price line the
 whole pitch range, hide the band with H; a hidden overlay is not counted.
+
+**I inverts the price pane**: the chart turns upside down for the ear, so a rising price falls in
+pitch. Prices and words do not change, and indicator panes stay upright. Press I again to turn
+it back. It is kept per tab.
 
 ---
 
@@ -374,7 +391,7 @@ Schwab) is **refused**, never routed live.
 
 **The dashboard (Alt+T).** A ticket (BUY/SELL, quantity in the base unit or, with **Size in**, a value in the quote currency, type, stop loss, take profit,
 trailing exits, a **Size** button that sizes from a risk percentage and a stop) and six tabs:
-Positions, Balances, Orders, History, Order log, Book. Positions has inline stop and target editors and
+Positions, Balances, Orders, History, Order log, Order Book. Positions has inline stop and target editors and
 **Close position** / **Close at limit** buttons; Close at limit has a percent field (100 = all of it) for closing part of a position.
 While you hold a position, a strip under the indicator bar (the **Open trades** region) lists it
 with its profit or loss; Settings → Appearance changes or hides it.
@@ -466,8 +483,10 @@ terminal gathers it for you, by keyboard and ear.
 
 ## 13. Settings, workspaces and sharing
 
-**Settings (F12).** Nine tabs on the desktop, eight on the web (no Braille tab there): General,
-Speech, Narration, Sonification, Braille, Appearance, Keyboard, License, About. A search box
+**Settings (F12).** Up to twelve tabs: General, Speech, Narration, Sonification, Braille,
+Appearance, Keyboard, Plugins, License, Donate, Updates, About. A browser has no Braille tab (F4
+and Shift+F4 still work), and the website and demo also have no Plugins or Updates tab. Plugins
+holds a trust switch for each plugin you installed; Updates is in section 14. A search box
 at the top jumps to any setting. **Nothing is saved until you press Save**; Escape and Cancel
 discard. Appearance choices preview immediately and are put back on Cancel; keyboard rebinds
 save immediately. Speech also chooses whether times of day are read in this computer's zone or
@@ -499,10 +518,19 @@ Windows.
 
 - **Windows and macOS:** the native app. Windows drives the Dot Pad (on Linux the web host
   has its own Dot Pad driver, not yet tried on a device); the Mac app cannot
-  compile custom scripts, is unsigned, and has not yet been tried on a real Mac.
+  compile C# custom indicators (Pine Script ones work), is unsigned, and has not yet been tried on a real Mac.
 - **Phones and tablets:** the Android and iOS apps are **not ready yet** (never built, nothing to
   download). Use the website's terminal in the browser.
-- **Linux:** the web host in a browser with Orca. Also the recommended build everywhere.
+- **Linux:** the web host in a browser with Orca; there is no native Linux app. The web host
+  also runs on Windows and macOS if you prefer a browser.
+- **Updates.** Once an hour the terminal asks the Accessible Trader website whether a newer
+  version exists. If one does, you hear a short chime and an update window offers Download
+  update, Not now and Skip version; with the browser closed you get a desktop notification
+  instead. Download update downloads and checks the new version, then asks before it installs;
+  the terminal closes, installs it and starts again, and a browser tab reloads by itself. The Mac
+  app opens the download page instead. F12, then Updates, has Check now, Download and install,
+  Stop skipping (after you skipped a version) and a box to turn the hourly check off. The website
+  and demo are updated for you; a copy run from source never updates itself.
 - **The keyboard is the same on every head.** Drawing chords are Alt+Shift+letter everywhere.
   The only differences are the browser-reserved tab chords above, and F11 for bar replay
   (use Ctrl+Alt+Shift+P in a browser). F1 always shows the bindings in effect on your host.
@@ -572,7 +600,8 @@ Windows.
 |---|---|
 | Alt+A | Add indicator |
 | P or Shift+F12 | Properties of the focused indicator or drawing |
-| 0 | Toggle the pane's neutral level, or mark the price under the cursor |
+| 0 | Toggle an oscillator pane's neutral level (does nothing on the price pane) |
+| I | Invert the price pane / turn it back |
 | Delete | Remove the focused series |
 | Ctrl+Z / Ctrl+Y | Undo / redo a chart edit |
 | Alt+C / Alt+L | Chart type list / Price scale list |
@@ -609,7 +638,7 @@ Windows.
 | Alt+T / Alt+B | Trading dashboard / order book |
 | Alt+J / Alt+S | Alerts / strategies |
 | Alt+O | Object tree |
-| Alt+W / Alt+Comma | Sound designer / custom scripts |
+| Alt+W / Alt+Comma | Sound designer / Custom indicators (Pine Script and C#) |
 | Alt+M / Alt+R / Alt+I | Market watch / respect report / asset dossier |
 | Alt+G or / | Go bar |
 | Alt+E / Alt+P / Alt+U | Market events calendar / market pulse / what changed |

@@ -337,11 +337,13 @@ Everything the profile stores — the secrets *and* the profile list itself (whi
 providers you use, the nicknames, the environments) — is held in your operating
 system's encrypted credential storage, never in a plain-text file on disk.
 
-Activate the **Save Profile** button and the terminal confirms with "Profile
-{name} saved". A profile must be the active one for its provider before its data
-or trading access is used in the current session; if you keep more than one profile
-for a provider — say a Paper profile and a Live profile — select the one you want
-and activate it, and you will hear "{name} set as active". The active profile is
+Activate the **Save Profile** button. If it is the first profile for that provider,
+or the provider has no active profile yet, the terminal makes it the active one and
+says "Profile {name} saved and activated". Otherwise you hear "Profile {name} saved.
+Press Activate on it to use it." A profile must be the active one for its provider
+before its data or trading access is used in the current session; if you keep more
+than one profile for a provider, say a Paper profile and a Live profile, select the
+one you want and press **Activate**, and you will hear "{name} set as active". The active profile is
 read back in bold in the profile list so you can confirm at a glance which
 environment you are about to trade against. This Paper/Live distinction matters
 later when you place real orders, so it is worth getting into the habit of checking
@@ -375,8 +377,8 @@ because it tells you where to look for anything.
 The **first row is the buttons.** Left to right it holds the object tree and the sound
 designer; then the trading dashboard, order book, strategies, **Watch lists** (and
 the screener), **Levels** (the respect report), **Market events**, **Trade journal** and
-**AI analyst**; then alerts and API keys (with **Deposit** and **Withdraw** when the
-connected exchange offers them); then save and load workspace and the indicator
+**AI analyst**; then alerts and API keys (with **Deposit** when the
+connected exchange gives deposit addresses; Withdraw is switched off in this release); then save and load workspace and the indicator
 templates; then settings and help. After those come the controls that change how the
 chart is shown: pan left and right, zoom in and out, the **Chart type** list (candles,
 Heikin Ashi, line, Renko and the rest), the settings button for a brick chart (named after
@@ -454,15 +456,15 @@ closes up around it.
 The **Symbol** list is a standard dropdown rather than a search box. Open it and
 type the first letters of a ticker to jump to it — typing "B" then "T" walks you
 toward BTC pairs, for instance — exactly as you would in any list your screen
-reader knows. A list too long to hold whole (Alpaca's US stocks, over 14,000) has a
+reader knows. A list too long to hold whole (more than 1,000 symbols; Alpaca's US stocks are over 14,000) has a
 **Find symbol** box before it instead: type part of a ticker and, once you stop typing for
-half a second, the terminal says how many match ("4 matches..."); the matches are then in
-the Symbol list. Past the Load button, the **timeframe quick picks** set the timeframe
+half a second, the terminal says how many match ("4 matches..."); the matches, at most 200 of them, are then in
+the Symbol list, so type more of the ticker to narrow a long result. Past the Load button, the **timeframe quick picks** set the timeframe
 in one press, and the one in use is announced as pressed. This is also where a missing credential surfaces: if the provider you
 picked requires a key you have not configured, the Symbol list contains a single
-entry reading "⚠ API key required — open API Keys (Alt+K)", and the Load button
-stays disabled until you go back and add one. That sentinel is the terminal's way
-of pointing you to Alt+K at exactly the moment it matters.
+entry reading "API key required", and the Load button stays disabled. An **Add key**
+button appears beside the list; it opens API Keys (Alt+K). Add the key there, come
+back, and the list fills in.
 
 **Time** is two controls working together: a multiplier you type (1 to 999) and a
 unit you choose — min, hr, day, wk, or mo. Together they read as a timeframe such
@@ -579,8 +581,8 @@ which is where the next chapter, on moving through time bar by bar, begins.
 
 The Market dropdown has one entry that isn't a market at all: **My Data** —
 your own CSV files, charted with everything the terminal knows how to do.
-Select it and the Symbol list shows what you've imported; an **Import data
-file** button appears beside the cascade (or press Ctrl+Alt+Shift+I from
+Select it and the Symbol list shows what you've imported; an **Import**
+button appears beside the cascade (or press Ctrl+Alt+Shift+I from
 anywhere). The import dialog takes a file or — often easier with a screen
 reader — pasted CSV text, and it tells you exactly what it understood before
 anything loads: "Imported Household Budget: value series, 240 rows, January
@@ -677,8 +679,10 @@ percentage), **percent** (zero at the first visible close) or **indexed to 100**
 zero as you pan, which is why the layout describer names it rather than every arrow key.
 
 **Bounded panes keep their scale.** An RSI pane always runs 0 to 100, at every zoom. An
-unbounded pane, MACD or ATR, fits itself to the values in view. Seventeen indicators declare
-their natural range and four declare a floor, and the difference matters by ear: RSI 70 is
+unbounded pane, MACD or ATR, fits itself to the values in view. Most bounded indicators
+(RSI, Stochastic, Williams %R, MFI, ADX, Aroon, Cipher B and others) declare their natural
+range, and the volatility ones (ATR, Standard Deviation, Historical Volatility, Ulcer Index)
+declare a floor, and the difference matters by ear: RSI 70 is
 the same note on every chart, whereas a MACD reading is a note relative to whatever else is
 in the window. Logarithmic switches the price pane's ruler, so equal distance means
 equal percentage, which is the honest ruler for a history in which price multiplied. The ear
@@ -776,9 +780,10 @@ you arrow along it, and announced when price crosses it.
 Three keys describe the structure instead of a value.
 
 - **Alt+Shift+/** describes the pane you are in: "Main pane, 1 of 3. Y axis, price: 41,200 to
-  43,800, about 500 between gridlines, linear scale. X axis, time: March 3 2026 to July 1
-  2026, 120 bars at 1d each." It then names the series in the pane, and on a pane with strips
-  says "Control Up and Control Down walk the strip you are in."
+  43,800, about 500 between gridlines. X axis, time: March 3 2026 to July 1 2026, 120 bars
+  at 1d each." On a logarithmic, percent or indexed price pane it adds the scale, for example
+  ", logarithmic scale". It then names the series in the pane: "2 series: Price, Bollinger
+  Bands."
 - **Ctrl+Alt+Shift+Y** describes the chart: the symbol and timeframe, how many bars are in
   view of how many loaded, the price range and scale, how many indicator panes sit below the
   price pane, each with its own Y axis, how many components are hidden or muted, whether
@@ -1203,7 +1208,9 @@ currently showing, and announces both how many were added and how many were
 already on the list.
 
 Every row on the list has **Load**, which puts that symbol on the chart through
-exactly the same path the toolbar's Load button uses, then closes the dialog.
+exactly the same path the toolbar's Load button uses, then closes the dialog, and
+**Remove**, which takes that symbol off the list. To delete a whole list, pick it in
+the **Watchlist** list and press **Delete list**.
 
 ### Building a screen
 
@@ -1233,15 +1240,19 @@ tabbing back through five controls.
 
 **Combine filters** decides the logic. *All must be true* is a strict AND. *Any
 may be true* is an OR. *Weighted score reaches a threshold* gives every filter a
-Weight box and matches when the weights of the filters that are true add up to
-the threshold you set — useful when you want confluence ("any three of these
+Weight box and a **Score threshold** box appears; the screen matches when the
+weights of the filters that are true add up to that threshold — useful when you want confluence ("any three of these
 five") rather than unanimity.
 
 **Bars of history per symbol** is the one setting that quietly breaks screens if
 you get it wrong. Every indicator needs a warm-up before it produces values, and
 if you fetch fewer bars than the slowest indicator you referenced needs, every
 symbol comes back as "not enough history". The default of 500 covers everything
-that ships; raise it if you build a filter on a long moving average.
+that ships; raise it if you build a filter on a long moving average. It accepts 50
+to 5,000.
+
+Give the screen a **Screen name** first. Each filter row has its own **Remove**,
+**New** clears the builder, and **Delete** removes the saved screen you are editing.
 
 **Save screen** stores it under the name you gave it, and selects it in the Run
 screener tab so you can run it immediately. Editing an existing screen is the
@@ -1254,7 +1265,8 @@ saving a flattened copy over it would destroy structure you cannot get back.
 
 The **Run screener** tab takes three things: which saved screen (or none, which
 matches everything and gives you a plain quote board), which watchlist to run it
-against, and on what timeframe. Press **Run screen**.
+against, and on what timeframe. The **Timeframe** box takes the same text as the
+toolbar, for example 1h or 1d. Press **Run screen**.
 
 Progress is spoken as it goes — how many symbols are done, and which one is in
 flight — and **Cancel** stops it. Results arrive as a real table with proper
@@ -1267,8 +1279,9 @@ Two things about the results are deliberate. First, symbols that could not be
 evaluated are reported, never dropped: a row reading "not enough history" or a
 fetch error stays visible even with **Show matches only** ticked, because "we
 could not check twelve of these" must not be able to look like "nothing
-qualified". Second, the spoken summary after every run names all three numbers —
-matched, evaluated, and failed — for the same reason.
+qualified". Second, the spoken summary after every run names how many matched and how many
+were evaluated, and adds how many could not be evaluated whenever there are any,
+for the same reason.
 
 ## Reading the Chart
 
@@ -1470,7 +1483,7 @@ Unmute, Hide or Show, Properties, and Remove. Listing series as menu items is
 deliberate: acting on an indicator never requires clicking on a thin line, which
 matters as much for shaky hands and low vision as it does for screen reader users.
 Right-clicking directly on a drawing's anchor handle still opens the drawing's own
-menu (Delete, Duplicate, Properties), as before.
+menu (Delete, Duplicate, Properties and the six anchor actions), as before.
 
 ### Touch and mobile
 
@@ -1695,8 +1708,9 @@ narration in Settings → Narration rather than pressing a mute. F3 toggles char
 playback; Shift+F3 toggles earcons. Two things refuse to be silenced: errors,
 and your order outcomes — fills, stop hits, take profits speak and sound
 through every mute, because missing a stop firing costs real money. (If you
-truly want total silence, Settings → Speech has an "Event mutes also silence
-order fills and stops" switch — read its warning first.) Individual alerts can
+truly want total silence, Settings → Speech has an "Event mute includes order
+outcomes" switch: with it on, Shift+F2 and Shift+F3 also silence fills, stop hits and
+take profits. Read its warning first.) Individual alerts can
 also be marked **Break through mutes** when you create them, for the handful
 that must never be missed. F4 toggles the braille display on platforms that
 support one, and Shift+F4 opens Settings on its Braille tab, with focus already on it. None of these mutes persist —
@@ -2449,6 +2463,9 @@ BTC.
 | `TPL`, `template` | an indicator template name | Replaces **this chart's** indicators with that template. `TPL Oscillators`, `TPL` alone opens the apply list |
 | `REF` | — | Reloads **the chart on screen**. `REF` |
 
+The chart type verbs `RANGEBAR`, `LINEBREAK`, `KAGI`, `PNF` and `BASELINE` take a value too;
+see Chart types.
+
 `TPLS` (or `save template`, `save indicators`) saves the chart's indicators as a template. A
 timeframe or an ISO date on its own (`4h`, `15 min`, `2024-03-01`) is offered as the command it
 obviously means. Nothing else is guessed without its verb. A command whose own name holds one
@@ -2685,10 +2702,13 @@ The glossary at the end of this manual defines each of these terms in a sentence
 
 ### Adding and tuning indicators
 
-Press Alt+A to open the Add Indicator dialog. Indicators are grouped into categories
-— Multi-Signal, Trend, Momentum, Cycles, Positioning, Derivatives, Volatility, Volume,
-Profiles, Overlays (comparison symbols) and My Data — and you move through the category
-and indicator lists with the arrow keys and add one with Enter. The dialog says whether
+Press Alt+A to open the Add Indicator dialog. The **Search** box comes first: type part of a
+name or what it measures, such as RSI or cloud, and the list narrows as you type. Or pick a
+**Category**. The categories are in alphabetical order after All categories, and include
+Cross-Asset, Cycles, Derivatives, Multi-Signal, Oscillators, Overlays, Positioning, Profile,
+Reference Level, Regime, Reversal, Sentiment, Trend, Volatility and Volume; My Data, On-Chain,
+Order Flow, Pine Script and Custom appear when they apply to you. Arrow through the
+**Indicator** list to the one you want, then press the **Add** button. The dialog says whether
 the indicator joins the price pane or gets a pane of its own. A new indicator arrives with
 audio properties already chosen for its type, so it is immediately playable; you can
 refine them later. Its settings are under **Parameters**; settings the original indicator does not
@@ -2700,8 +2720,15 @@ levels, the measure tool, the risk/reward tool and the rest are placed with **Al
 Tools) or with their own shortcut chords, because a drawing is a thing you position on the chart
 rather than a calculation you switch on.
 
-**TRIX**, **ROC** and **ADL** each have a smoothing period in their settings for their
-signal or average line.
+**TRIX** has Signal Periods (9 by default) and **ROC** and **ADL** have SMA Periods (14 by
+default), for their signal or average line.
+
+The list also holds indicators this chapter does not walk through: Connors RSI, DPO, EOM (Ease
+of Movement), the ZLEMA, SMMA, KAMA and TMA moving averages, Hurst Exponent (is the market trending or
+mean reverting), Regime Filter, Volatility Regime, Cipher S (colours each candle by its
+sentiment phase), BTC Ratio (log) for comparing an asset with Bitcoin, and CoinMetrics
+On-Chain. The Search box finds them, the dialog describes each one when you select it, and they
+are explored with the same keys as every other indicator.
 
 Once it is on the chart you reach it the same way you reach any series — Page Down from
 the price pane, or Alt+PageDown to its pane — and explore its components with Up and
@@ -2713,7 +2740,9 @@ indicator has outlived its use, Delete removes the focused series after a spoken
 confirmation, and Ctrl+Z brings it back — the candles themselves cannot be removed.
 
 To change how an indicator calculates or sounds, focus it and press P (or Shift+F12)
-for its properties dialog. It has five tabs: **General** for the calculation parameters
+for its properties dialog. It has five tabs, and two more when they apply: a Pine Script
+indicator with inputs has **Inputs** first, and an indicator with settings the original does not
+have ends with **Advanced**. The five are **General** for the calculation parameters
 — periods, smoothing, thresholds; **Appearance** for colours and line styles, and each
 component's **Background tint** — Off, This pane or Price chart — which shades the background
 behind each bar by whether that component's value is at or above its midline (the hint under it
@@ -3663,6 +3692,11 @@ a window can never exceed a third of the loaded bars, because otherwise a fresh
 history genuinely helps this indicator, so zoom out and let it fetch before
 judging it.
 
+The indicator also draws the **Value POC** as a step line (on by default) and the **Value Area
+High** and **Value Area Low** lines (off by default). **Tiers per side** (5 by default, 2 to 6)
+and **Outermost tier at** (2 value areas by default) set how finely the distance from value is
+graded.
+
 ### The respect report
 
 Every chart has more lines on it than matter. The respect report tells you which
@@ -3717,10 +3751,14 @@ thing. So you get:
 
 | Crypto | Equities |
 | --- | --- |
-| Chart read · Identity · Supply and dilution · Development · Disclosure · Checks | Chart read · Company · Financials · Filing activity · Recent filings · Checks |
+| Chart read · Identity · Supply and dilution · Development · Disclosure · Recent news · Checks | Chart read · Company · Financials · Filing activity · Recent filings · Recent news · Checks |
 
 Every individual field still names its own source. The **chart read never needs a network** and is
-always the first tab, so the dossier is useful even with every remote source down.
+always the first tab, so the dossier is useful even with every remote source down. **Recent
+news** lists the newest wire stories for the symbol, up to 20; it needs your own Finnhub key in
+API Keys (Alt+K), and without one the tab says so. The **Checks** tab appears only when there is
+at least one check, and its label says how many are flagged, for example "Checks (2 of 11
+flagged)".
 
 #### When there is nothing to show
 
@@ -3778,7 +3816,8 @@ pick winners.
 
 The headline is a live region, so it is spoken when the dossier opens. **Speak summary** repeats it —
 useful when the summary is long, or when you have arrowed away and want it again. Tab moves between
-the tab strip and the panel; arrow keys move along the tabs.
+the tab strip and the panel; arrow keys move along the tabs. **Rebuild** looks everything up
+again, for when a source was unavailable the first time.
 
 #### Limits worth knowing
 
@@ -3847,6 +3886,9 @@ then *"Armed 1 percent, ready."* It is short because you hear it constantly, and
 unconditional because forgetting you are armed and then pressing Enter for some other reason
 is the one way this feature could cost you money. Placing says only *"Market buy sent."*; the
 fill that follows is the sentence that matters, and it is never talked over.
+
+**The stop goes on the bar's low for a long and its high for a short**, and `Shift+Enter`
+prices the limit at the close of the bar under the cursor.
 
 **`Escape` always cancels**, and it reaches an armed trade before it reaches a half-placed
 drawing — the armed trade is the one with consequences.
@@ -3942,8 +3984,8 @@ Five tools in the Patterns group say what the swing points you place make. Place
 point in order, left to right; when the last is placed you hear the reading:
 
 - **ABCD** — four points; whether C and D fit an ABCD and whether AB equals CD.
-- **XABCD** — five points; the harmonic it fits (Gartley, Bat, Butterfly, Crab,
-  Cypher), or the nearest and by how much it misses.
+- **XABCD** — five points; the harmonic it fits (Gartley, Bat, Alternate Bat,
+  Butterfly, Crab, Deep Crab or Cypher), or the nearest and by how much it misses.
 - **Head and shoulders** — shoulder, neckline, head, neckline, shoulder; the neckline
   break and the target.
 - **Triangle** — two highs and two lows, alternating; the triangle or wedge they make
@@ -4068,10 +4110,14 @@ settings change, and nothing that leaves the chart is on it.
 
 The Applications / Context Menu key, or `Shift+F10` if your keyboard has no such key,
 opens the same right-click menu a mouse user gets. What you get depends on what is
-focused: a focused drawing gets the drawing's own menu — Delete, Duplicate,
-Properties — and anything else gets the chart-level menu, the one right-clicking empty chart space
+focused: a focused drawing gets the drawing's own menu (Delete, Duplicate,
+Properties, then the six anchor actions: move one bar earlier, one bar later, price up, price
+down, select the next anchor, and snap the anchor to the bar's high, low, open or close), and
+anything else gets the chart-level menu, the one right-clicking empty chart space
 opens. It is exact keyboard parity with right-click, so nothing in this application
-is mouse-only.
+is mouse-only. When a menu opens you hear its name, "Chart actions menu opened" or "Drawing
+actions menu opened", and "Chart actions menu closed" or "Drawing actions menu closed" when it
+closes.
 
 **What "here" means.** With a mouse, "here" is the bar you clicked and the value under
 the pointer in the pane you clicked — an oscillator pane uses its own 0–100 scale, not
@@ -4156,9 +4202,10 @@ you can find the landmarks without waiting for the words:
 
 A bin's **size is grit**, the roughness volume bars and histograms have: the biggest
 bin is the roughest, a thin bin a clean tone. Every bin is **equally loud**, so a thin
-bin is as easy to hear as a fat one. The price is spoken, not played. Moving into the
-value area announces "Entering Value Area", and leaving it announces "Exiting Value
-Area".
+bin is as easy to hear as a fat one. The price is spoken, not played. Each row names its
+part of the profile when it has one: Point of Control, Value Area High, Value Area Low,
+Value Area, High Volume Node or Low Volume Node. You hear the edge of the value area as
+that label changing; there is no separate announcement.
 
 **Each row says which side bought it.** A volume-profile row is split into buying
 and selling, and the price line ends with the larger side: *"…, 62 percent buying."*,
@@ -4222,7 +4269,7 @@ between prices in one column or between bars; an empty cell says nothing.
 
 Once a chart has a few indicators and drawings on it, navigating to a particular one
 just to hide or remove it becomes a chore. The object tree, opened with Alt+O and
-announced as "Objects: chart object tree", is the manager's-eye view that solves that:
+announced as "Object Tree", is the manager's-eye view that solves that:
 a single tree of everything on the chart, laid out as the same panes → series →
 components hierarchy you move through on the chart itself, but as one list you can walk
 through without disturbing the chart.
@@ -4234,16 +4281,18 @@ Delete buttons, and Escape closes the panel. Each entry says whether it is expan
 collapsed as you land on it, so collapsing a pane and re-opening it sound different.
 
 Each series in the tree reads itself the way you'd want — its name, how many components
-it has, and its current state — so you hear, for example, "RSI, one component, visible,
-audible, focused, collapsed" as you move onto it. From there you act on any object in place,
+it has, and its current state — so you hear, for example, "RSI, 1 components, visible,
+audible", then your screen reader's own selected and expanded or collapsed state, as you move
+onto it. From there you act on any object in place,
 without first navigating to it on the chart: each series and each component has a toggle
 to hide or show it (the same effect as H) and a toggle to mute or unmute it (the same as
-M), and a series carries a Remove control to take it off the chart entirely. Selecting a
+M), and a series other than the price carries a Delete button to take it off the chart
+entirely. The buttons name what they act on: "Hide RSI", "Mute RSI", "Delete RSI". Selecting a
 series in the tree also focuses it back on the chart, so the panel doubles as a
 jump-to-anything: find the indicator in the list, activate it, and your chart cursor is
 now on it. When the soundscape is getting crowded, this is the quickest place to find
-the one series cluttering it and silence or remove it. A button at the top also jumps
-straight to the Strategy manager.
+the one series cluttering it and silence or remove it. Strategies are not in this tree;
+open them with Alt+S or the Strategies button on the toolbar.
 
 ---
 
@@ -4270,14 +4319,15 @@ chart in front of you.
 | A signal appears or goes on the forming bar | "BTCUSDT 1h, Cipher B forming: Bull Signal at …"; "BTCUSDT 1h, Cipher B Bull Signal gone."; at the close, "BTCUSDT 1h, … did not confirm." | Narrate indicator signals as they form (off); N on the indicator. Every open tab, not only the one you are on, including tabs you have not opened since starting. Written to the Journal |
 | Playback steps onto a bar | The date or hour as it changes; discrete signals on the series you played (two at most, rarest first); a line crossing one of its own levels; a formation resolving | Narrate during playback; Speak time landmarks during playback |
 | An alert fires | "{name}: crossed above {level}. Current value {value}." | The alert's own Delivery setting; ignores every narration switch |
-| Money moves | "Order filled…", "Stop loss hit…", "Order rejected for … {reason}" | None: through every mute, every snooze, every playback |
+| Money moves | "Order filled…", "Stop loss hit…", "Order rejected for … {reason}" | None by default: through every mute, every snooze, every playback. Settings (F12) → Speech → Event mute includes order outcomes, if you turn it on, lets Shift+F2 and Shift+F3 silence them |
 | Something fails | "{Category}: {message}", after an error earcon | None |
 
 What never speaks unprompted, whatever you flag: a continuous line's value (that is what the
 tones are for), your drawings (they read when you arrow onto them), a comparison overlay, and
 the unbounded accumulators — OBV, A/D, price volume trend, Force Index, ATR, standard deviation — which have no
-threshold that means anything. All three chords in this chapter use three modifiers and are
-the same on every head.
+threshold that means anything. The chords that open the AI Analyst (Ctrl+Alt+Shift+A) and the
+Journal (Ctrl+Alt+Shift+J), and the one that switches narration off everywhere
+(Ctrl+Alt+Shift+O), use three modifiers and are the same on every head.
 
 **How a Pine script's outputs speak.** An imported script follows the same rules as a built-in where it can.
 
@@ -4333,10 +4383,18 @@ changes. A typical reply sounds like this:
 > outlook: constructive but extended — a pullback toward the moving average would be
 > normal and would not break the uptrend."
 
+The analysis starts by itself when the window opens and is read aloud; the text stays in the
+window to read again. **Re-analyse** asks again after you change the chart. **Review setups
+today** is a second kind of question: it gathers today's strategy setups and alerts from the
+Journal, together with the rules of the strategies behind them, and asks what worked, what
+failed and what to change. It speaks the answer and adds it to the Journal. If nothing fired
+today it says "No setups today." and sends nothing.
+
 It needs a key. Add one for at least one provider in the API key manager (Alt+K); the
-terminal tries the providers it knows in order — Claude, then OpenAI, then Ollama — and
-uses the first you have configured. If none is set up, the Analyst tells you so rather
-than failing silently. The choice of provider is partly a privacy choice. Claude and
+terminal tries the providers in order, Claude, then OpenAI, then Ollama, and uses the
+first one that answers. A provider with no key is skipped, and one that fails passes the
+question on to the next. If none is set up, the Analyst tells you so rather than failing
+silently; if every one fails, it says that instead. The choice of provider is partly a privacy choice. Claude and
 OpenAI are cloud services and are vision-capable, so they get the richest input — but
 your chart snapshot, image included, leaves your machine to reach them. **Ollama runs a
 model locally on your own computer**, so nothing leaves the device at all; it is the
@@ -4585,7 +4643,9 @@ fired mid-thought, the exact wording of an error.
 The view is a plain monospace text area you can Tab into to read or copy any line,
 with filter buttons — All, Speech, Alerts, Setups, Errors, Backtests — to narrow it
 to just the kind of entry you are after, and a "Copy visible" button to lift the
-current selection out to paste elsewhere. Automated-strategy setups land here in
+current selection out to paste elsewhere. **Clear** empties the whole Journal at once, so
+copy what you want to keep first. The Journal is kept in memory for this session only, the
+latest 2,000 entries; it starts empty each time you open the terminal. Automated-strategy setups land here in
 full, with their rationale spelled out — side, score, stop price, first target,
 reward-to-risk, and the notes on where the stop was placed — so the Journal doubles
 as the record of what your strategies proposed and why. When in doubt about what the
@@ -4600,7 +4660,7 @@ positions and fills, and reading the live order book — runs through the tradin
 dashboard, which you open with Alt+T. Your screen reader announces it as "Trading
 Dashboard". It gathers three things in one place: the market you are trading and its
 environment, an order ticket, and a row of account tabs — Positions, Balances, Orders,
-History, Order log, and Book. This chapter assumes you already
+History, Order log, and Order Book. This chapter assumes you already
 know what market, limit, stop, and trailing orders are, and concentrates on how you
 express and hear those decisions here, and on what the terminal does and does not do
 on your behalf.
@@ -4708,9 +4768,14 @@ Kraken withdrew), MEXC and Schwab have none, so a key marked Paper on those woul
 sign against real money while everything on screen said paper. The terminal **refuses**
 such an order instead, at the one point every order passes through: "{provider} has no
 practice venue and the key '{nickname}' is marked Paper, so this order would be real.
-Mark that key Live to trade real money, or turn on Paper trading in Settings." Build the
+Mark that key Live to trade real money, or turn on Paper trading with F12." Build the
 habit of confirming the environment out loud before a session — it is the single most
 consequential setting on the screen.
+
+If you trade on Hyperliquid, there is also a **dead-man's switch** (Settings (F12) → General →
+Trading). While the terminal runs it keeps telling Hyperliquid to cancel your open orders if it
+goes quiet for the number of seconds you set (30 to 3600). It is off by default and is
+described in full under API keys.
 
 ### Placing an order
 
@@ -4767,7 +4832,7 @@ position's leverage alone.
 Two helpers worth knowing before you submit. The **Size** button next to "Risk % of
 balance" does position-sizing for you: enter a risk percentage and a stop, and it
 sets the quantity so that being stopped out costs you that share of your balance,
-announcing "Sized {quantity} from {n} percent risk." And a double-tap guard ignores
+announcing "Sized {quantity} from {n} percent risk on {balance} {currency}." And a double-tap guard ignores
 an identical order resubmitted within thirty seconds, so a stray second press will
 not double your size.
 
@@ -4875,7 +4940,11 @@ on a closing fill they add the realized result:
   {amount}." / "Take profit hit. … Profit {amount}."
 - A trailing exit: "Trailing stop hit. …" / "Trailing take profit hit. …", with the
   same price and profit/loss.
-- A cancel: "Order canceled. {symbol}."
+- A cancel: "Order cancelled for {symbol}." If part of it filled first, you hear what
+  filled: "Order cancelled for {symbol} after a partial fill: bought {qty} at {price}." An
+  order that lapses (a day order at the close) says "expired" in the same way, and a modified
+  order says "Order replaced for {symbol}. It is still working under a new order id."
+  Cancelling from the Orders tab yourself says "Order canceled. {symbol} on {account}."
 - A refusal: "Order rejected for {symbol}," **followed by the reason** — "Insufficient
   paper balance: that position needs 51,970.00 USDT and the account holds 174.91.", "No
   price available for BTC/USD: open its chart, or check the venue is reachable.", "The
@@ -4915,7 +4984,7 @@ never stops in it. To change how it looks or turn it off, open Settings (F12), A
 ### Positions, orders, balances, and history
 
 The right-hand side of the dashboard carries six tabs — Positions, Balances, Orders,
-History, Order log, and Book — and switching to one speaks its name and count, like "Positions, 2".
+History, Order log, and Order Book — and switching to one speaks its name and count, like "Positions, 2".
 
 - **Positions** lists each open position as the instrument as held ("BTCUSDT isolated
   1x"), its direction spelled out, the exchange, quantity, average price, value,
@@ -4951,7 +5020,7 @@ History, Order log, and Book — and switching to one speaks its name and count,
   shown as **unpriced** and the total says explicitly that it is partial — a price that
   could not be read is never silently counted as zero. Money locked as short collateral
   appears here under Locked (see paper trading, above).
-- **Book** is a five-level snapshot of the bids and asks with the spread, refreshed every
+- **Order Book** is a five-level snapshot of the bids and asks with the spread, refreshed every
   two seconds and read on demand by Tab; it never announces on its own. The full
   twenty-level order book is Alt+B.
 
@@ -5191,6 +5260,11 @@ can walk down the bids to feel where demand thins out or up the asks to find a w
 supply. If your provider streams the book it updates live as you read; otherwise a
 "Refresh" button pulls a fresh snapshot. It updates quietly rather than narrating
 every change, so it is a place you go to read depth deliberately.
+
+The one exception is yours to switch on. On a venue that streams its book, tick **Announce
+large orders** and set **Min size**. While the dialog is open you then hear when an order of
+at least that size appears, "Large buy order: {size} at {price}.", or is pulled, "Sell order
+removed at {price}.", at most once every two seconds and without interrupting you.
 
 ### A trade from start to finish
 
@@ -5443,8 +5517,8 @@ browser closed. The terminal says so when you create one.
 Press Alt+S for the Strategy Manager — labelled **EXPERIMENTAL**, with the standing
 caveat that backtested results do not guarantee live performance. It opens on a row of
 tabs: **Library** (your saved strategies, each with Start/Stop), **Build Setup** (the
-composer), **Active** (running strategies, with Pause/Resume), **Backtest**, and
-**Custom Script**.
+composer), **Active** (running strategies, with Pause/Resume and Remove), **Backtest**,
+**Lab** and **Custom Script**.
 
 **Your library starts empty, and that is deliberate.** This application ships the
 tools — the chart, the indicators, the condition builder, the backtester — and leaves
@@ -5520,6 +5594,22 @@ P&L, max drawdown, Sharpe ratio, and an expandable trade log of each entry, exit
 reason. Because the whole feature is experimental, read those numbers as a study of
 the rules, not a promise.
 
+The **Custom Script** tab takes a strategy written in C#: a class built on `BaseStrategy`
+whose `OnBar` returns a signal (there is an example to expand at the top of the tab). Give it
+a **Strategy Name**, paste the code into **C# Code**, choose an **Execution mode**, either
+**Suggestion** (signal only, no auto-trade) or **Auto** (place orders automatically), and press
+**Compile & add custom strategy**. It is compiled and run in the same sandbox as custom
+indicators. On the website and the demo the tab is there but compiling is refused, because
+user code would run on the server. A script that places its own orders (limit and stop entries, through
+`IRunnableStrategy`) is not accepted in the app yet; you are told that it "cannot run in the
+sandboxed worker yet". Pine Script strategies do not run here either: they run only in the
+Strategy Lab, below. A signal can still ask for a limit entry (its order type set to Limit, with a
+limit price). In a backtest that entry waits at its price: a buy limit fills when a bar's low
+touches it, a sell limit when a bar's high does, at the limit or at the open if the bar opens
+past it. A limit fill pays commission only, no slippage and no spread, and if the market never
+reaches the price there is no trade. The strategy's `OnOrderFilled` is told about each backtest
+fill, so a position sizer that learns from fills, such as Kelly, starts from the first trade.
+
 **A running strategy belongs to the chart it was started on**: its venue, symbol and
 timeframe. A strategy started on a Kraken BTCUSDT 1h tab is never run on a Bitstamp BTCUSDT
 tab, or on a 15-minute BTCUSDT tab, and in Auto mode its orders go to Kraken even while another
@@ -5537,9 +5627,9 @@ and never place orders; Ctrl+Alt+Shift+M reports the status of both.
 
 ### Custom indicators
 
-When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart.
+When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart: Pine scripts under the category **Pine Script**, C# indicators under **Custom**. You can also open the window with the toolbar's **Indicators** button, or from the Go bar: `SCR` opens the window and `PINE` opens it on the Pine Script tab. Custom indicators need the desktop app: the online demo and the hosted website do not offer them, because running your own code on a shared server is not safe.
 
-**The two tabs.** The window has two tabs, **Pine Script** and **C#**, and both tabs are the same panel. The only differences are which saved indicators the list shows, the language the source is checked as, and a few words. Only the selected tab's panel is in the window, so the two never share element ids. The tabs are a tablist named "Indicator languages"; only the selected tab is a Tab stop, and Left, Right, Home and End move between them.
+**The two tabs.** The window has two tabs, **Pine Script** and **C#**, and both tabs are the same panel. The only differences are which saved indicators the list shows, the language the source is checked as, and a few words. Both panels stay in the window, so switching tabs keeps your unsaved edits; the one you are not on is hidden, so a screen reader does not see it, and the two never share element ids. The tabs are a tablist named "Indicator languages"; only the selected tab is a Tab stop, and Left, Right, Home and End move between them.
 
 **The saved list.** At the top is the heading "Saved Pine indicators (N)" or "Saved C# indicators (N)" and a listbox containing one entry per saved indicator. With nothing saved, the list says "None saved yet. Paste a script below, or choose Import." Each entry says its name, then "not running" first when it cannot load, then where it is: "RSI Bands, not running, on 2 charts" or "RSI Bands, not on a chart". The list is one Tab stop; Up, Down, Home and End move the selection. Moving through the list never changes the source field. Enter, or the **Open** button beside the list, puts the selected indicator in the source field and says "Opened {Name}. {N} lines.". **New** empties the field for a new indicator. These four buttons, Open, New, Import and Export, are the group "Saved indicators actions".
 
@@ -5550,11 +5640,11 @@ When the built-in indicator set does not have the one you want, you can write yo
 
 **Check, Save and Add to chart.** Under the field, the group "Indicator actions" has **Check**, **Save**, **Add to chart**, **Delete** and **View log**, the same row on both tabs.
 
-- **Check** checks without saving. Pine parses and binds; C# compiles. It says "Nothing to check." on an empty field. On success it lists what it draws and says the pass sentence. A Pine script with problems says "1 problem. It is on line L, column C. Press F8 in the source field to go to it." or "{N} problems. The first is on line L, column C. Press F8 in the source field to go to it."; the Check result lists each problem by message, line and column with the source line. Activating a problem moves the caret there and says "Line {L}, column {C}. {message}". In the source field, F8 goes to the next problem and Shift+F8 to the previous one, saying "Problem {N} of {M}. Line {L}, column {C}. {message}". At the ends it says "Last problem." or "First problem." without wrapping. F8 starts from wherever the caret is; if the source was edited since the last Check or no Check has run, it says "Check the script first." Editing the source after a Check clears the report and status silently. A Pine strategy says "Strategies are not supported yet."; a Pine script that draws nothing says "{Title} draws nothing. Nothing to add.". C# Check results are spoken, as Pine's are.
+- **Check** checks without saving. Pine parses and binds; C# compiles. It says "Nothing to check." on an empty field. On success it lists what it draws and says the pass sentence. A Pine script with problems says "1 problem. It is on line L, column C. Press F8 in the source field to go to it." or "{N} problems. The first is on line L, column C. Press F8 in the source field to go to it."; the Check result lists each problem by message, line and column with the source line. Activating a problem moves the caret there and says "Line {L}, column {C}. {message}". In the source field, F8 goes to the next problem and Shift+F8 to the previous one, saying "Problem {N} of {M}. Line {L}, column {C}. {message}". At the ends it says "Last problem." or "First problem." without wrapping; with no problems it says "No problems to go to.". F8 starts from wherever the caret is; if the source was edited since the last Check or no Check has run, it says "Check the script first." Editing the source after a Check clears the report and status silently. A Pine strategy says "Strategies are not supported yet."; a Pine script that draws nothing says "{Title} draws nothing. Nothing to add.". C# Check results are spoken, as Pine's are.
 - **Save** checks first. It says "Nothing to save." on an empty field. A script with problems is not saved: "Not saved. {N} problems. The first is on line {L}, column {C}. Press F8 in the source field to go to it.". A new indicator is added to the list and selected; an open one is replaced, keeps its identity and recalculates every chart it is on. The name comes from the script itself (Pine: `indicator("title")`; C#: `DisplayName`). It says "Saved {Name}. Now {N} saved." and, when it is on charts, adds "Updated on {N} charts." Saving keeps the script without putting it on any chart. The focus stays on Save.
 - **Add to chart** saves, then adds to the focused chart, closes the window and says "Added {Name}: ...". Pine scripts with `confirm=true` inputs open the "Set Pine inputs" dialog first. When the script has inputs with `confirm=true`, the dialog shows only those fields and the note "The other {N} inputs use their defaults. Change them later in Properties." Enter adds from any field except a textarea, a select and a button; in a textarea use Ctrl+Enter. An invalid value says "Not added. {reason}" and stays in the dialog. Cancel or Escape says "Cancelled. {Name} was not added." and removes a newly saved script. Without a chart it says "Choose a chart first.".
 
-**Delete.** Delete acts on the open indicator; on a new indicator it says "Save this indicator first.", and with an empty field "Open an indicator from the list first.". It asks inline before removing anything: "Delete {Name}? This cannot be undone.". When the indicator is on charts it adds "It is on {N} charts: {list}. They keep it, marked not running.". When the field has unsaved edits it adds "Your unsaved changes will also be lost.". Cancel or Escape says "Cancelled. {Name} was not deleted." and Escape here does not close the window. Confirm says "Deleted {Name}. {N} saved.". Its charts are recalculated so they show it is not running, and it leaves the Add indicator dialog.
+**Delete.** Delete acts on the open indicator; on a new indicator it says "Save this indicator first.", and with an empty field "Open an indicator from the list first.". It asks inline before removing anything, with the buttons **Confirm delete** and **Cancel**: "Delete {Name}? This cannot be undone.". When the indicator is on charts it adds "It is on {N} charts: {list}. They keep it, marked not running."; the list names up to three charts, then "and {N} more". When the field has unsaved edits it adds "Your unsaved changes will also be lost.". Cancel or Escape says "Cancelled. {Name} was not deleted." and Escape here does not close the window. Confirm says "Deleted {Name}. {N} saved.". Its charts are recalculated so they show it is not running, and it leaves the Add indicator dialog.
 
 **View log.** On the Pine Script tab, View log shows the messages written by `log.info`, `log.warning` and `log.error` for the indicator, newest first, with Time, Chart, Level and Message columns. Time uses the app's display time zone and date-time format. The "Show" list filters All, Warnings and errors, or Errors, and says how many entries are left, or "No entries at this level.". Clear log clears immediately and says "Log cleared. {N} entries removed.". Escape closes the log, not the window; View log on a log that is already open reads its summary again. On the C# tab it says "C# indicators have no log.".
 
@@ -5562,11 +5652,11 @@ When the built-in indicator set does not have the one you want, you can write yo
 
 **Keys and focus.** Alt+Comma opens the window on the tab used last (Pine the first time), with focus on the list, or in the source field when the list is empty so pasting costs no Tab. The Go bar's PINE command opens the Pine Script tab with an empty new indicator and focus in the source field; if the window is already open with unsaved Pine text, it keeps that text. Escape backs out of the innermost layer first (an inline question, the log), then asks about unsaved changes, then closes the window. After Import focus goes to the imported indicator in the list (to the field when it had problems). After Save focus stays on Save; after Delete it goes to the list (or the field if the list is now empty); after Open it goes to the field with the caret at the start and says "Opened {Name}. {N} lines.". Spoken results go through the app's speech (the Interface channel) and are also shown in the status paragraph, which is not a live region, so nothing is said twice.
 
-**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or alerts**. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
+**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes (`request.*`), libraries, drawings, tables or the `alert()` function**. An `alertcondition` is kept as a hidden, muted part of the indicator. Anything not supported is named when you Check: "{name} is not available in the terminal yet." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies run only in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
 
-**C#.** A C# indicator is a class implementing `ICustomIndicator`: an `Id` (a short stable code), a `DisplayName` (what you hear in the indicator list), the `ComponentNames` (one name per output line), the `DisplayTypes` (how each line is drawn and heard), a set of `DefaultParameters`, and a `Calculate` method that returns one array per component, each the length of the input. Saving a C# indicator compiles it and takes its name from `DisplayName`; there is no Name field and no Active or Saved word. A C# indicator imported in an older version and never run is not run at startup: it shows as not running with "it has not run since it was imported. Open it and press Save to run it". Saved C# indicators are compiled and registered again at startup before the workspace is restored, so a C# indicator on a chart comes back after a restart. One that fails is kept, marked not running with its reason, and said once, as a Pine script is. The `.atpkg` format is a zip with `manifest.json` and `source.cs`; `.atpkg` import goes through Import, and the old legacy JSON paste box is removed.
+**C#.** A C# indicator is a class implementing `ICustomIndicator`: an `Id` (a short stable code), a `DisplayName` (what you hear in the indicator list), the `ComponentNames` (one name per output line), the `DisplayTypes` (how each line is drawn and heard), a set of `DefaultParameters`, and a `Calculate` method that returns one array per component, each the length of the input. It may also declare `Causality` for each component. Leave it out and every component is Undeclared: drawn and heard, but never offered to a strategy. A component declared Causal is tested when it is registered, and a claim that turns out to read ahead is refused. Saving a C# indicator compiles it and takes its name from `DisplayName`; there is no Name field and no Active or Saved word. A C# indicator imported in an older version and never run is not run at startup: it shows as not running with "it has not run since it was imported. Open it and press Save to run it". Saved C# indicators are compiled and registered again at startup before the workspace is restored, so a C# indicator on a chart comes back after a restart. One that fails is kept, marked not running with its reason, and said once, as a Pine script is. The `.atpkg` format is a zip with `manifest.json` and `source.cs`; `.atpkg` import goes through Import, and the old legacy JSON paste box is removed.
 
-**The sandbox, and one platform limit.** Compiling and running a custom script never endangers the rest of the terminal: the code runs in an isolated worker process with no file, network, or reflection access, limited to the charting and indicator libraries, and on Windows, Linux and the macOS web host that worker is additionally locked down by the operating system itself. The one exception is the **native Mac app**, which cannot start the worker, so custom-script compilation is disabled there: the editor still works as a text editor, it just cannot run; use the Windows app or a web host (the macOS web host download included) for scripting. On iOS, custom script imports are disabled: "Custom script imports are disabled on iOS. iOS does not provide a process sandbox we can run untrusted code in. Use the desktop build on Windows or macOS to import .atpkg files.". The full design is in `docs/SANDBOX_DESIGN.md`.
+**The sandbox, and one platform limit.** Compiling and running a custom script never endangers the rest of the terminal: the code runs in an isolated worker process with no file, network, or reflection access, limited to the charting and indicator libraries, and on Windows, Linux and the macOS web host that worker is additionally locked down by the operating system itself. The one exception is the **native Mac app**, which cannot start the worker, so C# indicators cannot be compiled there: the C# tab still works as a text editor, it just cannot run; use the Windows app or a web host (the macOS web host download included) for C#. Pine Script indicators are not compiled into code and do not need the worker, so they work everywhere the Custom indicators window does. On iOS, custom script imports are disabled: "Custom script imports are disabled on iOS. iOS does not provide a process sandbox we can run untrusted code in. Use the desktop build on Windows or macOS to import .atpkg files.". The full design is in `docs/SANDBOX_DESIGN.md`.
 
 **The sandbox is required, not optional.** If the operating-system sandbox is missing, on Linux that means the `bubblewrap` package (the `bwrap` command) is not installed, the terminal refuses to run scripts rather than quietly running them unprotected, and the compile attempt reports exactly what is missing and how to fix it. On Linux, install your distribution's `bubblewrap` package and restart. If you genuinely want to run scripts without the OS sandbox (for example on a locked-down machine you fully trust), set the environment variable `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS=1`; the terminal will honour it, and it records a security event every time a script runs that way so the decision is never invisible.
 
@@ -5620,7 +5710,10 @@ inputs, and Properties opens on it; built-in indicators keep their usual tabs.
 ### The Strategy Lab
 
 The Strategy Lab, the command-line research tool this project tests strategy ideas in, is not
-part of the terminal or the downloads; it lives only in the project's GitHub repository.
+part of the terminal or the downloads; it lives only in the project's GitHub repository. It is
+also the only place a Pine Script strategy (a script that calls `strategy()`) runs; the Custom
+indicators window takes indicators only and says "Strategies are not supported yet." for a
+strategy.
 
 ---
 
@@ -5658,7 +5751,8 @@ bar close already plays, waiting for the current sentence to finish. A Renko tab
 bricks a close completed instead of the close, and nothing at all when it completed none.
 
 Three things ignore all of this. Errors and order outcomes come through every mute and every
-snooze. The soundscape never mixes across tabs: playback, navigation tones and the
+snooze, unless you turn on Event mute includes order outcomes in Settings → Speech, which
+lets Shift+F2 and Shift+F3 silence order outcomes; errors always come through. The soundscape never mixes across tabs: playback, navigation tones and the
 sonification bed belong to the focused chart only.
 
 ### Keep watching other tabs
@@ -5786,10 +5880,11 @@ arranging and saving your charts.
 
 ### Settings
 
-Press F12 for the settings dialog. It has nine tabs on the desktop apps — **General,
-Speech, Narration, Sonification, Braille, Appearance, Keyboard, License, About** — and
-eight in a browser, where the Braille tab is absent because a Dot Pad connects to the
-machine running the terminal, never to the viewer's browser. Left and Right arrows move
+Press F12 for the settings dialog. It has up to twelve tabs: **General, Speech, Narration,
+Sonification, Braille, Appearance, Keyboard, Plugins, License, Donate, Updates and About**.
+In the desktop app you have all twelve. In a browser the Braille tab is absent, because a
+Dot Pad connects to the machine running the terminal, never to the viewer's browser. On the
+hosted website and the demo, Plugins and Updates are absent too, so there are nine. Left and Right arrows move
 between them, and a **Search settings** box at the top jumps to any setting by name.
 
 **Save is what saves, and Escape is Cancel.** Every control in this dialog holds your change
@@ -5834,6 +5929,33 @@ visual accommodations. What can be shared, and how, is under *Sharing your setup
 the moment you make them, the one exception to the Save rule. Press **Rebind** on a row, then
 the new key or chord. Escape or Tab cancels without changing anything.
 
+**Every setting, by tab.** These are the names the **Search settings** box knows them by; type
+any part of one to jump to it.
+
+- **General:** Paper trading; Dead-man's switch and Dead-man's switch seconds (Hyperliquid);
+  Quick trade sizing; Reset paper account; Reset all settings to defaults; Resume last session
+  at startup; Keep watching other tabs, Check every (seconds) and Live-stream other tabs; Keep
+  monitoring when browser closed; Minimize to tray on exit (Windows app); Touch toolbar;
+  Describe candle patterns; Describe chart patterns; Magnet snap; Snap swing points to the
+  wick; Panning step; and Export CSV.
+- **Speech:** Chart speech and narration (F2); Speak timestamps; Speak the time; Speak the date
+  on every bar (off); Times of day are read in; 12-hour clock with AM and PM; Announce other
+  markers on the bar while navigating; Announce nearby levels while navigating (on); Describe
+  how markers and lines are drawn (off); Say emoji names in scripts (on); Speak values as; Read
+  column headers; Speech output on this device; Event mute includes order outcomes (off).
+- **Narration:** Announce new bars; Narrate signals on bar close; Narrate candle patterns as
+  they form; Narrate chart patterns as they form; Narrate indicator signals as they form;
+  Narrate during playback; Speak time landmarks during playback; Market events on the chart and
+  its six kinds, Sound on event bars and Countdowns before events; Headlines level and Include
+  news wire stories; Pulse: crypto change measured from; Offer a catch-up when I come back.
+- **Sonification:** Sonification enabled (F3); Sound under the mouse; Tick other markers on the
+  bar while navigating; Sound theme; Market earcons; Interface earcons.
+- **Appearance:** Theme; Draw chart patterns; Draw day separators (off); Draw headline markers
+  (on); Visual earcons; Color-vision-safe chart colors; Hollow up-candles; Toolbar captions;
+  Text size (85 to 175 percent); Status line background; Trade status bar; Each trade shows.
+- **Braille:** Braille display. **Keyboard:** every shortcut. **Updates:** Check for updates
+  now and Check for updates automatically.
+
 **Plugins** (on your own computer only; the website has no plugins tab) is where you choose
 which add-ons from other people may run. A plugin is a file named
 `AccessibleTrader.Plugins.Something.dll` that you put in **your plugins folder** (the tab
@@ -5864,6 +5986,82 @@ every file. It is meant for plugin developers. If it is on, the terminal warns y
 start and names each plugin it loaded without a check; turn it off and trust plugins one at
 a time instead.
 
+**Donate** lists the ways to give to the developer. Under **Cash and card** are Cash App and
+PayPal; under **Crypto** are Bitcoin, one address for Ethereum, Arbitrum, Base and BNB Smart
+Chain, Solana, XRP, Kaspa and Bittensor. Each address is a read-only field, so you can check it
+character by character with your screen reader's review cursor or a braille display, and has
+a **Copy** button beside it, so you never have to type one. Send only the coin named on a row,
+on the network named there.
+
+#### Updates
+
+A copy of Accessible Trader you downloaded from the website or GitHub keeps itself current.
+The hosted website, the demo and a copy run from source never update themselves and have no
+Updates tab.
+
+**When it checks.** At startup and then every hour, the terminal reads a small file on
+accessibletrader.com that names the newest release. Only full releases are offered, never
+test versions, and each new version is announced once. The check sends your version number
+and, like any web request, your IP address, and nothing else.
+
+**What you hear.** A short chime, the **Update** sound in the Sound designer. It is an
+interface earcon, so the Interface earcons switch and Shift+F3 silence it.
+
+**The update window.** If the terminal is open, the **Update available** window opens with
+focus on its heading: "Accessible Trader 2.20.0 is available. You have version 2.19.0.", a
+link "Release notes for 2.20.0 (opens in browser)", and three buttons:
+
+- **Download update** downloads the new version, checks it, then asks in the same window:
+  "Install Accessible Trader 2.20.0? The terminal will close and open again. Your session and
+  open orders are kept." with **Install now** and **Cancel, do not install**.
+- **Not now** closes the window. That version is not offered again until you restart the
+  terminal.
+- **Skip version 2.20.0** stops offering that version. A newer one is offered as usual.
+
+While it downloads you hear "Downloading Accessible Trader 2.20.0." and then 25, 50 and 75
+percent. **Close window** closes the window while the download carries on; the Updates tab
+shows it. Escape steps back from the install question, and from the first view it means Not
+now. Keys are ignored for a moment after the window opens, so a key you were already pressing
+cannot choose a button.
+
+The window never opens on top of your work. While a text field has focus, another dialog is
+open, or you pressed a key in the last 2 seconds, it waits and says once "It will open when you
+close this dialog." or "It will open when you finish typing."
+
+**If no browser is open** (the web host running in the background), you hear the chime and get
+one desktop notification: "Accessible Trader 2.20.0 is available. Open the terminal to install
+it." The window opens the next time you open the terminal.
+
+**Safety.** The download is checked against a signed list of release files and its SHA-256
+checksum before anything is installed. A file that does not match is thrown away and nothing
+is installed.
+
+**How each copy installs.** The Windows installer copy runs its setup silently. The Windows and
+Linux folder copies and the web host copies replace their own files and start again. The Mac
+app cannot replace itself, so on a Mac the button is a link, **Open download page (opens in
+browser)**, and you install the new version by hand.
+
+**After the update.** A browser tab you had open says the connection was lost, then "Updated
+to version 2.20.0. Reloading.", and reloads by itself; it does not tell you your session ended.
+When the terminal is back you hear "Accessible Trader 2.20.0 is installed." If the update did
+not finish you hear "The update to version 2.20.0 did not finish. Version 2.19.0 is still
+installed. Choose Download update to try again." Other failures are said in plain words, for
+example "There is not enough free disk space for the update. Nothing was installed. Free some
+space, then choose Download update to try again."
+
+**The Updates tab** (Settings, between Donate and About) shows your version and which download
+you have, when it last checked and what it found, and:
+
+- **Check now**.
+- Under **Available version**, when there is one: **Download and install** (on a Mac, **Open
+  download page**), **Skip version** or, once you have skipped one, **Stop skipping**, and the
+  same **Install now** and **Cancel, do not install** question.
+- **Check for updates automatically**, on by default. Turn it off to stop the hourly checks;
+  Check now still works.
+
+Install now waits while you have unsaved changes on other Settings tabs, and says "Save or
+cancel your settings changes first."
+
 **Save and Cancel.** The dialog commits when you press **Save**, and only then. **Escape,
 the Cancel button and a click outside the dialog all discard** — that is the rule everywhere
 in the terminal. A few controls still take effect the
@@ -5890,7 +6088,9 @@ kept. Every interface earcon is also **spoken**, so turning that family off
 costs you the beep and nothing else.
 
 **Neither switch reaches error tones or order outcomes** — a fill, a stop, a take-profit, and
-every error. Those sound with both families off *and* with Shift+F3 muted. There is no
+every error. Those sound with both families off *and* with Shift+F3 muted, unless you turn on Event
+mute includes order outcomes in Settings → Speech; then Shift+F2 and Shift+F3 silence
+order outcomes too. Errors always sound; a serious error is one steady low tone in the centre. There is no
 compensating channel for an error you cannot see, and money moving is neither a market
 observation nor an interface confirmation.
 
@@ -5959,13 +6159,20 @@ nothing to say; and playback narration is on because it is what the terminal alr
   signals and the formation outcomes and stops the dates.
 - **Market events on the chart** (off) — CPI, the jobs report, PPI, GDP, Fed decisions, options
   expiries, US market holidays and Bitcoin halvings, said on the bars they happened on. Its
-  **Level** setting (off, important only, important and medium, all) gates the five kind boxes.
-  Figures, a FRED key for live dates and PPI, and the landing bell are described under *Reading the
-  Chart → Market events on the chart*. Off by default so a new chart stays quiet.
+  **Level** setting (off, important only, important and medium, all) gates the six kind boxes:
+  Economy, Fed, Expiries, Holidays, Bitcoin halvings, and Company earnings, on that company's
+  charts. Below them are **Countdowns before events**, **Sound on event bars** and an **Update
+  release dates now** button. Figures, a FRED key for live dates and PPI, and the landing bell
+  are described under *Reading the Chart → Market events on the chart*. Off by default so a new
+  chart stays quiet.
+- **Headlines** — **Headlines level** (off by default) and **Include news wire stories**. They
+  are described under the *Headlines* sections of *Reading the Chart*.
 - **Pulse: crypto change measured from** — **Midnight UTC** (default) or **Last 24 hours**. Chooses
   where Alt+P measures a Bitcoin or Ethereum change; stocks, indices, forex and commodities always
   use the previous session's close. The list itself is the watchlist named Pulse (Alt+M); see
   *Reading the Chart → The market pulse (Alt+P)*.
+- **What changed** — **Offer a catch-up when I come back** (on). See *Reading the Chart → What
+  changed (Alt+U)*.
 
 Email, Telegram and webhook delivery details are not here: they are in the alerts dialog
 itself (Alt+J, then **Delivery settings**), next to the alerts they deliver, so you can define
@@ -5979,10 +6186,10 @@ minute if you sometimes do, or if anyone ever looks at your screen with you.
 A theme covers the **whole window**, chart and chrome together, so switching one never
 leaves a themed chart sitting inside a fixed grey frame. **Classic** is the default.
 **Blackout** is pure black with white text, for OLED panels and for anyone who finds any
-lit background tiring; **High-contrast dark** and **High-contrast light** are the two
+lit background tiring; **High Contrast Dark** and **High Contrast Light** are the two
 built for maximum separation. **Paper** is a real light theme — warm off-white, near-black
-ink — meant for daylight, projectors and printing. **Amber CRT**, **Walnut**, **Midnight
-Blue**, **Classic**, **Soft Dark**, **Solarized** and **Braille** fill in the rest. The high-contrast pair are
+ink — meant for daylight, projectors and printing. **Steel Gray**, **Amber CRT**, **Walnut**,
+**Midnight Blue**, **Soft Dark**, **Solarized** and **Braille Optimized** fill in the rest. The high-contrast pair are
 deliberately *not* the default: they are accessibility tools, and greeting every new user
 with black-and-white made a finished application look like a debug harness. They are one
 setting away and unchanged.
@@ -6380,7 +6587,8 @@ the web host.
   build is also the one that drives a Dot Pad tactile display when one is connected.
 - **macOS** — the native Mac app (the macOS download, a universal `.app` for Apple
   silicon and Intel Macs; it is a Mac app, not an iPhone or iPad one). It uses VoiceOver
-  and the AVAudioEngine audio path, and cannot compile custom scripts. It is **not signed**,
+  and the AVAudioEngine audio path, and cannot compile C# custom indicators (Pine Script
+  indicators work). It is **not signed**,
   so macOS asks before opening it, and it has not yet been tried on a real Mac: if it gives
   you trouble, the macOS web host download is the same terminal in your browser.
 - **Linux (web host, in a browser)** — works with Orca and other browser-compatible
@@ -6407,6 +6615,13 @@ desktop platforms. Everything else — every chart, indicator, drawing tool, ale
 strategy, trade, and the whole Hybrid Voice model — works the same on both, so if you
 move between a Windows desktop and a Linux laptop you are using the same terminal in both
 places, with only the plumbing underneath changing.
+
+**The downloads.** Windows has a setup program and a portable zip; the Windows app needs the
+.NET 10 Desktop Runtime, and the setup program asks for it. The web host comes as a zip for
+Windows, Linux and macOS, each with its own copy of .NET and a starter (`Accessible Trader.exe`,
+`./accessible-trader` or `Accessible Trader.command`) that opens your browser at
+http://localhost:5145. The Mac app is a separate download. Every downloaded copy except the Mac
+app updates itself; see *Settings → Updates*.
 
 ### The web host and the modifiers
 
@@ -6565,6 +6780,13 @@ fences a set amount to one position, capping what a single trade can lose.
 average crossing a slow one, or an oscillator crossing its zero or signal line. Often
 read as a momentum signal.
 
+**Custom indicator.** An indicator you write or paste yourself, in Pine Script or C#, in the
+Custom indicators window (Alt+Comma). Once saved it is in the Add indicator list like any
+built-in one.
+
+**Day separator.** A vertical line drawn where one day ends and the next begins. A visual aid
+only, off by default (Settings, Appearance).
+
 **Divergence.** When price and an indicator disagree — price making a higher high while
 the indicator makes a lower high, or vice versa — often read as weakening momentum.
 
@@ -6578,6 +6800,16 @@ might pause (retracement) or where a continuation might reach (extension).
 **Fill.** An execution of an order, in whole or in part. A "partial fill" completes only
 some of the requested quantity.
 
+**Forming signal.** A dot, arrow or cross that appears on the bar that is still open. It may
+go away before the bar closes, so it is spoken only after it has stayed a few seconds, and only
+if you turn on Narrate indicator signals as they form.
+
+**Go bar.** One text box (Alt+G or /) where you type a short code such as PULSE, NEWS AAPL or
+RENKO and press Enter.
+
+**Headline.** A news story or SEC filing placed on the bar it arrived in. The period key walks
+them.
+
 **Heatmap.** Here, the Liquidity Heatmap: an indicator that shades each bar's prices by how many
 orders were waiting in the order book there.
 
@@ -6589,6 +6821,9 @@ while the built-in engine sonifies the shape of the market, the two heard togeth
 
 **Indexed to 100.** The same base as a percent scale, written as 100 instead of zero, so a
 price 4.2 percent above the first visible close reads 104.2.
+
+**Invert.** Turning the price pane upside down for the ear (the I key), so a rising price falls
+in pitch. Prices and words stay the same.
 
 **Level (reference level).** A constant drawn across a pane — RSI's 70, MACD's zero, ADX's
 25 — with a value, a meaning (overbought, oversold, neutral, or a named band) and an owner (the
@@ -6616,6 +6851,9 @@ as a line about zero, a smoothed signal line, and a histogram of the difference.
 
 **Marker.** A dot, arrow, triangle or other shape an indicator draws on only some bars, where
 something happened: a buy dot, a swing high, a 9-13 count. Arrowing onto one says it.
+
+**Market event.** A scheduled release such as CPI, the jobs report or a Fed decision, placed on
+the bar it happened on. The apostrophe key walks them.
 
 **Market order.** An order to buy or sell immediately at the best available price
 (compare *limit order*).
@@ -6645,6 +6883,9 @@ imaginary money, so you can rehearse the whole workflow without risk.
 **Percent scale.** A price axis that reads every price as its change from the close of the
 first bar on screen, which is zero. Useful for comparing moves without the price's magnitude
 getting in the way; the zero moves as you pan.
+
+**Pine Script.** TradingView's scripting language. The terminal runs Pine indicators you paste
+into Custom indicators; Pine strategies run only in the Strategy Lab.
 
 **Point of Control (POC).** In a volume profile, the price level that saw the most
 trading volume.

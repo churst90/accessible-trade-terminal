@@ -10,6 +10,9 @@
 
 Not released yet, and not heard by Cody.
 
+- **The manual and the quick start guide are up to date.** They now cover updating, the Donate
+  and Updates tabs, every setting by name, custom indicators in Pine Script and C#, and custom
+  strategies, and many smaller corrections.
 - **The terminal updates itself.** Once an hour it asks the Accessible Trader website whether there
   is a newer version. When there is, you hear a short chime. If the terminal is open, an update
   window offers Download update, Not now and Skip version; it waits until you stop typing. If the

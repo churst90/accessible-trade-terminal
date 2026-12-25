@@ -101,7 +101,7 @@ Press `F1` in the application to open the full Help dialog. Key bindings:
 - `Alt+M` — Market watch (watchlists + screener). `Alt+R` — Respect report (which levels this market actually holds).
 - `Ctrl+Alt+Shift+P` (or `F11`) — Bar replay on/off; `F9` / `Shift+F9` reveal/hide a bar, `F10` auto-advance.
 - `Ctrl+Up`/`Ctrl+Down` walk the strip you are in across every series in the pane; `Alt+Shift+/` describes the pane's axes, ranges and gridline step; `Ctrl+Alt+Shift+Y` describes the whole layout.
-- `N` — narrate the focused series or component on bar closes. `0` — toggle the pane's declared neutral level (RSI 50, MACD 0) or mark the price under the cursor.
+- `N` — narrate the focused series or component on bar closes. `0` — toggle the pane's declared neutral level (RSI 50, MACD 0); on the price pane and on a pane with no neutral it does nothing and says why.
 - `Ctrl+Alt+Shift+M` — speak the background-monitoring status, both halves (other tabs, and browser closed).
 
 Every one of these is also a toolbar button — row 1 opens panels, row 2 changes the chart.
