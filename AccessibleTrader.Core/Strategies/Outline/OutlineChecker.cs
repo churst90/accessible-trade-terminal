@@ -231,6 +231,14 @@ public sealed class OutlineChecker
 
         ReportCircles(outline, byName, problems);
 
+        if (outline.PreOutlineSpec != null)
+        {
+            // A library keeps a spec it could not migrate; it is a problem until someone fixes it.
+            string reason = outline.Notes.FirstOrDefault(n => n.StartsWith(OutlineMigrator.NotMigratedPrefix, StringComparison.Ordinal))
+                ?? OutlineMigrator.NotMigratedPrefix + "the old saved spec is kept as it was.";
+            problems.Add(new OutlineProblem("Strategy", reason));
+        }
+
         return new OutlineCheckResult(problems, notes);
     }
 

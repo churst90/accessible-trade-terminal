@@ -34,7 +34,9 @@ public sealed class OutlineMigrator
                     },
                     null,
                     PointsRule.TrueSignalsInside,
-                    MigratedPointsNote);
+                    MigratedPointsNote,
+                    LegacyId: topLeaf.Id,
+                    LegacyIsLeaf: true);
                 return name;
             }
 
@@ -87,7 +89,8 @@ public sealed class OutlineMigrator
                 members,
                 group.Logic == LogicOperator.Score ? group.ScoreThreshold : null,
                 PointsRule.TrueSignalsInside,
-                note);
+                note,
+                LegacyId: group.Id);
             return conditionName;
 
             string AllocateGroupName() => $"Entry group {++groupCounter}";
@@ -133,6 +136,28 @@ public sealed class OutlineMigrator
             spec.Provenance,
             spec.CreatedUtc,
             spec.UpdatedUtc);
+    }
+
+    public const string NotMigratedPrefix = "Not migrated: ";
+
+    /// <summary>
+    /// What a library keeps for a saved spec Migrate could not take: the id and name, no entries, a
+    /// "Not migrated: reason" note, and the spec's JSON exactly as it was. Nothing is dropped.
+    /// </summary>
+    public static StrategyOutline NotMigrated(
+        string id, string name, string description, string reason, string originalJson,
+        DateTime createdUtc = default, DateTime updatedUtc = default)
+    {
+        return new StrategyOutline(
+            id, name, description,
+            new OutlineProperties(StrategyExecutionMode.Suggestion, false, false),
+            Array.Empty<OutlineCondition>(),
+            Array.Empty<OutlineEntry>(),
+            Array.Empty<OutlineLimit>(),
+            new[] { NotMigratedPrefix + reason },
+            null, null,
+            createdUtc, updatedUtc,
+            originalJson);
     }
 
     /// <summary>The exits a RiskPlan holds: stop, targets, then breakeven or trail.</summary>
@@ -210,6 +235,8 @@ public sealed class OutlineMigrator
 
     public StrategySpec ToSpec(StrategyOutline outline)
     {
+        if (outline.PreOutlineSpec != null)
+            throw new InvalidOperationException("The outline was not migrated; it only holds the old saved spec.");
         var minRewardRisk = outline.Limits.Where(l => l.Kind == OutlineLimitKind.MinRewardRisk).ToList();
         if (minRewardRisk.Count > 1)
             throw new InvalidOperationException("The old condition tree holds one reward to risk limit.");
@@ -237,6 +264,7 @@ public sealed class OutlineMigrator
             if (!visiting.Add(condition.Name))
                 throw new InvalidOperationException($"Condition {condition.Name} goes round in a circle.");
 
+            string nodeId = condition.LegacyId ?? condition.Name;
             var children = new List<ConditionNode>(condition.Members.Count);
             foreach (var member in condition.Members)
             {
@@ -265,32 +293,40 @@ public sealed class OutlineMigrator
                 }
             }
 
+            if (condition.LegacyIsLeaf && children.Count == 1 && children[0] is ConditionLeaf onlyLeaf
+                && condition.Kind == ConditionKind.AllOf)
+            {
+                visiting.Remove(condition.Name);
+                cache[condition.Name] = onlyLeaf;
+                return onlyLeaf;
+            }
+
             ConditionNode node = condition.Kind switch
             {
-                ConditionKind.AllOf => new ConditionGroup(condition.Name, LogicOperator.And, children),
-                ConditionKind.AnyOf => new ConditionGroup(condition.Name, LogicOperator.Or, children),
+                ConditionKind.AllOf => new ConditionGroup(nodeId, LogicOperator.And, children),
+                ConditionKind.AnyOf => new ConditionGroup(nodeId, LogicOperator.Or, children),
                 ConditionKind.NoneOf => children.Count <= 1
-                    ? new ConditionGroup(condition.Name, LogicOperator.Not, children)
+                    ? new ConditionGroup(nodeId, LogicOperator.Not, children)
                     : new ConditionGroup(
-                        condition.Name,
+                        nodeId,
                         LogicOperator.Not,
                         new ConditionNode[]
                         {
-                            new ConditionGroup(condition.Name + " any", LogicOperator.Or, children)
+                            new ConditionGroup(nodeId + " any", LogicOperator.Or, children)
                         }),
-                ConditionKind.NotAllOf => new ConditionGroup(condition.Name, LogicOperator.Not, children),
+                ConditionKind.NotAllOf => new ConditionGroup(nodeId, LogicOperator.Not, children),
                 ConditionKind.AtLeastPoints => new ConditionGroup(
-                    condition.Name,
+                    nodeId,
                     LogicOperator.Score,
                     children,
                     condition.PointsNeeded),
                 ConditionKind.MoreThanZeroPoints => new ConditionGroup(
-                    condition.Name,
+                    nodeId,
                     LogicOperator.Score,
                     children,
                     null),
                 ConditionKind.InThisOrder => new ConditionGroup(
-                    condition.Name,
+                    nodeId,
                     LogicOperator.Sequence,
                     children),
                 _ => throw new InvalidOperationException($"Unsupported condition kind {condition.Kind}.")

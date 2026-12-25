@@ -478,7 +478,9 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<ILabRunner, LabRunner>(); // in-app Lab tab (walk-windows + battery comparison)
             services.AddScoped<IRiskPlanResolver, RiskPlanResolver>();
             services.AddScoped<IConfigurableStrategyFactory, ConfigurableStrategyFactory>();
-            services.AddScoped<IStrategyLibrary, JsonStrategyLibrary>();
+            services.AddScoped<JsonStrategyLibrary>();
+            services.AddScoped<IStrategyLibrary>(sp => sp.GetRequiredService<JsonStrategyLibrary>());
+            services.AddScoped<IOutlineLibrary>(sp => sp.GetRequiredService<JsonStrategyLibrary>());
             services.AddScoped<IStrategyLibraryFacade, StrategyLibraryFacade>();
             services.AddScoped<IStrategyModalCoordinator, StrategyModalCoordinator>();
             services.AddScoped<SetupSonifier>();

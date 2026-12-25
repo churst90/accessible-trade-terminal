@@ -298,7 +298,7 @@ The adapter makes every existing strategy and built-in run unchanged. The golden
 
 Goal: every strategy in `strategies.json` opens in the new builder and produces the same trades. Nothing the user saved is lost.
 
-The outline model, its migration and the old-tree round trip exist in code in `AccessibleTrader.Core/Strategies/Outline/` (`StrategyOutline.cs`, `OutlineMigrator.cs`, `OutlineConditionEvaluator.cs`, `OutlineChecker.cs`); reading and writing `strategies.json` and copying it to `strategies.pre-outline.json` are still to do.
+The outline model, its migration and the old-tree round trip exist in code in `AccessibleTrader.Core/Strategies/Outline/` (`StrategyOutline.cs`, `OutlineMigrator.cs`, `OutlineConditionEvaluator.cs`, `OutlineChecker.cs`); reading and writing `strategies.json` in the new form also exists (2026-12-25): `JsonStrategyLibrary` writes `{ "format": 2, "strategies": [...] }` with enums as names, reads the old array shape once (copying the file byte for byte to `strategies.pre-outline.json` first, only if that copy does not exist, and checking the copy), keeps a spec that cannot be migrated as an outline with no entries, a "Not migrated" note and the original JSON, and quarantines a file with a higher format or one it cannot read. If the copy fails the file is not rewritten and Save refuses until a Reload makes the copy. `IOutlineLibrary` is the outline view and `IStrategyLibrary` stays as a cached spec projection of the same library. `ToSpec(Migrate(spec))` equals the spec as JSON for the golden cases, the catalogue and the hand-made shapes.
 
 ### 6.1 Rules
 

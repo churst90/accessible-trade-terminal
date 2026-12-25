@@ -20,6 +20,10 @@ public enum PointsRule
     TrueSignalsInside
 }
 
+/// <param name="PreOutlineSpec">
+/// Set only on an outline that could not be migrated: the old saved spec exactly as it was in
+/// strategies.json, so nothing is lost. Such an outline has no entries and a "Not migrated" note.
+/// </param>
 public sealed record StrategyOutline(
     string Id,
     string Name,
@@ -32,7 +36,8 @@ public sealed record StrategyOutline(
     string? RoslynSource,
     StrategyProvenance? Provenance,
     DateTime CreatedUtc,
-    DateTime UpdatedUtc
+    DateTime UpdatedUtc,
+    string? PreOutlineSpec = null
 );
 
 /// <param name="NotionalEquity">The equity the size is worked out against (RiskPlan.NotionalEquity).</param>
@@ -49,13 +54,17 @@ public sealed record OutlineProperties(
     FillRules FillRules = FillRules.Terminal
 );
 
+/// <param name="LegacyId">The Id the old condition group had (migration renames groups to "Entry group N"); the spec view gives the group this Id back. Null on a condition that did not come from migration.</param>
+/// <param name="LegacyIsLeaf">The old tree was one bare leaf (no group); the spec view gives it back as that leaf.</param>
 public sealed record OutlineCondition(
     string Name,
     ConditionKind Kind,
     IReadOnlyList<OutlineMember> Members,
     double? PointsNeeded = null,
     PointsRule PointsRule = PointsRule.WhenTrue,
-    string? Note = null
+    string? Note = null,
+    string? LegacyId = null,
+    bool LegacyIsLeaf = false
 );
 
 public sealed record OutlineMember(

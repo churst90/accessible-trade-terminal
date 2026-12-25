@@ -447,7 +447,11 @@ namespace AccessibleTrader.BlazorClient
             services.AddSingleton<ILabRunner, LabRunner>(); // in-app Lab tab (walk-windows + battery comparison)
             services.AddSingleton<IRiskPlanResolver, RiskPlanResolver>();
             services.AddSingleton<IConfigurableStrategyFactory, ConfigurableStrategyFactory>();
-            services.AddSingleton<IStrategyLibrary, JsonStrategyLibrary>();
+            // One library object answers both interfaces: IStrategyLibrary is the spec view of the
+            // outlines IOutlineLibrary holds.
+            services.AddSingleton<JsonStrategyLibrary>();
+            services.AddSingleton<IStrategyLibrary>(sp => sp.GetRequiredService<JsonStrategyLibrary>());
+            services.AddSingleton<IOutlineLibrary>(sp => sp.GetRequiredService<JsonStrategyLibrary>());
             // Facade: wraps IStrategyLibrary + IConfigurableStrategyFactory + IStrategyEngine
             // so Build-Setup UI code can call a single method per save/delete/add-to-engine
             // operation instead of orchestrating the trio by hand.
