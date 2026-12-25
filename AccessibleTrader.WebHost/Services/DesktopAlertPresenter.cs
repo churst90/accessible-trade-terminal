@@ -31,6 +31,9 @@ namespace AccessibleTrader.WebHost.Services
         /// <summary>The notification sound. Silent when no player is installed.</summary>
         void PlayNotificationSound();
 
+        /// <summary>Another sound file, such as the update chime. Silent when no player is installed.</summary>
+        void PlaySoundFile(string wavPath) { }
+
         /// <summary>Whether <see cref="Notify"/> can reach a desktop at all — this machine's
         /// toast tool was found (<c>notify-send</c> on Linux, <c>terminal-notifier</c> or
         /// <c>osascript</c> on macOS, Windows PowerShell on Windows).</summary>
@@ -196,6 +199,12 @@ namespace AccessibleTrader.WebHost.Services
         {
             if (!File.Exists(_soundPath)) return;
             Run(_plan.SoundCommand(_soundPath));
+        }
+
+        public void PlaySoundFile(string wavPath)
+        {
+            if (!File.Exists(wavPath)) return;
+            Run(_plan.SoundCommand(wavPath));
         }
 
         public bool CanNotify => _plan.CanNotify;

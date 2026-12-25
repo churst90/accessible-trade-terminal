@@ -75,6 +75,25 @@ public sealed class UpdateService
         Status = new(UpdatePhase.Idle, null, UpdateState.Empty);
     }
 
+    /// <summary>
+    /// The updater for the copy running now: its marker (none when run from source, so it does
+    /// nothing), the website, and <c>update-state.json</c> and the download folder in app data.
+    /// </summary>
+    public static UpdateService ForThisCopy(IPlatformPathService paths, IUpdatePresenter presenter, HttpClient http,
+        string? appDirectory = null)
+    {
+        string app = appDirectory ?? AppContext.BaseDirectory;
+        var found = UpdateVersion.Running();
+        var package = found == null ? null : UpdatePackage.Detect(app);
+        UpdateVersion running = found ?? new UpdateVersion(0, 0, 0);
+        var fetch = new HttpUpdateFetcher(http, running, package?.Kind ?? "none");
+        return new UpdateService(package, running, new UpdateChecker(fetch), new UpdateInstaller(fetch),
+            new UpdateStateStore(paths), presenter, app, Path.Combine(paths.AppDataDirectory, DownloadFolder));
+    }
+
+    /// <summary>Where a download waits to be checked, inside app data.</summary>
+    public const string DownloadFolder = "updates";
+
     /// <summary>This copy's marker; null when it did not come from a release download.</summary>
     public UpdatePackage? Package { get; }
     public UpdateVersion Running { get; }
@@ -100,7 +119,12 @@ public sealed class UpdateService
     }
 
     /// <summary>Not now: the window is not offered again for this version in this run.</summary>
-    public void NotNow(UpdateVersion v) => _dismissedThisRun = v.ToString();
+    public void NotNow(UpdateVersion v)
+    {
+        _dismissedThisRun = v.ToString();
+        // Another tab waiting to offer it hears this and drops it.
+        Changed?.Invoke();
+    }
 
     /// <summary>
     /// Checks now, then every hour while <paramref name="autoCheck"/> is on. A check that fails

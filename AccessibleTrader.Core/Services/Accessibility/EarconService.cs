@@ -441,11 +441,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
             if (!CanPlay("update")) return;
             SignalVisual("Update available", "positive");
             if (TryPlayPatch(UpdateKey)) return;
-            // An open fifth then the octave, on the soft triangle: a doorbell rather than the
-            // take-profit fanfare (sine major arpeggio) or Success's two-note octave.
-            _sonificationManager.PlayNote(784,  0.14, "triangle", 0.12f, 0f, force: true);      // G5
-            _sonificationManager.PlayNote(1175, 0.14, "triangle", 0.12f, 0f, 160, force: true); // D6
-            _sonificationManager.PlayNote(1568, 0.45, "triangle", 0.11f, 0f, 320, force: true); // G6 sustained
+            // The same notes the server plays as a file when the browser is closed.
+            foreach (var n in Updates.UpdateChime.Notes)
+                _sonificationManager.PlayNote(n.Frequency, n.Seconds, Updates.UpdateChime.Wave, n.Volume, 0f,
+                    n.StartMs, force: true);
         }
 
         /// <summary>The Sound Designer key for <see cref="PlayUpdate"/>.</summary>

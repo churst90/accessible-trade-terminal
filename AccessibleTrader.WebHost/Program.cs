@@ -149,6 +149,18 @@ if (hostMode == HostMode.Full)
     // out by not hearing an alert. Debounced off BrowserPresence's 1→0 edge so a reload and a
     // network blip say nothing; see BrowserFarewellService for why no lifecycle hook will do.
     builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.BrowserFarewellService>();
+    // The updater (2.19, Cody 2026-12-24): checks the website at startup and every hour. A new
+    // version opens the update window in the newest open tab, or with the browser closed the
+    // server chimes and sends a notification. A copy run from source has no marker and never
+    // checks. Full only: the hosted server is updated at a release, not by itself.
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.WebHostUpdateHead>();
+    builder.Services.AddSingleton(sp => new AccessibleTrader.Core.Services.Updates.UpdateHub(
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.WebHostUpdateHead>()));
+    builder.Services.AddSingleton(sp => AccessibleTrader.Core.Services.Updates.UpdateService.ForThisCopy(
+        sp.GetRequiredService<AccessibleTrader.Core.Services.IPlatformPathService>(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.Updates.UpdateHub>(),
+        new HttpClient { Timeout = TimeSpan.FromMinutes(30) }));
+    builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.UpdateBackgroundService>();
     // In-session desktop notifications for events the trader cannot see — another open tab, a
     // market with no tab open — through the same presenter the monitor uses, so on Linux the
     // MATE notification daemon shows them and Orca can present them, on macOS they land in

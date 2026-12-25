@@ -339,6 +339,11 @@ namespace AccessibleTrader.Core.Services
                 }
             }
 
+            // 9b2. The updater, in the desktop app only (it registers DesktopUpdateRunner; the
+            //      WebHost runs UpdateBackgroundService once per process instead of per tab).
+            //      After step 4, so the update window and its speech have somewhere to go.
+            _services.GetService<Updates.DesktopUpdateRunner>()?.Start();
+
             // 9c. Imported Pine scripts, registered before the session resumes so a restored
             //     series finds its script. One that no longer loads is said once here and kept.
             try

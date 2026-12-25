@@ -640,6 +640,27 @@ namespace AccessibleTrader.BlazorClient
                                   AccessibleTrader.Core.Services.Notifications.NullDesktopNotifier>();
 #endif
             services.AddSingleton<AccessibleTrader.Core.Services.Notifications.DesktopNotificationService>();
+
+            // The updater (2.19, Cody 2026-12-24): hidden to the tray, a new version chimes and
+            // sends a notification; otherwise the update window opens. Installing quits the way
+            // the tray's Quit does, so the dead-man's switch is cleared on the way out.
+            services.AddSingleton(_ => new AccessibleTrader.Core.Services.Updates.UpdateHandOver(() =>
+                Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
+                {
+#if WINDOWS
+                    Platforms.Windows.TrayIconService.Quit();
+#else
+                    Microsoft.Maui.Controls.Application.Current?.Quit();
+#endif
+                })));
+            services.AddSingleton<AccessibleTrader.Core.Services.Updates.DesktopAppUpdateHead>();
+            services.AddSingleton(sp => new AccessibleTrader.Core.Services.Updates.UpdateHub(
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Updates.DesktopAppUpdateHead>()));
+            services.AddSingleton(sp => AccessibleTrader.Core.Services.Updates.UpdateService.ForThisCopy(
+                sp.GetRequiredService<IPlatformPathService>(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Updates.UpdateHub>(),
+                new HttpClient { Timeout = TimeSpan.FromMinutes(30) }));
+            services.AddSingleton<AccessibleTrader.Core.Services.Updates.DesktopUpdateRunner>();
             // Part C — bridges strategy setup events into AlertFiredEvent (default-off,
             // gated by the "alerts.setups.enabled" setting) so setups can reach webhooks.
             services.AddSingleton<AccessibleTrader.Core.Services.Alerts.SetupAlertBridge>();

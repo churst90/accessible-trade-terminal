@@ -174,6 +174,10 @@ namespace AccessibleTrader.Core.Services
         bool SetupAlertsEnabled { get; set; }
         string SetupWebhookTarget { get; set; }
 
+        // Updates
+        /// <summary>Check the website for a new version at startup and every hour. Default true.</summary>
+        bool CheckForUpdatesAutomatically { get; set; }
+
         /// <summary>Persists all pending writes (delegates to SettingsManager.SaveSettings).</summary>
         void Save();
     }
@@ -751,6 +755,12 @@ namespace AccessibleTrader.Core.Services
         {
             get => GetString(SettingsKeys.SetupWebhookTarget);
             set => Set(SettingsKeys.SetupWebhookTarget, value);
+        }
+
+        public bool CheckForUpdatesAutomatically
+        {
+            get => GetBool(SettingsKeys.CheckForUpdatesAutomatically, def: true);
+            set => Set(SettingsKeys.CheckForUpdatesAutomatically, value);
         }
 
         public void Save() => _sm.SaveSettings();

@@ -251,6 +251,30 @@ public class UpdateServiceTests : IDisposable
     // ── At startup, Skip and Not now ─────────────────────────────────────────
 
     [Fact]
+    public async Task Not_now_in_one_tab_tells_the_others_so_they_drop_the_window()
+    {
+        await Service(Site(), new Presenter()).CheckNowAsync(CancellationToken.None);
+        var s = Service(new FakeUpdateFetcher(), new Presenter());
+        await s.LoadAsync();
+        int changed = 0;
+        s.Changed += () => changed++;
+
+        s.NotNow(V2);
+
+        Assert.Equal(1, changed);
+        Assert.Null(s.OfferAtStartup());
+    }
+
+    [Fact]
+    public void This_copy_without_a_marker_in_its_folder_is_off()
+    {
+        using var http = new HttpClient();
+        var s = UpdateService.ForThisCopy(new Paths(P("data")), new Presenter(), http, P("copy", "app"));
+        Assert.False(s.Enabled);
+        Assert.Null(s.Package);
+    }
+
+    [Fact]
     public async Task At_startup_a_known_version_is_offered_until_skipped_or_put_off()
     {
         await Service(Site(), new Presenter()).CheckNowAsync(CancellationToken.None);

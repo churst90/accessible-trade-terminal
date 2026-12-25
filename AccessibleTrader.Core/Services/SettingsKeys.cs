@@ -368,5 +368,9 @@ namespace AccessibleTrader.Core.Services
         /// <summary>Per-symbol webhook routing map (JSON object {"BTC/USD": "BTC channel"}).</summary>
         public const string SetupWebhookMap    = "alerts.setups.webhookMap";
         public const string SetupWebhookTarget = "alerts.setups.webhookTarget";
+
+        // ── Updates ──────────────────────────────────────────────────────────
+        /// <summary>Check the website at startup and every hour (docs/UPDATER_DESIGN.md section 3). Default true.</summary>
+        public const string CheckForUpdatesAutomatically = "updates.checkAutomatically";
     }
 }

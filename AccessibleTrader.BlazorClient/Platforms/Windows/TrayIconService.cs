@@ -170,6 +170,9 @@ namespace AccessibleTrader.BlazorClient.Platforms.Windows
             SetVisible(true);
         }
 
+        /// <summary>The tray's Quit, for the updater: the window's close would only hide it.</summary>
+        public static void Quit() => Exit();
+
         private static void Exit()
         {
             _reallyExit = true;

@@ -40,6 +40,7 @@ namespace AccessibleTrader.Tests
             Assert.Equal(Core.Services.Audio.SoundThemes.ClassicId, app.SoundTheme);
             Assert.Equal(string.Empty, app.EmailHost);
             Assert.Equal(string.Empty, app.SetupWebhookTarget);
+            Assert.True(app.CheckForUpdatesAutomatically);
         }
 
         [Fact]
