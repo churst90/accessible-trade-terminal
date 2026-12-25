@@ -91,6 +91,10 @@ internal sealed partial class SimulatedBroker
                     list.Add(new Candidate(0, leg.Seq, loss, StopLike: true, closing, price =>
                     {
                         if (!_legs.Contains(leg) || !_lots.Contains(lot)) return;
+                        // A trailing stop rounds against the trader; any other stop to the nearest tick.
+                        if (leg.Trailing)
+                            price = TradingViewFillModel.ToTick(price, _props.Mintick,
+                                Buy(lot) ? TickRounding.Down : TickRounding.Up);
                         double px = _fill.Exit(price, lot.Side, _props);
                         FillLeg(leg, lot, index, bar, px, StopReason(leg), fills, stop: true, target: false);
                     }));
@@ -99,7 +103,8 @@ internal sealed partial class SimulatedBroker
                     {
                         if (!_legs.Contains(leg) || !_lots.Contains(lot)) return;
                         // A limit pays no slippage: it fills at its price or better.
-                        FillLeg(leg, lot, index, bar, price, $"TP rung hit at {profit:F4}", fills, stop: false, target: true);
+                        FillLeg(leg, lot, index, bar, TradingViewFillModel.ToTick(price, _props.Mintick),
+                            $"TP rung hit at {profit:F4}", fills, stop: false, target: true);
                     }));
             }
         }
@@ -139,7 +144,8 @@ internal sealed partial class SimulatedBroker
         void EntryFilled(PendingEntry p, double price, bool slip)
         {
             if (!_pending.Contains(p)) return;
-            double px = slip ? _fill.MarketEntry(price, p.Order.Side, _props) : price;
+            double px = slip ? _fill.MarketEntry(price, p.Order.Side, _props)
+                : TradingViewFillModel.ToTick(price, _props.Mintick);
             FillPending(index, bar, p, px, fills);
             // Unlike the Terminal rules, an entry that fills part-way through the bar can be
             // stopped out later in that same bar's path.

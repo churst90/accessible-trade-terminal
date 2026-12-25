@@ -218,7 +218,7 @@ public static partial class PineBuiltinRegistry
         context.Close(new CloseOrder(
             "close " + id,
             (qtyPercent ?? 100) / 100.0,
-            comment ?? ("Close " + id),
+            comment ?? ("Close entry(s) order " + id),
             FromEntry: id,
             Quantity: qty));
         return PineValue.Na;

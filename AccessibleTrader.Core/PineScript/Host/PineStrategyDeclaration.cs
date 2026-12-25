@@ -93,6 +93,7 @@ public static class PineStrategyDeclaration
             // the ones it could not pay for.
             MarginLong = Number(args, "margin_long", v6 ? 100 : 0, refusals),
             MarginShort = Number(args, "margin_short", v6 ? 100 : 0, refusals),
+            Mintick = mintick > 0 && !double.IsNaN(mintick) && !double.IsInfinity(mintick) ? mintick : 0.0,
         };
 
         return new PineStrategyDeclarationResult(properties, refusals, true);
