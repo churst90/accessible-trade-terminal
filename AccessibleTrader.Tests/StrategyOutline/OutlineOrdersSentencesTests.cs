@@ -119,21 +119,32 @@ public sealed class OutlineOrdersSentencesTests
     }
 
     [Fact]
-    public void Targets_that_close_more_than_all_are_a_problem()
+    public void Targets_set_past_the_whole_position_are_no_problem_and_say_the_shares_they_close()
     {
-        var entry = Entry(e => e with
+        // Today's builder: the first target is 34 percent and Add target gives 33, so four targets
+        // are set to 133 percent. The run scales each to its share (RiskPlanResolver.ClosedShares);
+        // the sentence says those shares, and Check has nothing to say.
+        var exit = new OutlineExit(OutlineExitKind.Targets, Rungs: new[]
         {
-            Exits = new[]
-            {
-                e.Exits.First(x => x.Kind == OutlineExitKind.Stop),
-                new OutlineExit(OutlineExitKind.Targets, Rungs: new[]
-                {
-                    new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 1, ClosePortion: 0.7),
-                    new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 2, ClosePortion: 0.6)
-                })
-            }
+            new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 1, ClosePortion: 0.34),
+            new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 2, ClosePortion: 0.33),
+            new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 3, ClosePortion: 0.33),
+            new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 4, ClosePortion: 0.33),
         });
-        Assert.Contains("the targets close 130 percent in all, more than 100.", Only(Outline(entry)));
+        var entry = Entry(e => e with { Exits = new[] { e.Exits.First(x => x.Kind == OutlineExitKind.Stop), exit } });
+        Assert.Empty(Problems(Outline(entry)));
+        Assert.Equal(
+            "Entry 1, exit 2: 4 targets at 1, 2, 3 and 4 R, set to 133 percent in all, so each closes its share: 25.6, 24.8, 24.8 and 24.8 percent.",
+            OutlineSentences.ExitSentence(entry, 2));
+
+        // A ladder at or under 100 percent reads as it is set.
+        var even = new OutlineExit(OutlineExitKind.Targets, Rungs: new[]
+        {
+            new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 1, ClosePortion: 0.5),
+            new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 2, ClosePortion: 0.5),
+        });
+        var evenEntry = Entry(e => e with { Exits = new[] { e.Exits.First(x => x.Kind == OutlineExitKind.Stop), even } });
+        Assert.Equal("Entry 1, exit 2: 2 targets of 50 percent each, at 1 and 2 R.", OutlineSentences.ExitSentence(evenEntry, 2));
     }
 
     [Fact]

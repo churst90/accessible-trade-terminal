@@ -59,6 +59,15 @@ namespace AccessibleTrader.Core.Services.Strategies
                         sb.Append(" ").Append(r.Multiple.ToString("F1")).Append(" R");
                     sb.Append(", close ").Append((r.ClosePortion * 100).ToString("F0")).Append(" percent. ");
                 }
+                double setTotal = spec.TpRungs.Sum(r => Math.Clamp(r.ClosePortion, 0.0, 1.0));
+                if (setTotal > 1.0 + 1e-9)
+                {
+                    var shares = RiskPlanResolver.ClosedShares(spec.TpRungs.Select(r => r.ClosePortion));
+                    sb.Append("The rungs are set to ").Append((setTotal * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))
+                      .Append(" percent in all, so each closes its share: ")
+                      .Append(string.Join(", ", shares.Select(s => (s * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))))
+                      .Append(" percent. ");
+                }
             }
 
             sb.Append("Minimum reward to risk ").Append(spec.MinRewardRiskRatio.ToString("F1")).Append(". ");

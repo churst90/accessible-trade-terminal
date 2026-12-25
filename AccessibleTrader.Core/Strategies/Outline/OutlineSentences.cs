@@ -379,6 +379,20 @@ public static class OutlineSentences
         if (rungs.Count == 0) return "no targets";
         if (rungs.Count == 1) return "1 target: " + RungWords(rungs[0]);
 
+        // Set to more than the whole position: the run scales every target down to its share
+        // (RiskPlanResolver.ClosedShares), so say the shares it really closes.
+        double setTotal = rungs.Sum(r => Math.Clamp(r.ClosePortion, 0.0, 1.0));
+        if (setTotal > 1.0 + 1e-9)
+        {
+            var shares = AccessibleTrader.Core.Services.Strategies.RiskPlanResolver
+                .ClosedShares(rungs.Select(r => r.ClosePortion));
+            string at = rungs.All(r => r.Kind == rungs[0].Kind) && CollapseWords(rungs) is { } p
+                ? p
+                : "at " + AndList(rungs.Select(RungWhere).ToList());
+            return $"{rungs.Count} targets {at}, set to {Percent(setTotal)} in all, so each closes its share: "
+                + AndList(shares.Select(s => Num(Math.Round(s * 100, 1))).ToList()) + " percent";
+        }
+
         // Equal portions and one kind: "4 targets of 25 percent each, at 1, 2, 3 and 4 R".
         bool sameKind = rungs.All(r => r.Kind == rungs[0].Kind);
         bool samePortion = rungs.All(r => Math.Abs(r.ClosePortion - rungs[0].ClosePortion) < 1e-9);
@@ -408,9 +422,11 @@ public static class OutlineSentences
         }
     }
 
-    private static string RungWords(TpLadderRung rung)
+    private static string RungWords(TpLadderRung rung) => $"{RungWhere(rung)} for {Percent(rung.ClosePortion)}";
+
+    private static string RungWhere(TpLadderRung rung)
     {
-        string where = rung.Kind switch
+        return rung.Kind switch
         {
             TargetSourceKind.RiskRewardMultiple => $"{Num(rung.Multiple)} R",
             TargetSourceKind.PercentOfPrice => $"{Num(rung.PercentValue)} percent",
@@ -423,7 +439,6 @@ public static class OutlineSentences
             TargetSourceKind.AtComponent => $"{rung.IndicatorCode} {rung.ComponentName}".Trim(),
             _ => rung.Kind.ToString()
         };
-        return $"{where} for {Percent(rung.ClosePortion)}";
     }
 
     // ----- Limits -----------------------------------------------------------------------------

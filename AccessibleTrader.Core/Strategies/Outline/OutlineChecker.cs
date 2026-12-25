@@ -144,10 +144,8 @@ public sealed class OutlineChecker
                 {
                     case OutlineExitKind.Targets when exit.Rungs != null:
                         CheckTargetOrder(entry, exitIndex + 1, exit.Rungs, problems);
-                        double portions = exit.Rungs.Sum(r => r.ClosePortion);
-                        if (portions > 1.0 + 1e-9)
-                            problems.Add(new OutlineProblem(exitPlace,
-                                $"the targets close {Number(portions * 100)} percent in all, more than 100."));
+                        // More than 100 percent in all is not a problem: the run scales each target
+                        // to its share, and the sentence says the shares (RiskPlanResolver.ClosedShares).
                         if (exit.Rungs.Any(r => r.ClosePortion <= 0))
                             problems.Add(new OutlineProblem(exitPlace, "a target closes zero percent or less."));
                         break;

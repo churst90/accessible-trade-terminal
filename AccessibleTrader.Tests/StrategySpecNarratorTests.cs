@@ -31,6 +31,21 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void Rungs_set_past_the_whole_position_also_say_the_share_each_really_closes()
+        {
+            // 34 + 33 + 33 + 33 = 133 percent; the run scales them (RiskPlanResolver.ClosedShares).
+            var spec = Spec(OrderSide.Buy);
+            spec.TpRungs.Clear();
+            foreach (var (m, p) in new[] { (1.0, 0.34), (2.0, 0.33), (3.0, 0.33), (4.0, 0.33) })
+                spec.TpRungs.Add(new EditableTpRung { Kind = TargetSourceKind.RiskRewardMultiple, Multiple = m, ClosePortion = p });
+            Assert.Contains("The rungs are set to 133 percent in all, so each closes its share: 25.6, 24.8, 24.8, 24.8 percent.",
+                Narrator.Narrate(spec));
+
+            spec.TpRungs.RemoveAt(3);   // 100 percent: nothing extra said
+            Assert.DoesNotContain("its share", Narrator.Narrate(spec));
+        }
+
+        [Fact]
         public void The_risk_per_trade_is_spoken_as_a_percent_of_equity()
         {
             // RiskPercent is a fraction (0.005 = half a percent); the sentence says percent.

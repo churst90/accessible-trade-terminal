@@ -20,6 +20,22 @@ namespace AccessibleTrader.Core.Services.Strategies
     {
         private readonly ILevelService? _levels;
 
+        /// <summary>
+        /// What each target really closes: each portion held to 0..1, and a ladder that adds up
+        /// to more than the whole position scaled down so it adds up to exactly the whole (the
+        /// shape kept). A ladder under 100 percent is left alone: the rest rides to the stop or
+        /// trail. The run, the outline's sentences and the exported summary all use this one
+        /// rule, so what is said is what is done.
+        /// </summary>
+        public static IReadOnlyList<double> ClosedShares(IEnumerable<double> portions)
+        {
+            var shares = portions.Select(p => Math.Clamp(p, 0.0, 1.0)).ToList();
+            double sum = shares.Sum();
+            if (sum > 1.0)
+                for (int i = 0; i < shares.Count; i++) shares[i] /= sum;
+            return shares;
+        }
+
         public RiskPlanResolver(ILevelService? levels = null)
         {
             _levels = levels;
@@ -86,12 +102,7 @@ namespace AccessibleTrader.Core.Services.Strategies
             // executed. Scale every rung proportionally so the shape of the ladder is
             // preserved and the total never exceeds the position. Sums UNDER 1.0 are
             // intentional ("let the remainder ride") and left untouched.
-            double portionSum = portions.Sum();
-            if (portionSum > 1.0)
-            {
-                for (int i = 0; i < portions.Count; i++)
-                    portions[i] /= portionSum;
-            }
+            portions = ClosedShares(portions).ToList();
 
             // First-target reward/risk ratio is the gate.
             double firstTpReward = side == OrderSide.Buy ? tpPrices[0] - entry : entry - tpPrices[0];
