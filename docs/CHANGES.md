@@ -4,15 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-**Conformance on Bitstamp's own candles: tried 2026-12-25, NOT committed.** No code change. Bitstamp's public
-4h BTC/USD candles (6,537 bars, 2024-01-01 to 2026-12-25) were fetched and compared bar by bar with the bars
-TradingView showed. Same 6,537 bar times, none missing or extra, but only 6,532 agree on open, high, low and
-close: four old bars differ by a few dollars in one or two fields (2024-01-14 00:00, 2024-03-09 00:00,
-2025-02-21 00:00 and 04:00), and the last bar differs because TradingView's was still forming when read.
-Volume differs on 219 bars (no conformance script reads volume). Because the bars are not identical, no
-Bitstamp fixture or test was committed, as agreed. Caveat: our five runs on the Bitstamp bars give the SAME
-closed trades as on TradingView's bars (only the open end-of-data trades move, with the last bar), so a
-fixture is likely safe, but that needs Cody's go because the comparison with TradingView was made on the other bars.
+**Pine strategy regression guard on Bitstamp's own candles, 2026-12-25.** A committed snapshot of
+Bitstamp's public 4h BTC/USD candles (`bitstamp-btcusd-4h.csv`, 6,536 bars, 2024-01-01 to 2026-12-25 04:00,
+fetched 2026-12-25) and `PineStrategyBitstampRegressionTests`: each of the five conformance scripts is run
+under TradingView fill rules and its closed trades must equal a committed list from our own run
+(`expected-closed-trades-bitstamp.csv` in each script folder; 1,192 trades). These are Bitstamp candles,
+NOT TradingView's bars: 5 bars differ from the ones TradingView showed (2024-01-14 00:00 low, 2024-03-09
+00:00 low, 2025-02-21 00:00 close, 2025-02-21 04:00 open, and the then-forming 2026-12-25 08:00 bar, which
+is left out); volume differs on 219 bars but no script reads volume. On these bars every closed trade of
+all five scripts equals TradingView's own trade list as checked 2026-12-25 (we reran and the closed trades
+are identical to the run on TradingView's bars). Nothing from TradingView is committed. Sabotage-proven:
+a one-tick change to the trailing-stop rounding in `TradingViewFillModel.ToTick` turns three scripts red
+(01, 03, 04), and one changed price in an expected list turns that script red. Caveats: the expected lists
+are our own output, so the test guards against change, not against being wrong; the open end-of-data
+trades are not compared; script 03 trade 263 (the one known difference from TradingView) is recorded at
+our value.
 
 **Strategy builder: three fixes after piece 2, 2026-12-25.** No window yet; the summary export
 wording is the one change a user can meet today. Built partly by a Sonnet agent, reviewed by Claude.
