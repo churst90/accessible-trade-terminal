@@ -179,10 +179,11 @@ public sealed class OutlineStrategyOrdersTests
     }
 
     /// <summary>Entry 2 beside the base Entry 1, same side, sized at a percent of equity, with a winning trade of Entry 1 open from bar 26.</summary>
-    private static (Ctx Ctx, OutlineStrategy Strategy) PyramidedPercentRun(FillRules rules)
+    private static (Ctx Ctx, OutlineStrategy Strategy) PyramidedPercentRun(FillRules rules, Func<OutlineEntry, OutlineEntry>? shape = null)
     {
         var outline = Base();
         var second = outline.Entries[0] with { Number = 2, PercentOfEquity = 25 };
+        if (shape != null) second = shape(second);
         outline = outline with
         {
             Entries = new[] { outline.Entries[0], second },
@@ -190,7 +191,7 @@ public sealed class OutlineStrategyOrdersTests
         };
         return Drive(outline, FirstSignal + 21, (i, c, _) =>
         {
-            c.EquityValue = 8000;
+            c.EquityValue = 7900;
             if (i >= FirstSignal + 20)
             {
                 // Entry 1 is open: half a unit bought at 38000, now a winner at the signal close of 38811.18.
@@ -203,21 +204,34 @@ public sealed class OutlineStrategyOrdersTests
     [Fact]
     public void Under_the_TradingView_rules_percent_of_equity_counts_the_open_profit_and_rounds_down()
     {
-        // The Pine path (7.2 item 15): equity 8000 + (38811.18 - 38000) * 0.5 = 8405.59, 25 percent of it
-        // is 2101.3975, over the close 38811.18 is 0.0541441280..., rounded DOWN to six decimals.
+        // The Pine path (7.2 item 15): equity 7900 + (38811.18 - 38000) * 0.5 = 8305.59, 25 percent of it
+        // is 2076.3975, over the close 38811.18 is 0.05349998376..., rounded DOWN to six decimals (not 0.0535).
         Assert.Equal(38811.18, Data[FirstSignal + 20].Close);
         var (ctx, _) = PyramidedPercentRun(FillRules.TradingView);
         var second = ctx.Orders.Where(o => o.Bar == FirstSignal + 20).Select(o => o.Order).OfType<EntryOrder>().Single(e => e.Id == "2");
-        Assert.Equal(0.054144, second.Quantity!.Value, 12);
+        Assert.Equal(0.053499, second.Quantity!.Value, 12);
+    }
+
+    [Fact]
+    public void Under_the_TradingView_rules_a_limit_entry_sizes_at_its_own_price()
+    {
+        // A buy limit 2 percent under the close sits at 38811.18 * 0.98 = 38034.9564. As the broker does for
+        // a limit fill, the open profit is marked at that price too: equity 7900 + (38034.9564 - 38000) * 0.5
+        // = 7917.4782, 25 percent is 1979.36955, over 38034.9564 is 0.052040799..., rounded down to 0.05204.
+        var (ctx, _) = PyramidedPercentRun(FillRules.TradingView,
+            e => e with { Order = OutlineOrderType.Limit, Offset = new(OutlineOffsetUnit.Percent, 2.0) });
+        var second = ctx.Orders.Where(o => o.Bar == FirstSignal + 20).Select(o => o.Order).OfType<EntryOrder>().Single(e => e.Id == "2");
+        Assert.Equal(38034.9564, second.Limit!.Value, 6);
+        Assert.Equal(0.05204, second.Quantity!.Value, 12);
     }
 
     [Fact]
     public void Under_the_terminal_rules_percent_of_equity_stays_on_the_realised_equity()
     {
-        // The Pine path under the terminal rules sizes from the realised equity too: 2000 / 38811.18.
+        // The Pine path under the terminal rules sizes from the realised equity too: 7900 * 25 percent / 38811.18.
         var (ctx, _) = PyramidedPercentRun(FillRules.Terminal);
         var second = ctx.Orders.Where(o => o.Bar == FirstSignal + 20).Select(o => o.Order).OfType<EntryOrder>().Single(e => e.Id == "2");
-        Assert.Equal(2000 / 38811.18, second.Quantity!.Value, 12);
+        Assert.Equal(7900 * 0.25 / 38811.18, second.Quantity!.Value, 12);
     }
 
     // ----- Exits ------------------------------------------------------------------------------
