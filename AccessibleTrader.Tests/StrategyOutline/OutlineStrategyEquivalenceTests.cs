@@ -63,6 +63,34 @@ public sealed class OutlineStrategyEquivalenceTests
             GoldenRecorder.Record(name, viaOutline));
     }
 
+    /// <summary>
+    /// A backtest sizes against the plan's own notional equity, never the live account's balance:
+    /// the old path read the account even in the app's backtest (a connected account changed a
+    /// risk-percent backtest's sizes). Given a huge account, every golden spec case trades the same.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CaseNames))]
+    public async Task A_backtest_does_not_size_from_the_live_account(string name)
+    {
+        var c = StrategyGoldenCases.All().Single(x => x.Name == name);
+        var data = GoldenFixtures.Data(c.Csv);
+        var plain = Rebuild(c, data, out var skip);
+        if (skip != null) return;
+        GoldenStrategy.TryOrigin(c.MakeStrategy(data), out var spec, out var levels);
+        var rich = new OutlineStrategy(
+            new OutlineMigrator().Migrate(spec),
+            new OutlineConditionEvaluator(new ConditionEvaluator(new GoldenCatalog(), mtf: null, levels: levels)),
+            new RiskPlanResolver(levels),
+            accountEquity: () => 1_000_000_000.0);
+
+        var a = await new StrategyBacktester(indicators: c.MakeIndicators?.Invoke())
+            .RunAsync(plain, data, c.MakeConfig(), c.MakeState(data));
+        var b = await new StrategyBacktester(indicators: c.MakeIndicators?.Invoke())
+            .RunAsync(rich, data, c.MakeConfig(), c.MakeState(data));
+
+        Assert.Equal(GoldenRecorder.Record(name, a), GoldenRecorder.Record(name, b));
+    }
+
     private static bool FeaturesEqual(IReadOnlyDictionary<string, double>? a, IReadOnlyDictionary<string, double>? b) =>
         a == null || b == null
             ? a == null && b == null
