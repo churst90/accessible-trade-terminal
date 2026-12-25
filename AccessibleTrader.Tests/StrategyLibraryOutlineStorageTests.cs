@@ -135,6 +135,42 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void A_blocked_save_makes_the_copy_and_saves_once_the_copy_can_be_made()
+        {
+            Directory.CreateDirectory(CopyPath);
+            byte[] oldBytes = System.Text.Encoding.UTF8.GetBytes(OldShape(SpecNamed("one")));
+            File.WriteAllBytes(StrategiesPath, oldBytes);
+            var lib = Open();
+            lib.Upsert(SpecNamed("two"));
+            Assert.Equal(oldBytes, File.ReadAllBytes(StrategiesPath));
+
+            // No reload: the next edit tries the copy again, and the edit made while blocked is kept.
+            Directory.Delete(CopyPath);
+            lib.Upsert(SpecNamed("three"));
+
+            Assert.Equal(oldBytes, File.ReadAllBytes(CopyPath));
+            using var doc = JsonDocument.Parse(File.ReadAllText(StrategiesPath));
+            Assert.Equal(2, doc.RootElement.GetProperty("format").GetInt32());
+            Assert.Equal(new[] { "one", "three", "two" }, Open().All.Select(s => s.Id).OrderBy(x => x));
+        }
+
+        [Fact]
+        public void Two_libraries_opening_the_same_old_file_both_save()
+        {
+            // WebHost keeps one library per tab: two tabs can read the old file before either
+            // has made the copy. The second finds the copy already made, and is not blocked.
+            byte[] oldBytes = System.Text.Encoding.UTF8.GetBytes(OldShape(SpecNamed("one")));
+            File.WriteAllBytes(StrategiesPath, oldBytes);
+            File.WriteAllBytes(CopyPath, oldBytes); // made by the other tab a moment ago
+
+            var lib = Open();
+            lib.Upsert(SpecNamed("two"));
+
+            Assert.Equal(oldBytes, File.ReadAllBytes(CopyPath));
+            Assert.Equal(new[] { "one", "two" }, Open().All.Select(s => s.Id).OrderBy(x => x));
+        }
+
+        [Fact]
         public void A_spec_migration_cannot_take_is_kept_verbatim_and_the_checker_reports_it()
         {
             // An unknown logic word: Migrate throws on it. The spec reads fine.

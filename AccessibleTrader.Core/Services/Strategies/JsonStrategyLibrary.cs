@@ -120,10 +120,13 @@ namespace AccessibleTrader.Core.Services.Strategies
 
         public void Save()
         {
+            // A blocked save tries the copy again, so an edit made after the copy becomes
+            // possible (the folder freed, the disk unlocked) is not lost.
+            if (_saveBlocked && KeepPreOutlineCopy()) _saveBlocked = false;
             if (_saveBlocked)
             {
                 System.Diagnostics.Debug.WriteLine(
-                    $"Strategies not saved: the old strategies.json has no {PreOutlineFileName} copy yet, so it is left as it is until a reload makes the copy.");
+                    $"Strategies not saved: the old strategies.json has no {PreOutlineFileName} copy yet, so it is left as it is until the copy can be made.");
                 return;
             }
             try
@@ -285,15 +288,17 @@ namespace AccessibleTrader.Core.Services.Strategies
 
         /// <summary>
         /// Copies strategies.json byte for byte to <see cref="PreOutlineFileName"/> and checks the
-        /// copy. A copy already there is left alone (never overwritten) and counts as made.
+        /// copy. A copy already there is left alone (never overwritten) and counts as made, whether
+        /// an earlier start made it or another window (WebHost has one library per tab) made it a
+        /// moment ago while this one was reading the same old file.
         /// </summary>
         private bool KeepPreOutlineCopy()
         {
             string copy = Path.Combine(Path.GetDirectoryName(_filepath)!, PreOutlineFileName);
             try
             {
-                if (File.Exists(copy)) return true;
-                File.Copy(_filepath, copy, overwrite: false);
+                try { File.Copy(_filepath, copy, overwrite: false); }
+                catch (IOException) when (File.Exists(copy)) { return true; }
                 if (File.ReadAllBytes(_filepath).AsSpan().SequenceEqual(File.ReadAllBytes(copy))) return true;
                 System.Diagnostics.Debug.WriteLine($"The copy {PreOutlineFileName} did not match strategies.json; strategies.json is left as it is.");
                 return false;
