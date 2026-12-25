@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**A stop given again keeps what it earned, 2026-12-25.** The 2026-12-24 trail fix (`KeepRunningTrail`) left
+two cases unchecked; both were real. An exit given again under the same id rebuilt its leg from the order,
+so (a) an ATR trail lost its ratchet and went back to the order's stop (or to none), and (b) a stop moved
+to break-even by the first target went back to the original stop, and a later target could then pull an
+ATR-trailed stop back to the entry. C# strategies and Pine scripts that resend their exits every bar hit
+both.
+
+- **Fixed:** `SimulatedBroker.KeepEarnedStop`: the same order again (same stop price or distance, same
+  trail, same after-target rule) keeps its moved state and tightens toward the stop it had earned. Any
+  different level is a new order and starts fresh, which is what a signal strategy's new signal means
+  (unchanged). Both rule sets.
+- **Tests:** `StrategyExitReissueTests`, seven hand-built cases; four were red before the fix. Sabotages:
+  six mutations red (removing the call turned five red; Claude repeated that one on the merged branch).
+  One equivalent mutant survives. The golden trades did not move.
+- **Caveats.** "The same ATR trail" means the same multiple and period; a changed multiple restarts it, a
+  choice, not something TradingView documents. A filled target given again is created again (seen in the
+  code, not changed). The signal path was read, not run through a real `ITradingStrategy`.
+
 **The rest of the manual checked, and the Custom Script tab gated, 2026-12-25.** The ten items the
 2026-12-24 pass left unchecked were read in the code (a Sonnet agent, each verdict spot-checked by Claude).
 
