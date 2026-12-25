@@ -78,7 +78,13 @@ plugin count and the test count against the code, and it is the same script CI r
 
 ## Cutting a release
 
-**First, the .NET runtime.** The WebHost zips and the Mac app carry their own .NET runtime, and it
+**Before the tag, run the update end to end:** `tools/update-e2e/run.sh` (about 10 minutes and
+1 GB, silent, Linux). It builds the committed source twice as two versions, signs a manifest with a
+throwaway key, and has a headless tab update one to the other through the real update window. It
+must end with PASS. It found four defects the unit tests could not (`docs/UPDATER_DESIGN.md`
+section 8). Windows is not covered by it.
+
+**Then, the .NET runtime.** The WebHost zips and the Mac app carry their own .NET runtime, and it
 is the one `ShippedRuntimeVersion` in `Directory.Build.props` names, not the one the SDK happens to
 bundle (2.16.0 shipped 10.0.11 and 10.0.0 that way, without the Brotli fix in 10.0.14). Raise it to
 the newest 10.0.x patch on nuget.org (`Microsoft.NETCore.App.Runtime.linux-x64`) before tagging.

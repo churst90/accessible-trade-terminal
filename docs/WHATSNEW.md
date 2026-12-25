@@ -15,12 +15,19 @@ Not released yet, and not heard by Cody.
   window offers Download update, Not now and Skip version; it waits until you stop typing. If the
   browser is closed, you get a desktop notification instead. Download update asks first, then
   downloads, checks the file's signature, installs and opens the terminal again. A browser tab you
-  had open says "Updated to version 2.19.1. Reloading." and reloads by itself. When it is back,
+  had open says the connection was lost, then "Updated to version 2.19.1. Reloading.", and reloads
+  by itself a few seconds later; it does not tell you your session ended. When it is back,
   you hear "Accessible Trader 2.19.1 is installed.", or, if the update did not finish, which version
   you still have. A full disk is named as the reason when it is one. Settings (F12) has
   a new Updates tab with Check now, Download and install, Skip version and a checkbox to turn the
   hourly check off. On the Mac app the button opens the download page instead. The check sends your
   version number and, like any web request, your IP address, and nothing else.
+- **Exit no longer takes 30 seconds when a browser tab is open.** Closing the terminal from the
+  tray, with Ctrl+C or for an update used to wait 30 seconds whenever a tab was connected. It now
+  stops at once.
+- **The missing API key sentence no longer cuts off speech.** When the terminal opens it tells you a
+  provider needs a key; that sentence used to interrupt whatever was being said. It now waits its
+  turn.
 - **`syminfo.mintick` has a value in Pine scripts.** It was always na in the terminal, so a script that wrote a distance as `price / syminfo.mintick` lost that argument without saying so.
 - **For script authors: a limit signal now rests at its price.** A strategy that returned a limit signal used to be filled as a market order at the next open, with the limit price ignored. It now waits: a buy limit fills when a bar's low touches the limit (at the open if the bar opens below it), a sell limit when the high touches it. A limit fill pays commission only, no slippage and no spread. If the market never reaches the price, there is no trade. A stop entry waits for its price and then fills like a market order. Backtests of such scripts will show different trades and results than before.
 - **A strategy is told about its fills, in backtests and live.** `OnOrderFilled` is now called, so the Kelly and other position sizers that learn from real fills start from the first trade, and sizes change after about ten trades.

@@ -243,3 +243,31 @@ browser version (`webhost-macos`) updates itself.
 The whole path from 2.19 to a newer version can only be run once a 2.19 is out. Before the release,
 build a local "2.19.0" and a "2.19.1" signed with a test key, and run the update on each kind
 available here (Linux WebHost directly, Windows under the CI runner).
+
+**The Linux WebHost run is `tools/update-e2e/run.sh`** (2026-12-24). It builds both versions from
+`git archive HEAD`, changes only the website address, the download address and the public key in
+that copy, serves `latest.json` and the release from a local web server, installs 2.19.0 in a test
+HOME with no session bus and no sound server, and drives a headless Chromium over the DevTools
+protocol: the update window, Download update, Install now, then the reload. The server's speech
+goes to a test speech-dispatcher whose one voice takes a second per sentence and writes it to a
+file, so a sentence cut off by an interrupt is missing, as it would be on a desktop. It passes when
+the new server answers as 2.19.1, the tab reloads itself in under 30 seconds, neither "session
+ended" nor the error banner is shown, and "Accessible Trader 2.19.1 is installed." is said once.
+`REUSE=1` skips the build.
+
+Its first runs found four defects, each fixed with a test:
+- Every stop of the server with a tab open took 30 seconds (the host's shutdown timeout). SignalR
+  closes the tab's session when the stop begins, the tab reconnects at once while Kestrel still
+  listens, and Kestrel waits for that session. `RefuseWhileStopping` answers 503 once the stop has
+  begun: 30.2 s became 0.2 s. A first fix that aborted open websockets never ran: SignalR adds the
+  websocket feature inside its own endpoint, so app-level middleware does not see one.
+- The update's own "The terminal did not close" timer was 30 seconds too, so it raced that stop and
+  was said during a good update. It now waits longer than the host's timeout.
+- "Accessible Trader 2.19.1 is installed." was cut off by the missing-API-key sentence, which the
+  terminal says unasked at startup as an interrupt. It no longer interrupts.
+- The old tab said "Your session ended ... Press the Reload the terminal button" 1.7 seconds after
+  Install now, because the new server rejected its session before the next version poll. The tab
+  now asks for the version first when its session is rejected.
+
+Not explained: in one run of five the update window never opened in the tab (the check had found
+2.19.1; the logs of that run were overwritten). It did not recur in the next four.

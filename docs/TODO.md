@@ -37,10 +37,12 @@ Left before 2.19 is cut:
 - [x] The browser tab reloads itself once the new server answers. Done: `/healthz` names the version, the page's meta names its own, and reconnect.js says "Updated to version X. Reloading." and reloads 4 seconds later. Not seen across a real update yet; part of the end-to-end run below.
 - [x] After the relaunch, say "Accessible Trader X is installed." once, and say so when a swap was rolled back. Done: the hand-over is recorded before it starts, and the first window after the next start says it (`UpdateRules.Started`). Not tried with a real swap yet; part of the end-to-end run below.
 - [x] Failure sentences. The launcher will not start: already said by `UpdateHandOver.NotStarted`. A starter from before 2.19: `PlanRestart` says the version goes in at the next start with the starter. The disk is full: `UpdateInstaller.DiskFullFailure`, recognised from the real exception (a test writes to `/dev/full` on Linux); the Windows codes are taken from the .NET source, not seen on Windows.
-- [ ] A local end-to-end run: build a "2.19.0" and a "2.19.1" signed with a test key and update the Linux WebHost for real (`docs/UPDATER_DESIGN.md` section 8). Windows only on the CI runner.
+- [x] A local end-to-end run: `tools/update-e2e/run.sh` updates a built 2.19.0 Linux WebHost to 2.19.1 for real through the update window (`docs/UPDATER_DESIGN.md` section 8). It found and fixed four defects (30 second stop with a tab open, "did not close" said during a good update, the installed sentence cut off, "session ended" said during an update). Run it before every tag (`docs/RELEASING.md`).
+- [ ] The same on Windows (installer and folder): only on the CI runner, not run.
 - [ ] The Mac app only opens the download page (sandboxed, unsigned, never run on a Mac). Section 6.
 
 Not verified:
+- In one local e2e run of five the update window never opened in the tab, although the check had found the version. The logs were lost; it did not recur in four more runs. A race between the first check and the tab attaching is the suspect, not shown.
 - Whether `document.visibilityState` reports hidden when the MAUI window is hidden to the tray; the window-or-notification choice depends on it.
 - "Your session and open orders are kept" in the confirm sentence: open orders are at the venue; the session survives only as far as the workspace autosave does. Not tried across an update.
 - "Startup speech still going" is not one of the conditions the window waits for (the design lists it); only typing, another dialog and a key in the last 2 seconds are.
@@ -54,6 +56,8 @@ Not verified:
 - [ ] The window waiting while you type in a field, then opening when you stop.
 - [ ] F12 > Updates: the tab order, Check now ("Checking for updates." then the result), Download and install, Cancel, do not install, Escape stepping back, Skip and Stop skipping, the automatic check checkbox and its hint.
 - [ ] With the browser closed: the chime and the desktop notification.
+- [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
+- [ ] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 
