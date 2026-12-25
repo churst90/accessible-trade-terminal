@@ -50,6 +50,10 @@ public sealed class PineRunner
     public IReadOnlyList<PineLevel> Levels => _levels;
     public IReadOnlyList<PineFill> Fills => _plots.Fills;
     public IReadOnlyList<PineLogMessage> Logs => _plots.Logs;
+    /// <summary>1 on a bar whose latest run called alert(), 0 on one that did not.</summary>
+    public IReadOnlyList<double> AlertCallBars => _plots.AlertCallBars;
+    /// <summary>The alert() calls made since the last take, oldest first.</summary>
+    public IReadOnlyList<PineAlertCall> TakeAlertCalls() => _plots.TakeAlertCalls();
     public PineIndicatorInfo Indicator => _context is null ? new PineIndicatorInfo() : new PineIndicatorInfo
     {
         Title = _context.IndicatorTitle,
@@ -162,6 +166,7 @@ public sealed class PineRunner
             _globalFrame.Restore(_snapshot!);
             int barIndex = _committedBars.Count;
             _plots.DropLogsFrom(barIndex);
+            _plots.DropAlertCallsFrom(barIndex);
             bool newBar = !_formingStarted || _formingBarIndex != barIndex;
             _context.BarIndex = barIndex;
             _context.CurrentBar = bar;
@@ -208,6 +213,7 @@ public sealed class PineRunner
             _globalFrame.Restore(_snapshot!);
             int barIndex = _committedBars.Count;
             _plots.DropLogsFrom(barIndex);
+            _plots.DropAlertCallsFrom(barIndex);
             bool newBar = !_formingStarted || _formingBarIndex != barIndex;
             _context.BarIndex = barIndex;
             _context.CurrentBar = bar;

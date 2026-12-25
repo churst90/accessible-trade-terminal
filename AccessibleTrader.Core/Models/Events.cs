@@ -285,6 +285,14 @@ namespace AccessibleTrader.Core.Models
         bool IsDuplicate = false
     );
 
+    /// <summary>
+    /// A Pine script called <c>alert()</c> on a live chart and its frequency let it through
+    /// (<c>PineIndicatorProvider</c>). <see cref="IndicatorCode"/> is the script's indicator code,
+    /// <see cref="Identity"/> the chart it ran on. Nothing is said until an alert on
+    /// <see cref="AccessibleTrader.Sdk.Alerts.AlertCondition.CallsAlert"/> picks it up.
+    /// </summary>
+    public record PineAlertCallEvent(string IndicatorCode, ChartIdentity Identity, string Message, DateTime BarTimeUtc);
+
     public record AlertFiredEvent(AlertFired Alert)
     {
         /// <summary>The symbol the alert fired against (from <see cref="AlertFired.Symbol"/>),

@@ -14,6 +14,7 @@ public static partial class PineBuiltinRegistry
         Register("plotchar", (ctx, args) => RecordShapeLike(ctx, args, PinePlotKind.Character));
         Register("plotarrow", (ctx, args) => RecordArrow(ctx, args));
         Register("alertcondition", (ctx, args) => RecordAlertCondition(ctx, args));
+        Register("alert", (ctx, args) => RecordAlertCall(ctx, args));
         Register("hline", (ctx, args) => RecordHline(ctx, args));
         Register("fill", (ctx, args) => RecordFill(ctx, args));
         Register("bgcolor", (ctx, args) => RecordColourOnly(ctx, args, PinePlotKind.Background));
@@ -189,6 +190,22 @@ public static partial class PineBuiltinRegistry
                 colour = Given(ctx, args, "colordown", 3) ? ColourArg(ctx, args, "colordown", 3) : PineOutputDefaults.ArrowDownColour;
             PinePlotRecorder.Put(series.InternalColours, ctx.Run.BarIndex, colour);
         }
+        return PineValue.Na;
+    }
+
+    // alert(message, freq): recorded for the host, which decides from the frequency and the run
+    // (a tick, the bar's close, or history) whether anyone hears it. An na message says nothing.
+    private static PineValue RecordAlertCall(in PineCallContext ctx, PineValue[] args)
+    {
+        string? message = StringArg(ctx, args, "message", 0);
+        if (message is null) return PineValue.Na;
+        var frequency = StringArg(ctx, args, "freq", 1) switch
+        {
+            "all" => PineAlertFrequency.All,
+            "once_per_bar_close" => PineAlertFrequency.OncePerBarClose,
+            _ => PineAlertFrequency.OncePerBar,
+        };
+        ctx.Run.Plots.AlertCall(ctx.BarIndex, ctx.Bar.Time, ctx.Run.SourceLine, frequency, message);
         return PineValue.Na;
     }
 

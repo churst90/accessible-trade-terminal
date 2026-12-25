@@ -58,6 +58,8 @@ public sealed partial class PineIndicatorProvider
         else
             historyFailure = true;
         WriteLog(chartKey, parameters, data[0].Date, runner);
+        DeliverAlertCalls(state, parameters, runner, data[bars - 1].Date,
+            bars >= 2 ? data[bars - 2].Date : null);
 
         if (runner.Error is { } error)
         {
@@ -108,6 +110,7 @@ public sealed partial class PineIndicatorProvider
         int committed = runner.CommittedBars.Count;
         bool historyPhase = false;
         DateTime reran;
+        DateTime? closed = null;
         if (bars == state.SeenCount)
         {
             reran = data[bars - 1].Date;
@@ -116,6 +119,7 @@ public sealed partial class PineIndicatorProvider
         else if (bars == committed + 2)
         {
             reran = data[bars - 2].Date;
+            closed = reran;
             runner.CloseBar(ToPineBar(data[bars - 2]));
             if (runner.Error is null)
                 runner.UpdateForming(ToPineBar(data[bars - 1]));
@@ -126,6 +130,7 @@ public sealed partial class PineIndicatorProvider
             return;
         }
         WriteLog(chartKey, parameters, reran, runner);
+        DeliverAlertCalls(state, parameters, runner, data[bars - 1].Date, closed);
 
         if (runner.Error is { } error)
         {
@@ -363,6 +368,8 @@ public sealed partial class PineIndicatorProvider
 
     private void WriteOutputs(PineRunner? runner, int bars, IIndicatorResultBuffer buffer, int clipFrom)
     {
+        if (_callsAlert && _metadata.Count > 0)
+            WriteSpan(buffer, AlertCallsComponent, AlertCallColumn(runner, bars, clipFrom));
         foreach (var binding in _bindings)
         {
             if (!binding.IsFill)
@@ -440,6 +447,7 @@ public sealed partial class PineIndicatorProvider
     {
         if (bars <= 0) return;
         int last = bars - 1;
+        if (_callsAlert && _metadata.Count > 0) buffer.SetValue(AlertCallsComponent, last, double.NaN);
         foreach (var binding in _bindings)
         {
             buffer.SetValue(binding.Name, last, double.NaN);

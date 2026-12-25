@@ -18,6 +18,7 @@ namespace AccessibleTrader.Core.Services
         // the HTF data it loads here is the data the tree is evaluated against.
         private readonly Strategies.IConditionEvaluator? _conditionEvaluator;
         private IDisposable? _sub;
+        private IDisposable? _scriptCalls;
         private readonly List<AlertDefinition> _alerts;
         // Snapshot of indicator component values from the previous tick, keyed by
         // "IndicatorCode.ComponentName". Passed to EvaluateAlerts so crossover
@@ -100,6 +101,10 @@ namespace AccessibleTrader.Core.Services
         {
             if (_sub != null) return;
 
+            // A Pine script's alert() calls on the focused chart (PineIndicatorProvider decides
+            // which calls are heard; ScriptAlertCalls which alerts they fire).
+            _scriptCalls = _eventBus.Subscribe<PineAlertCallEvent>(OnScriptAlertCall);
+
             _sub = _store.StateStream
                 // TimeBars too: on a Renko, range bar or line break chart the drawn bars move only
                 // when one completes, and a price alert reads the real bars every tick.
@@ -115,6 +120,8 @@ namespace AccessibleTrader.Core.Services
         {
             _sub?.Dispose();
             _sub = null;
+            _scriptCalls?.Dispose();
+            _scriptCalls = null;
         }
 
         public void AddAlert(AlertDefinition alert)
@@ -139,6 +146,15 @@ namespace AccessibleTrader.Core.Services
         }
 
         public IEnumerable<AlertDefinition> GetAlerts() => _alerts.ToList();
+
+        private void OnScriptAlertCall(PineAlertCallEvent call)
+        {
+            // A background tab's poll publishes these too, on its own thread; those are its own.
+            var state = _store.State;
+            if (!Alerts.ScriptAlertCalls.SameChart(call.Identity, state.Identity)) return;
+            foreach (var fired in Alerts.ScriptAlertCalls.Fire(_alerts.ToList(), call, state.SymbolDisplayName, state.Identity))
+                _eventBus.Publish(new AlertFiredEvent(fired));
+        }
 
         private void EvaluateAlerts(WorkspaceState state)
         {

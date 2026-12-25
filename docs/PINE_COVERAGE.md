@@ -6,10 +6,10 @@ adjustment.splits	not yet (phase 9)
 aggressor.buy	named in unit tests only
 aggressor.sell	named in unit tests only
 aggressor_side	named in unit tests only
-alert	not yet (phase 11)
-alert.freq_all	not yet (phase 11)
-alert.freq_once_per_bar	not yet (phase 11)
-alert.freq_once_per_bar_close	not yet (phase 11)
+alert	named in unit tests only
+alert.freq_all	named in unit tests only
+alert.freq_once_per_bar	named in unit tests only
+alert.freq_once_per_bar_close	named in unit tests only
 alertcondition	matches a TradingView capture
 array.abs	matches a TradingView capture
 array.avg	matches a TradingView capture
@@ -885,10 +885,10 @@ yloc.belowbar	not yet (phase 5)
 yloc.price	not yet (phase 5)
 
 Totals by namespace:
-(global): 60 entries, TradingView capture 27, unit tests only 26, built not checked 0, not yet 7
+(global): 60 entries, TradingView capture 27, unit tests only 27, built not checked 0, not yet 6
 adjustment: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 aggressor: 2 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 0
-alert: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
+alert: 3 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 0
 array: 55 entries, TradingView capture 39, unit tests only 11, built not checked 0, not yet 5
 backadjustment: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 barmerge: 4 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 4

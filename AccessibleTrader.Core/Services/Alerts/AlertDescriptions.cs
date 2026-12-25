@@ -61,6 +61,10 @@ namespace AccessibleTrader.Core.Services.Alerts
             var series = chartSeries as IReadOnlyCollection<ChartSeries> ?? chartSeries.ToList();
             string symbol = string.IsNullOrWhiteSpace(a.Symbol) ? "Any symbol" : a.Symbol!;
 
+            // A script's alert() calls: the script is the subject, not its hidden part.
+            if (a.Condition == AlertCondition.CallsAlert)
+                return $"{symbol} {ScriptName(series, a.IndicatorCode, a.SeriesId)} calls alert()";
+
             string subject = a.Target switch
             {
                 AlertTarget.Price => "price",
@@ -99,9 +103,22 @@ namespace AccessibleTrader.Core.Services.Alerts
                 AlertCondition.NewDownBar => "closes a new down bar",
                 AlertCondition.Reversal => "reverses (a bar the other way)",
                 AlertCondition.IsTrue => "is true",
+                AlertCondition.CallsAlert => "calls alert()",
                 _ => a.Condition.ToString(),
             };
             return $"{symbol} {subject} {what}";
+        }
+
+        private static string ScriptName(IReadOnlyCollection<ChartSeries> chart, string? code, string? seriesId)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return "script";
+            var s = !string.IsNullOrEmpty(seriesId)
+                ? chart.FirstOrDefault(x => x.Id.Equals(seriesId, StringComparison.OrdinalIgnoreCase)
+                                         && x.IndicatorCode.Equals(code, StringComparison.OrdinalIgnoreCase))
+                : chart.FirstOrDefault(x => x.IndicatorCode.Equals(code, StringComparison.OrdinalIgnoreCase));
+            if (s == null) return string.IsNullOrEmpty(seriesId) ? code! : $"{code} (no longer on this chart)";
+            return !string.IsNullOrWhiteSpace(s.FriendlyName) ? s.FriendlyName
+                 : !string.IsNullOrWhiteSpace(s.Name) ? s.Name : s.IndicatorCode;
         }
 
         private static string NameOf(IReadOnlyCollection<ChartSeries> chart, string? code, string? seriesId, string? component)

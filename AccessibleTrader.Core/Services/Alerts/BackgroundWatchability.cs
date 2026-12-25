@@ -34,6 +34,10 @@ namespace AccessibleTrader.Core.Services.Alerts
         {
             if (string.IsNullOrWhiteSpace(a.Symbol) || string.IsNullOrWhiteSpace(a.Provider))
                 return "it has no explicit symbol and provider to fetch by";
+            // The closed-app monitor runs scripts without passing their alert() calls on
+            // (PineIndicatorProvider.LiveAlertsKey); that is still to do.
+            if (a.Condition == AlertCondition.CallsAlert)
+                return "a script's alert() calls are heard only while the app is open";
             if (a.Target == AlertTarget.Poc
                 && !chartSeries.Any(s => s.Drawing == null && ProfileAnchoring.IsProfileCode(s.IndicatorCode)))
                 return "a point-of-control alert reads a volume or market profile, and this chart has none saved";

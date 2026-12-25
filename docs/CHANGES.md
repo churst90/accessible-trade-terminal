@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Pine Script indicator's `alert()` calls are heard** (2026-12-25, Pine phase 11 part 2). `alert()` used to be
+  refused at Check. A run now records each call (bar, time, call line, frequency, message; `PinePlotRecorder.AlertCall`,
+  newest 1000 kept; an `na` message records nothing), and `alert.freq_all`, `alert.freq_once_per_bar` and
+  `alert.freq_once_per_bar_close` exist. A script that calls `alert()` gets a hidden, muted part "Any alert() call"
+  (1 on a bar whose run called it); the alerts manager (Alt+J) offers it with one condition, "Calls alert() (says the
+  script's own message)" (`AlertCondition.CallsAlert`), no level and no message field, names the alert after the
+  script and says "Nothing else to set."; the hint on the condition is "The script writes the message and decides how
+  often." Only a live chart passes calls on: the indicator orchestrator's full, tick and prepend paths and a background
+  tab's alert copy stamp `__live_alerts` (`PineIndicatorProvider.LiveAlertsKey`); a backtest, the strategy lab and a
+  background tab's strategy copy do not. The provider's per-chart memory says nothing on the chart's first run, drops
+  calls on older bars, says `freq_all` every time, `freq_once_per_bar` once per call line and bar, and
+  `freq_once_per_bar_close` only from the closing run, then publishes `PineAlertCallEvent`. The focused chart
+  (`AlertOrchestrator`) and each background tab (`BackgroundWorkspaceMonitor`, its strict scope, "{symbol}: " first)
+  fire the matching alerts on their own chart (`ScriptAlertCalls`): "{name}: {message}", or "{name}: alert() called.".
+  The message is said as built, since TradingView does not fill placeholders in `alert()`. The ordinary evaluator never
+  fires this condition. Writing the tests found the orchestrator's prepend path (`RecalculateSeriesFullAsync`) did not
+  stamp the live flag, so a script recomputed there would have dropped its calls; fixed and pinned. Reviewed by the
+  accessibility lead: no critical or major findings; the hint was cut from about 190 characters to one sentence and
+  "Nothing else to set." added for the fields that disappear; `alert()` kept literal in the labels (lead: acceptable).
+  Caveats: the string values of `alert.freq_*` are unverified (TradingView does not publish them); the app-closed
+  monitor does not pass calls on (the dialog's add sentence says "a script's alert() calls are heard only while the
+  app is open"); two instances of one script on a chart both fire; `freq_all` has no cooldown (question for Cody, in
+  TODO). Not heard, and never run in a browser. Guards: `PineAlertCallTests` (15), `ScriptAlertCallDeliveryTests` (9),
+  `AlertsModalScriptAlertCallTests` (4), the live stamp in `Every_recalculation_path_stamps_the_charts_candle_type`;
+  38 sabotages across the runtime, provider, delivery, orchestrator and dialog all went red (three needed a fix to the harness or a new test step first: the "Nothing else to set." once-only guard had no test).
 - **A Pine Script indicator's `alertcondition` is an alert you can set** (2026-12-25, Pine phase 11 part 1). Each
   `alertcondition` was a hidden, muted part of the indicator that nothing could watch. The alerts manager (Alt+J)
   now lists it in Component as "{title} (alert condition)" and offers one condition, "Is true (the script's

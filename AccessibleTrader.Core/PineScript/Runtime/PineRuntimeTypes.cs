@@ -293,7 +293,56 @@ public sealed class PinePlotRecorder
         while (keep > 0 && _logs[keep - 1].BarIndex >= barIndex) keep--;
         if (keep < _logs.Count) _logs.RemoveRange(keep, _logs.Count - keep);
     }
+
+    // alert() calls: what each bar's latest run called, until the host takes them. A host that
+    // never takes them (a backtest) keeps only the newest MaxAlertCalls.
+    internal const int MaxAlertCalls = 1000;
+    private readonly List<PineAlertCall> _alertCalls = new();
+    // 1 on a bar whose latest run called alert(), 0 on one that did not.
+    private readonly List<double> _alertCallBars = new();
+
+    public IReadOnlyList<double> AlertCallBars => _alertCallBars;
+
+    internal void AlertCall(int barIndex, long barTime, int line, PineAlertFrequency frequency, string message)
+    {
+        _alertCalls.Add(new PineAlertCall(barIndex, barTime, line, frequency, message));
+        if (_alertCalls.Count >= MaxAlertCalls * 2) _alertCalls.RemoveRange(0, _alertCalls.Count - MaxAlertCalls);
+        while (_alertCallBars.Count <= barIndex) _alertCallBars.Add(0);
+        _alertCallBars[barIndex] = 1;
+    }
+
+    /// <summary>The calls recorded since the last take, oldest first; the list is emptied.</summary>
+    internal IReadOnlyList<PineAlertCall> TakeAlertCalls()
+    {
+        var taken = _alertCalls.ToList();
+        _alertCalls.Clear();
+        return taken;
+    }
+
+    // A bar run again forgets what its earlier run called, as the log does.
+    internal void DropAlertCallsFrom(int barIndex)
+    {
+        int keep = _alertCalls.Count;
+        while (keep > 0 && _alertCalls[keep - 1].BarIndex >= barIndex) keep--;
+        if (keep < _alertCalls.Count) _alertCalls.RemoveRange(keep, _alertCalls.Count - keep);
+        for (int i = barIndex; i < _alertCallBars.Count; i++) _alertCallBars[i] = 0;
+    }
 }
+
+/// <summary>When an alert() call reaches the user (TradingView's alert.freq_* constants).</summary>
+public enum PineAlertFrequency
+{
+    /// <summary>alert.freq_once_per_bar, the default: the first call during the bar.</summary>
+    OncePerBar,
+    /// <summary>alert.freq_all: every call, on every update of the bar.</summary>
+    All,
+    /// <summary>alert.freq_once_per_bar_close: only a call made by the bar's closing run.</summary>
+    OncePerBarClose,
+}
+
+/// <summary>One alert() call: the bar it ran on, the script line it is on, its frequency and its
+/// message.</summary>
+public sealed record PineAlertCall(int BarIndex, long BarTime, int Line, PineAlertFrequency Frequency, string Message);
 
 public enum PineLogLevel
 {

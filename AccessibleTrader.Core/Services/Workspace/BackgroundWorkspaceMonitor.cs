@@ -122,7 +122,23 @@ namespace AccessibleTrader.Core.Services.Workspace
 
         public void Start()
         {
+            // A script's alert() calls on this tab, heard while its poll runs the script.
+            _scriptCalls ??= _eventBus.Subscribe<PineAlertCallEvent>(OnScriptAlertCall);
             _loop ??= Task.Run(() => RunLoopAsync(_cts.Token));
+        }
+
+        private IDisposable? _scriptCalls;
+
+        private void OnScriptAlertCall(PineAlertCallEvent call)
+        {
+            // The same strict scope as the tab's other alerts: only alerts bound to this symbol.
+            var bound = _alerts.GetAlerts().Where(a => a.Symbol != null);
+            foreach (var fired in Alerts.ScriptAlertCalls.Fire(bound, call, _symbolDisplayName, _identity))
+                _eventBus.Publish(new AlertFiredEvent(fired with
+                {
+                    Symbol = _symbolDisplayName,
+                    SpeechText = $"{_symbolDisplayName}: {fired.SpeechText}",
+                }));
         }
 
         private async Task RunLoopAsync(CancellationToken ct)
@@ -215,7 +231,10 @@ namespace AccessibleTrader.Core.Services.Workspace
             var computed = Strategies.EvaluationSeries.Compute(
                 _indicators, _seriesTemplate, displayBars.ToArray(), _identity.Symbol, heikinAshi,
                 (series, ex) => _logger.LogWarning(ex, "Background monitor: indicator {Code} failed for {Symbol}",
-                    series.Config.IndicatorCode, _symbolDisplayName));
+                    series.Config.IndicatorCode, _symbolDisplayName),
+                // The alerts' state is the tab as drawn, live: a script's alert() calls on it are
+                // heard (OnScriptAlertCall). The strategies' copy keeps them to itself.
+                _identity, liveAlerts: !forceRealBars);
 
             return WorkspaceState.Initial with
             {
@@ -399,6 +418,7 @@ namespace AccessibleTrader.Core.Services.Workspace
             // finished — disposing while the loop is inside Task.Delay(token)
             // races the token registration and throws ObjectDisposedException
             // (surfaced as an unobserved-task error during app shutdown / Ctrl+C).
+            _scriptCalls?.Dispose();
             try { _cts.Cancel(); } catch (ObjectDisposedException) { }
             var loop = _loop;
             if (loop == null || loop.IsCompleted)

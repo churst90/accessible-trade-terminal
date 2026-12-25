@@ -30,7 +30,9 @@ namespace AccessibleTrader.Core.Services.Strategies
             Ohlcv[] bars,
             string? symbol,
             bool heikinAshi,
-            Action<ChartSeries, Exception>? failed = null)
+            Action<ChartSeries, Exception>? failed = null,
+            ChartIdentity? identity = null,
+            bool liveAlerts = false)
         {
             var computed = ImmutableList.CreateBuilder<ChartSeries>();
             foreach (var s in series)
@@ -45,6 +47,16 @@ namespace AccessibleTrader.Core.Services.Strategies
                 {
                     var parameters = s.BuildParameterMap();
                     if (!string.IsNullOrEmpty(symbol)) parameters["__symbol"] = symbol;
+                    // The whole chart, for a caller that is a live chart (a background tab): a
+                    // Pine script's alert() calls then name it and are heard. A backtest passes
+                    // neither, so replaying history says nothing.
+                    if (identity is { } id)
+                    {
+                        if (!string.IsNullOrEmpty(id.Provider)) parameters["__provider"] = id.Provider;
+                        if (!string.IsNullOrEmpty(id.Timeframe)) parameters["__timeframe"] = id.Timeframe;
+                        if (!string.IsNullOrEmpty(id.Market)) parameters["__market"] = id.Market;
+                    }
+                    if (liveAlerts) parameters[PineScript.Host.PineIndicatorProvider.LiveAlertsKey] = true;
                     IndicatorCandles.Stamp(parameters, heikinAshi);
 
                     var results = new Dictionary<string, double[]>();

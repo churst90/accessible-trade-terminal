@@ -81,7 +81,9 @@ asks for the .NET 10 Desktop Runtime 10.0.16 or later.
   UTC and text, grouped and described, checked as you change them, with Reset for each input and
   "Reset all inputs". Save says "Not applied." and why when a field is wrong, or "{Name}
   recalculated." once the new values are in. A deleted or broken Pine Script indicator stays on
-  its charts marked "(not running)", so nothing you set is lost.
+  its charts marked "(not running)", so nothing you set is lost. A script's alerts can be set in
+  the alerts manager (Alt+J): each `alertcondition` as "Is true" with its message, and its `alert()`
+  calls as "Any alert() call", said in the script's own words as often as the script asks.
 - **Saved C# indicators come back after a restart.** A C# indicator that was on a chart no longer
   goes missing when you reopen the terminal. One that cannot load stays in the list, marked not
   running with the reason. A C# script imported before but never run says "not running: Open it

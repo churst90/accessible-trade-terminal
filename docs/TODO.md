@@ -514,11 +514,14 @@ needed: "don't worry about the custom scripts on the hosted vps".
   (`Bitstamp:"BTC/USD" / Bitstamp:"ETH/USD"`); legs matched by time, last value held when one market is
   closed; high and low approximate; no volume; never tradeable.
 - [ ] **Pine phase 11, alerts** (order 11, 9, 10, 8: `docs/PINE_SCRIPT_DESIGN.md`, "The phases"). Part 1,
-  `alertcondition`, is done in tests (2026-12-25, see CHANGES), not heard: hear an "Is true" alert fire with
-  its message filled. Unverified: whether TradingView's `{{plot_N}}` counts only `plot()` lines (ours does) or
-  every output; compare one message against a TradingView alert. Left: part 2, a script's `alert()` calls
-  through the alert channels (`freq_once_per_bar`, `once_per_bar_close`, `all`); then phase 9 requests,
-  phase 10 drawings and tables, phase 8 libraries.
+  `alertcondition`, and part 2, `alert()` calls, are done in tests (2026-12-25, see CHANGES), not heard: hear
+  an "Is true" alert fire with its message filled, and an "Any alert() call" alert say a script's message on
+  the chart and on a background tab. Unverified: whether TradingView's `{{plot_N}}` counts only `plot()` lines
+  (ours does) or every output, and the string values of `alert.freq_*`; compare against TradingView. Left
+  from part 2: the app-closed monitor (HeadlessChart / LocalBackgroundMonitor) does not pass `alert()` calls
+  on (the dialog says so); two instances of one script on a chart both fire an alert set on it (no instance
+  match); **question for Cody**: `freq_all` on a fast chart can speak on every price update, should it have
+  a cooldown? Next: phase 9 requests, phase 10 drawings and tables, phase 8 libraries.
 - [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
   paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
   a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class

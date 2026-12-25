@@ -151,6 +151,11 @@ public static partial class PineBuiltinRegistry
             ["strategy.oca.none"] = "none",
             ["strategy.oca.cancel"] = "cancel",
             ["strategy.oca.reduce"] = "reduce",
+            // alert() frequencies. TradingView's own strings for these are not published;
+            // only these three names are ever compared.
+            ["alert.freq_all"] = "all",
+            ["alert.freq_once_per_bar"] = "once_per_bar",
+            ["alert.freq_once_per_bar_close"] = "once_per_bar_close",
         };
         foreach (string name in PineBuiltins.Instance.Constants.Keys)
         {

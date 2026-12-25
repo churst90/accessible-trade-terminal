@@ -5462,7 +5462,22 @@ placeholders in the message are filled in from that bar: `{{close}}`, `{{open}}`
 as this terminal names it, such as BTC/USDT), `{{exchange}}` (the data provider), `{{interval}}`
 ("60" for 1 hour, "1D" for daily), `{{plot_0}}` and on (the script's `plot()` lines, counted from 0),
 and `{{plot("title")}}`. Numbers are plain digits, never rounded. A placeholder the terminal does not
-know is said as written. A script's `alert()` calls are not delivered yet.
+know is said as written.
+
+**A Pine Script indicator's `alert()` calls.** A script that calls `alert()` gets one more entry in
+Component, **Any alert() call**. Choosing it offers one condition, **Calls alert() (says the
+script's own message)**, with no level and no message to set: the script writes the message and
+decides how often. The Name is filled in with the script's name (a name you type is kept), and you
+hear "Nothing else to set." The alert says "{name}: {the script's message}", or "{name}: alert()
+called." when the message is empty. Placeholders such as `{{close}}` are not filled in, because
+TradingView does not fill them in an `alert()` message; a script builds its message from its own
+values instead. How often follows the call: `alert.freq_once_per_bar` (the default) says a call
+line's first call in a bar, `alert.freq_once_per_bar_close` says it only when the bar closes, and
+`alert.freq_all` says every call, which on a busy chart can be every price update. Nothing is said
+for the bars that were already on the chart when it loaded, and a backtest never speaks. The calls
+are heard on the chart they were set on, on screen or on a background tab, while the app is open;
+with the app closed they are not watched yet, and the dialog says so when you add one. Two copies of
+the same script on one chart both fire the alert.
 
 **On a Renko, range bar, line break, Kagi or point and figure chart** price, candle and drawn-level alerts read the real
 price behind the bars, so a 64,000 alert fires when the market trades 64,000 rather than when a
@@ -5726,7 +5741,7 @@ When the built-in indicator set does not have the one you want, you can write yo
 
 **Keys and focus.** Alt+Comma opens the window on the tab used last (Pine the first time), with focus on the list, or in the source field when the list is empty so pasting costs no Tab. The Go bar's PINE command opens the Pine Script tab with an empty new indicator and focus in the source field; if the window is already open with unsaved Pine text, it keeps that text. Escape backs out of the innermost layer first (an inline question, the log), then asks about unsaved changes, then closes the window. After Import focus goes to the imported indicator in the list (to the field when it had problems). After Save focus stays on Save; after Delete it goes to the list (or the field if the list is now empty); after Open it goes to the field with the caret at the start and says "Opened {Name}. {N} lines.". Spoken results go through the app's speech (the Interface channel) and are also shown in the status paragraph, which is not a live region, so nothing is said twice.
 
-**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes (`request.*`), libraries, drawings, tables or the `alert()` function**. An `alertcondition` is kept as a hidden, muted part of the indicator, and the alerts manager (Alt+J) offers it as an alert (see Alerts). Anything not supported is named when you Check: "{name} is not available in the terminal yet." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies run only in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
+**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators that do not use other symbols or timeframes (`request.*`), libraries, drawings or tables**. An `alertcondition` is kept as a hidden, muted part of the indicator, and the alerts manager (Alt+J) offers it as an alert; so are a script's `alert()` calls, as "Any alert() call" (see Alerts). Anything not supported is named when you Check: "{name} is not available in the terminal yet." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies run only in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
 
 **C#.** A C# indicator is a class implementing `ICustomIndicator`: an `Id` (a short stable code), a `DisplayName` (what you hear in the indicator list), the `ComponentNames` (one name per output line), the `DisplayTypes` (how each line is drawn and heard), a set of `DefaultParameters`, and a `Calculate` method that returns one array per component, each the length of the input. It may also declare `Causality` for each component. Leave it out and every component is Undeclared: drawn and heard, but never offered to a strategy. A component declared Causal is tested when it is registered, and a claim that turns out to read ahead is refused. Saving a C# indicator compiles it and takes its name from `DisplayName`; there is no Name field and no Active or Saved word. A C# indicator imported in an older version and never run is not run at startup: it shows as not running with "it has not run since it was imported. Open it and press Save to run it". Saved C# indicators are compiled and registered again at startup before the workspace is restored, so a C# indicator on a chart comes back after a restart. One that fails is kept, marked not running with its reason, and said once, as a Pine script is. The `.atpkg` format is a zip with `manifest.json` and `source.cs`; `.atpkg` import goes through Import, and the old legacy JSON paste box is removed.
 

@@ -42,6 +42,14 @@ public enum AlertCondition
     /// every simple condition. What is said is <see cref="AlertDefinition.Message"/> when it is set.
     /// </summary>
     IsTrue,
+
+    /// <summary>
+    /// A Pine script called <c>alert()</c> on the live chart: what is said is the message the script
+    /// passed, and when is the frequency it passed (every call, the first call in a bar, or the bar's
+    /// close). The script decides; nothing is compared, so <see cref="AlertDefinition.Message"/> and
+    /// <see cref="AlertDefinition.Threshold"/> are unused.
+    /// </summary>
+    CallsAlert,
 }
 
 public enum AlertDelivery { Speech, Earcon, Both }

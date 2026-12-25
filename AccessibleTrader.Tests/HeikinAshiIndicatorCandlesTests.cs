@@ -361,6 +361,8 @@ public sealed class HeikinAshiIndicatorCandlesTests
             Assert.Equal("BTC_USDT", p["__symbol"]);
             Assert.Equal("Futures", p["__market"]);
             Assert.Equal("1m", p["__timeframe"]);
+            // And that it is the live chart: a Pine script's alert() calls on it are heard.
+            Assert.True(p.ContainsKey(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.LiveAlertsKey));
         }
     }
 

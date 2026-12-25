@@ -765,6 +765,7 @@ namespace AccessibleTrader.Core.Services
                 AlertCondition.NewDownBar      => "new down bar",
                 AlertCondition.Reversal        => "reversal",
                 AlertCondition.IsTrue          => "condition met",
+                AlertCondition.CallsAlert      => "alert() called",
                 _                              => alert.Condition.ToString()
             };
         }

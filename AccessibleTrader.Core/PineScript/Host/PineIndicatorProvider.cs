@@ -27,6 +27,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly List<LevelDescriptor> _levels = new();
     private readonly List<OutputBinding> _bindings = new();
     private readonly bool _lookahead;
+    // The script calls alert() somewhere (PineIndicatorProvider.Alerts.cs).
+    private readonly bool _callsAlert;
     private readonly string[] _sourceLines;
     private string? _infoFormat;
     private int? _infoPrecision;
@@ -68,6 +70,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
 
         var used = CollectUsedNames(_bound);
         _lookahead = LookaheadNames.Any(used.Contains);
+        _callsAlert = used.Contains("alert");
 
         var probe = PineRunner.Create(_bound, ProbeOptions());
         _unsupported = probe.Unsupported.ToList();
@@ -495,6 +498,26 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             }
         }
 
+        // A script that calls alert() gets one hidden part, which the alerts dialog offers as
+        // "Any alert() call": 1 on a bar whose run called it, 0 on one that did not. The messages
+        // themselves travel apart (PineAlertCallEvent), because a part's line holds numbers.
+        if (_callsAlert)
+        {
+            components.Add(new IndicatorComponentMetadata
+            {
+                Name = AlertCallsComponent,
+                DisplayName = UniqueDisplayName(AlertCallsDisplayName, usedDisplay),
+                Role = ComponentRole.Signal,
+                DisplayType = ComponentDisplayType.Line,
+                Causality = ComponentCausality.Causal,
+                PineKind = AlertCallsKind,
+                ScriptOutputName = "alert()",
+                IsVisible = false,
+                DefaultIsMuted = true,
+                DefaultIsDrawn = false,
+            });
+        }
+
         string pane = info.Overlay ? "Main" : PaneAssignmentService.OwnPaneKey(Code);
         _bindings.AddRange(bindingByComponent);
         _metadata.Add(new IndicatorMetadata
@@ -860,5 +883,9 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         public string? StopReason;
         public int StopBarIndex;
         public bool HasStopped;
+        // alert() delivery (PineIndicatorProvider.Alerts.cs): survives a full recalculation.
+        public bool AlertsPrimed;
+        public long LastClosedAlertBar = long.MinValue;
+        public readonly HashSet<(int Line, long BarTime)> FiredOncePerBar = new();
     }
 }

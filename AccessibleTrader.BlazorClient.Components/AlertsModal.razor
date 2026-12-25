@@ -168,12 +168,17 @@
                 }
                 <div class="modal-row">
                     <label for="alert-condition">Condition:</label>
-                    <select id="alert-condition" value="@_newAlertCondition" @onchange="OnConditionPicked">
+                    <select id="alert-condition" value="@_newAlertCondition" @onchange="OnConditionPicked"
+                            aria-describedby="@(_newAlertCondition == AlertCondition.CallsAlert ? "alert-condition-hint" : null)">
                         @foreach (var c in ConditionsOffered)
                         {
                             <option value="@c">@ConditionLabel(c)</option>
                         }
                     </select>
+                    @if (_newAlertCondition == AlertCondition.CallsAlert)
+                    {
+                        <span id="alert-condition-hint" style="font-size:0.85rem; color:var(--text-muted); margin-left:8px;">@CallsAlertHint</span>
+                    }
                 </div>
                 @if (_newAlertCondition == AlertCondition.IsTrue)
                 {
@@ -375,6 +380,8 @@
     private bool _nameTyped;
     private bool _nameFilled;
     private bool _scriptAlertShown;
+    // The "Any alert() call" part was already chosen, so "Nothing else to set." has been said.
+    private bool _scriptAlertCallShown;
 
     // Indicator / component / zone selection. These three fields did not exist, which is
     // why every Target=Indicator and every zone alert was permanently silent. The indicator
@@ -458,6 +465,12 @@
     /// does not. The only question to ask of it is whether it is true.</summary>
     private static bool IsScriptAlert(ComponentConfig? c) => c?.PineKind == "alert";
 
+    /// <summary>A Pine script's hidden "Any alert() call" part: the script says what and when.</summary>
+    private static bool IsScriptAlertCall(ComponentConfig? c) => c?.PineKind == "alertcall";
+
+    /// <summary>Read with the condition when it is Calls alert().</summary>
+    private const string CallsAlertHint = "The script writes the message and decides how often.";
+
     private ComponentConfig? ChosenComponent =>
         _newAlertTarget == AlertTarget.Indicator && !string.IsNullOrEmpty(_newAlertComponentName)
             ? ComponentsOfChosenIndicator.FirstOrDefault(c => c.Name.Equals(_newAlertComponentName, StringComparison.OrdinalIgnoreCase))
@@ -494,6 +507,7 @@
         get
         {
             if (IsScriptAlert(ChosenComponent)) return new[] { AlertCondition.IsTrue };
+            if (IsScriptAlertCall(ChosenComponent)) return new[] { AlertCondition.CallsAlert };
             var list = new List<AlertCondition> { AlertCondition.CrossesAbove, AlertCondition.CrossesBelow, AlertCondition.Touches };
             if (_newAlertTarget is AlertTarget.Candle or AlertTarget.Indicator)
                 list.Add(AlertCondition.ChangesDirection);
@@ -542,6 +556,7 @@
         AlertCondition.EntersZone => "Enters zone",
         AlertCondition.ExitsZone => "Exits zone",
         AlertCondition.IsTrue => "Is true (the script's condition holds), once per bar",
+        AlertCondition.CallsAlert => "Calls alert() (says the script's own message)",
         _ => c.ToString(),
     };
 
@@ -781,6 +796,20 @@
             }
             _scriptAlertShown = true;
         }
+        else if (IsScriptAlertCall(comp) && ChosenSeries is { } script)
+        {
+            // Its calls are the script's own words, so the alert is named after the script.
+            string title = SeriesLabel(script);
+            if (!_nameTyped && _newAlertName != title)
+            {
+                _newAlertName = title;
+                _nameFilled = true;
+                said.Add($"Name filled in: {title}.");
+            }
+            // The level and message fields went away under the user; say there is nothing to find.
+            if (!_scriptAlertCallShown) said.Add("Nothing else to set.");
+            _scriptAlertCallShown = true;
+        }
         else if (_nameFilled && !_nameTyped)
         {
             // The script alert's title would name a different alert now.
@@ -789,6 +818,7 @@
             said.Add("Name cleared.");
         }
         if (!IsScriptAlert(comp)) _scriptAlertShown = false;
+        if (!IsScriptAlertCall(comp)) _scriptAlertCallShown = false;
         return said;
     }
 
