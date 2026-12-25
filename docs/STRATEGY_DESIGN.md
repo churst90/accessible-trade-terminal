@@ -636,3 +636,18 @@ Cody accepted every recommendation and asked for all of step 5 to ship in 2.19 (
 5. **Saving in the new form and the Strategies window** ship in 2.19.
 
 Kept as decided by the builder (not asked): plan prices stay on limit fills (14.10 item 2), waiting orders are not cancelled when the condition turns false (item 3), and trades a day counts entries (item 8).
+
+### 14.12 Decided by the builder, not yet by Cody (Strategies window, stage A, 2026-12-25)
+
+Built: the window frame and the ported tabs. Not built yet: the outline lines, their forms, Undo, Check and F8, Read outline, the keyboard.js carve-out, and the bundle changes (stages B and C).
+
+1. **Nothing in the old Strategy manager is dropped.** The tabs are Builder, Pine Script, C#, Running (the old Active list: Pause, Resume, Remove) and Strategy Lab. The old Backtest tab is now the Backtest settings and Results groups at the bottom of the Builder tab; the Lab keeps using the same settings. Results is an `h3` of plain paragraphs, with the trade log in a details element, and no live region.
+2. **A not-migrated strategy is a normal option in the Saved strategies list**, named "{Name}, not migrated". Choosing it shows a sentence with the reason from the migrator's note. It can still be started and backtested through its old spec, so nothing is lost or hidden.
+3. **A strategy that places orders by itself (Auto) takes two presses to start.** The first press asks "{Name} places real orders on your account by itself while it is on. Start it?" with focus on Cancel. The question is spoken on the Error type, interface channel. Starting a Suggestion strategy needs no question.
+4. **Delete asks inline** with focus on Cancel, and Escape cancels the question before it closes the window.
+5. **Start, Delete and Run backtest work by spec id**, through the old coordinator. A saved outline that has no spec form (an outline the old spec cannot hold) gets the gate reason "This strategy has no runnable form yet." until the outline coordinator path exists (it belongs with OutlineStrategy, which another piece owns).
+6. **The Pine Script tab only checks** a strategy (it calls `PineStrategy.Create` and lists the problems). It cannot save or run one yet, and says so. There is no Pine strategy library to list.
+7. **Results are spoken, not live.** Every status sentence (backtest, Lab, import, Start/Stop, C# compile, Pine check) is a plain paragraph and is also sent once through `FeedbackRequestEvent` on the interface channel, after the render that shows it.
+8. **The C# tab is the old Custom Script panel** (only where Demo mode allows custom scripts), not the indicator panel, because a strategy is compiled differently from an indicator.
+9. **The window's modal name is "Strategies"** (was "Strategy manager"); the heading id is `strategies-title`.
+

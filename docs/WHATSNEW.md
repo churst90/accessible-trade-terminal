@@ -10,6 +10,8 @@
 
 Not released yet, and not heard by Cody.
 
+- **A new Strategies window.** Alt+S opens it with tabs for Builder, Pine Script, C#, Running and Strategy Lab. Saved strategies are one list; a strategy that could not be moved to the new outline form is still listed and says why. Starting a strategy that places orders by itself now asks first, and Delete asks first. Editing the outline in this window is not finished yet.
+
 - **Tab rows are one Tab stop.** In the Strategy Manager, Properties, Trading Dashboard, Watchlist,
   Level Report and Asset Dossier windows, Tab now stops once on the row of tabs, and the arrow keys
   move between them. Focus now lands on the tab that is already selected.

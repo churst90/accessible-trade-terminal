@@ -5523,12 +5523,16 @@ browser closed. The terminal says so when you create one.
 
 ### Strategies
 
-Press Alt+S for the Strategy Manager — labelled **EXPERIMENTAL**, with the standing
+Press Alt+S for the Strategies window, labelled **EXPERIMENTAL**, with the standing
 caveat that backtested results do not guarantee live performance. It opens on a row of
-tabs: **Library** (your saved strategies, each with Start/Stop), **Build Setup** (the
-composer), **Active** (running strategies, with Pause/Resume and Remove), **Backtest**,
-**Lab** and **Custom Script**. The Strategy Manager is in the desktop app only; the website and the
-demo do not have it.
+tabs: **Builder** (your saved strategies in one list, with Start or Stop, Delete and
+Run backtest, the backtest settings, the results and the import form), **Pine Script**
+(paste a Pine strategy and check it; it cannot run one from here yet), **C#**,
+**Running** (running strategies, with Pause, Resume and Remove) and **Strategy Lab**.
+Starting a strategy that places orders by itself asks you first, and Delete asks first.
+A strategy that could not be moved into the outline form is listed with "not migrated"
+after its name, and choosing it tells you why. The Strategies window is in the desktop
+app only; the website and the demo do not have it.
 
 **Your library starts empty, and that is deliberate.** This application ships the
 tools — the chart, the indicators, the condition builder, the backtester — and leaves
