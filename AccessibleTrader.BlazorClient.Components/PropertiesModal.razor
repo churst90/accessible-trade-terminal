@@ -34,7 +34,7 @@
                 <p id="props-not-running">@($"Not running: {notRunningReason.TrimEnd('.')}.")</p>
             }
 
-            <div class="tabs-header" role="tablist" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown">
+            <div class="tabs-header" role="tablist" aria-label="Properties sections" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown">
                 @if (HasInputs)
                 {
                     <button role="tab" tabindex="@(IsTabStop("Inputs") ? "0" : "-1")" id="props-tab-inputs"

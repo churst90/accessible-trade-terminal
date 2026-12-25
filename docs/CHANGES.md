@@ -21,7 +21,8 @@ a tablist holds only tabs, TabBar exempt by design) and `Blazor/RovingTabsTests`
 fallback, focus lands on a selected tab, controls are outside the tablist). Each was sabotaged and went red:
 a tabindex removed (Strategy, Dashboard), a control moved back into the tablist (Level Report, Dossier),
 the selection assigned after focus again, and each fallback removed (Strategy, Properties, Dossier).
-Caveats: not heard on a real screen reader. The lead's B3 and B4 are not done (see TODO).
+The accessibility lead's final review of the branch found no must-fix or should-fix point. One of its notes is fixed here: the Properties tab row had no name, and is now "Properties sections", with a scan guard (`EveryTablistHasAName`, sabotaged red). In my own review, three sabotages went red: the name removed, a Watchlist tab made a stop again, and the selection applied after focus.
+Caveats: not heard on a real screen reader. The lead read the code; it did not run NVDA, JAWS or Orca. The lead's B3 and B4 are not done (see TODO).
 
 **Strategies are saved in the outline form (step 5 piece 3), 2026-12-25, branch `save-format`, merged to local main, not pushed, not heard.**
 `strategies.json` is now `{ "format": 2, "strategies": [outline, ...] }`, enums written as names.

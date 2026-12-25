@@ -342,6 +342,34 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void EveryTablistHasAName()
+        {
+            // A screen reader says the row's name when focus enters it ("Strategy sections, tab
+            // list"). Properties had none, so its row was announced as a bare "tab list"
+            // (the accessibility lead's note N1, 2026-12-25).
+            var failures = new List<string>();
+            int tablists = 0;
+
+            string componentsDir = Path.Combine(RepoRoot(), "AccessibleTrader.BlazorClient.Components");
+            foreach (var file in Directory.EnumerateFiles(componentsDir, "*.razor", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
+
+                string text = WithoutRazorComments(File.ReadAllText(file));
+                foreach (var tag in OpeningTagsContaining(text, "role=\"tablist\""))
+                {
+                    tablists++;
+                    if (!tag.Contains("aria-label=\"", StringComparison.Ordinal)
+                        && !tag.Contains("aria-labelledby=\"", StringComparison.Ordinal))
+                        failures.Add($"{Path.GetFileName(file)}: a role=\"tablist\" with no aria-label or aria-labelledby.");
+                }
+            }
+
+            Assert.True(tablists >= 8, $"Only {tablists} tablists found, so the scan has lost its source root.");
+            Assert.True(failures.Count == 0, "Tablists with no name:\n  " + string.Join("\n  ", failures));
+        }
+
+        [Fact]
         public void TheTablistScannerReadsWholeTagsNotFragments()
         {
             // An inline style containing '>' must not end the tag early, or a handler
