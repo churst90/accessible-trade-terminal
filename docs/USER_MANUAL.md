@@ -5525,14 +5525,51 @@ browser closed. The terminal says so when you create one.
 
 Press Alt+S for the Strategies window, labelled **EXPERIMENTAL**, with the standing
 caveat that backtested results do not guarantee live performance. It opens on a row of
-tabs: **Builder** (your saved strategies in one list, with Start or Stop, Delete and
-Run backtest, the backtest settings, the results and the import form), **Pine Script**
-(paste a Pine strategy and check it; it cannot run one from here yet), **C#**,
-**Running** (running strategies, with Pause, Resume and Remove) and **Strategy Lab**.
-Starting a strategy that places orders by itself asks you first, and Delete asks first.
-A strategy that could not be moved into the outline form is listed with "not migrated"
-after its name, and choosing it tells you why. The Strategies window is in the desktop
-app only; the website and the demo do not have it.
+tabs: **Builder** (your saved strategies in one list, the outline of the one you choose,
+Start or Stop, Delete, New, Run backtest, the backtest settings, the results and the
+import form), **Pine Script** (paste a Pine strategy and check it; it cannot run one
+from here yet), **C#**, **Running** (running strategies, with Pause, Resume and Remove)
+and **Strategy Lab**. Starting a strategy that places orders by itself asks you first,
+and Delete asks first. A strategy that could not be moved into the outline form is
+listed with "not migrated" after its name, and choosing it tells you why. The
+Strategies window is in the desktop app only; the website and the demo do not have it.
+
+**The outline.** Choose a strategy in the Saved strategies list and its outline appears
+below it in five sections: Properties, Conditions, Entries, Exits and Limits. Each
+section is a list of lines, and every line is one plain sentence, for example "Entry 1: when
+Long setup, go long, risking 0.5 percent of equity, market, at the next bar's open." Inside a list: Up and Down
+move between lines, Home and End jump to the first and last, Space reads the line in
+more detail, Enter opens its form, Delete asks before removing it, and Page Up and Page
+Down jump to the section before or after. Alt+Up and Alt+Down move the line (the order
+of conditions and entries is the order they read in). After a move you hear where the
+line is now, for example "Moved down. Now 2 of 3." Each list is followed by one row of
+buttons (Add, Edit, Delete, Move up, Move down); Left and Right move along the row and
+Tab leaves it. A button that cannot work now still answers, and says why.
+
+**Forms.** Enter on a line, or an Add button, opens a form for that line: a few labelled
+fields, then Apply and Cancel. Enter in a field applies. A condition's form also lists its
+members (signals and other conditions) with buttons to add, edit, remove and move them. Apply
+with a bad number keeps the form open and says which field is wrong. Escape cancels the form;
+if the line was just added, Cancel takes it back out. Renaming a condition renames it
+everywhere it is used and tells you how many places changed.
+
+**Undo, Check, Read, Save.** Ctrl+Z (or the Undo button) takes back the last change, up to
+twenty steps. Check lists problems by place, for example "Entry 2: no way out. Add a stop, a target, a trail or an exit." F8 jumps to
+the next problem and Shift+F8 to the one before. Read outline speaks the summary and then
+every line, one after another; Escape stops it. Save keeps your edits. A strategy with edits
+you have not saved says "Unsaved changes" in its summary. Choosing another strategy, New or
+closing the window then asks "Save before continuing?" with Save and continue, Discard and
+Cancel. New makes an empty strategy named "New strategy" and opens it.
+
+**Escape closes one layer at a time:** a reading, then a delete or start question, then an
+open form, then the unsaved-changes question, and only then the window. Nothing in the
+outline uses a live region; everything is spoken once through the interface channel.
+
+**Import and export.** A strategy file can now hold outlines that the older format could not
+(several entries, groups, the other limits). A file written by this version with outlines is
+format 2; a file with only older-style strategies is still written as format 1, and this
+version reads both. Import never replaces a strategy you already have, never starts anything,
+and refuses a file that carries program code. There is no Export button in the window yet.
 
 **Your library starts empty, and that is deliberate.** This application ships the
 tools — the chart, the indicators, the condition builder, the backtester — and leaves

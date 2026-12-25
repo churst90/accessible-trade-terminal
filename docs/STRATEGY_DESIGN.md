@@ -637,9 +637,9 @@ Cody accepted every recommendation and asked for all of step 5 to ship in 2.19 (
 
 Kept as decided by the builder (not asked): plan prices stay on limit fills (14.10 item 2), waiting orders are not cancelled when the condition turns false (item 3), and trades a day counts entries (item 8).
 
-### 14.12 Decided by the builder, not yet by Cody (Strategies window, stage A, 2026-12-25)
+### 14.12 Decided by the builder, not yet by Cody (Strategies window, stages A to C, 2026-12-25)
 
-Built: the window frame and the ported tabs. Not built yet: the outline lines, their forms, Undo, Check and F8, Read outline, the keyboard.js carve-out, and the bundle changes (stages B and C).
+Built: the window frame, the ported tabs, the outline editor (stage B) and bundle format 2 (stage C). Items 10 to 20 are stage B and C decisions.
 
 1. **Nothing in the old Strategy manager is dropped.** The tabs are Builder, Pine Script, C#, Running (the old Active list: Pause, Resume, Remove) and Strategy Lab. The old Backtest tab is now the Backtest settings and Results groups at the bottom of the Builder tab; the Lab keeps using the same settings. Results is an `h3` of plain paragraphs, with the trade log in a details element, and no live region.
 2. **A not-migrated strategy is a normal option in the Saved strategies list**, named "{Name}, not migrated". Choosing it shows a sentence with the reason from the migrator's note. It can still be started and backtested through its old spec, so nothing is lost or hidden.
@@ -650,4 +650,15 @@ Built: the window frame and the ported tabs. Not built yet: the outline lines, t
 7. **Results are spoken, not live.** Every status sentence (backtest, Lab, import, Start/Stop, C# compile, Pine check) is a plain paragraph and is also sent once through `FeedbackRequestEvent` on the interface channel, after the render that shows it.
 8. **The C# tab is the old Custom Script panel** (only where Demo mode allows custom scripts), not the indicator panel, because a strategy is compiled differently from an indicator.
 9. **The window's modal name is "Strategies"** (was "Strategy manager"); the heading id is `strategies-title`.
+10. **The delete question mentions Undo** ("Control Z takes it back") and names who uses a condition ("It is used by Entry 1").
+11. **Add opens the form with the new line already in the outline.** Cancel (button or Escape) takes the line back out and says "Cancelled. Nothing was added."
+12. **Editing a member from a condition form** works on a copy: Apply returns to the condition form; the condition's other unsaved fields typed before opening the member are reset to the saved values.
+13. **Import is not guarded by the unsaved question** (it only adds, never replaces).
+14. **Read outline** speaks one line per step, paced by length (55 ms a character, 0.7 to 7 seconds), stoppable with Escape; it does not move focus.
+15. **Properties is one form**, not a list of lines; the Properties list has a single line, "Properties".
+16. **Add exit** goes on the entry you choose in the form (first entry by default) and is refused with a reason when there are no entries.
+17. **No "Now:" speech while arrowing in a list**; the line's sentence is the speech. Only moves say where the line is now.
+18. **Undo depth is 20**; dirty is judged by comparing the saved JSON, so changing something and changing it back is not dirty.
+19. **Ctrl+Z and Alt+Up/Down are owned by the outline** inside `data-owns-keys="outline"`; keyboard.js leaves them alone there. F8 was never trapped.
+20. **Bundle format 2** holds an `Outlines` list beside `Strategies`. A bundle with no outlines is still written as format 1. Import follows the same rules as specs (never overwrite, never auto-start, no program code); an outline whose id matches a saved spec or outline is skipped.
 
