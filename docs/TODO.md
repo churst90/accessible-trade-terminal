@@ -66,7 +66,7 @@ Not verified:
 Left from the pass:
 - [x] The ten unchecked items (Backtest tab, Alerts form, Monitoring and tray, Plugins, theme colours, Appearance preview, Pine colour words, profile pitches, quickstart mouse actions, pattern statistics) were checked and fixed on 2026-12-25; see CHANGES.
 - [x] Custom Script refusal wording: the tab is gated and the message names custom scripts (2026-12-25). Not reachable before either: the Strategy Manager is desktop-only.
-- [ ] The Strategy Manager's tabs have no roving tabindex: every tab is a Tab stop (accessibility lead, 2026-12-25, existing before the gating change). Fix with `tabindex="@(_activeTab == key ? 0 : -1)"`; needs a bUnit test and the lead's review.
+- [ ] Tab rows, left from the 2026-12-25 roving tabindex fix (not heard by Cody on a real screen reader): B3, the Trading Dashboard's arrow path announces counts (not done); B4, Home and End on a tab row do not preventDefault, so the page can scroll (not done). The Dashboard's account tab row has no bUnit test (the scan covers its tabindex).
 - [ ] The chart-pattern rate (8.1 to 9.2 percent) was measured before range detection; measure again if the manual should keep a number.
 - [ ] When 2.19 ships, check the manual's *Settings → Updates* section against what Cody heard.
 

@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Tab rows: one Tab stop, and two focus defects, 2026-12-25 (lane `roving-tabs`, merged to local main, not pushed, not heard).** In six windows (Strategy Manager, Properties,
+Trading Dashboard account tabs, Watchlist, Level Report, Asset Dossier) every `role="tab"` button was its own
+Tab stop. Each now has a roving tabindex (0 on the selected tab, -1 on the rest); Strategy, Properties and
+Dossier fall back to the first tab when the selected key is not rendered, so there is always exactly one stop.
+Two defects found in the accessibility lead's review are fixed too:
+
+- **B1:** the Re-measure button and checkbox (Level Report) and the Rebuild button (Dossier) sat inside the
+  tablist, so arrow keys on them switched tabs. They now sit beside it in a wrapper.
+- **B2:** `ModalBase.NavigateTablistAsync` moved focus before the caller assigned the new tab, so focus landed on
+  a tab still marked `aria-selected="false"` (Watchlist, Level Report, Dossier). It now takes an `Action<int>`
+  that applies the selection before the re-render and the focus call.
+
+Guards: `ModalContractScanTests` (every tab tag has a tabindex, with tag counts per window and the file list;
+a tablist holds only tabs, TabBar exempt by design) and `Blazor/RovingTabsTests` (one stop per window, the
+fallback, focus lands on a selected tab, controls are outside the tablist). Each was sabotaged and went red:
+a tabindex removed (Strategy, Dashboard), a control moved back into the tablist (Level Report, Dossier),
+the selection assigned after focus again, and each fallback removed (Strategy, Properties, Dossier).
+Caveats: not heard on a real screen reader. The lead's B3 and B4 are not done (see TODO).
+
 **Strategies are saved in the outline form (step 5 piece 3), 2026-12-25, branch `save-format`, merged to local main, not pushed, not heard.**
 `strategies.json` is now `{ "format": 2, "strategies": [outline, ...] }`, enums written as names.
 - Reading the old array shape: the file is copied byte for byte to `strategies.pre-outline.json` only if that copy does not exist, and the copy is checked. Then retired built-ins move out (`RetiredBuiltInStrategies.MoveOut`), each spec is migrated, and the new form is written atomically. If the copy fails the file is not rewritten, the outlines stay in memory, and each Save tries the copy again; the first Save after the copy can be made writes every edit made while blocked. A copy that is already there counts as made, including one another tab made a moment ago (WebHost has one library per tab, so two tabs can read the old file at once; before the review fix the second tab's copy threw and that tab silently never saved).

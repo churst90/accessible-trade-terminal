@@ -10,6 +10,9 @@
 
 Not released yet, and not heard by Cody.
 
+- **Tab rows are one Tab stop.** In the Strategy Manager, Properties, Trading Dashboard, Watchlist,
+  Level Report and Asset Dossier windows, Tab now stops once on the row of tabs, and the arrow keys
+  move between them. Focus now lands on the tab that is already selected.
 - **Saved strategies are kept in a new form.** Your strategies are stored as outlines. The first time the new version starts, your old strategies file is copied untouched to `strategies.pre-outline.json` and then converted. A strategy that cannot be converted is kept as it was and marked "Not migrated".
 - **Pine strategies can set a daily loss limit and a drawdown limit.** `strategy.risk.max_intraday_loss` and `strategy.risk.max_drawdown` now work in backtests: when the limit is reached, the position is closed and the strategy stops for the day (loss limit) or for the rest of the run (drawdown). The day is the symbol's own day (New York for a US stock), not UTC. The loss limit counts the open trade's loss; the drawdown counts closed trades only, as TradingView does.
 - **The manual and the quick start guide are up to date.** They now cover updating, the Donate
