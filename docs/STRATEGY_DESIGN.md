@@ -619,3 +619,16 @@ Piece 2 adds the limits, the order types, the new exits, percent-of-equity size,
 15. **The old saved spec cannot hold** any of the new items. `ToSpec` refuses an outline that uses a limit other than minimum reward to risk, a non-market order, a percent of equity, a cancel time, pyramiding other than 1, non-default fill rules, or an exit after bars, on a condition, reverse on opposite or an own ATR trail. It says which. Decided by the builder, not yet by Cody.
 16. **An entry with no stop exit is not a check problem** (it would have broken piece 1's outlines that never had one), but `OutlineStrategy` does not run it and says so in the notes. Decided by the builder, not yet by Cody.
 17. **What `OutlineStrategy` does not do yet:** it does not warm up higher time frames, publish setup events or speech, or say a retired signal. A golden case without those is identical; a live run of the same outline is not claimed to be. Decided by the builder, not yet by Cody.
+
+### 14.11 Cody's answers, 2026-12-25
+
+Cody accepted every recommendation and asked for all of step 5 to ship in 2.19 (the save format and the Strategies window included, so 2.19 waits for them).
+
+1. **The clock.** Trading hours and the daily-loss day use the market's own clock, `MarketEventChartZone.For`: New York for stock, index, options, futures and bond markets; UTC for crypto and forex. The sentence names it ("between 9:30 and 16:00 New York time"). Replaces 14.10 items 6 and 7 on the clock.
+2. **Daily loss and drawdown** count the open trade's loss as well as closed trades, and when the limit is reached everything is closed, as TradingView's `strategy.risk.max_intraday_loss` and `strategy.risk.max_drawdown` do. The exact TradingView rule is checked against a real TradingView run before it is built. Replaces 14.10 items 5 (for these two limits) and 7.
+3. **An entry with no stop runs.** Check requires some way out (a stop, a target, a trail, an exit on a condition or after N bars), and an entry sized by risk needs a stop. Replaces 14.10 item 16.
+4. **The opposite side's signal** follows the run's "reverse on signal" setting (`AllowReverseOnSignal`, on by default), as today's builder does. The per-entry "reverse on opposite" exit kind is removed. Replaces 14.10 item 10.
+5. **Saving in the new form and the Strategies window** ship in 2.19.
+
+Kept as decided by the builder (not asked): plan prices stay on limit fills (14.10 item 2), waiting orders are not cancelled when the condition turns false (item 3), and trades a day counts entries (item 8).
+
