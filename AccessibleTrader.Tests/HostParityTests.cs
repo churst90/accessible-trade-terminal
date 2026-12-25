@@ -103,6 +103,13 @@ public class HostParityTests
             "Same reason as PluginHostApiKeyBridge, for PluginHostServices.SecurityEvents: an "
           + "INSTANCE-level sink, because the WebHost's ISecurityEventLog is Scoped and routes "
           + "per user. MauiProgram assigns its singleton log directly (MauiProgram.cs:105).",
+        ["DesktopAppUpdateHead"] =
+            "The updater's head is per process. The desktop app hands over to the update helper "
+          + "and quits through its tray; the WebHost registers its own WebHostUpdateHead in "
+          + "Program.cs (beside UpdateHub and UpdateService) because the server stops itself.",
+        ["DesktopUpdateRunner"] =
+            "The desktop app's hourly check. The WebHost runs the same check as a hosted "
+          + "service, UpdateBackgroundService, registered in Program.cs.",
     };
 
     private const string WebHostFile = "AccessibleTrader.WebHost/ServiceCollectionExtensions.cs";
