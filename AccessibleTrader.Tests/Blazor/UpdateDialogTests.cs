@@ -153,6 +153,30 @@ public sealed class UpdateDialogTests : IDisposable
     }
 
     [Fact]
+    public async Task A_version_found_while_the_tab_is_still_attaching_opens_the_window_when_it_attaches()
+    {
+        // The 2026-12-24 e2e run where the window never opened (one run in five). The tab hears
+        // the check START while it waits for its first JS call, so its startup offer runs with
+        // nothing known yet; the check then finds 2.19.0 with no window attached, which only
+        // notifies; and the tab, once attached, must still offer what is now known.
+        var updates = await Known(check: false);
+        var watch = _ctx.JSInterop.Setup<bool>("accessibleTrader.updateWatch", _ => true); // held open
+        var cut = Render();
+
+        using var cts = new CancellationTokenSource();
+        var run = Task.Run(() => updates.RunAsync(() => true, cts.Token));
+        Assert.True(SpinWait.SpinUntil(() => _head.Log.Contains("notify"), TimeSpan.FromSeconds(5)), "the check never announced");
+        await cut.InvokeAsync(() => { });   // the tab has handled the Changed events from the check
+
+        watch.SetResult(true);              // the tab attaches now
+
+        WaitForFocus("update-title");
+        Assert.Single(cut.FindAll("[role=dialog]"));
+        cts.Cancel();
+        await run;
+    }
+
+    [Fact]
     public void It_opens_on_its_heading_and_says_which_version()
     {
         var cut = Render();

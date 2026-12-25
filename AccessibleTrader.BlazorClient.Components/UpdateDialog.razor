@@ -158,7 +158,10 @@
     private void OnUpdatesChanged() => InvokeAsync(async () =>
     {
         if (_updates == null) return;
-        await OfferAtStartupAsync();
+        // Before this window is attached, the startup offer waits for the attach
+        // (OnAfterRenderAsync): a check that starts in that gap must not use it up while nothing
+        // is known yet, or the version it then finds is never shown here.
+        if (_hub == null || _attached != null) await OfferAtStartupAsync();
         // Not now in another tab, or Skip: drop what this window is waiting to show or showing.
         var still = _updates.OfferAtStartup()?.Version;
         if (_pending != null && _pending.Version != still) StopWaiting();

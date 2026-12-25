@@ -42,7 +42,6 @@ Left before 2.19 is cut:
 - [ ] The Mac app only opens the download page (sandboxed, unsigned, never run on a Mac). Section 6.
 
 Not verified:
-- In one local e2e run of five the update window never opened in the tab, although the check had found the version. The logs were lost; it did not recur in four more runs. A race between the first check and the tab attaching is the suspect, not shown.
 - Whether `document.visibilityState` reports hidden when the MAUI window is hidden to the tray; the window-or-notification choice depends on it.
 - "Your session and open orders are kept" in the confirm sentence: open orders are at the venue; the session survives only as far as the workspace autosave does. Not tried across an update.
 - "Startup speech still going" is not one of the conditions the window waits for (the design lists it); only typing, another dialog and a key in the last 2 seconds are.
