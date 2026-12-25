@@ -117,8 +117,8 @@ namespace AccessibleTrader.Core.Services
         {
             if (_demo != null && !_demo.AllowCustomScripts)
                 throw new InvalidOperationException(
-                    "Custom indicators are disabled on this host: compiling user code runs it " +
-                    "server-side, which is a desktop-only (Full mode) capability.");
+                    "Custom scripts are turned off on this host: compiling your code would run it on " +
+                    "the server, so it is only available in the desktop app.");
         }
 
         /// <summary>

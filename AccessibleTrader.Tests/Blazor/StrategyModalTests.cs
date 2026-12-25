@@ -109,9 +109,11 @@ public class StrategyModalTests
     }
 
     private static (TestContext ctx, StubCoordinator coord, StubLibrary lib, StubWorkspaceStore store, IEventBus bus)
-        BuildContext(IEnumerable<StrategySpec>? seededLibrary = null, WorkspaceState? state = null)
+        BuildContext(IEnumerable<StrategySpec>? seededLibrary = null, WorkspaceState? state = null,
+                     AccessibleTrader.Core.Services.HostMode mode = AccessibleTrader.Core.Services.HostMode.Full)
     {
         var ctx = new TestContext();
+        ctx.Services.AddSingleton(new AccessibleTrader.Core.Services.DemoPolicy(mode));
         var coord = new StubCoordinator();
         var lib   = new StubLibrary(seededLibrary);
         var store = new StubWorkspaceStore(state ?? WorkspaceState.Initial);
@@ -149,6 +151,62 @@ public class StrategyModalTests
     private static StrategySpec PickSeed() =>
         StrategyCatalogue.AllSpecs()
             .First(s => s.Id == StrategyCatalogue.LongV13BlueDotSma200Id);
+
+    /// <summary>
+    /// Compiling is refused on the website and the demo (user code would run on the server), so
+    /// the Custom Script tab and its panel are not offered there; Full mode (the desktop app) has both.
+    /// </summary>
+    [Fact]
+    public void StrategyModal_FullMode_ShowsCustomScriptTabAndPanel()
+    {
+        var (ctx, _, _, _, bus) = BuildContext();
+
+        var cut = OpenModal(ctx, bus);
+
+        Assert.Contains("Custom Script", cut.Find("button#tab-custom").TextContent);
+        Assert.NotEmpty(cut.FindAll("section#panel-custom"));
+    }
+
+    [Theory]
+    [InlineData(AccessibleTrader.Core.Services.HostMode.Demo)]
+    [InlineData(AccessibleTrader.Core.Services.HostMode.Hosted)]
+    public void StrategyModal_DemoAndHosted_HideCustomScriptTabAndPanel(AccessibleTrader.Core.Services.HostMode mode)
+    {
+        var (ctx, _, _, _, bus) = BuildContext(mode: mode);
+
+        var cut = OpenModal(ctx, bus);
+
+        Assert.Empty(cut.FindAll("button#tab-custom"));
+        Assert.Empty(cut.FindAll("section#panel-custom"));
+        Assert.DoesNotContain("Custom Script", cut.Markup);
+        // The other five tabs are still there.
+        Assert.Equal(5, cut.FindAll("[role=tab]").Count);
+    }
+
+    /// <summary>End on the last tab, press Right: it wraps to the first, never onto the hidden tab.</summary>
+    [Fact]
+    public void StrategyModal_Hosted_ArrowKeysNeverReachTheHiddenCustomTab()
+    {
+        var (ctx, _, _, _, bus) = BuildContext(mode: AccessibleTrader.Core.Services.HostMode.Hosted);
+        var cut = OpenModal(ctx, bus);
+
+        cut.Find("button#tab-lab").Click();
+        cut.Find("[role=tablist]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
+
+        Assert.Equal("true", cut.Find("button#tab-library").GetAttribute("aria-selected"));
+    }
+
+    [Fact]
+    public async Task RoslynScripting_RefusalMessage_NamesCustomScriptsNotIndicators()
+    {
+        var svc = new AccessibleTrader.Core.Services.RoslynScriptingService(
+            NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Scripting.IScriptWorkerLauncher>(), () => "unused",
+            new AccessibleTrader.Core.Services.DemoPolicy(AccessibleTrader.Core.Services.HostMode.Hosted));
+        var ex = await Record.ExceptionAsync(() => svc.CompileStrategyAsync("class X {}"));
+        Assert.NotNull(ex);
+        Assert.Contains("Custom scripts are turned off on this host", ex!.Message);
+        Assert.DoesNotContain("indicators", ex.Message);
+    }
 
     /// <summary>
     /// Modal renders nothing until OpenStrategiesEvent fires. Baseline:

@@ -5617,8 +5617,8 @@ whose `OnBar` returns a signal (there is an example to expand at the top of the 
 a **Strategy Name**, paste the code into **C# Code**, choose an **Execution mode**, either
 **Suggestion** (signal only, no auto-trade) or **Auto** (place orders automatically), and press
 **Compile & add custom strategy**. It is compiled and run in the same sandbox as custom
-indicators. On the website and the demo the tab is there but compiling is refused, because
-user code would run on the server. A script that places its own orders (limit and stop entries, through
+indicators. On the website and the demo the tab is not shown, because user code would run on the
+server. A script that places its own orders (limit and stop entries, through
 `IRunnableStrategy`) is not accepted in the app yet; you are told that it "cannot run in the
 sandboxed worker yet". Pine Script strategies do not run here either: they run only in the
 Strategy Lab, below. A signal can still ask for a limit entry (its order type set to Limit, with a
