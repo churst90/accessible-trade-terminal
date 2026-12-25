@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**The rest of the manual checked, and the Custom Script tab gated, 2026-12-25.** The ten items the
+2026-12-24 pass left unchecked were read in the code (a Sonnet agent, each verdict spot-checked by Claude).
+
+- **Corrected:** the Backtest tab now lists every field with its default (capital 10000, commission 0.1,
+  slippage 0.05, spread 0, funding 0 every 8 hours, borrow 0, warm-up 200), its buttons and the result
+  labels. The Alerts form has no repeat or cooldown control (the manual said it had), and the quickstart
+  no longer offers a point-of-control alert target (the form has Price, Candle and Indicator). The Pine
+  colour words are explained (Pine's 17 named colours by name, any other by hue). The volume profile
+  pitches are given (880, 440, 330, 220, 165, 110 Hz) with the node rules (130 percent and 40 percent of the
+  average bin). The quickstart's mouse list gains swipe, drag and a focused drawing's menu. The pattern
+  rate (8.1 to 9.2 percent) now names its source, `docs/CHART_PATTERN_NARRATION.md`, measured before ranges
+  were detected.
+- **Found right as written:** Monitoring and tray, the Plugins tab, and Appearance (all twelve controls
+  preview at once and Cancel puts them back).
+- **Fixed in the 2026-12-24 entry's own claim:** it said a Custom Script strategy could be compiled on
+  the website and the demo and was refused with a wrong message. It cannot: the whole Strategy Manager is
+  desktop-only (`MainLayout.razor` shows it only when `DemoPolicy.AllowStrategies`). The manual now says
+  the Strategy Manager is in the desktop app only. The theme editor has 34 colours (3 optional), not 33.
+- **Changed (code):** the Custom Script tab and its panel render only when `DemoPolicy.AllowCustomScripts`
+  is true, and the arrow keys skip it; the refusal from `RoslynScriptingService` now reads "Custom scripts
+  are turned off on this host: compiling your code would run it on the server, so it is only available in
+  the desktop app." (it named custom indicators even for strategies). Neither can be reached today, since
+  the window is desktop-only; it is a guard. Four bUnit and unit tests, three sabotages each red. The
+  accessibility lead passed the tab change.
+- **Caveats.** Text checked in code, nothing heard. The pattern rate was not measured again.
+
 **The manual and the quickstart checked against the code, 2026-12-24.** Cody asked for a pass over `docs/USER_MANUAL.md` and `docs/QUICKSTART.md`: the updater, every option, custom indicators, strategies. Ten read-only audits covered the manual in sections plus the quickstart and the change log since 2.15.0; every finding was checked in the code before the text changed. Docs only, no code changed.
 
 - **Added:** a *Settings → Updates* section (the check, the chime, the update window and its buttons, waiting while you type, the desktop notification, the signature check, how each download installs, the after-restart sentences, the Updates tab); the Donate tab; a list of every setting by tab, as the search box knows them; the downloads and which ones update themselves (Platform Support); the Custom Script strategy tab, and how a backtest fills a limit entry and tells the strategy about fills; the Lab tab in the tab list; the AI Analyst's auto-run, Re-analyse and Review setups today; the order book's Announce large orders; the Journal's Clear button and that it is in memory only (2,000 entries); the dead-man's switch pointer under Trading; the context menus saying their names; the error tone; Value Deviation's POC and value-area lines and tier settings; the dossier's Recent news tab, Checks count and Rebuild; where quick trade puts the stop; eight glossary entries (Custom indicator, Day separator, Forming signal, Go bar, Headline, Invert, Market event, Pine Script). Quickstart: custom indicators, I (invert), Narrate indicator signals as they form, the updater bullet.

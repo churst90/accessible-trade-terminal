@@ -63,10 +63,11 @@ Not verified:
 
 - [x] Read `docs/USER_MANUAL.md` and `docs/QUICKSTART.md` against the code as it is now and fix what is out of date or missing (done 2026-12-24, see CHANGES). Original: the updater, every option in Settings, custom indicators (Pine Script and C#), strategies, and anything else that has changed. Cody: "make sure everything is current and accurate according to the current version of the codebase."
 
-Left from the pass (manual text not checked in the code; check before trusting):
-- [ ] The Backtest tab's details, the Alerts form, the Monitoring and tray text, the Plugins text, the 33 theme colours, which Appearance choices preview at once.
-- [ ] The Pine colour-speech thresholds; the volume profile pitches and waveform; the quickstart's mouse actions (section 4); the chart-pattern statistics (8.1 to 9.2 percent).
-- [ ] Small wording bug, not fixed: on the website and demo, compiling a Custom Script *strategy* is refused with "Custom indicators are disabled on this host..." (`RoslynScriptingService.ThrowIfScriptsDisabled`). It should name what was refused, or the tab should be hidden there.
+Left from the pass:
+- [x] The ten unchecked items (Backtest tab, Alerts form, Monitoring and tray, Plugins, theme colours, Appearance preview, Pine colour words, profile pitches, quickstart mouse actions, pattern statistics) were checked and fixed on 2026-12-25; see CHANGES.
+- [x] Custom Script refusal wording: the tab is gated and the message names custom scripts (2026-12-25). Not reachable before either: the Strategy Manager is desktop-only.
+- [ ] The Strategy Manager's tabs have no roving tabindex: every tab is a Tab stop (accessibility lead, 2026-12-25, existing before the gating change). Fix with `tabindex="@(_activeTab == key ? 0 : -1)"`; needs a bUnit test and the lead's review.
+- [ ] The chart-pattern rate (8.1 to 9.2 percent) was measured before range detection; measure again if the manual should keep a number.
 - [ ] When 2.19 ships, check the manual's *Settings → Updates* section against what Cody heard.
 
 ## Strategy design (2026-12-22): one system for builder, Pine and C#
