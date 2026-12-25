@@ -580,7 +580,7 @@ public partial class StrategiesModal
         _importing = true;
         try
         {
-            var result = StrategyBundleService.Import(_importPasted, StrategyLibrary);
+            var result = StrategyBundleService.Import(_importPasted, StrategyLibrary, OutlineLibrary);
 
             _importMessage = result.Describe();
             _importError = !result.Success;

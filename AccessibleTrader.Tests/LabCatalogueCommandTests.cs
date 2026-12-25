@@ -73,7 +73,7 @@ namespace AccessibleTrader.Tests
 
             Assert.Null(error);
             Assert.Equal(StrategyCatalogue.Version, bundle!.CatalogueVersion);
-            Assert.Equal(StrategyBundle.CurrentFormatVersion, bundle.FormatVersion);
+            Assert.Equal(StrategyBundle.SpecsOnlyFormatVersion, bundle.FormatVersion);
         }
 
         [Fact]

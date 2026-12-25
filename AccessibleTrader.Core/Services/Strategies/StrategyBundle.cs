@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AccessibleTrader.Core.Strategies.Outline;
 using AccessibleTrader.Sdk.Strategies;
 
 namespace AccessibleTrader.Core.Services.Strategies
@@ -26,16 +27,24 @@ namespace AccessibleTrader.Core.Services.Strategies
         string Source,
         string? CatalogueVersion,
         DateTime ExportedUtc,
-        IReadOnlyList<StrategySpec> Strategies)
+        IReadOnlyList<StrategySpec> Strategies,
+        IReadOnlyList<StrategyOutline>? Outlines = null)
     {
         /// <summary>
         /// Current writer version. Bump only for a breaking change; the reader accepts anything
         /// at or below <see cref="MaxSupportedFormatVersion"/> so older bundles keep importing.
         /// </summary>
-        public const int CurrentFormatVersion = 1;
+        public const int CurrentFormatVersion = 2;
+
+        /// <summary>
+        /// Version 1 holds only specs. Version 2 adds <see cref="Outlines"/>, the outlines the old
+        /// spec cannot hold. A file with no outlines is still written as version 1 so an older
+        /// copy of the app can read it; Read accepts both.
+        /// </summary>
+        public const int SpecsOnlyFormatVersion = 1;
 
         /// <summary>Highest version this build can read. A newer file is refused with a clear message.</summary>
-        public const int MaxSupportedFormatVersion = 1;
+        public const int MaxSupportedFormatVersion = 2;
     }
 
     /// <summary>
@@ -114,12 +123,35 @@ namespace AccessibleTrader.Core.Services.Strategies
             DateTime exportedUtc)
         {
             var bundle = new StrategyBundle(
-                StrategyBundle.CurrentFormatVersion,
+                StrategyBundle.SpecsOnlyFormatVersion,
                 source,
                 catalogueVersion,
                 exportedUtc,
                 specs.ToList());
             return JsonSerializer.Serialize(bundle, _options);
+        }
+
+        /// <summary>
+        /// Serializes specs and outlines. With no outlines this is the same version 1 file as
+        /// <see cref="Write(IEnumerable{StrategySpec},string,string?,DateTime)"/>; with any it is version 2.
+        /// </summary>
+        public static string Write(
+            IEnumerable<StrategySpec> specs,
+            IEnumerable<StrategyOutline> outlines,
+            string source,
+            string? catalogueVersion,
+            DateTime exportedUtc)
+        {
+            var outlineList = outlines.ToList();
+            if (outlineList.Count == 0) return Write(specs, source, catalogueVersion, exportedUtc);
+            var bundle = new StrategyBundle(
+                StrategyBundle.CurrentFormatVersion,
+                source,
+                catalogueVersion,
+                exportedUtc,
+                specs.ToList(),
+                outlineList);
+            return JsonSerializer.Serialize(bundle, JsonStrategyLibrary._outlineOptions);
         }
 
         /// <summary>
@@ -138,7 +170,7 @@ namespace AccessibleTrader.Core.Services.Strategies
             StrategyBundle? bundle;
             try
             {
-                bundle = JsonSerializer.Deserialize<StrategyBundle>(json, _options);
+                bundle = JsonSerializer.Deserialize<StrategyBundle>(json, JsonStrategyLibrary._outlineOptions);
             }
             catch (JsonException ex)
             {
@@ -156,7 +188,8 @@ namespace AccessibleTrader.Core.Services.Strategies
                 error = $"the file uses strategy format version {bundle.FormatVersion}; this version of the app reads up to {StrategyBundle.MaxSupportedFormatVersion}. Update the app.";
                 return null;
             }
-            if (bundle.Strategies == null || bundle.Strategies.Count == 0)
+            bundle = bundle with { Strategies = bundle.Strategies ?? Array.Empty<StrategySpec>() };
+            if (bundle.Strategies.Count == 0 && (bundle.Outlines == null || bundle.Outlines.Count == 0))
             {
                 error = "the file contains no strategies";
                 return null;
@@ -165,14 +198,14 @@ namespace AccessibleTrader.Core.Services.Strategies
         }
 
         /// <summary>Reads and imports in one step. See the class remarks for the rules.</summary>
-        public static StrategyImportResult Import(string json, IStrategyLibrary library)
+        public static StrategyImportResult Import(string json, IStrategyLibrary library, IOutlineLibrary? outlines = null)
         {
             var bundle = Read(json, out string? error);
             if (bundle == null) return StrategyImportResult.Failed(error ?? "unreadable file");
-            return Import(bundle, library);
+            return Import(bundle, library, outlines);
         }
 
-        public static StrategyImportResult Import(StrategyBundle bundle, IStrategyLibrary library)
+        public static StrategyImportResult Import(StrategyBundle bundle, IStrategyLibrary library, IOutlineLibrary? outlines = null)
         {
             var imported = new List<string>();
             var skipped = new List<string>();
@@ -209,6 +242,37 @@ namespace AccessibleTrader.Core.Services.Strategies
                 if (safe.ExecutionMode == StrategyExecutionMode.Auto) autoExec++;
 
                 library.Upsert(safe);
+                imported.Add(safe.Name);
+            }
+
+            foreach (var o in bundle.Outlines ?? Array.Empty<StrategyOutline>())
+            {
+                if (o == null) { rejected.Add("an outline entry was empty"); continue; }
+                if (string.IsNullOrWhiteSpace(o.Id) || string.IsNullOrWhiteSpace(o.Name))
+                {
+                    rejected.Add("an outline is missing an id or a name");
+                    continue;
+                }
+                if (outlines == null)
+                {
+                    rejected.Add($"{o.Name}: this copy of the app cannot store outlines");
+                    continue;
+                }
+                if (!string.IsNullOrWhiteSpace(o.RoslynSource))
+                {
+                    rejected.Add($"{o.Name}: contains program code — import it through the Custom tab instead");
+                    continue;
+                }
+                if (outlines.GetOutlineById(o.Id) != null || library.GetById(o.Id) != null)
+                {
+                    skipped.Add(o.Name);
+                    continue;
+                }
+
+                // Same rule as specs: an import never starts anything.
+                var safe = o with { Properties = o.Properties with { IsAutoActivate = false }, UpdatedUtc = DateTime.UtcNow };
+                if (safe.Properties.ExecutionMode == StrategyExecutionMode.Auto) autoExec++;
+                outlines.Upsert(safe);
                 imported.Add(safe.Name);
             }
 
