@@ -10,6 +10,7 @@
 
 Not released yet, and not heard by Cody.
 
+- **Pine strategies can set a daily loss limit and a drawdown limit.** `strategy.risk.max_intraday_loss` and `strategy.risk.max_drawdown` now work in backtests: when the limit is reached, the position is closed and the strategy stops for the day (loss limit) or for the rest of the run (drawdown).
 - **The manual and the quick start guide are up to date.** They now cover updating, the Donate
   and Updates tabs, every setting by name, custom indicators in Pine Script and C#, and custom
   strategies, and many smaller corrections.

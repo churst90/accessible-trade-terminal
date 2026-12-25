@@ -532,7 +532,8 @@ properties (capital, default size, commission, slippage, pyramiding, orders on b
 
 Not in the first version, each refused by name with a reason when the script is checked:
 `calc_on_every_tick`, `calc_on_order_fills`, margin calls, the bar magnifier, `strategy.order` (it nets
-instead of reversing and needs its own broker rule) and `strategy.risk.*`.
+instead of reversing and needs its own broker rule) and `strategy.risk.*` other than `max_intraday_loss` and
+`max_drawdown` (those two are built; see STRATEGY_DESIGN 7.2 items 21 to 23).
 
 Paper and, later, live use the same brokers as every strategy, so the pyramiding switch and every live
 refusal apply. Live is step 6 of the strategy design and needs Cody's go. Results are read in the
