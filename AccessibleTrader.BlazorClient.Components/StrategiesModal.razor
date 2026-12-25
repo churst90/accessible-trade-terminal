@@ -98,14 +98,14 @@
                             <p>@UnsavedSentence()</p>
                             <button type="button" id="strategies-unsaved-save" @onclick="SaveAndContinueAsync">Save and continue</button>
                             <button type="button" id="strategies-unsaved-discard" @onclick="DiscardAndContinueAsync">Discard changes</button>
-                            <button type="button" id="strategies-unsaved-cancel" @onclick="CancelUnsavedAsync">Cancel</button>
+                            <button type="button" id="strategies-unsaved-cancel" aria-label="Cancel and stay on this strategy" @onclick="CancelUnsavedAsync">Cancel</button>
                         </div>
                     }
                     @if (_askDelete && SelectedOutline is { } del)
                     {
                         <div role="group" aria-label="Delete strategy" id="strategies-delete-question">
                             <p>Delete @del.Name for good? This cannot be undone.</p>
-                            <button type="button" id="strategies-delete-cancel" @onclick="CancelDeleteAsync">Cancel</button>
+                            <button type="button" id="strategies-delete-cancel" aria-label="Cancel, do not delete the strategy" @onclick="CancelDeleteAsync">Cancel</button>
                             <button type="button" id="strategies-delete-confirm" @onclick="ConfirmDelete">Delete @del.Name</button>
                         </div>
                     }
@@ -113,7 +113,7 @@
                     {
                         <div role="group" aria-label="Confirm automatic orders" id="strategies-auto-question">
                             <p>@au.Name places real orders on your account by itself while it is on. Start it?</p>
-                            <button type="button" id="strategies-auto-cancel" @onclick="CancelAutoAsync">Cancel</button>
+                            <button type="button" id="strategies-auto-cancel" aria-label="Cancel, do not start the strategy" @onclick="CancelAutoAsync">Cancel</button>
                             <button type="button" id="strategies-auto-confirm" @onclick="ConfirmAutoAsync">Start and place orders</button>
                         </div>
                     }
@@ -621,7 +621,7 @@ public class MyStrategy : BaseStrategy
             </section>
 
             <div style="margin-top: 28px; display: flex; justify-content: flex-end;">
-                <button id="strategies-close" @onclick="RequestClose">Close</button>
+                <button id="strategies-close" aria-label="Close the Strategies window" @onclick="RequestClose">Close</button>
             </div>
         </div>
     </div>

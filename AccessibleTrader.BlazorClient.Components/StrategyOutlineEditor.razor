@@ -32,7 +32,7 @@
         {
             <div role="group" aria-label="Delete line" id="outline-delete-question">
                 <p>@_askText</p>
-                <button type="button" id="outline-delete-cancel" @onclick="CancelDelete">Cancel</button>
+                <button type="button" id="outline-delete-cancel" aria-label="Cancel, do not delete the line" @onclick="CancelDelete">Cancel</button>
                 <button type="button" id="outline-delete-confirm" @onclick="ConfirmDelete">Delete</button>
             </div>
         }
@@ -91,7 +91,7 @@
                     <p id="outline-form-error" tabindex="-1">@_formError</p>
                 }
                 <button type="submit" id="outline-form-apply">Apply</button>
-                <button type="button" id="outline-form-cancel" @onclick="CancelFormAsync">Cancel</button>
+                <button type="button" id="outline-form-cancel" aria-label="Cancel and close the form" @onclick="CancelFormAsync">Cancel</button>
             </form>
         }
 

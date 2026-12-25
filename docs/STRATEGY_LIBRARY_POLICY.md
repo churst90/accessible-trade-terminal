@@ -14,8 +14,6 @@ Until 2026-08-01 the app made an automatic per-asset recommendation, surfaced in
 | location | form |
 |---|---|
 | `StrategyModal.razor` | highlighted library row + "the empirically-recommended v23 long strategy is highlighted below" |
-| `SummaryExport.razor` | ★ marker, " — recommended for {symbol}" in the dropdown, "Use recommended" button |
-| `BuildSetupTab.razor` | "Use Recommended" button loading a full editable preset |
 | `AssetClassifier.RecommendV23Long/Short` | the picker itself |
 | `BuiltInStrategySeeds.GetV23*Preset*` | symbol-string and behaviour-driven routes |
 

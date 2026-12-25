@@ -151,7 +151,7 @@ public class FormControlNameSweepTests
             $"Form controls in {name} that a screen reader announces with no name:\n  "
             + string.Join("\n  ", unnamed)
             + "\n\nGive each one a name: a <label for> pointing at its id, a wrapping <label>, or an "
-            + "aria-label that CONTAINS the visible label text (WCAG 2.5.3). RiskPlanEditor.razor's "
+            + "aria-label that CONTAINS the visible label text (WCAG 2.5.3). The PropertiesModal "
             + "take-profit ladder is the in-repo template. There is no exemption list here on purpose.");
 
     // ── every catalog dialog ──────────────────────────────────────────────────
