@@ -61,7 +61,8 @@ public sealed class PineChartOptions
     public long? RightVisibleBarTime { get; init; }
 }
 
-public sealed class PineRuntimeOptions
+// A record so request.security can copy the chart's options with another timeframe (`with`).
+public sealed record PineRuntimeOptions
 {
     public int TimeframeMultiplier { get; init; } = 60;
     public string TimeframePeriod { get; init; } = "60";
@@ -90,7 +91,15 @@ public sealed class PineRuntimeOptions
     public long? Now { get; init; }
     // Tests only: lower every built-in through the registry, so the fast paths can be checked against it.
     internal bool DisableFastPaths { get; init; }
+    // Set on the runner that answers a request.security call: the timeframe it runs at. Its plots,
+    // alerts and logs are never read, and its strategy orders do nothing.
+    internal PineRequestTarget? Request { get; init; }
+    // The probe's runs: a request.security call the chart could not answer (another symbol, a lower
+    // timeframe) works out its expression on the chart instead, so the probe still sees the plots.
+    internal bool RequestsInline { get; init; }
 }
+
+internal sealed record PineRequestTarget(string Timeframe);
 
 public static class PineErrorCodes
 {

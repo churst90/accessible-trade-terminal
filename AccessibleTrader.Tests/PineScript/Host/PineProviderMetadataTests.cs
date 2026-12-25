@@ -149,11 +149,20 @@ public class PineProviderMetadataTests
     [InlineData("timenow")]
     [InlineData("barstate.islast ? 1 : 0")]
     [InlineData("barstate.islastconfirmedhistory ? 1 : 0")]
+    [InlineData("request.security(syminfo.tickerid, \"D\", close, lookahead = barmerge.lookahead_on)")]
     public void LookaheadNamesMakeWholeIndicatorLookahead(string expr)
     {
         var (_, meta) = Load($"plot({expr})");
         Assert.Equal(ComponentCausality.Lookahead, meta.Causality);
         Assert.All(meta.Components, c => Assert.Equal(ComponentCausality.Lookahead, c.Causality));
+    }
+
+    [Fact]
+    public void ARequestTheChartCannotAnswerStillLoads()
+    {
+        // The probe works the expression out on the chart, so the plots are still known.
+        var (_, meta) = Load("plot(request.security(\"NASDAQ:AAPL\", \"5\", close))");
+        Assert.Single(meta.Components);
     }
 
     [Fact]

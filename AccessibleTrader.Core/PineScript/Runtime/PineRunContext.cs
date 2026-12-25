@@ -30,6 +30,23 @@ internal sealed class PineRunContext
     public required PineRunner Runner { get; init; }
 
     public int BarIndex { get; set; }
+    // Counts the script's runs (a history bar, a tick, a close), so request.security catches up once per run.
+    public long ExecutionId { get; private set; }
+    // While RunHistory runs: its bars, and how many bars were committed before them. request.security reads
+    // ahead in these to finish a higher-timeframe bar the way TradingView's history does.
+    public IReadOnlyList<PineBar>? HistoryBars { get; set; }
+    public int HistoryOffset { get; set; }
+    // The chart runner's request.security feeds, made on the first call.
+    public PineRequestState? Requests { get; set; }
+    // On a runner that answers request.security: what each call worked out, per higher-timeframe bar.
+    public PineRequestRecords? RequestRecords { get; init; }
+
+    public void BeginExecution()
+    {
+        ExecutionId++;
+        RequestRecords?.BeginRun();
+    }
+
     public int SourceLine { get; set; }
     public int SourceColumn { get; set; }
     public int StepsThisBar { get; set; }

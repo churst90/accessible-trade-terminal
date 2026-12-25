@@ -177,14 +177,14 @@ public class PineEnginesTests
             Id = c.Id, Title = c.Title, ScriptFile = c.ScriptFile, CaptureFile = c.CaptureFile,
             Symbol = c.Symbol, IntervalSeconds = c.IntervalSeconds, Captured = c.Captured,
             Source = c.Source, Licence = c.Licence, Plots = c.Plots,
-            Script = "//@version=6\nindicator(\"test\")\nx = request.security(\"a\", \"D\", close)\nplot(close, \"p\")",
+            Script = "//@version=6\nindicator(\"test\")\nx = request.security_lower_tf(\"a\", \"D\", close)\nplot(close, \"p\")",
             Bars = c.Bars, PlotValues = c.PlotValues,
         };
         PineEngineResult result = new AttPineEngine().Run(unsupported, CancellationToken.None);
 
         Assert.Equal(PineEngineStatus.NotImplemented, result.Status);
         Assert.StartsWith("Not available yet: ", result.Message);
-        Assert.Contains("request.security", result.Message);
+        Assert.Contains("request.security_lower_tf", result.Message);
         Assert.Null(result.Plots);
     }
 

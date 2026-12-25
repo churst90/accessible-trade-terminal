@@ -577,6 +577,7 @@ public sealed partial class PineLowering
     {
         string? name = binding.Builtin?.Name;
         if (name is null) return _ => PineValue.Na;
+        if (name == "request.security") return LowerRequestSecurity(call, binding, scope);
         var impl = PineBuiltinRegistry.Find(name);
         if (impl is null) return _ => PineValue.Na;
         var resultType = _bound.TypeOf(call);
@@ -587,7 +588,10 @@ public sealed partial class PineLowering
         if (inputSite is { EnumName: { } enumName })
             inputSite.EnumMembers = _enumValues.Values.Where(v => v.EnumName == enumName).ToList();
         int stateIndex = impl.Stateful ? scope.Layout.AddState() : -1;
-        if (!_options.DisableFastPaths &&
+        // On a runner answering request.security the script's orders do nothing; the arguments are
+        // still lowered so the frames are laid out as on the chart's runner.
+        bool inert = _options.Request is not null && PineStrategyRuntime.IsCommand(name);
+        if (!inert && !_options.DisableFastPaths &&
             LowerFastPath(name, binding, scope, resultType, plotIdFast, stateIndex) is { } fast)
             return fast;
 
@@ -630,6 +634,7 @@ public sealed partial class PineLowering
         var args = new PineValue[totalArgs];
         int callLine = call.Span.Line;
         int callColumn = call.Span.Column;
+        if (inert) return _ => PineValue.Na;
 
         return frame =>
         {
@@ -653,6 +658,50 @@ public sealed partial class PineLowering
                 inputSite);
             return PineBuiltinRegistry.Invoke(impl, ctx, args);
         };
+    }
+
+    private PineEval LowerRequestSecurity(PineCallExpression call, PineCallBinding binding, LowerScope scope)
+    {
+        var parameters = binding.Builtin!.OverloadsFor(_version)
+            .ElementAtOrDefault(Math.Max(0, binding.OverloadIndex))?.Parameters;
+        PineExpression? Arg(string name)
+        {
+            if (parameters is null) return null;
+            for (int i = 0; i < parameters.Count && i < binding.Arguments.Count; i++)
+                if (parameters[i].Name == name) return binding.Arguments[i];
+            return null;
+        }
+        PineEval? Lower(string name) => Arg(name) is { } expr ? LowerExpression(expr, scope) : null;
+
+        var symbol = Lower("symbol") ?? (_ => PineValue.Na);
+        var timeframe = Lower("timeframe") ?? (_ => PineValue.Na);
+        var expression = Lower("expression") ?? (_ => PineValue.Na);
+        var resultType = _bound.TypeOf(call);
+        PineValue fallback;
+        if (resultType is { Kind: PineTypeKind.Tuple })
+        {
+            var items = resultType.Arguments.Select(t => PineOps.Default(t, _version)).ToArray();
+            fallback = PineValue.ReferenceValue(items);
+        }
+        else
+        {
+            fallback = PineOps.Default(resultType, _version);
+        }
+        var site = new PineRequestSite
+        {
+            Id = _nextRequestSite++,
+            StateIndex = scope.Layout.AddState(),
+            Symbol = symbol,
+            Timeframe = timeframe,
+            Expression = expression,
+            Gaps = Lower("gaps"),
+            Lookahead = Lower("lookahead"),
+            Currency = Lower("currency"),
+            Fallback = fallback,
+            Line = call.Span.Line,
+            Column = call.Span.Column,
+        };
+        return site.Evaluate;
     }
 
     private PineEval LowerTypeNew(PineCallExpression call, PineCallBinding binding, LowerScope scope)

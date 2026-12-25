@@ -6,6 +6,7 @@ namespace AccessibleTrader.Core.PineScript.Runtime;
 
 public sealed class PineRunner
 {
+    private readonly PineBoundScript _bound;
     private readonly IReadOnlyList<PineUnsupported> _unsupported;
     private readonly PineProgram? _program;
     private readonly PinePlotRecorder _plots = new();
@@ -22,9 +23,14 @@ public sealed class PineRunner
     private bool _failed;
 
     internal List<PineBar> CommittedBars => _committedBars;
+    internal PineBoundScript Bound => _bound;
+    internal PineRunContext? Context => _context;
+    // True while a forming bar's run is waiting to be rolled back or closed.
+    internal bool HasFormingBar => _snapshot is not null;
 
     private PineRunner(PineBoundScript bound, PineRuntimeOptions options)
     {
+        _bound = bound;
         var lowering = PineLowering.Lower(bound, options);
         _unsupported = lowering.Unsupported;
         _program = lowering.Program;
@@ -35,6 +41,7 @@ public sealed class PineRunner
             Options = options,
             Plots = _plots,
             Runner = this,
+            RequestRecords = options.Request is null ? null : new PineRequestRecords(),
         };
         _globalFrame = new PineFrame(_program.GlobalLayout, _context);
     }
@@ -111,38 +118,64 @@ public sealed class PineRunner
         _context.BeginTiming(clock, _context.Options.HistoryTimeBudget, history: true);
         _context.LastBarIndex = bars.Count > 0 ? bars.Count - 1 : -1;
         _context.LastBarTime = bars.Count > 0 ? bars[^1].Time : 0;
-        for (int i = 0; i < bars.Count; i++)
+        _context.HistoryBars = bars;
+        _context.HistoryOffset = _committedBars.Count;
+        try
         {
-            if (_failed) break;
-            var bar = bars[i];
-            try
+            for (int i = 0; i < bars.Count; i++)
             {
-                _context.BarIndex = _committedBars.Count;
-                _context.SourceLine = 1;
-                _context.SourceColumn = 1;
-                CheckCancellation();
-                _context.ResetBarSteps();
-                _context.CheckTimeBudget();
-                _context.CurrentBar = bar;
-                _context.IsHistory = true;
-                _context.IsNew = true;
-                _context.IsConfirmed = true;
-                _context.IsLast = i == bars.Count - 1;
-                _context.IsLastConfirmedHistory = i == bars.Count - 1;
-                _context.PendingCompletion = PineCompletion.None;
-                _context.TrackStrategyEquity();
-                _program.GlobalBody(_globalFrame);
-                _context.PendingCompletion = PineCompletion.None;
-                _context.CheckTimeBudget();
+                if (_failed) break;
+                if (!RunHistoryBar(bars[i], i == bars.Count - 1)) return;
             }
-            catch (PineRuntimeException ex)
-            {
-                Fail(ex);
-                return;
-            }
-            Commit(bar);
+        }
+        finally
+        {
+            _context.HistoryBars = null;
         }
         _context.ResetTiming();
+    }
+
+    // One higher-timeframe bar, finished, on a runner that answers request.security: a history bar of its own.
+    internal void RunRequestedHistoryBar(PineBar bar)
+    {
+        if (_program is null || _context is null || _globalFrame is null || _failed) return;
+        var clock = Stopwatch.StartNew();
+        _context.BeginTiming(clock, _context.Options.HistoryTimeBudget, history: true);
+        _context.LastBarIndex = _committedBars.Count;
+        _context.LastBarTime = bar.Time;
+        if (RunHistoryBar(bar, last: false)) _context.ResetTiming();
+    }
+
+    private bool RunHistoryBar(PineBar bar, bool last)
+    {
+        try
+        {
+            _context!.BarIndex = _committedBars.Count;
+            _context.SourceLine = 1;
+            _context.SourceColumn = 1;
+            CheckCancellation();
+            _context.BeginExecution();
+            _context.ResetBarSteps();
+            _context.CheckTimeBudget();
+            _context.CurrentBar = bar;
+            _context.IsHistory = true;
+            _context.IsNew = true;
+            _context.IsConfirmed = true;
+            _context.IsLast = last;
+            _context.IsLastConfirmedHistory = last;
+            _context.PendingCompletion = PineCompletion.None;
+            _context.TrackStrategyEquity();
+            _program!.GlobalBody(_globalFrame!);
+            _context.PendingCompletion = PineCompletion.None;
+            _context.CheckTimeBudget();
+        }
+        catch (PineRuntimeException ex)
+        {
+            Fail(ex);
+            return false;
+        }
+        Commit(bar);
+        return true;
     }
 
     public void UpdateForming(PineBar bar)
@@ -161,6 +194,7 @@ public sealed class PineRunner
         _context.BeginTiming(clock, _context.Options.UpdateTimeBudget, history: false);
         try
         {
+            _context.BeginExecution();
             _context.ResetBarSteps();
             _context.CheckTimeBudget();
             _globalFrame.Restore(_snapshot!);
@@ -208,6 +242,7 @@ public sealed class PineRunner
         _context.BeginTiming(clock, _context.Options.UpdateTimeBudget, history: false);
         try
         {
+            _context.BeginExecution();
             _context.ResetBarSteps();
             _context.CheckTimeBudget();
             _globalFrame.Restore(_snapshot!);

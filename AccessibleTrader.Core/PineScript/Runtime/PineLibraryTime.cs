@@ -8,6 +8,8 @@ public static partial class PineBuiltinRegistry
     {
         Register("time", (ctx, args) => TimeFunction(ctx, args, close: false));
         Register("time_close", (ctx, args) => TimeFunction(ctx, args, close: true));
+        // Lowered on its own (PineRequestSite); this entry only marks it as supported.
+        Register("request.security", (_, _) => PineValue.Na);
         Register("timeframe.change", (ctx, args) =>
         {
             if (!Present(args, 0, out var tfValue)) return PineValue.BoolValue(false);

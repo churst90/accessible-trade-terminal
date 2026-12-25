@@ -14,6 +14,12 @@ internal static class PineStrategyRuntime
         or "strategy.grossprofit" or "strategy.grossloss"
         or "strategy.max_drawdown" or "strategy.max_runup";
 
+    // The calls that place, change or cancel orders, or set risk rules.
+    public static bool IsCommand(string name) => name is
+        "strategy.entry" or "strategy.order" or "strategy.exit" or "strategy.close" or "strategy.close_all"
+        or "strategy.cancel" or "strategy.cancel_all"
+        || name.StartsWith("strategy.risk.", StringComparison.Ordinal);
+
     public static PineValue ReadVariable(PineRunContext run, string name)
     {
         var ctx = run.StrategyContext

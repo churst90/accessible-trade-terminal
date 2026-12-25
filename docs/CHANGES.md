@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Pine Script indicator can ask for a higher timeframe of the chart's own symbol** (2026-12-25, Pine phase 9
+  part 1, not heard). `request.security` used to give `na` in tests and was refused in practice. The binder now records
+  the call (`PineSpecialBuiltins.BindRequest` was missing `RecordCallBinding`, which is why every value was `na`), and
+  `PineLowering.LowerRequestSecurity` reads its arguments by parameter name. Same timeframe, `""` or `na`: worked out on
+  the chart. Higher: `PineRequestState` keeps one `PineRequestFeed` per timeframe, each a second `PineRunner` of the
+  same script (`options with { Request = ... }`), fed bars built from the chart's (high max, low min, close last,
+  volume summed, NaN-aware). Buckets: intraday from the session's day start, `D` the trading day, `W` from Monday, `M`
+  the calendar month. History reads ahead through the current higher-timeframe bar; values per call place are kept
+  in `PineRequestRecords` (key = frame path + call id, so two calls of one function and calls inside functions keep
+  their own). `lookahead_off` shows the finished value on the last chart bar inside it and the bar before elsewhere;
+  `lookahead_on` the finished one on every bar inside it, or the forming one at the end of history; `gaps_on` only
+  where a new value appears. Live, the forming higher-timeframe bar is merged with the forming chart bar on every run
+  and closes when the next starts. Strategy commands are inert in the second runner (`PineStrategyRuntime.IsCommand`)
+  and a request inside it gives `na`. A lower timeframe, ticks, another symbol, another currency or an unknown
+  timeframe stops the script with a sentence naming it; the add-indicator probe works every request out on the chart
+  (`RequestsInline`) so such a script can still be added and listed; `barmerge.lookahead_on` counts as lookahead.
+  27 tests (`PineRequestSecurityTests`), 25 sabotages each red in Debug and Release. Checked against TradingView on
+  three local captures (values not committed): higher-timeframe OHLCV equal the aggregation of the chart's bars on all
+  6,527 BTCUSD 4h and 8,603 1h bars but the live day; AEP daily week and month boundaries agree on every bar since 2000
+  but the 9/11 week (TradingView has no holiday calendar before about 2000 and ends a short week by the clock there).
+  Our engine on the same captures (`pine-bank`): on BTCUSD every higher-timeframe value agrees exactly wherever both have
+  one, apart from warm-up and the live last day; on AEP from 2002 on, every bar but the last week (Christmas Day closed
+  the market, so TradingView ran 24 December as finished while the case treats it as live). The run found one defect,
+  fixed: on a daily chart a week's or month's `time` was local midnight instead of its first bar's session open (09:30
+  New York for a stock); `BucketTime` now takes the first chart bar's own time on daily and longer charts. Caveats: our higher-timeframe series starts at the chart's first bar (TradingView's reaches back), so the
+  first bar is partial, `bar_index` and `time` inside a request count from the chart, and smoothed values warm up again;
+  `gaps_on` live is unverified; `barstate` inside a request is approximate; `calc_bars_count` is ignored; the exchange
+  prefix is not compared; a week ending before a holiday is only known finished live when the next starts; a request in a loop keeps the last iteration's value; values are copied, not references.
+  WHATSNEW: the phase 11 alerts line had been added to the released 2.19.0 section; it is moved to a new Unreleased one.
+
 - **A Pine Script indicator's `alert()` calls are heard** (2026-12-25, Pine phase 11 part 2). `alert()` used to be
   refused at Check. A run now records each call (bar, time, call line, frequency, message; `PinePlotRecorder.AlertCall`,
   newest 1000 kept; an `na` message records nothing), and `alert.freq_all`, `alert.freq_once_per_bar` and

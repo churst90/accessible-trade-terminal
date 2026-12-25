@@ -518,6 +518,61 @@ autocomplete; that editor is not in this stage.
   that exchange's.
 - **Chart symbol requests** (`syminfo.tickerid`) need no mapping.
 
+**Phase 9 part 1 (`request.security` on the chart's own symbol) is done in tests (2026-12-25, not
+heard).** A request for the chart's symbol at the chart's timeframe, or with an empty or `na`
+timeframe, is worked out on the chart. A request at a higher timeframe is answered by a second
+runner of the same script at that timeframe, fed higher-timeframe bars built from the chart's own
+bars (high is the highest, low the lowest, close the last, volume the sum), one runner per
+timeframe, with its own series history. Intraday buckets are counted from each day's session
+start; `D` uses the trading day, `W` weeks from Monday, `M` calendar months. Its strategy commands
+do nothing (only the chart places orders), and a request inside it gives `na`. History follows
+TradingView's rules: with `lookahead_off` a bar shows the finished higher-timeframe value on the last
+chart bar inside it and the one before elsewhere; with `lookahead_on` the finished value on every
+bar inside it, or the forming one at the end of history; `gaps_on` keeps only the bar where a new
+value appears. Live, the forming higher-timeframe bar is merged with the forming chart bar on every
+run. Anything else (a lower timeframe, ticks, another symbol, another currency, an unknown
+timeframe) stops the script with a sentence naming it and the line; the add-indicator probe works
+those out on the chart so the indicator can still be added and its outputs listed.
+
+Checked against TradingView (local captures `requests-htf-btcusd-4h` with `D` and `W`,
+`requests-hourly-btcusd-1h` with `240` and `D`, `requests-monthly-aep-1d` with `W` and `M`; values
+not committed): TradingView's higher-timeframe open, high, low, close and volume equal the
+aggregation of the chart's own bars on every one of 6,527 4h and 8,603 1h BTCUSD bars, apart from
+the live day. On AEP daily since 2000 the week and month boundaries agree on every bar but one
+week (the 9/11 closure, 2001-09-10): TradingView knows exchange holidays from about 2000, so a week
+cut short by a holiday ends on its last trading day as ours does. Before 2000 it has no holiday
+calendar and ends such a week by the clock, showing it on the next Monday (69 week and 13 month
+boundaries in 1962-1999 differ by that one bar).
+
+Our engine on the same three captures (`pine-bank`, 2026-12-25): on BTCUSD every higher-timeframe
+value agrees exactly wherever both have one, apart from smoothed values still warming up and the
+last day, which was live while captured. The run found one defect, fixed with a test that failed
+first: on a daily chart a week's or month's `time` was local midnight, where TradingView stamps the
+session open of its first trading day (09:30 New York for a stock), which is that first chart bar's
+own time. On AEP from 2002 on, open, high, low, close, volume and time agree on every bar but the
+last week: the market was closed on Christmas Day, so TradingView ran 24 December as a finished bar
+that ends the week and the month, while the case treats it as live.
+
+Known differences, each by design or not yet checked:
+- TradingView's higher-timeframe series reaches back before the chart's first bar; ours starts at
+  it. So the first higher-timeframe bar is partial, `bar_index` and `time` inside a request count
+  from the chart's start, and smoothed values (RSI, EMA) take their usual warm-up again.
+- Values the request reads from another context are not copied out (a request returns values, not
+  references to arrays or objects made inside it).
+- On markets with sessions, a live higher-timeframe bar closes one chart bar late when its last
+  chart bar never arrives before the next one starts (the time check closes it on time otherwise).
+  The same goes for a week or month whose last trading day comes before a holiday: live, it is
+  only known to be finished when the next one starts, so `gaps_on` shows nothing on that day.
+- `gaps_on` on live bars is unverified against TradingView.
+- `barstate.*` inside a request is approximate: the second runner never has `barstate.islast`.
+- `calc_bars_count` is ignored, and an exchange prefix is not compared with the chart's (`BINANCE:BTCUSDT`
+  on a MEXC chart of BTC/USDT is the chart).
+- A request called inside a loop gives one value per call place, the last iteration's; one inside an
+  `if` has values only for the higher-timeframe bars where it ran; with `lookahead_on`, a chart bar
+  worked out while its higher-timeframe bar was still forming keeps the forming value.
+- Not done: `request.security_lower_tf`, `request.currency_rate`, other symbols (symbol mapping
+  above), `ticker.*`. Each is refused by name.
+
 ## Strategies (phase 12)
 
 **Replaced 2026-12-24 by `docs/STRATEGY_DESIGN.md` (Cody's decisions of 2026-12-22, section 10 there).**
@@ -1179,7 +1234,7 @@ relative (S, M, L, XL), not promises.
 | 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |
 | 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built and reviewed in tests 2026-12-22 (accessibility lead signed off after fixes); not yet heard; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
-| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L |
+| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **part 1 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; Phase 9 part 1, above), not heard** |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L |
 | 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M, **done in tests 2026-12-25 (part 1 `alertcondition` and placeholders, part 2 `alert()`), not heard** |
 | 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |

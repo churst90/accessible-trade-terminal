@@ -6,6 +6,19 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
+## Unreleased
+
+Nothing here has been heard by Cody yet; each item passed its tests.
+
+- **A Pine Script indicator's alerts can be set.** In the alerts manager (Alt+J), each
+  `alertcondition` is offered as "Is true" with its message, and a script's `alert()` calls as
+  "Any alert() call", said in the script's own words as often as the script asks.
+- **Pine Script indicators can ask for a higher timeframe.** `request.security` now works for the
+  chart's own symbol at the chart's timeframe or a higher one, such as the daily close or a weekly
+  average on a 4-hour chart, following TradingView's rules for `lookahead` and `gaps`. The
+  higher-timeframe bars are built from the chart's own bars, so they start where the chart starts.
+  Another symbol or a lower timeframe stops the script with a sentence saying why.
+
 ## 2.19.0: the terminal updates itself, a Strategies window, and Pine Script indicators
 
 Released 2026-12-25. Cody tried the new Strategies window before the release ("works good"). The
@@ -81,9 +94,7 @@ asks for the .NET 10 Desktop Runtime 10.0.16 or later.
   UTC and text, grouped and described, checked as you change them, with Reset for each input and
   "Reset all inputs". Save says "Not applied." and why when a field is wrong, or "{Name}
   recalculated." once the new values are in. A deleted or broken Pine Script indicator stays on
-  its charts marked "(not running)", so nothing you set is lost. A script's alerts can be set in
-  the alerts manager (Alt+J): each `alertcondition` as "Is true" with its message, and its `alert()`
-  calls as "Any alert() call", said in the script's own words as often as the script asks.
+  its charts marked "(not running)", so nothing you set is lost.
 - **Saved C# indicators come back after a restart.** A C# indicator that was on a chart no longer
   goes missing when you reopen the terminal. One that cannot load stays in the list, marked not
   running with the reason. A C# script imported before but never run says "not running: Open it

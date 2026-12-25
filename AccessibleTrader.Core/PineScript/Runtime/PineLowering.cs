@@ -102,6 +102,8 @@ public sealed partial class PineLowering
     // fill() calls are numbered on their own; the id reaches the builtin as its LevelId.
     private readonly Dictionary<PineCallExpression, int> _fillIds = new(ReferenceEqualityComparer.Instance);
     private int _nextFillId;
+    // request.security calls are numbered in lowering order, the same in every runner of one script.
+    private int _nextRequestSite;
     private readonly List<PineUnsupported> _unsupported = new();
     private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
     private int _nextPlotId;

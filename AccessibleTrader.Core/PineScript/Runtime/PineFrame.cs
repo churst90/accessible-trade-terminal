@@ -154,11 +154,12 @@ internal sealed class FrameSnapshot
 
 internal sealed class PineFrame
 {
-    public PineFrame(PineFrameLayout layout, PineRunContext run, PineFrame? root = null)
+    public PineFrame(PineFrameLayout layout, PineRunContext run, PineFrame? root = null, string path = "")
     {
         Layout = layout;
         Run = run;
         Root = root ?? this;
+        Path = path;
         Slots = (PineValue[])layout.SlotDefaults.Clone();
         VarInitialized = new bool[layout.SlotTypes.Count];
         Series = new PineSeriesBuffer?[layout.SlotTypes.Count];
@@ -176,6 +177,9 @@ internal sealed class PineFrame
     public PineFrameLayout Layout { get; }
     public PineRunContext Run { get; }
     public PineFrame Root { get; }
+    // Where this frame sits under the global one, as child indexes ("/3/0"). The same script lowered
+    // twice lays its frames out the same way, so a request.security call is found by this in both runners.
+    public string Path { get; }
     public PineValue[] Slots { get; }
     public bool[] VarInitialized { get; }
     public PineSeriesBuffer?[] Series { get; }
@@ -187,11 +191,14 @@ internal sealed class PineFrame
         var child = Children[index];
         if (child is null)
         {
-            child = new PineFrame(childLayout, Run, Root);
+            child = new PineFrame(childLayout, Run, Root, ChildPath(index));
             Children[index] = child;
         }
         return child;
     }
+
+    private string ChildPath(int index) =>
+        Path + "/" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public void PushSeries()
     {
@@ -262,7 +269,7 @@ internal sealed class PineFrame
             var child = Children[i];
             if (child is null)
             {
-                child = new PineFrame(Layout.ChildLayouts[i], Run, Root);
+                child = new PineFrame(Layout.ChildLayouts[i], Run, Root, ChildPath(i));
                 Children[i] = child;
             }
             child.Restore(savedChild);

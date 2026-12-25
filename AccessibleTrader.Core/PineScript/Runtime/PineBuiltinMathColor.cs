@@ -156,6 +156,11 @@ public static partial class PineBuiltinRegistry
             ["alert.freq_all"] = "all",
             ["alert.freq_once_per_bar"] = "once_per_bar",
             ["alert.freq_once_per_bar_close"] = "once_per_bar_close",
+            // request.security's options. Only these names are compared.
+            ["barmerge.gaps_off"] = "gaps_off",
+            ["barmerge.gaps_on"] = "gaps_on",
+            ["barmerge.lookahead_off"] = "lookahead_off",
+            ["barmerge.lookahead_on"] = "lookahead_on",
         };
         foreach (string name in PineBuiltins.Instance.Constants.Keys)
         {

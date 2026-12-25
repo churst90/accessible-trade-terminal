@@ -37,6 +37,7 @@ Left after 2.19.0 (the first real update is 2.19.0 to the next release):
 - [ ] The first real update: when the next release is published (and `latest.json` names it), a 2.19.0 download should chime and offer it. Not yet seen on any download Cody uses; the Windows app, the Windows browser version and the Mac app's "open the download page" have never run an update anywhere. Ask Cody which one he will try first.
 - [ ] The website's features page lost its screenshot of your own indicators at 2.19.0 (it was out of date). Shoot a new one of the Custom indicators window and put it back (`includes/features.php`, the card-yours figure); accessibility lead to review the alt text.
 - [x] `StaleIndicatorOnAssetChangeTests.A_new_brick...` flake: found 2026-12-25, a race in the test, not the app (CHANGES, Unreleased). Watch the next CI runs to confirm it is gone.
+- [ ] `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` failed once in a wide Debug run (2026-12-25, Pine phase 9 branch, which does not touch the window); passed 3 of 3 alone and in the Release run. Unexplained: watch it, and look for a bUnit wait that is too short if it recurs.
 - Strategies window follow-up (S7, deferred past 2.19, lead accepts): form validators should return (key, message); put aria-invalid and aria-describedby on that field and move focus to it. Round 3 fixes are in CHANGES; New strategy repeat speech not changed (cannot repeat).
 - [x] The browser tab reloads itself once the new server answers. Done: `/healthz` names the version, the page's meta names its own, and reconnect.js says "Updated to version X. Reloading." and reloads 4 seconds later. Not seen across a real update yet; part of the end-to-end run below.
 - [x] After the relaunch, say "Accessible Trader X is installed." once, and say so when a swap was rolled back. Done: the hand-over is recorded before it starts, and the first window after the next start says it (`UpdateRules.Started`). Not tried with a real swap yet; part of the end-to-end run below.
@@ -521,7 +522,20 @@ needed: "don't worry about the custom scripts on the hosted vps".
   from part 2: the app-closed monitor (HeadlessChart / LocalBackgroundMonitor) does not pass `alert()` calls
   on (the dialog says so); two instances of one script on a chart both fire an alert set on it (no instance
   match); **question for Cody**: `freq_all` on a fast chart can speak on every price update, should it have
-  a cooldown? Next: phase 9 requests, phase 10 drawings and tables, phase 8 libraries.
+  a cooldown? Next: phase 10 drawings and tables, then phase 8 libraries.
+- [ ] **Pine phase 9, requests.** Part 1 is done in tests (2026-12-25, see CHANGES), not heard:
+  `request.security` on the chart's own symbol at its own or a higher timeframe, built from the chart's
+  bars. Checked against three local TradingView captures (BTCUSD 4h and 1h, AEP daily). To hear: a
+  script plotting the daily close on a 4h chart, live, crossing midnight UTC. Unverified: `gaps_on` on
+  live bars; `barstate.*` inside a request (the second runner never has `islast`). Known: live, a week
+  or month ending before a market holiday is only closed when the next starts (no holiday calendar
+  in the request's time check); the app passes no session or exchange time zone
+  (`PineIndicatorProvider.BuildOptions`), so on an intraday stock chart `240` bars count from
+  midnight UTC, not the 09:30 open, and a `D`, `W` or `M` bar's `time` is midnight UTC (daily charts
+  are right: they take the first bar's own time). Left: other symbols
+  (symbol mapping and fetching, design "Requests"), `request.security_lower_tf`,
+  `request.currency_rate`, `ticker.*`, `calc_bars_count`, higher-timeframe history before the chart's
+  first bar (TradingView's reaches back; ours starts at the chart).
 - [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
   paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
   a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class

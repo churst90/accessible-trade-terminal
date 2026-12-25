@@ -157,6 +157,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private static readonly string[] LookaheadNames =
     {
         "last_bar_index", "last_bar_time", "timenow", "barstate.islast", "barstate.islastconfirmedhistory",
+        // request.security with lookahead on shows a higher-timeframe bar's close before it happens.
+        "barmerge.lookahead_on",
     };
 
     internal static HashSet<string> CollectUsedNames(PineBoundScript bound)
@@ -250,6 +252,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     {
         CancellationToken = _optionTemplate?.CancellationToken ?? CancellationToken.None,
         DisableFastPaths = _optionTemplate?.DisableFastPaths ?? false,
+        RequestsInline = true,
     };
 
     private const int ProbeBarCount = 64;

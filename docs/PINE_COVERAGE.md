@@ -72,10 +72,10 @@ backadjustment.off	not yet (phase 9)
 backadjustment.on	not yet (phase 9)
 bar_index	matches a TradingView capture
 barcolor	matches a TradingView capture
-barmerge.gaps_off	not yet (phase 9)
-barmerge.gaps_on	not yet (phase 9)
-barmerge.lookahead_off	not yet (phase 9)
-barmerge.lookahead_on	not yet (phase 9)
+barmerge.gaps_off	built, not checked
+barmerge.gaps_on	named in unit tests only
+barmerge.lookahead_off	built, not checked
+barmerge.lookahead_on	named in unit tests only
 barstate.isconfirmed	named in unit tests only
 barstate.isfirst	named in unit tests only
 barstate.ishistory	named in unit tests only
@@ -520,7 +520,7 @@ request.economic	not yet (phase 9)
 request.financial	not yet (phase 9)
 request.footprint	not yet (phase 9)
 request.quandl	not yet (phase 9)
-request.security	not yet (phase 9)
+request.security	named in unit tests only
 request.security_lower_tf	not yet (phase 9)
 request.seed	not yet (phase 9)
 request.splits	not yet (phase 9)
@@ -891,7 +891,7 @@ aggressor: 2 entries, TradingView capture 0, unit tests only 2, built not checke
 alert: 3 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 0
 array: 55 entries, TradingView capture 39, unit tests only 11, built not checked 0, not yet 5
 backadjustment: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
-barmerge: 4 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 4
+barmerge: 4 entries, TradingView capture 0, unit tests only 2, built not checked 2, not yet 0
 barstate: 7 entries, TradingView capture 0, unit tests only 7, built not checked 0, not yet 0
 box: 30 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 30
 chart: 16 entries, TradingView capture 0, unit tests only 11, built not checked 0, not yet 5
@@ -919,7 +919,7 @@ order: 2 entries, TradingView capture 1, unit tests only 1, built not checked 0,
 plot: 14 entries, TradingView capture 7, unit tests only 4, built not checked 3, not yet 0
 polyline: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 position: 9 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 9
-request: 11 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 11
+request: 11 entries, TradingView capture 0, unit tests only 1, built not checked 0, not yet 10
 runtime: 4 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 2
 scale: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 session: 9 entries, TradingView capture 0, unit tests only 9, built not checked 0, not yet 0

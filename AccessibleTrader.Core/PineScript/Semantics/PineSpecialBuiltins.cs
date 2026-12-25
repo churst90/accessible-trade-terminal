@@ -34,7 +34,7 @@ internal static class PineSpecialBuiltins
             case "request.security":
             case "request.seed":
             case "request.security_lower_tf":
-                return BindRequest(binder, name, function, allArgs, calleeNode, displayName, out result);
+                return BindRequest(binder, name, function, call, allArgs, calleeNode, displayName, out result);
             case "array.from": return BindArrayFrom(binder, function, call, allArgs, calleeNode, displayName, out result);
             case "array.new":
             case "matrix.new":
@@ -269,7 +269,7 @@ internal static class PineSpecialBuiltins
     }
 
     private static bool BindRequest(
-        PineBinder binder, string name, PineBuiltinFunction function,
+        PineBinder binder, string name, PineBuiltinFunction function, PineCallExpression call,
         List<PineBinder.BoundArgument> args, PineExpression callee, string display,
         out PineValueType result)
     {
@@ -282,6 +282,7 @@ internal static class PineSpecialBuiltins
         };
         var outcomes = binder.MatchForms(new[] { form }, args, callee, display);
         if (outcomes is null) return true;
+        binder.RecordCallBinding(call, PineCallBindingKind.Builtin, null, function, 0, null, form, outcomes[0]);
         var expression = ArgFor(outcomes[0], "expression");
         if (expression is null) return true;
         var type = expression.Type;
