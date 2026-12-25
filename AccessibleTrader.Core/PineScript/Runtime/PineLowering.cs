@@ -134,10 +134,15 @@ public sealed partial class PineLowering
     {
         foreach (var statement in _bound.Tree.Statements)
             ScanStatement(statement);
+        ScanLibraries();
         if (_unsupported.Count > 0)
             return new PineLoweringResult(null, _unsupported);
 
-        foreach (var statement in _bound.Tree.Statements)
+        // A library's needed globals run first, once per bar, in the global frame; its symbols are
+        // its own objects, so they never meet the script's names.
+        var globalStatements = _bound.Libraries.SelectMany(l => l.NeededGlobals)
+            .Concat(_bound.Tree.Statements).ToList();
+        foreach (var statement in globalStatements)
             CollectStatement(statement, _globalScope, skipFunctions: true);
 
         CreateFunctionPlans();
@@ -147,7 +152,7 @@ public sealed partial class PineLowering
         foreach (var plan in _planList)
             LowerFunctionPlan(plan);
 
-        var globalBody = LowerStatements(_bound.Tree.Statements, _globalScope);
+        var globalBody = LowerStatements(globalStatements, _globalScope);
 
         _globalLayout.BuildDefaults();
         foreach (var plan in _planList)
@@ -166,8 +171,42 @@ public sealed partial class PineLowering
     private void RecordUnsupported(string name, SourceSpan span, string? message = null)
     {
         if (!_unsupportedNames.Add(name)) return;
+        if (_scanLibrary is { } library)
+        {
+            // The user can act only on their own script: say it at the import, naming the library's line.
+            message = (message ?? $"{name} is not available in the terminal yet.") +
+                $" {library.Named} uses it on its line {span.Line}.";
+            span = library.Import.Span;
+        }
         _unsupported.Add(new PineUnsupported(name, span, message));
     }
+
+    private PineBoundLibrary? _scanLibrary;
+
+    /// <summary>What a library brings in: its needed globals, its types, and the functions something
+    /// binds (a library's other functions never run).</summary>
+    private void ScanLibraries()
+    {
+        foreach (var library in _bound.Libraries)
+        {
+            _scanLibrary = library;
+            foreach (var statement in library.NeededGlobals)
+                ScanStatement(statement);
+            foreach (var statement in library.Tree.Statements)
+            {
+                if (statement is PineTypeDeclaration) ScanStatement(statement);
+                else if (statement is PineFunctionDeclaration func && IsBound(func)) ScanStatement(statement);
+            }
+        }
+        _scanLibrary = null;
+    }
+
+    private bool IsBound(PineFunctionDeclaration func) =>
+        _bound.SymbolOf(func)?.Functions.Any(f => ReferenceEquals(f.Declaration, func) && f.Cache.Count > 0) == true;
+
+    /// <summary>Every declaration a plan can be built from: the libraries' first, then the script's.</summary>
+    private IEnumerable<PineStatement> DeclarationStatements =>
+        _bound.Libraries.SelectMany(l => l.Tree.Statements).Concat(_bound.Tree.Statements);
 
     private void CheckBuiltins(PineNode node)
     {
@@ -211,9 +250,9 @@ public sealed partial class PineLowering
             case PineBlockStatement block:
                 foreach (var child in block.Statements) ScanStatement(child);
                 break;
-            case PineImportStatement import:
-                // The binder gives an import "any" and lowering has nothing to call, so each use
-                // would run as na with no word said. Refused by name until libraries can be added.
+            case PineImportStatement import when _bound.LibraryFor(import) is null:
+                // An import the binder could not load has nothing behind it, so each use would run
+                // as na with no word said. Refused by name (Check already says why it did not load).
                 RecordUnsupported($"import {import.User}/{import.Library}/{import.Version}", import.Span,
                     $"The library {import.User}/{import.Library} version {import.Version} cannot be imported: " +
                     "libraries are not available in the terminal yet.");
@@ -467,7 +506,7 @@ public sealed partial class PineLowering
 
     private void CreateFunctionPlans()
     {
-        foreach (var statement in _bound.Tree.Statements)
+        foreach (var statement in DeclarationStatements)
         {
             if (statement is not PineFunctionDeclaration func) continue;
             var symbol = _bound.SymbolOf(func);
@@ -505,17 +544,18 @@ public sealed partial class PineLowering
 
     private void BuildEnums()
     {
-        foreach (var statement in _bound.Tree.Statements)
+        foreach (var statement in DeclarationStatements)
         {
             if (statement is not PineEnumDeclaration enumDecl) continue;
+            string enumName = _bound.SymbolOf(enumDecl)?.EnumName ?? enumDecl.Name;
             foreach (var member in enumDecl.Members)
             {
                 string title = member.Value is PineLiteralExpression
                     { Kind: PineLiteralKind.String, Value: string text }
                     ? text
                     : member.Name;
-                string key = enumDecl.Name + "." + member.Name;
-                _enumValues[key] = new PineEnumValue(enumDecl.Name, member.Name, title);
+                string key = enumName + "." + member.Name;
+                _enumValues[key] = new PineEnumValue(enumName, member.Name, title);
             }
         }
     }
@@ -531,7 +571,7 @@ public sealed partial class PineLowering
             FieldDefaults = new PineEval?[3],
             FieldVarip = new bool[3],
         };
-        foreach (var statement in _bound.Tree.Statements)
+        foreach (var statement in DeclarationStatements)
         {
             if (statement is not PineTypeDeclaration typeDecl) continue;
             var symbol = _bound.SymbolOf(typeDecl);
@@ -547,9 +587,10 @@ public sealed partial class PineLowering
                 varips.Add(field.Varip);
                 defaults.Add(field.Default is null ? null : LowerExpression(field.Default, _globalScope));
             }
-            _types[typeDecl.Name] = new PineTypePlan
+            string typeName = symbol.UserTypeName ?? typeDecl.Name;
+            _types[typeName] = new PineTypePlan
             {
-                Name = typeDecl.Name,
+                Name = typeName,
                 FieldNames = names,
                 FieldTypes = types,
                 FieldDefaults = defaults,

@@ -12,6 +12,7 @@ public sealed partial class PineBinder
         for (int i = 0; i < statements.Count; i++)
         {
             bool isLast = captureLastValue && i == statements.Count - 1;
+            if (topLevel && _functionDepth == 0) _currentTopStatement = statements[i];
             var result = BindStatement(statements[i], topLevel, isLast);
             if (isLast)
             {
@@ -353,6 +354,7 @@ public sealed partial class PineBinder
                     SetSymbol(nameExpr, symbol);
                     var type = symbol.Type ?? PineValueType.ErrorType;
                     SetType(nameExpr, type);
+                    if (symbol.IsGlobal && _functionDepth == 0) _reassignedGlobals.Add(symbol);
                     if (symbol.IsGlobal && _functionDepth > 0)
                     {
                         Report(PineDiagnosticCodes.GlobalChangedInFunction,

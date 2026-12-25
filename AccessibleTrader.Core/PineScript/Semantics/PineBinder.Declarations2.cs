@@ -98,6 +98,7 @@ public sealed partial class PineBinder
             Parameters = parameters,
             Body = func.Body,
             Symbol = symbol,
+            Owner = this,
         };
         symbol.Functions.Add(functionInfo);
         _allFunctions.Add(functionInfo);
@@ -186,7 +187,7 @@ public sealed partial class PineBinder
                 Type = fieldType,
                 DeclarationSpan = f.NameSpan,
                 DeclarationNode = f,
-                UserTypeName = typeDecl.Name,
+                UserTypeName = _typePrefix + typeDecl.Name,
             };
             fieldInfo.Symbol = fieldSymbol;
             SetSymbol(f, fieldSymbol);
@@ -197,13 +198,14 @@ public sealed partial class PineBinder
         {
             Name = typeDecl.Name,
             Kind = PineSymbolKind.Type,
-            Type = PineValueType.User(typeDecl.Name, PineQualifier.Series),
+            Type = PineValueType.User(_typePrefix + typeDecl.Name, PineQualifier.Series),
             DeclarationSpan = typeDecl.Span,
             DeclarationNode = typeDecl,
             IsGlobal = true,
-            UserTypeName = typeDecl.Name,
+            UserTypeName = _typePrefix + typeDecl.Name,
         };
         symbol.Fields.AddRange(fields);
+        _userTypes.TryAdd(symbol.UserTypeName, symbol);
         var declared = Declare(CurrentScope, typeDecl.Name, symbol, typeDecl.NameSpan);
         SetSymbol(typeDecl, declared);
     }
@@ -228,11 +230,11 @@ public sealed partial class PineBinder
         {
             Name = enumDecl.Name,
             Kind = PineSymbolKind.Enum,
-            Type = PineValueType.Enum(enumDecl.Name, PineQualifier.Const),
+            Type = PineValueType.Enum(_typePrefix + enumDecl.Name, PineQualifier.Const),
             DeclarationSpan = enumDecl.Span,
             DeclarationNode = enumDecl,
             IsGlobal = true,
-            EnumName = enumDecl.Name,
+            EnumName = _typePrefix + enumDecl.Name,
         };
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var m in enumDecl.Members)
@@ -256,10 +258,10 @@ public sealed partial class PineBinder
             {
                 Name = m.Name,
                 Kind = PineSymbolKind.EnumMember,
-                Type = PineValueType.Enum(enumDecl.Name, PineQualifier.Const),
+                Type = PineValueType.Enum(_typePrefix + enumDecl.Name, PineQualifier.Const),
                 DeclarationSpan = m.NameSpan,
                 DeclarationNode = m,
-                EnumName = enumDecl.Name,
+                EnumName = _typePrefix + enumDecl.Name,
             };
             memberInfo.Symbol = memberSymbol;
             symbol.Members.Add(memberInfo);
@@ -280,6 +282,7 @@ public sealed partial class PineBinder
             DeclarationSpan = import.Span,
             DeclarationNode = import,
             IsGlobal = CurrentScope == _global,
+            Library = LoadLibrary(import, alias),
         };
         var declared = Declare(CurrentScope, alias, symbol, import.Span);
         SetSymbol(import, declared);

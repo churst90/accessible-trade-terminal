@@ -166,4 +166,10 @@ public static class PineDiagnosticCodes
     public const string StrategyOnly = "PINE2037";
     /// <summary>History is used on a map or matrix, which TradingView refuses.</summary>
     public const string HistoryOnCollection = "PINE2038";
+    /// <summary>An import names a library that is not in the user's library list.</summary>
+    public const string LibraryNotFound = "PINE2039";
+    /// <summary>An imported library cannot be used: it does not check, is not a library, or is imported twice.</summary>
+    public const string LibraryProblem = "PINE2040";
+    /// <summary>A library breaks one of TradingView's rules for libraries.</summary>
+    public const string LibraryRule = "PINE2041";
 }

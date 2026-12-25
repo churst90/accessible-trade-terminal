@@ -41,6 +41,9 @@ public sealed class PineFunctionInfo
     public required PineSymbol Symbol { get; init; }
     public Dictionary<string, PineValueType> Cache { get; } = new(StringComparer.Ordinal);
     public HashSet<string> Binding { get; } = new(StringComparer.Ordinal);
+    /// <summary>The binder of the script that declares this function; a library's function is
+    /// bound by the library's own binder, with the library's names in sight.</summary>
+    internal PineBinder? Owner { get; init; }
 }
 
 public sealed class PineFieldInfo
@@ -85,6 +88,9 @@ public sealed class PineSymbol
     public List<PineEnumMemberInfo> Members { get; } = new();
     public string? UserTypeName { get; set; }
     public string? EnumName { get; set; }
+    /// <summary>For an import: the library it names, or null when that library could not be loaded
+    /// (the import already has its diagnostic).</summary>
+    internal PineLibraryModule? Library { get; init; }
 
     public PineFunctionInfo? PrimaryFunction => Functions.Count > 0 ? Functions[0] : null;
 }

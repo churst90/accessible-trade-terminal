@@ -182,6 +182,13 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var stack = new Stack<object>();
         stack.Push(bound.Tree);
+        // What runs of a library: its needed globals, functions and types (never its own plots).
+        foreach (var library in bound.Libraries)
+        {
+            foreach (var statement in library.NeededGlobals) stack.Push(statement);
+            foreach (var statement in library.Tree.Statements)
+                if (statement is PineFunctionDeclaration or PineTypeDeclaration) stack.Push(statement);
+        }
         while (stack.Count > 0)
         {
             object? current = stack.Pop();

@@ -78,13 +78,15 @@ public sealed partial class PineBinder
             case "enum": return PineValueType.With(PineValueType.AnyEnumType, qualifier);
         }
 
+        if (ResolveLibraryTypeName(typeRef, qualifier) is { } libraryType) return libraryType;
+
         var userSymbol = LookupSymbol(name);
         if (userSymbol is not null)
         {
             if (userSymbol.Kind == PineSymbolKind.Type)
-                return PineValueType.User(name, qualifier);
+                return PineValueType.User(userSymbol.UserTypeName ?? name, qualifier);
             if (userSymbol.Kind == PineSymbolKind.Enum)
-                return PineValueType.Enum(name, qualifier);
+                return PineValueType.Enum(userSymbol.EnumName ?? name, qualifier);
             Report(PineDiagnosticCodes.UnknownType,
                 $"There is no type called {name}.",
                 typeRef.Span);

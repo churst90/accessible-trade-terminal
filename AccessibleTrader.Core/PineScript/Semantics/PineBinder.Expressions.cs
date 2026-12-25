@@ -67,6 +67,7 @@ public sealed partial class PineBinder
                 case PineSymbolKind.Variable:
                 case PineSymbolKind.Parameter:
                 case PineSymbolKind.LoopVariable:
+                    if (symbol.IsGlobal && symbol.Kind == PineSymbolKind.Variable) NoteGlobalUse(symbol, name.Span);
                     return symbol.Type ?? PineValueType.ErrorType;
                 case PineSymbolKind.Function:
                     Report(PineDiagnosticCodes.WrongKind,
@@ -80,7 +81,10 @@ public sealed partial class PineBinder
                         name.Span);
                     return PineValueType.ErrorType;
                 case PineSymbolKind.Import:
-                    return PineValueType.AnyType;
+                    Report(PineDiagnosticCodes.WrongKind,
+                        $"{name.Name} is the name of an imported library, not a value. Use one of its exports with a dot, for example {name.Name}.name().",
+                        name.Span);
+                    return PineValueType.ErrorType;
                 case PineSymbolKind.EnumMember:
                 case PineSymbolKind.Field:
                     return symbol.Type ?? PineValueType.ErrorType;
@@ -165,7 +169,7 @@ public sealed partial class PineBinder
                 if (rootSymbol.Kind == PineSymbolKind.Import)
                 {
                     SetSymbol(member, rootSymbol);
-                    return PineValueType.AnyType;
+                    return BindLibraryMember(member, full, rootSymbol);
                 }
                 if (rootSymbol.Kind is PineSymbolKind.Variable or PineSymbolKind.Parameter
                     or PineSymbolKind.LoopVariable or PineSymbolKind.Field or PineSymbolKind.EnumMember)
@@ -267,10 +271,10 @@ public sealed partial class PineBinder
         {
             Name = memberName,
             Kind = PineSymbolKind.EnumMember,
-            Type = PineValueType.Enum(enumSymbol.Name, PineQualifier.Const),
+            Type = PineValueType.Enum(enumSymbol.EnumName ?? enumSymbol.Name, PineQualifier.Const),
             DeclarationSpan = info.NameSpan,
             DeclarationNode = member,
-            EnumName = enumSymbol.Name,
+            EnumName = enumSymbol.EnumName ?? enumSymbol.Name,
         };
         info.Symbol = symbol;
         SetSymbol(member, symbol);
@@ -285,7 +289,7 @@ public sealed partial class PineBinder
 
         if (targetType.Kind == PineTypeKind.User)
         {
-            var typeSymbol = LookupSymbol(targetType.Name);
+            var typeSymbol = FindUserType(targetType.Name);
             var field = typeSymbol?.Fields.FirstOrDefault(f => f.Name == memberName);
             if (field is not null)
             {

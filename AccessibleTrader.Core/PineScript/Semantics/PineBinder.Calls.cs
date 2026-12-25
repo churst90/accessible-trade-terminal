@@ -77,8 +77,11 @@ public sealed partial class PineBinder
                     BindArguments(call);
                     return PineValueType.ErrorType;
                 case PineSymbolKind.Import:
+                    Report(PineDiagnosticCodes.WrongKind,
+                        $"{name.Name} is the name of an imported library, not a function. Call one of its functions with a dot, for example {name.Name}.name().",
+                        name.Span);
                     BindArguments(call);
-                    return PineValueType.AnyType;
+                    return PineValueType.ErrorType;
             }
         }
 
@@ -155,8 +158,7 @@ public sealed partial class PineBinder
                         return PineValueType.ErrorType;
                     case PineSymbolKind.Import:
                         SetSymbol(member, rootSymbol);
-                        BindArguments(call);
-                        return PineValueType.AnyType;
+                        return BindLibraryCall(call, member, full, rootSymbol);
                     case PineSymbolKind.Variable:
                     case PineSymbolKind.Parameter:
                     case PineSymbolKind.LoopVariable:
@@ -311,7 +313,7 @@ public sealed partial class PineBinder
 
         if (targetType.Kind == PineTypeKind.User)
         {
-            var typeSymbol = LookupSymbol(targetType.Name);
+            var typeSymbol = FindUserType(targetType.Name);
             var candidates = FieldCandidates(typeSymbol, targetType);
             Report(PineDiagnosticCodes.UnknownMember,
                 $"{Article(targetType.Name)} {targetType.Name} has no field or method called {member.Name}." +
@@ -366,6 +368,7 @@ public sealed partial class PineBinder
                     result.Add(info);
             }
         }
+        AddLibraryMethods(result, name, receiverType);
         return result;
     }
 
@@ -541,6 +544,9 @@ public sealed partial class PineBinder
             info.Method ? (call.Callee as PineMemberExpression)?.Target : null,
             outcome.Form, outcome);
 
+        if (info.Owner is { } owner && !ReferenceEquals(owner, this))
+            return owner.BindExportedBody(info);
+
         if (_bindingStack.Contains(info))
         {
             Report(PineDiagnosticCodes.Recursion,
@@ -636,7 +642,7 @@ public sealed partial class PineBinder
         {
             Parameters = parameters,
             DisplayName = displayName,
-            ReturnTemplate = PineValueType.User(typeSymbol.Name, PineQualifier.Series),
+            ReturnTemplate = PineValueType.User(typeSymbol.UserTypeName ?? typeSymbol.Name, PineQualifier.Series),
             Payload = typeSymbol,
         };
         SetSymbol(member, typeSymbol);
@@ -645,7 +651,7 @@ public sealed partial class PineBinder
         var outcomes = MatchForms(new[] { form }, args, member, displayName);
         if (outcomes is null) return PineValueType.ErrorType;
         RecordCallBinding(call, PineCallBindingKind.TypeNew, null, null, -1, null, form, outcomes[0]);
-        return PineValueType.User(typeSymbol.Name, PineQualifier.Series);
+        return PineValueType.User(typeSymbol.UserTypeName ?? typeSymbol.Name, PineQualifier.Series);
     }
 
     private PineValueType BindTypeCopy(
@@ -660,12 +666,12 @@ public sealed partial class PineBinder
                 new CallableParam
                 {
                     Name = "x",
-                    Type = PineValueType.User(typeSymbol.Name, null),
+                    Type = PineValueType.User(typeSymbol.UserTypeName ?? typeSymbol.Name, null),
                     Index = 0,
                 },
             },
             DisplayName = displayName,
-            ReturnTemplate = PineValueType.User(typeSymbol.Name, PineQualifier.Series),
+            ReturnTemplate = PineValueType.User(typeSymbol.UserTypeName ?? typeSymbol.Name, PineQualifier.Series),
             Payload = typeSymbol,
         };
         SetSymbol(member, typeSymbol);
@@ -674,7 +680,7 @@ public sealed partial class PineBinder
         var outcomes = MatchForms(new[] { form }, args, member, displayName);
         if (outcomes is null) return PineValueType.ErrorType;
         RecordCallBinding(call, PineCallBindingKind.TypeCopy, null, null, -1, null, form, outcomes[0]);
-        return PineValueType.User(typeSymbol.Name, PineQualifier.Series);
+        return PineValueType.User(typeSymbol.UserTypeName ?? typeSymbol.Name, PineQualifier.Series);
     }
 
     internal PineSymbol BuiltinValueSymbol(PineBuiltinValue value) => new()

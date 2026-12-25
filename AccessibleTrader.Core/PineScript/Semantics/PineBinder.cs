@@ -39,16 +39,23 @@ public sealed partial class PineBinder
     private PineScope CurrentScope => _scopes[^1];
     internal int Version => _version;
 
-    private PineBinder(PineSyntaxTree tree)
+    private PineBinder(PineSyntaxTree tree, IPineLibrarySource? libraries = null, string typePrefix = "",
+        IReadOnlyList<string>? importChain = null)
     {
         _tree = tree;
         _version = tree.Version ?? 5;
         _builtins = PineBuiltins.Instance;
+        _librarySource = libraries;
+        _typePrefix = typePrefix;
+        _importChain = importChain ?? Array.Empty<string>();
     }
 
-    public static PineBoundScript Bind(PineSyntaxTree tree)
+    public static PineBoundScript Bind(PineSyntaxTree tree) => Bind(tree, null);
+
+    /// <summary>Binds a script whose imports are looked up in <paramref name="libraries"/>.</summary>
+    public static PineBoundScript Bind(PineSyntaxTree tree, IPineLibrarySource? libraries)
     {
-        var binder = new PineBinder(tree);
+        var binder = new PineBinder(tree, libraries);
         return binder.Run();
     }
 
@@ -65,15 +72,20 @@ public sealed partial class PineBinder
         }
 
         BindUncalledFunctions();
+        CheckLibraryRules();
+        ReportLateLibraryProblems();
 
         var ordered = _diagnostics.OrderBy(d => d.Span.Start).ThenBy(d => d.Code, StringComparer.Ordinal).ToList();
-        return new PineBoundScript(_types, _symbols, _callBindings, _declarationSymbols)
+        var bound = new PineBoundScript(_types, _symbols, _callBindings, _declarationSymbols)
         {
             Tree = _tree,
             Version = _version,
             Kind = _kind,
             Diagnostics = ordered,
+            Libraries = CollectLibraries(),
         };
+        MergeLibraryBindings(bound);
+        return bound;
     }
 
     private void Prescan()

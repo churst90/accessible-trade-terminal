@@ -41,6 +41,15 @@ public sealed class PineBoundScript
     public int Version { get; init; }
     public PineScriptKind Kind { get; init; }
     public IReadOnlyList<PineDiagnostic> Diagnostics { get; init; } = Array.Empty<PineDiagnostic>();
+    /// <summary>Every library the script imports, directly or through another library, inner ones first.</summary>
+    public IReadOnlyList<PineBoundLibrary> Libraries { get; init; } = Array.Empty<PineBoundLibrary>();
+
+    public PineBoundLibrary? LibraryFor(PineImportStatement import)
+    {
+        foreach (var library in Libraries)
+            if (ReferenceEquals(library.Import, import)) return library;
+        return null;
+    }
 
     public PineValueType? TypeOf(PineExpression expression) =>
         _types.TryGetValue(expression, out var type) ? type : null;
@@ -71,7 +80,10 @@ public sealed class PineBoundScript
 
 public static class PineCompiler
 {
-    public static PineBoundScript Check(string source)
+    public static PineBoundScript Check(string source) => Check(source, null);
+
+    /// <summary>Checks a script whose imports are looked up in <paramref name="libraries"/>.</summary>
+    public static PineBoundScript Check(string source, IPineLibrarySource? libraries)
     {
         var tree = PineParser.Parse(source ?? string.Empty);
         if (tree.Diagnostics.Count > 0)
@@ -84,6 +96,6 @@ public static class PineCompiler
                 Diagnostics = Array.Empty<PineDiagnostic>(),
             };
         }
-        return PineBinder.Bind(tree);
+        return PineBinder.Bind(tree, libraries);
     }
 }
