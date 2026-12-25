@@ -45,7 +45,52 @@ public sealed class OutlineOrdersSentencesTests
     [Fact]
     public void A_percent_of_equity_size_is_said_in_the_entry_sentence()
     {
-        Assert.Contains("sized at 25 percent of equity", EntryLine(Entry(e => e with { PercentOfEquity = 25 })));
+        Assert.Contains(", 25 percent of equity", EntryLine(Entry(e => e with { PercentOfEquity = 25 })));
+        Assert.DoesNotContain("sized at", EntryLine(Entry(e => e with { PercentOfEquity = 25 })));
+    }
+
+    [Fact]
+    public void The_daily_loss_sentence_says_it_counts_open_loss_closes_everything_and_resumes_next_day()
+    {
+        string s = OutlineSentences.LimitSentence(1, new(OutlineLimitKind.MaxDailyLoss, 3));
+        Assert.Contains("open trade's loss counts", s);
+        Assert.Contains("close everything", s);
+        Assert.Contains("until the next day", s);
+        Assert.DoesNotContain("for good", s);
+    }
+
+    [Fact]
+    public void The_drawdown_sentence_says_only_closed_trades_count_and_it_is_for_good()
+    {
+        string s = OutlineSentences.LimitSentence(1, new(OutlineLimitKind.MaxDrawdownHalt, 15));
+        Assert.Contains("Only closed trades count", s);
+        Assert.Contains("close everything", s);
+        Assert.Contains("for good", s);
+        Assert.DoesNotContain("counts.", s.Replace("Only closed trades count", ""));
+    }
+
+    [Theory]
+    [InlineData(0, "0:00")]
+    [InlineData(5, "0:05")]
+    [InlineData(540, "9:00")]
+    [InlineData(570, "9:30")]
+    [InlineData(605, "10:05")]
+    [InlineData(960, "16:00")]
+    [InlineData(1439, "23:59")]
+    public void Clock_times_have_no_leading_zero_on_the_hour_and_two_digit_minutes(double minutes, string expected)
+    {
+        Assert.Equal(expected, OutlineSentences.Clock(minutes));
+        Assert.DoesNotMatch(@"^0\d", expected);
+    }
+
+    [Fact]
+    public void Hours_under_ten_are_said_without_a_leading_zero_in_the_sentence_and_the_check()
+    {
+        var hours = new OutlineLimit(OutlineLimitKind.TradingHours, 485, EndValue: 545);
+        string s = OutlineSentences.LimitSentence(1, hours, TimeZoneInfo.Utc);
+        Assert.Contains("between 8:05 and 9:05 UTC", s);
+        Assert.DoesNotMatch(@"\b0\d:\d\d", s);
+        Assert.DoesNotMatch(@"\b0\d:\d\d", Only(Outline(Entry(), new OutlineLimit(OutlineLimitKind.TradingHours, 600, EndValue: 1500))));
     }
 
     [Fact]
@@ -72,10 +117,10 @@ public sealed class OutlineOrdersSentencesTests
     public void Limit_sentences()
     {
         string S(OutlineLimit l) => OutlineSentences.LimitSentence(1, l);
-        Assert.Contains("enter only between 09:30 and 16:00 market time.", S(new(OutlineLimitKind.TradingHours, 570, EndValue: 960)));
+        Assert.Contains("enter only between 9:30 and 16:00 market time.", S(new(OutlineLimitKind.TradingHours, 570, EndValue: 960)));
         Assert.Contains("past midnight", S(new(OutlineLimitKind.TradingHours, 1320, EndValue: 360)));
-        Assert.Contains("close everything and stop entering for the day after losing 3 percent of the day's starting equity, open loss included.", S(new(OutlineLimitKind.MaxDailyLoss, 3)));
-        Assert.Contains("close everything and stop entering for good when closed equity is 15 percent below its best.", S(new(OutlineLimitKind.MaxDrawdownHalt, 15)));
+        Assert.Contains("if the day's loss reaches 3 percent of the equity at the start of the day, close everything and take no more entries until the next day. An open trade's loss counts.", S(new(OutlineLimitKind.MaxDailyLoss, 3)));
+        Assert.Contains("if closed equity falls 15 percent below its best, close everything and take no more entries for good. Only closed trades count, an open trade's loss does not.", S(new(OutlineLimitKind.MaxDrawdownHalt, 15)));
         Assert.Contains("after a losing trade, wait 5 bars before entering again.", S(new(OutlineLimitKind.WaitBarsAfterLoss, 5)));
         Assert.Contains("at most 4 trades a day.", S(new(OutlineLimitKind.MaxTradesPerDay, 4)));
     }
@@ -84,14 +129,14 @@ public sealed class OutlineOrdersSentencesTests
     public void The_hours_sentence_names_the_clock()
     {
         var hours = new OutlineLimit(OutlineLimitKind.TradingHours, 570, EndValue: 960);
-        Assert.Contains("between 09:30 and 16:00 UTC.", OutlineSentences.LimitSentence(1, hours, TimeZoneInfo.Utc));
-        Assert.Contains("between 09:30 and 16:00 market time.", OutlineSentences.LimitSentence(1, hours, null));
+        Assert.Contains("between 9:30 and 16:00 UTC.", OutlineSentences.LimitSentence(1, hours, TimeZoneInfo.Utc));
+        Assert.Contains("between 9:30 and 16:00 market time.", OutlineSentences.LimitSentence(1, hours, null));
         Assert.Equal("market time", OutlineSentences.ClockName(null));
         Assert.Equal("UTC", OutlineSentences.ClockName(TimeZoneInfo.Utc));
         if (AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern != TimeZoneInfo.Utc)
         {
             Assert.Equal("New York time", OutlineSentences.ClockName(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern));
-            Assert.Contains("between 09:30 and 16:00 New York time.", OutlineSentences.LimitSentence(1, hours, AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern));
+            Assert.Contains("between 9:30 and 16:00 New York time.", OutlineSentences.LimitSentence(1, hours, AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern));
         }
     }
 
@@ -164,7 +209,7 @@ public sealed class OutlineOrdersSentencesTests
     {
         string P(OutlineLimit l) => Only(Outline(Entry(), l));
         Assert.Equal("Limit 1: the trading hours have no end.", P(new(OutlineLimitKind.TradingHours, 600)));
-        Assert.Equal("Limit 1: the hours must be between 00:00 and 23:59.", P(new(OutlineLimitKind.TradingHours, 600, EndValue: 1500)));
+        Assert.Equal("Limit 1: the hours must be between 0:00 and 23:59.", P(new(OutlineLimitKind.TradingHours, 600, EndValue: 1500)));
         Assert.Equal("Limit 1: the trading hours start and end at the same time.", P(new(OutlineLimitKind.TradingHours, 600, EndValue: 600)));
         Assert.Equal("Limit 1: maximum daily loss is zero or less.", P(new(OutlineLimitKind.MaxDailyLoss, 0)));
         Assert.Equal("Limit 1: maximum daily loss is more than 100 percent.", P(new(OutlineLimitKind.MaxDailyLoss, 120)));

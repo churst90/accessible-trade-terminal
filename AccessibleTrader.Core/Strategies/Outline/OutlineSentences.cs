@@ -255,7 +255,7 @@ public static class OutlineSentences
         string side = entry.Side == OrderSide.Sell ? "go short" : "go long";
         var size = entry.Size ?? outline.Properties.DefaultSizing;
         string sizeText = entry.PercentOfEquity != null
-            ? $"sized at {Num(entry.PercentOfEquity.Value)} percent of equity"
+            ? $"{Num(entry.PercentOfEquity.Value)} percent of equity"
             : size == null ? "no size" : SizeWords(size);
         return $"{EntryLabel(entry)}: when {when}, {side}, {sizeText}, {OrderWords(entry)}.";
     }
@@ -313,11 +313,11 @@ public static class OutlineSentences
         return "market time";
     }
 
-    /// <summary>Minutes after midnight as a clock time: 570 reads "09:30".</summary>
+    /// <summary>Minutes after midnight as a clock time with no leading zero on the hour: 570 reads "9:30", 0 reads "0:00".</summary>
     public static string Clock(double minutes)
     {
         int m = (int)Math.Round(minutes);
-        return $"{m / 60:00}:{m % 60:00}";
+        return $"{m / 60}:{m % 60:00}";
     }
 
     public static string SizeWords(PositionSizing sizing) => sizing.Mode switch
@@ -460,8 +460,8 @@ public static class OutlineSentences
             OutlineLimitKind.TradingHours => limit.EndValue is { } end
                 ? $"enter only between {Clock(limit.Value)} and {Clock(end)} {ClockName(clock)}{(end < limit.Value ? ", past midnight" : "")}."
                 : $"enter only from {Clock(limit.Value)} {ClockName(clock)}, no end set.",
-            OutlineLimitKind.MaxDailyLoss => $"close everything and stop entering for the day after losing {Num(limit.Value)} percent of the day's starting equity, open loss included.",
-            OutlineLimitKind.MaxDrawdownHalt => $"close everything and stop entering for good when closed equity is {Num(limit.Value)} percent below its best.",
+            OutlineLimitKind.MaxDailyLoss => $"if the day's loss reaches {Num(limit.Value)} percent of the equity at the start of the day, close everything and take no more entries until the next day. An open trade's loss counts.",
+            OutlineLimitKind.MaxDrawdownHalt => $"if closed equity falls {Num(limit.Value)} percent below its best, close everything and take no more entries for good. Only closed trades count, an open trade's loss does not.",
             OutlineLimitKind.WaitBarsAfterLoss => $"after a losing trade, wait {Count(limit.Value, "bar", "bars")} before entering again.",
             OutlineLimitKind.MaxTradesPerDay => $"at most {Count(limit.Value, "trade", "trades")} a day.",
             _ => limit.Kind.ToString() + "."
@@ -481,7 +481,7 @@ public static class OutlineSentences
         string second = string.IsNullOrWhiteSpace(leaf.SecondSignalDescriptorId)
             ? "its second line"
             : LineWords(catalog, leaf.SecondSignalDescriptorId, leaf.SecondParameters)
-              + (catalog != null && !string.IsNullOrWhiteSpace(leaf.SecondTimeframe)
+              + (!string.IsNullOrWhiteSpace(leaf.SecondTimeframe)
                  && !string.Equals(leaf.SecondTimeframe, leaf.Timeframe, StringComparison.Ordinal)
                     ? $", {SignalLineNames.TimeframeWord(leaf.SecondTimeframe)}" : "");
         string v = Num(leaf.Value);
@@ -517,7 +517,6 @@ public static class OutlineSentences
             _ => leaf.Operator.ToString()
         };
         string tf = string.IsNullOrWhiteSpace(leaf.Timeframe) ? ""
-            : catalog == null ? $" on {leaf.Timeframe}"
             : $" on the {SignalLineNames.TimeframeWord(leaf.Timeframe)} chart";
         return NoEmDash($"{id} {what}{tf}");
     }

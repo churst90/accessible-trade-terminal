@@ -206,7 +206,7 @@ public sealed class OutlineChecker
                     if (limit.EndValue is not { } end)
                         problems.Add(new OutlineProblem(limitPlace, "the trading hours have no end."));
                     else if (limit.Value < 0 || limit.Value >= 1440 || end < 0 || end >= 1440)
-                        problems.Add(new OutlineProblem(limitPlace, "the hours must be between 00:00 and 23:59."));
+                        problems.Add(new OutlineProblem(limitPlace, "the hours must be between 0:00 and 23:59."));
                     else if (Math.Abs(end - limit.Value) < 1e-9)
                         problems.Add(new OutlineProblem(limitPlace, "the trading hours start and end at the same time."));
                     break;

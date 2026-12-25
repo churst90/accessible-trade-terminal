@@ -126,6 +126,20 @@ public sealed class OutlineSignalNamesTests
     public void A_timeframe_reads_as_a_word() =>
         Assert.Equal("RSI is above 70 on the 4-hour chart", Words(Leaf("Rsi.Value", tf: "4h")));
 
+    [Theory]
+    [InlineData("1d", "daily")]
+    [InlineData("1w", "weekly")]
+    [InlineData("4h", "4-hour")]
+    [InlineData("1h", "hourly")]
+    public void A_non_chart_timeframe_always_adds_the_on_the_chart_suffix_with_or_without_a_catalog(string tf, string word)
+    {
+        string suffix = $" on the {word} chart";
+        Assert.EndsWith(suffix, Words(Leaf("Rsi.Value", tf: tf)));
+        Assert.EndsWith(suffix, OutlineSentences.LeafWords(Leaf("Rsi.Value", tf: tf)));
+        Assert.DoesNotContain(" on 1", OutlineSentences.LeafWords(Leaf("Rsi.Value", tf: tf)));
+        Assert.DoesNotContain(" chart", Words(Leaf("Rsi.Value")));
+    }
+
     [Fact]
     public void A_second_line_is_named()
     {
@@ -175,7 +189,7 @@ public sealed class OutlineSignalNamesTests
         var line = OutlineSentences.Lines(outline, null, Cat).Single(l => l.Place == "Condition Oversold");
         Assert.StartsWith("Oversold: all of RSI is below 30 on the daily chart", line.Sentence);
         Assert.StartsWith("Oversold: all of RSI is below 30 on the daily chart", line.Detail);
-        Assert.StartsWith("Oversold: all of Rsi.Value is below 30 on 1d",
+        Assert.StartsWith("Oversold: all of Rsi.Value is below 30 on the daily chart",
             OutlineSentences.Lines(outline).Single(l => l.Place == "Condition Oversold").Sentence);
     }
 }
