@@ -63,7 +63,8 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
 
     public Task<IndicatorCheckOutcome> CheckAsync(string source)
     {
-        var kind = PineCompiler.Check(source, _library).Kind;
+        // The kind comes from the declaration call alone, so the libraries are not bound here.
+        var kind = PineCompiler.Check(source).Kind;
         if (kind == PineScriptKind.Strategy)
             return Task.FromResult(new IndicatorCheckOutcome(false, null,
                 Array.Empty<IndicatorProblem>(), Array.Empty<string>(), Array.Empty<string>(),

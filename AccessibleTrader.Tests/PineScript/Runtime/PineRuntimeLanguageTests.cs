@@ -130,6 +130,20 @@ public class PineRuntimeLanguageTests
     }
 
     [Fact]
+    public void APlaceholderMayRepeatInOneTuple()
+    {
+        // TradingView's ta library: [requestedPosVol, requestedNegVol, requestedDelta, _, _] = ...
+        var runner = PineRuntimeTestSupport.Run(
+            "//@version=6\nindicator(\"t\")\nf() => [3, \"x\", 7, 9.5]\n[a, _, b, _] = f()\nplot(a, \"a\")\nplot(b, \"b\")", 2);
+        Assert.Equal(new[] { 3.0, 3.0 }, PineRuntimeTestSupport.Plot(runner, "a"));
+        Assert.Equal(new[] { 7.0, 7.0 }, PineRuntimeTestSupport.Plot(runner, "b"));
+
+        var named = AccessibleTrader.Core.PineScript.Semantics.PineCompiler.Check(
+            "//@version=6\nindicator(\"t\")\nf() => [3, 7]\n[a, a] = f()\nplot(a)");
+        Assert.Contains(named.Diagnostics, d => d.Message.StartsWith("a is already declared on line 4"));
+    }
+
+    [Fact]
     public void IfExpressionValueAndFloatDefault()
     {
         var v = V("//@version=6\nindicator(\"t\")\nx = if bar_index % 2 == 0\n    5\nplot(x, \"x\")", "x", 3);

@@ -42,6 +42,9 @@ internal static class PineLexerLines
     private static bool LineStartsNewStatement(List<PineToken> raw, int startIndex)
     {
         var first = raw[startIndex];
+        // No statement begins with a closing bracket: `) =>` on its own line (TradingView's
+        // style for a long function header) closes the header, it does not start a line.
+        if (first.Kind is PineTokenKind.RParen or PineTokenKind.RBracket) return false;
         if (IsStatementKeyword(first.Kind)) return true;
         if (first.Kind == PineTokenKind.Name &&
             (first.Text == "type" || first.Text == "enum") &&

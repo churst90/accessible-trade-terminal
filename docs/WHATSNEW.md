@@ -16,6 +16,8 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   Each library is listed with what it offers and which of your scripts use it. A script whose
   library is missing says so when you Check it, and offers a Fill in button for the path. Replacing
   or deleting a library reloads the scripts that import it and recalculates their charts.
+  TradingView's own `ta` library runs and gives TradingView's values, and scripts written in
+  TradingView's own style (such as `// @version=6` with a space) now check.
 - **A Pine Script indicator's alerts can be set.** In the alerts manager (Alt+J), each
   `alertcondition` is offered as "Is true" with its message, and a script's `alert()` calls as
   "Any alert() call", said in the script's own words as often as the script asks.

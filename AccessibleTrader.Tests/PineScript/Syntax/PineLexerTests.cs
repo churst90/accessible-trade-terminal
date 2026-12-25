@@ -95,6 +95,24 @@ public class PineLexerTests
     }
 
     [Fact]
+    public void AnAnnotationMayHaveSpacesAfterTheSlashes()
+    {
+        // TradingView's own RelativeValue library begins "// @version=6".
+        var result = PineLexer.Lex("// @version=6\n//\t@description Foo\n// note @version=5\n");
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(2, result.Annotations.Count);
+        Assert.Equal("version", result.Annotations[0].Name);
+        Assert.Equal("6", result.Annotations[0].Text);
+        Assert.Equal("description", result.Annotations[1].Name);
+        var comment = Assert.Single(result.Comments);
+        Assert.Equal("// note @version=5", comment.Text);
+
+        var tree = PineParser.Parse("// @version=6\nindicator(\"x\")\nplot(close)\n");
+        Assert.Equal(6, tree.Version);
+        Assert.Empty(tree.Diagnostics);
+    }
+
+    [Fact]
     public void ColourTokenKeepsSourceText()
     {
         var result = PineLexer.Lex("#FF000080 #ff00aa");

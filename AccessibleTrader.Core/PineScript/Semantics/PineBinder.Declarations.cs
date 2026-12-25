@@ -270,7 +270,11 @@ public sealed partial class PineBinder
                 DeclarationNode = tuple,
                 IsGlobal = CurrentScope == _global,
             };
-            var declared = Declare(CurrentScope, tuple.Names[i], symbol, span);
+            // `_` is a placeholder and may be repeated in one tuple ([a, _, _] = f(), as
+            // TradingView's ta library does): a repeat gets its own slot, not a name.
+            bool repeatedPlaceholder = tuple.Names[i] == "_" &&
+                CurrentScope.Symbols.TryGetValue("_", out var earlier) && ReferenceEquals(earlier.DeclarationNode, tuple);
+            var declared = repeatedPlaceholder ? symbol : Declare(CurrentScope, tuple.Names[i], symbol, span);
             tupleSymbols.Add(declared);
             first ??= declared;
         }

@@ -319,6 +319,28 @@ public class PineBinderTypeTests
         Assert.Equal("plot_display", t.Name);
     }
 
+    [Fact]
+    public void ALowerTimeframeRequestForATupleGivesATupleOfArrays()
+    {
+        // TradingView's ta library: [posVolArray, negVolArray, _] = request.security_lower_tf(..., [a, b, c]).
+        var a = TypeOf("[a, b] = request.security_lower_tf(syminfo.tickerid, \"1\", [close, volume])\nv = a");
+        Assert.Equal(PineTypeKind.Array, a.Kind);
+        Assert.Equal(PineTypeKind.Float, a.ElementType.Kind);
+        var single = TypeOf("v = request.security_lower_tf(syminfo.tickerid, \"1\", close)");
+        Assert.Equal(PineTypeKind.Array, single.Kind);
+    }
+
+    [Fact]
+    public void ABranchOfEachDisplayKindGivesPlotDisplay()
+    {
+        // TradingView's RelativeValue library: show ? display.all : display.data_window.
+        var t = TypeOf("v = close > open ? display.all : display.data_window");
+        Assert.Equal(PineTypeKind.Unique, t.Kind);
+        Assert.Equal("plot_display", t.Name);
+        var flipped = TypeOf("v = close > open ? display.data_window : display.all");
+        Assert.Equal("plot_display", flipped.Name);
+    }
+
 
     [Fact]
     public void TypeOfRequiresTheSameSyntaxNodeInstance()

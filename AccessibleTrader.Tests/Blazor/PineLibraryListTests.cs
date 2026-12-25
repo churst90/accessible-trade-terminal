@@ -221,6 +221,43 @@ public class PineLibraryListTests
     }
 
     [Fact]
+    public void A_delete_that_cannot_be_saved_says_why_and_returns_to_the_delete_button()
+    {
+        using var h = new BlazorTestHarness();
+        h.PineLibrary.AddLibrary("cody/MathLib/1", MathLib);
+        var cut = Open(h);
+        var feedback = Listen(h);
+        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        h.WaitForFocus("pine-lib-delete-cancel");
+
+        string file = Assert.Single(Directory.GetFiles(h.PineRoot, "*.json", SearchOption.AllDirectories));
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            cut.WaitForAssertion(() => cut.Find("#pine-lib-delete-confirm").Click());
+            cut.WaitForAssertion(() => Assert.Equal("The library list could not be saved, so the library was not deleted.", feedback.Last().Message));
+        }
+        Assert.Empty(cut.FindAll("#pine-lib-delete-box"));
+        Assert.Single(h.PineLibrary.Libraries);
+        h.WaitForFocus("pine-lib-cody-mathlib-1-delete");
+    }
+
+    [Fact]
+    public void A_library_deleted_elsewhere_closes_its_confirm_box_and_moves_focus_to_the_path_field()
+    {
+        using var h = new BlazorTestHarness();
+        h.PineLibrary.AddLibrary("cody/MathLib/1", MathLib);
+        var cut = Open(h);
+        var feedback = Listen(h);
+        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        h.WaitForFocus("pine-lib-delete-cancel");
+
+        h.PineLibrary.DeleteLibrary("cody/MathLib/1");
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-lib-delete-box")));
+        Assert.Contains(feedback, f => f.Message == "cody/MathLib/1 is no longer in the list.");
+        h.WaitForFocus("pine-lib-path");
+    }
+
+    [Fact]
     public void A_pasted_source_not_yet_added_is_not_lost_to_open_or_escape_without_a_warning()
     {
         using var h = new BlazorTestHarness();

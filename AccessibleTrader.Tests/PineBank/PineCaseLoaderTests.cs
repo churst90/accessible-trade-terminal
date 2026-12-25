@@ -181,6 +181,44 @@ public class PineCaseLoaderTests
     }
 
     [Fact]
+    public void Libraries_load_by_import_path_and_the_att_engine_runs_a_script_importing_one()
+    {
+        using var tmp = new TempTree();
+        const string lib = "//@version=6\nlibrary(\"MathLib\")\nexport triple(float x) => x * 3\n";
+        const string user = "//@version=6\nindicator(\"test\")\nimport cody/MathLib/1 as M\nplot(M.triple(close), \"p\")\n";
+        string withLib = WriteCase(tmp.Root, "with-lib", script: user,
+            json: DefaultJson("with-lib").Replace("\"interval_seconds\": 60,", "\"interval_seconds\": 60, \"libraries\": { \"cody/MathLib/1\": \"lib.pine\" },"));
+        File.WriteAllText(Path.Combine(withLib, "lib.pine"), lib);
+        string without = WriteCase(tmp.Root, "without-lib", script: user);
+
+        PineCase loaded = PineCaseLoader.Load(withLib);
+        Assert.Equal(lib, loaded.Libraries["cody/MathLib/1"]);
+        Assert.Empty(PineCaseLoader.Load(without).Libraries);
+
+        PineEngineResult run = new AttPineEngine().Run(loaded, CancellationToken.None);
+        Assert.Equal(PineEngineStatus.Ok, run.Status);
+        Assert.Equal(new[] { 31.5, 33.0 }, run.Plots!["p"]);
+        PineEngineResult missing = new AttPineEngine().Run(PineCaseLoader.Load(without), CancellationToken.None);
+        Assert.Equal(PineEngineStatus.Error, missing.Status);
+        Assert.Contains("The library cody/MathLib version 1 is not in your library list.", missing.Message);
+    }
+
+    [Theory]
+    [InlineData("{ \"cody/MathLib\": \"lib.pine\" }", "is not an import path")]
+    [InlineData("{ \"cody/MathLib/0\": \"lib.pine\" }", "is not an import path")]
+    [InlineData("{ \"cody/MathLib/1\": 3 }", "must name a file")]
+    [InlineData("{ \"cody/MathLib/1\": \"gone.pine\" }", "gone.pine: file is missing")]
+    [InlineData("[\"lib.pine\"]", "must be an object")]
+    public void A_library_entry_that_cannot_be_read_is_refused_naming_it(string libraries, string expected)
+    {
+        using var tmp = new TempTree();
+        string dir = WriteCase(tmp.Root, "bad-lib",
+            json: DefaultJson("bad-lib").Replace("\"interval_seconds\": 60,", $"\"interval_seconds\": 60, \"libraries\": {libraries},"));
+        File.WriteAllText(Path.Combine(dir, "lib.pine"), "//@version=6\nlibrary(\"MathLib\")\nexport f(float x) => x\n");
+        AssertRefused(dir, "bad-lib", expected);
+    }
+
+    [Fact]
     public void Last_bar_forming_loads_and_defaults_to_false()
     {
         using var tmp = new TempTree();

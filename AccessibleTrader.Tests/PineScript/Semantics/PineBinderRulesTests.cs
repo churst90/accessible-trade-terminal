@@ -40,6 +40,7 @@ public class PineBinderRulesTests
             ("string plus string", "v = \"a\" + \"b\"", 6, "indicator(\"t\")"),
             ("display constants subtract", "plot(close, display = display.all - display.price_scale)", 6, "indicator(\"t\")"),
             ("display simple constant for plot", "plot(close, display = display.none)", 6, "indicator(\"t\")"),
+            ("display branches of both kinds", "show = input.bool(true)\nd(s) => s ? display.all : display.data_window\nplot(close, display = d(show))", 6, "indicator(\"t\")"),
             ("v5 number condition", "if 1\n    x = 1", 5, "indicator(\"t\")"),
             ("v6 bool condition", "if close > open\n    x = 1", 6, "indicator(\"t\")"),
             ("v6 explicit comparison", "if not (close == 0)\n    x = 1", 6, "indicator(\"t\")"),

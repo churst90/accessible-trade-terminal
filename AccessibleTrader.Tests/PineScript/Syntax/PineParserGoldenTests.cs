@@ -143,6 +143,25 @@ public class PineParserGoldenTests
     }
 
     [Fact]
+    public void ALongFunctionHeaderMayCloseOnALineOfItsOwn()
+    {
+        // TradingView's RelativeValue library writes long headers this way.
+        var tree = PineParserTestSupport.Parse(
+            "export averageAtTime(",
+            "    series float source, simple int length = 5",
+            ") =>",
+            "    source * length",
+            "[a, b] = [",
+            "    1, 2",
+            "]");
+        Assert.Empty(tree.Diagnostics);
+        Assert.Equal(
+            "(func export averageAtTime (param {series float} source) (param {simple int} length 5) (block (* source length)))\n" +
+            "(tdecl (a b) (tuple 1 2))",
+            PineSyntaxDump.Statements(tree));
+    }
+
+    [Fact]
     public void LinesIndentedByNonMultipleOfFourContinuePreviousLine()
     {
         Assert.Equal("(decl x (* a b))", PineParserTestSupport.Dump("x = a", "  * b"));

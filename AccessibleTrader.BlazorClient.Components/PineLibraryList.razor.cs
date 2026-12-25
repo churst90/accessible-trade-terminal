@@ -43,14 +43,19 @@ public partial class PineLibraryList : IDisposable
         Backend.Changed += OnBackendChanged;
     }
 
-    private void OnBackendChanged() => _ = InvokeAsync(() =>
+    private void OnBackendChanged() => _ = InvokeAsync(async () =>
     {
-        if (_deleteArm != null && !Libraries.Any(l => l.Path == _deleteArm.Path))
+        bool armGone = _deleteArm != null && !Libraries.Any(l => l.Path == _deleteArm.Path);
+        if (armGone)
         {
-            Say(FeedbackType.StateChange, $"{_deleteArm.Path} is no longer in the list.");
+            Say(FeedbackType.StateChange, $"{_deleteArm!.Path} is no longer in the list.");
             _deleteArm = null;
         }
         StateHasChanged();
+        if (!armGone) return;
+        // Focus was in the confirm box, which is gone with the library.
+        await Task.Yield();
+        await FocusAsync("pine-lib-path");
     });
 
     // "cody/MathLib/1" -> "cody-mathlib-1": letters and digits only, so the id is a valid selector.

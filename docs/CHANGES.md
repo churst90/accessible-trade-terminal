@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: TradingView's own `ta` library runs, and its values match TradingView's** (2026-12-25, Pine phase 8
+  part 3, not heard). A bank script that imports `TradingView/ta/14` and plots 27 of its functions (dema, tema, a
+  second ema and rma, frama, kama, t3, trima, the Awesome Oscillator, Aroon up and down, stochastic k and d,
+  Supertrend and its direction, Ichimoku tenkan and kijun, Coppock, TRIX and its signal, the vortex lines, efficiency
+  ratio, ulcer index, ultimate oscillator, RMS and VHF) gives TradingView's values on every bar: 27 of 27 plots on
+  BITSTAMP:BTCUSD 4 hours (6,540 bars) and on BATS:AEP daily (16,348 bars), the worst difference about 1e-10. The
+  library imports `TradingView/RelativeValue`, so a library inside a library is covered too. Running TradingView's
+  code found five things we refused that TradingView accepts, all fixed: an annotation written with a space,
+  `// @version=6` (TradingView's own libraries are written that way; it was read as a plain comment, so the script
+  had no version); a long function header that closes with `) =>` on a line of its own; `show ? display.all :
+  display.data_window` (a plain display and a plot display in one conditional); `request.security_lower_tf` asked
+  for a tuple, which gives a tuple of arrays; and `_` used more than once in one tuple, `[a, _, _] = f()`. The bank
+  harness takes libraries: a case's `case.json` may list `"libraries": {"TradingView/ta/14": "lib-ta-14.pine"}`, the
+  loader reads each file and refuses a path that is not `user/name/version`, a value that is not a file name, a
+  missing file and a list that is not an object, and the ATT engine checks the script against them. The library
+  sources and TradingView's values stay in the gitignored `pine-bank`; only the harness is committed. The rest of
+  the local bank is unchanged (38 of 42 cases match; the 4 others are phase 9's known warm-up and live last bar
+  differences and one live-bar `isnew`). Caveats: TradingView serves only a published library's latest version,
+  so the case runs RelativeValue version 4 where ta 14 imports version 3 (only `relativeVolume` uses it, and the
+  script does not call it); `request.security_lower_tf` now types but still stops a script with "not available in
+  the terminal yet". Also fixed: a library deleted elsewhere while its delete question was open closed the
+  question and left focus on the Cancel button that had gone; focus now moves to the Import path field. The check
+  of a script's kind (indicator, strategy or library) no longer binds the libraries, since the kind comes from the
+  declaration alone. Tests: `PineLexerTests`, `PineParserGoldenTests`, `PineBinderTypeTests`, `PineBinderRulesTests`,
+  `PineRuntimeLanguageTests` (one each for the five), `PineCaseLoaderTests` (libraries load and run; five refusals)
+  and two new `Blazor/PineLibraryListTests` (a delete that cannot be saved; a library deleted elsewhere); 19 sabotages red in Debug and Release.
+
 - **Pine Script libraries: a script that imports a library runs once you add the library** (2026-12-25, Pine
   phase 8 parts 1 and 2, not heard). The Pine Script tab of Custom indicators (Alt+Comma) has a **Pine libraries**
   section under the source field: an Import path field (`LuxAlgo/MathHelpers/2`), a Library source field and **Add

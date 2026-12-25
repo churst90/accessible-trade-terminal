@@ -15,7 +15,13 @@ public sealed class AttPineEngine : IPineBankEngine
         if (ct.IsCancellationRequested)
             return new PineEngineResult(PineEngineStatus.Error, null, "The run was cancelled.", stopwatch.Elapsed);
 
-        PineBoundScript bound = PineCompiler.Check(c.Script);
+        var libraries = new PineLibrarySourceMap();
+        foreach (var (path, source) in c.Libraries)
+        {
+            var parts = path.Split('/');
+            libraries.Add(parts[0], parts[1], int.Parse(parts[2], CultureInfo.InvariantCulture), source);
+        }
+        PineBoundScript bound = PineCompiler.Check(c.Script, libraries);
         if (bound.Diagnostics.Count > 0)
         {
             string message = string.Join("; ", bound.Diagnostics.Take(5).Select(d =>

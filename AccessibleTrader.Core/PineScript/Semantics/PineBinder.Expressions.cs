@@ -647,6 +647,9 @@ public sealed partial class PineBinder
                 : PineTypeKind.Int;
             return PineValueType.Primitive(kind, qualifier);
         }
+        // `show ? display.all : display.data_window`: a simple display fits where any display does.
+        if (IsDisplayType(a) && IsDisplayType(b) && a.Name != b.Name)
+            return PineValueType.With(a.Name == "plot_display" ? a : b, qualifier);
         if (a.Kind != b.Kind || a.Name != b.Name) return null;
         if (a.Kind is PineTypeKind.Array or PineTypeKind.Matrix)
         {

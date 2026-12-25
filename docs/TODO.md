@@ -526,8 +526,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
 - [ ] **Pine phase 8, libraries.** Parts 1 (binder and runtime) and 2 (the Pine libraries section, store,
   reload, Strategies check) are done in tests (2026-12-25, see CHANGES), not heard. To hear: add a library on the
   Pine Script tab, Fill in from a script that imports it, replace it and hear the reload count, delete it and hear
-  the question; whether an add error's speech and the focus move to the field talk over each other. Left: part 3,
-  a bank case against TradingView with a public library (kept in `pine-bank`, never committed); the Strategies
+  the question; whether an add error's speech and the focus move to the field talk over each other, and the same
+  for a library deleted elsewhere while its question is open ("cody/MathLib/1 is no longer in the list.", then
+  focus moves to Import path; the lead review asks whether the move cuts the sentence off). Part 3 is done
+  (2026-12-25): TradingView's `ta` library version 14 matches TradingView on 27 of 27 plots on BTC 4 hours and AEP
+  daily (cases in the gitignored `pine-bank`). Left: the Strategies
   window has no place to add a library (uses the Custom indicators list); every script with any import reloads on
   any library change, not only its importers' (cheap now, revisit if lists grow).
 - [ ] **Pine phase 10, drawings and tables.** Parts 1 and 2 are done in tests (2026-12-25, see CHANGES), not heard
@@ -785,6 +788,10 @@ shapes are in the archive (the 2026-11-21 block at its end).
     `PineInputListTests.Reset_after_refused_custom_timeframe_text_leaves_nothing_behind` once in a separate run
     (message not captured). Fix the two stale-handler tests by finding the element again after each render, and
     run the performance test alone (or raise its budget) if CI ever trips it.
+  - **Local, 2026-12-25, once**: `PineStrategyBitstampRegressionTests...(name: "02-pyramiding")` failed in a Pine
+    filter run while a sabotage run loaded the machine (message not captured); the test has no time limit and
+    nothing on its path is shared between tests that we found, and four reruns of the same filter were green.
+    Unverified; capture the message if it recurs.
   - **It recurred on CI** (4def4063, xunit run 46170939862 attempt 1, 2026-11-28: `Assert.Contains`
     looked for "DIA" in ["AAVE/USD", "BTC/USD"], so the stock tab got the crypto list), with two
     `SettledEventDispatchTests.A_trigger_fired_while_the_renderer_is_busy_has_run_its_handler_when_it_returns`

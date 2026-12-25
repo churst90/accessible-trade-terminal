@@ -59,6 +59,8 @@ public static class PineCaseLoader
             try { script = File.ReadAllText(scriptPath, Encoding.UTF8); }
             catch (Exception ex) { throw Error(folderName, fullFolder, scriptFile, "cannot be read: " + ex.Message, ex); }
 
+            var libraries = OptionalLibraries(root, folderName, fullFolder);
+
             string capturePath = Path.Combine(fullFolder, captureFile);
             if (!File.Exists(capturePath))
                 throw Error(folderName, fullFolder, captureFile, "file is missing");
@@ -155,6 +157,7 @@ public static class PineCaseLoader
                 SymbolInfo = symbolInfo,
                 LastBarForming = lastBarForming,
                 Script = script,
+                Libraries = libraries,
                 Bars = bars,
                 PlotValues = plotValues,
             };
@@ -204,6 +207,33 @@ public static class PineCaseLoader
         if (el.ValueKind != JsonValueKind.String)
             throw Error(folderName, fullFolder, file, $"field '{name}' must be a string");
         return el.GetString() ?? "";
+    }
+
+    // "libraries": { "TradingView/ta/7": "lib-ta-7.pine" }: each file sits in the case folder.
+    private static IReadOnlyDictionary<string, string> OptionalLibraries(JsonElement root, string folderName, string fullFolder)
+    {
+        var libraries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!root.TryGetProperty("libraries", out JsonElement el) || el.ValueKind == JsonValueKind.Null)
+            return libraries;
+        if (el.ValueKind != JsonValueKind.Object)
+            throw Error(folderName, fullFolder, "case.json", "field 'libraries' must be an object of import path to file");
+        foreach (var entry in el.EnumerateObject())
+        {
+            var parts = entry.Name.Split('/');
+            if (parts.Length != 3 || parts[0].Length == 0 || parts[1].Length == 0 ||
+                !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int version) || version < 1)
+                throw Error(folderName, fullFolder, "case.json",
+                    $"field 'libraries': '{entry.Name}' is not an import path such as TradingView/ta/7");
+            if (entry.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(entry.Value.GetString()))
+                throw Error(folderName, fullFolder, "case.json", $"field 'libraries': '{entry.Name}' must name a file");
+            string file = entry.Value.GetString()!;
+            string path = Path.Combine(fullFolder, file);
+            if (!File.Exists(path))
+                throw Error(folderName, fullFolder, file, "file is missing");
+            try { libraries[entry.Name] = File.ReadAllText(path, Encoding.UTF8); }
+            catch (Exception ex) { throw Error(folderName, fullFolder, file, "cannot be read: " + ex.Message, ex); }
+        }
+        return libraries;
     }
 
     private static bool OptionalBool(JsonElement root, string name, string folderName, string fullFolder, string file)

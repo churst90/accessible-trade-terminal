@@ -28,6 +28,8 @@ public sealed class PineCase
     // The capture's last bar was still forming, so TradingView had run it as live updates.
     public bool LastBarForming { get; init; }
     public required string Script { get; init; }
+    // The libraries the script imports, by import path ("TradingView/ta/7"), with their sources.
+    public IReadOnlyDictionary<string, string> Libraries { get; init; } = new Dictionary<string, string>();
     public required IReadOnlyList<PineBar> Bars { get; init; }
     public required IReadOnlyDictionary<string, double[]> PlotValues { get; init; }
 }

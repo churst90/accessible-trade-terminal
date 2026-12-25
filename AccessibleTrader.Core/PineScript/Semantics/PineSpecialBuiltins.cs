@@ -301,9 +301,14 @@ internal static class PineSpecialBuiltins
         {
             seriesType = PineValueType.With(type, PineQualifier.Series);
         }
-        result = name == "request.security_lower_tf"
-            ? PineValueType.Array(seriesType)
-            : seriesType;
+        if (name != "request.security_lower_tf")
+            result = seriesType;
+        else if (seriesType.Kind == PineTypeKind.Tuple)
+            // A tuple of values gives a tuple of arrays, one array per value.
+            result = PineValueType.Tuple(
+                seriesType.Arguments.Select(t => PineValueType.Array(t)).ToList(), PineQualifier.Series);
+        else
+            result = PineValueType.Array(seriesType);
         return true;
     }
 

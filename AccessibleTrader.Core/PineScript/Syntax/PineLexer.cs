@@ -322,9 +322,13 @@ public sealed class PineLexer
             Step();
         string text = _source.Substring(start, _offset - start);
         var span = SpanFrom(start, sl, sc, _offset);
-        if (text.StartsWith("//@", StringComparison.Ordinal))
+        // TradingView reads "// @version=6" (its own published libraries are written that
+        // way) the same as "//@version=6", so spaces after the slashes are skipped.
+        int at = 2;
+        while (at < text.Length && text[at] is ' ' or '\t') at++;
+        if (at < text.Length && text[at] == '@')
         {
-            int p = 3;
+            int p = at + 1;
             int nameStart = p;
             while (p < text.Length && (IsNameContinue(text[p]) || text[p] == '-')) p++;
             if (p > nameStart)
