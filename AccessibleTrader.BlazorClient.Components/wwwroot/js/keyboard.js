@@ -658,6 +658,16 @@ window.accessibleTrader = {
             if (isTextEntry && e.ctrlKey && !e.altKey && !isAltGr &&
                 TEXT_EDITING_CHORD_KEYS.indexOf(textChordKey(e)) >= 0) return;
 
+            // The Strategies outline owns Alt+Up, Alt+Down (move a line) and Ctrl+Z (undo) while
+            // focus is on a non-text control inside it (data-owns-keys="outline"). Without this
+            // the capture-phase handler cancelled the keydown and Blazor never saw it. Nothing
+            // is lost: chart Ctrl+Z is chart-scoped and a modal blocks it anyway.
+            if (!isAltGr && e.target.closest && e.target.closest('[data-owns-keys="outline"]')) {
+                const k = (e.key || '').toLowerCase();
+                if ((e.altKey && !e.ctrlKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) ||
+                    (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'z')) return;
+            }
+
             // A Shift-modified arrow belongs to the field it is pressed in, Alt or no Alt.
             //
             // Shift+Arrow nudges a drawing anchor (it was Alt+Shift+Arrow until 2026-09-03;
