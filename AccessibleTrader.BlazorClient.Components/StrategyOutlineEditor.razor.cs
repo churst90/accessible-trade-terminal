@@ -390,10 +390,32 @@ public partial class StrategyOutlineEditor : IDisposable
     private void UndoNow()
     {
         if (_undo.Count == 0) { Speak(FeedbackType.Error, "Nothing to undo."); return; }
+        var before = AllLines.Select(l => (l.Place, l.Sentence)).ToList();
         _work = _undo[^1]; _undo.RemoveAt(_undo.Count - 1); _check = null; _problemAt = -1;
         _form = null;
         foreach (var s in Sections) _cur[s] = Math.Clamp(_cur[s], 0, Math.Max(Count(s) - 1, 0));
-        Speak(FeedbackType.StateChange, "Undone.");
+        var after = AllLines.Select(l => (l.Place, l.Sentence)).ToList();
+        Speak(FeedbackType.StateChange, "Undone." + UndoDetail(before, after));
+    }
+
+    private static string UndoDetail(List<(string Place, string Sentence)> before, List<(string Place, string Sentence)> after)
+    {
+        if (after.Count > before.Count)
+        {
+            var back = after.FirstOrDefault(a => before.All(b => b.Sentence != a.Sentence));
+            return back.Place != null ? $" {back.Place} is back." : "";
+        }
+        if (after.Count < before.Count)
+        {
+            var gone = before.FirstOrDefault(b => after.All(a => a.Sentence != b.Sentence));
+            return gone.Place != null ? $" {gone.Place} is gone." : "";
+        }
+        if (before.Select(b => b.Sentence).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(after.Select(a => a.Sentence).OrderBy(x => x, StringComparer.Ordinal))
+            && !before.Select(b => b.Sentence).SequenceEqual(after.Select(a => a.Sentence)))
+            return " Move reverted.";
+        for (int i = 0; i < after.Count; i++)
+            if (before[i].Sentence != after[i].Sentence) return $" {after[i].Place} reverted.";
+        return "";
     }
 
     // ----- check ---------------------------------------------------------------------------
@@ -404,7 +426,9 @@ public partial class StrategyOutlineEditor : IDisposable
         _problemAt = -1;
         int n = _check.Problems.Count;
         Speak(n == 0 ? FeedbackType.StateChange : FeedbackType.Info,
-            n == 0 ? "Checked. No problems." : $"Checked. {n} {(n == 1 ? "problem" : "problems")}. Press F8 to go to the first.");
+            n == 0 ? "Checked. No problems."
+                : n == 1 ? $"1 problem. It is {_check.Problems[0]}. Press F8 to go to it."
+                : $"{n} problems. The first is {_check.Problems[0]}. Press F8 to go to it.");
     }
 
     private async Task NextProblemAsync(int dir)
@@ -594,8 +618,8 @@ public partial class StrategyOutlineEditor : IDisposable
                     new("auto", "Start with the app", "select", yn),
                     new("ha", "Signals on Heikin Ashi", "select", yn),
                     new("equity", "Notional equity", "number"),
-                    new("pyramid", "Entries open at once on a side", "number"),
-                    new("fill", "Fill rules", "select", EnumOptions<FillRules>()),
+                    new("pyramid", "Entries open at once, per side", "number"),
+                    new("fill", "When orders fill", "select", EnumOptions<FillRules>()),
                 };
             case "condition":
                 var f = new List<Field> { new("name", "Name", "text"), new("kind", "Kind", "select", EnumOptions<ConditionKind>()) };
@@ -618,7 +642,7 @@ public partial class StrategyOutlineEditor : IDisposable
                     m.Add(new("tf", "Timeframe, blank for the chart's own", "text"));
                 }
                 m.Add(new("points", "Points", "number"));
-                m.Add(new("bars", "Bars after the one before it", "number"));
+                m.Add(new("bars", "Bars to wait after the previous member", "number"));
                 return m;
             case "entry":
                 return new Field[]
@@ -637,7 +661,7 @@ public partial class StrategyOutlineEditor : IDisposable
                         x.Add(new("stopkind", "Stop at", "select", new[] { ("PercentOfPrice", "a percent of price"), ("AtrMultiple", "a multiple of ATR"), ("BelowSwingLow", "below the recent swing low"), ("Fixed", "a fixed price") }));
                         if (V("stopkind") == "PercentOfPrice") x.Add(new("percent", "Percent", "number"));
                         if (V("stopkind") == "AtrMultiple") { x.Add(new("atrmult", "ATR multiple", "number")); x.Add(new("atrperiod", "ATR period", "number")); }
-                        if (V("stopkind") == "BelowSwingLow") x.Add(new("lookback", "Look back bars", "number"));
+                        if (V("stopkind") == "BelowSwingLow") x.Add(new("lookback", "Bars to look back", "number"));
                         if (V("stopkind") == "Fixed") x.Add(new("fixed", "Price", "number"));
                         break;
                     case "Targets": x.Add(new("multiple", "Target, in times the risk", "number")); break;
@@ -653,7 +677,17 @@ public partial class StrategyOutlineEditor : IDisposable
         }
     }
 
-    private void SetVal(string key, ChangeEventArgs e) { _vals[key] = e.Value?.ToString() ?? ""; _formError = null; }
+    private void SetVal(string key, ChangeEventArgs e)
+    {
+        var before = Fields().Select(f => (f.Key, f.Label)).ToList();
+        _vals[key] = e.Value?.ToString() ?? ""; _formError = null;
+        var after = Fields().Select(f => (f.Key, f.Label)).ToList();
+        // A choice that adds or removes fields says so, since nothing else tells a screen reader user the form changed.
+        var added = after.Where(a => before.All(b => b.Key != a.Key)).Select(a => a.Label).ToList();
+        int removed = before.Count(b => after.All(a => a.Key != b.Key));
+        if (added.Count > 0) Speak(FeedbackType.Info, $"Now {added.Count} more {(added.Count == 1 ? "field" : "fields")}: {string.Join(", ", added)}.");
+        else if (removed > 0) Speak(FeedbackType.Info, $"Now {removed} fewer {(removed == 1 ? "field" : "fields")}.");
+    }
 
     private bool TryNum(string key, out double d) =>
         double.TryParse(V(key), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
@@ -847,7 +881,9 @@ public partial class StrategyOutlineEditor : IDisposable
         var stash = _conditionStash; _conditionStash = null;
         OpenForm("condition", _fa, 0, false);
         if (stash != null) foreach (var kv in stash) _vals[kv.Key] = kv.Value;
-        _pendingFocus = "outline-members-list";
+        int n = _work!.Conditions[_fa].Members.Count;
+        _memberCur = Math.Clamp(_memberCur, 0, Math.Max(n - 1, 0));
+        _pendingFocus = n == 0 ? "outline-member-add-signal" : "outline-member-" + _memberCur;
     }
 
     private string MemberText(OutlineMember m)

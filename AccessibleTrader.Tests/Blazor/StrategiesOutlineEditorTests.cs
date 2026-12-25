@@ -156,7 +156,7 @@ public class StrategiesOutlineEditorTests
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
         r.Cut.Find("#outline-undo").Click();
         Assert.Contains("Trend up", Texts(r, "outline-list-Conditions")[0]);
-        Assert.Contains("Undone.", r.Spoken);
+        Assert.Contains(r.Spoken, x => x.StartsWith("Undone."));
     }
 
     [Fact]

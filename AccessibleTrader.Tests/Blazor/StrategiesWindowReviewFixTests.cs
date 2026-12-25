@@ -160,4 +160,98 @@ public class StrategiesWindowReviewFixTests
         r.Cut.WaitForAssertion(() => Assert.Equal("strategies-running-heading", StrategiesOutlineEditorTests.Focused(r).Last()));
         Assert.Equal("-1", r.Cut.Find("#strategies-running-heading").GetAttribute("tabindex"));
     }
+
+    // ----- S3, S4, S6, S11: markup of the editor ----------------------------------------------------
+
+    [Fact]
+    public void S3_The_action_row_is_a_group_not_a_toolbar_that_promises_arrow_keys()
+    {
+        var r = Open();
+        Assert.Equal("group", r.Cut.Find("#outline-toolbar").GetAttribute("role"));
+    }
+
+    [Fact]
+    public void S4_The_members_list_has_one_tab_stop_and_the_empty_case_says_so()
+    {
+        var r = StrategiesOutlineEditorTests.OpenWithSignals();
+        Key(r, "#outline-list-Conditions", "Enter");
+        Assert.Empty(r.Cut.FindAll("#outline-members-list"));
+        Assert.Equal("No members yet.", r.Cut.Find("#outline-members-empty").TextContent.Trim());
+        r.Cut.Find("#outline-member-add-signal").Click();
+        r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
+        r.Cut.Find("#outline-form").Submit();
+        Assert.Null(r.Cut.Find("#outline-members-list").GetAttribute("tabindex"));
+        Assert.Equal("0", r.Cut.Find("#outline-member-0").GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public void S4_Coming_back_from_a_member_form_focuses_the_member_and_Home_End_move_over_members()
+    {
+        var r = StrategiesOutlineEditorTests.OpenWithSignals();
+        Key(r, "#outline-list-Conditions", "Enter");
+        for (int i = 0; i < 2; i++)
+        {
+            r.Cut.Find("#outline-member-add-signal").Click();
+            r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
+            r.Cut.Find("#outline-form").Submit();
+        }
+        r.Cut.WaitForAssertion(() => Assert.Equal("outline-member-1", StrategiesOutlineEditorTests.Focused(r).Last()));
+        r.Cut.Find("#outline-member-1").KeyDown(new KeyboardEventArgs { Key = "Home" });
+        r.Cut.WaitForAssertion(() => Assert.Equal("outline-member-0", StrategiesOutlineEditorTests.Focused(r).Last()));
+        r.Cut.Find("#outline-member-0").KeyDown(new KeyboardEventArgs { Key = "End" });
+        r.Cut.WaitForAssertion(() => Assert.Equal("outline-member-1", StrategiesOutlineEditorTests.Focused(r).Last()));
+    }
+
+    [Fact]
+    public void S6_The_selected_row_has_a_visible_style_in_the_editor_lists()
+    {
+        var r = Open();
+        var sel = r.Cut.Find("#outline-list-Conditions [role=option][aria-selected=true]");
+        Assert.Contains("border-left:4px solid currentColor", sel.GetAttribute("style"));
+        var other = r.Cut.Find("#outline-list-Conditions [role=option][aria-selected=false]");
+        Assert.DoesNotContain("currentColor", other.GetAttribute("style"));
+    }
+
+    [Fact]
+    public void S11_The_form_labels_use_plain_words()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Properties", "Enter");
+        string html = r.Cut.Find("#outline-form").InnerHtml;
+        Assert.DoesNotContain("Entries open at once on a side", html);
+        Assert.DoesNotContain("Fill rules", html);
+    }
+
+    // ----- S7, S8, S9: what the editor says ------------------------------------------------------------
+
+    [Fact]
+    public void S7_A_choice_that_adds_a_field_names_the_new_field()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Conditions", "Enter");
+        r.Cut.Find("#outline-f-kind").Change("AtLeastPoints");
+        Assert.Contains("Now 1 more field: Points needed.", r.Spoken);
+    }
+
+    [Fact]
+    public void S8_The_check_summary_follows_the_design_wording()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Exits", "Delete");                              // an entry with no stop is a problem
+        r.Cut.Find("#outline-delete-confirm").Click();
+        r.Cut.Find("#outline-check").Click();
+        var said = r.Spoken.First(x => x.Contains("problem") && !x.StartsWith("Checked. No"));
+        Assert.Matches(@"^(Checked\. No problems\.|1 problem\. It is .+\. Press F8 to go to it\.|\d+ problems\. The first is .+\. Press F8 to go to it\.)$", said);
+    }
+
+    [Fact]
+    public void S9_Undo_says_what_changed_and_the_delete_button_names_the_line()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
+        r.Cut.Find("#outline-undo").Click();
+        Assert.Contains("Undone. Move reverted.", r.Spoken);
+        Key(r, "#outline-list-Conditions", "Delete");
+        Assert.Equal("Delete this line", r.Cut.Find("#outline-delete-confirm").TextContent.Trim());
+    }
 }
