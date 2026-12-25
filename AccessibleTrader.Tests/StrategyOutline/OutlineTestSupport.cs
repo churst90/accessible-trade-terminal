@@ -47,6 +47,21 @@ internal static class OutlineTestSupport
         StopAdjust: StopAdjustOnTp1.TrailByAtr,
         NotionalEquity: 54321.0);
 
+    /// <summary>The exits of <see cref="Risk"/> as an entry holds them.</summary>
+    public static IReadOnlyList<OutlineExit> Exits() => OutlineMigrator.ExitsFrom(Risk());
+
+    /// <summary>RiskPlan has list members, so two equal plans are not Equal(); compare them field by field.</summary>
+    public static void AssertSameRisk(RiskPlan expected, RiskPlan actual)
+    {
+        Assert.Equal(expected.Stop, actual.Stop);
+        Assert.Equal(expected.TpLadder.ToArray(), actual.TpLadder.ToArray());
+        Assert.Equal(expected.Sizing, actual.Sizing);
+        Assert.Equal(expected.Entry, actual.Entry);
+        Assert.Equal(expected.MinRewardRiskRatio, actual.MinRewardRiskRatio);
+        Assert.Equal(expected.StopAdjust, actual.StopAdjust);
+        Assert.Equal(expected.NotionalEquity, actual.NotionalEquity);
+    }
+
     public static StrategySpec Spec(
         ConditionNode conditions,
         RiskPlan? risk = null,
@@ -212,9 +227,9 @@ internal static class OutlineTestSupport
             "outline-1",
             "Outline",
             "Test outline",
-            new OutlineProperties(StrategyExecutionMode.Suggestion, false, false),
+            new OutlineProperties(StrategyExecutionMode.Suggestion, false, false, 10000.0, Risk().Sizing),
             conditions,
-            entries ?? new[] { new OutlineEntry(1, "Entry", OrderSide.Buy, entryCondition, Risk()) },
+            entries ?? new[] { new OutlineEntry(1, "Entry", OrderSide.Buy, entryCondition, Exits()) },
             limits ?? Array.Empty<OutlineLimit>(),
             notes ?? Array.Empty<string>(),
             roslyn,

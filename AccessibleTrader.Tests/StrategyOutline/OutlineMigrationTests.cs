@@ -155,7 +155,11 @@ public sealed class OutlineMigrationTests
         Assert.Equal(spec.UpdatedUtc, outline.UpdatedUtc);
         Assert.Equal(provenance, outline.Provenance);
         Assert.Null(outline.RoslynSource);
-        Assert.Empty(outline.Limits);
+        var limit = Assert.Single(outline.Limits);
+        Assert.Equal(OutlineLimitKind.MinRewardRisk, limit.Kind);
+        Assert.Equal(risk.MinRewardRiskRatio, limit.Value);
+        Assert.Equal(risk.NotionalEquity, outline.Properties.NotionalEquity);
+        Assert.Equal(risk.Sizing, outline.Properties.DefaultSizing);
         Assert.Empty(outline.Notes);
 
         var entry = Assert.Single(outline.Entries);
@@ -163,7 +167,9 @@ public sealed class OutlineMigrationTests
         Assert.Equal("Entry", entry.Name);
         Assert.Equal(OrderSide.Sell, entry.Side);
         Assert.Equal("Entry condition", entry.WhenCondition);
-        Assert.Same(risk, entry.Exits);
+        Assert.Equal(risk.Entry, entry.LegacyTrigger);
+        Assert.Equal(OutlineOrderType.Market, entry.Order);
+        OutlineTestSupport.AssertSameRisk(risk, new OutlineMigrator().ToSpec(outline).Risk);
         Assert.Equal("The old strategy asked for entry on pullback; this was never applied.", entry.Note);
     }
 

@@ -174,7 +174,7 @@ public sealed class OutlineEquivalenceTests
         var outline = new OutlineMigrator().Migrate(spec);
         var rebuilt = new OutlineMigrator().ToSpec(outline);
 
-        Assert.Equal(spec.Risk, rebuilt.Risk);
+        OutlineTestSupport.AssertSameRisk(spec.Risk, rebuilt.Risk);
 
         var inner = OutlineTestSupport.Evaluator();
         for (int i = 0; i < OutlineTestSupport.Bars.Count; i++)
@@ -217,7 +217,7 @@ public sealed class OutlineEquivalenceTests
         Assert.Equal(spec.SignalsOnHeikinAshi, rebuilt.SignalsOnHeikinAshi);
         Assert.Equal(spec.RoslynSource, rebuilt.RoslynSource);
         Assert.Equal(spec.Provenance, rebuilt.Provenance);
-        Assert.Equal(risk, rebuilt.Risk);
+        OutlineTestSupport.AssertSameRisk(risk, rebuilt.Risk);
     }
 
     // Outlines the migrator did not produce: their old-tree form must still mean the same thing.

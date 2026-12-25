@@ -110,17 +110,24 @@ public sealed class OutlineMigrator
 
         var entries = new List<OutlineEntry>
         {
-            new(1, "Entry", spec.Side, EntryConditionName, spec.Risk, entryNote)
+            new(1, "Entry", spec.Side, EntryConditionName, ExitsFrom(spec.Risk), entryNote,
+                Size: null, Order: OutlineOrderType.Market, LegacyTrigger: spec.Risk.Entry)
         };
+
+        var limits = new List<OutlineLimit>();
+        if (spec.Risk.MinRewardRiskRatio != 0)
+            limits.Add(new OutlineLimit(OutlineLimitKind.MinRewardRisk, spec.Risk.MinRewardRiskRatio));
 
         return new StrategyOutline(
             spec.Id,
             spec.Name,
             spec.Description,
-            new OutlineProperties(spec.ExecutionMode, spec.IsAutoActivate, spec.SignalsOnHeikinAshi),
+            new OutlineProperties(
+                spec.ExecutionMode, spec.IsAutoActivate, spec.SignalsOnHeikinAshi,
+                spec.Risk.NotionalEquity, spec.Risk.Sizing),
             conditions,
             entries,
-            Array.Empty<OutlineLimit>(),
+            limits,
             Array.Empty<string>(),
             spec.RoslynSource,
             spec.Provenance,
@@ -128,10 +135,24 @@ public sealed class OutlineMigrator
             spec.UpdatedUtc);
     }
 
+    /// <summary>The exits a RiskPlan holds: stop, targets, then breakeven or trail.</summary>
+    public static IReadOnlyList<OutlineExit> ExitsFrom(RiskPlan risk)
+    {
+        var exits = new List<OutlineExit> { new(OutlineExitKind.Stop, Stop: risk.Stop) };
+        if (risk.TpLadder.Count > 0)
+            exits.Add(new OutlineExit(OutlineExitKind.Targets, Rungs: risk.TpLadder));
+        if (risk.StopAdjust == StopAdjustOnTp1.MoveToBreakeven)
+            exits.Add(new OutlineExit(OutlineExitKind.Breakeven));
+        else if (risk.StopAdjust == StopAdjustOnTp1.TrailByAtr)
+            exits.Add(new OutlineExit(OutlineExitKind.TrailByAtr));
+        return exits;
+    }
+
     public StrategySpec ToSpec(StrategyOutline outline)
     {
-        if (outline.Limits.Count > 0)
-            throw new InvalidOperationException("This outline has limits that the old condition tree cannot hold.");
+        var minRewardRisk = outline.Limits.Where(l => l.Kind == OutlineLimitKind.MinRewardRisk).ToList();
+        if (minRewardRisk.Count > 1)
+            throw new InvalidOperationException("The old condition tree holds one reward to risk limit.");
         if (outline.Entries.Count != 1)
             throw new InvalidOperationException("A migrated outline has exactly one entry.");
 
@@ -220,13 +241,32 @@ public sealed class OutlineMigrator
 
         var root = BuildCondition(entry.WhenCondition);
 
+        var sizing = entry.Size ?? outline.Properties.DefaultSizing
+            ?? throw new InvalidOperationException("The entry has no size and the properties have no default size.");
+        var stopExit = entry.Exits.FirstOrDefault(e => e.Kind == OutlineExitKind.Stop);
+        if (stopExit?.Stop == null)
+            throw new InvalidOperationException("The entry has no stop, which the old condition tree needs.");
+        var ladder = entry.Exits.Where(e => e.Kind == OutlineExitKind.Targets)
+            .SelectMany(e => e.Rungs ?? Array.Empty<TpLadderRung>()).ToList();
+        var adjust = entry.Exits.Any(e => e.Kind == OutlineExitKind.TrailByAtr) ? StopAdjustOnTp1.TrailByAtr
+            : entry.Exits.Any(e => e.Kind == OutlineExitKind.Breakeven) ? StopAdjustOnTp1.MoveToBreakeven
+            : StopAdjustOnTp1.None;
+        var risk = new RiskPlan(
+            stopExit.Stop,
+            ladder,
+            sizing,
+            entry.LegacyTrigger ?? new EntryTrigger(),
+            minRewardRisk.Count == 1 ? minRewardRisk[0].Value : 0,
+            adjust,
+            outline.Properties.NotionalEquity);
+
         return new StrategySpec(
             outline.Id,
             outline.Name,
             outline.Description,
             entry.Side,
             root,
-            entry.Exits,
+            risk,
             outline.Properties.ExecutionMode,
             outline.CreatedUtc,
             outline.UpdatedUtc,

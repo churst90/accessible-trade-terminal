@@ -112,7 +112,7 @@ public sealed class OutlineModelTests
             "json-id",
             "Json outline",
             "JSON round trip",
-            new OutlineProperties(StrategyExecutionMode.Auto, true, true),
+            new OutlineProperties(StrategyExecutionMode.Auto, true, true, 54321.0, OutlineTestSupport.Risk().Sizing),
             new[]
             {
                 new OutlineCondition(
@@ -143,7 +143,7 @@ public sealed class OutlineModelTests
             new[]
             {
                 new OutlineEntry(
-                    1, "Entry", OrderSide.Sell, "Entry condition", OutlineTestSupport.Risk(), "Entry note.")
+                    1, "Entry", OrderSide.Sell, "Entry condition", OutlineTestSupport.Exits(), "Entry note.")
             },
             Array.Empty<OutlineLimit>(),
             new[] { "Strategy note." },
@@ -167,10 +167,11 @@ public sealed class OutlineModelTests
         Assert.Equal(21, leafBack.SecondParameters!["length"]);
         Assert.Equal("1w", leafBack.SecondTimeframe);
         Assert.Equal(provenance, back.Provenance);
-        Assert.Equal(outline.Entries[0].Exits.MinRewardRiskRatio, back.Entries[0].Exits.MinRewardRiskRatio);
-        Assert.Equal(outline.Entries[0].Exits.Stop, back.Entries[0].Exits.Stop);
-        Assert.Equal(outline.Entries[0].Exits.Sizing, back.Entries[0].Exits.Sizing);
-        Assert.Equal(outline.Entries[0].Exits.Entry, back.Entries[0].Exits.Entry);
-        Assert.Equal(outline.Entries[0].Exits.TpLadder[0], back.Entries[0].Exits.TpLadder[0]);
+        Assert.Equal(outline.Entries[0].Exits[0], back.Entries[0].Exits[0]);
+        Assert.Equal(
+            outline.Entries[0].Exits[1].Rungs!.ToArray(),
+            back.Entries[0].Exits[1].Rungs!.ToArray());
+        Assert.Equal(outline.Properties.DefaultSizing, back.Properties.DefaultSizing);
+        Assert.Equal(outline.Properties.NotionalEquity, back.Properties.NotionalEquity);
     }
 }

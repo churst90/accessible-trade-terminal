@@ -1,5 +1,6 @@
 using System.Globalization;
-using AccessibleTrader.Core.Strategies.Outline;
+using AccessibleTrader.Sdk.Plugins;
+using AccessibleTrader.Sdk.Strategies;
 
 namespace AccessibleTrader.Core.Strategies.Outline;
 
@@ -29,12 +30,12 @@ public sealed class OutlineChecker
         {
             if (!byName.ContainsKey(condition.Name)) byName[condition.Name] = condition;
             if (!string.IsNullOrWhiteSpace(condition.Note))
-                notes.Add(new OutlineNote($"Condition {condition.Name}", condition.Note!));
+                notes.Add(new OutlineNote(OutlinePlaces.Condition(condition), condition.Note!));
         }
         foreach (var entry in outline.Entries)
         {
             if (!string.IsNullOrWhiteSpace(entry.Note))
-                notes.Add(new OutlineNote($"Entry {entry.Number}", entry.Note!));
+                notes.Add(new OutlineNote(OutlinePlaces.Entry(entry), entry.Note!));
         }
         foreach (var note in outline.Notes)
         {
@@ -42,17 +43,28 @@ public sealed class OutlineChecker
                 notes.Add(new OutlineNote("Strategy", note));
         }
 
-        var duplicateGroups = outline.Conditions
-            .GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1);
-        foreach (var group in duplicateGroups)
-            problems.Add(new OutlineProblem(
-                "Condition names must be different",
-                $"{group.First().Name} is used twice."));
-
+        var firstWithName = new Dictionary<string, OutlineCondition>(StringComparer.OrdinalIgnoreCase);
         foreach (var condition in outline.Conditions)
         {
-            string place = $"Condition {condition.Name}";
+            if (string.IsNullOrWhiteSpace(condition.Name)) continue;
+            if (!firstWithName.TryGetValue(condition.Name, out var first))
+                firstWithName[condition.Name] = condition;
+            else
+                problems.Add(new OutlineProblem(
+                    OutlinePlaces.Condition(condition),
+                    $"the name is already used by {first.Name}; names must be different."));
+        }
+
+        for (int conditionIndex = 0; conditionIndex < outline.Conditions.Count; conditionIndex++)
+        {
+            var condition = outline.Conditions[conditionIndex];
+            string place = OutlinePlaces.Condition(condition);
+
+            if (string.IsNullOrWhiteSpace(condition.Name))
+            {
+                problems.Add(new OutlineProblem($"Condition {conditionIndex + 1}", "it has no name."));
+                continue;
+            }
 
             if (condition.Name.Length > 40)
                 problems.Add(new OutlineProblem(place, "the name is longer than 40 characters."));
@@ -103,12 +115,37 @@ public sealed class OutlineChecker
             }
         }
 
+        if (outline.Entries.Count == 0)
+            problems.Add(new OutlineProblem(OutlinePlaces.Entries, "there are no entries."));
+
         foreach (var entry in outline.Entries)
         {
-            if (!byName.ContainsKey(entry.WhenCondition))
+            string entryPlace = OutlinePlaces.Entry(entry);
+            if (string.IsNullOrWhiteSpace(entry.WhenCondition))
+                problems.Add(new OutlineProblem(entryPlace, "no condition is chosen."));
+            else if (!byName.ContainsKey(entry.WhenCondition))
                 problems.Add(new OutlineProblem(
-                    $"Entry {entry.Number}",
+                    entryPlace,
                     $"it uses {entry.WhenCondition}, which does not exist."));
+
+            if (entry.Size == null && outline.Properties.DefaultSizing == null)
+                problems.Add(new OutlineProblem(entryPlace, "no size. Set a default size in Properties."));
+
+            for (int exitIndex = 0; exitIndex < entry.Exits.Count; exitIndex++)
+            {
+                var exit = entry.Exits[exitIndex];
+                if (exit.Kind != OutlineExitKind.Targets || exit.Rungs == null) continue;
+                CheckTargetOrder(entry, exitIndex + 1, exit.Rungs, problems);
+            }
+        }
+
+        for (int limitIndex = 0; limitIndex < outline.Limits.Count; limitIndex++)
+        {
+            var limit = outline.Limits[limitIndex];
+            if (limit.Kind == OutlineLimitKind.MinRewardRisk && limit.Value <= 0)
+                problems.Add(new OutlineProblem(
+                    OutlinePlaces.Limit(limitIndex + 1),
+                    "the minimum reward to risk is zero or less."));
         }
 
         ReportCircles(outline, byName, problems);
@@ -122,6 +159,38 @@ public sealed class OutlineChecker
         notes = result.Notes;
         return result.Problems;
     }
+
+    private static void CheckTargetOrder(
+        OutlineEntry entry, int exitNumber, IReadOnlyList<TpLadderRung> rungs, List<OutlineProblem> problems)
+    {
+        for (int i = 1; i < rungs.Count; i++)
+        {
+            var before = rungs[i - 1];
+            var after = rungs[i];
+            if (before.Kind != after.Kind) continue;
+
+            double? sign = before.Kind switch
+            {
+                TargetSourceKind.RiskRewardMultiple => Compare(after.Multiple, before.Multiple),
+                TargetSourceKind.PercentOfPrice => Compare(after.PercentValue, before.PercentValue),
+                TargetSourceKind.FibExtension => Compare(after.FibLevel, before.FibLevel),
+                // A short's targets fall, so for a fixed price "further" is lower.
+                TargetSourceKind.Fixed => entry.Side == OrderSide.Sell
+                    ? Compare(before.FixedPrice, after.FixedPrice)
+                    : Compare(after.FixedPrice, before.FixedPrice),
+                _ => null
+            };
+            if (sign is < 0)
+            {
+                string word = before.Kind == TargetSourceKind.Fixed && entry.Side == OrderSide.Sell ? "above" : "below";
+                problems.Add(new OutlineProblem(
+                    OutlinePlaces.Exit(entry, exitNumber),
+                    $"target {i + 1} is {word} target {i}."));
+            }
+        }
+    }
+
+    private static double Compare(double a, double b) => a < b - 1e-12 ? -1 : a > b + 1e-12 ? 1 : 0;
 
     private static void ReportCircles(
         StrategyOutline outline,
@@ -143,7 +212,7 @@ public sealed class OutlineChecker
                         var cycle = path.Skip(startIndex).ToList();
                         string others = string.Join(" and ", cycle.Skip(1));
                         problems.Add(new OutlineProblem(
-                            $"Condition {cycle[0]}",
+                            OutlinePlaces.Condition(cycle[0]),
                             $"it goes round in a circle through {others}."));
                     }
                 }

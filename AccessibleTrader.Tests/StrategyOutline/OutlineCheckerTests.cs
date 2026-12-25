@@ -96,7 +96,7 @@ public sealed class OutlineCheckerTests
     {
         var outline = OutlineTestSupport.Outline(
             new[] { new OutlineCondition("Entry condition", ConditionKind.AnyOf, Array.Empty<OutlineMember>()) },
-            new[] { new OutlineEntry(1, "Entry", AccessibleTrader.Sdk.Plugins.OrderSide.Buy, "Trend up", OutlineTestSupport.Risk()) });
+            new[] { new OutlineEntry(1, "Entry", AccessibleTrader.Sdk.Plugins.OrderSide.Buy, "Trend up", OutlineTestSupport.Exits()) });
         AssertOnlyProblem(outline, "Entry 1: it uses Trend up, which does not exist.");
     }
 
@@ -108,7 +108,7 @@ public sealed class OutlineCheckerTests
             new OutlineCondition("Trend up", ConditionKind.AnyOf, Array.Empty<OutlineMember>()),
             new OutlineCondition("trend UP", ConditionKind.AnyOf, Array.Empty<OutlineMember>())
         }, entryCondition: "Trend up");
-        AssertOnlyProblem(outline, "Condition names must be different: Trend up is used twice.");
+        AssertOnlyProblem(outline, "Condition trend UP: the name is already used by Trend up; names must be different.");
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class OutlineCheckerTests
                     "Entry",
                     AccessibleTrader.Sdk.Plugins.OrderSide.Buy,
                     "Entry condition",
-                    OutlineTestSupport.Risk(),
+                    OutlineTestSupport.Exits(),
                     Note: "An entry note.")
             });
         var result = Check(outline);
