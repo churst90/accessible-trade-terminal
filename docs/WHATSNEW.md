@@ -10,6 +10,9 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **A Pine script that imports a library says so when you Check it.** It used to pass Check and
+  then draw nothing from the library, silently. Check now names the `import` line and says libraries
+  are not available in the terminal yet.
 - **A Pine Script indicator's alerts can be set.** In the alerts manager (Alt+J), each
   `alertcondition` is offered as "Is true" with its message, and a script's `alert()` calls as
   "Any alert() call", said in the script's own words as often as the script asks.

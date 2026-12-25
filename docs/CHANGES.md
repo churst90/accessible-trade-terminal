@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Pine script that imports a library is refused by name instead of running as nothing** (2026-12-25, fixes
+  what shipped in 2.19.0). The binder gave an `import` alias the type "any" and lowering had nothing to call, so a
+  script such as `import TradingView/ta/7 as tvta` with `plot(tvta.hma(close, 9))` passed Check and every call into
+  the library ran as na, with no word said: against the design's rule to refuse by name, never approximate. Check
+  now names it at the import line: "The library TradingView/ta version 7 cannot be imported: libraries are not
+  available in the terminal yet." (`PineLowering.ScanStatement`; `PineUnsupported` takes its own message.) Test
+  `PineRuntimeRefusalTests.An_import_is_refused_by_name_not_run_as_na` failed before the fix; deleting the refusal
+  turns it red again in Debug and Release. Pasting a library itself was already refused ("library is not available
+  in the terminal yet."). Libraries themselves are phase 8.
+
 - **The typing-pause tests no longer fail under load** (2026-12-25, tests only). The Settings search count, the
   closed-dialog silence and the box preview tests (`AccessibilityReviewRound3And4Tests`) waited on the real clock, so
   "a second keystroke inside the pause" was not inside it once a loaded machine let 500 ms pass between two

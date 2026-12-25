@@ -47,4 +47,23 @@ public class PineRuntimeRefusalTests
         Assert.Single(runner.Unsupported);
         Assert.Equal("strategy.equity", runner.Unsupported[0].Name);
     }
+
+    /// <summary>An import used to bind as "any" and every call into it lowered to na, so the script
+    /// passed Check and plotted nothing, silently (found 2026-12-25). Until libraries can be added,
+    /// the import is refused by name at its own line.</summary>
+    [Fact]
+    public void An_import_is_refused_by_name_not_run_as_na()
+    {
+        string source = "//@version=6\nindicator(\"t\")\nimport TradingView/ta/7 as tvta\nplot(tvta.hma(close, 9), \"x\")";
+        var bound = PineCompiler.Check(source);
+        Assert.Empty(bound.Diagnostics);
+        var runner = PineRunner.Create(bound, new PineRuntimeOptions());
+        var refused = Assert.Single(runner.Unsupported);
+        Assert.Equal("The library TradingView/ta version 7 cannot be imported: libraries are not available in the terminal yet.",
+            refused.Message);
+        Assert.Equal(3, refused.Span.Line);
+        Assert.Equal(1, refused.Span.Column);
+        runner.RunHistory(PineRuntimeTestSupport.MakeBars(3));
+        Assert.Empty(runner.Plots);
+    }
 }

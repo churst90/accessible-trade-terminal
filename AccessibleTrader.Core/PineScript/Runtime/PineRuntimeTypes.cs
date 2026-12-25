@@ -159,15 +159,16 @@ public sealed record PineRuntimeError(string Code, string Message, int BarIndex,
 
 public sealed class PineUnsupported
 {
-    public PineUnsupported(string name, Syntax.SourceSpan span)
+    public PineUnsupported(string name, Syntax.SourceSpan span, string? message = null)
     {
         Name = name;
         Span = span;
+        Message = message ?? $"{name} is not available in the terminal yet.";
     }
 
     public string Name { get; }
     public Syntax.SourceSpan Span { get; }
-    public string Message => $"{Name} is not available in the terminal yet.";
+    public string Message { get; }
 }
 
 public sealed class PineLoweringResult

@@ -163,10 +163,10 @@ public sealed partial class PineLowering
         return new PineLoweringResult(program, Array.Empty<PineUnsupported>());
     }
 
-    private void RecordUnsupported(string name, SourceSpan span)
+    private void RecordUnsupported(string name, SourceSpan span, string? message = null)
     {
         if (!_unsupportedNames.Add(name)) return;
-        _unsupported.Add(new PineUnsupported(name, span));
+        _unsupported.Add(new PineUnsupported(name, span, message));
     }
 
     private void CheckBuiltins(PineNode node)
@@ -210,6 +210,13 @@ public sealed partial class PineLowering
                 break;
             case PineBlockStatement block:
                 foreach (var child in block.Statements) ScanStatement(child);
+                break;
+            case PineImportStatement import:
+                // The binder gives an import "any" and lowering has nothing to call, so each use
+                // would run as na with no word said. Refused by name until libraries can be added.
+                RecordUnsupported($"import {import.User}/{import.Library}/{import.Version}", import.Span,
+                    $"The library {import.User}/{import.Library} version {import.Version} cannot be imported: " +
+                    "libraries are not available in the terminal yet.");
                 break;
             case PineFunctionDeclaration func:
             {
