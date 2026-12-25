@@ -764,14 +764,15 @@ shapes are in the archive (the 2026-11-21 block at its end).
 - [ ] **CI flakes**: c0b44e9e needed three attempts (a WebSocket heartbeat test, then three bUnit waits,
   different each time); `TabKeepsItsMarketTests.A_stock_tab_on_a_provider_that_also_serves_crypto_stays_on_stock`
   failed once locally (2026-11-04). Watch for a repeat; force the one that recurs.
-  - **Another, local, 2026-12-19**: `AccessibilityReviewRound3And4Tests.A_search_count_is_not_said_after_the_dialog_closes`
-    failed once in a 1721-test filter run and passed 4 of 4 alone. It waits on the real clock
-    (`Thread.Sleep(PausedTypingReader.Pause * 3)`, since a52c6d1d); give PausedTypingReader an injected
-    timer if it recurs.
+  - **Fixed 2026-12-25, the typing-pause tests**: `A_search_count_is_not_said_after_the_dialog_closes` (red 2026-12-19
+    and twice on 2026-12-25) and `The_Settings_search_says_its_count_once_typing_pauses_politely` (red once in the
+    2026-12-25 full run) now run on a clock the test moves, as does `The_box_preview_is_said_once_typing_pauses`.
+    The one race they still do not cover: a keystroke that lands after the pause ended but before the read reached
+    the renderer (`PausedTypingReader`'s token check; deleting it leaves them green).
   - **Local, 2026-12-25, 12 runs of the Pine and Blazor filters (about 3,000 tests) back to back, 6 red**:
     `PineRuntimePerformanceTests.HistoryOfTwentyThousandBars...` 3 times (median 1,520 to 1,917 ms against a 1,500 ms
     budget; 160 to 280 ms alone; main measured up to 1,490 ms under the same load), the search-count test above once
-    more, and bUnit `UnknownEventHandlerIdException` once each in
+    more (fixed since), and bUnit `UnknownEventHandlerIdException` once each in
     `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` and
     `TradingDashboardMoneyTests.AStaleStopLossIsNamed` (an element found before a re-render, then clicked);
     `PineInputListTests.Reset_after_refused_custom_timeframe_text_leaves_nothing_behind` once in a separate run

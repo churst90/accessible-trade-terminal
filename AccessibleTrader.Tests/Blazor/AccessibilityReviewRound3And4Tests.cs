@@ -246,19 +246,81 @@ public class AccessibilityReviewRound3And4Tests
     private static bool Said(List<AnnouncementEvent> spoken, Func<AnnouncementEvent, bool> match) =>
         SpinWait.SpinUntil(() => { lock (spoken) return spoken.Any(match); }, TimeSpan.FromSeconds(5));
 
+    /// <summary>A clock the test moves, so "inside the pause" holds however loaded the machine
+    /// is (on the real clock these failed under a full run: 500 ms passed between two keystrokes).</summary>
+    private sealed class ManualClock : TimeProvider
+    {
+        private readonly object _gate = new();
+        private readonly List<Timer> _timers = new();
+        private DateTimeOffset _now = new(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() { lock (_gate) return _now; }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            lock (_gate)
+            {
+                var t = new Timer(this, callback, state, dueTime == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : _now + dueTime);
+                _timers.Add(t);
+                return t;
+            }
+        }
+
+        /// <summary>Moves the clock on, firing (once) each timer that falls due on the way.</summary>
+        public void Advance(TimeSpan by)
+        {
+            List<Timer> due;
+            lock (_gate)
+            {
+                _now += by;
+                due = _timers.Where(t => !t.Disposed && t.Due <= _now).OrderBy(t => t.Due).ToList();
+                foreach (var t in due) t.Disposed = true;
+            }
+            foreach (var t in due) t.Callback(t.State);
+        }
+
+        private sealed class Timer(ManualClock clock, TimerCallback callback, object? state, DateTimeOffset due) : ITimer
+        {
+            public TimerCallback Callback { get; } = callback;
+            public object? State { get; } = state;
+            public DateTimeOffset Due = due;
+            public bool Disposed;
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (clock._gate) { Due = clock._now + dueTime; Disposed = false; }
+                return true;
+            }
+
+            public void Dispose() { lock (clock._gate) Disposed = true; }
+            public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+        }
+    }
+
+    /// <summary>Lets a read the clock released (or did not) reach the bus: it runs on the thread
+    /// pool and then the renderer.</summary>
+    private static void Settle() => Thread.Sleep(200);
+
     [Fact]
     public void The_Settings_search_says_its_count_once_typing_pauses_politely()
     {
-        var (h, cut, _) = OpenSettings();
+        var clock = new ManualClock();
+        var (h, cut, _) = OpenSettings(h => h.Ctx.Services.AddSingleton<TimeProvider>(clock));
         using var _h = h;
         var spoken = new List<AnnouncementEvent>();
         h.EventBus.Subscribe<AnnouncementEvent>(e => { lock (spoken) spoken.Add(e); });
 
         cut.Find("#s-search").Input("t");
+        clock.Advance(PausedTypingReader.Pause / 2);
         cut.Find("#s-search").Input("zzqqxx");    // a second keystroke inside the pause
+        clock.Advance(PausedTypingReader.Pause / 2);
+        Settle();
+        lock (spoken) Assert.DoesNotContain(spoken, e => e.Message.Contains("matching setting"));
 
+        clock.Advance(PausedTypingReader.Pause / 2);
         Assert.True(Said(spoken, e => e.Message == "No matching settings."), "the count was never said");
-        Thread.Sleep(PausedTypingReader.Pause * 2);
+        clock.Advance(PausedTypingReader.Pause * 2);
+        Settle();
         lock (spoken)
         {
             var counts = spoken.Where(e => e.Message.Contains("matching setting")).ToList();
@@ -272,7 +334,8 @@ public class AccessibilityReviewRound3And4Tests
     [Fact]
     public void A_search_count_is_not_said_after_the_dialog_closes()
     {
-        var (h, cut, _) = OpenSettings();
+        var clock = new ManualClock();
+        var (h, cut, _) = OpenSettings(h => h.Ctx.Services.AddSingleton<TimeProvider>(clock));
         using var _h = h;
         var spoken = new List<AnnouncementEvent>();
         h.EventBus.Subscribe<AnnouncementEvent>(e => { lock (spoken) spoken.Add(e); });
@@ -280,7 +343,8 @@ public class AccessibilityReviewRound3And4Tests
         cut.Find("#s-search").Input("theme");
         cut.Find("#settings-close").Click();     // inside the pause
 
-        Thread.Sleep(PausedTypingReader.Pause * 3);
+        clock.Advance(PausedTypingReader.Pause * 3);
+        Settle();
         lock (spoken) Assert.DoesNotContain(spoken, e => e.Message.Contains("matching setting"));
     }
 
@@ -515,6 +579,8 @@ public class AccessibilityReviewRound3And4Tests
     public void The_box_preview_is_said_once_typing_pauses()
     {
         using var h = new BlazorTestHarness();
+        var clock = new ManualClock();
+        h.Ctx.Services.AddSingleton<TimeProvider>(clock);
         h.WorkspaceStore.State.Returns(_ => Chart(PriceChartStyle.Renko));
         h.Ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();
         var spoken = new List<AnnouncementEvent>();
@@ -525,10 +591,13 @@ public class AccessibilityReviewRound3And4Tests
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#renko-atr-length")));
 
         cut.Find("#renko-atr-length").Input("1");
+        clock.Advance(PausedTypingReader.Pause / 2);
         cut.Find("#renko-atr-length").Input("14");   // inside the pause
+        clock.Advance(PausedTypingReader.Pause);
 
         Assert.True(Said(spoken, e => e.Message.StartsWith("Resolved")), "the preview was never said");
-        Thread.Sleep(PausedTypingReader.Pause * 2);
+        clock.Advance(PausedTypingReader.Pause * 2);
+        Settle();
         var preview = cut.Find("#" + ChartTypeSettingsModal.PreviewId).TextContent.Trim();
         lock (spoken)
         {

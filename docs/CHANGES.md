@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **The typing-pause tests no longer fail under load** (2026-12-25, tests only). The Settings search count, the
+  closed-dialog silence and the box preview tests (`AccessibilityReviewRound3And4Tests`) waited on the real clock, so
+  "a second keystroke inside the pause" was not inside it once a loaded machine let 500 ms pass between two
+  keystrokes: two were red in a full local run, one had been red on 2026-12-19. They now register a `ManualClock`
+  as the `TimeProvider` the dialogs already look up, and move it. Sabotages red in Debug and Release: no Cancel in
+  `PausedTypingReader.Restart` (two tests), the count said after the dialog closed (one). Not covered: the token check
+  for a keystroke that lands between the pause ending and the read reaching the renderer (deleting it stays green,
+  as before). Green in three Blazor runs side by side.
+
 - **A Pine script's drawings are shown and heard; Script drawings (Alt+Y) and its Tables tab (Ctrl+Alt+T)**
   (2026-12-25, Pine phase 10 part 2, not heard). This supersedes part 1's "nothing is drawn or heard yet" (next entry)
   and its Check sentences: Check now passes a script that only draws, and its counts end "draws lines and labels"
