@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.19.0] — 2026-12-25
+
+Cody, 2026-12-25: "cut the release, update the site and make sure all docs and the site are accurate and
+current". Everything since 2.18.0 below: the updater, the Strategies window with the outline editor and
+OutlineStrategy engine parity, strategy risk limits, Pine Script indicators, the custom indicators window,
+text-field editing keys, roving tabs, bar-close chart names, headline markers. Cody heard the Strategies
+window before the cut ("works good"); the updater, the Pine work and most of the rest were not heard.
+Runtime stays **10.0.16** (still the newest 10.0 patch on nuget.org on 2026-12-25). The first release the
+updater can install is the one after 2.19.0: 2.18.0 has no updater. Before the tag `tools/update-e2e/run.sh`
+passed (2.19.0 updated itself to 2.19.1 on Linux); the Windows and Mac update paths are not run anywhere.
+The SDK list for this release is `AccessibleTrader.Tests/Fixtures/SdkSurface/2.19.0.txt` (753 lines
+added since 2.18.0, none removed).
+
+Release-day corrections, all from a What's New audit against the code:
+- The Updates tab's privacy sentence said the check sends "this version number and your computer's IP
+  address, and nothing else". It also sends the download kind (the User-Agent is
+  `AccessibleTrader/{version} ({kind})`, `UpdateChecker.cs`), and with a newer version the app fetches its signed
+  file list from GitHub. The sentence (`SettingsModal.UpdatePrivacy`), the manual and `UPDATER_DESIGN.md` now say
+  so. Wording reviewed by the accessibility lead. Guard: `UpdatePrivacySentenceTests` (3) build the real
+  fetcher's User-Agent and check the sentence names what it carries; all three go red with the old sentence put
+  back.
+- F1 Help and the Go bar still said "Strategy Manager"; both now say "Open the Strategies window", as do
+  SHORTCUTS.md and two places in the manual (Export buttons named as they are).
+- What's New listed two things that were never released as broken (`syminfo.mintick`, Enter in Set inputs);
+  they are dropped. The risk-limits bullet now says the limits are backtest-only and live strategies say so.
+- **AssetFeed listed** (Cody, 2026-12-25: "include that"). v0.1.0 was read against the three fixes asked for
+  on issue #3: retries on 500/503 with only 401/403/422 remembered, no setup needed with a reason for an empty
+  chart, README install through Trust. All three are in; nothing new is sent anywhere but api.assetfeed.com
+  (the terminal does not enforce that). The published DLL's SHA-256 matches its release notes and Cody's
+  installed copy. The manual's Plugins section names it, its maker, its key, its fingerprint and what it sends.
+  Not bundled with the terminal. Her question (saying which day the talk was from) has no answer today: speech
+  templates have no date token (TODO).
+
 **Strategies window, round 3 of the accessibility review and a real browser test (2026-12-25, branch strategies-window, not pushed, NOT heard).** The lead found no must items; these are its re-review findings.
 - A NEW condition that went through a member form (add, apply a member, Cancel) left the condition and its members in the list. The editor now keeps the outline and undo depth from before the add (`_newBase`, `_newDepth`) and the "new" flag across the stash and restore. Cancel puts the outline back exactly; Apply leaves ONE undo step, so one Ctrl+Z takes the whole new condition out. The old fold removed the wrong undo entry. Cancelling a member form says "Cancelled. Member not added." or "Cancelled. No change.".
 - Undo now puts focus on a row that exists (undoing an add removed the focused option) and clears any member-form state.

@@ -5659,7 +5659,7 @@ whose `OnBar` returns a signal (there is an example to expand at the top of the 
 a **Strategy Name**, paste the code into **C# Code**, choose an **Execution mode**, either
 **Suggestion** (signal only, no auto-trade) or **Auto** (place orders automatically), and press
 **Compile & add custom strategy**. It is compiled and run in the same sandbox as custom
-indicators. The Strategy Manager is only in the desktop app: the website and the demo do not have
+indicators. The Strategies window is only in the desktop app: the website and the demo do not have
 it, because user code and automatic orders would run on the server. A script that places its own orders (limit and stop entries, through
 `IRunnableStrategy`) is not accepted in the app yet; you are told that it "cannot run in the
 sandboxed worker yet". Pine Script strategies do not run here either: they run only in the
@@ -6046,6 +6046,19 @@ every file. It is meant for plugin developers. If it is on, the terminal warns y
 start and names each plugin it loaded without a check; turn it off and trust plugins one at
 a time instead.
 
+**Plugins made by other people.** One is listed so far. **AssetFeed**, made by the company
+AssetFeed and not by the Accessible Trader developer, adds daily charts of how much people are
+talking about a stock or coin online and in what mood: mood, mentions and buzz. It needs your
+own AssetFeed key, saved in API Keys (Alt+K). A free key gives about the last 7 days, about a day
+behind; a paid key gives real history. Each day's value appears on the day AssetFeed published
+it, not the day the talk happened, so nothing looks ahead, and the date you hear when you arrow
+is the publish date. Get it, with install steps, from
+`github.com/assetfeed/accessible-trade-terminal-assetfeed`. The fingerprint of version 0.1.0 is
+`ba9ba3a182c1b7a7d067ad1693f1e879d6756f8d6d42f3805d47a66524c126a5`. Its code was read before it
+was listed: it sends your key, the symbol and the number of days to AssetFeed's own server and
+nothing else. The terminal does not enforce that, so, as with any plugin, trust it only if you
+trust its maker. Questions about the data or the key go to AssetFeed.
+
 **Donate** lists the ways to give to the developer. Under **Cash and card** are Cash App and
 PayPal; under **Crypto** are Bitcoin, one address for Ethereum, Arbitrum, Base and BNB Smart
 Chain, Solana, XRP, Kaspa and Bittensor. Each address is a read-only field, so you can check it
@@ -6061,8 +6074,10 @@ Updates tab.
 
 **When it checks.** At startup and then every hour, the terminal reads a small file on
 accessibletrader.com that names the newest release. Only full releases are offered, never
-test versions, and each new version is announced once. The check sends your version number
-and, like any web request, your IP address, and nothing else.
+test versions, and each new version is announced once. The check sends your version number,
+which kind of download you have and, like any web request, your IP address. When a newer
+version exists, the terminal also fetches that version's signed file list from GitHub, where
+the downloads are kept.
 
 **What you hear.** A short chime, the **Update** sound in the Sound designer. It is an
 interface earcon, so the Interface earcons switch and Shift+F3 silence it.
@@ -6502,7 +6517,7 @@ and `%LOCALAPPDATA%\AccessibleTrader\` on Windows. The pieces:
 | Themes | `themes.json` | Appearance → Edit theme → **Copy theme text**, and **Paste a theme** on the other side |
 | Sound patches and wavetables | `patches.json` | Sound designer (Alt+W) → **Export JSON** / **Import Patch JSON** |
 | Earcon assignments | `earcon-settings.json` | copying the file |
-| Strategies | `strategies.json` | Strategy manager → **Export .atstrat** / **Import strategies** (a `.json` file or pasted text) |
+| Strategies | `strategies.json` | Strategies window (Alt+S) → **Export selected strategy** or **Export all strategies** / **Import strategies** (a `.json` file or pasted text) |
 | Custom indicators | script library | Custom indicators (Alt+Comma) → **Export** / **Import** |
 | Workspaces | `Workspaces/<name>.json` | copying the file |
 | Indicator templates | `IndicatorTemplates/<name>.json` | copying the file |

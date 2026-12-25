@@ -545,7 +545,7 @@ there; `Escape` cancels a tool armed by accident.
 | Alt+K | API key manager |
 | Alt+T | Trading dashboard |
 | Alt+B | Order book |
-| Alt+S | Strategy manager |
+| Alt+S | Strategies window |
 | Alt+W | Sound designer |
 | Alt+D | Drawing Tools: every tool, in five groups (choosing one places its first point at the cursor) |
 | Alt+Shift+L | Pin a text label at the cursor bar, then type what it says |

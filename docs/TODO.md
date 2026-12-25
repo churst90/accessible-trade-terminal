@@ -27,18 +27,18 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-## Updater for 2.19 (2026-12-24, branch att-updater, not pushed, not heard)
+## Updater (shipped in 2.19.0 on 2026-12-25, not heard)
 
 Cody, 2026-12-24: check the website once an hour; a chime when an update is found, whether the browser is open or not; open: an update window with a Download update button; browser closed: a desktop notification; an Updates tab in Settings that downloads, installs and relaunches. Every desktop download installs itself, signed and checksummed. Design and decisions: `docs/UPDATER_DESIGN.md`.
 
 Built and tested: the signed manifest written by the release job (`update-manifest.json` on the website, files from the GitHub release), the version and state rules, download with hash check and staging, the hand-over for each kind (Windows installer, Windows folder via the launcher's `--apply-update`, WebHost starters on exit code 75), the hourly check in the server and the desktop app, the chime and notification with the browser closed, the update window (waits while the user types or another dialog is open), and the Settings > Updates tab (Check now, Download and install with a confirm step, Skip version, automatic checks, privacy sentence).
 
-Left before 2.19 is cut:
+Left after 2.19.0 (the first real update is 2.19.0 to the next release):
 - Strategies window follow-up (S7, deferred past 2.19, lead accepts): form validators should return (key, message); put aria-invalid and aria-describedby on that field and move focus to it. Round 3 fixes are in CHANGES; New strategy repeat speech not changed (cannot repeat).
 - [x] The browser tab reloads itself once the new server answers. Done: `/healthz` names the version, the page's meta names its own, and reconnect.js says "Updated to version X. Reloading." and reloads 4 seconds later. Not seen across a real update yet; part of the end-to-end run below.
 - [x] After the relaunch, say "Accessible Trader X is installed." once, and say so when a swap was rolled back. Done: the hand-over is recorded before it starts, and the first window after the next start says it (`UpdateRules.Started`). Not tried with a real swap yet; part of the end-to-end run below.
 - [x] Failure sentences. The launcher will not start: already said by `UpdateHandOver.NotStarted`. A starter from before 2.19: `PlanRestart` says the version goes in at the next start with the starter. The disk is full: `UpdateInstaller.DiskFullFailure`, recognised from the real exception (a test writes to `/dev/full` on Linux); the Windows codes are taken from the .NET source, not seen on Windows.
-- [x] A local end-to-end run: `tools/update-e2e/run.sh` updates a built 2.19.0 Linux WebHost to 2.19.1 for real through the update window (`docs/UPDATER_DESIGN.md` section 8). It found and fixed four defects (30 second stop with a tab open, "did not close" said during a good update, the installed sentence cut off, "session ended" said during an update). Run it before every tag (`docs/RELEASING.md`).
+- [x] A local end-to-end run: `tools/update-e2e/run.sh` updates a built 2.19.0 Linux WebHost to 2.19.1 for real through the update window (`docs/UPDATER_DESIGN.md` section 8). It found and fixed four defects (30 second stop with a tab open, "did not close" said during a good update, the installed sentence cut off, "session ended" said during an update). Run it before every tag (`docs/RELEASING.md`). Passed again on 2026-12-25 before the 2.19.0 tag.
 - [ ] The same on Windows (installer and folder): only on the CI runner, not run.
 - [ ] The Mac app only opens the download page (sandboxed, unsigned, never run on a Mac). Section 6.
 
@@ -82,9 +82,13 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 ## Cody to do
 
 ### AssetFeed plugin in the terminal (2026-12-24)
-- [ ] Cody: rebuild and restart, then load an AssetFeed chart (provider AssetFeed, a symbol such as
-  AAPL_MOOD, timeframe 1d). Save the AssetFeed key in API Keys (Alt+K) first. "Chart load failed" was our SDK
-  dropping a constructor the plugin calls (fixed, see CHANGES); not yet tried in his terminal.
+- [x] Cody: rebuild and restart, then load an AssetFeed chart. Done 2026-12-24: "it seems to work good now".
+- [x] Listed in the manual (Settings, Plugins) for 2.19.0, Cody 2026-12-25 ("include that"). v0.1.0 was read
+  against the three fixes asked for on issue #3 (all in); its DLL hash matches its release notes and Cody's copy.
+- [ ] Angelina asked how to say which day the talk was from. Not possible today: a speech template has no date
+  token (see the doc fix below), and her bars are stamped with the publish day on purpose. A `{date}` token, or a
+  "describes the day before" hint on `SymbolRenderHints`, would be an SDK addition for a later release, if Cody
+  wants it. Her README still says word labels are not read aloud; that was fixed in 2.18.0.
 - [ ] Unverified, not fixed: on a chart's first load, a plugin's own reason for an empty chart ("AssetFeed needs a
   key", "No readings yet") is not heard; only "No data for ... The chart is empty." is. `DataManager` returns before
   `StartLiveUpdates`, which is where the provider's error stream is subscribed (`LiveStreamManager.SubscribeToProvider`).

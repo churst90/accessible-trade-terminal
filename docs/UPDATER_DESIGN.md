@@ -176,8 +176,11 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
   - Full disk: "There is not enough free disk space for the update. Nothing was installed. Free some
     space, then choose Download update to try again."
 - **Privacy sentence:** "Checking for updates asks the Accessible Trader website for the newest
-  version once an hour. The request includes this version number and your computer's IP address, and
-  nothing else. Turn off automatic checks to stop it running by itself; Check now still sends it."
+  version once an hour. The request includes this version number, which kind of download you have, and
+  your computer's IP address. When a newer version exists, the terminal also fetches its signed file list
+  from GitHub, where the downloads are kept. Turn off automatic checks to stop it running by itself;
+  Check now still checks." (Until 2026-12-25 it said "and nothing else", which was wrong: the
+  User-Agent names the download kind.)
 - **Colours** come from theme variables at 4.5:1 or better, always with words. There is no
   animation.
 
