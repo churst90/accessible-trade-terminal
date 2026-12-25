@@ -347,6 +347,7 @@ public partial class IndicatorScriptsPanel
             await CloseLogAsync();
             return true;
         }
+        if (_libraryList != null && await _libraryList.BackOutAsync()) return true;
         if (IsDirty)
         {
             ArmQuestion(new UnsavedQuestion(

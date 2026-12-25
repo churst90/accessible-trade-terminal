@@ -154,6 +154,11 @@
                            OnAdd="ConfirmAddAsync" OnCancel="ConfirmCancelAsync" OnSay="ChildSayAsync" />
     }
 
+    @if (_backend is PineIndicatorBackend pine)
+    {
+        <PineLibraryList @ref="_libraryList" Backend="pine" ScriptSource="@_source" />
+    }
+
     @if (_logId != null && _logItem != null && _backend.SupportsLog)
     {
         <PineLogView @ref="_logView" @key="_logId" Name="@_logItem.Name" Log="@(_backend.LogFor(_logItem.Id)!)"

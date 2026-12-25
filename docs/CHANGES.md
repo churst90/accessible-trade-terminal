@@ -4,6 +4,44 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script libraries: a script that imports a library runs once you add the library** (2026-12-25, Pine
+  phase 8 parts 1 and 2, not heard). The Pine Script tab of Custom indicators (Alt+Comma) has a **Pine libraries**
+  section under the source field: an Import path field (`LuxAlgo/MathHelpers/2`), a Library source field and **Add
+  library**. Each added library is listed with what it exports and which saved scripts import it, with Open and
+  Delete. A script whose import is not in the list gets a group above the fields, "The script above imports
+  cody/MathLib/1, which is not in the list.", with a **Fill in** button per path. Adding checks the source the way
+  TradingView does: it must declare `library(...)`, have at least one export, give exported parameters a type, and
+  its functions may not use a global that is changed with `:=`, is a collection or comes from an input; its title
+  must match the path ("This library is called Other, so scripts import it as cody/Other/1, not with the name
+  MathLib."). Adding or replacing says "Added cody/MathLib/1." or "Replaced cody/MathLib/1. 1 script that imports
+  was loaded again; 2 charts recalculate."; Delete asks inline first, naming the saved scripts that stop running.
+  Check on a script reports a missing library at its import ("The library cody/MathLib version 1 is not in your
+  library list."), and a problem inside a library at the import with the library's own line. The Strategies
+  window's Pine Script check uses the same library list, so a Pine strategy that imports a saved library checks.
+  How it runs (`PineBinder.Libraries.cs`, `PineLowering`): each library is bound by its own binder, its types and
+  enums are named `alias.Type` so they never meet the importer's, and the importer reaches only what is exported;
+  the library globals its functions need run once per bar before the script. Libraries are stored in
+  `pine-scripts.json` as an optional `Libraries` list, version still 1. The runner's last-resort refusal of an
+  import that did not load now says "The library X version N did not load, so the script cannot run. Check names
+  the reason." instead of "libraries are not available in the terminal yet". Tests: `PineImportedLibraryTests`
+  (binder and runtime), `Host/PineLibraryListTests` (store, rebuild, provider), `Blazor/PineLibraryListTests` (the
+  section, focus and speech) and a Strategies round-3 case; sabotages red in Debug and Release.
+  Accessibility lead review: the delete question is spoken and tied to its buttons, Escape cancels an armed delete
+  first, a failed delete keeps focus on that library, the add error is tied to the field in fault, the list is a
+  list, and the fields are marked required. Caveats:
+  - A runtime error inside a library function names the library's own line, not the importing script's.
+  - Two import paths give two distinct types even when the sources match (as TradingView keeps versions apart).
+  - TradingView's global-use rule is checked for every library function, exported or not.
+  - A library's demo code (its plots and the like at the top level) must check like the rest, but never runs in
+    the importing script.
+  - An older terminal that saves `pine-scripts.json` drops the libraries list (it ignores the field).
+  - Every saved script with any import is loaded again on any library change, not only those importing it.
+  - The "Fill in" group appears without being spoken: Check already names the missing library.
+  - Open over a library source you have not added, and Escape with one, warn once and act on the second press.
+  - Not checked by ear: whether an add error's speech and the focus move to the field in fault talk over each
+    other.
+  - Not yet compared with TradingView on a public library (part 3, kept in `pine-bank`).
+
 - **A Pine script that imports a library is refused by name instead of running as nothing** (2026-12-25, fixes
   what shipped in 2.19.0). The binder gave an `import` alias the type "any" and lowering had nothing to call, so a
   script such as `import TradingView/ta/7 as tvta` with `plot(tvta.hma(close, 9))` passed Check and every call into
@@ -12,7 +50,7 @@ All notable changes to this project will be documented in this file.
   available in the terminal yet." (`PineLowering.ScanStatement`; `PineUnsupported` takes its own message.) Test
   `PineRuntimeRefusalTests.An_import_is_refused_by_name_not_run_as_na` failed before the fix; deleting the refusal
   turns it red again in Debug and Release. Pasting a library itself was already refused ("library is not available
-  in the terminal yet."). Libraries themselves are phase 8.
+  in the terminal yet."). Libraries themselves are phase 8 (next entry up: the refusal's wording changed with it).
 
 - **The typing-pause tests no longer fail under load** (2026-12-25, tests only). The Settings search count, the
   closed-dialog silence and the box preview tests (`AccessibilityReviewRound3And4Tests`) waited on the real clock, so

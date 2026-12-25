@@ -10,9 +10,12 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
-- **A Pine script that imports a library says so when you Check it.** It used to pass Check and
-  then draw nothing from the library, silently. Check now names the `import` line and says libraries
-  are not available in the terminal yet.
+- **Pine Script libraries.** A Pine script that imports a library now runs once you add that
+  library: the Pine Script tab of Custom indicators (Alt+Comma) has a Pine libraries section where
+  you paste a library's source under the path scripts import it by, such as `LuxAlgo/MathHelpers/2`.
+  Each library is listed with what it offers and which of your scripts use it. A script whose
+  library is missing says so when you Check it, and offers a Fill in button for the path. Replacing
+  or deleting a library reloads the scripts that import it and recalculates their charts.
 - **A Pine Script indicator's alerts can be set.** In the alerts manager (Alt+J), each
   `alertcondition` is offered as "Is true" with its message, and a script's `alert()` calls as
   "Any alert() call", said in the script's own words as often as the script asks.

@@ -170,6 +170,22 @@ public class StrategiesWindowRound3Tests
     }
 
     [Fact]
+    public void A_pine_strategy_that_imports_a_saved_library_checks_without_problems()
+    {
+        var (ctx, _, cut, _, _) = Window();
+        const string strategy = "//@version=6\nstrategy(\"S\")\nimport cody/MathLib/1 as M\nif close > M.triple(open)\n    strategy.entry(\"L\", strategy.long)\n";
+        cut.Find("#strategies-tab-pine").Click();
+        cut.Find("#strategies-pine-source").Input(strategy);
+        cut.Find("#strategies-pine-check").Click();
+        cut.WaitForAssertion(() => Assert.Contains("The library cody/MathLib version 1 is not in your library list.", cut.Markup));
+
+        var libraries = ctx.Services.GetRequiredService<AccessibleTrader.Core.PineScript.Host.PineScriptLibrary>();
+        Assert.True(libraries.AddLibrary("cody/MathLib/1", "//@version=6\nlibrary(\"MathLib\")\nexport triple(float x) => x * 3\n").Ok);
+        cut.Find("#strategies-pine-check").Click();
+        cut.WaitForAssertion(() => Assert.StartsWith("No problems.", cut.Find("#strategies-pine-status").TextContent.Trim()));
+    }
+
+    [Fact]
     public void Compiling_a_custom_strategy_speaks_again_when_the_result_repeats()
     {
         var (_, _, cut, said, coord) = Window();

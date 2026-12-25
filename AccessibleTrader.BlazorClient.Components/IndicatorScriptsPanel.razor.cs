@@ -42,6 +42,8 @@ public partial class IndicatorScriptsPanel : IDisposable
     private bool _crossTabClose;
     private string _trustSentence = "";
     private string? _logId;
+    // The Pine tab's libraries section, asked first when Escape backs out.
+    private PineLibraryList? _libraryList;
     private IndicatorScriptItem? _logItem;
     private PineLogView? _logView;
 

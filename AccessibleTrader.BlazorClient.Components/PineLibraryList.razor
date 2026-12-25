@@ -1,0 +1,96 @@
+@using AccessibleTrader.Core.PineScript.Host
+@using AccessibleTrader.Core.Services.Accessibility
+@using Microsoft.AspNetCore.Components.Web
+@inject IEventBus EventBus
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+@* Phase 8: the libraries a Pine script can import. A plain list with named buttons, not a listbox:
+   a library has two actions and nothing to select, so every control is reached with Tab and says
+   which library it acts on. *@
+<div class="pine-library-list" style="margin-top:16px;">
+    <h3 id="pine-libs-h">Pine libraries (@Libraries.Count)</h3>
+    <p id="pine-libs-help">
+        A script that imports a library, such as <code>import LuxAlgo/MathHelpers/2 as mh</code>, runs only
+        when that library is here. Copy the library's source from TradingView, then add it with the
+        path its scripts import it by.
+    </p>
+
+    @if (Missing.Count > 0)
+    {
+        <div role="group" aria-labelledby="pine-libs-missing">
+            <p id="pine-libs-missing">@MissingSentence</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                @foreach (var path in Missing)
+                {
+                    var p = path;
+                    <button type="button" id="@($"pine-lib-use-{Slug(p)}")" @onclick="() => UsePathAsync(p)">Fill in @p</button>
+                }
+            </div>
+        </div>
+    }
+
+    @if (Libraries.Count == 0)
+    {
+        <p id="pine-libs-empty">No libraries yet.</p>
+    }
+    else
+    {
+        <ul id="pine-libs-items" role="list" aria-labelledby="pine-libs-h" style="list-style:none; padding:0; margin:0;">
+            @foreach (var library in Libraries)
+            {
+                var l = library;
+                string slug = Slug(l.Path);
+                <li id="@($"pine-lib-{slug}")" style="padding:6px 0; border-bottom:1px solid var(--border-color);">
+                    <span id="@($"pine-lib-{slug}-text")">@ItemText(l)</span>
+                    <span style="display:inline-flex; gap:8px; margin-left:8px;">
+                        <button type="button" id="@($"pine-lib-{slug}-open")" aria-label="@($"Open {l.Path}")"
+                                @onclick="() => OpenAsync(l)">Open</button>
+                        <button type="button" id="@($"pine-lib-{slug}-delete")" aria-label="@($"Delete {l.Path}")"
+                                @onclick="() => ArmDeleteAsync(l)">Delete</button>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (_deleteArm != null)
+    {
+        <div id="pine-lib-delete-box" role="group" aria-label="@($"Confirm deleting {_deleteArm.Path}")"
+             style="margin-top:8px; border:1px solid var(--border-color); border-radius:4px; padding:8px;">
+            <p id="pine-lib-delete-question">@_deleteSentence</p>
+            <button type="button" id="pine-lib-delete-confirm" aria-describedby="pine-lib-delete-question" @onclick="ConfirmDeleteAsync">Confirm delete</button>
+            <button type="button" id="pine-lib-delete-cancel" aria-describedby="pine-lib-delete-question" aria-label="@($"Cancel deleting {_deleteArm.Path}")" @onclick="CancelDeleteAsync">Cancel</button>
+        </div>
+    }
+
+    <div style="margin-top:12px;">
+        <label for="pine-lib-path">Import path</label>
+        <input id="pine-lib-path" type="text" spellcheck="false" autocapitalize="off" autocomplete="off"
+               aria-describedby="@(_pathInvalid ? "pine-lib-path-hint pine-lib-error" : "pine-lib-path-hint")"
+               aria-required="true"
+               aria-invalid="@(_pathInvalid ? "true" : "false")"
+               value="@_path" @oninput="OnPathInput" @onchange="OnPathInput"
+               style="width:100%; font-family:monospace;" />
+        <p id="pine-lib-path-hint" style="margin:2px 0 0 0; font-size:0.9em;">The author, the library's name and its version, for example LuxAlgo/MathHelpers/2.</p>
+    </div>
+    <div style="margin-top:8px;">
+        <label for="pine-lib-source">Library source</label>
+        <textarea id="pine-lib-source" rows="8"
+                  spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"
+                  aria-describedby="@(_sourceInvalid ? "pine-lib-source-hint pine-lib-error" : "pine-lib-source-hint")"
+                  aria-required="true"
+                  aria-invalid="@(_sourceInvalid ? "true" : "false")"
+                  style="width:100%; font-family:monospace;"
+                  value="@_librarySource" @oninput="OnSourceInput" @onchange="OnSourceInput"></textarea>
+        <p id="pine-lib-source-hint" style="margin:2px 0 0 0; font-size:0.9em;">The whole library script, from //@@version down, with its library(...) line.</p>
+    </div>
+    @if (_pathInvalid || _sourceInvalid)
+    {
+        <p id="pine-lib-error" style="margin:4px 0 0 0;">@_error</p>
+    }
+    <div style="margin-top:8px;">
+        <button type="button" id="pine-lib-add" @onclick="AddAsync">Add library</button>
+    </div>
+    <p id="pine-lib-status">@_status</p>
+</div>

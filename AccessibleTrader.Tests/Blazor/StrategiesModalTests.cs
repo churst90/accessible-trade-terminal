@@ -98,6 +98,13 @@ public class StrategiesModalTests
     }
 
     // ── Outline view over the same library: every spec migrated, as the real library does ──
+    private sealed class TempPaths : AccessibleTrader.Core.Services.IPlatformPathService
+    {
+        public TempPaths(string root) { AppDataDirectory = root; CacheDirectory = root; }
+        public string AppDataDirectory { get; }
+        public string CacheDirectory { get; }
+    }
+
     internal sealed class StubOutlines : IOutlineLibrary
     {
         private readonly StubLibrary _lib;
@@ -158,6 +165,10 @@ public class StrategiesModalTests
         var catalog = NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Strategies.ISignalCatalog>();
         catalog.All.Returns(new List<SignalDescriptor>());
         ctx.Services.AddSingleton(catalog);
+        // The Pine tab checks a strategy against the saved libraries it may import.
+        ctx.Services.AddSingleton(new AccessibleTrader.Core.PineScript.Host.PineScriptLibrary(
+            new AccessibleTrader.Core.PineScript.Host.PineScriptStore(new TempPaths(TestTemp.NewDir("att-strategies-pine-"))),
+            new AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry(), bus));
         // Lab tab (Part: in-app research harness) injects ILabRunner.
         ctx.Services.AddSingleton(NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Strategies.ILabRunner>());
         // The modal calls JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", ...)

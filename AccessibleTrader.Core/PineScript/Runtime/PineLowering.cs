@@ -254,8 +254,8 @@ public sealed partial class PineLowering
                 // An import the binder could not load has nothing behind it, so each use would run
                 // as na with no word said. Refused by name (Check already says why it did not load).
                 RecordUnsupported($"import {import.User}/{import.Library}/{import.Version}", import.Span,
-                    $"The library {import.User}/{import.Library} version {import.Version} cannot be imported: " +
-                    "libraries are not available in the terminal yet.");
+                    $"The library {import.User}/{import.Library} version {import.Version} did not load, " +
+                    "so the script cannot run. Check names the reason.");
                 break;
             case PineFunctionDeclaration func:
             {

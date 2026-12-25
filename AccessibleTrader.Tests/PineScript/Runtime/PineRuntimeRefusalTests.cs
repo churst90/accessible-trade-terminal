@@ -60,7 +60,7 @@ public class PineRuntimeRefusalTests
         // Check says why; the runner still refuses rather than running the calls as na.
         var runner = PineRunner.Create(bound, new PineRuntimeOptions());
         var refused = Assert.Single(runner.Unsupported);
-        Assert.Equal("The library TradingView/ta version 7 cannot be imported: libraries are not available in the terminal yet.",
+        Assert.Equal("The library TradingView/ta version 7 did not load, so the script cannot run. Check names the reason.",
             refused.Message);
         Assert.Equal(3, refused.Span.Line);
         Assert.Equal(1, refused.Span.Column);

@@ -63,13 +63,18 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
 
     public Task<IndicatorCheckOutcome> CheckAsync(string source)
     {
-        var kind = PineCompiler.Check(source).Kind;
+        var kind = PineCompiler.Check(source, _library).Kind;
         if (kind == PineScriptKind.Strategy)
             return Task.FromResult(new IndicatorCheckOutcome(false, null,
                 Array.Empty<IndicatorProblem>(), Array.Empty<string>(), Array.Empty<string>(),
                 null, "Strategies are not supported yet."));
+        if (kind == PineScriptKind.Library)
+            return Task.FromResult(new IndicatorCheckOutcome(false, null,
+                Array.Empty<IndicatorProblem>(), Array.Empty<string>(), Array.Empty<string>(),
+                null, "This is a library, which is not added to a chart. Add it under Pine libraries, with its import path, " +
+                      "and a script that imports it can use it."));
 
-        var provider = new PineIndicatorProvider(source, _eventBus, _journal);
+        var provider = new PineIndicatorProvider(source, _eventBus, _journal, libraries: _library);
         if (provider.Diagnostics.Count > 0 || provider.Unsupported.Count > 0)
         {
             string[] lines = IndicatorBackendText.SourceLines(source);
@@ -294,6 +299,28 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
         return Task.FromResult(new IndicatorImportSaveOutcome(true, false, added.Entry!.Id,
             added.Entry.Name, _library.Scripts.Count, null));
     }
+
+    public IReadOnlyList<PineLibraryRecord> Libraries => _library.Libraries;
+
+    public IReadOnlyList<string> MissingImports(string? source) => _library.MissingImports(source);
+
+    public IReadOnlyList<string> ScriptsImporting(PineLibraryRecord library) => _library.ScriptsImporting(library);
+
+    /// <summary>Adds or replaces a library; the charts showing a script that imports something recalculate.</summary>
+    public (PineLibraryResult Result, int Charts) AddLibrary(string importPath, string source)
+    {
+        var result = _library.AddLibrary(importPath, source);
+        return (result, Recalculate(result));
+    }
+
+    public (PineLibraryResult Result, int Charts) DeleteLibrary(string importPath)
+    {
+        var result = _library.DeleteLibrary(importPath);
+        return (result, Recalculate(result));
+    }
+
+    private int Recalculate(PineLibraryResult result) =>
+        result.Ok ? result.Rebuilt.Sum(code => _seriesManager.RebuildSeriesOf(code)) : 0;
 
     public Task<IndicatorDeleteOutcome> DeleteAsync(string id)
     {

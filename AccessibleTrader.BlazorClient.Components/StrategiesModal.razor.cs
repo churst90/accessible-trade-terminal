@@ -489,7 +489,7 @@ public partial class StrategiesModal
     private void CheckPine()
     {
         _spokenPine = null;       // the same result twice in a row must be said twice
-        var created = PineStrategy.Create(_pineSource);
+        var created = PineStrategy.Create(_pineSource, libraries: PineLibrary);
         _pineProblems = created.Problems;
         _pineStatus = created.Strategy != null
             ? "No problems. This Pine strategy can run, but running it from this window is not built yet."

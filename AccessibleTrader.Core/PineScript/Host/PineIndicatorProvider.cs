@@ -54,7 +54,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         IJournalService? journal = null,
         PineRuntimeOptions? options = null,
         string? scriptId = null,
-        PineScriptLog? log = null)
+        PineScriptLog? log = null,
+        IPineLibrarySource? libraries = null)
     {
         if (scriptId is not null && !IsValidScriptId(scriptId))
             throw new ArgumentException("A script id is 4 to 32 capital letters or digits.", nameof(scriptId));
@@ -67,7 +68,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         // A saved script keeps its id when its source is edited, so the charts using it keep
         // finding it; only an unsaved check falls back to a hash of the text.
         Code = CodePrefix + (scriptId ?? Hash(_source));
-        _bound = PineCompiler.Check(_source);
+        _bound = PineCompiler.Check(_source, libraries);
         var parseDiagnostics = ParseDiagnostics(_source);
         _diagnostics = parseDiagnostics.Count > 0 ? parseDiagnostics : _bound.Diagnostics.ToList();
         _unsupported = new List<PineUnsupported>();

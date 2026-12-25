@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using AccessibleTrader.Core.PineScript.Semantics;
 using AccessibleTrader.Core.Services;
 using Microsoft.Extensions.Logging;
 
@@ -10,7 +11,16 @@ namespace AccessibleTrader.Core.PineScript.Host;
 /// the series' parameters, as for a built-in indicator.</summary>
 public sealed record PineScriptRecord(string Id, string Name, string Source, DateTime AddedUtc, DateTime UpdatedUtc);
 
-internal sealed record PineScriptDocument(int Version, List<PineScriptRecord> Scripts);
+/// <summary>One library as saved: its import path (author, name and version as an <c>import</c>
+/// statement spells them) and the source the user pasted.</summary>
+public sealed record PineLibraryRecord(string User, string Name, int Version, string Source, DateTime AddedUtc, DateTime UpdatedUtc)
+{
+    public string Path => PineLibrarySourceMap.Key(User, Name, Version);
+}
+
+// Libraries were added after version 1 without changing it: an older terminal ignores the list, though
+// it drops it if it saves a script (written in CHANGES).
+internal sealed record PineScriptDocument(int Version, List<PineScriptRecord> Scripts, List<PineLibraryRecord>? Libraries = null);
 
 /// <summary>
 /// The imported-scripts file, <c>pine-scripts.json</c> under the app-data directory: per user on
@@ -47,20 +57,37 @@ public sealed class PineScriptStore
 
     public IReadOnlyList<PineScriptRecord> Load()
     {
-        lock (_gate) return ReadUnlocked(out _);
+        lock (_gate) return ReadUnlocked(out _, out _);
     }
 
-    /// <summary>Writes the whole list. Returns false, writing nothing, when the existing file could
-    /// not be read: a read error must never turn into an empty list that overwrites the scripts.</summary>
-    public bool Save(IReadOnlyList<PineScriptRecord> scripts)
+    public IReadOnlyList<PineLibraryRecord> LoadLibraries()
     {
         lock (_gate)
         {
-            ReadUnlocked(out bool readable);
+            ReadUnlocked(out _, out var libraries);
+            return libraries;
+        }
+    }
+
+    /// <summary>Writes the whole list of scripts, keeping the libraries. Returns false, writing nothing,
+    /// when the existing file could not be read: a read error must never turn into an empty list that
+    /// overwrites the scripts.</summary>
+    public bool Save(IReadOnlyList<PineScriptRecord> scripts) => Write(scripts, null);
+
+    /// <summary>Writes the whole list of libraries, keeping the scripts; false as for <see cref="Save"/>.</summary>
+    public bool SaveLibraries(IReadOnlyList<PineLibraryRecord> libraries) => Write(null, libraries);
+
+    private bool Write(IReadOnlyList<PineScriptRecord>? scripts, IReadOnlyList<PineLibraryRecord>? libraries)
+    {
+        lock (_gate)
+        {
+            var oldScripts = ReadUnlocked(out bool readable, out var oldLibraries);
             if (!readable) return false;
             try
             {
-                string json = JsonSerializer.Serialize(new PineScriptDocument(CurrentVersion, scripts.ToList()), Options);
+                var doc = new PineScriptDocument(CurrentVersion, (scripts ?? oldScripts).ToList(),
+                    (libraries ?? oldLibraries).ToList());
+                string json = JsonSerializer.Serialize(doc, Options);
                 AtomicFile.WriteAllText(_filepath, json);
                 return true;
             }
@@ -72,15 +99,21 @@ public sealed class PineScriptStore
         }
     }
 
-    private List<PineScriptRecord> ReadUnlocked(out bool ok)
+    private List<PineScriptRecord> ReadUnlocked(out bool ok, out List<PineLibraryRecord> libraries)
     {
         ok = true;
+        libraries = new();
         try
         {
             if (!File.Exists(_filepath)) return new();
             string json = File.ReadAllText(_filepath);
             if (string.IsNullOrWhiteSpace(json)) return new();
             var doc = JsonSerializer.Deserialize<PineScriptDocument>(json, Options);
+            libraries = (doc?.Libraries ?? new())
+                .Where(l => l is not null && !string.IsNullOrWhiteSpace(l.User) && !string.IsNullOrWhiteSpace(l.Name) && l.Version > 0)
+                .GroupBy(l => l.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+                .Select(l => l with { Source = l.Source ?? "" })
+                .ToList();
             return (doc?.Scripts ?? new())
                 .Where(s => s is not null && !string.IsNullOrEmpty(s.Id) && PineIndicatorProvider.IsValidScriptId(s.Id))
                 .GroupBy(s => s.Id, StringComparer.Ordinal).Select(g => g.First())

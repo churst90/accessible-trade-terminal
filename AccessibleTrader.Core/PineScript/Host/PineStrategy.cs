@@ -66,7 +66,8 @@ public sealed class PineStrategy : IRunnableStrategy
     public IReadOnlyList<string> Notes => _notes;
 
     public static CreationResult Create(
-        string source, PineRuntimeOptions? options = null, FillRules fillRules = FillRules.Terminal)
+        string source, PineRuntimeOptions? options = null, FillRules fillRules = FillRules.Terminal,
+        IPineLibrarySource? libraries = null)
     {
         options ??= new PineRuntimeOptions();
         var problems = new List<string>();
@@ -78,7 +79,7 @@ public sealed class PineStrategy : IRunnableStrategy
             return new CreationResult(null, problems);
         }
 
-        var bound = PineBinder.Bind(tree);
+        var bound = PineBinder.Bind(tree, libraries);
         if (bound.Diagnostics.Count > 0)
         {
             foreach (var d in bound.Diagnostics)

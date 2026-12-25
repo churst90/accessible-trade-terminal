@@ -231,12 +231,14 @@ public class PineImportedLibraryTests
     public void What_a_library_runs_counts_among_the_names_a_script_uses_but_not_its_own_plots()
     {
         // The host reads these to say a script calls alert() or looks ahead; a library function's use counts.
-        string lib = "//@version=6\nlibrary(\"Al\")\nexport ping(float x) =>\n    alert(\"p\")\n    x\nplot(barstate.islast ? 1 : 0)";
+        // A global the function needs runs too, so what it reads counts as well.
+        string lib = "//@version=6\nlibrary(\"Al\")\nflag = barstate.isconfirmed\nexport ping(float x) =>\n    alert(\"p\")\n    flag ? x : 0\nplot(barstate.islast ? 1 : 0)";
         var bound = PineCompiler.Check("//@version=6\nindicator(\"t\")\nimport cody/Al/1 as A\nplot(A.ping(close))",
             Libraries(("cody", "Al", 1, lib)));
         Assert.Empty(bound.Diagnostics);
         var used = AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.CollectUsedNames(bound);
         Assert.Contains("alert", used);
+        Assert.Contains("barstate.isconfirmed", used);
         Assert.DoesNotContain("barstate.islast", used);
     }
 }

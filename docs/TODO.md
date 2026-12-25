@@ -522,7 +522,14 @@ needed: "don't worry about the custom scripts on the hosted vps".
   from part 2: the app-closed monitor (HeadlessChart / LocalBackgroundMonitor) does not pass `alert()` calls
   on (the dialog says so); two instances of one script on a chart both fire an alert set on it (no instance
   match); **question for Cody**: `freq_all` on a fast chart can speak on every price update, should it have
-  a cooldown? Next: phase 10 drawings and tables, then phase 8 libraries.
+  a cooldown?
+- [ ] **Pine phase 8, libraries.** Parts 1 (binder and runtime) and 2 (the Pine libraries section, store,
+  reload, Strategies check) are done in tests (2026-12-25, see CHANGES), not heard. To hear: add a library on the
+  Pine Script tab, Fill in from a script that imports it, replace it and hear the reload count, delete it and hear
+  the question; whether an add error's speech and the focus move to the field talk over each other. Left: part 3,
+  a bank case against TradingView with a public library (kept in `pine-bank`, never committed); the Strategies
+  window has no place to add a library (uses the Custom indicators list); every script with any import reloads on
+  any library change, not only its importers' (cheap now, revisit if lists grow).
 - [ ] **Pine phase 10, drawings and tables.** Parts 1 and 2 are done in tests (2026-12-25, see CHANGES), not heard
   or seen by Cody. To hear: a script that labels its signals (arrowing with it focused, bar close, the detail key),
   Script drawings (Alt+Y) and a script's table (Ctrl+Alt+T); to see: the drawings and the table on the chart. Left:

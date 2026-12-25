@@ -5741,7 +5741,7 @@ When the built-in indicator set does not have the one you want, you can write yo
 
 **Keys and focus.** Alt+Comma opens the window on the tab used last (Pine the first time), with focus on the list, or in the source field when the list is empty so pasting costs no Tab. The Go bar's PINE command opens the Pine Script tab with an empty new indicator and focus in the source field; if the window is already open with unsaved Pine text, it keeps that text. Escape backs out of the innermost layer first (an inline question, the log), then asks about unsaved changes, then closes the window. After Import focus goes to the imported indicator in the list (to the field when it had problems). After Save focus stays on Save; after Delete it goes to the list (or the field if the list is now empty); after Open it goes to the field with the caret at the start and says "Opened {Name}. {N} lines.". Spoken results go through the app's speech (the Interface channel) and are also shown in the status paragraph, which is not a live region, so nothing is said twice.
 
-**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators that do not use libraries**. A script that draws lines, labels, boxes, fills between lines, polylines or tables shows them on the chart, and you can hear and list them (see Pine Script: what a script draws). A script that only draws, with no plot, can be added too. `request.security` works for the chart's own symbol at the chart's timeframe or a higher one (for example the daily close on a 4-hour chart): the terminal builds the higher-timeframe bars from the chart's own bars, so they start at the chart's first bar, and a smoothed value such as an RSI needs its usual warm-up from there. Asking for another symbol, a lower timeframe or another currency stops the script on the chart, and you hear why, for example "request.security asked for NASDAQ:AAPL, another symbol. Only the chart's own symbol is supported so far."; `request.security_lower_tf` and the other `request.*` functions are named when you Check. An `alertcondition` is kept as a hidden, muted part of the indicator, and the alerts manager (Alt+J) offers it as an alert; so are a script's `alert()` calls, as "Any alert() call" (see Alerts). Anything not supported is named when you Check: "{name} is not available in the terminal yet." A script that imports a library is refused at its `import` line, for example "The library TradingView/ta version 7 cannot be imported: libraries are not available in the terminal yet." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies run only in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
+**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators**, including those that import a library you have added (see Pine Script: libraries). A script that draws lines, labels, boxes, fills between lines, polylines or tables shows them on the chart, and you can hear and list them (see Pine Script: what a script draws). A script that only draws, with no plot, can be added too. `request.security` works for the chart's own symbol at the chart's timeframe or a higher one (for example the daily close on a 4-hour chart): the terminal builds the higher-timeframe bars from the chart's own bars, so they start at the chart's first bar, and a smoothed value such as an RSI needs its usual warm-up from there. Asking for another symbol, a lower timeframe or another currency stops the script on the chart, and you hear why, for example "request.security asked for NASDAQ:AAPL, another symbol. Only the chart's own symbol is supported so far."; `request.security_lower_tf` and the other `request.*` functions are named when you Check. An `alertcondition` is kept as a hidden, muted part of the indicator, and the alerts manager (Alt+J) offers it as an alert; so are a script's `alert()` calls, as "Any alert() call" (see Alerts). Anything not supported is named when you Check: "{name} is not available in the terminal yet." A script that imports a library you have not added says so at its `import` line, for example "The library TradingView/ta version 7 is not in your library list." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies run only in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
 
 **C#.** A C# indicator is a class implementing `ICustomIndicator`: an `Id` (a short stable code), a `DisplayName` (what you hear in the indicator list), the `ComponentNames` (one name per output line), the `DisplayTypes` (how each line is drawn and heard), a set of `DefaultParameters`, and a `Calculate` method that returns one array per component, each the length of the input. It may also declare `Causality` for each component. Leave it out and every component is Undeclared: drawn and heard, but never offered to a strategy. A component declared Causal is tested when it is registered, and a claim that turns out to read ahead is refused. Saving a C# indicator compiles it and takes its name from `DisplayName`; there is no Name field and no Active or Saved word. A C# indicator imported in an older version and never run is not run at startup: it shows as not running with "it has not run since it was imported. Open it and press Save to run it". Saved C# indicators are compiled and registered again at startup before the workspace is restored, so a C# indicator on a chart comes back after a restart. One that fails is kept, marked not running with its reason, and said once, as a Pine script is. The `.atpkg` format is a zip with `manifest.json` and `source.cs`; `.atpkg` import goes through Import, and the old legacy JSON paste box is removed.
 
@@ -5842,6 +5842,47 @@ your drawings, are not saved with your drawings and go when the script is remove
 - **Simplified next to TradingView.** A curved polyline is drawn straight, label shapes are
   plain marks, and text uses the chart's font at the script's size. `text.format_*`, the
   `*_set_text_formatting` setters and `tile.*` are not supported; Check names them.
+
+### Pine Script: libraries
+
+A TradingView library is a script of shared functions that other scripts import, for example
+`import LuxAlgo/MathHelpers/2 as mh`. The terminal cannot fetch a library from TradingView, so you
+add its source once and every script that imports it runs.
+
+- **Where.** On the Pine Script tab of Custom indicators (Alt+Comma), below the source field, is the
+  section **Pine libraries**, with its count in the heading. It lists each library you have added:
+  its import path, what it offers ("triple, method twice and type Pair") and which saved scripts
+  import it, with the buttons **Open** and **Delete**. With none added it says "No libraries yet.".
+- **Adding one.** Type the **Import path**, the author, the library's name and its version with
+  slashes between (`LuxAlgo/MathHelpers/2`), paste the whole library script into **Library source**,
+  and choose **Add library**. It says "Added LuxAlgo/MathHelpers/2." and clears the fields. If
+  something is wrong it is said and shown under the fields, and focus goes to the field to fix: no
+  path, a path that is not author/name/version, a source with a problem (naming its line and
+  column), a script that is an indicator rather than a library, or a library whose title does not
+  match the path ("This library is called Other, so scripts import it as cody/Other/1, not with the
+  name MathLib."). TradingView's library rules are checked too: at least one export, a type for
+  each exported function's parameters, and no function using a global that is changed with `:=`,
+  is a collection or comes from an input.
+- **A script that needs one.** When the script in the source field imports a library that is not
+  in the list, a group above the fields says so ("The script above imports cody/MathLib/1, which is
+  not in the list.") with a **Fill in** button for each path; it puts the path in Import path, says
+  "Import path set to cody/MathLib/1. Paste the library's source." and moves focus to Library source. Check names a missing library at the `import` line: "The library
+  cody/MathLib version 1 is not in your library list.". A problem inside a library is reported at
+  the import too, with the library's own line.
+- **Changing or removing one.** Open puts a library's path and source into the fields; change the
+  source and choose Add library to replace it. Every saved script that imports a library is loaded
+  again, and each chart using one recalculates: "Replaced cody/MathLib/1. 1 script that imports was
+  loaded again; 2 charts recalculate.". Delete asks first, inline, naming the scripts that stop
+  running until it is added again, with **Confirm delete** and **Cancel**. Those scripts stay on
+  their charts, marked not running. If the fields hold a library source you have not added, Open and
+  Escape warn once and act only when pressed again, so a paste is not lost. Escape cancels a
+  Delete question before anything else.
+- **Strategies.** The Strategies window's Pine Script check uses the same list, so a Pine strategy
+  that imports a library you added checks without problems.
+- **Limits.** Libraries live in your Pine scripts file, beside your scripts; an older version of
+  the terminal keeps working but drops the list if it saves that file. Two different import paths
+  are two different libraries, even with the same source. A library's own demo plots never run in
+  the importing script.
 
 ### The Strategy Lab
 

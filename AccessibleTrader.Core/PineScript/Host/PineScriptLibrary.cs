@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Semantics;
+using AccessibleTrader.Core.PineScript.Syntax;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Indicators;
@@ -25,6 +27,13 @@ public sealed record PineSaveResult(PineScriptEntry? Entry, string? Error)
     public bool Ok => Entry is not null && Error is null;
 }
 
+/// <summary>The outcome of adding, replacing or deleting a library. <see cref="Rebuilt"/> holds the
+/// codes of the scripts that import something and were loaded again, so charts using them recalculate.</summary>
+public sealed record PineLibraryResult(PineLibraryRecord? Library, string? Error, bool Replaced, IReadOnlyList<string> Rebuilt)
+{
+    public bool Ok => Error is null;
+}
+
 /// <summary>
 /// The user's imported Pine scripts: saved in <see cref="PineScriptStore"/>, registered in the
 /// <see cref="IRuntimeIndicatorRegistry"/> so every chart, the menu and the strategy builder find
@@ -36,7 +45,7 @@ public sealed record PineSaveResult(PineScriptEntry? Entry, string? Error)
 /// <para>Same lifetime as the registry: singleton on the desktop heads, one per browser circuit
 /// (one user) on the hosted terminal, where the store's path is that user's own directory.</para>
 /// </summary>
-public sealed class PineScriptLibrary
+public sealed class PineScriptLibrary : IPineLibrarySource
 {
     /// <summary>The first line an exported .pine file carries, so the same script pasted back
     /// after a Delete takes its old id and reconnects to saved layouts that still use it.</summary>
@@ -53,6 +62,7 @@ public sealed class PineScriptLibrary
     private readonly TimeProvider _time;
     private readonly object _sync = new();
     private readonly List<PineScriptEntry> _entries = new();
+    private readonly List<PineLibraryRecord> _libraries = new();
     private readonly Dictionary<string, PineScriptLog> _logs = new(StringComparer.Ordinal);
     private bool _loaded;
 
@@ -100,6 +110,8 @@ public sealed class PineScriptLibrary
         {
             if (_loaded) return _entries.Where(e => !e.IsRunning).ToList();
             _loaded = true;
+            // Libraries first: a script that imports one is checked against them.
+            _libraries.AddRange(_store.LoadLibraries());
             foreach (var record in _store.Load())
             {
                 var entry = Build(record);
@@ -141,7 +153,7 @@ public sealed class PineScriptLibrary
         lock (_sync)
         {
             string id = ExportedId(source) is { } kept && !_entries.Any(e => e.Id == kept) ? kept : NewId();
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id));
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id), libraries: this);
             if (!provider.CanRun)
             {
                 _logs.Remove(id);
@@ -179,7 +191,7 @@ public sealed class PineScriptLibrary
             int i = _entries.FindIndex(e => e.Id == StripPrefix(id));
             if (i < 0) return new(null, "That script is no longer in your imported scripts.");
             var old = _entries[i];
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id));
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id), libraries: this);
             if (!provider.CanRun) return new(null, Why(provider));
             var record = old.Record with
             {
@@ -279,7 +291,7 @@ public sealed class PineScriptLibrary
     {
         try
         {
-            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id));
+            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id), libraries: this);
             return provider.CanRun
                 ? new PineScriptEntry(record with { Name = provider.Name }, provider, null)
                 : new PineScriptEntry(record, null, Why(provider));
@@ -290,6 +302,211 @@ public sealed class PineScriptLibrary
             _logger?.LogWarning(ex, "Imported Pine script {Id} threw while loading.", record.Id);
             return new PineScriptEntry(record, null, "The terminal could not load it.");
         }
+    }
+
+    public IReadOnlyList<PineLibraryRecord> Libraries
+    {
+        get { lock (_sync) return _libraries.ToList(); }
+    }
+
+    /// <summary>A saved library's source, by author, name and version without regard to case.</summary>
+    public string? FindSource(string user, string name, int version)
+    {
+        string path = PineLibrarySourceMap.Key(user, name, version);
+        lock (_sync) return FindLibraryLocked(path)?.Source;
+    }
+
+    private PineLibraryRecord? FindLibraryLocked(string path) =>
+        _libraries.FirstOrDefault(l => string.Equals(l.Path, path, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>"cody/MathLib version 1", as the binder names a library.</summary>
+    public static string LibraryName(PineLibraryRecord library) =>
+        $"{library.User}/{library.Name} version {library.Version.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>Reads an import path as a script spells it: "LuxAlgo/MathHelpers/2", with or without
+    /// "import" before it and "as alias" after it.</summary>
+    public static bool TryReadImportPath(string? text, out string user, out string name, out int version, out string? error)
+    {
+        user = name = "";
+        version = 0;
+        string t = (text ?? "").Trim();
+        if (t.Length == 0)
+        {
+            error = "Type the library's import path, for example LuxAlgo/MathHelpers/2.";
+            return false;
+        }
+        if (!t.StartsWith("import ", StringComparison.Ordinal)) t = "import " + t;
+        var tree = PineParser.Parse("//@version=6\n" + t);
+        if (tree.Diagnostics.Count > 0 || tree.Statements.Count != 1 || tree.Statements[0] is not PineImportStatement import)
+        {
+            error = "An import path is the author, the library's name and its version, with slashes between, " +
+                    "for example LuxAlgo/MathHelpers/2.";
+            return false;
+        }
+        user = import.User;
+        name = import.Library;
+        version = import.Version;
+        error = null;
+        return true;
+    }
+
+    /// <summary>What a library offers a script, in source order: "triple", "method twice", "type Pair",
+    /// "enum Side". Overloads are named once.</summary>
+    public static IReadOnlyList<string> ExportNames(PineLibraryRecord library)
+    {
+        var names = new List<string>();
+        foreach (var statement in PineParser.Parse(library.Source).Statements)
+        {
+            string? name = statement switch
+            {
+                PineFunctionDeclaration { Export: true, Method: true } f => "method " + f.Name,
+                PineFunctionDeclaration { Export: true } f => f.Name,
+                PineTypeDeclaration { Export: true } t => "type " + t.Name,
+                PineEnumDeclaration { Export: true } e => "enum " + e.Name,
+                _ => null,
+            };
+            if (name is not null && !names.Contains(name)) names.Add(name);
+        }
+        return names;
+    }
+
+    /// <summary>The import paths a source names that are not in the library list, in source order.</summary>
+    public IReadOnlyList<string> MissingImports(string? source)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(source) || !source.Contains("import", StringComparison.Ordinal)) return result;
+        foreach (var import in PineParser.Parse(source).Statements.OfType<PineImportStatement>())
+        {
+            string path = PineLibrarySourceMap.Key(import.User, import.Library, import.Version);
+            if (FindSource(import.User, import.Library, import.Version) is null && !result.Contains(path, StringComparer.OrdinalIgnoreCase))
+                result.Add(path);
+        }
+        return result;
+    }
+
+    /// <summary>The names of the saved scripts that import the library directly.</summary>
+    public IReadOnlyList<string> ScriptsImporting(PineLibraryRecord library)
+    {
+        lock (_sync)
+            return _entries.Where(e => Imports(e.Record.Source).Contains(library.Path, StringComparer.OrdinalIgnoreCase))
+                .Select(e => e.Name).ToList();
+    }
+
+    private static IEnumerable<string> Imports(string source) =>
+        source.Contains("import", StringComparison.Ordinal)
+            ? PineParser.Parse(source).Statements.OfType<PineImportStatement>()
+                .Select(i => PineLibrarySourceMap.Key(i.User, i.Library, i.Version))
+            : Enumerable.Empty<string>();
+
+    /// <summary>
+    /// Checks a pasted library and saves it under its import path, replacing one saved under the same
+    /// path. Refused, with nothing saved, when the path cannot be read, the source is not a library
+    /// that checks, or the library's own title is not the path's name (TradingView imports a library
+    /// by its title). Every saved script that imports something is loaded again.
+    /// </summary>
+    public PineLibraryResult AddLibrary(string importPath, string source)
+    {
+        var result = AddLibraryLocked(importPath, source);
+        if (result.Ok) Changed?.Invoke();
+        return result;
+    }
+
+    private PineLibraryResult AddLibraryLocked(string importPath, string source)
+    {
+        static PineLibraryResult Fail(string error) => new(null, error, false, Array.Empty<string>());
+        if (!TryReadImportPath(importPath, out string user, out string name, out int version, out string? pathError))
+            return Fail(pathError!);
+        if (string.IsNullOrWhiteSpace(source)) return Fail("Paste the library's source first.");
+
+        var tree = PineParser.Parse(source);
+        if (tree.Diagnostics.Count > 0)
+        {
+            var d = tree.Diagnostics.OrderBy(x => x.Span.Start).First();
+            return Fail($"Line {d.Span.Line}, column {d.Span.Column}: {d.Message}");
+        }
+        lock (_sync)
+        {
+            var bound = PineBinder.Bind(tree, this);
+            if (bound.Kind != PineScriptKind.Library)
+                return Fail("This source is not a library: a library's script declares library(...) where an indicator declares indicator(...).");
+            if (bound.Diagnostics.Count > 0)
+            {
+                var d = bound.Diagnostics[0];
+                return Fail($"Line {d.Span.Line}, column {d.Span.Column}: {d.Message}");
+            }
+            string? title = LibraryTitle(tree);
+            if (title is not null && !string.Equals(title, name, StringComparison.OrdinalIgnoreCase))
+                return Fail($"This library is called {title}, so scripts import it as {user}/{title}/{version.ToString(CultureInfo.InvariantCulture)}, not with the name {name}.");
+
+            string path = PineLibrarySourceMap.Key(user, name, version);
+            var now = _time.GetUtcNow().UtcDateTime;
+            var old = FindLibraryLocked(path);
+            var record = old is null
+                ? new PineLibraryRecord(user, title ?? name, version, source, now, now)
+                : old with { Source = source, UpdatedUtc = now };
+            var next = _libraries.ToList();
+            if (old is null) next.Add(record);
+            else next[next.IndexOf(old)] = record;
+            if (!_store.SaveLibraries(next))
+                return Fail(old is null
+                    ? "The library could not be saved, so it was not added."
+                    : "The library could not be saved. The old source is still in use.");
+            _libraries.Clear();
+            _libraries.AddRange(next);
+            return new(record, null, old is not null, RebuildImportingLocked());
+        }
+    }
+
+    /// <summary>Removes a library. Scripts that import it stop running and say why.</summary>
+    public PineLibraryResult DeleteLibrary(string importPath)
+    {
+        PineLibraryResult result;
+        lock (_sync)
+        {
+            if (!TryReadImportPath(importPath, out string user, out string name, out int version, out _) ||
+                FindLibraryLocked(PineLibrarySourceMap.Key(user, name, version)) is not { } old)
+                return new(null, "That library is no longer in your library list.", false, Array.Empty<string>());
+            var next = _libraries.Where(l => !ReferenceEquals(l, old)).ToList();
+            if (!_store.SaveLibraries(next))
+                return new(old, "The library list could not be saved, so the library was not deleted.", false, Array.Empty<string>());
+            _libraries.Remove(old);
+            result = new(old, null, false, RebuildImportingLocked());
+        }
+        Changed?.Invoke();
+        return result;
+    }
+
+    // Callers hold _sync. A library can be imported through another, so every script with an import
+    // is loaded again; a script without one cannot be touched by a library.
+    private List<string> RebuildImportingLocked()
+    {
+        var rebuilt = new List<string>();
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            var old = _entries[i];
+            if (!Imports(old.Record.Source).Any()) continue;
+            var entry = Build(old.Record);
+            if (old.IsRunning) _registry.Unregister(old.Code);
+            _entries[i] = entry;
+            if (entry.Provider is { } provider) _registry.Register(provider);
+            rebuilt.Add(entry.Code);
+        }
+        return rebuilt;
+    }
+
+    private static string? LibraryTitle(PineSyntaxTree tree)
+    {
+        foreach (var statement in tree.Statements)
+        {
+            if (statement is not PineExpressionStatement { Expression: PineCallExpression { Callee: PineNameExpression { Name: "library" } } call })
+                continue;
+            foreach (var arg in call.Arguments)
+                if ((arg.Name is null || arg.Name == "title") &&
+                    arg.Value is PineLiteralExpression { Kind: PineLiteralKind.String, Value: string title })
+                    return title;
+            return null;
+        }
+        return null;
     }
 
     // Callers hold _sync.
