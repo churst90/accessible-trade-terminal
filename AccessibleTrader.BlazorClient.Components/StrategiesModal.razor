@@ -1,0 +1,643 @@
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Sdk.Strategies
+@using AccessibleTrader.Core.Services.Strategies
+@using AccessibleTrader.Core.Strategies.Outline
+@using AccessibleTrader.BlazorClient.Services
+@using Microsoft.AspNetCore.Components.Web
+@inject IStrategyModalCoordinator Coordinator
+@inject IStrategyLibrary StrategyLibrary
+@inject IOutlineLibrary OutlineLibrary
+@inject IWorkspaceStore Store
+@inject IEventBus EventBus
+@inject DemoPolicy Demo
+@inject IJSRuntime JSRuntime
+@inject AccessibleTrader.Core.Services.Strategies.ILabRunner LabRunner
+@implements IDisposable
+
+@if (_isVisible)
+{
+    <div class="modal-overlay" role="none" @onclick="Close">
+        <div class="modal-content"
+             role="dialog" data-modal-name="Strategies"
+             aria-modal="true"
+             aria-labelledby="strategies-title"
+             style="max-width:980px;"
+             @onclick:stopPropagation="true">
+
+            <h2 id="strategies-title" tabindex="-1">Strategies</h2>
+            <p role="note" style="margin: 6px 0 0; font-size: 0.85rem; color: #c9a227;">
+                Experimental feature. Strategies and backtests are research tools. Backtested
+                results do not guarantee live performance. Treat signals as exploratory, not advice.
+            </p>
+
+            <div role="tablist" aria-label="Strategy kinds" aria-orientation="horizontal"
+                 @onkeydown="OnTabListKeyDown" style="display:flex; gap:4px; margin-top:16px; border-bottom:1px solid var(--border-color); padding-bottom:4px;">
+                @foreach (var key in TabKeys)
+                {
+                    <button type="button" role="tab" id="@TabId(key)" tabindex="@(IsTabStop(key) ? "0" : "-1")"
+                            aria-selected="@(_activeTab == key ? "true" : "false")"
+                            aria-controls="@PanelId(key)"
+                            @onclick="() => _activeTab = key"
+                            style="padding:6px 14px; background:@(_activeTab == key ? "#2a4a7f" : "transparent"); border:none; color:#ccc; cursor:pointer; border-radius:4px 4px 0 0;">@TabLabel(key)</button>
+                }
+            </div>
+
+            <section id="strategies-panel-builder" role="tabpanel" aria-labelledby="strategies-tab-builder"
+                     hidden="@(_activeTab != "builder")" style="margin-top:20px;">
+                <h3 id="strategies-saved-heading">Saved strategies</h3>
+                @if (Outlines.Count == 0)
+                {
+                    <p id="strategies-empty" style="color: var(--text-muted);">
+                        There are no saved strategies yet. This app does not pick a strategy for you.
+                        Import a strategy file below to add some.
+                    </p>
+                }
+                else
+                {
+                    <div role="listbox" id="strategies-saved-list" aria-labelledby="strategies-saved-heading"
+                         @onkeydown="OnListKeyDown">
+                        @foreach (var o in Outlines)
+                        {
+                            <div role="option" @key="o.Id" id="@OptionId(o.Id)" tabindex="@(IsOptionStop(o.Id) ? "0" : "-1")"
+                                 aria-selected="@(o.Id == _selectedId ? "true" : "false")"
+                                 @onclick="() => SelectAsync(o.Id)"
+                                 style="padding:4px 8px; cursor:pointer;">@OptionText(o)</div>
+                        }
+                    </div>
+
+                    @if (SelectedOutline is { } sel)
+                    {
+                        <h3 id="strategies-name-heading">@sel.Name</h3>
+                        <p id="strategies-summary">@OutlineSentences.Summary(sel)</p>
+                        @if (IsNotMigrated(sel))
+                        {
+                            <p id="strategies-not-migrated">@NotMigratedReason(sel)</p>
+                        }
+                        @if (!string.IsNullOrEmpty(sel.Description))
+                        {
+                            <p id="strategies-description" style="color: var(--text-muted);">@sel.Description</p>
+                        }
+                        <p id="strategies-evidence" style="color: var(--text-muted);">Evidence: @DescribeEvidence(sel)</p>
+                    }
+
+                    <div role="group" aria-label="Saved strategies actions" id="strategies-saved-actions"
+                         style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;">
+                        <GatedButton ElementId="strategies-start" OnClick="StartSelectedAsync" Gate="StartGate">@(SelectedIsRunning ? "Stop" : "Start")</GatedButton>
+                        <GatedButton ElementId="strategies-delete" OnClick="AskDelete" Gate="DeleteGate">Delete</GatedButton>
+                        <GatedButton ElementId="strategies-run-backtest" class="primary" OnClick="RunBacktestAsync" Gate="BacktestGate">@(_btRunning ? "Running backtest..." : "Run backtest")</GatedButton>
+                    </div>
+
+                    @if (_askDelete && SelectedOutline is { } del)
+                    {
+                        <div role="group" aria-label="Delete strategy" id="strategies-delete-question">
+                            <p>Delete @del.Name for good? This cannot be undone.</p>
+                            <button type="button" id="strategies-delete-cancel" @onclick="CancelDeleteAsync">Cancel</button>
+                            <button type="button" id="strategies-delete-confirm" @onclick="ConfirmDelete">Delete @del.Name</button>
+                        </div>
+                    }
+                    @if (_askAuto && SelectedOutline is { } au)
+                    {
+                        <div role="group" aria-label="Confirm automatic orders" id="strategies-auto-question">
+                            <p>@au.Name places real orders on your account by itself while it is on. Start it?</p>
+                            <button type="button" id="strategies-auto-cancel" @onclick="CancelAutoAsync">Cancel</button>
+                            <button type="button" id="strategies-auto-confirm" @onclick="ConfirmAutoAsync">Start and place orders</button>
+                        </div>
+                    }
+                }
+
+                @if (!string.IsNullOrEmpty(_libraryMessage))
+                {
+                    <p id="strategies-status">@_libraryMessage</p>
+                }
+
+                <h3>Backtest settings</h3>
+                <div role="group" aria-label="Backtest settings" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+
+                    <div>
+                        <label for="bt-capital">Starting Capital:</label>
+                        <input id="bt-capital" type="number" step="any" min="1"
+                               value="@_btCapital"
+                               @onchange="e => double.TryParse(e.Value?.ToString(), out _btCapital)" />
+                    </div>
+                    <div>
+                        <label for="bt-commission">Commission (%):</label>
+                        <input id="bt-commission" type="number" step="0.01" min="0" max="5"
+                               value="@(_btCommission * 100)"
+                               @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v)) _btCommission = v / 100.0; }" />
+                    </div>
+                    <div>
+                        <label for="bt-slippage">Slippage (%):</label>
+                        <input id="bt-slippage" type="number" step="0.01" min="0" max="5"
+                               value="@(_btSlippage * 100)"
+                               @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v)) _btSlippage = v / 100.0; }" />
+                    </div>
+                    <div>
+                        <label for="bt-spread">Bid-ask spread (%):</label>
+                        <input id="bt-spread" type="number" step="0.01" min="0" max="5"
+                               value="@(_btSpread * 100)"
+                               title="The full quoted spread. Half of it is charged on each fill, on top of slippage - a buyer crossing to the ask pays half the spread above the bar price and a seller receives half of it below. Zero quotes mid-to-mid prices nobody can trade at."
+                               @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v)) _btSpread = v / 100.0; }" />
+                    </div>
+                    <div>
+                        <label for="bt-funding">Perp funding per interval (%):</label>
+                        <input id="bt-funding" type="number" step="0.001" min="-5" max="5"
+                               value="@(_btFunding * 100)"
+                               title="Perpetual-futures funding, charged once per interval held. A POSITIVE rate means longs pay shorts, so a long is charged and a short is credited. Leave at zero for spot and for dated futures."
+                               @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v)) _btFunding = v / 100.0; }" />
+                    </div>
+                    <div>
+                        <label for="bt-funding-interval">Funding interval (hours):</label>
+                        <input id="bt-funding-interval" type="number" step="1" min="1" max="24"
+                               value="@_btFundingHours"
+                               title="How often funding settles. Boundaries are UTC wall-clock times - 8 hours means 00:00, 16:00 and 08:00 UTC, which is what the major perp venues charge at."
+                               @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v) && v > 0) _btFundingHours = v; }" />
+                    </div>
+                    <div>
+                        <label for="bt-borrow">Short borrow (% / year):</label>
+                        <input id="bt-borrow" type="number" step="0.1" min="0" max="200"
+                               value="@(_btBorrow * 100)"
+                               title="Cost of borrowing the asset to hold a short, charged to shorts only and accrued on calendar time. It grows with hold time, so it matters most on swing strategies."
+                               @onchange="e => { if (double.TryParse(e.Value?.ToString(), out var v)) _btBorrow = v / 100.0; }" />
+                    </div>
+                    <div>
+                        <label for="bt-warmup">Warmup bars:</label>
+                        <input id="bt-warmup" type="number" step="10" min="0" max="2000"
+                               value="@_btWarmup"
+                               title="Bars at the start of the data range that are fed to the strategy but generate no signals - lets indicators converge before evaluation begins."
+                               @onchange="e => int.TryParse(e.Value?.ToString(), out _btWarmup)" />
+                        <button type="button" @onclick="AutoWarmup"
+                                aria-label="Auto-detect recommended warmup for the chosen strategy"
+                                title="Walks the spec's condition tree, queries each indicator's stability window, and sets warmup to max × 1.2.">
+                            Auto
+                        </button>
+                    </div>
+                    <div>
+                        <label for="bt-startdate">Start date (optional):</label>
+                        <input id="bt-startdate" type="date"
+                               value="@(_btStartDate?.ToString("yyyy-MM-dd"))"
+                               title="Bars before this date are dropped from the run entirely. Leave blank to use the earliest loaded bar."
+                               @onchange="e => _btStartDate = ParseDate(e.Value?.ToString())" />
+                    </div>
+                    <div>
+                        <label for="bt-enddate">End date (optional):</label>
+                        <input id="bt-enddate" type="date"
+                               value="@(_btEndDate?.ToString("yyyy-MM-dd"))"
+                               title="Bars after this date are dropped from the run entirely. Leave blank to use the latest loaded bar."
+                               @onchange="e => _btEndDate = ParseDate(e.Value?.ToString())" />
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                        <button type="button" @onclick="WalkForwardFirstHalf"
+                                aria-label="Walk-fwd: first half - set the date range to the first half of the loaded data for walk-forward testing"
+                                title="Splits the loaded chart data in half by time and sets the date range to the earlier half. Run the backtest, note the metrics, then click 'Last half' and run again to compare across regimes.">
+                            Walk-fwd: first half
+                        </button>
+                        <button type="button" @onclick="WalkForwardLastHalf"
+                                aria-label="Walk-fwd: last half - set the date range to the last half of the loaded data for walk-forward testing"
+                                title="Sets the date range to the later half of the loaded data. Pair with 'first half' to detect time-localized edge decay.">
+                            Walk-fwd: last half
+                        </button>
+                        <button type="button" @onclick="ClearDateRange"
+                                aria-label="Clear range filter and use all loaded bars">
+                            Clear range
+                        </button>
+                    </div>
+                </div>
+
+                <h3>Results</h3>
+                @if (!string.IsNullOrEmpty(_btMessage))
+                {
+                    <p id="strategies-bt-status" style="margin-top: 8px; color: @(_btError ? "#f44" : "#888");">
+                        @_btMessage
+                    </p>
+                }
+
+                @if (_btResult != null)
+                {
+                    var m = _btResult.Metrics;
+                    <div style="margin-top: 16px; background: #1a1a1a; border: 1px solid #333; padding: 14px 16px; border-radius: 4px;">
+                        
+                        <div style="font-size: 0.9rem;">
+                            <p style="margin:2px 0;"><strong>Trades:</strong> @m.TotalSignals</p>
+                            <p style="margin:2px 0;"><strong>Win Rate:</strong> @(m.TotalSignals == 0 ? "-" : m.WinRate.ToString("P1"))</p>
+                            <p style="margin:2px 0;"><strong>Total P&amp;L:</strong> @PriceFormatter.FormatPnL(m.TotalPnL)</p>
+                            <p style="margin:2px 0;"><strong>Max Drawdown:</strong> @m.MaxDrawdown.ToString("P2")</p>
+                            <p style="margin:2px 0;"><strong>Sharpe Ratio:</strong> @(double.IsNaN(m.SharpeRatio) ? "-" : m.SharpeRatio.ToString("F2"))</p>
+                            @if (_btResult.EvaluatedBars > 0)
+                            {
+                                <p style="margin:2px 0;"><strong>Bars used:</strong> @(_btResult.WarmupBars + _btResult.EvaluatedBars + 1) total (@_btResult.WarmupBars warmup + @_btResult.EvaluatedBars evaluated + 1 close-out)</p>
+                            }
+                            else
+                            {
+                                <p style="margin:2px 0;"><strong>Bars used:</strong> @(_btResult.WarmupBars + _btResult.EvaluatedBars) total (@_btResult.WarmupBars warmup + @_btResult.EvaluatedBars evaluated)</p>
+                            }
+                        </div>
+                        @if (_btResult.Trades.Any())
+                        {
+                            <details style="margin-top: 12px;">
+                                <summary style="cursor: pointer; font-weight: 600;"><h4 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Trade Log (@_btResult.Trades.Count trades)</h4></summary>
+                                <div style="max-height: 200px; overflow-y: auto; margin-top: 8px;">
+                                    <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                                        <thead>
+                                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                                <th scope="col" style="text-align: left; padding: 3px 6px;">Entry</th>
+                                                <th scope="col" style="text-align: left; padding: 3px 6px;">Side</th>
+                                                <th scope="col" style="text-align: right; padding: 3px 6px;">Entry $</th>
+                                                <th scope="col" style="text-align: right; padding: 3px 6px;">Exit $</th>
+                                                <th scope="col" style="text-align: right; padding: 3px 6px;">P&amp;L</th>
+                                                <th scope="col" style="text-align: left; padding: 3px 6px;">Exit Reason</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var t in _btResult.Trades)
+                                            {
+                                                <tr @key="t" style="border-bottom: 1px solid #2a2a2a; color: @(t.PnL.HasValue && t.PnL.Value >= 0 ? "#4a4" : "#f66");">
+                                                    <td style="padding: 3px 6px;">@t.EntryTime.ToString("MM/dd HH:mm")</td>
+                                                    <td style="padding: 3px 6px;">@t.Side</td>
+                                                    <td style="padding: 3px 6px; text-align: right;">@PriceFormatter.FormatPrice(t.EntryPrice)</td>
+                                                    <td style="padding: 3px 6px; text-align: right;">@(t.ExitPrice.HasValue ? PriceFormatter.FormatPrice(t.ExitPrice.Value) : "-")</td>
+                                                    <td style="padding: 3px 6px; text-align: right;">@(t.PnL.HasValue ? PriceFormatter.FormatPnL(t.PnL.Value) : "-")</td>
+                                                    <td style="padding: 3px 6px;">@t.ExitReason</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        }
+                    </div>
+                }
+
+                <fieldset style="border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 14px; margin-top: 20px;">
+                    <legend style="font-weight: 700; padding: 0 6px;">Import strategies</legend>
+                    <p id="strategy-import-hint" style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0;">
+                        Strategy files are JSON, written by the research lab
+                        (<code>StrategyLab catalogue export</code>) or exported by another copy of this
+                        app. Importing never overwrites a strategy you already have, and never starts
+                        anything - imported specs arrive stopped and you start them yourself.
+                    </p>
+
+                    <div class="modal-row">
+                        <label for="strategy-import-file">Choose a strategy file:</label>
+                        <InputFile id="strategy-import-file" OnChange="OnStrategyFilePicked"
+                                   accept=".json" aria-describedby="strategy-import-hint" />
+                    </div>
+
+                    <div class="modal-row">
+                        <label for="strategy-import-paste">Or paste the file's contents:</label>
+                    </div>
+                    <textarea id="strategy-import-paste" rows="4" style="width: 100%; font-family: monospace;"
+                              aria-describedby="strategy-import-hint"
+                              @bind="_importPasted"></textarea>
+
+                    <GatedButton OnClick="ImportStrategies" Gate="ImportGate"
+                            aria-label="Import strategies from the chosen file or pasted text">
+                        Import
+                    </GatedButton>
+
+                    @if (!string.IsNullOrEmpty(_importMessage))
+                    {
+                        <p id="strategies-import-status"
+                           style="margin-top: 8px; color: @(_importError ? "#f44" : "#4a4");">
+                            @_importMessage
+                        </p>
+                    }
+                    @if (_importRejections.Count > 0)
+                    {
+                        <ul style="color: #f88; font-size: 0.85rem; margin-top: 6px;">
+                            @foreach (var reason in _importRejections)
+                            {
+                                <li>@reason</li>
+                            }
+                        </ul>
+                    }
+                </fieldset>
+            </section>
+
+            <section id="strategies-panel-pine" role="tabpanel" aria-labelledby="strategies-tab-pine"
+                     hidden="@(_activeTab != "pine")" style="margin-top:20px;">
+                <h3>Pine Script strategy</h3>
+                <p style="color: var(--text-muted);">Paste a Pine Script strategy and check it. Checking reports what this app cannot run yet. Running a Pine strategy from this window is not built yet.</p>
+                <label for="strategies-pine-source">Pine Script source</label>
+                <textarea id="strategies-pine-source" rows="12" style="width:100%; font-family:monospace;"
+                          @bind="_pineSource" @bind:event="oninput"></textarea>
+                <div role="group" aria-label="Strategy actions" style="margin-top:8px;">
+                    <GatedButton ElementId="strategies-pine-check" OnClick="CheckPine" Gate="PineCheckGate">Check</GatedButton>
+                </div>
+                @if (!string.IsNullOrEmpty(_pineStatus))
+                {
+                    <p id="strategies-pine-status">@_pineStatus</p>
+                }
+                @if (_pineProblems.Count > 0)
+                {
+                    <ul id="strategies-pine-problems">
+                        @foreach (var p in _pineProblems) { <li>@p</li> }
+                    </ul>
+                }
+            </section>
+
+            @if (Demo.AllowCustomScripts)
+            {
+            <section id="strategies-panel-cs" role="tabpanel" aria-labelledby="strategies-tab-cs"
+                     hidden="@(_activeTab != "cs")" style="margin-top:20px;">
+                <h3>C# strategy</h3>
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 10px;">
+                    Write a C# class that implements <code>ITradingStrategy</code> (from AccessibleTrader.Sdk).
+                    The class will be compiled at runtime and added to the strategy engine.
+                </p>
+
+                <details style="margin-bottom: 12px;">
+                    <summary style="cursor: pointer; color: #88aaff;"><h4 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Show template</h4></summary>
+                    <pre style="background:#111; padding:10px; font-size:0.8rem; overflow-x:auto; margin-top:6px; border-radius:4px; color:#ccc;">
+using System.Collections.Generic;
+using AccessibleTrader.Sdk.Strategies;
+using AccessibleTrader.Sdk.Models;
+
+public class MyStrategy : BaseStrategy
+{
+    public override string Id   => "my_strategy";
+    public override string Name => "My Custom Strategy";
+
+    protected override TradeSignal? OnBar(IReadOnlyList&lt;Ohlcv&gt; history, Dictionary&lt;string, object&gt; parameters)
+    {
+        // history[^1] = latest bar. Return Buy/Sell/null.
+        var last = history[^1];
+        if (last.Close > last.Open)
+            return CreateSignal(TradeSide.Buy, last.Close, "Bullish bar");
+        return null;
+    }
+}</pre>
+                </details>
+
+                <div style="margin-bottom: 8px;">
+                    <label for="custom-script-name" style="display:block; margin-bottom:4px;">Strategy Name (display):</label>
+                    <input id="custom-script-name"
+                           type="text"
+                           style="width: 100%; box-sizing: border-box;"
+                           placeholder="e.g. My Wave Strategy"
+                           value="@_customScriptName"
+                           @onchange="e => _customScriptName = e.Value?.ToString() ?? string.Empty" />
+                </div>
+
+                <label for="custom-script-code" style="display:block; margin-bottom:4px;">C# Code:</label>
+                <textarea id="custom-script-code"
+                          rows="14"
+                          style="width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.85rem; background: #111; color: #ccc; border: 1px solid var(--border-color); padding: 8px; border-radius: 4px; resize: vertical;"
+                          aria-label="C# Code editor, C sharp, for the custom strategy"
+                          value="@_customScriptCode"
+                          @oninput="e => _customScriptCode = e.Value?.ToString() ?? string.Empty">
+                </textarea>
+
+                <div style="margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <label for="custom-exec-mode">Execution mode:</label>
+                    <select id="custom-exec-mode"
+                            value="@_customExecMode"
+                            @onchange="e => { if (Enum.TryParse<StrategyExecutionMode>(e.Value?.ToString(), out var m)) _customExecMode = m; }"
+                            aria-label="Custom strategy execution mode">
+                        <option value="@StrategyExecutionMode.Suggestion">Suggestion - signal only, no auto-trade</option>
+                        <option value="@StrategyExecutionMode.Auto">Auto - place orders automatically</option>
+                    </select>
+                    <GatedButton class="primary"
+                            OnClick="CompileAndAddCustomStrategyAsync"
+                            Gate="CompileGate">
+                        @(_customCompiling ? "Compiling…" : "Compile & add custom strategy")
+                    </GatedButton>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_customScriptMessage))
+                {
+                    <div id="strategies-cs-status"
+                         style="margin-top: 10px; padding: 8px 12px; border-radius: 4px; background: @(_customScriptError ? "#3a0000" : "#003a00"); color: @(_customScriptError ? "#f88" : "#8f8"); font-size: 0.85rem; white-space: pre-wrap;">
+                        @_customScriptMessage
+                    </div>
+                }
+            </section>
+            }
+
+            <section id="strategies-panel-running" role="tabpanel" aria-labelledby="strategies-tab-running"
+                     hidden="@(_activeTab != "running")" style="margin-top:20px;">
+                <h3>Running strategies</h3>
+
+                @if (Coordinator.ActiveStrategies.Any())
+                {
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <th scope="col" style="text-align: left; padding: 4px 8px;">Name</th>
+                                <th scope="col" style="text-align: left; padding: 4px 8px;">Mode</th>
+                                <th scope="col" style="text-align: right; padding: 4px 8px;">Signals</th>
+                                <th scope="col" style="text-align: right; padding: 4px 8px;">Win Rate</th>
+                                <th scope="col" style="text-align: right; padding: 4px 8px;">P&amp;L</th>
+                                <th scope="col" style="text-align: right; padding: 4px 8px;">Drawdown</th>
+                                <th scope="col" style="text-align: left; padding: 4px 8px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var active in Coordinator.ActiveStrategies)
+                            {
+                                var m = active.Strategy.GetMetrics();
+                                <tr @key="active.InstanceId" style="border-bottom: 1px solid #333;">
+                                    <td style="padding: 6px 8px;">
+                                        @active.Strategy.Name
+                                        @if (active.IsPaused)
+                                        {
+                                            <span style="color: #fa0; font-size: 0.8rem;"> (paused)</span>
+                                        }
+                                    </td>
+                                    <td style="padding: 6px 8px;">@active.ExecutionMode</td>
+                                    <td style="padding: 6px 8px; text-align: right;">@m.TotalSignals</td>
+                                    <td style="padding: 6px 8px; text-align: right;">
+                                        @(m.TotalSignals == 0 ? "-" : m.WinRate.ToString("P1"))
+                                    </td>
+                                    <td style="padding: 6px 8px; text-align: right;">
+                                        @(m.TotalSignals == 0 ? "-" : PriceFormatter.FormatPnL(m.TotalPnL))
+                                    </td>
+                                    <td style="padding: 6px 8px; text-align: right;">
+                                        @(m.TotalSignals == 0 ? "-" : m.MaxDrawdown.ToString("P2"))
+                                    </td>
+                                    <td style="padding: 6px 8px; white-space: nowrap;">
+                                        <button @onclick="() => TogglePause(active.InstanceId, active.IsPaused)"
+                                                aria-label="@(active.IsPaused ? "Resume" : "Pause") @active.Strategy.Name strategy">
+                                            @(active.IsPaused ? "Resume" : "Pause")
+                                        </button>
+                                        <button @onclick="() => RemoveStrategy(active.InstanceId)"
+                                                aria-label="Remove @active.Strategy.Name strategy"
+                                                style="margin-left: 6px;">
+                                            Remove
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p style="color: var(--text-muted); margin-top: 10px;">
+                        No active strategies. Choose a strategy in the <strong>Builder</strong> tab and press Start.
+                    </p>
+                }
+            </section>
+
+            <section id="strategies-panel-lab" role="tabpanel" aria-labelledby="strategies-tab-lab"
+                     hidden="@(_activeTab != "lab")" style="margin-top:20px;">
+                <h3>Strategy Lab</h3>
+                <p style="font-size:0.85rem; color: var(--text-muted);">
+                    Research tools over the loaded chart data. Results are studies of the rules, not promises.
+                    Backtest settings (capital, commission, slippage, warm-up) are shared with the Builder tab.
+                </p>
+                <fieldset style="border:1px solid var(--border-color); padding:10px 14px; margin-bottom:14px;">
+                    <legend>Walk-forward windows</legend>
+                    <p style="font-size:0.85rem; color: var(--text-muted); margin-top:0;">
+                        Slices the loaded data into equal chronological windows and backtests one
+                        strategy in each - an edge that only exists in one window is a regime
+                        artifact, not an edge.
+                    </p>
+                    <div class="modal-row">
+                        <label for="lab-spec">Strategy</label>
+                        <select id="lab-spec" @bind="_labSpecId">
+                            <option value="">- choose -</option>
+                            @foreach (var o in Outlines)
+                            {
+                                <option value="@o.Id">@o.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="modal-row">
+                        <label for="lab-windows">Windows</label>
+                        <input id="lab-windows" type="number" min="2" max="12" value="@_labWindows"
+                               @onchange="e => int.TryParse(e.Value?.ToString(), out _labWindows)" />
+                        <GatedButton class="primary" OnClick="RunLabWindowsAsync"
+                                Gate="LabWindowsGate">
+                            @* No aria-label: the visible text carries the whole name, which is
+                               the only shape that survives a label that CHANGES. An aria-label
+                               fixed at one of the two states fails WCAG 2.5.3 in the other, and
+                               this button spends its longest moments in the state the fixed label
+                               did not describe.
+
+                               The busy text has to stay DISTINCT, though. Both this button and
+                               the comparison button below are driven by the same `_labRunning`
+                               flag and sit in adjacent fieldsets, so a bare "Running…" on each
+                               made them one indistinguishable pair in the button list for the
+                               whole duration of a run - and their gates return the same sentence
+                               too, so the description did not separate them either. *@
+                            @(_labRunning ? "Running walk-forward windows…" : "Run walk-forward windows")
+                        </GatedButton>
+                    </div>
+                    @if (_labWindowResults.Count > 0)
+                    {
+                        <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                            <caption class="visually-hidden">Walk-forward window results</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Window</th><th scope="col">Range</th>
+                                    <th scope="col">Trades</th><th scope="col">Avg R</th>
+                                    <th scope="col">Win rate</th><th scope="col">Profit factor</th>
+                                    <th scope="col">Max DD</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var w in _labWindowResults)
+                                {
+                                    <tr style="color:@(w.AverageR > 0 ? "#4a4" : "#f66");">
+                                        <td>@w.Index</td>
+                                        <td>@w.Start.ToString("MMM yy")–@w.End.ToString("MMM yy")</td>
+                                        <td>@w.Trades</td>
+                                        <td>@(double.IsNaN(w.AverageR) ? "-" : w.AverageR.ToString("F2"))</td>
+                                        <td>@w.WinRate.ToString("P0")</td>
+                                        <td>@(double.IsNaN(w.ProfitFactor) ? "-" : w.ProfitFactor.ToString("F2"))</td>
+                                        <td>@w.MaxDrawdown.ToString("P1")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </fieldset>
+
+                <fieldset style="border:1px solid var(--border-color); padding:10px 14px; margin-bottom:14px;">
+                    <legend>Compare all strategies (battery)</legend>
+                    <p style="font-size:0.85rem; color: var(--text-muted); margin-top:0;">
+                        Backtests every saved strategy on the first and second half of the loaded
+                        data. SURVIVOR means the 95% confidence lower bound on trade R is positive
+                        in BOTH halves with at least 5 trades each - the research harness's gate.
+                        Ranked by the weaker half, because a strategy is only as good as its
+                        weaker regime.
+                    </p>
+                    <div class="modal-row">
+                        <GatedButton class="primary" OnClick="RunLabComparisonAsync"
+                                Gate="LabComparisonGate">
+                            @(_labRunning ? "Running strategy comparison…" : $"Compare all {Outlines.Count} saved strategies")
+                        </GatedButton>
+                    </div>
+                    @if (_labComparison.Count > 0)
+                    {
+                        <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                            <caption class="visually-hidden">Strategy comparison, ranked by weaker-half confidence bound</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Rank</th><th scope="col">Strategy</th>
+                                    <th scope="col">H1 trades</th><th scope="col">H1 CI-lo</th>
+                                    <th scope="col">H2 trades</th><th scope="col">H2 CI-lo</th>
+                                    <th scope="col">Verdict</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < _labComparison.Count; i++)
+                                {
+                                    var row = _labComparison[i];
+                                    <tr style="color:@(row.Survivor ? "#4a4" : "#ccc");">
+                                        <td>@(i + 1)</td>
+                                        <td>@row.Name</td>
+                                        <td>@row.TradesH1</td>
+                                        <td>@FormatCi(row.CiLoH1)</td>
+                                        <td>@row.TradesH2</td>
+                                        <td>@FormatCi(row.CiLoH2)</td>
+                                        <td>@(row.Survivor ? "SURVIVOR" : "not proven")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </fieldset>
+
+                @if (!string.IsNullOrEmpty(_labMessage))
+                {
+                    <p id="strategies-lab-status" style="color:@(_labError ? "#f66" : "#4c8");">@_labMessage</p>
+                }
+            </section>
+
+            <div style="margin-top: 28px; display: flex; justify-content: flex-end;">
+                <button id="strategies-close" @onclick="Close">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        _eventSub = EventBus.Subscribe<OpenStrategiesEvent>(_ => InvokeAsync(ShowAsync));
+        _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
+        {
+            if (!_isVisible || e.ModalName != "Strategies") return;
+            InvokeAsync(BackOutAsync);
+        });
+    }
+
+    private async Task ShowAsync()
+    {
+        _libraryMessage = null;
+        _isVisible = true;
+        EventBus.Publish(new ModalStateChangedEvent(true, "Strategies"));
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-title");
+    }
+
+    private void Close()
+    {
+        _isVisible = false;
+        EventBus.Publish(new ModalStateChangedEvent(false, "Strategies"));
+        StateHasChanged();
+    }
+}

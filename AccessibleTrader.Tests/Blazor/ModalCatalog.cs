@@ -92,7 +92,7 @@ public static class ModalCatalog
         new("SaveWorkspaceModal",    c => c.RenderComponent<SaveWorkspaceModal>(),    b => b.Publish(new OpenSaveWorkspaceEvent()), SeedWorkspaceProfiles),
         new("SettingsModal",         c => c.RenderComponent<SettingsModal>(),         b => b.Publish(new OpenSettingsEvent())),
         new("SoundDesignerModal",    c => c.RenderComponent<SoundDesignerModal>(),    b => b.Publish(new OpenSoundDesignerEvent())),
-        new("StrategyModal",         c => c.RenderComponent<StrategyModal>(),         b => b.Publish(new OpenStrategiesEvent())),
+        new("StrategiesModal",       c => c.RenderComponent<StrategiesModal>(),         b => b.Publish(new OpenStrategiesEvent())),
         new("ThemeEditorModal",      c => c.RenderComponent<ThemeEditorModal>(),      b => b.Publish(new OpenThemeEditorEvent())),
         new("TradingDashboardModal", c => c.RenderComponent<TradingDashboardModal>(), b => b.Publish(new OpenTradingDashboardEvent()), SeedChartState),
         new("WalletModal",           c => c.RenderComponent<WalletModal>(),           b => b.Publish(new OpenWalletEvent()), SeedChartState),

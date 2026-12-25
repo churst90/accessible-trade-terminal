@@ -424,7 +424,7 @@ namespace AccessibleTrader.Tests
             var expected = new Dictionary<string, int>
             {
                 ["AssetDossierModal.razor"] = 2, ["LevelReportModal.razor"] = 2, ["PropertiesModal.razor"] = 7,
-                ["StrategyModal.razor"] = 6, ["TradingDashboardModal.razor"] = 6, ["WatchlistModal.razor"] = 3,
+                ["StrategiesModal.razor"] = 1, ["TradingDashboardModal.razor"] = 6, ["WatchlistModal.razor"] = 3,
             };
             foreach (var (file, n) in expected)
                 Assert.True(counts.GetValueOrDefault(file) == n,
@@ -432,7 +432,7 @@ namespace AccessibleTrader.Tests
             string[] allFiles =
             {
                 "AssetDossierModal.razor", "CustomScriptsModal.razor", "LevelReportModal.razor", "PropertiesModal.razor",
-                "SettingsModal.razor", "StrategyModal.razor", "TabBar.razor", "TradingDashboardModal.razor", "WatchlistModal.razor",
+                "SettingsModal.razor", "StrategiesModal.razor", "TabBar.razor", "TradingDashboardModal.razor", "WatchlistModal.razor",
             };
             foreach (var f in allFiles)
                 Assert.True(counts.ContainsKey(f), $"The scan found no role=\"tab\" in {f}.");

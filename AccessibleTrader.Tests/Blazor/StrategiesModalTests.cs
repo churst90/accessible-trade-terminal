@@ -29,7 +29,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AccessibleTrader.Tests.Blazor;
 
-public class StrategyModalTests
+public class StrategiesModalTests
 {
     // ── Stub coordinator (records calls, returns canned results) ─────────
     private sealed class StubCoordinator : IStrategyModalCoordinator
@@ -93,6 +93,23 @@ public class StrategyModalTests
         public void Reload() { }
     }
 
+    // ── Outline view over the same library: every spec migrated, as the real library does ──
+    private sealed class StubOutlines : IOutlineLibrary
+    {
+        private readonly StubLibrary _lib;
+        public List<string> Removed { get; } = new();
+        public StubOutlines(StubLibrary lib) => _lib = lib;
+        public List<AccessibleTrader.Core.Strategies.Outline.StrategyOutline> Extra { get; } = new();
+        public IReadOnlyList<AccessibleTrader.Core.Strategies.Outline.StrategyOutline> Outlines =>
+            _lib.All.Select(sp => new AccessibleTrader.Core.Strategies.Outline.OutlineMigrator().Migrate(sp)).Concat(Extra).ToList();
+        public AccessibleTrader.Core.Strategies.Outline.StrategyOutline? GetOutlineById(string id) =>
+            Outlines.FirstOrDefault(o => o.Id == id);
+        public void Upsert(AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline) { }
+        public void RemoveOutline(string id) { Removed.Add(id); _lib.Remove(id); }
+        public void Save() { }
+        public void Reload() { }
+    }
+
     // ── Stub workspace store with a static state ─────────────────────────
     private sealed class StubWorkspaceStore : IWorkspaceStore
     {
@@ -125,6 +142,7 @@ public class StrategyModalTests
 
         ctx.Services.AddSingleton<IStrategyModalCoordinator>(coord);
         ctx.Services.AddSingleton<IStrategyLibrary>(lib);
+        ctx.Services.AddSingleton<IOutlineLibrary>(new StubOutlines(lib));
         ctx.Services.AddSingleton<IWorkspaceStore>(store);
         ctx.Services.AddSingleton(bus);
         // Lab tab (Part: in-app research harness) injects ILabRunner.
@@ -140,10 +158,10 @@ public class StrategyModalTests
     /// modal's subscription invokes its private ShowAsync. Mirrors the
     /// production open path (Toolbar button publishes the same event).
     /// </summary>
-    private static IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategyModal>
+    private static IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal>
         OpenModal(TestContext ctx, IEventBus bus)
     {
-        var cut = ctx.RenderComponent<AccessibleTrader.BlazorClient.Components.StrategyModal>();
+        var cut = ctx.RenderComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal>();
         cut.InvokeAsync(() => bus.Publish(new OpenStrategiesEvent())).GetAwaiter().GetResult();
         return cut;
     }
@@ -157,43 +175,42 @@ public class StrategyModalTests
     /// the Custom Script tab and its panel are not offered there; Full mode (the desktop app) has both.
     /// </summary>
     [Fact]
-    public void StrategyModal_FullMode_ShowsCustomScriptTabAndPanel()
+    public void StrategiesModal_FullMode_ShowsCustomScriptTabAndPanel()
     {
         var (ctx, _, _, _, bus) = BuildContext();
 
         var cut = OpenModal(ctx, bus);
 
-        Assert.Contains("Custom Script", cut.Find("button#tab-custom").TextContent);
-        Assert.NotEmpty(cut.FindAll("section#panel-custom"));
+        Assert.Contains("C#", cut.Find("button#strategies-tab-cs").TextContent);
+        Assert.NotEmpty(cut.FindAll("section#strategies-panel-cs"));
     }
 
     [Theory]
     [InlineData(AccessibleTrader.Core.Services.HostMode.Demo)]
     [InlineData(AccessibleTrader.Core.Services.HostMode.Hosted)]
-    public void StrategyModal_DemoAndHosted_HideCustomScriptTabAndPanel(AccessibleTrader.Core.Services.HostMode mode)
+    public void StrategiesModal_DemoAndHosted_HideCustomScriptTabAndPanel(AccessibleTrader.Core.Services.HostMode mode)
     {
         var (ctx, _, _, _, bus) = BuildContext(mode: mode);
 
         var cut = OpenModal(ctx, bus);
 
-        Assert.Empty(cut.FindAll("button#tab-custom"));
-        Assert.Empty(cut.FindAll("section#panel-custom"));
-        Assert.DoesNotContain("Custom Script", cut.Markup);
-        // The other five tabs are still there.
-        Assert.Equal(5, cut.FindAll("[role=tab]").Count);
+        Assert.Empty(cut.FindAll("button#strategies-tab-cs"));
+        Assert.Empty(cut.FindAll("section#strategies-panel-cs"));
+                // The other four tabs are still there.
+        Assert.Equal(4, cut.FindAll("[role=tab]").Count);
     }
 
     /// <summary>End on the last tab, press Right: it wraps to the first, never onto the hidden tab.</summary>
     [Fact]
-    public void StrategyModal_Hosted_ArrowKeysNeverReachTheHiddenCustomTab()
+    public void StrategiesModal_Hosted_ArrowKeysNeverReachTheHiddenCustomTab()
     {
         var (ctx, _, _, _, bus) = BuildContext(mode: AccessibleTrader.Core.Services.HostMode.Hosted);
         var cut = OpenModal(ctx, bus);
 
-        cut.Find("button#tab-lab").Click();
+        cut.Find("button#strategies-tab-lab").Click();
         cut.Find("[role=tablist]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
 
-        Assert.Equal("true", cut.Find("button#tab-library").GetAttribute("aria-selected"));
+        Assert.Equal("true", cut.Find("button#strategies-tab-builder").GetAttribute("aria-selected"));
     }
 
     [Fact]
@@ -213,29 +230,27 @@ public class StrategyModalTests
     /// confirms the test harness can render the real RCL component.
     /// </summary>
     [Fact]
-    public void StrategyModal_HiddenByDefault_RendersEmpty()
+    public void StrategiesModal_HiddenByDefault_RendersEmpty()
     {
         var (ctx, _, _, _, _) = BuildContext();
 
-        var cut = ctx.RenderComponent<AccessibleTrader.BlazorClient.Components.StrategyModal>();
+        var cut = ctx.RenderComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal>();
 
         Assert.Equal(string.Empty, cut.Markup.Trim());
     }
 
-    /// <summary>
-    /// IStrategyLibrary.All count is rendered into the Library tab label
-    /// (`Library (N)`). With three seeds, the count visible on the tab is 3.
-    /// </summary>
+    /// <summary>Every saved strategy is one option in the Saved strategies list.</summary>
     [Fact]
-    public void StrategyModal_LibraryCount_ReflectsLibrarySize()
+    public void StrategiesModal_SavedList_HasOneOptionPerStrategy()
     {
         var seeds = StrategyCatalogue.AllSpecs().Take(3).ToList();
         var (ctx, _, _, _, bus) = BuildContext(seededLibrary: seeds);
 
         var cut = OpenModal(ctx, bus);
 
-        var libraryTab = cut.Find("button#tab-library");
-        Assert.Contains("Library (3)", libraryTab.TextContent);
+        Assert.Equal(3, cut.FindAll("#strategies-saved-list [role=option]").Count);
+        var stops = cut.FindAll("#strategies-saved-list [role=option]").Where(o => o.GetAttribute("tabindex") == "0").ToList();
+        Assert.Single(stops);
     }
 
     /// <summary>
@@ -246,7 +261,7 @@ public class StrategyModalTests
     /// return without a deliberate decision.
     /// </summary>
     [Fact]
-    public void StrategyModal_ShowsNoRecommendationBanner_EvenForAKnownSymbol()
+    public void StrategiesModal_ShowsNoRecommendationBanner_EvenForAKnownSymbol()
     {
         var seeds = new[] { PickSeed() };
         var state = WorkspaceState.Initial with
@@ -272,7 +287,7 @@ public class StrategyModalTests
     /// suppressed (its render condition requires a non-empty symbol).
     /// </summary>
     [Fact]
-    public void StrategyModal_NoSymbol_SuppressesRecommendation()
+    public void StrategiesModal_NoSymbol_SuppressesRecommendation()
     {
         var seeds = new[] { PickSeed() };
         var (ctx, _, _, _, bus) = BuildContext(seededLibrary: seeds);
@@ -291,18 +306,13 @@ public class StrategyModalTests
     /// leaves a first-run user with no idea what to do.
     /// </summary>
     [Fact]
-    public void StrategyModal_EmptyLibrary_ExplainsItselfAndOffersBothRoutes()
+    public void StrategiesModal_EmptyLibrary_ExplainsItselfAndOffersImport()
     {
         var (ctx, _, _, _, bus) = BuildContext();
 
         var cut = OpenModal(ctx, bus);
 
-        var heading = cut.Find("#library-empty-heading");
-        Assert.Contains("empty", heading.TextContent, StringComparison.OrdinalIgnoreCase);
-        // Focusable, so a screen reader can be moved to the explanation.
-        Assert.Equal("-1", heading.GetAttribute("tabindex"));
-
-        Assert.Contains("Build Setup", cut.Markup);
+        Assert.Contains("no saved strategies", cut.Find("#strategies-empty").TextContent, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Import a strategy file", cut.Markup);
     }
 
@@ -313,7 +323,7 @@ public class StrategyModalTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void StrategyModal_ImportForm_IsAlwaysAvailable(bool librarySeeded)
+    public void StrategiesModal_ImportForm_IsAlwaysAvailable(bool librarySeeded)
     {
         var (ctx, _, _, _, bus) = BuildContext(
             seededLibrary: librarySeeded ? new[] { PickSeed() } : null);
@@ -327,10 +337,10 @@ public class StrategyModalTests
 
     /// <summary>
     /// The import form, driven end to end: paste a bundle, press Import, and the strategy is in
-    /// the library with its evidence intact and the outcome announced in a live region.
+    /// the library with its evidence intact and the outcome in a plain paragraph (it is spoken through the speech event).
     /// </summary>
     [Fact]
-    public void StrategyModal_PastingABundleAndPressingImport_AddsTheStrategy()
+    public void StrategiesModal_PastingABundleAndPressingImport_AddsTheStrategy()
     {
         var (ctx, _, lib, _, bus) = BuildContext();
         var incoming = PickSeed() with
@@ -358,8 +368,7 @@ public class StrategyModalTests
             Assert.Equal("Imported spec", saved.Name);
             Assert.Equal(StrategyEvidenceLevel.WalkForward, saved.Provenance!.Evidence);
 
-            var status = cut.FindAll("[role=status]").Select(e => e.TextContent).ToList();
-            Assert.Contains(status, s => s.Contains("1 strategy imported"));
+            Assert.Contains("1 strategy imported", cut.Find("#strategies-import-status").TextContent);
         });
     }
 
@@ -367,7 +376,7 @@ public class StrategyModalTests
     /// A bad paste is an ordinary event — an announced message, an untouched library, no crash.
     /// </summary>
     [Fact]
-    public void StrategyModal_ImportingRubbish_SaysSoAndChangesNothing()
+    public void StrategiesModal_ImportingRubbish_SaysSoAndChangesNothing()
     {
         var existing = PickSeed();
         var (ctx, _, lib, _, bus) = BuildContext(seededLibrary: new[] { existing });
@@ -382,18 +391,17 @@ public class StrategyModalTests
         cut.WaitForAssertion(() =>
         {
             Assert.Single(lib.All);
-            var status = cut.FindAll("[role=status]").Select(e => e.TextContent).ToList();
-            Assert.Contains(status, s => s.Contains("Import failed"));
+            Assert.Contains("Import failed", cut.Find("#strategies-import-status").TextContent);
         });
     }
 
     /// <summary>
-    /// Every library row states its evidence, including "Not recorded" for a user-built spec.
+    /// Every selected strategy states its evidence, including "Not recorded" for a user-built spec.
     /// A table where tested and untested strategies look identical is the implied endorsement
     /// the 2026-08-01 split removed, just in a quieter form.
     /// </summary>
     [Fact]
-    public void StrategyModal_LibraryRows_StateTheirEvidence()
+    public void StrategiesModal_SelectedStrategy_StatesItsEvidence()
     {
         var tested = PickSeed() with
         {
@@ -406,9 +414,152 @@ public class StrategyModalTests
         var (ctx, _, _, _, bus) = BuildContext(seededLibrary: new[] { tested, userBuilt });
 
         var cut = OpenModal(ctx, bus);
+        cut.Find("#strategies-option-test\\.tested").Click();
+        Assert.Contains("Falsified", cut.Find("#strategies-evidence").TextContent);
+        cut.Find("#strategies-option-test\\.user-built").Click();
+        Assert.Contains("Not recorded", cut.Find("#strategies-evidence").TextContent);
+    }
 
-        Assert.Contains("Falsified", cut.Markup);
-        Assert.Contains("tested and it did not work", cut.Markup);
-        Assert.Contains("Not recorded", cut.Markup);
+    // ── Window behaviour ─────────────────────────────────────────────────
+
+    private static IReadOnlyList<string> Spoken(IEventBus bus, out List<string> sink)
+    {
+        var list = new List<string>();
+        bus.Subscribe<FeedbackRequestEvent>(e => { lock (list) list.Add(e.Message ?? ""); });
+        sink = list;
+        return list;
+    }
+
+    /// <summary>A strategy the outline could not take must still be listed, say why, and not vanish.</summary>
+    [Fact]
+    public void StrategiesModal_NotMigratedStrategy_IsListedAndSaysWhy()
+    {
+        var (ctx, _, _, _, bus) = BuildContext();
+        var outlines = (StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>();
+        outlines.Extra.Add(AccessibleTrader.Core.Strategies.Outline.OutlineMigrator.NotMigrated(
+            "old.one", "Old one", "", "a rule the outline has no sentence for", "{}"));
+
+        var cut = OpenModal(ctx, bus);
+
+        var option = cut.Find("[role=option]");
+        Assert.Contains("not migrated", option.TextContent);
+        option.Click();
+        var why = cut.Find("#strategies-not-migrated").TextContent;
+        Assert.Contains("a rule the outline has no sentence for", why);
+    }
+
+    /// <summary>Starting a strategy that places orders by itself takes two presses, with Cancel first.</summary>
+    [Fact]
+    public void StrategiesModal_StartingAnAutoStrategy_AsksFirst()
+    {
+        var auto = PickSeed() with { Id = "auto.one", Name = "Auto one", ExecutionMode = StrategyExecutionMode.Auto };
+        var (ctx, coord, _, _, bus) = BuildContext(seededLibrary: new[] { auto });
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-start").Click();
+
+        Assert.Empty(coord.StartCalls);
+        Assert.Contains("real orders", cut.Find("#strategies-auto-question").TextContent);
+        cut.Find("#strategies-auto-confirm").Click();
+        Assert.Equal(new[] { "auto.one" }, coord.StartCalls);
+    }
+
+    [Fact]
+    public void StrategiesModal_StartingASuggestionStrategy_NeedsNoQuestion()
+    {
+        var sug = PickSeed() with { Id = "sug.one", ExecutionMode = StrategyExecutionMode.Suggestion };
+        var (ctx, coord, _, _, bus) = BuildContext(seededLibrary: new[] { sug });
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-start").Click();
+
+        Assert.Equal(new[] { "sug.one" }, coord.StartCalls);
+        Assert.Empty(cut.FindAll("#strategies-auto-question"));
+    }
+
+    /// <summary>Delete asks inline, Cancel keeps it, and the question is not a native disabled anything.</summary>
+    [Fact]
+    public void StrategiesModal_Delete_AsksFirstAndCancelKeepsTheStrategy()
+    {
+        var (ctx, _, lib, _, bus) = BuildContext(seededLibrary: new[] { PickSeed() });
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-delete").Click();
+        Assert.Single(lib.All);
+        cut.Find("#strategies-delete-cancel").Click();
+        Assert.Single(lib.All);
+        Assert.Empty(cut.FindAll("#strategies-delete-question"));
+
+        cut.Find("#strategies-delete").Click();
+        cut.Find("#strategies-delete-confirm").Click();
+        Assert.Empty(lib.All);
+    }
+
+    /// <summary>With nothing chosen, Start refuses out loud with the reason instead of vanishing.</summary>
+    [Fact]
+    public void StrategiesModal_StartWithNothingChosen_SaysWhy()
+    {
+        var (ctx, coord, _, _, bus) = BuildContext(seededLibrary: new[] { PickSeed() });
+        var cut = OpenModal(ctx, bus);
+        Spoken(bus, out var said);
+
+        var start = cut.Find("#strategies-start");
+        Assert.Equal("true", start.GetAttribute("aria-disabled"));
+        Assert.Null(start.GetAttribute("disabled"));
+        start.Click();
+
+        Assert.Empty(coord.StartCalls);
+        Assert.Contains(said, m => m.Contains("Choose a strategy first."));
+    }
+
+    [Fact]
+    public void StrategiesModal_ArrowDownInTheList_MovesTheSelectionAndTheOneTabStop()
+    {
+        var seeds = StrategyCatalogue.AllSpecs().Take(3).ToList();
+        var (ctx, _, _, _, bus) = BuildContext(seededLibrary: seeds);
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("[role=listbox]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+
+        var opts = cut.FindAll("[role=option]");
+        Assert.Equal("true", opts[1].GetAttribute("aria-selected"));
+        Assert.Equal("0", opts[1].GetAttribute("tabindex"));
+        Assert.Equal("-1", opts[0].GetAttribute("tabindex"));
+    }
+
+    /// <summary>The window markup holds no native disabled, no live regions and a named tablist.</summary>
+    [Fact]
+    public void StrategiesModal_Markup_HasNoNativeDisabledNoLiveRegionAndNamedTablist()
+    {
+        var (ctx, _, _, _, bus) = BuildContext(seededLibrary: new[] { PickSeed() });
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        Assert.Empty(cut.FindAll("[disabled]"));
+        Assert.Empty(cut.FindAll("[aria-live],[role=status],[role=alert]"));
+        Assert.Equal("Strategy kinds", cut.Find("[role=tablist]").GetAttribute("aria-label"));
+        foreach (var tab in cut.FindAll("[role=tab]"))
+            Assert.NotNull(tab.GetAttribute("tabindex"));
+        Assert.Empty(cut.FindAll("[aria-activedescendant],[role=combobox]"));
+    }
+
+    [Fact]
+    public async Task StrategiesModal_Escape_ClosesTheWindow_AndAQuestionFirst()
+    {
+        var (ctx, _, _, _, bus) = BuildContext(seededLibrary: new[] { PickSeed() });
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+        cut.Find("#strategies-delete").Click();
+
+        await cut.InvokeAsync(() => bus.Publish(new CloseTopModalEvent("Strategies")));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#strategies-delete-question")));
+        Assert.NotEmpty(cut.FindAll("[role=dialog]"));
+
+        await cut.InvokeAsync(() => bus.Publish(new CloseTopModalEvent("Strategies")));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[role=dialog]")));
     }
 }

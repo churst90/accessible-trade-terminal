@@ -106,7 +106,7 @@ internal static class ModalRoutes
         // no depth, which is a perfectly good thing for this route to arrive at: the contract
         // theories assert the heading and where focus lands, not what the panel contains.
         new("OrderBookModal",        OpenBy.ToolbarButton, "Order book",              "orderbook-title",       "heading names the dialog"),
-        new("StrategyModal",         OpenBy.ToolbarButton, "Strategies",              "strategy-title",        "heading names the dialog"),
+        new("StrategiesModal",       OpenBy.ToolbarButton, "Strategies",              "strategies-title",        "heading names the dialog"),
         new("WatchlistModal",        OpenBy.ToolbarButton, "Watch lists", "watchlist-title",       "heading names the dialog"),
         new("LevelReportModal",      OpenBy.ToolbarButton, "Levels", "levelreport-title",     "heading names the dialog"),
         new("JournalModal",          OpenBy.ToolbarButton, "Trade journal",           "journal-title",         "heading names the dialog"),

@@ -51,41 +51,41 @@ public class RovingTabsTests
         }
     }
 
-    // ── StrategyModal ────────────────────────────────────────────────────
+    // ── StrategiesModal ────────────────────────────────────────────────────
 
-    private static IRenderedComponent<StrategyModal> OpenStrategy(BlazorTestHarness h, bool custom)
+    private static IRenderedComponent<StrategiesModal> OpenStrategy(BlazorTestHarness h, bool custom)
     {
         h.Ctx.Services.AddSingleton(new DemoPolicy(custom ? HostMode.Full : HostMode.Hosted));
-        return h.OpenModal<StrategyModal>(b => b.Publish(new OpenStrategiesEvent()));
+        return h.OpenModal<StrategiesModal>(b => b.Publish(new OpenStrategiesEvent()));
     }
 
     [Theory]
-    [InlineData(true, 6)]
-    [InlineData(false, 5)]
-    public void StrategyModal_HasOneTabStop_TheSelectedTab(bool custom, int tabCount)
+    [InlineData(true, 5)]
+    [InlineData(false, 4)]
+    public void StrategiesModal_HasOneTabStop_TheSelectedTab(bool custom, int tabCount)
     {
         using var h = new BlazorTestHarness();
         var cut = OpenStrategy(h, custom);
         Assert.Equal(tabCount, cut.FindAll("[role=tab]").Count);
-        ExactlyOneStopAndItIsTheSelectedTab(cut, "tab-library");
+        ExactlyOneStopAndItIsTheSelectedTab(cut, "strategies-tab-builder");
 
-        cut.Find("button#tab-bt").Click();
-        ExactlyOneStopAndItIsTheSelectedTab(cut, "tab-bt");
+        cut.Find("button#strategies-tab-lab").Click();
+        ExactlyOneStopAndItIsTheSelectedTab(cut, "strategies-tab-lab");
     }
 
     [Fact]
-    public void StrategyModal_WhenTheSelectedKeyIsNotRendered_TheFirstTabIsTheStop()
+    public void StrategiesModal_WhenTheSelectedKeyIsNotRendered_TheFirstTabIsTheStop()
     {
         using var h = new BlazorTestHarness();
         var cut = OpenStrategy(h, custom: false);
         // "custom" is not a rendered tab in Hosted mode; the row must still have one stop.
-        typeof(StrategyModal).GetField("_activeTab", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+        typeof(StrategiesModal).GetField("_activeTab", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .SetValue(cut.Instance, "custom");
         cut.Render();
 
         var stops = cut.FindAll("[role=tab]").Where(t => t.GetAttribute("tabindex") == "0").ToList();
         Assert.Single(stops);
-        Assert.Equal("tab-library", stops[0].Id);
+        Assert.Equal("strategies-tab-builder", stops[0].Id);
     }
 
     // ── PropertiesModal ──────────────────────────────────────────────────

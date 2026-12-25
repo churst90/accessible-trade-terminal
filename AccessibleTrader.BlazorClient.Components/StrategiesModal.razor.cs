@@ -1,0 +1,619 @@
+using AccessibleTrader.Core.Models;
+using AccessibleTrader.Core.PineScript.Host;
+using AccessibleTrader.Core.Services.Accessibility;
+using AccessibleTrader.Core.Services.Strategies;
+using AccessibleTrader.Core.Strategies.Outline;
+using AccessibleTrader.Sdk.Strategies;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
+
+namespace AccessibleTrader.BlazorClient.Components;
+
+/// <summary>
+/// The Strategies window: tabs for the Builder (saved strategies), Pine Script, C#, Running and
+/// the Strategy Lab. Replaces the old Strategy manager. See docs/STRATEGY_DESIGN.md, section 14.10.
+/// </summary>
+public partial class StrategiesModal
+{
+    private bool _isVisible;
+    private IDisposable? _eventSub;
+    private IDisposable? _closeSub;
+    private string _activeTab = "builder";
+    private string _selectedId = string.Empty;
+    private bool _askDelete;
+    private bool _askAuto;
+    private string? _libraryMessage;
+    private bool _libraryError;
+    private string _pineSource = string.Empty;
+    private string? _pineStatus;
+    private IReadOnlyList<string> _pineProblems = Array.Empty<string>();
+
+    private string[] TabKeys => Demo.AllowCustomScripts
+        ? new[] { "builder", "pine", "cs", "running", "lab" }
+        : new[] { "builder", "pine", "running", "lab" };
+
+    private static string TabId(string key) => "strategies-tab-" + key;
+    private static string PanelId(string key) => "strategies-panel-" + key;
+    private static string OptionId(string id) => "strategies-option-" + id;
+
+    private static string TabLabel(string key) => key switch
+    {
+        "builder" => "Builder",
+        "pine" => "Pine Script",
+        "cs" => "C#",
+        "running" => "Running",
+        _ => "Strategy Lab",
+    };
+
+    private bool IsTabStop(string key) =>
+        (Array.IndexOf(TabKeys, _activeTab) >= 0 ? _activeTab : TabKeys[0]) == key;
+
+    private IReadOnlyList<StrategyOutline> Outlines => OutlineLibrary.Outlines;
+
+    private StrategyOutline? SelectedOutline => string.IsNullOrEmpty(_selectedId) ? null : OutlineLibrary.GetOutlineById(_selectedId);
+
+    private bool IsOptionStop(string id) =>
+        (SelectedOutline != null ? _selectedId : Outlines.FirstOrDefault()?.Id) == id;
+
+    private static bool IsNotMigrated(StrategyOutline o) => o.PreOutlineSpec != null;
+
+    private static string NotMigratedReason(StrategyOutline o)
+    {
+        string? note = o.Notes.FirstOrDefault(n => n.StartsWith(OutlineMigrator.NotMigratedPrefix, StringComparison.Ordinal));
+        string reason = note == null ? "the outline could not hold it" : note[OutlineMigrator.NotMigratedPrefix.Length..];
+        return $"This strategy has not been moved into the outline yet. Reason: {reason.TrimEnd('.')}. It is kept as it was saved, and it can still be started and backtested.";
+    }
+
+    private static string OptionText(StrategyOutline o) =>
+        IsNotMigrated(o) ? $"{o.Name}, not migrated" : o.Name;
+
+    private static string DescribeEvidence(StrategyOutline o)
+    {
+        if (o.Provenance is { } p) return p.Evidence.ToString();
+        return o.Id.StartsWith("builtin.", StringComparison.OrdinalIgnoreCase)
+            ? "Not recorded (older built-in)"
+            : "Not recorded";
+    }
+
+    private bool SelectedIsRunning => !string.IsNullOrEmpty(_selectedId) &&
+        Coordinator.ActiveStrategies.Any(a => string.Equals(a.Strategy.Id, _selectedId, StringComparison.OrdinalIgnoreCase));
+
+    // Gates: null means go ahead, otherwise the reason, spoken when the button is pressed.
+    private string? StartGate() =>
+          string.IsNullOrEmpty(_selectedId) || SelectedOutline == null ? "Choose a strategy first."
+        : StrategyLibrary.GetById(_selectedId) == null ? "This strategy has no runnable form yet."
+        : null;
+
+    private string? DeleteGate() =>
+        string.IsNullOrEmpty(_selectedId) || SelectedOutline == null ? "Choose a strategy first." : null;
+
+    private string? BacktestGate() =>
+          _btRunning ? "A backtest is already running. Wait for it to finish."
+        : string.IsNullOrEmpty(_selectedId) ? "Choose a strategy first."
+        : StrategyLibrary.GetById(_selectedId) == null ? "This strategy has no runnable form yet."
+        : (Store.State.MarketBars == null || !Store.State.MarketBars.Any()) ? "Open a chart first."
+        : null;
+
+    private string? ImportGate() =>
+        _importing ? "An import is already running. Wait for it to finish." : null;
+
+    private string? LabWindowsGate() =>
+          _labRunning ? "A lab run is already going. Wait for it to finish."
+        : string.IsNullOrEmpty(_labSpecId) ? "Choose a strategy first."
+        : null;
+
+    private string? LabComparisonGate() =>
+          _labRunning ? "A lab run is already going. Wait for it to finish."
+        : !StrategyLibrary.All.Any() ? "There are no saved strategies to compare."
+        : null;
+
+    private string? CompileGate() =>
+        _customCompiling ? "Still compiling. Wait for this pass to finish." : null;
+
+    private string? PineCheckGate() =>
+        string.IsNullOrWhiteSpace(_pineSource) ? "Nothing to check yet. Paste a Pine Script strategy." : null;
+
+    /// <summary>Escape: cancel an open question first, then close the window.</summary>
+    private async Task BackOutAsync()
+    {
+        if (_askDelete) { await CancelDeleteAsync(); return; }
+        if (_askAuto) { await CancelAutoAsync(); return; }
+        Close();
+    }
+
+    private async Task FocusAsync(string id)
+    {
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", id); }
+        catch { /* focus is best effort */ }
+    }
+
+    private void Speak(FeedbackType type, string sentence) =>
+        EventBus.Publish(new FeedbackRequestEvent(type, sentence, false, false, Channel: SpeechChannel.Interface));
+
+    // Result sentences are shown in plain paragraphs and spoken once, after the render that shows them.
+    private string? _spokenBt, _spokenLab, _spokenImport, _spokenLibrary, _spokenCs, _spokenPine;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        void Once(ref string? last, string? now, bool error)
+        {
+            if (string.IsNullOrEmpty(now) || now == last) return;
+            last = now;
+            Speak(error ? FeedbackType.Error : FeedbackType.StateChange, now);
+        }
+        Once(ref _spokenBt, _btMessage, _btError);
+        Once(ref _spokenLab, _labMessage, _labError);
+        Once(ref _spokenImport, _importMessage, _importError);
+        Once(ref _spokenLibrary, _libraryMessage, _libraryError);
+        Once(ref _spokenCs, _customScriptMessage, _customScriptError);
+        Once(ref _spokenPine, _pineStatus, false);
+    }
+
+    private async Task OnTabListKeyDown(KeyboardEventArgs e)
+    {
+        var keys = TabKeys;
+        int current = Array.IndexOf(keys, _activeTab);
+        int? target = TablistNavigator.Target(e.Key, current, keys.Length);
+        if (target == null) return;
+        _activeTab = keys[target.Value];
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync(TabId(keys[target.Value]));
+    }
+
+    private async Task OnListKeyDown(KeyboardEventArgs e)
+    {
+        var all = Outlines;
+        if (all.Count == 0) return;
+        int current = all.Select((o, i) => (o, i)).FirstOrDefault(x => x.o.Id == _selectedId).i;
+        int next = e.Key switch
+        {
+            "ArrowDown" => Math.Min(all.Count - 1, current + 1),
+            "ArrowUp" => Math.Max(0, current - 1),
+            "Home" => 0,
+            "End" => all.Count - 1,
+            _ => -1,
+        };
+        if (next < 0) return;
+        await SelectAsync(all[next].Id);
+    }
+
+    private async Task SelectAsync(string id)
+    {
+        _selectedId = id;
+        _labSpecId = id;
+        _askDelete = false;
+        _askAuto = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync(OptionId(id));
+    }
+
+    // ----- saved strategy actions ------------------------------------------------------------
+
+    private async Task StartSelectedAsync()
+    {
+        var o = SelectedOutline;
+        if (o == null) return;
+        if (SelectedIsRunning)
+        {
+            var stop = Coordinator.StopSpec(_selectedId);
+            _libraryMessage = stop.Message; _libraryError = !stop.IsSuccess;
+            return;
+        }
+        // Going live must not take one press: a strategy that places orders by itself asks first.
+        var spec = StrategyLibrary.GetById(_selectedId);
+        if (spec != null && spec.ExecutionMode == StrategyExecutionMode.Auto)
+        {
+            _askAuto = true;
+            StateHasChanged();
+            await Task.Yield();
+            Speak(FeedbackType.Error, $"{o.Name} places real orders by itself. Start it?");
+            await FocusAsync("strategies-auto-cancel");
+            return;
+        }
+        var r = Coordinator.StartSpec(_selectedId);
+        _libraryMessage = r.Message; _libraryError = !r.IsSuccess;
+    }
+
+    private async Task CancelAutoAsync()
+    {
+        _askAuto = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-start");
+    }
+
+    private async Task ConfirmAutoAsync()
+    {
+        _askAuto = false;
+        var r = Coordinator.StartSpec(_selectedId);
+        _libraryMessage = r.Message; _libraryError = !r.IsSuccess;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-start");
+    }
+
+    private async Task AskDelete()
+    {
+        _askDelete = true;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-delete-cancel");
+    }
+
+    private async Task CancelDeleteAsync()
+    {
+        _askDelete = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-delete");
+    }
+
+    private async Task ConfirmDelete()
+    {
+        string id = _selectedId;
+        string name = SelectedOutline?.Name ?? "The strategy";
+        Coordinator.StopSpec(id);
+        StrategyLibrary.Remove(id);
+        OutlineLibrary.RemoveOutline(id);
+        _askDelete = false;
+        _selectedId = string.Empty;
+        _labSpecId = string.Empty;
+        _libraryMessage = $"Deleted {name}.";
+        _libraryError = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync(Outlines.Count > 0 ? OptionId(Outlines[0].Id) : "strategies-saved-heading");
+    }
+
+    private async Task RunBacktestAsync()
+    {
+        _btRunning = true;
+        _btResult = null;
+        _btMessage = null;
+        StateHasChanged();
+        try
+        {
+            var config = new BacktestConfig(
+                _btCapital, _btCommission, _btSlippage, _btWarmup,
+                ReplayProfiles: true,
+                StartDate: _btStartDate,
+                EndDate: _btEndDate,
+                SpreadPercent: _btSpread,
+                FundingRatePerInterval: _btFunding,
+                FundingIntervalHours: _btFundingHours,
+                BorrowRateAnnual: _btBorrow);
+            var (result, status) = await Coordinator.RunBacktestAsync(
+                _selectedId, Store.State.MarketBars, config, Store.State);
+            _btResult = result;
+            _btMessage = status.Message;
+            _btError = !status.IsSuccess;
+        }
+        finally
+        {
+            _btRunning = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CheckPine()
+    {
+        var created = PineStrategy.Create(_pineSource);
+        _pineProblems = created.Problems;
+        _pineStatus = created.Strategy != null
+            ? "No problems. This Pine strategy can run, but running it from this window is not built yet."
+            : $"{created.Problems.Count} {(created.Problems.Count == 1 ? "problem" : "problems")} found.";
+    }
+
+    public void Dispose() { _eventSub?.Dispose(); _closeSub?.Dispose(); }
+
+    // ── Strategy import state ────────────────────────────────────────────────
+    private string _importPasted = string.Empty;
+    private string? _importPickedFile;
+    private string _importMessage = string.Empty;
+    private bool _importError;
+    private bool _importing;
+    private IReadOnlyList<string> _importRejections = Array.Empty<string>();
+
+    /// <summary>
+    /// A strategy bundle is a small text file. One megabyte is already far more than the whole
+    /// research catalogue serializes to, and the cap keeps a mis-picked file from being read
+    /// into memory before it is rejected as unparseable.
+    /// </summary>
+    private const long MaxStrategyFileBytes = 1024 * 1024;
+
+    // Backtester state
+
+    // ── Lab tab state ─────────────────────────────────────────────────────────
+    private string _labSpecId = string.Empty;
+    private int _labWindows = 4;
+    private bool _labRunning;
+    private string _labMessage = string.Empty;
+    private bool _labError;
+    private IReadOnlyList<AccessibleTrader.Core.Services.Strategies.LabWindowResult> _labWindowResults
+        = Array.Empty<AccessibleTrader.Core.Services.Strategies.LabWindowResult>();
+    private IReadOnlyList<AccessibleTrader.Core.Services.Strategies.LabComparisonRow> _labComparison
+        = Array.Empty<AccessibleTrader.Core.Services.Strategies.LabComparisonRow>();
+
+    private static string FormatCi(double ci) =>
+        double.IsNegativeInfinity(ci) ? "no trades" : ci.ToString("+0.00;-0.00");
+
+    private Sdk.Strategies.BacktestConfig LabBaseConfig() => new(
+        StartingCapital: _btCapital,
+        CommissionRate: _btCommission,
+        SlippagePercent: _btSlippage,
+        WarmupBars: _btWarmup,
+        ReplayProfiles: true,
+        PositionSizer: null,
+        StartDate: null,
+        EndDate: null,
+        AllowReverseOnSignal: true,
+        SpreadPercent: _btSpread,
+        FundingRatePerInterval: _btFunding,
+        FundingIntervalHours: _btFundingHours,
+        BorrowRateAnnual: _btBorrow);
+
+    private async Task RunLabWindowsAsync()
+    {
+        if (Store.State.MarketBars == null || !Store.State.MarketBars.Any())
+        {
+            _labError = true; _labMessage = "Load chart data first."; return;
+        }
+        _labRunning = true; _labError = false; _labMessage = "Starting...";
+        try
+        {
+            var progress = new Progress<string>(msg => { _labMessage = msg; InvokeAsync(StateHasChanged); });
+            _labWindowResults = await LabRunner.RunWindowsAsync(
+                _labSpecId, Store.State.MarketBars, Store.State, _labWindows, LabBaseConfig(), progress);
+
+            int profitable = _labWindowResults.Count(w => w.AverageR > 0);
+            int traded = _labWindowResults.Count(w => w.Trades > 0);
+            _labMessage = _labWindowResults.Count == 0
+                ? "No windows could be evaluated - not enough data."
+                : $"Done. Profitable in {profitable} of {_labWindowResults.Count} windows"
+                  + (traded < _labWindowResults.Count ? $" ({_labWindowResults.Count - traded} windows had no trades)" : "")
+                  + ". An edge that lives in only one window is a regime artifact.";
+        }
+        catch (Exception ex)
+        {
+            _labError = true; _labMessage = $"Lab run failed: {ex.Message}";
+        }
+        finally { _labRunning = false; StateHasChanged(); }
+    }
+
+    private async Task RunLabComparisonAsync()
+    {
+        if (Store.State.MarketBars == null || !Store.State.MarketBars.Any())
+        {
+            _labError = true; _labMessage = "Load chart data first."; return;
+        }
+        _labRunning = true; _labError = false; _labMessage = "Starting...";
+        try
+        {
+            var specs = StrategyLibrary.All.Select(sp => (sp.Id, sp.Name)).ToList();
+            var progress = new Progress<string>(msg => { _labMessage = msg; InvokeAsync(StateHasChanged); });
+            _labComparison = await LabRunner.CompareAsync(
+                specs, Store.State.MarketBars, Store.State, LabBaseConfig(), progress);
+
+            var survivors = _labComparison.Where(r => r.Survivor).ToList();
+            _labMessage = _labComparison.Count == 0
+                ? "Nothing could be evaluated."
+                : survivors.Count == 0
+                    ? $"Done. {_labComparison.Count} strategies tested - no survivors on this data. That is a result, not a failure."
+                    : $"Done. {survivors.Count} of {_labComparison.Count} survive both halves: "
+                      + string.Join(", ", survivors.Take(3).Select(r => r.Name))
+                      + (survivors.Count > 3 ? $" and {survivors.Count - 3} more." : ".");
+        }
+        catch (Exception ex)
+        {
+            _labError = true; _labMessage = $"Comparison failed: {ex.Message}";
+        }
+        finally { _labRunning = false; StateHasChanged(); }
+    }
+    private double _btCapital    = 10000.0;
+    private double _btCommission = 0.001;
+    private double _btSlippage   = 0.0005;
+    private int    _btWarmup     = BacktestConfig.DefaultWarmupBars;
+    // Spread, funding and borrow default to OFF. Every backtest number this app has ever shown
+    // was computed without them, so switching them on has to be the user's explicit act rather
+    // than a silent re-scoring of results they may have written down.
+    private double _btSpread       = 0.0;
+    private double _btFunding      = 0.0;
+    private double _btFundingHours = 8.0;
+    private double _btBorrow       = 0.0;
+    private DateTime? _btStartDate;
+    private DateTime? _btEndDate;
+    private bool _btRunning;
+    private BacktestResult? _btResult;
+    private string? _btMessage;
+    private bool _btError;
+
+    // Custom script state
+    private string _customScriptCode = string.Empty;
+    private string _customScriptName = string.Empty;
+    private bool _customCompiling;
+    private string? _customScriptMessage;
+    private bool _customScriptError;
+    private StrategyExecutionMode _customExecMode = StrategyExecutionMode.Suggestion;
+
+
+    /// <summary>
+    /// Reads the picked file into the paste box rather than importing straight away. The user
+    /// gets to see what they picked, the paste and file routes then converge on one Import
+    /// button, and a mis-picked file costs nothing.
+    /// </summary>
+    private async Task OnStrategyFilePicked(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file.Size > MaxStrategyFileBytes)
+            {
+                _importMessage = $"That file is {file.Size / 1024}KB. Strategy files are small - this is probably not one.";
+                _importError = true;
+                return;
+            }
+
+            using var reader = new StreamReader(file.OpenReadStream(MaxStrategyFileBytes));
+            _importPasted = await reader.ReadToEndAsync();
+            _importPickedFile = file.Name;
+            _importMessage = $"Loaded {file.Name}. Choose Import to add its strategies.";
+            _importError = false;
+            _importRejections = Array.Empty<string>();
+        }
+        catch (Exception ex)
+        {
+            _importMessage = $"Could not read that file: {ex.Message}";
+            _importError = true;
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Runs on the UI thread deliberately. IStrategyLibrary is not thread-safe and every Upsert
+    /// writes the whole file, so importing on a background thread could tear a render that is
+    /// enumerating <c>All</c> at the same moment. A bundle is small; the pause is not worth a race.
+    /// </summary>
+    private void ImportStrategies()
+    {
+        if (string.IsNullOrWhiteSpace(_importPasted))
+        {
+            _importMessage = "Choose a strategy file or paste one first.";
+            _importError = true;
+            return;
+        }
+
+        _importing = true;
+        try
+        {
+            var result = StrategyBundleService.Import(_importPasted, StrategyLibrary);
+
+            _importMessage = result.Describe();
+            _importError = !result.Success;
+            _importRejections = result.Rejected;
+
+            if (result.Success && result.Imported.Count > 0)
+            {
+                _importPasted = string.Empty;
+                _importPickedFile = null;
+            }
+        }
+        finally
+        {
+            _importing = false;
+            StateHasChanged();
+        }
+    }
+
+
+    private void TogglePause(string instanceId, bool isPaused)
+    {
+        Coordinator.TogglePause(instanceId, isPaused);
+        StateHasChanged();
+    }
+
+    private void RemoveStrategy(string instanceId)
+    {
+        Coordinator.RemoveActive(instanceId);
+        _libraryMessage = null;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Auto-detect the recommended warmup for the currently-selected backtest spec by walking
+    /// its condition tree and asking each referenced indicator for its stability window.
+    /// Now resolves the actual selected spec (not a name-match fallback like the previous version).
+    /// </summary>
+    private void AutoWarmup()
+    {
+        var (bars, r) = Coordinator.RecommendedWarmup(_selectedId);
+        _btMessage = r.Message;
+        _btError   = !r.IsSuccess;
+        if (r.IsSuccess && bars >= 0) _btWarmup = bars;
+    }
+
+    /// <summary>Parse a date input value (yyyy-MM-dd) safely. Empty/invalid → null.</summary>
+    private static DateTime? ParseDate(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return DateTime.TryParse(raw, out var d) ? d : (DateTime?)null;
+    }
+
+    /// <summary>
+    /// Compute the date that splits the loaded chart data exactly in half by bar count.
+    /// Returns null when there's no data loaded. Used by the walk-forward helpers below to
+    /// drop the user into a "first half" / "last half" window without making them pick dates
+    /// manually - the most common walk-forward operation.
+    /// </summary>
+    private DateTime? GetMidpointDate()
+    {
+        var data = Store.State.MarketBars;
+        if (data == null || data.Count < 4) return null;
+        return data[data.Count / 2].Date;
+    }
+
+    private void WalkForwardFirstHalf()
+    {
+        var data = Store.State.MarketBars;
+        if (data == null || data.Count < 4)
+        {
+            _btMessage = "Load a chart first - need at least 4 bars to split.";
+            _btError = true;
+            return;
+        }
+        _btStartDate = data[0].Date;
+        _btEndDate   = data[data.Count / 2].Date;
+        _btMessage   = $"Walk-forward range: first half ({_btStartDate:yyyy-MM-dd} to {_btEndDate:yyyy-MM-dd}).";
+        _btError     = false;
+    }
+
+    private void WalkForwardLastHalf()
+    {
+        var data = Store.State.MarketBars;
+        if (data == null || data.Count < 4)
+        {
+            _btMessage = "Load a chart first - need at least 4 bars to split.";
+            _btError = true;
+            return;
+        }
+        _btStartDate = data[data.Count / 2].Date;
+        _btEndDate   = data[data.Count - 1].Date;
+        _btMessage   = $"Walk-forward range: last half ({_btStartDate:yyyy-MM-dd} to {_btEndDate:yyyy-MM-dd}).";
+        _btError     = false;
+    }
+
+    private void ClearDateRange()
+    {
+        _btStartDate = null;
+        _btEndDate   = null;
+        _btMessage   = "Date range cleared. Backtest will use all loaded bars.";
+        _btError     = false;
+    }
+
+
+    private async Task CompileAndAddCustomStrategyAsync()
+    {
+        _customCompiling = true;
+        _customScriptMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var r = await Coordinator.CompileAndAddStrategyAsync(_customScriptCode, _customExecMode);
+            _customScriptMessage = r.Message;
+            _customScriptError   = !r.IsSuccess;
+            if (r.IsSuccess) _activeTab = "running";
+        }
+        finally
+        {
+            _customCompiling = false;
+            StateHasChanged();
+        }
+    }
+}
