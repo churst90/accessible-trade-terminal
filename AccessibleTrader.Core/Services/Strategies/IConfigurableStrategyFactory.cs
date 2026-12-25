@@ -15,6 +15,13 @@ namespace AccessibleTrader.Core.Services.Strategies
         /// <param name="spec">The serialized strategy specification.</param>
         /// <param name="instanceId">Optional caller-supplied instance id; a GUID is generated if null.</param>
         AccessibleTrader.Sdk.Strategies.ITradingStrategy Create(StrategySpec spec, string? instanceId = null);
+
+        /// <summary>
+        /// Creates the strategy for an outline the outline library holds, or null when the factory
+        /// cannot (a not-migrated outline, or a factory with no outline support).
+        /// </summary>
+        AccessibleTrader.Sdk.Strategies.ITradingStrategy? CreateFromOutline(
+            AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline, string? instanceId = null) => null;
     }
 
     /// <inheritdoc />
@@ -36,6 +43,8 @@ namespace AccessibleTrader.Core.Services.Strategies
         /// stops being sized against a 10000 someone left in the risk editor.</para>
         /// </summary>
         private readonly AccessibleTrader.Core.Services.Trading.QuickTradeEquity? _equity;
+        private readonly IOutlineLibrary? _outlines;
+        private static readonly AccessibleTrader.Core.Strategies.Outline.OutlineMigrator _migrator = new();
 
         public ConfigurableStrategyFactory(
             IConditionEvaluator evaluator,
@@ -44,8 +53,10 @@ namespace AccessibleTrader.Core.Services.Strategies
             AccessibleTrader.Core.Services.IEventBus eventBus,
             IMultiTimeframeDataService? mtf = null,
             IBacktestWarmupAnalyzer? warmupAnalyzer = null,
-            AccessibleTrader.Core.Services.Trading.QuickTradeEquity? equity = null)
+            AccessibleTrader.Core.Services.Trading.QuickTradeEquity? equity = null,
+            IOutlineLibrary? outlines = null)
         {
+            _outlines  = outlines;
             _evaluator = evaluator;
             _resolver  = resolver;
             _catalog   = catalog;
@@ -66,6 +77,12 @@ namespace AccessibleTrader.Core.Services.Strategies
             int analyzerWarmup = _warmupAnalyzer?.RecommendedWarmup(spec) ?? 0;
             int warmup = Math.Max(analyzerWarmup, BacktestConfig.DefaultWarmupBars);
 
+            // A migrated strategy runs as its outline (STRATEGY_DESIGN 14.10 item 17). The outline is
+            // used only while it still IS this spec: a spec edited in memory and not saved, a Strategy
+            // Lab variant with the same id, a script, and a not-migrated outline all run as the spec.
+            if (OutlineFor(spec) is { } outline)
+                return BuildOutlineStrategy(outline, instanceId, warmup);
+
             return new AccessibleTrader.Core.Strategies.ConfigurableStrategy(
                 spec,
                 _evaluator,
@@ -80,9 +97,54 @@ namespace AccessibleTrader.Core.Services.Strategies
                 // it" rather than "we do not know yet". Sizing must fall back to the plan's
                 // notional in that window, not refuse — a strategy that silently never fires
                 // is indistinguishable from a market with no signals.
-                _equity == null
-                    ? null
-                    : () => _equity.Latest > 0 ? _equity.Latest : (double?)null);
+                EquityOrNull());
+        }
+
+        private Func<double?>? EquityOrNull() =>
+            _equity == null ? null : () => _equity.Latest > 0 ? _equity.Latest : (double?)null;
+
+        public AccessibleTrader.Sdk.Strategies.ITradingStrategy? CreateFromOutline(
+            AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline, string? instanceId = null)
+        {
+            if (outline.PreOutlineSpec != null || outline.Entries.Count == 0 || !string.IsNullOrWhiteSpace(outline.RoslynSource))
+                return null;
+            int warmup = BacktestConfig.DefaultWarmupBars;
+            try
+            {
+                if (_warmupAnalyzer != null)
+                    warmup = Math.Max(warmup, _warmupAnalyzer.RecommendedWarmup(_migrator.ToSpec(outline)));
+            }
+            catch (Exception) { /* an outline the old spec cannot hold: the default floor */ }
+            return BuildOutlineStrategy(outline, instanceId, warmup);
+        }
+
+        private AccessibleTrader.Sdk.Strategies.ITradingStrategy BuildOutlineStrategy(
+            AccessibleTrader.Core.Strategies.Outline.StrategyOutline outline, string? instanceId, int warmup) =>
+            new AccessibleTrader.Core.Strategies.Outline.OutlineStrategy(
+                outline,
+                new AccessibleTrader.Core.Strategies.Outline.OutlineConditionEvaluator(_evaluator),
+                _resolver,
+                _eventBus,
+                instanceId ?? System.Guid.NewGuid().ToString("N"),
+                _mtf,
+                _catalog,
+                warmup,
+                EquityOrNull());
+
+        /// <summary>The library's outline for this spec, when the spec is that outline's own spec view; otherwise null.</summary>
+        private AccessibleTrader.Core.Strategies.Outline.StrategyOutline? OutlineFor(StrategySpec spec)
+        {
+            if (_outlines == null || !string.IsNullOrWhiteSpace(spec.RoslynSource)) return null;
+            var outline = _outlines.GetOutlineById(spec.Id);
+            if (outline == null || outline.PreOutlineSpec != null || outline.Entries.Count == 0
+                || !string.IsNullOrWhiteSpace(outline.RoslynSource)) return null;
+            try
+            {
+                string mine = System.Text.Json.JsonSerializer.Serialize(spec, JsonStrategyLibrary._options);
+                string theirs = System.Text.Json.JsonSerializer.Serialize(_migrator.ToSpec(outline), JsonStrategyLibrary._options);
+                return mine == theirs ? outline : null;
+            }
+            catch (Exception) { return null; }
         }
     }
 }

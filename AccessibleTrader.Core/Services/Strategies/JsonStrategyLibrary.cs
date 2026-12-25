@@ -69,9 +69,19 @@ namespace AccessibleTrader.Core.Services.Strategies
             var view = new List<StrategySpec>(_outlines.Count);
             foreach (var outline in _outlines)
             {
-                // An outline the old spec cannot hold is simply not in this view.
+                // An outline the old spec cannot hold is simply not in this view, except one that
+                // was never migrated: it still holds its old spec, and keeps running from it.
                 try { view.Add(_migrator.ToSpec(outline)); }
-                catch (Exception) { }
+                catch (Exception)
+                {
+                    if (outline.PreOutlineSpec == null) continue;
+                    try
+                    {
+                        var kept = JsonSerializer.Deserialize<StrategySpec>(outline.PreOutlineSpec, _options);
+                        if (kept != null) view.Add(kept);
+                    }
+                    catch (Exception) { }
+                }
             }
             return view;
         }

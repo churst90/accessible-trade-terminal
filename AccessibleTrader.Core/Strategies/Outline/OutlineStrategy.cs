@@ -43,6 +43,14 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
         public int MostRungs;
         public int? WaitingBars;           // bars a resting order has waited; null when none is resting
         public bool NoPlanSaid;
+
+        // The setup bookkeeping ConfigurableStrategy keeps, one set per entry.
+        public int BarsSinceArmed;
+        public int BarsSinceFirstConfirm;
+        public Dictionary<string, bool> LastLeaves = new();
+        public string? LastResolveFailureSaid;
+        public bool AutoPromotionSaid;
+        public bool StopOrderSaid;
     }
 
     private readonly StrategyOutline _outline;
@@ -52,7 +60,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     private readonly RiskPlan?[] _plans;
     private readonly bool[] _hasStop;
     private readonly bool[] _hasTargets;
-    private readonly bool _purePulse;
+    private readonly bool[] _purePulse;
+    private readonly Dictionary<string, ConditionLeaf> _leafById = new(StringComparer.Ordinal);
     private readonly bool _hasMinRewardRisk;
 
     private EntryState[] _states = Array.Empty<EntryState>();
@@ -70,6 +79,26 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     private SameSideSignal _sameSide = SameSideSignal.CloseAndReopen;
 
     private List<Ohlcv>? _heikinAshiHistory;
+    private double _signalConfidence = 1.0;
+
+    // What the setup events and the first-call speech need. All optional: an outline built with
+    // the three-argument constructor says nothing and waits for nothing, as it always did.
+    private readonly IEventBus? _eventBus;
+    private readonly string _instanceId;
+    private readonly IMultiTimeframeDataService? _mtf;
+    private readonly ISignalCatalog? _catalog;
+    private readonly int _liveWarmupBars;
+    private readonly Func<double?>? _accountEquity;
+
+    // HTF warm-up, as ConfigurableStrategy keeps it (STRATEGY_DESIGN 14.10 item 17).
+    private readonly List<Task> _prewarmTasks = new();
+    private volatile bool _prewarmComplete;
+    private volatile bool _prewarmNotified;
+    private bool _hasHtfLeaves;
+    private volatile bool _liveWarmupNotified;
+    private bool _retiredNotified;
+    private bool _heikinAshiMissingNotified;
+    private bool _unenforcedLimitsNotified;
 
     // Limit bookkeeping.
     private int _lastIndex = -1;
@@ -80,11 +109,26 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     public OutlineStrategy(
         StrategyOutline outline,
         OutlineConditionEvaluator evaluator,
-        IRiskPlanResolver resolver)
+        IRiskPlanResolver resolver,
+        IEventBus? eventBus = null,
+        string? instanceId = null,
+        IMultiTimeframeDataService? mtf = null,
+        ISignalCatalog? catalog = null,
+        int liveWarmupBars = 0,
+        Func<double?>? accountEquity = null)
     {
         _outline = outline;
         _evaluator = evaluator;
         _resolver = resolver;
+        _eventBus = eventBus;
+        _instanceId = instanceId ?? outline.Id;
+        _mtf = mtf;
+        _catalog = catalog;
+        _liveWarmupBars = Math.Max(0, liveWarmupBars);
+        _accountEquity = accountEquity;
+        foreach (var condition in outline.Conditions)
+            foreach (var member in condition.Members)
+                if (member.Signal != null) _leafById.TryAdd(member.Signal.Id, member.Signal);
         _entryIds = outline.Entries.Select(e => e.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
         _plans = new RiskPlan?[outline.Entries.Count];
         _hasStop = new bool[_plans.Length];
@@ -98,8 +142,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             catch (InvalidOperationException) { _plans[i] = null; }
         }
         _hasMinRewardRisk = outline.Limits.Any(l => l.Kind == OutlineLimitKind.MinRewardRisk);
-        _purePulse = outline.Entries.Count > 0
-            && outline.Entries.All(e => IsPurePulse(outline, e.WhenCondition));
+        _purePulse = outline.Entries.Select(e => IsPurePulse(outline, e.WhenCondition)).ToArray();
         Properties = new StrategyProperties(
             Capital: outline.Properties.NotionalEquity,
             SizeMode: SizeMode.FixedQuantity,
@@ -137,10 +180,300 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
         _lastIndex = -1;
         _lastLossBar = null;
         _entriesByDay.Clear();
+        _heikinAshiMissingNotified = false;
+        _liveWarmupNotified = false;
+        _unenforcedLimitsNotified = false;
+        StartHtfPrewarm(history, state);
     }
 
-    /// <summary>An outline places its own orders; the signal path has nothing to return.</summary>
-    public StrategySignal? OnBar(Ohlcv newBar, IReadOnlyList<Ohlcv> history, WorkspaceState state) => null;
+    // ----- Higher-timeframe warm-up (the same rules ConfigurableStrategy applies) -------------------
+
+    /// <summary>Every signal any condition of the outline holds, in the order the conditions list them.</summary>
+    private IEnumerable<ConditionLeaf> AllSignals() =>
+        _outline.Conditions.SelectMany(c => c.Members).Where(m => m.Signal != null).Select(m => m.Signal!);
+
+    private void StartHtfPrewarm(IReadOnlyList<Ohlcv> history, WorkspaceState state)
+    {
+        _prewarmTasks.Clear();
+        _prewarmComplete = false;
+        _prewarmNotified = false;
+        var signals = AllSignals().ToList();
+        _hasHtfLeaves = signals.Any(l => !string.IsNullOrEmpty(l.Timeframe));
+
+        if (_mtf != null && _hasHtfLeaves)
+        {
+            string market = state.Identity.Market ?? string.Empty;
+            string provider = state.Identity.Provider ?? string.Empty;
+            string symbol = state.Identity.Symbol ?? string.Empty;
+            int prewarmCount = Math.Max(200, history?.Count ?? 200);
+
+            var seenIndicator = new HashSet<(string tf, string code)>();
+            var seenTimeframe = new HashSet<string>();
+            foreach (var leaf in signals.Where(l => !string.IsNullOrEmpty(l.Timeframe)))
+            {
+                seenTimeframe.Add(leaf.Timeframe!);
+                var desc = _catalog?.GetById(leaf.SignalDescriptorId);
+                if (desc != null && !string.IsNullOrEmpty(desc.IndicatorCode))
+                    seenIndicator.Add((leaf.Timeframe!, desc.IndicatorCode));
+            }
+            foreach (var (tf, code) in seenIndicator)
+                _prewarmTasks.Add(_mtf.PrewarmIndicatorAsync(market, provider, symbol, tf, code,
+                    new Dictionary<string, object>(), prewarmCount));
+            foreach (var tf in seenTimeframe)
+                _prewarmTasks.Add(_mtf.GetBarsAsync(market, provider, symbol, tf, prewarmCount));
+
+            // A leaf bound to one instance of its indicator, and the line a crosses-line leaf
+            // crosses on a higher timeframe, as ConfigurableStrategy prewarms them.
+            if (_catalog != null)
+            {
+                var all = new ConditionGroup("outline-signals", LogicOperator.And, signals.Cast<ConditionNode>().ToList());
+                foreach (var need in ConditionEvaluator.TimeframeNeeds(all, _catalog))
+                {
+                    if (need.Parameters is not { Count: > 0 } && !need.IsCrossedLine) continue;
+                    if (ConditionEvaluator.IsPriceCode(need.Descriptor.IndicatorCode))
+                    {
+                        _prewarmTasks.Add(_mtf.GetBarsAsync(market, provider, symbol, need.Timeframe, prewarmCount));
+                        continue;
+                    }
+                    var parameters = new Dictionary<string, object>();
+                    if (need.Parameters != null)
+                        foreach (var kv in need.Parameters) parameters[kv.Key] = kv.Value;
+                    _prewarmTasks.Add(_mtf.PrewarmIndicatorAsync(market, provider, symbol, need.Timeframe,
+                        need.Descriptor.IndicatorCode, parameters, prewarmCount));
+                }
+            }
+        }
+
+        if (!_hasHtfLeaves || _prewarmTasks.Count == 0) _prewarmComplete = true;
+    }
+
+    /// <summary>True once every higher-timeframe prewarm task started in Initialize has completed (or there were none).</summary>
+    public bool IsPrewarmComplete
+    {
+        get
+        {
+            if (_prewarmComplete) return true;
+            if (_prewarmTasks.Count == 0) { _prewarmComplete = true; return true; }
+            foreach (var t in _prewarmTasks)
+                if (!t.IsCompleted) return false;
+            _prewarmComplete = true;
+            return true;
+        }
+    }
+
+    // ----- Setup events and speech (the same words ConfigurableStrategy uses) ---------------------
+
+    /// <summary>The name an entry's events carry: the outline's, and for an outline with several entries, "Name, Entry 2".</summary>
+    private string EventName(int slot) =>
+        _outline.Entries.Count <= 1 ? _outline.Name : $"{_outline.Name}, {OutlinePlaces.Entry(_outline.Entries[slot])}";
+
+    private string EventInstance(int slot) =>
+        _outline.Entries.Count <= 1 ? _instanceId : $"{_instanceId}:{_outline.Entries[slot].Number}";
+
+    private void Say(FeedbackType type, string message, AccessibleTrader.Core.Services.Accessibility.SpeechChannel? channel = null)
+    {
+        if (_eventBus == null) return;
+        if (channel is { } c) _eventBus.Publish(new FeedbackRequestEvent(type, message, Channel: c));
+        else _eventBus.Publish(new FeedbackRequestEvent(type, message));
+    }
+
+    private string? RetiredLeafReason(string conditionName, HashSet<string> seen)
+    {
+        if (_catalog == null || !seen.Add(conditionName)) return null;
+        var condition = _outline.Conditions.FirstOrDefault(c => string.Equals(c.Name, conditionName, StringComparison.OrdinalIgnoreCase));
+        if (condition == null) return null;
+        foreach (var member in condition.Members)
+        {
+            if (member.Signal != null)
+            {
+                foreach (var id in new[] { member.Signal.SignalDescriptorId, member.Signal.SecondSignalDescriptorId })
+                    if (!string.IsNullOrEmpty(id) && _catalog.GetById(id) == null && _catalog.RefusalReason(id) is { } why)
+                        return why;
+            }
+            if (!string.IsNullOrWhiteSpace(member.ConditionName)
+                && RetiredLeafReason(member.ConditionName!, seen) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    private static string? RetiredRiskReason(RiskPlan? risk)
+    {
+        if (risk == null) return null;
+        if (risk.Stop?.Kind == StopSourceKind.BelowComponent
+            && Core.Services.Indicators.RetiredIndicators.SignalReason($"{risk.Stop.IndicatorCode}.{risk.Stop.ComponentName}") is { } stopWhy)
+            return $"has a stop that can never be placed: {stopWhy}";
+        foreach (var rung in risk.TpLadder ?? Array.Empty<TpLadderRung>())
+            if (rung.Kind == TargetSourceKind.AtComponent
+                && Core.Services.Indicators.RetiredIndicators.SignalReason($"{rung.IndicatorCode}.{rung.ComponentName}") is { } tpWhy)
+                return $"has a profit target that can never be placed: {tpWhy}";
+        return null;
+    }
+
+    private static string DescribeTrigger(EntryTrigger trigger) => trigger.Kind switch
+    {
+        EntryTriggerKind.OnPullbackToLevel => $"Waiting for pullback to {trigger.LevelPrice:F4}.",
+        EntryTriggerKind.OnBreakoutOf => $"Waiting for breakout of {trigger.LevelPrice:F4}.",
+        EntryTriggerKind.OnNextNCandleClose => $"Waiting for {trigger.NCandles} confirming candle closes.",
+        _ => "Entry pending."
+    };
+
+    /// <summary>
+    /// The first-call checks, before anything is evaluated. Returns true when this bar must not be
+    /// evaluated at all: a live chart that has not loaded enough bars, or whose higher-timeframe
+    /// data is still being fetched. A backtest is never held back, and says nothing.
+    /// </summary>
+    private bool HeldBack(IReadOnlyList<Ohlcv> history, WorkspaceState state)
+    {
+        bool publish = !state.IsBacktesting;
+
+        if (!_retiredNotified)
+        {
+            _retiredNotified = true;
+            if (publish)
+            {
+                for (int i = 0; i < _outline.Entries.Count; i++)
+                {
+                    var entry = _outline.Entries[i];
+                    if (RetiredLeafReason(entry.WhenCondition, new HashSet<string>(StringComparer.OrdinalIgnoreCase)) is { } retired)
+                        Say(FeedbackType.Error,
+                            $"Strategy '{EventName(i)}' has a condition that can never be true: {retired}. Edit the strategy to replace it.");
+                    if (RetiredRiskReason(_plans[i]) is { } risk)
+                        Say(FeedbackType.Error, $"Strategy '{EventName(i)}' {risk}. Edit the strategy to replace it.");
+                }
+            }
+        }
+
+        int barsToEvaluate = _liveWarmupBars + 1;
+        if (publish && _liveWarmupBars > 0 && history.Count < barsToEvaluate)
+        {
+            if (!_liveWarmupNotified)
+            {
+                _liveWarmupNotified = true;
+                Say(FeedbackType.Info,
+                    $"Strategy '{_outline.Name}': indicators warming up \u2014 {history.Count} of " +
+                    $"{barsToEvaluate} bars loaded. Signals begin once warm.",
+                    AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Event);
+            }
+            return true;
+        }
+
+        if (_hasHtfLeaves && !IsPrewarmComplete && publish)
+        {
+            if (!_prewarmNotified)
+            {
+                _prewarmNotified = true;
+                Say(FeedbackType.Info,
+                    $"Strategy '{_outline.Name}': higher-timeframe data still warming up. Setups will begin firing once cache is ready.",
+                    AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Event);
+            }
+            return true;
+        }
+        return false;
+    }
+    /// <summary>
+    /// The live engine's way in (Suggestion and Auto on a chart). It asks for one signal a bar, so the
+    /// outline runs its normal per-bar work against a recording context that holds no position, and the
+    /// first entry it gives, with that entry's stop and targets, becomes the signal. The events and the
+    /// speech are made by the same code the backtest runs, so the two cannot drift apart.
+    /// A live signal cannot know the account's fills, so the limits that need them (daily loss, drawdown,
+    /// waiting after a loss, trades a day) are not applied here; the strategy says so once.
+    /// </summary>
+    public StrategySignal? OnBar(Ohlcv newBar, IReadOnlyList<Ohlcv> history, WorkspaceState state)
+    {
+        SayUnenforcedLimitsOnce(state);
+        double equity = _accountEquity?.Invoke() ?? Properties.Capital;
+        var capture = new CaptureContext(Properties, equity);
+        OnBar(capture, new StrategyMarket(newBar, history, state, history.Count - 1));
+        return ToSignal(capture);
+    }
+
+    private void SayUnenforcedLimitsOnce(WorkspaceState state)
+    {
+        if (_unenforcedLimitsNotified || state.IsBacktesting) return;
+        var names = new List<string>();
+        foreach (var limit in _outline.Limits)
+        {
+            string? name = limit.Kind switch
+            {
+                OutlineLimitKind.MaxDailyLoss => "the daily loss limit",
+                OutlineLimitKind.MaxDrawdownHalt => "the drawdown limit",
+                OutlineLimitKind.WaitBarsAfterLoss => "the wait after a loss",
+                OutlineLimitKind.MaxTradesPerDay => "the trades a day limit",
+                _ => null
+            };
+            if (name != null && !names.Contains(name)) names.Add(name);
+        }
+        _unenforcedLimitsNotified = true;
+        if (names.Count == 0) return;
+        Say(FeedbackType.Info,
+            $"Strategy '{_outline.Name}': {string.Join(", ", names)} " +
+            $"{(names.Count == 1 ? "is" : "are")} applied in backtests only. A live suggestion cannot see your account's fills, so it does not apply {(names.Count == 1 ? "it" : "them")}.",
+            AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Event);
+    }
+
+    private StrategySignal? ToSignal(CaptureContext capture)
+    {
+        var entry = capture.Entries.FirstOrDefault();
+        if (entry == null) return null;
+
+        if (entry.Kind is OrderKind.Stop or OrderKind.StopLimit)
+        {
+            var slotEntry = _outline.Entries.FirstOrDefault(e => e.Number.ToString(System.Globalization.CultureInfo.InvariantCulture) == entry.Id);
+            string name = slotEntry != null ? OutlinePlaces.Entry(slotEntry) : "An entry";
+            Once($"{name} was not given live: stop orders are not placed from a live suggestion.");
+            if (!_unsupportedOrderSaid)
+            {
+                _unsupportedOrderSaid = true;
+                Say(FeedbackType.Alert, $"Strategy '{_outline.Name}': {name} is a stop order. Live suggestions place market and limit orders only, so it was not given.");
+            }
+            return null;
+        }
+
+        var stop = capture.Exits.FirstOrDefault(e => e.FromEntry == entry.Id && e.LossPrice != null);
+        var rungs = capture.Exits.Where(e => e.FromEntry == entry.Id && e.ProfitPrice != null && e.LossPrice == null).ToList();
+        var ladder = rungs.Select(r => r.ProfitPrice!.Value).ToList();
+        var portions = rungs.Select(r => r.Portion).ToList();
+        return new StrategySignal(
+            Side: entry.Side,
+            OrderType: entry.Kind == OrderKind.Limit ? OrderType.Limit : OrderType.Market,
+            Quantity: entry.Quantity,
+            LimitPrice: entry.Limit,
+            StopLoss: stop?.LossPrice,
+            TakeProfit: ladder.Count > 0 ? ladder[0] : null,
+            Rationale: entry.Comment ?? "",
+            Confidence: _signalConfidence,
+            TpLadder: ladder,
+            TpClosePortions: portions,
+            StopAdjust: stop?.AfterFirstTarget ?? StopAdjustOnTp1.None,
+            TrailAtrPeriod: stop?.Trail?.AtrPeriod ?? 14,
+            TrailAtrMultiple: stop?.Trail?.AtrMultiple ?? 1.5);
+    }
+
+    /// <summary>Takes the orders an outline gives on one live bar. It holds no position and never fills anything.</summary>
+    private sealed class CaptureContext : IStrategyContext
+    {
+        private readonly double _equity;
+        public CaptureContext(StrategyProperties properties, double equity) { Properties = properties; _equity = equity; }
+        public List<EntryOrder> Entries { get; } = new();
+        public List<ExitOrder> Exits { get; } = new();
+        public void Entry(EntryOrder order) => Entries.Add(order);
+        public void Exit(ExitOrder order) => Exits.Add(order);
+        public void Close(CloseOrder order) { }
+        public void Cancel(CancelOrder order) { }
+        public void CloseAll(string? comment = null) { }
+        public void SetRiskLimit(RiskLimit limit) { }
+        public double PositionSize => 0;
+        public double AveragePrice => 0;
+        public double Equity => _equity;
+        public double OpenProfit => 0;
+        public int OpenTradeCount => 0;
+        public IReadOnlyList<TradeInfo> OpenTrades { get; } = Array.Empty<TradeInfo>();
+        public IReadOnlyList<TradeInfo> ClosedTrades { get; } = Array.Empty<TradeInfo>();
+        public StrategyProperties Properties { get; }
+    }
+
+    private bool _unsupportedOrderSaid;
     public void OnOrderFilled(OrderUpdate fill) { }
     public void OnStop() { }
     public StrategyMetrics GetMetrics() => new(0, 0, 0, 0, 0, 0);
@@ -189,6 +522,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     {
         _lastIndex = market.Index;
         _lastBarDate = market.Bar.Date;
+        bool publish = !market.State.IsBacktesting && _eventBus != null;
+        if (HeldBack(market.History, market.State)) return;
         GiveRiskLimits(ctx);
 
         // The state the conditions read: Heikin-Ashi when the outline says so.
@@ -205,7 +540,13 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             else
             {
                 haMissing = true;
-                Once($"Strategy '{_outline.Name}' reads Heikin-Ashi signals and none were computed for it. It will not trade until they are.");
+                string haWords = $"Strategy '{_outline.Name}' reads Heikin-Ashi signals and none were computed for it. It will not trade until they are.";
+                Once(haWords);
+                if (!_heikinAshiMissingNotified)
+                {
+                    _heikinAshiMissingNotified = true;
+                    if (publish) Say(FeedbackType.Error, haWords);
+                }
             }
         }
 
@@ -226,10 +567,34 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
 
             var eval = _evaluator.EvaluateDetailed(_outline, entry.WhenCondition, signalHistory, signalState);
             var st = _states[i];
+            var leafNow = eval.LeafResults ?? new Dictionary<string, bool>();
+
+            // Signals that went from true to false since the last bar are dropouts, even when the
+            // condition as a whole is still true. A tree of one-bar pulses drops out by nature
+            // every bar, so it says nothing.
+            if (publish && !_purePulse[i])
+            {
+                var dropped = new List<string>();
+                foreach (var (leafId, wasTrue) in st.LastLeaves)
+                {
+                    bool nowTrue = leafNow.TryGetValue(leafId, out var v) && v;
+                    if (wasTrue && !nowTrue && _leafById.TryGetValue(leafId, out var leaf))
+                        dropped.Add(_catalog?.GetById(leaf.SignalDescriptorId)?.DisplayLabel ?? leafId);
+                }
+                if (dropped.Count > 0)
+                    _eventBus!.Publish(new SetupDroppedEvent(
+                        StrategyName: EventName(i), InstanceId: EventInstance(i), DroppedLeafLabels: dropped,
+                        SetupStillActive: eval.Result && st.State != SetupState.Inactive,
+                        Symbol: market.State.SymbolDisplayName));
+            }
+            st.LastLeaves = new Dictionary<string, bool>(leafNow);
+
             if (!eval.Result)
             {
                 st.State = SetupState.Inactive;
                 st.ArmedPlan = null;
+                st.BarsSinceArmed = 0;
+                st.BarsSinceFirstConfirm = 0;
                 continue;
             }
 
@@ -237,13 +602,29 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             string rationale;
             if (st.State == SetupState.Armed && st.ArmedPlan != null)
             {
-                if (!TriggerFired(plan.Entry, entry.Side, market.History, signalHistory)) continue;
+                st.BarsSinceArmed++;
+                if (!TriggerFired(plan.Entry, entry.Side, market.History, signalHistory))
+                {
+                    if (publish) _eventBus!.Publish(new SetupReconfirmedEvent(
+                        StrategyName: EventName(i), InstanceId: EventInstance(i), Side: entry.Side,
+                        BarsSinceFirstConfirm: st.BarsSinceArmed, Symbol: market.State.SymbolDisplayName));
+                    continue;
+                }
                 st.State = SetupState.Active;
+                st.BarsSinceFirstConfirm = 0;
                 plannedFor = st.ArmedPlan;
-                rationale = $"Entry trigger fired at {TriggerPrice(plan.Entry, market.History):F4}.";
+                double trig = TriggerPrice(plan.Entry, market.History);
+                rationale = $"Entry trigger fired at {trig:F4}.";
+                if (publish) _eventBus!.Publish(new SetupEntryReachedEvent(
+                    StrategyName: EventName(i), InstanceId: EventInstance(i), Side: entry.Side,
+                    TriggerPrice: trig, BarsArmed: st.BarsSinceArmed, Symbol: market.State.SymbolDisplayName));
             }
             else if (st.State == SetupState.Active)
             {
+                st.BarsSinceFirstConfirm++;
+                if (publish) _eventBus!.Publish(new SetupReconfirmedEvent(
+                    StrategyName: EventName(i), InstanceId: EventInstance(i), Side: entry.Side,
+                    BarsSinceFirstConfirm: st.BarsSinceFirstConfirm, Symbol: market.State.SymbolDisplayName));
                 continue;
             }
             else
@@ -251,25 +632,44 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
                 // An entry with both a stop and targets resolves as it always did. One without
                 // either is worked out without inventing it (14.10 item 16).
                 string? whyNot;
+                // A run sizes against the plan's own notional; only a live chart reads the account.
+                double? equity = market.State.IsBacktesting ? null : _accountEquity?.Invoke();
                 var resolved = _hasStop[i] && _hasTargets[i]
-                    ? _resolver.Resolve(plan, entry.Side, market.History, market.State, null, out whyNot)
-                    : _resolver.ResolveOpen(plan, entry.Side, market.History, market.State, null, _hasStop[i], _hasTargets[i], out whyNot);
+                    ? _resolver.Resolve(plan, entry.Side, market.History, market.State, equity, out whyNot)
+                    : _resolver.ResolveOpen(plan, entry.Side, market.History, market.State, equity, _hasStop[i], _hasTargets[i], out whyNot);
                 if (resolved == null)
                 {
+                    if (whyNot != null && publish && whyNot != st.LastResolveFailureSaid)
+                    {
+                        st.LastResolveFailureSaid = whyNot;
+                        Say(FeedbackType.Alert, $"Strategy '{EventName(i)}': setup skipped, {whyNot}.");
+                    }
                     if (whyNot != null) Once($"{OutlinePlaces.Entry(entry)}: setup skipped, {whyNot}.");
                     else if (_hasMinRewardRisk && _hasStop[i] && _hasTargets[i]) Skip($"{EntryName(entry)} was skipped: reward to risk below the limit");
                     continue;
                 }
 
-                bool immediate = plan.Entry.Kind == EntryTriggerKind.Immediate || _purePulse;
+                bool immediate = plan.Entry.Kind == EntryTriggerKind.Immediate || _purePulse[i];
+                if (_purePulse[i] && plan.Entry.Kind != EntryTriggerKind.Immediate && !st.AutoPromotionSaid && publish)
+                {
+                    st.AutoPromotionSaid = true;
+                    Say(FeedbackType.Alert,
+                        $"Strategy '{EventName(i)}': entry trigger overridden from {plan.Entry.Kind} to Immediate because every condition is a one-bar pulse. Edit the strategy to set Immediate explicitly, or add a persistent condition so the trigger can resolve.");
+                }
                 if (!immediate)
                 {
                     st.State = SetupState.Armed;
+                    st.BarsSinceArmed = 0;
                     st.ArmedPlan = resolved;
+                    if (publish) _eventBus!.Publish(new SetupArmedEvent(
+                        StrategyName: EventName(i), InstanceId: EventInstance(i), Side: entry.Side,
+                        TriggerDescription: DescribeTrigger(plan.Entry), ResolvedPlan: resolved,
+                        Symbol: market.State.SymbolDisplayName));
                     continue;
                 }
 
                 st.State = SetupState.Active;
+                st.BarsSinceFirstConfirm = 0;
                 plannedFor = resolved;
                 string normalized = eval.MaxScore > 0 ? (eval.Score / eval.MaxScore).ToString("F2") : "1.00";
                 string targets = resolved.TpPrices.Count == 1
@@ -291,8 +691,13 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
                     $"Entry {resolved.EntryPrice:F4}, stop {resolved.StopPrice:F4}, {targets} " +
                     $"(R:R {resolved.RewardRiskRatio:F2}). " +
                     resolved.Notes;
+
+                if (publish) _eventBus!.Publish(new SetupConfirmedEvent(
+                    StrategyName: EventName(i), InstanceId: EventInstance(i), Side: entry.Side,
+                    Rationale: rationale, ResolvedPlan: resolved, Symbol: market.State.SymbolDisplayName));
             }
 
+            _signalConfidence = eval.MaxScore > 0 ? eval.Score / eval.MaxScore : 1.0;
             if (market.InWarmup) continue;
             GiveEntry(ctx, market, i, plannedFor!, plan, rationale);
         }

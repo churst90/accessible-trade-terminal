@@ -8,9 +8,12 @@ namespace AccessibleTrader.Core.Strategies.Outline;
 /// The answer for one condition. <see cref="Score"/> and <see cref="MaxScore"/> are the points of the
 /// signals that were true and of all the signals looked at, counted along the condition's tree the
 /// way the old evaluator counted a nested group: a condition used twice counts twice, and the
-/// steps of an in-this-order condition count nothing.
+/// steps of an in-this-order condition count nothing. <see cref="LeafResults"/> holds each signal's
+/// answer by its id, in the order the signals were looked at, as the old evaluator's leaf results did;
+/// the setup events read it to say which signals dropped out.
 /// </summary>
-public sealed record OutlineEvaluation(bool Result, double Score, double MaxScore);
+public sealed record OutlineEvaluation(bool Result, double Score, double MaxScore,
+    IReadOnlyDictionary<string, bool>? LeafResults = null);
 
 public sealed class OutlineConditionEvaluator
 {
@@ -37,12 +40,13 @@ public sealed class OutlineConditionEvaluator
         foreach (var condition in outline.Conditions)
             byName[condition.Name] = condition;
 
+        var leaves = new Dictionary<string, bool>();
         var memo = new Dictionary<string, ConditionResult>(StringComparer.OrdinalIgnoreCase);
         var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (!byName.TryGetValue(conditionName, out var root)) return new OutlineEvaluation(false, 0, 0);
         var rootResult = EvalCondition(root);
-        return new OutlineEvaluation(rootResult.Result, rootResult.Score, rootResult.MaxScore);
+        return new OutlineEvaluation(rootResult.Result, rootResult.Score, rootResult.MaxScore, leaves);
 
         ConditionResult EvalCondition(OutlineCondition condition)
         {
@@ -141,15 +145,18 @@ public sealed class OutlineConditionEvaluator
             }
 
             var tree = new ConditionGroup(condition.Name, LogicOperator.Sequence, children);
-            bool fires = _inner.Evaluate(tree, history, state).OverallTrue;
-            return new ConditionResult(fires, 0, 0, 0);
+            var sequence = _inner.Evaluate(tree, history, state);
+            foreach (var kv in sequence.LeafResults) leaves[kv.Key] = kv.Value;
+            return new ConditionResult(sequence.OverallTrue, 0, 0, 0);
         }
 
         MemberResult EvalMember(OutlineMember member)
         {
             if (member.Signal != null && string.IsNullOrWhiteSpace(member.ConditionName))
             {
-                bool signalTrue = _inner.Evaluate(member.Signal, history, state).OverallTrue;
+                var answer = _inner.Evaluate(member.Signal, history, state);
+                foreach (var kv in answer.LeafResults) leaves[kv.Key] = kv.Value;
+                bool signalTrue = answer.OverallTrue;
                 double points = Math.Max(0.0, member.Points);
                 return new MemberResult(signalTrue, signalTrue ? points : 0, true, signalTrue ? points : 0, points);
             }

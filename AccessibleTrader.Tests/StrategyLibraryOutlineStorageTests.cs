@@ -191,7 +191,8 @@ namespace AccessibleTrader.Tests
             // It is kept through a restart, and the good one is untouched.
             var again = Open();
             Assert.Equal(bad, again.GetOutlineById("bad")!.PreOutlineSpec);
-            Assert.Equal("good", Assert.Single(again.All).Id);
+            // The not-migrated one is in the spec view too: it keeps running from its old spec.
+            Assert.Equal(new[] { "bad", "good" }, again.All.Select(x => x.Id).OrderBy(x => x));
         }
 
         [Fact]
@@ -348,7 +349,9 @@ namespace AccessibleTrader.Tests
             var outline = lib.GetOutlineById("bad")!;
             Assert.StartsWith("Not migrated: ", outline.Notes.Single());
             Assert.Equal(SpecJson(bad), outline.PreOutlineSpec);
-            Assert.Empty(lib.All);
+            // A not-migrated outline still runs from its old spec (STRATEGY_DESIGN 14.10 item 17), so
+            // the spec view holds it.
+            Assert.Equal("bad", Assert.Single(lib.All).Id);
             Assert.NotNull(Open().GetOutlineById("bad")!.PreOutlineSpec);
         }
 
