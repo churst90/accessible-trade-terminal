@@ -1,3 +1,4 @@
+using AccessibleTrader.Core.Services.Updates;
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
@@ -215,6 +216,32 @@ public class GoBarSettingsAndMoneyTests
         var size = suggestion.Options.Single(o => o.Name == "Text size");
         Assert.StartsWith("Text size, setting, Appearance tab.", suggestion.Sentence);
         Assert.Equal("SET Text size", size.CanonicalText);
+    }
+
+    /// <summary>The Updates rows exist only in a copy with the updater, as the Settings tab does.</summary>
+    [Fact]
+    public void TheUpdaterSettingsAreOfferedOnlyWhereThereIsAnUpdater()
+    {
+        var (without, _, _) = Build();
+        Assert.DoesNotContain(without.Suggest("SET check for updates").Options, o => o.Name.Contains("updates"));
+
+        string dir = TestTemp.NewDir("att-gobar-upd-");
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var site = new AccessibleTrader.Tests.Updates.FakeUpdateFetcher();
+        var updates = new UpdateService(
+            new UpdatePackage(UpdatePackage.KindWebHostLinux, "AccessibleTrader-WebHost-{version}-linux-x64.tar.gz"),
+            new UpdateVersion(2, 18, 0),
+            new UpdateChecker(site, new[] { Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()) }),
+            new UpdateInstaller(site, new Version(10, 0, 16)), new UpdateStateStore(new TempPaths(dir)),
+            new UpdateHub(Substitute.For<IUpdateHead>()), Path.Combine(dir, "app"), Path.Combine(dir, "downloads"),
+            () => DateTime.UtcNow);
+        var with = new GoBarService(Substitute.For<ICommandDispatcher>(),
+            new ShortcutManager(new TempPaths(dir)), new SpyEventBus(), new ModalStack(new SpyEventBus()),
+            demo: new DemoPolicy(isDemo: false), updates: updates);
+
+        var names = with.Suggest("SET check for updates").Options.Select(o => o.Name).ToList();
+        Assert.Contains("Check for updates now", names);
+        Assert.Contains("Check for updates automatically", names);
     }
 
     [Fact]

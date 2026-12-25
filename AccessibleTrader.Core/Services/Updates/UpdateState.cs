@@ -14,6 +14,10 @@ public sealed record UpdateState
     /// <summary>The chime, window or toast has been given for this version; it is not given again.</summary>
     public string? AnnouncedVersion { get; init; }
     public string? SkippedVersion { get; init; }
+    /// <summary>The version handed over to be installed, so the next start can say whether it went in.</summary>
+    public string? InstallingVersion { get; init; }
+    /// <summary>Said once, when a window next opens after an update: it went in, or it was put back.</summary>
+    public string? AfterUpdateNotice { get; init; }
 
     public static readonly UpdateState Empty = new();
 }
@@ -53,6 +57,30 @@ public static class UpdateRules
     public static UpdateState Announced(UpdateState s, UpdateVersion v) => s with { AnnouncedVersion = v.ToString() };
     public static UpdateState Skipped(UpdateState s, UpdateVersion v) => s with { SkippedVersion = v.ToString() };
     public static UpdateState StopSkipping(UpdateState s) => s with { SkippedVersion = null };
+
+    public static UpdateState HandingOver(UpdateState s, UpdateVersion v) => s with { InstallingVersion = v.ToString() };
+    public static UpdateState HandOverFailed(UpdateState s) => s with { InstallingVersion = null };
+
+    public static string InstalledSentence(UpdateVersion v) => $"Accessible Trader {v} is installed.";
+
+    public static string NotInstalledSentence(UpdateVersion v, UpdateVersion running) =>
+        $"The update to version {v} did not finish. Version {running} is still installed. "
+        + "Choose Download update to try again.";
+
+    /// <summary>
+    /// At startup after a hand-over: the version running says whether the update went in, or the
+    /// launcher or starter put the old one back. A newer version than the one handed over means
+    /// something else installed it, and nothing is said.
+    /// </summary>
+    public static UpdateState Started(UpdateState s, UpdateVersion running)
+    {
+        if (s.InstallingVersion == null) return s;
+        var next = s with { InstallingVersion = null };
+        if (!UpdateVersion.TryParse(s.InstallingVersion, out var v)) return next;
+        if (running == v) return next with { AfterUpdateNotice = InstalledSentence(v) };
+        if (running < v) return next with { AfterUpdateNotice = NotInstalledSentence(v, running) };
+        return next;
+    }
 }
 
 /// <summary>Reads and writes <c>update-state.json</c> in the app data folder. Failures are logged by the caller and never thrown.</summary>

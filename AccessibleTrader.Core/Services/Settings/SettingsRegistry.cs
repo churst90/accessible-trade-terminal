@@ -21,10 +21,12 @@ namespace AccessibleTrader.Core.Services.Settings
         bool IsWindows,
         bool IsDemo,
         bool IsHosted,
-        bool IsBrowserTtsBackend)
+        bool IsBrowserTtsBackend,
+        bool HasUpdater = false)
     {
         public static SettingsHost From(
-            DemoPolicy? demo, IRuntimePlatform? platform, IBrowserSpeechOutput? speechOutput) =>
+            DemoPolicy? demo, IRuntimePlatform? platform, IBrowserSpeechOutput? speechOutput,
+            Updates.UpdateService? updates = null) =>
             new(
                 AllowLiveTrading: demo?.AllowLiveTrading ?? false,
                 AllowBackgroundMonitoring: demo?.AllowBackgroundMonitoring ?? false,
@@ -32,7 +34,8 @@ namespace AccessibleTrader.Core.Services.Settings
                 IsWindows: platform?.IsWindows ?? false,
                 IsDemo: demo?.IsDemo ?? false,
                 IsHosted: demo?.IsHosted ?? false,
-                IsBrowserTtsBackend: speechOutput?.IsBrowserTtsBackend ?? false);
+                IsBrowserTtsBackend: speechOutput?.IsBrowserTtsBackend ?? false,
+                HasUpdater: updates?.Enabled ?? false);
     }
 
     /// <summary>
@@ -123,6 +126,9 @@ namespace AccessibleTrader.Core.Services.Settings
             new("Your plugins folder", "Plugins", "s-plugins-folder", "plugin folder directory install drop add-on extension path"),
             new("License", "License", "tab-license", "gpl copyright free software"),
             new("Donate", "Donate", "tab-donate", "donate donation support cash app paypal crypto bitcoin ethereum solana xrp kaspa bnb bittensor tip"),
+            new("Updates", "Updates", "tab-updates", "update upgrade new version download install release latest updater"),
+            new("Check for updates now", "Updates", "s-updates-check", "update check now newest latest version upgrade"),
+            new("Check for updates automatically", "Updates", "s-updates-auto", "update automatic hourly background check privacy upgrade"),
         };
 
         /// <summary>
@@ -145,6 +151,8 @@ namespace AccessibleTrader.Core.Services.Settings
             "s-speech-output"  => host.IsBrowserTtsBackend,
             // A local install only: the hosted site has no user plugin trust list.
             "tab-plugins" or "s-plugins-folder" => !host.IsDemo && !host.IsHosted,
+            // Only a copy from a release download has the updater (docs/UPDATER_DESIGN.md section 1).
+            "tab-updates" or "s-updates-check" or "s-updates-auto" => host.HasUpdater && !host.IsDemo && !host.IsHosted,
             _ => true,
         };
 

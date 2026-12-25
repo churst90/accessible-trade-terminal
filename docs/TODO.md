@@ -27,6 +27,38 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+## Updater for 2.19 (2026-12-24, branch att-updater, not pushed, not heard)
+
+Cody, 2026-12-24: check the website once an hour; a chime when an update is found, whether the browser is open or not; open: an update window with a Download update button; browser closed: a desktop notification; an Updates tab in Settings that downloads, installs and relaunches. Every desktop download installs itself, signed and checksummed. Design and decisions: `docs/UPDATER_DESIGN.md`.
+
+Built and tested: the signed manifest written by the release job (`update-manifest.json` on the website, files from the GitHub release), the version and state rules, download with hash check and staging, the hand-over for each kind (Windows installer, Windows folder via the launcher's `--apply-update`, WebHost starters on exit code 75), the hourly check in the server and the desktop app, the chime and notification with the browser closed, the update window (waits while the user types or another dialog is open), and the Settings > Updates tab (Check now, Download and install with a confirm step, Skip version, automatic checks, privacy sentence).
+
+Left before 2.19 is cut:
+- [ ] The browser tab reloads itself once the new server answers (reconnect.js); today the starter restarts with `--no-launch` and the tab only reconnects.
+- [x] After the relaunch, say "Accessible Trader X is installed." once, and say so when a swap was rolled back. Done: the hand-over is recorded before it starts, and the first window after the next start says it (`UpdateRules.Started`). Not tried with a real swap yet; part of the end-to-end run below.
+- [x] Failure sentences. The launcher will not start: already said by `UpdateHandOver.NotStarted`. A starter from before 2.19: `PlanRestart` says the version goes in at the next start with the starter. The disk is full: `UpdateInstaller.DiskFullFailure`, recognised from the real exception (a test writes to `/dev/full` on Linux); the Windows codes are taken from the .NET source, not seen on Windows.
+- [ ] A local end-to-end run: build a "2.19.0" and a "2.19.1" signed with a test key and update the Linux WebHost for real (`docs/UPDATER_DESIGN.md` section 8). Windows only on the CI runner.
+- [ ] The Mac app only opens the download page (sandboxed, unsigned, never run on a Mac). Section 6.
+
+Not verified:
+- Whether `document.visibilityState` reports hidden when the MAUI window is hidden to the tray; the window-or-notification choice depends on it.
+- "Your session and open orders are kept" in the confirm sentence: open orders are at the venue; the session survives only as far as the workspace autosave does. Not tried across an update.
+- "Startup speech still going" is not one of the conditions the window waits for (the design lists it); only typing, another dialog and a key in the last 2 seconds are.
+- The chime ignores F2 (the chart's mute). Only the master sound switch and interface sounds turn it off. Cody to say if F2 should silence it too.
+- Escape while a download is running was not tested in the Updates tab.
+- A full disk while unpacking is tested with a stand-in unpack step that throws the Linux disk-full error; no test fills a real disk at that step, and the Windows disk-full codes have not been seen on Windows.
+- Settings that change without an `input` event (buttons such as a theme apply or a key rebind) do not mark Settings unsaved, so Install now is not held for them.
+
+### To hear (updater)
+- [ ] The update window: chime, name, the version sentence, Download update, the confirm question, progress at 25/50/75 percent, Not now, Skip version.
+- [ ] The window waiting while you type in a field, then opening when you stop.
+- [ ] F12 > Updates: the tab order, Check now ("Checking for updates." then the result), Download and install, Cancel, do not install, Escape stepping back, Skip and Stop skipping, the automatic check checkbox and its hint.
+- [ ] With the browser closed: the chime and the desktop notification.
+
+## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
+
+- [ ] Read `docs/USER_MANUAL.md` and `docs/QUICKSTART.md` against the code as it is now and fix what is out of date or missing: the updater, every option in Settings, custom indicators (Pine Script and C#), strategies, and anything else that has changed. Cody: "make sure everything is current and accurate according to the current version of the codebase."
+
 ## Strategy design (2026-12-22): one system for builder, Pine and C#
 
 Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two gap tests are done and skipped (step 1). The design and the accessibility review of the builder outline (section 14) are done (step 2). Cody accepted every recommendation in sections 12 and 14.9 on 2026-12-24. The golden trade fixtures are on main (25 cases). What is left: steps 4 to 6 (new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). The outline model and migration of saved strategies are built and proven in `AccessibleTrader.Core/Strategies/Outline/` (nothing uses them yet); reading and writing `strategies.json` in the new form, with the one-time `strategies.pre-outline.json` copy, is part of step 5. Small doc fix: the comments on `LogicOperator.Score` and `ConditionGroup.ScoreThreshold` say a missing threshold works as OR, but the evaluator uses "more than 0 points", which differs when a true signal is worth 0 points.

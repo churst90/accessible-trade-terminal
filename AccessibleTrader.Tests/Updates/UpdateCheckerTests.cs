@@ -267,4 +267,29 @@ public class UpdateRulesTests
         var upToDate = UpdateRules.Checked(s, new UpdateCheckResult(UpdateCheckOutcome.UpToDate, "up"), Now.AddHours(1));
         Assert.Null(upToDate.AvailableVersion);
     }
+
+    [Fact]
+    public void The_start_after_a_hand_over_says_whether_the_version_went_in_and_forgets_the_hand_over()
+    {
+        var v = new UpdateVersion(2, 20, 0);
+        var handed = UpdateRules.HandingOver(UpdateState.Empty, v);
+        Assert.Equal("2.20.0", handed.InstallingVersion);
+
+        var went = UpdateRules.Started(handed, v);
+        Assert.Equal("Accessible Trader 2.20.0 is installed.", went.AfterUpdateNotice);
+        Assert.Null(went.InstallingVersion);
+
+        var back = UpdateRules.Started(handed, Running);
+        Assert.Equal("The update to version 2.20.0 did not finish. Version 2.19.0 is still installed. "
+            + "Choose Download update to try again.", back.AfterUpdateNotice);
+        Assert.Null(back.InstallingVersion);
+
+        // Something newer was installed some other way: nothing to say about 2.20.0.
+        var newer = UpdateRules.Started(handed, new UpdateVersion(2, 21, 0));
+        Assert.Null(newer.AfterUpdateNotice);
+        Assert.Null(newer.InstallingVersion);
+
+        Assert.Same(UpdateState.Empty, UpdateRules.Started(UpdateState.Empty, v));
+        Assert.Null(UpdateRules.HandOverFailed(handed).InstallingVersion);
+    }
 }

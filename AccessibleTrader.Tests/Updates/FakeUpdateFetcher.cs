@@ -7,15 +7,18 @@ internal sealed class FakeUpdateFetcher : IUpdateFetcher
 {
     public readonly Dictionary<string, byte[]> Files = new();
     public Exception? Throw;
+    /// <summary>When set, every request waits for it, so a test can see the updater mid-check.</summary>
+    public Task? Gate;
     public readonly List<string> Asked = new();
     /// <summary>The progress reported during a download, after the first half is written.</summary>
     public double[] Steps = { 0.5, 1.0 };
 
-    public Task<byte[]?> GetAsync(Uri uri, CancellationToken ct)
+    public async Task<byte[]?> GetAsync(Uri uri, CancellationToken ct)
     {
         Asked.Add(uri.ToString());
+        if (Gate != null) await Gate;
         if (Throw != null) throw Throw;
-        return Task.FromResult(Files.TryGetValue(uri.ToString(), out var b) ? b : null);
+        return Files.TryGetValue(uri.ToString(), out var b) ? b : null;
     }
 
     public async Task<bool> DownloadAsync(Uri uri, Stream to, IProgress<double>? progress, CancellationToken ct)

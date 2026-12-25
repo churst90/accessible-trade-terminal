@@ -10,6 +10,16 @@
 
 Not released yet, and not heard by Cody.
 
+- **The terminal updates itself.** Once an hour it asks the Accessible Trader website whether there
+  is a newer version. When there is, you hear a short chime. If the terminal is open, an update
+  window offers Download update, Not now and Skip version; it waits until you stop typing. If the
+  browser is closed, you get a desktop notification instead. Download update asks first, then
+  downloads, checks the file's signature, installs and opens the terminal again. When it is back,
+  you hear "Accessible Trader 2.19.1 is installed.", or, if the update did not finish, which version
+  you still have. A full disk is named as the reason when it is one. Settings (F12) has
+  a new Updates tab with Check now, Download and install, Skip version and a checkbox to turn the
+  hourly check off. On the Mac app the button opens the download page instead. The check sends your
+  version number and, like any web request, your IP address, and nothing else.
 - **`syminfo.mintick` has a value in Pine scripts.** It was always na in the terminal, so a script that wrote a distance as `price / syminfo.mintick` lost that argument without saying so.
 - **For script authors: a limit signal now rests at its price.** A strategy that returned a limit signal used to be filled as a market order at the next open, with the limit price ignored. It now waits: a buy limit fills when a bar's low touches the limit (at the open if the bar opens below it), a sell limit when the high touches it. A limit fill pays commission only, no slippage and no spread. If the market never reaches the price, there is no trade. A stop entry waits for its price and then fills like a market order. Backtests of such scripts will show different trades and results than before.
 - **A strategy is told about its fills, in backtests and live.** `OnOrderFilled` is now called, so the Kelly and other position sizers that learn from real fills start from the first trade, and sizes change after about ten trades.

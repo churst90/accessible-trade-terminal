@@ -111,7 +111,9 @@ public class WebHostServiceLifetimeTests
 
         var empty = typeof(AccessibleTrader.Core.Services.GoBar.GoBarService)
             .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .Where(f => !f.FieldType.IsValueType && f.Name != "_displayZone" && f.Name != "_pending")
+            // _updates: Program.cs registers the updater in Full mode only (the hosted and demo
+            // sites have none), so this container rightly builds the Go bar without it.
+            .Where(f => !f.FieldType.IsValueType && f.Name != "_displayZone" && f.Name != "_pending" && f.Name != "_updates")
             .Where(f => f.GetValue(bar) == null)
             .Select(f => f.Name)
             .ToList();

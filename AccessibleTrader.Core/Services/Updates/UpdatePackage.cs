@@ -25,6 +25,18 @@ public sealed record UpdatePackage(string Kind, string Asset)
         KindWindowsSetup, KindWindowsZip, KindWebHostWindows, KindWebHostLinux, KindWebHostMacOs, KindMacOsApp,
     };
 
+    /// <summary>The download's name as the Updates tab says it.</summary>
+    public string Description => Kind switch
+    {
+        KindWindowsSetup => "Windows installer",
+        KindWindowsZip => "Windows folder",
+        KindWebHostWindows => "Browser version for Windows",
+        KindWebHostLinux => "Browser version for Linux",
+        KindWebHostMacOs => "Browser version for macOS",
+        KindMacOsApp => "Mac app",
+        _ => Kind,
+    };
+
     /// <summary>False for the Mac app, which runs sandboxed and cannot replace itself (section 6).</summary>
     public bool InstallsItself => Kind != KindMacOsApp;
 

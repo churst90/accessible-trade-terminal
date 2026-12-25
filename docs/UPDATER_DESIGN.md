@@ -87,19 +87,23 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
 - **Window open: the update window** opens over the terminal. It is a dialog with focus trapped and
   returned on close, like the other dialogs. It contains:
   - a heading, "Update available";
-  - the text "Accessible Trader 2.19.0 is available. You have 2.18.0.";
+  - the text "Accessible Trader 2.19.0 is available. You have version 2.18.0.";
   - a link, "Release notes for 2.19.0 (opens in browser)";
   - the buttons "Download update", "Not now" and "Skip version 2.19.0".
 
-  Focus starts on Download update. Escape is Not now. Download update starts the same download,
+  Focus starts on the heading (third accessibility review, 2026-12-24: an unprompted window should
+  not put focus on an action, and on the Mac app that action is a link a keystroke in flight could
+  open). Escape is Not now. Download update starts the same download,
   check and confirm step as the Updates tab, inside the same window. The Mac app's button is "Open
   download page" (section 6).
 - **The window does not open on top of work** (second accessibility review, 2026-12-24). It waits
   while any of these is true:
   - a text field has focus;
   - another dialog is open;
-  - a key was pressed in the last 2 seconds;
-  - startup speech is still going.
+  - a key was pressed in the last 2 seconds.
+
+  Startup speech was in the first list but is not built: nothing reports when it ends. Not
+  verified that the window and the startup sentence do not talk over each other.
 
   While it waits, the chime plays and one Interface sentence is spoken: "Accessible Trader 2.19.0 is
   available. It will open when you finish typing." It opens when the condition clears, checked when
@@ -116,7 +120,10 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
   - Not now hides it for this run only;
   - the window and the Updates tab share one state, so closing the window during a download does not
     stop the download, and the tab shows the same progress line. The progress line says so.
-  - After a relaunch on the version just installed, nothing opens.
+  - After a relaunch on the version just installed, nothing opens. The first window says once
+    "Accessible Trader 2.19.0 is installed.", or, when the launcher or starter put the old version
+    back, "The update to version 2.19.0 did not finish. Version 2.18.0 is still installed. Choose
+    Download update to try again." (the version handed over is recorded before the hand-over).
   - The notes link opens the system browser.
 - **Browser closed (browser version only):**
   - the chime;
@@ -132,9 +139,11 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
 - **Updates tab (F12),** last before About, in this order:
   - the current version and kind (static);
   - "Last checked: <date>. <result>.", updated only by Check now;
-  - Check now. While checking it is aria-disabled and its label stays the same. Focus stays on it;
+  - Check now. While checking it is aria-disabled and its label stays the same, and pressing it says
+    "A check is already running." Focus stays on it;
   - the heading "Available version", with the version and its notes link;
-  - Download and install, shown only when an update is known;
+  - Download and install, shown only when an update is known. While a download runs, pressing it
+    says "A download is already running."; on the Mac app it is the link "Open download page";
   - the progress line;
   - Skip version 2.19.0, or Stop skipping;
   - the automatic check checkbox, described by "Checks when the terminal starts and every hour.";
@@ -150,11 +159,11 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
   - In the Updates tab, Install now is aria-disabled while other Settings changes are unsaved, with
     the reason "Save or cancel your settings changes first."
 - **Progress is spoken on one channel.** On the Interface channel: start, then 25, 50 and 75
-  percent, then done or the failure. The on-screen line is a plain paragraph that is not live. The
-  final result goes in `role="status"` only on the hosted browser head, where the app does not speak
-  itself.
+  percent, then done or the failure. The on-screen line is a plain paragraph that is not live.
+  There is no `role="status"` copy: the hosted site has no updater, and every head that has one
+  speaks.
 - **Failures** say what happened, that nothing changed, and what to do. Focus goes back to the
-  button.
+  button, which is described by the failure sentence, so it is read again on focus.
   - Signature: "The update was not installed. Its signature did not match, so the file was
     discarded. Your current version is unchanged. Try again later; if it keeps happening, download
     Accessible Trader from the website."
@@ -164,6 +173,8 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
     choose Check now."
   - Missing runtime: "Version 2.19.0 needs the .NET 10.0.16 Desktop Runtime, which is not installed.
     Install it from dot.net, then try again."
+  - Full disk: "There is not enough free disk space for the update. Nothing was installed. Free some
+    space, then choose Download update to try again."
 - **Privacy sentence:** "Checking for updates asks the Accessible Trader website for the newest
   version once an hour. The request includes this version number and your computer's IP address, and
   nothing else. Turn off automatic checks to stop it running by itself; Check now still sends it."

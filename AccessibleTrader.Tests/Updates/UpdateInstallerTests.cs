@@ -139,6 +139,55 @@ public class UpdateInstallerTests : IDisposable
         Assert.False(Directory.Exists(P("copy", "app.new")));
     }
 
+    [Fact]
+    public async Task A_full_disk_says_so_not_that_the_network_failed()
+    {
+        byte[] zip = GoodLinuxZip();
+        var full = new FakeUpdateFetcher { Throw = new IOException("No space left on device", 28) };
+        var r = await Stage(full, Manifest(LinuxZip, zip), Linux);
+        Assert.Equal(UpdateInstaller.DiskFullFailure, r.Message);
+        Assert.Empty(Directory.GetFiles(Downloads));
+
+        foreach (uint windows in new[] { 0x80070070u, 0x80070027u })
+            Assert.True(UpdateInstaller.IsDiskFull(new IOException("full", unchecked((int)windows))));
+        Assert.False(UpdateInstaller.IsDiskFull(new IOException("reset by peer")));
+        Assert.False(UpdateInstaller.IsDiskFull(new HttpRequestException("down")));
+    }
+
+    [Fact]
+    public async Task A_disk_that_fills_while_unpacking_says_so_and_leaves_nothing_half_unpacked()
+    {
+        byte[] zip = GoodLinuxZip();
+        var installer = new UpdateInstaller(Serving(LinuxZip, zip), new Version(10, 0, 16))
+        {
+            UnpackFiles = (file, staged, kind) =>
+            {
+                Directory.CreateDirectory(staged);
+                File.WriteAllText(Path.Combine(staged, "half"), "x");
+                throw new IOException("No space left on device", 28);
+            },
+        };
+        var r = await installer.StageAsync(Manifest(LinuxZip, zip), Linux, AppDir, Downloads, null, CancellationToken.None);
+        Assert.False(r.Ok);
+        Assert.Equal(UpdateInstaller.DiskFullFailure, r.Message);
+        Assert.False(Directory.Exists(Path.Combine(Path.GetDirectoryName(AppDir)!, UpdateInstaller.NewFolder)));
+        Assert.Empty(Directory.GetFiles(Downloads));
+    }
+
+    [Fact]
+    public void A_real_full_disk_on_Linux_is_recognised()
+    {
+        // /dev/full fails every write with ENOSPC: the exception .NET really throws on a full disk.
+        if (!OperatingSystem.IsLinux() || !File.Exists("/dev/full")) return;
+        var ex = Assert.ThrowsAny<IOException>(() =>
+        {
+            using var s = new FileStream("/dev/full", FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 1);
+            s.Write(new byte[4096]);
+            s.Flush();
+        });
+        Assert.True(UpdateInstaller.IsDiskFull(ex), $"HResult {ex.HResult}: {ex.Message}");
+    }
+
     public static TheoryData<string, string[]> BadZips() => new()
     {
         { "escapes the folder", new[] { "T/app/server", "T/app/../../../evil" } },

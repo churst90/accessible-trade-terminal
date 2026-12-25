@@ -111,6 +111,8 @@ public sealed class UpdateService
     public async Task LoadAsync()
     {
         var state = await _store.ReadAsync().ConfigureAwait(false);
+        if (state.InstallingVersion != null)
+            state = await _store.MutateAsync(s => UpdateRules.Started(s, Running)).ConfigureAwait(false);
         IsLoaded = true;
         Set(Status with { State = state });
     }
@@ -124,6 +126,26 @@ public sealed class UpdateService
         if (!Enabled || UpdateRules.ToOfferAtStartup(Status.State, Running) is not { } v) return null;
         if (_dismissedThisRun == v.ToString()) return null;
         return Offer(v, Status.State);
+    }
+
+    /// <summary>The newer version known, for the Updates tab: shown even when skipped or put off.</summary>
+    public UpdateOffer? Known() => Enabled && Status.Available(Running) is { } v ? Offer(v, Status.State) : null;
+
+    /// <summary>
+    /// The sentence after an update ("Accessible Trader 2.19.1 is installed.", or that it was put
+    /// back), once: the first window to ask gets it and it is cleared.
+    /// </summary>
+    public async Task<string?> TakeAfterUpdateNoticeAsync()
+    {
+        if (!Enabled || Status.State.AfterUpdateNotice == null) return null;
+        string? notice = null;
+        var state = await _store.MutateAsync(s =>
+        {
+            notice = s.AfterUpdateNotice;
+            return s with { AfterUpdateNotice = null };
+        }).ConfigureAwait(false);
+        Set(Status with { State = state });
+        return notice;
     }
 
     /// <summary>Not now: the window is not offered again for this version in this run.</summary>
@@ -248,8 +270,15 @@ public sealed class UpdateService
 
             string installing = $"Installing Accessible Trader {v}. The terminal will close and open again.";
             _presenter.Speak(installing);
-            Set(Status with { Phase = UpdatePhase.Installing, Progress = installing });
-            return Fail(await _presenter.HandOverAsync(plan).ConfigureAwait(false));
+            // Recorded first, so the next start can say whether it went in.
+            var handing = await _store.MutateAsync(s => UpdateRules.HandingOver(s, v)).ConfigureAwait(false);
+            Set(Status with { Phase = UpdatePhase.Installing, Progress = installing, State = handing });
+            string result = await _presenter.HandOverAsync(plan).ConfigureAwait(false);
+            // Nothing was started, so there is nothing to report at the next start. When the app
+            // merely did not close, the launcher or starter is waiting and the record stays.
+            if (result != UpdateHandOver.DidNotClose)
+                Set(Status with { State = await _store.MutateAsync(UpdateRules.HandOverFailed).ConfigureAwait(false) });
+            return Fail(result);
         }
         finally
         {

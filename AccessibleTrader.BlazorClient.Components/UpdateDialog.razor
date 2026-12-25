@@ -58,18 +58,20 @@
             {
                 @if (Failure is { } failed)
                 {
-                    <p id="update-progress">@failed</p>
+                    <p id="update-failure">@failed</p>
                 }
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; flex-wrap:wrap;">
                     <button type="button" id="update-skip" @onclick="SkipVersion">Skip version @_offer.Version</button>
                     <button type="button" id="update-not-now" @onclick="NotNow">Not now</button>
                     @if (_offer.InstallsItself)
                     {
-                        <button type="button" id="update-download" class="primary" @onclick="Download">Download update</button>
+                        <button type="button" id="update-download" class="primary" @onclick="Download"
+                                aria-describedby="@(Failure != null ? "update-failure" : null)">Download update</button>
                     }
                     else
                     {
                         <a id="update-download" class="primary" href="@UpdateChecker.ReleasePage(_offer.Version)"
+                           aria-describedby="@(Failure != null ? "update-failure" : null)"
                            target="_blank" rel="noopener noreferrer" @onclick="OpenedDownloadPage">Open download page (opens in browser)</a>
                     }
                 </div>
@@ -87,7 +89,7 @@
     internal const string WorkingNote = "Closing this window does not stop the download. The Updates tab in Settings shows its progress.";
     internal const string ClosedWhileWorking = "The download continues. The Updates tab in Settings shows its progress.";
 
-    internal static string OfferSentence(UpdateOffer o) => $"Accessible Trader {o.Version} is available. You have {o.Running}.";
+    internal static string OfferSentence(UpdateOffer o) => $"Accessible Trader {o.Version} is available. You have version {o.Running}.";
 
     internal static string ConfirmSentence(UpdateVersion v) =>
         $"Install Accessible Trader {v}? The terminal will close and open again. Your session and open orders are kept.";
@@ -149,6 +151,7 @@
     {
         if (_startupOffered || _updates is not { IsLoaded: true }) return;
         _startupOffered = true;
+        if (await _updates.TakeAfterUpdateNoticeAsync() is { } said) Say(said);
         if (_updates.OfferAtStartup() is { } o) await TryOpenAsync(o);
     }
 
@@ -209,7 +212,9 @@
         _offer = offer;
         _step = _updates?.Status.Phase is UpdatePhase.Downloading or UpdatePhase.Installing ? Step.Working : Step.Offer;
         _openedAt = DateTime.UtcNow;
-        await ShowModalAsync(_step == Step.Working ? "update-progress" : "update-download");
+        // The heading, not Download update: a key still on its way from the user's typing lands on
+        // nothing, and the screen reader reads the title and the sentence first.
+        await ShowModalAsync(_step == Step.Working ? "update-progress" : "update-title");
     }
 
     private async Task<bool> UserIsBusyAsync()

@@ -140,20 +140,35 @@ public sealed class UpdateDialogTests : IDisposable
     // ── Opening ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public void It_opens_on_Download_update_and_says_which_version()
+    public async Task The_first_window_after_an_update_says_it_is_installed_once()
+    {
+        await new UpdateStateStore(new Paths(P("data"))).MutateAsync(s => UpdateRules.HandingOver(s, Running));
+        await Known(check: false);
+
+        Render();
+        Assert.True(SpinWait.SpinUntil(() => Said().Contains("Accessible Trader 2.18.0 is installed."), TimeSpan.FromSeconds(5)));
+        Render();
+        Thread.Sleep(200);
+        Assert.Single(Said(), x => x == "Accessible Trader 2.18.0 is installed.");
+    }
+
+    [Fact]
+    public void It_opens_on_its_heading_and_says_which_version()
     {
         var cut = Render();
         Open(cut);
 
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         Assert.Equal("Update available", cut.Find("#update-title").TextContent);
-        Assert.Equal("Accessible Trader 2.19.0 is available. You have 2.18.0.", cut.Find("#update-desc").TextContent);
+        Assert.Equal("Accessible Trader 2.19.0 is available. You have version 2.18.0.", cut.Find("#update-desc").TextContent);
         var dialog = cut.Find("[role=dialog]");
         Assert.Equal("update-title", dialog.GetAttribute("aria-labelledby"));
         Assert.Equal("update-desc", dialog.GetAttribute("aria-describedby"));
         Assert.Equal("Release notes for 2.19.0 (opens in browser)", cut.Find("a[href='https://accessibletrader.com/notes/2.19.0']").TextContent);
         Assert.Equal(new[] { "Skip version 2.19.0", "Not now", "Download update" },
             cut.FindAll("button").Select(b => b.TextContent.Trim()));
+        Assert.Equal("-1", cut.Find("#update-title").GetAttribute("tabindex"));
+        Assert.False(cut.Find("#update-download").HasAttribute("aria-describedby"));
     }
 
     [Fact]
@@ -161,7 +176,7 @@ public sealed class UpdateDialogTests : IDisposable
     {
         var cut = Render();
         Open(cut);
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         var opened = _published.OfType<ModalStateChangedEvent>().Single(e => e.IsOpen);
         Assert.Equal(ModalStack.UpdateWindow, opened.ModalName);
         Assert.Equal(ModalStack.UpdateWindow, cut.Find("[role=dialog]").GetAttribute("data-modal-name"));
@@ -172,7 +187,7 @@ public sealed class UpdateDialogTests : IDisposable
     {
         var cut = Render();
         Open(cut, Offer(installsItself: false));
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         var link = cut.Find("#update-download");
         Assert.Equal("A", link.TagName);
         Assert.Equal("https://github.com/churst90/accessible-trade-terminal/releases/tag/v2.19.0", link.GetAttribute("href"));
@@ -195,7 +210,7 @@ public sealed class UpdateDialogTests : IDisposable
 
         _ctx.JSInterop.Setup<bool>("accessibleTrader.userIsBusy", _ => true).SetResult(false);
         cut.InvokeAsync(() => cut.Instance.OnUserIdle());
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         Assert.Single(cut.FindAll("[role=dialog]"));
     }
 
@@ -210,7 +225,7 @@ public sealed class UpdateDialogTests : IDisposable
         Assert.Equal("Accessible Trader 2.19.0 is available. It will open when you close this dialog.", Said().Single());
 
         cut.InvokeAsync(() => _bus.Publish(new ModalStateChangedEvent(false, "Settings")));
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         Assert.Single(cut.FindAll("[role=dialog]"));
     }
 
@@ -220,7 +235,7 @@ public sealed class UpdateDialogTests : IDisposable
         UpdateDialog.KeyGuard = TimeSpan.FromMinutes(1);
         var cut = Render();
         Open(cut);
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
 
         cut.Find("#update-download").Click();
         cut.Find("#update-not-now").Click();
@@ -236,7 +251,7 @@ public sealed class UpdateDialogTests : IDisposable
     {
         var cut = Render();
         Open(cut);
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
 
         cut.Find("#update-download").Click();
         WaitForFocus("update-confirm");
@@ -255,7 +270,7 @@ public sealed class UpdateDialogTests : IDisposable
     {
         var s = await Known();
         var cut = Render();
-        WaitForFocus("update-download");   // offered at startup
+        WaitForFocus("update-title");   // offered at startup
         cut.Find("#update-download").Click();
         WaitForFocus("update-confirm");
 
@@ -274,14 +289,15 @@ public sealed class UpdateDialogTests : IDisposable
     {
         await Known(Site(served: Encoding.UTF8.GetBytes("not the zip")));
         var cut = Render();
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         cut.Find("#update-download").Click();
         WaitForFocus("update-confirm");
 
         cut.Find("#update-install").Click();
 
         WaitForFocus("update-download");
-        cut.WaitForAssertion(() => Assert.Contains("damaged", cut.Find("#update-progress").TextContent));
+        cut.WaitForAssertion(() => Assert.Contains("damaged", cut.Find("#update-failure").TextContent));
+        Assert.Equal("update-failure", cut.Find("#update-download").GetAttribute("aria-describedby"));
         Assert.Contains(_head.Log.Concat(Said()), l => l.Contains("Downloading Accessible Trader 2.19.0."));
     }
 
@@ -292,7 +308,7 @@ public sealed class UpdateDialogTests : IDisposable
     {
         var s = await Known();
         var cut = Render();
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
 
         cut.Find("#update-skip").Click();
 
@@ -309,7 +325,7 @@ public sealed class UpdateDialogTests : IDisposable
         Assert.Empty(cut.FindAll("[role=dialog]"));
 
         await s.LoadAsync();
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         Assert.Single(cut.FindAll("[role=dialog]"));
     }
 
@@ -318,7 +334,7 @@ public sealed class UpdateDialogTests : IDisposable
     {
         var s = await Known();
         var cut = Render();
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
 
         s.NotNow(V2);
 
@@ -336,7 +352,7 @@ public sealed class UpdateDialogTests : IDisposable
 
         await _hub.AnnounceAsync(Offer());
 
-        WaitForFocus("update-download");
+        WaitForFocus("update-title");
         _earcons.Received(1).PlayUpdate();
         Assert.Empty(_head.Log);
     }

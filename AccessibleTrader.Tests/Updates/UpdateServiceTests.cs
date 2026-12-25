@@ -481,6 +481,65 @@ public class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_hand_over_is_recorded_before_it_starts_and_kept_while_the_launcher_waits()
+    {
+        var f = Site();
+        var p = new Presenter { Hold = new TaskCompletionSource<string>() };
+        var s = Service(f, p);
+        await s.CheckNowAsync(CancellationToken.None);
+
+        var install = s.InstallAsync(CancellationToken.None);
+        await p.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal("2.19.0", (await Store().ReadAsync()).InstallingVersion);
+
+        p.Hold.SetResult(UpdateHandOver.DidNotClose);
+        Assert.False(await install);
+        Assert.Equal("2.19.0", (await Store().ReadAsync()).InstallingVersion);
+    }
+
+    [Fact]
+    public async Task A_hand_over_that_started_nothing_is_forgotten()
+    {
+        var f = Site();
+        var p = new Presenter();   // "The terminal could not be closed.": nothing was started
+        var s = Service(f, p);
+        await s.CheckNowAsync(CancellationToken.None);
+
+        Assert.False(await s.InstallAsync(CancellationToken.None));
+        Assert.Null((await Store().ReadAsync()).InstallingVersion);
+        Assert.Null(s.Status.State.InstallingVersion);
+    }
+
+    [Fact]
+    public async Task After_the_update_the_next_start_says_it_is_installed_once()
+    {
+        await Store().MutateAsync(st => UpdateRules.HandingOver(st, Running));
+        var s = Service(Site(), new Presenter());
+        await s.LoadAsync();
+
+        Assert.Null((await Store().ReadAsync()).InstallingVersion);
+        Assert.Equal("Accessible Trader 2.18.0 is installed.", await s.TakeAfterUpdateNoticeAsync());
+        Assert.Null(await s.TakeAfterUpdateNoticeAsync());
+        Assert.Null((await Store().ReadAsync()).AfterUpdateNotice);
+
+        // A restart after that says nothing.
+        var again = Service(Site(), new Presenter());
+        await again.LoadAsync();
+        Assert.Null(await again.TakeAfterUpdateNoticeAsync());
+    }
+
+    [Fact]
+    public async Task When_the_old_version_was_put_back_the_next_start_says_so()
+    {
+        await Store().MutateAsync(st => UpdateRules.HandingOver(st, V2));
+        var s = Service(Site(), new Presenter());
+        await s.LoadAsync();
+
+        Assert.Equal("The update to version 2.19.0 did not finish. Version 2.18.0 is still installed. "
+            + "Choose Download update to try again.", await s.TakeAfterUpdateNoticeAsync());
+    }
+
+    [Fact]
     public async Task Install_with_nothing_known_says_to_check()
     {
         var p = new Presenter();

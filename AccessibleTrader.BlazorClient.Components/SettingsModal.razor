@@ -9,6 +9,7 @@
 @using AccessibleTrader.Sdk.Analysis
 @using Newtonsoft.Json.Linq
 @using System.Reflection
+@using AccessibleTrader.Core.Services.Updates
 @inject IWorkspaceStore Store
 @inject IEventBus EventBus
 @inject IJSRuntime JSRuntime
@@ -115,6 +116,12 @@
                 }
             </div>
 
+            @* Every panel sits inside this one so an edit anywhere in them reaches NoteSettingsChanged.
+               It is what makes Install now on the Updates tab wait while there are unsaved settings:
+               the install closes the terminal, and Save would never run. "input", not "change":
+               Blazor's event delegator does not bubble change (a handler here would never run), and
+               browsers fire input for text fields, checkboxes, radios, selects and sliders alike. *@
+            <div @oninput="NoteSettingsChanged">
             @* ── General tab ───────────────────────────────────────────────── *@
             <div role="tabpanel" id="tabpanel-general"
                  aria-labelledby="tab-general"
@@ -1649,6 +1656,109 @@
                 <p id="s-donate-status" role="status" style="margin:0; font-size:0.9em;">@_donateStatus</p>
             </div>
 
+            @* ── Updates tab (2026-12-24) ─────────────────────────────────────
+               docs/UPDATER_DESIGN.md section 4. Only where the updater runs: a copy from a release
+               download, never the hosted or demo site (UpdatesTabShown, SettingsRegistry.IsAvailable).
+               Opening it does no network work; Check now does. It shares the update window's state,
+               so a download started in either shows its progress in both. The progress line is a
+               plain paragraph: each step is spoken once on the Interface channel. *@
+            @if (UpdatesTabShown && Updates is { } upd)
+            {
+                var ust = upd.Status;
+                var known = upd.Known();
+                bool working = ust.Phase is UpdatePhase.Checking or UpdatePhase.Downloading or UpdatePhase.Installing;
+                <div role="tabpanel" id="tabpanel-updates"
+                     aria-labelledby="tab-updates"
+                     hidden="@(_activeTab != "Updates")">
+                    <table class="shortcuts-table" style="margin-top:4px;">
+                        <tbody>
+                            <tr><td>Version</td><td>@upd.Running</td></tr>
+                            <tr><td>Download</td><td>@upd.Package!.Description</td></tr>
+                        </tbody>
+                    </table>
+                    <p id="s-updates-last" style="margin:12px 0 8px;">@LastCheckedSentence(ust.State)</p>
+                    <div class="modal-row">
+                        <button type="button" id="s-updates-check"
+                                aria-disabled="@(working ? "true" : "false")"
+                                @onclick="CheckForUpdatesNowAsync">Check now</button>
+                    </div>
+
+                    <h3 id="s-updates-available-heading" style="font-size:1rem; margin:16px 0 6px;">Available version</h3>
+                    @if (known is { } k)
+                    {
+                        <p style="margin:0 0 8px;">
+                            Accessible Trader @k.Version.
+                            @if (k.Notes != null)
+                            {
+                                <a href="@k.Notes" target="_blank" rel="noopener noreferrer">Release notes for @k.Version (opens in browser)</a>
+                            }
+                        </p>
+                        @if (_updateInstallArmed)
+                        {
+                            <p id="s-updates-confirm" tabindex="-1" style="margin:0 0 8px;">@UpdateDialog.ConfirmSentence(k.Version)</p>
+                            @if (_settingsChanged)
+                            {
+                                <p id="s-updates-unsaved" style="margin:0 0 8px;">@UnsavedBeforeInstall</p>
+                            }
+                            <div class="modal-row">
+                                <button type="button" id="s-updates-cancel-install" @onclick="CancelUpdateInstallAsync">Cancel, do not install</button>
+                                <button type="button" id="s-updates-install-now" class="primary"
+                                        aria-disabled="@(_settingsChanged ? "true" : "false")"
+                                        aria-describedby="@(_settingsChanged ? "s-updates-unsaved" : null)"
+                                        @onclick="InstallUpdateNowAsync">Install now</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="modal-row">
+                                @if (k.InstallsItself)
+                                {
+                                    <button type="button" id="s-updates-install"
+                                            aria-disabled="@(working ? "true" : "false")"
+                                            aria-describedby="@(ust.Phase == UpdatePhase.Failed ? "s-updates-progress" : null)"
+                                            @onclick="ArmUpdateInstallAsync">Download and install</button>
+                                }
+                                else
+                                {
+                                    <a id="s-updates-install" href="@UpdateChecker.ReleasePage(k.Version)"
+                                       target="_blank" rel="noopener noreferrer">Open download page (opens in browser)</a>
+                                }
+                                @if (ust.State.SkippedVersion == k.Version.ToString())
+                                {
+                                    <button type="button" id="s-updates-skip" @onclick="StopSkippingUpdatesAsync">Stop skipping</button>
+                                }
+                                else
+                                {
+                                    <button type="button" id="s-updates-skip" @onclick="SkipUpdateAsync">Skip version @k.Version</button>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <p style="margin:0 0 8px;">@(ust.State.LastCheckUtc == null ? "None known yet. Choose Check now to look." : "None. You have the newest version.")</p>
+                    }
+                    @if (ust.Progress is { } progress)
+                    {
+                        <p id="s-updates-progress" tabindex="-1" style="margin:0 0 8px;">@progress</p>
+                    }
+
+                    <div class="modal-row" style="margin-top:12px;">
+                        <label for="s-updates-auto">Check for updates automatically</label>
+                        <input id="s-updates-auto" type="checkbox"
+                               checked="@_checkUpdatesAuto"
+                               @onchange="e => _checkUpdatesAuto = e.Value is bool b && b"
+                               aria-describedby="s-updates-auto-hint" />
+                    </div>
+                    <div class="modal-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+                        <span id="s-updates-auto-hint" style="font-size:0.85rem;color:var(--text-muted);">
+                            Checks when the terminal starts and every hour.
+                        </span>
+                    </div>
+                    <p style="margin:12px 0 0; font-size:0.9em; color:var(--text-muted);">@UpdatePrivacy</p>
+                </div>
+            }
+
             @* ── About tab ─────────────────────────────────────────────────── *@
             <div role="tabpanel" id="tabpanel-about"
                  aria-labelledby="tab-about"
@@ -1681,6 +1791,8 @@
                 <p style="margin-top:16px; color:var(--text-muted); font-size:0.88rem; font-style:italic;">
                     Built for blind and visually impaired traders.
                 </p>
+            </div>
+
             </div>
 
             @* Save and Cancel, not "Close".
@@ -1723,7 +1835,7 @@
     // handler indexes into it. Two lists would drift, and a drifted list here means an
     // arrow key that lands on a tab that is not there.
     private static readonly string[] AllSettingsTabs =
-        { "General", "Speech", "Narration", "Sonification", "Braille", "Appearance", "Keyboard", "Plugins", "License", "Donate", "About" };
+        { "General", "Speech", "Narration", "Sonification", "Braille", "Appearance", "Keyboard", "Plugins", "License", "Donate", "Updates", "About" };
 
     /// <summary>
     /// Braille sits with the other output channels — Speech, Narration, Sonification, Braille —
@@ -1736,6 +1848,7 @@
     private string[] SettingsTabs => AllSettingsTabs
         .Where(t => t != "Braille" || !Platform.IsBrowserHost)
         .Where(t => t != "Plugins" || PluginsTabShown)
+        .Where(t => t != "Updates" || UpdatesTabShown)
         .ToArray();
 
     private static string TabElementId(string tab) => "tab-" + tab.ToLowerInvariant();
@@ -1760,6 +1873,146 @@
     };
 
     private string _donateStatus = "";
+
+    // ── Updates tab ───────────────────────────────────────────────────────
+
+    private UpdateService? Updates => ServiceProvider.GetService(typeof(UpdateService)) as UpdateService;
+
+    /// <summary>A copy from a release download on a local install. Matches SettingsRegistry.IsAvailable,
+    /// so search never offers a tab that is not here.</summary>
+    private bool UpdatesTabShown => Demo.Mode == HostMode.Full && Updates is { Enabled: true };
+
+    internal const string UnsavedBeforeInstall = "Save or cancel your settings changes first.";
+
+    internal const string UpdatePrivacy =
+        "Checking for updates asks the Accessible Trader website for the newest version once an hour. "
+        + "The request includes this version number and your computer's IP address, and nothing else. "
+        + "Turn off automatic checks to stop it running by itself; Check now still sends it.";
+
+    private bool _checkUpdatesAuto = true;
+    private bool _updateInstallArmed;      // the install question is showing
+    private bool _settingsChanged;         // a control in a panel changed since the dialog opened
+    private UpdateVersion? _updatesSeenFor;
+    private bool _updatesHooked;
+
+    private void NoteSettingsChanged() => _settingsChanged = true;
+
+    private string LastCheckedSentence(UpdateState s)
+    {
+        if (s.LastCheckUtc is not { } utc) return "Not checked yet.";
+        var local = DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+        string when = local.ToString(App.TwelveHourClock ? "MMMM d, yyyy, h:mm tt" : "MMMM d, yyyy, HH:mm",
+            System.Globalization.CultureInfo.InvariantCulture);
+        return $"Last checked: {when}. {s.LastResult}";
+    }
+
+    private void OnUpdatesChanged() => InvokeAsync(StateHasChanged);
+
+    private void HookUpdates()
+    {
+        if (_updatesHooked || Updates is not { } u) return;
+        u.Changed += OnUpdatesChanged;
+        _updatesHooked = true;
+    }
+
+    /// <summary>
+    /// Seeing a version here is seeing the offer: the update window that would open when Settings
+    /// closes is put off for this run, as Not now would (docs/UPDATER_DESIGN.md section 4).
+    /// </summary>
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!_isVisible || _activeTab != "Updates" || !UpdatesTabShown) return;
+        if (Updates!.Known() is { } k && _updatesSeenFor != k.Version)
+        {
+            _updatesSeenFor = k.Version;
+            Updates.NotNow(k.Version);
+        }
+    }
+
+    private void SpeakUpdates(string text) => EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
+        text, Interrupt: false, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+
+    private async Task FocusUpdatesAsync(string elementId)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", elementId); }
+        catch { /* best-effort */ }
+    }
+
+    /// <summary>Focus stays on the button; the result is spoken and shown in the Last checked line.</summary>
+    private async Task CheckForUpdatesNowAsync()
+    {
+        if (Updates is not { } u) return;
+        if (UpdateBusySentence(u) is { } busy)
+        {
+            SpeakUpdates(busy);
+            return;
+        }
+        SpeakUpdates("Checking for updates.");
+        var r = await Task.Run(() => u.CheckNowAsync(CancellationToken.None));
+        if (r != null) SpeakUpdates(r.Message);
+        StateHasChanged();
+    }
+
+    private async Task ArmUpdateInstallAsync()
+    {
+        if (Updates is not { } u) return;
+        if (UpdateBusySentence(u) is { } busy)
+        {
+            SpeakUpdates(busy);
+            return;
+        }
+        _updateInstallArmed = true;
+        await FocusUpdatesAsync("s-updates-confirm");
+    }
+
+    /// <summary>Why Check now and Download and install are dimmed, said when one is pressed anyway.</summary>
+    internal static string? UpdateBusySentence(UpdateService u) => u.Status.Phase switch
+    {
+        UpdatePhase.Checking => "A check is already running.",
+        UpdatePhase.Downloading or UpdatePhase.Installing => "A download is already running.",
+        _ => null,
+    };
+
+    private async Task CancelUpdateInstallAsync()
+    {
+        _updateInstallArmed = false;
+        await FocusUpdatesAsync("s-updates-install");
+    }
+
+    /// <summary>The same install as the update window's; it speaks its own progress and failure.</summary>
+    private async Task InstallUpdateNowAsync()
+    {
+        if (Updates is not { } u) return;
+        if (_settingsChanged)
+        {
+            SpeakUpdates(UnsavedBeforeInstall);
+            return;
+        }
+        _updateInstallArmed = false;
+        StateHasChanged();
+        // Not the circuit's token: closing Settings or the tab does not stop the install.
+        var install = Task.Run(() => u.InstallAsync(CancellationToken.None));
+        await FocusUpdatesAsync("s-updates-progress");
+        if (!await install && _isVisible) await FocusUpdatesAsync("s-updates-install");
+    }
+
+    private async Task SkipUpdateAsync()
+    {
+        if (Updates is not { } u || u.Known() is not { } k) return;
+        await u.SkipAsync(k.Version);
+        SpeakUpdates($"Version {k.Version} will not be offered again.");
+        await FocusUpdatesAsync("s-updates-skip");
+    }
+
+    private async Task StopSkippingUpdatesAsync()
+    {
+        if (Updates is not { } u) return;
+        await u.StopSkippingAsync();
+        SpeakUpdates("Skipping stopped. New versions will be offered again.");
+        await FocusUpdatesAsync("s-updates-skip");
+    }
 
     // ── Plugins tab ───────────────────────────────────────────────────────
 
@@ -1991,7 +2244,7 @@
     /// </summary>
     private bool IsRendered(string controlId) => SettingsRegistry.IsAvailable(controlId, Host);
 
-    private SettingsHost Host => SettingsHost.From(Demo, Platform, _speechOutput);
+    private SettingsHost Host => SettingsHost.From(Demo, Platform, _speechOutput, Updates);
 
     private async Task GoToSetting(SettingEntry entry)
     {
@@ -2059,6 +2312,7 @@
             if (_pendingPaperReset) InvokeAsync(CancelPaperReset);
             else if (_pendingFactoryReset) InvokeAsync(CancelFactoryReset);
             else if (_pendingThemeDelete != null) InvokeAsync(CancelDeleteTheme);
+            else if (_updateInstallArmed) InvokeAsync(CancelUpdateInstallAsync);
             else InvokeAsync(Cancel);
         });
         ThemeService.ThemeChanged += OnThemeServiceChanged;
@@ -2742,6 +2996,11 @@
 
     private void ResetLocal()
     {
+        _checkUpdatesAuto = App.CheckForUpdatesAutomatically;
+        _settingsChanged = false;
+        _updateInstallArmed = false;
+        _updatesSeenFor = null;
+        HookUpdates();
         _speakTimestamps = Store.State.SpeakTimestamps;
         _dateEveryBar    = Store.State.SpeakDateOnEveryBar;
         _describeLooks   = Store.State.DescribeSignalLooks;
@@ -3211,6 +3470,7 @@
         App.NarrateFormingChartPatterns  = _narrateFormingCharts;
         App.NarrateFormingSignals        = _narrateFormingSignals;
         App.ResumeLastSession       = _resumeSession;
+        if (UpdatesTabShown) App.CheckForUpdatesAutomatically = _checkUpdatesAuto;
         Settings.SetSetting(SettingsKeys.BackgroundLocalMonitoring, Newtonsoft.Json.Linq.JToken.FromObject(_bgLocalMonitor));
         Settings.SetSetting(AccessibleTrader.Core.Services.DesktopWindowSettings.MinimizeToTrayKey,
                             Newtonsoft.Json.Linq.JToken.FromObject(_minimizeToTray));
@@ -3441,5 +3701,6 @@
         _eventSub?.Dispose();
         _closeSub?.Dispose();
         ThemeService.ThemeChanged -= OnThemeServiceChanged;
+        if (_updatesHooked && Updates is { } u) u.Changed -= OnUpdatesChanged;
     }
 }

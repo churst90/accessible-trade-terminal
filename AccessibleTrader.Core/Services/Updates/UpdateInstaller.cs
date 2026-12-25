@@ -33,6 +33,9 @@ public sealed class UpdateInstaller
 
     public const string DamagedFailure =
         "The download was damaged and was discarded. Nothing was installed. Choose Download update to try again.";
+    public const string DiskFullFailure =
+        "There is not enough free disk space for the update. Nothing was installed. "
+        + "Free some space, then choose Download update to try again.";
     public const string LayoutFailure =
         "This copy is not in the folder layout of the download, so it cannot update itself. "
         + "Download the new version from the website.";
@@ -42,6 +45,9 @@ public sealed class UpdateInstaller
 
     private readonly IUpdateFetcher _fetch;
     private readonly Version _runtime;
+
+    /// <summary>Unpacks into app.new. Tests replace it to fail the way a full disk does.</summary>
+    internal Action<string, string, string> UnpackFiles { get; init; } = Unpack;
 
     /// <param name="runningRuntime">
     /// The .NET runtime this process runs on; null means <see cref="Environment.Version"/>. The
@@ -105,7 +111,7 @@ public sealed class UpdateInstaller
         catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             TryDelete(part);
-            return new(false, UpdateChecker.NetworkFailure);
+            return new(false, IsDiskFull(ex) ? DiskFullFailure : UpdateChecker.NetworkFailure);
         }
 
         if (root == null)
@@ -114,12 +120,12 @@ public sealed class UpdateInstaller
         string staged = Path.Combine(root, NewFolder);
         try
         {
-            Unpack(file, staged, package.Kind);
+            UnpackFiles(file, staged, package.Kind);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             TryDeleteDirectory(staged);
-            return new(false, DamagedFailure);
+            return new(false, IsDiskFull(ex) ? DiskFullFailure : DamagedFailure);
         }
         finally
         {
@@ -206,6 +212,13 @@ public sealed class UpdateInstaller
             _ => new(null, Array.Empty<string>(), 0, LayoutFailure),
         };
     }
+
+    /// <summary>
+    /// A write that failed for lack of space: ENOSPC (28 on Linux and macOS), or on Windows
+    /// ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL as HRESULTs. .NET puts these in the HResult.
+    /// </summary>
+    internal static bool IsDiskFull(Exception ex) =>
+        ex is IOException { HResult: 28 or unchecked((int)0x80070070) or unchecked((int)0x80070027) };
 
     private static void TryDelete(string path)
     {
