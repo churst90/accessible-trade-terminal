@@ -2,6 +2,7 @@ using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Strategies;
 using AccessibleTrader.Core.Strategies.Outline;
+using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Strategies;
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
@@ -253,5 +254,84 @@ public class StrategiesWindowReviewFixTests
         Assert.Contains("Undone. Move reverted.", r.Spoken);
         Key(r, "#outline-list-Conditions", "Delete");
         Assert.Equal("Delete this line", r.Cut.Find("#outline-delete-confirm").TextContent.Trim());
+    }
+
+    // ----- S1: the same result twice is said twice -------------------------------------------------
+
+    [Fact]
+    public void S1_The_same_import_error_is_spoken_every_time_it_happens()
+    {
+        var r = Open();
+        r.Cut.WaitForAssertion(() => r.Cut.Find("#strategy-import-paste").Change("this is not a strategy file"));
+        r.Cut.WaitForAssertion(() => r.Cut.FindAll("button").First(b => b.TextContent.Trim() == "Import").Click());
+        string first = r.Cut.Find("#strategies-import-status").TextContent.Trim();
+        r.Cut.WaitForAssertion(() => Assert.Contains(first, r.Spoken));
+        int once = r.Spoken.Count(x => x == first);
+        r.Cut.FindAll("button").First(b => b.TextContent.Trim() == "Import").Click();
+        r.Cut.WaitForAssertion(() => Assert.Equal(once + 1, r.Spoken.Count(x => x == first)));
+    }
+
+    // ----- S2: lab progress is shown, not read out ----------------------------------------------------
+
+    [Fact]
+    public void S2_Lab_progress_lines_are_not_spoken_only_the_first_and_the_last()
+    {
+        var bars = Enumerable.Range(0, 50).Select(i => new Ohlcv(new DateTime(2024, 1, 1).AddDays(i), 100, 101, 99, 100, 1000)).ToList();
+        var (ctx, coord, lib, store, bus) = StrategiesModalTests.BuildContext(new[] { StrategiesModalTests.PickSeed() },
+            WorkspaceState.Initial with { Data = new TimeSeriesBuffer<Ohlcv>(bars) });
+        var runner = ctx.Services.GetRequiredService<AccessibleTrader.Core.Services.Strategies.ILabRunner>();
+        runner.CompareAsync(default!, default!, default!, default!, default, default).ReturnsForAnyArgs(ci =>
+        {
+            var progress = ci.ArgAt<IProgress<string>>(4);
+            foreach (var line in new[] { "Testing 1 of 3", "Testing 2 of 3", "Testing 3 of 3" }) { Task.Delay(40).Wait(); progress.Report(line); }
+            return Task.Delay(150).ContinueWith<IReadOnlyList<AccessibleTrader.Core.Services.Strategies.LabComparisonRow>>(
+                _ => Array.Empty<AccessibleTrader.Core.Services.Strategies.LabComparisonRow>());
+        });
+        var cut = StrategiesModalTests.OpenModal(ctx, bus);
+        StrategiesModalTests.Spoken(bus, out var said);
+        cut.Find("#strategies-tab-lab").Click();
+        cut.FindAll("button").First(b => b.TextContent.Contains("Compare all")).Click();
+        cut.WaitForAssertion(() => Assert.Contains("Nothing could be evaluated.", said));
+        Assert.Contains("Starting...", said);
+        Assert.DoesNotContain(said, x => x.StartsWith("Testing "));
+    }
+
+    // ----- S5, S6, S11: order and look of the Builder tab ---------------------------------------------
+
+    [Fact]
+    public void S5_The_actions_questions_and_New_strategy_come_before_the_editor_in_tab_order()
+    {
+        var r = Open();
+        string html = r.Cut.Find("#strategies-panel-builder").InnerHtml;
+        int list = html.IndexOf("id=\"strategies-saved-list\"", StringComparison.Ordinal);
+        int actions = html.IndexOf("id=\"strategies-saved-actions\"", StringComparison.Ordinal);
+        int nu = html.IndexOf("id=\"strategies-new\"", StringComparison.Ordinal);
+        int editor = html.IndexOf("id=\"outline-root\"", StringComparison.Ordinal);
+        Assert.True(list > 0 && list < actions && actions < nu && nu < editor,
+            $"order was list {list}, actions {actions}, new {nu}, editor {editor}");
+    }
+
+    [Fact]
+    public void S5_An_open_question_sits_with_the_actions_above_the_editor()
+    {
+        var r = Open();
+        r.Cut.Find("#strategies-delete").Click();
+        string html = r.Cut.Find("#strategies-panel-builder").InnerHtml;
+        Assert.True(html.IndexOf("id=\"strategies-delete-question\"", StringComparison.Ordinal) < html.IndexOf("id=\"outline-root\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void S6_The_selected_saved_strategy_has_a_visible_style()
+    {
+        var r = Open();
+        Assert.Contains("border-left:4px solid currentColor", r.Cut.Find("#strategies-saved-list [aria-selected=true]").GetAttribute("style"));
+    }
+
+    [Fact]
+    public void S11_The_Results_heading_is_always_there_and_says_when_there_is_nothing_yet()
+    {
+        var r = Open();
+        Assert.Equal("Results", r.Cut.Find("#strategies-results-heading").TextContent.Trim());
+        Assert.Contains("No results yet", r.Cut.Find("#strategies-results-empty").TextContent);
     }
 }

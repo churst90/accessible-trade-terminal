@@ -42,4 +42,22 @@ public class OutlineKeyCarveOutScanTests
         string razor = File.ReadAllText(Path.Combine(Components(), "StrategyOutlineEditor.razor"));
         Assert.Contains("data-owns-keys=\"outline\"", razor);
     }
+
+    [Fact]
+    public void KeyboardJs_stops_the_dialog_scrolling_under_an_option_in_the_outline_and_the_saved_list()
+    {
+        string js = File.ReadAllText(Path.Combine(Components(), "wwwroot", "js", "keyboard.js"));
+        int at = js.IndexOf("e.target.closest('[role=\"option\"]')", StringComparison.Ordinal);
+        Assert.True(at > 0, "keyboard.js has no scroll guard for options in the outline and the saved list.");
+        string block = js.Substring(at, 600);
+        Assert.Contains("#strategies-saved-list", block);
+        Assert.Contains("data-owns-keys=\"outline\"", block);
+        foreach (var key in new[] { "' '", "'PageUp'", "'PageDown'", "'Home'", "'End'" }) Assert.Contains(key, block);
+        int cancel = block.IndexOf("e.preventDefault()", StringComparison.Ordinal);
+        int ret = block.IndexOf("return;", StringComparison.Ordinal);
+        Assert.True(cancel > 0 && ret > cancel, "the guard must cancel the key, then return so Blazor still sees it.");
+        int isTrapped = js.IndexOf("const isTrapped", StringComparison.Ordinal);
+        Assert.True(at < isTrapped, "the guard must come before the early returns for untrapped keys.");
+        Assert.False(block.Substring(0, ret).Contains("stopImmediatePropagation"), "the guard must not hide the key from Blazor.");
+    }
 }

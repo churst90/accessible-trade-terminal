@@ -225,6 +225,7 @@ public partial class StrategiesModal
         EventBus.Publish(new FeedbackRequestEvent(type, sentence, false, false, Channel: SpeechChannel.Interface));
 
     // Result sentences are shown in plain paragraphs and spoken once, after the render that shows them.
+    private bool _labQuiet;
     private string? _spokenBt, _spokenLab, _spokenImport, _spokenLibrary, _spokenCs, _spokenPine;
 
     protected override void OnAfterRender(bool firstRender)
@@ -236,7 +237,8 @@ public partial class StrategiesModal
             Speak(error ? FeedbackType.Error : FeedbackType.StateChange, now);
         }
         Once(ref _spokenBt, _btMessage, _btError);
-        Once(ref _spokenLab, _labMessage, _labError);
+        // Progress lines are shown, not spoken: the first line and the final one are.
+        if (!_labQuiet) Once(ref _spokenLab, _labMessage, _labError);
         Once(ref _spokenImport, _importMessage, _importError);
         Once(ref _spokenLibrary, _libraryMessage, _libraryError);
         Once(ref _spokenCs, _customScriptMessage, _customScriptError);
@@ -294,7 +296,7 @@ public partial class StrategiesModal
         if (SelectedIsRunning)
         {
             var stop = Coordinator.StopSpec(_selectedId);
-            _libraryMessage = stop.Message; _libraryError = !stop.IsSuccess;
+            _spokenLibrary = null; _libraryMessage = stop.Message; _libraryError = !stop.IsSuccess;
             return;
         }
         // Going live must not take one press: a strategy that places orders by itself asks first.
@@ -309,7 +311,7 @@ public partial class StrategiesModal
             return;
         }
         var r = Coordinator.StartSpec(_selectedId);
-        _libraryMessage = r.Message; _libraryError = !r.IsSuccess;
+        _spokenLibrary = null; _libraryMessage = r.Message; _libraryError = !r.IsSuccess;
     }
 
     private async Task CancelAutoAsync()
@@ -324,11 +326,13 @@ public partial class StrategiesModal
     {
         _askAuto = false;
         var r = Coordinator.StartSpec(_selectedId);
-        _libraryMessage = r.Message; _libraryError = !r.IsSuccess;
+        _spokenLibrary = null; _libraryMessage = r.Message; _libraryError = !r.IsSuccess;
         StateHasChanged();
         await Task.Yield();
         await FocusAsync("strategies-start");
     }
+
+    private const string SelectedStyle = "background:color-mix(in srgb, var(--accent-color) 26%, transparent); font-weight:bold; border-left:4px solid currentColor;";
 
     private string DeleteSentence() =>
         $"Delete {SelectedOutline?.Name} for good? This cannot be undone." + (SelectedIsRunning ? " It is running and will be stopped." : "");
@@ -374,6 +378,8 @@ public partial class StrategiesModal
         _btRunning = true;
         _btResult = null;
         _btMessage = null;
+        _spokenBt = null;     // the same result twice in a row must be said twice
+        Speak(FeedbackType.Info, "Running backtest.");
         StateHasChanged();
         try
         {
@@ -458,6 +464,7 @@ public partial class StrategiesModal
 
     private async Task RunLabWindowsAsync()
     {
+        _spokenLab = null; _labQuiet = false;
         if (Store.State.MarketBars == null || !Store.State.MarketBars.Any())
         {
             _labError = true; _labMessage = "Load chart data first."; return;
@@ -465,10 +472,11 @@ public partial class StrategiesModal
         _labRunning = true; _labError = false; _labMessage = "Starting...";
         try
         {
-            var progress = new Progress<string>(msg => { _labMessage = msg; InvokeAsync(StateHasChanged); });
+            var progress = new Progress<string>(msg => { _labQuiet = true; _labMessage = msg; InvokeAsync(StateHasChanged); });
             _labWindowResults = await LabRunner.RunWindowsAsync(
                 _labSpecId, Store.State.MarketBars, Store.State, _labWindows, LabBaseConfig(), progress);
 
+            _labQuiet = false;
             int profitable = _labWindowResults.Count(w => w.AverageR > 0);
             int traded = _labWindowResults.Count(w => w.Trades > 0);
             _labMessage = _labWindowResults.Count == 0
@@ -479,13 +487,14 @@ public partial class StrategiesModal
         }
         catch (Exception ex)
         {
-            _labError = true; _labMessage = $"Lab run failed: {ex.Message}";
+            _labQuiet = false; _labError = true; _labMessage = $"Lab run failed: {ex.Message}";
         }
         finally { _labRunning = false; StateHasChanged(); }
     }
 
     private async Task RunLabComparisonAsync()
     {
+        _spokenLab = null; _labQuiet = false;
         if (Store.State.MarketBars == null || !Store.State.MarketBars.Any())
         {
             _labError = true; _labMessage = "Load chart data first."; return;
@@ -494,10 +503,11 @@ public partial class StrategiesModal
         try
         {
             var specs = StrategyLibrary.All.Select(sp => (sp.Id, sp.Name)).ToList();
-            var progress = new Progress<string>(msg => { _labMessage = msg; InvokeAsync(StateHasChanged); });
+            var progress = new Progress<string>(msg => { _labQuiet = true; _labMessage = msg; InvokeAsync(StateHasChanged); });
             _labComparison = await LabRunner.CompareAsync(
                 specs, Store.State.MarketBars, Store.State, LabBaseConfig(), progress);
 
+            _labQuiet = false;
             var survivors = _labComparison.Where(r => r.Survivor).ToList();
             _labMessage = _labComparison.Count == 0
                 ? "Nothing could be evaluated."
@@ -509,7 +519,7 @@ public partial class StrategiesModal
         }
         catch (Exception ex)
         {
-            _labError = true; _labMessage = $"Comparison failed: {ex.Message}";
+            _labQuiet = false; _labError = true; _labMessage = $"Comparison failed: {ex.Message}";
         }
         finally { _labRunning = false; StateHasChanged(); }
     }
@@ -547,6 +557,7 @@ public partial class StrategiesModal
     /// </summary>
     private async Task OnStrategyFilePicked(InputFileChangeEventArgs e)
     {
+        _spokenImport = null;
         try
         {
             var file = e.File;
@@ -582,6 +593,7 @@ public partial class StrategiesModal
     /// </summary>
     private void ImportStrategies()
     {
+        _spokenImport = null;
         if (string.IsNullOrWhiteSpace(_importPasted))
         {
             _importMessage = "Choose a strategy file or paste one first.";

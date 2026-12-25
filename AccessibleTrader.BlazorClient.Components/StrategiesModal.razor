@@ -62,28 +62,9 @@
                             <div role="option" @key="o.Id" id="@OptionId(o.Id)" tabindex="@(IsOptionStop(o.Id) ? "0" : "-1")"
                                  aria-selected="@(o.Id == _selectedId ? "true" : "false")"
                                  @onclick="() => SelectAsync(o.Id)"
-                                 style="padding:4px 8px; cursor:pointer;">@OptionText(o)</div>
+                                 style="padding:4px 8px; cursor:pointer; @(o.Id == _selectedId ? SelectedStyle : "border-left:4px solid transparent;")">@OptionText(o)</div>
                         }
                     </div>
-
-                    @if (SelectedOutline is { } sel)
-                    {
-                        @if (IsNotMigrated(sel))
-                        {
-                            <h3 id="strategies-name-heading">@sel.Name</h3>
-                            <p id="strategies-summary">@OutlineSentences.Summary(sel)</p>
-                            <p id="strategies-not-migrated">@NotMigratedReason(sel)</p>
-                        }
-                        else
-                        {
-                            <StrategyOutlineEditor @ref="_editor" Source="sel" OnSaved="OnOutlineSaved" />
-                        }
-                        @if (!string.IsNullOrEmpty(sel.Description))
-                        {
-                            <p id="strategies-description" style="color: var(--text-muted);">@sel.Description</p>
-                        }
-                        <p id="strategies-evidence" style="color: var(--text-muted);">Evidence: @DescribeEvidence(sel)</p>
-                    }
 
                     <div role="group" aria-label="Saved strategies actions" id="strategies-saved-actions"
                          style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;">
@@ -124,6 +105,26 @@
                 {
                     <p id="strategies-status">@_libraryMessage</p>
                 }
+
+                @if (SelectedOutline is { } sel)
+                {
+                    @if (IsNotMigrated(sel))
+                    {
+                        <h3 id="strategies-name-heading">@sel.Name</h3>
+                        <p id="strategies-summary">@OutlineSentences.Summary(sel)</p>
+                        <p id="strategies-not-migrated">@NotMigratedReason(sel)</p>
+                    }
+                    else
+                    {
+                        <StrategyOutlineEditor @ref="_editor" Source="sel" OnSaved="OnOutlineSaved" />
+                    }
+                    @if (!string.IsNullOrEmpty(sel.Description))
+                    {
+                        <p id="strategies-description" style="color: var(--text-muted);">@sel.Description</p>
+                    }
+                    <p id="strategies-evidence" style="color: var(--text-muted);">Evidence: @DescribeEvidence(sel)</p>
+                }
+
 
                 <h3>Backtest settings</h3>
                 <div role="group" aria-label="Backtest settings" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
@@ -218,7 +219,11 @@
                     </div>
                 </div>
 
-                <h3>Results</h3>
+                <h3 id="strategies-results-heading">Results</h3>
+                @if (string.IsNullOrEmpty(_btMessage) && _btResult == null)
+                {
+                    <p id="strategies-results-empty" style="color: var(--text-muted);">No results yet. Run a backtest to see them here.</p>
+                }
                 @if (!string.IsNullOrEmpty(_btMessage))
                 {
                     <p id="strategies-bt-status" style="margin-top: 8px; color: @(_btError ? "#f44" : "#888");">

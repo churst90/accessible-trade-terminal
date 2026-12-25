@@ -607,6 +607,18 @@ window.accessibleTrader = {
             // an armed quick trade as a limit (QuickPlaceLimit); until 2026-11-02 it returned
             // here, because Shift alone is not a modifier, and the order was never placed.
             // Ctrl+Enter (market) always got through as a modified chord.
+            // A row of the Strategies outline or its saved list is a listbox option. Space,
+            // PageUp, PageDown, Home and End on it would scroll the dialog behind the row (Space
+            // is released below as an activation key, PageUp and PageDown are not trapped at
+            // all). Cancel the scroll and leave the key for Blazor's own handler. Narrow on
+            // purpose: only an option inside the outline or the saved list, never modified.
+            if (!e.ctrlKey && !e.altKey && !e.metaKey && e.target.closest &&
+                e.target.closest('[role="option"]') &&
+                e.target.closest('[data-owns-keys="outline"], #strategies-saved-list') &&
+                (e.key === ' ' || e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Home' || e.key === 'End')) {
+                e.preventDefault();
+                return;
+            }
             const isChartEnter = e.key === 'Enter' && self._chartFocused;
             const isTrapped = trappedKeys.includes(e.key) || isChartEnter;
 
