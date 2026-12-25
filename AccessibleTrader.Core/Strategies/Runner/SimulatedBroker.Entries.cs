@@ -129,6 +129,8 @@ internal sealed partial class SimulatedBroker
 
         OpenLot(index, bar, entry, fillPrice, qty, noExit, fills, orderShare);
         OcaAfterEntry(entry, qty);
+        // A reversal's closing fill is tested now that the new position exists, so the limit can close it too.
+        RiskAfterExit(index, bar, fillPrice, fills, _inOpenPass);
         return true;
     }
 
@@ -192,12 +194,14 @@ internal sealed partial class SimulatedBroker
         want = Math.Min(want, open);
         double wantAtStart = want;
         string reason = close.Reason ?? "Closed by the strategy";
+        double lastPx = price;
 
         foreach (var lot in targets)   // oldest first
         {
             if (want <= ManagedExitRules.QuantityEpsilon) break;
             double take = Math.Min(lot.Remaining, want);
             double px = _fill.Exit(price, lot.Side, _props);
+            lastPx = px;
             // TradingView names the exit row by its comment (or the default text); the one close
             // order is split across the entries by quantity.
             string label = _fill.Rules == FillRules.TradingView ? reason : close.Id;
@@ -205,6 +209,7 @@ internal sealed partial class SimulatedBroker
                 orderShare: take / wantAtStart);
             want -= take;
         }
+        RiskAfterExit(index, bar, lastPx, fills, _inOpenPass);
     }
 
     private double ResolveQuantity(EntryOrder order, double price, PendingEntry? entry, out string? why,

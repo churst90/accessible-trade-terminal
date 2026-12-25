@@ -33,6 +33,44 @@ public sealed record FillInfo(
     bool PositionClosed = false, double? RealizedPnl = null, double? PositionPnl = null,
     bool StopFill = false, bool TargetFill = false);
 
+/// <summary>Which account-wide limit a <see cref="RiskLimit"/> is.</summary>
+public enum RiskLimitKind
+{
+    /// <summary>
+    /// The most the account may lose inside one calendar day (the day of the broker's day zone). The loss is
+    /// measured from the equity at the first bar's open of the day, open profit included. When it is reached
+    /// everything is closed and nothing trades for the rest of that day.
+    /// </summary>
+    MaxIntradayLoss,
+
+    /// <summary>
+    /// The most the closed-trade equity may fall below its highest value so far. When it is reached everything
+    /// is closed and nothing trades for the rest of the run.
+    /// </summary>
+    MaxDrawdown,
+}
+
+/// <summary>How a <see cref="RiskLimit"/> value is read.</summary>
+public enum RiskLimitUnit
+{
+    /// <summary>The value is an amount of money.</summary>
+    Cash,
+
+    /// <summary>
+    /// The value is a percent of the equity the limit is measured from: the equity at the start of the day for
+    /// <see cref="RiskLimitKind.MaxIntradayLoss"/>, the highest closed equity for <see cref="RiskLimitKind.MaxDrawdown"/>.
+    /// </summary>
+    PercentOfEquity,
+}
+
+/// <summary>
+/// One account-wide limit, as TradingView's <c>strategy.risk.max_intraday_loss</c> and <c>max_drawdown</c> are.
+/// A strategy gives it with <see cref="IStrategyContext.SetRiskLimit"/>; the latest limit of each kind wins.
+/// </summary>
+/// <param name="Value">Above zero: a sum of money, or a percent.</param>
+/// <param name="AlertMessage">What the strategy asked to be sent when the limit fires. Kept; nothing sends alerts yet.</param>
+public sealed record RiskLimit(RiskLimitKind Kind, double Value, RiskLimitUnit Unit, string? AlertMessage = null);
+
 public interface IStrategyContext
 {
     // Doing
@@ -41,6 +79,12 @@ public interface IStrategyContext
     void Close(CloseOrder order);
     void Cancel(CancelOrder order);
     void CloseAll(string? comment = null);
+
+    /// <summary>
+    /// Sets an account-wide limit. A script that sets it on every bar, as a Pine script does, is fine: the latest
+    /// call of each <see cref="RiskLimitKind"/> replaces the one before. A value that is not above zero removes it.
+    /// </summary>
+    void SetRiskLimit(RiskLimit limit);
 
     // Reading (values are as of the bar being processed; never ahead)
     double PositionSize { get; }          // signed, + long, - short

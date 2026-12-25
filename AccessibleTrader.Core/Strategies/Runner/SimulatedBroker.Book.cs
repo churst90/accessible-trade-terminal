@@ -40,6 +40,7 @@ internal sealed partial class SimulatedBroker
             ? (price - lot.EntryPrice) * qty - commission - carry
             : (lot.EntryPrice - price) * qty - commission - carry;
 
+        _staleEquity ??= _equity;   // what the risk limits compare against, before this fill's result
         _equity += pnl;
         SampleDrawdown(_equity);
         _episodePnl += pnl;

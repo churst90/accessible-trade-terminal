@@ -30,6 +30,7 @@ public sealed class OutlineStrategyOrdersTests
         public void Close(CloseOrder o) => Orders.Add((Bar, o));
         public void Cancel(CancelOrder o) => Orders.Add((Bar, o));
         public void CloseAll(string? comment = null) { }
+        public void SetRiskLimit(RiskLimit limit) { }
         public double PositionSize => Position;
         public double AveragePrice => 0;
         public double Equity => EquityValue;

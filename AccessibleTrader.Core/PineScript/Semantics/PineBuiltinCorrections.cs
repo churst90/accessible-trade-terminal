@@ -19,6 +19,10 @@ internal static class PineBuiltinCorrections
 {
     public static readonly IReadOnlyList<PineBuiltinCorrection> All = new[]
     {
+        new PineBuiltinCorrection("strategy.risk.max_intraday_loss", "alert_message", MakeOptional: true,
+            Reason: "the risk probes call it with value and type only (checked 2026-12-25)"),
+        new PineBuiltinCorrection("strategy.risk.max_drawdown", "alert_message", MakeOptional: true,
+            Reason: "the risk probes call it with value and type only (checked 2026-12-25)"),
         new PineBuiltinCorrection("array.sort", "order", MakeOptional: true,
             Reason: "QuanTAlib__lib_statistics_iqr_iqr.pine: order is optional"),
         new PineBuiltinCorrection("array.sort", "sort_field", MakeOptional: true,

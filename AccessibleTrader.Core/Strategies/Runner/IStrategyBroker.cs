@@ -21,6 +21,9 @@ internal interface IStrategyBroker
     void Cancel(string id);
     void CloseAll(string? comment = null);
 
+    /// <summary>Sets a risk limit; the latest of each kind wins (section 7.2 items 20 to 22).</summary>
+    void SetRiskLimit(RiskLimit limit);
+
     /// <summary>
     /// Called by the runner once per bar, in the fixed order of section 7.1: orders given on the
     /// previous bar fill, carry accrues, exits are checked. With <paramref name="lastBar"/> only

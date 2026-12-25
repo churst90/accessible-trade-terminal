@@ -75,6 +75,10 @@ public static partial class PineBuiltinRegistry
         Register("strategy.close_all", (ctx, args) => StrategyCloseAll(ctx, args));
         Register("strategy.cancel", (ctx, args) => StrategyCancel(ctx, args));
         Register("strategy.cancel_all", (ctx, args) => StrategyCancelAll(ctx, args));
+        Register("strategy.risk.max_intraday_loss", (ctx, args) =>
+            StrategyRiskLimit(ctx, args, "strategy.risk.max_intraday_loss", RiskLimitKind.MaxIntradayLoss));
+        Register("strategy.risk.max_drawdown", (ctx, args) =>
+            StrategyRiskLimit(ctx, args, "strategy.risk.max_drawdown", RiskLimitKind.MaxDrawdown));
 
         Register("strategy.opentrades.entry_id", (ctx, args) => StrategyTradeValue(ctx, args, "opentrades", "entry_id"));
         Register("strategy.opentrades.entry_price", (ctx, args) => StrategyTradeValue(ctx, args, "opentrades", "entry_price"));
@@ -233,6 +237,27 @@ public static partial class PineBuiltinRegistry
         string? comment = NonEmptyString(ctx, args, "comment", 0);
         // TradingView's own name for the exit, as strategy.close's is "Close entry(s) order <id>".
         context.CloseAll(comment ?? "Close position order");
+        return PineValue.Na;
+    }
+
+    /// <summary>
+    /// <c>strategy.risk.max_intraday_loss</c> and <c>strategy.risk.max_drawdown</c>. A script calls them on every
+    /// bar; the broker keeps the latest of each. <c>alert_message</c> is kept with the limit, nothing sends it yet.
+    /// </summary>
+    private static PineValue StrategyRiskLimit(in PineCallContext ctx, PineValue[] args, string name, RiskLimitKind kind)
+    {
+        var context = StrategyContextOrThrow(ctx, name);
+        double? value = OptionalNumber(ctx, args, "value", 0);
+        string? type = StringArg(ctx, args, "type", 1);
+        RiskLimitUnit unit = type switch
+        {
+            "cash" => RiskLimitUnit.Cash,
+            "percent_of_equity" => RiskLimitUnit.PercentOfEquity,
+            _ => throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{name} type must be strategy.cash or strategy.percent_of_equity."),
+        };
+        if (value is null) return PineValue.Na;
+        context.SetRiskLimit(new RiskLimit(kind, value.Value, unit, NonEmptyString(ctx, args, "alert_message", 2)));
         return PineValue.Na;
     }
 

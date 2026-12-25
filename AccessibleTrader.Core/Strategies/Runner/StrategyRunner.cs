@@ -161,6 +161,7 @@ internal sealed class StrategyRunner
         public void Close(CloseOrder order) => _r._broker.Submit(order);
         public void Cancel(CancelOrder order) => _r._broker.Cancel(order.Id);
         public void CloseAll(string? comment = null) => _r._broker.CloseAll(comment);
+        public void SetRiskLimit(RiskLimit limit) => _r._broker.SetRiskLimit(limit);
 
         public double PositionSize => _r._broker.Snapshot.PositionSize;
         public double AveragePrice => _r._broker.Snapshot.AveragePrice;

@@ -30,6 +30,7 @@ public class PineStrategyRuntimeOrderTests
         public void Close(CloseOrder order) => Calls.Add(order);
         public void Cancel(CancelOrder order) => Calls.Add(order);
         public void CloseAll(string? comment = null) => Calls.Add(new CloseAllCall(comment));
+        public void SetRiskLimit(RiskLimit limit) => Calls.Add(limit);
         public sealed record CloseAllCall(string? Comment);
     }
 

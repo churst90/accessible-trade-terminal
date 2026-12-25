@@ -23,9 +23,9 @@ internal sealed partial class SimulatedBroker
         double cursor = path[0];
         UpdateTrailsAt(cursor);
 
-        for (int seg = 1; seg < path.Count; seg++)
+        // Walks from the cursor to a point of the path, filling what the price meets on the way.
+        void Drain(double target)
         {
-            double target = path[seg];
             for (int guard = 0; guard < 10_000; guard++)
             {
                 var next = NextCandidate(cursor, target, !lastBar);
@@ -35,8 +35,25 @@ internal sealed partial class SimulatedBroker
                 cand.Fill(price);
                 UpdateTrailsAt(cursor);
             }
+        }
+
+        // With a risk limit the open is a point of its own: what is already marketable there fills first
+        // (a gap through a stop), then the loss limit is looked at before the price moves on.
+        if (RiskInUse)
+        {
+            Drain(cursor);
+            _inOpenPass = false;
+            RiskCheckAt(index, bar, path[0], fills);
+        }
+        _inOpenPass = false;
+
+        for (int seg = 1; seg < path.Count; seg++)
+        {
+            double target = path[seg];
+            Drain(target);
             cursor = target;
             UpdateTrailsAt(cursor);
+            RiskCheckAt(index, bar, cursor, fills);
         }
 
         // ATR trails ratchet at the close, as in the Terminal rules.

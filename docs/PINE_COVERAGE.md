@@ -622,7 +622,7 @@ strategy.convert_to_account	not yet (phase 12)
 strategy.convert_to_symbol	not yet (phase 12)
 strategy.default_entry_qty	not yet (phase 12)
 strategy.direction.all	built, not checked
-strategy.direction.long	built, not checked
+strategy.direction.long	named in unit tests only
 strategy.direction.short	built, not checked
 strategy.entry	named in unit tests only
 strategy.equity	named in unit tests only
@@ -673,9 +673,9 @@ strategy.position_entry_name	named in unit tests only
 strategy.position_size	named in unit tests only
 strategy.risk.allow_entry_in	not yet (phase 12)
 strategy.risk.max_cons_loss_days	not yet (phase 12)
-strategy.risk.max_drawdown	not yet (phase 12)
+strategy.risk.max_drawdown	named in unit tests only
 strategy.risk.max_intraday_filled_orders	not yet (phase 12)
-strategy.risk.max_intraday_loss	not yet (phase 12)
+strategy.risk.max_intraday_loss	named in unit tests only
 strategy.risk.max_position_size	not yet (phase 12)
 strategy.short	named in unit tests only
 strategy.wintrades	named in unit tests only
@@ -928,7 +928,7 @@ shape: 12 entries, TradingView capture 4, unit tests only 3, built not checked 5
 size: 6 entries, TradingView capture 3, unit tests only 1, built not checked 2, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
-strategy: 96 entries, TradingView capture 0, unit tests only 53, built not checked 4, not yet 39
+strategy: 96 entries, TradingView capture 0, unit tests only 56, built not checked 3, not yet 37
 syminfo: 40 entries, TradingView capture 0, unit tests only 40, built not checked 0, not yet 0
 ta: 67 entries, TradingView capture 47, unit tests only 20, built not checked 0, not yet 0
 table: 23 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 23

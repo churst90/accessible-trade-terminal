@@ -119,6 +119,7 @@ internal sealed partial class SimulatedBroker
         string label = _fill.Rules == FillRules.TradingView && leg.Spec.Comment != null ? leg.Spec.Comment : leg.Spec.Id;
         BookExit(lot, index, bar, qty, price, reason, label, leg.Spec.Comment ?? reason, fills, stop, target);
         OcaAfterExit(leg);
+        RiskAfterExit(index, bar, price, fills, _inOpenPass);
 
         if (target && _lots.Contains(lot)) MoveStopsAfterFirstTarget(lot);
     }

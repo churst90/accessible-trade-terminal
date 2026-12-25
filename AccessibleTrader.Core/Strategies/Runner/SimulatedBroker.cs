@@ -57,9 +57,11 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
     /// bar and the ones before it, so one series computed up front equals computing it as the run
     /// goes. Without it the trail is worked out from the bars seen so far.
     /// </param>
+    /// <param name="dayZone">The zone that decides what "the day" is for a daily loss limit. Null is UTC.</param>
     public SimulatedBroker(StrategyProperties props, CarryTerms carry, IFillModel? fill = null,
-        IReadOnlyList<Ohlcv>? fullSeries = null)
+        IReadOnlyList<Ohlcv>? fullSeries = null, TimeZoneInfo? dayZone = null)
     {
+        if (dayZone != null) DayZone = dayZone;
         _props = props;
         _carry = carry;
         _fill = fill ?? FillModels.For(props);
@@ -78,6 +80,8 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
 
     public void Submit(EntryOrder order, IReadOnlyDictionary<string, double>? featureSnapshot = null)
     {
+        // A day halted by the loss limit, or a run stopped by a limit, takes no entry (section 7.2 item 20).
+        if (RiskRefusesEntry(order.Id)) return;
         if (order.Quantity is { } q && !(q > 0))
         {
             _notes.Add($"Entry {order.Id} was skipped: its size is not above zero.");
@@ -188,12 +192,21 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
     {
         var fills = new List<FillInfo>();
         if (_fullSeries == null) _seen.Add(bar);
+        RiskBeginBar(index, bar);
 
         // 1. Orders given on the previous bar fill. A market order fills at this bar's open.
+        _inOpenPass = true;
         FillMarketOrders(index, bar, bar.Open, fills, _lastClose ?? bar.Open);
 
         if (_fill is IPathFillModel path) WalkPath(index, bar, previous, lastBar, path, fills);
-        else BarLevel(index, bar, previous, lastBar, (IRestingFillModel)_fill, fills);
+        else
+        {
+            _inOpenPass = false;
+            RiskCheckAt(index, bar, bar.Open, fills);
+            BarLevel(index, bar, previous, lastBar, (IRestingFillModel)_fill, fills);
+        }
+        _inOpenPass = false;
+        RiskEndOfBar(index, bar, fills);
         _lastClose = bar.Close;
         return fills;
     }
@@ -206,6 +219,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
         if (lastBar)
         {
             FillResting(index, bar, model, fills);
+            RiskCheckBarLevel(index, bar, fills);
             return;
         }
 
@@ -219,6 +233,20 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
 
         // 2. A resting entry waits for the market to reach it.
         FillResting(index, bar, model, fills);
+
+        RiskCheckBarLevel(index, bar, fills);
+    }
+
+    /// <summary>
+    /// Terminal rules know no order of events inside the bar, so the loss limit is looked at where the
+    /// rules already look: the open (after the market fills), the extreme that hurts the position (the
+    /// same one a stop is tested against), and the close.
+    /// </summary>
+    private void RiskCheckBarLevel(int index, Ohlcv bar, List<FillInfo> fills)
+    {
+        if (_lossLimit == null || _lots.Count == 0) return;
+        RiskCheckAt(index, bar, Buy(_lots[0]) ? bar.Low : bar.High, fills);
+        RiskCheckAt(index, bar, bar.Close, fills);
     }
 
     private void AccrueCarry(int index, Ohlcv bar, Ohlcv? previous)

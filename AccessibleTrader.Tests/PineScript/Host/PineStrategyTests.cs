@@ -286,7 +286,7 @@ public class PineStrategyTests
 
     [Theory]
     [InlineData("strategy.order(\"x\", strategy.long)", "strategy.order")]
-    [InlineData("strategy.risk.max_drawdown(10, \"cash\", \"\")", "strategy.risk.max_drawdown")]
+    [InlineData("strategy.risk.max_cons_loss_days(3, \"\")", "strategy.risk.max_cons_loss_days")]
     [InlineData("strategy.default_entry_qty(100)", "strategy.default_entry_qty")]
     [InlineData("strategy.convert_to_account(100)", "strategy.convert_to_account")]
     [InlineData("x = strategy.margin_liquidation_price", "strategy.margin_liquidation_price")]

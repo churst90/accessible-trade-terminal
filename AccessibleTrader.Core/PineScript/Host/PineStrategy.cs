@@ -19,6 +19,7 @@ public sealed class PineStrategy : IRunnableStrategy
         "strategy",
         "strategy.entry", "strategy.exit", "strategy.close", "strategy.close_all",
         "strategy.cancel", "strategy.cancel_all",
+        "strategy.risk.max_intraday_loss", "strategy.risk.max_drawdown",
         "strategy.opentrades.entry_id", "strategy.opentrades.entry_price",
         "strategy.opentrades.entry_time", "strategy.opentrades.entry_bar_index",
         "strategy.opentrades.entry_comment", "strategy.opentrades.profit",
@@ -48,11 +49,18 @@ public sealed class PineStrategy : IRunnableStrategy
     private readonly List<string> _notes = new();
     private bool _errorRecorded;
 
-    private PineStrategy(PineRunner runner, StrategyProperties properties)
+    private PineStrategy(PineRunner runner, StrategyProperties properties, TimeZoneInfo dayZone)
     {
         _runner = runner;
         Properties = properties;
+        DayZone = dayZone;
     }
+
+    /// <summary>
+    /// The zone a daily loss limit counts its days in: the symbol's time zone, as TradingView does (UTC when
+    /// none is known). The caller gives it to the broker it runs the strategy on.
+    /// </summary>
+    public TimeZoneInfo DayZone { get; }
 
     public StrategyProperties Properties { get; }
     public IReadOnlyList<string> Notes => _notes;
@@ -124,7 +132,8 @@ public sealed class PineStrategy : IRunnableStrategy
         if (problems.Count > 0)
             return new CreationResult(null, problems, declaration.Properties);
 
-        return new CreationResult(new PineStrategy(runner, declaration.Properties), problems, declaration.Properties);
+        return new CreationResult(new PineStrategy(runner, declaration.Properties,
+            PineTimeZones.FindZone(PineTimeZones.EffectiveTimeZone(options))), problems, declaration.Properties);
     }
 
     private static void AddProblem(List<string> problems, string sentence)
