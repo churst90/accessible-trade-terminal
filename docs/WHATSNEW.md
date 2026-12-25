@@ -14,7 +14,8 @@ Not released yet, and not heard by Cody.
   is a newer version. When there is, you hear a short chime. If the terminal is open, an update
   window offers Download update, Not now and Skip version; it waits until you stop typing. If the
   browser is closed, you get a desktop notification instead. Download update asks first, then
-  downloads, checks the file's signature, installs and opens the terminal again. When it is back,
+  downloads, checks the file's signature, installs and opens the terminal again. A browser tab you
+  had open says "Updated to version 2.19.1. Reloading." and reloads by itself. When it is back,
   you hear "Accessible Trader 2.19.1 is installed.", or, if the update did not finish, which version
   you still have. A full disk is named as the reason when it is one. Settings (F12) has
   a new Updates tab with Check now, Download and install, Skip version and a checkbox to turn the

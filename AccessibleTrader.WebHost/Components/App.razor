@@ -14,6 +14,8 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    @* The version this page came from; reconnect.js reloads when /healthz names another one. *@
+    <meta name="terminal-version" content="@AccessibleTrader.WebHost.Services.TerminalVersion.Text" />
     @* The public builds are reverse-proxied under a subpath on the marketing site, so the
        base href (and therefore every relative asset + the /_blazor SignalR endpoint) must
        live under that prefix: --demo under /app/, hosted accounts under /terminal/. Root

@@ -202,7 +202,10 @@ browser is closed, a desktop notification. Accessibility review, 2026-12-24, fol
   1. Unzip and check the same way.
   2. Exit with code 75.
   3. The starter script runs the server in a loop. On 75 it swaps in `app.new`, the same way with
-     the same rollback, and starts the server again. The browser tab reconnects.
+     the same rollback, and starts the server again. The open browser tab cannot reconnect to a new
+     process: while it is down it asks `/healthz` for its `X-Terminal-Version`, and when that differs
+     from the page's `terminal-version` meta it says "Updated to version X. Reloading." and reloads
+     4 seconds later (`reconnect.js`). The Windows browser version reloads the same way.
   4. A starter from before this change has no loop, so the swap also runs at the script's start.
 - **The starter itself:** the launcher or the script lives outside `app` and does not change by
   itself. The new app carries a copy. After a swap, the started app replaces an outdated starter by

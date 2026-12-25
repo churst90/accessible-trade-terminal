@@ -109,8 +109,55 @@ window.terminalReconnect = (function () {
         }
     }
 
+    // ── After an update ─────────────────────────────────────────────────────────────
+    //
+    // The updater stops this server and starts the new version (docs/UPDATER_DESIGN.md section
+    // 5). A circuit cannot come back from a new process, so without this the framework ends at
+    // 'rejected' and the user has to find Reload. While the connection is down, /healthz is
+    // asked every few seconds for the version it is serving (the X-Terminal-Version header);
+    // once that differs from the version this page was served by (the terminal-version meta tag
+    // App.razor writes), the server has been updated: say so, and reload.
+    var VERSION_POLL_MS = 3000;
+    // Long enough for a screen reader to finish the sentence before the new page's title and
+    // focus cut it off (accessibility review, 2026-12-24). The server is already gone, so waiting costs nothing.
+    var RELOAD_DELAY_MS = 4000;
+    var versionTimer = null;
+    var reloading = false;
+
+    function pageVersion() {
+        var m = document.querySelector ? document.querySelector('meta[name="terminal-version"]') : null;
+        return m ? (m.getAttribute('content') || '') : '';
+    }
+
+    function askVersion() {
+        var mine = pageVersion();
+        if (reloading || !mine || typeof fetch !== 'function') return;
+        // Relative, so it resolves against <base href>: /terminal/healthz on the hosted site.
+        fetch('healthz', { cache: 'no-store' }).then(function (r) {
+            var served = r && r.ok && r.headers ? r.headers.get('X-Terminal-Version') : null;
+            if (!served || served === mine || reloading) return;
+            reloading = true;
+            stopWatching();
+            write('reconnect-status', 'Updated to version ' + served + '. Reloading.');
+            setTimeout(function () { window.location.reload(); }, RELOAD_DELAY_MS);
+        }, function () { /* still down: ask again next time */ });
+    }
+
+    function startWatching() {
+        if (versionTimer !== null || reloading || !pageVersion()) return;
+        versionTimer = setInterval(askVersion, VERSION_POLL_MS);
+        askVersion();
+    }
+
+    function stopWatching() {
+        if (versionTimer === null) return;
+        clearInterval(versionTimer);
+        versionTimer = null;
+    }
+
     return {
         PROGRESS_INTERVAL_MS: PROGRESS_INTERVAL_MS,
+        VERSION_POLL_MS: VERSION_POLL_MS,
         start: function () {
             var modal = node('components-reconnect-modal');
             if (!modal || typeof MutationObserver === 'undefined') return;
@@ -120,9 +167,13 @@ window.terminalReconnect = (function () {
             var lastProgressAt = 0;
 
             var observer = new MutationObserver(function () {
+                // The page is about to reload on the new version: the framework's 'rejected'
+                // must not talk over "updated, reloading".
+                if (reloading) return;
                 var state = stateOf(modal);
                 if (state !== lastState) {
                     lastState = state;
+                    if (state === null || state === 'hide') stopWatching(); else startWatching();
                     lastAttempt = attempts().current;
                     lastProgressAt = Date.now();
                     write('reconnect-status', sentenceFor(state));

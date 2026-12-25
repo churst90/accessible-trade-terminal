@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const source = readFileSync(join(root, 'AccessibleTrader.WebHost', 'wwwroot', 'js', 'reconnect.js'), 'utf8');
 
-function makeHarness() {
+function makeHarness({ pageVersion = '', served = null } = {}) {
   let now = 1_000_000;
   const els = {};
   const el = (id) => (els[id] = { id, textContent: '', classes: new Set(),
@@ -31,12 +31,29 @@ function makeHarness() {
     Object.defineProperty(els[id], 'textContent', { get: () => v, set: (x) => { v = x; log.push([id, x]); } });
   }
   let observerFn = null;
+  // /healthz: `served` is the version the server answers with, or null while it is down.
+  const asked = [];
+  const reloads = [];
+  let interval = null;
+  const server = { version: served, status: 200 };
+  const delays = [];
   const sandbox = {
-    window: { requestAnimationFrame: (cb) => cb() },
-    document: { readyState: 'complete', getElementById: (id) => els[id] || null, addEventListener() {} },
+    window: { requestAnimationFrame: (cb) => cb(), location: { reload: () => reloads.push(now) } },
+    document: {
+      readyState: 'complete', getElementById: (id) => els[id] || null, addEventListener() {},
+      querySelector: (sel) => sel === 'meta[name="terminal-version"]' && pageVersion
+        ? { getAttribute: (n) => (n === 'content' ? pageVersion : null) } : null,
+    },
     MutationObserver: class { constructor(fn) { observerFn = fn; } observe() {} },
     Date: { now: () => now },
-    setTimeout: (cb) => cb(),
+    setTimeout: (cb, ms) => { delays.push(ms); cb(); },
+    setInterval: (cb) => { interval = cb; return 1; },
+    clearInterval: () => { interval = null; },
+    fetch: (url, opts) => {
+      asked.push([url, opts && opts.cache]);
+      if (server.version === null) return Promise.reject(new Error('down'));
+      return Promise.resolve({ ok: server.status === 200, status: server.status, headers: { get: (h) => (h === 'X-Terminal-Version' ? server.version : null) } });
+    },
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
@@ -53,18 +70,22 @@ function makeHarness() {
   };
   const advance = (ms) => { now += ms; };
   const spoken = (id) => log.filter(([n, x]) => n === id && x).map(([, x]) => x);
-  return { setState, tick, advance, spoken, log };
+  // One poll of /healthz, then let its promise settle.
+  const poll = async () => { if (interval) interval(); await new Promise((r) => setImmediate(r)); };
+  const settle = () => new Promise((r) => setImmediate(r));
+  return { setState, tick, advance, spoken, log, asked, reloads, server, poll, settle, delays,
+           polling: () => interval !== null };
 }
 
 let passed = 0, failed = 0;
-function test(name, fn) {
-  try { fn(); passed++; console.log('  ok   ' + name); }
+async function test(name, fn) {
+  try { await fn(); passed++; console.log('  ok   ' + name); }
   catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + e.message); }
 }
 
 console.log('reconnect.js');
 
-test('a drop is announced once, however many times the countdown ticks', () => {
+await test('a drop is announced once, however many times the countdown ticks', () => {
   const h = makeHarness();
   h.setState('show');
   for (let s = 0; s < 30; s++) { h.tick(1 + Math.floor(s / 5)); h.advance(1000); }
@@ -72,7 +93,7 @@ test('a drop is announced once, however many times the countdown ticks', () => {
   assert.match(h.spoken('reconnect-status')[0], /Reconnecting/);
 });
 
-test('progress is polite, names the attempt, and comes at most once a minute', () => {
+await test('progress is polite, names the attempt, and comes at most once a minute', () => {
   const h = makeHarness();
   h.setState('show');
   // Seven minutes of retrying, a new attempt every 15 s, the counter rewritten every second.
@@ -88,14 +109,14 @@ test('progress is polite, names the attempt, and comes at most once a minute', (
   assert.equal(h.spoken('reconnect-status').length, 1, 'progress must not go to the assertive node');
 });
 
-test('no progress without a new attempt number, even after a minute', () => {
+await test('no progress without a new attempt number, even after a minute', () => {
   const h = makeHarness();
   h.setState('show');
   for (let s = 0; s < 120; s++) { h.tick(3); h.advance(1000); }
   assert.deepEqual(h.spoken('reconnect-progress'), []);
 });
 
-test('every state change is announced, each with its own sentence', () => {
+await test('every state change is announced, each with its own sentence', () => {
   const h = makeHarness();
   for (const [state, re] of [['show', /Reconnecting/], ['failed', /Retry now/], ['show', /Reconnecting/],
                              ['hide', /Reconnected/], ['rejected', /session ended/],
@@ -107,13 +128,83 @@ test('every state change is announced, each with its own sentence', () => {
   assert.equal(h.spoken('reconnect-status').length, 6);
 });
 
-test('the same sentence twice in a row is still a change the screen reader hears', () => {
+await test('the same sentence twice in a row is still a change the screen reader hears', () => {
   const h = makeHarness();
   h.setState('rejected');
   h.setState('resume-failed');   // same sentence as rejected
   const writes = h.log.filter(([n]) => n === 'reconnect-status').map(([, x]) => x);
   assert.equal(writes.at(-2), '', 'cleared first');
   assert.match(writes.at(-1), /session ended/);
+});
+
+// ── After an update (docs/UPDATER_DESIGN.md section 5) ─────────────────────────────
+
+await test('after an update the page says the new version once and reloads', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: null });
+  h.setState('show');
+  await h.settle();
+  assert.ok(h.polling(), 'asks /healthz while the connection is down');
+  await h.poll();                       // the old server is gone, the new one not up yet
+  assert.deepEqual(h.reloads, []);
+  h.server.version = '2.19.1';
+  await h.poll();
+  assert.equal(h.reloads.length, 1, 'reloads once the new version answers');
+  assert.equal(h.spoken('reconnect-status').at(-1), 'Updated to version 2.19.1. Reloading.');
+  assert.ok(!h.polling(), 'stops asking');
+  assert.deepEqual(h.asked[0], ['healthz', 'no-store'], 'relative to <base href>, never cached');
+  // The framework gives up on the old circuit after that: it must not talk over it.
+  h.setState('rejected');
+  assert.equal(h.spoken('reconnect-status').at(-1), 'Updated to version 2.19.1. Reloading.');
+  await h.poll();
+  assert.equal(h.reloads.length, 1);
+});
+
+await test('the reload waits long enough for the sentence to be spoken', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.1' });
+  h.setState('show');
+  await h.settle();
+  assert.equal(h.reloads.length, 1);
+  assert.ok(h.delays.at(-1) >= 4000, `reloaded after ${h.delays.at(-1)} ms`);
+});
+
+await test('an error page naming another version (a proxy 503) never reloads', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.1' });
+  h.server.status = 503;
+  h.setState('show');
+  await h.settle();
+  await h.poll();
+  assert.deepEqual(h.reloads, []);
+  assert.ok(h.polling(), 'keeps asking');
+  h.server.status = 200;
+  await h.poll();
+  assert.equal(h.reloads.length, 1);
+});
+
+await test('the same version answering is a plain reconnect, not a reload', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.0' });
+  h.setState('rejected');
+  await h.settle();
+  await h.poll();
+  assert.deepEqual(h.reloads, []);
+  assert.match(h.spoken('reconnect-status').at(-1), /session ended/);
+});
+
+await test('reconnected: it stops asking', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.0' });
+  h.setState('show');
+  await h.settle();
+  assert.ok(h.polling());
+  h.setState('hide');
+  assert.ok(!h.polling());
+});
+
+await test('a page with no version (an older page, or no meta) never asks', async () => {
+  const h = makeHarness({ pageVersion: '', served: '2.19.1' });
+  h.setState('show');
+  await h.settle();
+  assert.ok(!h.polling());
+  assert.deepEqual(h.asked, []);
+  assert.deepEqual(h.reloads, []);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

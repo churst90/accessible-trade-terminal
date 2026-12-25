@@ -612,6 +612,10 @@ app.MapStaticAssets();
 app.MapGet("/healthz", (HttpContext ctx) =>
 {
     ctx.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+    // A constant, so it keeps this trivial: an open tab reloads when the version differs (reconnect.js).
+    if (AccessibleTrader.WebHost.Services.TerminalVersion.Text.Length > 0)
+        ctx.Response.Headers[AccessibleTrader.WebHost.Services.TerminalVersion.Header] =
+            AccessibleTrader.WebHost.Services.TerminalVersion.Text;
     return Results.Text("ok", "text/plain");
 }).AllowAnonymous();
 
