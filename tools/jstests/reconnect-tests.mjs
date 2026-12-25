@@ -37,7 +37,11 @@ function makeHarness({ pageVersion = '', served = null } = {}) {
   let interval = null;
   const server = { version: served, status: 200 };
   const delays = [];
+  // The browser's AbortSignal.timeout, fired by hand: `timeouts` holds each one's delay.
+  const timeouts = [];
+  const aborts = [];
   const sandbox = {
+    AbortSignal: { timeout: (ms) => { timeouts.push(ms); const s = { onabort: null }; aborts.push(s); return s; } },
     window: { requestAnimationFrame: (cb) => cb(), location: { reload: () => reloads.push(now) } },
     document: {
       readyState: 'complete', getElementById: (id) => els[id] || null, addEventListener() {},
@@ -52,6 +56,8 @@ function makeHarness({ pageVersion = '', served = null } = {}) {
     fetch: (url, opts) => {
       asked.push([url, opts && opts.cache]);
       if (server.version === null) return Promise.reject(new Error('down'));
+      // Accepts the connection and never answers, until the request's own timeout aborts it.
+      if (server.version === 'hang') return new Promise((_, reject) => { if (opts && opts.signal) opts.signal.onabort = () => reject(new Error('timeout')); });
       return Promise.resolve({ ok: server.status === 200, status: server.status, headers: { get: (h) => (h === 'X-Terminal-Version' ? server.version : null) } });
     },
   };
@@ -73,7 +79,8 @@ function makeHarness({ pageVersion = '', served = null } = {}) {
   // One poll of /healthz, then let its promise settle.
   const poll = async () => { if (interval) interval(); await new Promise((r) => setImmediate(r)); };
   const settle = () => new Promise((r) => setImmediate(r));
-  return { setState, tick, advance, spoken, log, asked, reloads, server, poll, settle, delays,
+  const timeOut = () => { for (const s of aborts.splice(0)) if (s.onabort) s.onabort(); };
+  return { setState, tick, advance, spoken, log, asked, reloads, server, poll, settle, delays, timeouts, timeOut,
            polling: () => interval !== null };
 }
 
@@ -157,6 +164,44 @@ await test('after an update the page says the new version once and reloads', asy
   assert.equal(h.spoken('reconnect-status').at(-1), 'Updated to version 2.19.1. Reloading.');
   await h.poll();
   assert.equal(h.reloads.length, 1);
+});
+
+await test('a session the updated server rejects is announced as the update, not as lost', async () => {
+  // Measured in tools/update-e2e: the tab reconnected to the new server 1.5 s after Install now,
+  // before the next poll, and said "Your session ended ... Press the Reload the terminal button".
+  const h = makeHarness({ pageVersion: '2.19.0', served: null });
+  h.setState('show');
+  await h.settle();
+  await h.poll();                       // the old server has gone
+  h.server.version = '2.19.1';
+  h.setState('rejected');
+  await h.settle();
+  await h.settle();
+  assert.equal(h.reloads.length, 1);
+  assert.deepEqual(h.spoken('reconnect-status').filter((t) => /session ended/.test(t)), []);
+  assert.equal(h.spoken('reconnect-status').at(-1), 'Updated to version 2.19.1. Reloading.');
+});
+
+await test('a rejected session with the server unreachable is still announced', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: null });
+  h.setState('resume-failed');
+  await h.settle();
+  await h.settle();
+  assert.match(h.spoken('reconnect-status').at(-1), /session ended/);
+  assert.deepEqual(h.reloads, []);
+});
+
+await test('a rejected session is announced when the server takes the question and never answers', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: 'hang' });
+  h.setState('rejected');
+  await h.settle();
+  assert.deepEqual(h.spoken('reconnect-status').filter((t) => /session ended/.test(t)), []);
+  assert.ok(h.timeouts.length >= 1 && h.timeouts.every((ms) => ms > 0 && ms <= 3000), `timeouts ${h.timeouts}`);
+  h.timeOut();
+  await h.settle();
+  await h.settle();
+  assert.match(h.spoken('reconnect-status').at(-1), /session ended/);
+  assert.deepEqual(h.reloads, []);
 });
 
 await test('the reload waits long enough for the sentence to be spoken', async () => {

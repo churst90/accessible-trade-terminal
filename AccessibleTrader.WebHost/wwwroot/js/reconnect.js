@@ -121,6 +121,8 @@ window.terminalReconnect = (function () {
     // Long enough for a screen reader to finish the sentence before the new page's title and
     // focus cut it off (accessibility review, 2026-12-24). The server is already gone, so waiting costs nothing.
     var RELOAD_DELAY_MS = 4000;
+    // A question that hangs counts as no answer, so a lost session is still announced.
+    var ASK_TIMEOUT_MS = 2000;
     var versionTimer = null;
     var reloading = false;
 
@@ -129,11 +131,14 @@ window.terminalReconnect = (function () {
         return m ? (m.getAttribute('content') || '') : '';
     }
 
+    // Settles once the answer is in; `reloading` then says whether it was a new version.
     function askVersion() {
         var mine = pageVersion();
-        if (reloading || !mine || typeof fetch !== 'function') return;
+        if (reloading || !mine || typeof fetch !== 'function') return Promise.resolve();
         // Relative, so it resolves against <base href>: /terminal/healthz on the hosted site.
-        fetch('healthz', { cache: 'no-store' }).then(function (r) {
+        var opts = { cache: 'no-store' };
+        if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(ASK_TIMEOUT_MS);
+        return fetch('healthz', opts).then(function (r) {
             var served = r && r.ok && r.headers ? r.headers.get('X-Terminal-Version') : null;
             if (!served || served === mine || reloading) return;
             reloading = true;
@@ -176,6 +181,16 @@ window.terminalReconnect = (function () {
                     if (state === null || state === 'hide') stopWatching(); else startWatching();
                     lastAttempt = attempts().current;
                     lastProgressAt = Date.now();
+                    if ((state === 'rejected' || state === 'resume-failed') && pageVersion()) {
+                        // The new server after an update rejects the old session too, often
+                        // before the next poll (1.5 s after Install now, measured). Ask first, so
+                        // an update is not announced as a lost session with a button to press.
+                        askVersion().then(function () {
+                            if (!reloading && lastState === state)
+                                write('reconnect-status', sentenceFor(state));
+                        });
+                        return;
+                    }
                     write('reconnect-status', sentenceFor(state));
                     return;
                 }
