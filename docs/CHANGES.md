@@ -43,7 +43,18 @@ Release-day corrections, all from a What's New audit against the code:
   `OutOfProcessScriptingTests`: the compile half expects success in Debug and the sandbox refusal in Release, and
   a new test runs a wrapped order-placing strategy through the backtest runner in both. Passed in Debug and Release;
   a wrapper that drops its orders turns the new test red. The other failure was the known Renko brick flake
-  (`StaleIndicatorOnAssetChangeTests.A_new_brick...`), which passed 5 runs out of 5 alone.
+  (`StaleIndicatorOnAssetChangeTests.A_new_brick...`). It failed CI on both pushes and 1 Release run in 6 alone
+  here; a rerun of the xunit job passed. Not fixed (TODO).
+- **Released 2026-12-25.** Tag `v2.19.0` = bf4df6d7, CI 3/3 green (xunit on its rerun). release.yml: all 7
+  downloads, `SHA256SUMS.txt`, `update-manifest.json` and `.sig`. Checked by hand: the manifest's hashes match
+  SHA256SUMS, the signature verifies with the shipped `ReleaseKey2026` (and fails with one byte changed), every zip
+  has its `update-package.json` except the Mac app, which needs none (Mac Catalyst falls back to the Mac kind), and
+  the payload audit matches 2.18.0 (35 plugins, script worker on every host but the Mac app). VPS demo and terminal
+  on 2.19.0+bf4df6d7 at 16:34 UTC, every gate passed. Website: status, features, developers and download pages,
+  llms.txt, llms-full.txt, the six shipped docs and the sitemap updated; `https://accessibletrader.com/latest.json`
+  now names 2.19.0, so a 2.19.0 download has nothing to install until 2.19.1 is published. The features page
+  lost its screenshot of your own indicators (out of date); a new one is owed. AssetFeed's reply on issue #3 was
+  posted the same day.
 
 **Strategies window, round 3 of the accessibility review and a real browser test (2026-12-25, branch strategies-window, not pushed, NOT heard).** The lead found no must items; these are its re-review findings.
 - A NEW condition that went through a member form (add, apply a member, Cancel) left the condition and its members in the list. The editor now keeps the outline and undo depth from before the add (`_newBase`, `_newDepth`) and the "new" flag across the stash and restore. Cancel puts the outline back exactly; Apply leaves ONE undo step, so one Ctrl+Z takes the whole new condition out. The old fold removed the wrong undo entry. Cancelling a member form says "Cancelled. Member not added." or "Cancelled. No change.".
