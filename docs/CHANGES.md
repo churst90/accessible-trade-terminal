@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A plugin's own reason for an empty chart is heard on the first load** (2026-12-26). A plugin says why it has
+  nothing on its error stream ("AssetFeed needs a key"), but that stream was only listened to once live updates
+  started, and an empty load stops before they start. So the first load of such a chart said only "No data for
+  AEP from AssetFeed. The chart is empty." `DataManager.RefreshDataAsync` now listens to the provider's error
+  stream for the length of the fetch, and an empty result says "No data for AEP from AssetFeed: AssetFeed needs a
+  key. The chart is empty." (at most two different reasons). Caveats: if another chart on the same provider is
+  already live, its listener also speaks the reason on its own, so it is heard twice; a plugin that throws instead
+  of reporting still gets "Failed to load data ... Please check connection." Shown with a fake provider, not with
+  AssetFeed (its source is not here), and not heard. Guard: `EmptyLoadHonestyTests` (2 new): red before the fix;
+  red with the listener removed and with it left subscribed after the load.
+- `IndicatorMetadata.SpeechTemplate`'s comment listed a `{date}` token that never existed; it now lists the tokens
+  `SpeechFormatter` really replaces.
+
 ## [2.19.0] — 2026-12-25
 
 Cody, 2026-12-25: "cut the release, update the site and make sure all docs and the site are accurate and

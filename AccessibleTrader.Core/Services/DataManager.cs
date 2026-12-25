@@ -160,9 +160,17 @@ namespace AccessibleTrader.Core.Services
                 restored = null;
             }
 
+            // A plugin says WHY it has nothing on its error stream ("AssetFeed needs a key"). On a
+            // chart's first load nothing listens to that stream yet (live updates subscribe it, and
+            // an empty load returns before they start), so the reason is caught here for the fetch.
+            var reasons = new List<string>();
+            using var reasonListener = await ListenForProviderReasonsAsync(feed.Identity.Provider, reasons).ConfigureAwait(false);
+
             try
             {
-                if (!await feed.RefreshAsync(restored?.HistoryFrom, ct).ConfigureAwait(false))
+                bool loaded = await feed.RefreshAsync(restored?.HistoryFrom, ct).ConfigureAwait(false);
+                reasonListener?.Dispose();
+                if (!loaded)
                 {
                     // A bare `return` here was the silent half of the wrong-chart bug. Every
                     // door into it looks identical from the outside — an open circuit
@@ -175,7 +183,12 @@ namespace AccessibleTrader.Core.Services
                     string symbol   = feed.Identity.Symbol ?? "the symbol";
                     string provider = string.IsNullOrEmpty(feed.Identity.Provider)
                         ? "" : $" from {feed.Identity.Provider}";
-                    string msg = $"No data for {symbol}{provider}. The chart is empty.";
+                    string because;
+                    lock (reasons)
+                        because = string.Join(" ", reasons.Distinct().Take(2).Select(r => r.Trim().TrimEnd('.') + "."));
+                    string msg = because.Length == 0
+                        ? $"No data for {symbol}{provider}. The chart is empty."
+                        : $"No data for {symbol}{provider}: {because} The chart is empty.";
                     _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error, msg));
                     ErrorOccurred?.Invoke(msg);
                     return;
@@ -198,6 +211,28 @@ namespace AccessibleTrader.Core.Services
             {
                 _logger.LogError(ex, "Refresh failed for {Symbol}.", feed.Identity.Symbol);
                 ErrorOccurred?.Invoke(ex.Message);
+            }
+        }
+
+        private async Task<IDisposable?> ListenForProviderReasonsAsync(string? providerName, List<string> reasons)
+        {
+            if (string.IsNullOrEmpty(providerName)) return null;
+            try
+            {
+                var dataService = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<IDataService>(_serviceProvider);
+                if (dataService == null) return null;
+                var provider = await dataService.GetProviderAsync(providerName).ConfigureAwait(false);
+                return provider?.ErrorStream.Subscribe(r =>
+                {
+                    if (string.IsNullOrWhiteSpace(r)) return;
+                    lock (reasons) reasons.Add(r);
+                });
+            }
+            catch (Exception ex)
+            {
+                // Hearing the reason is a courtesy; the load itself must never fail over it.
+                _logger.LogDebug(ex, "DataManager: could not listen for {Provider}'s reasons.", providerName);
+                return null;
             }
         }
 

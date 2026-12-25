@@ -92,12 +92,12 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
   token (see the doc fix below), and her bars are stamped with the publish day on purpose. A `{date}` token, or a
   "describes the day before" hint on `SymbolRenderHints`, would be an SDK addition for a later release, if Cody
   wants it. Her README still says word labels are not read aloud; that was fixed in 2.18.0.
-- [ ] Unverified, not fixed: on a chart's first load, a plugin's own reason for an empty chart ("AssetFeed needs a
-  key", "No readings yet") is not heard; only "No data for ... The chart is empty." is. `DataManager` returns before
-  `StartLiveUpdates`, which is where the provider's error stream is subscribed (`LiveStreamManager.SubscribeToProvider`).
-  Read from the code during the AssetFeed review; not run.
-- [ ] Doc fix: `IndicatorMetadata.cs` (around line 274) says speech templates take `{date}`; `SpeechFormatter` has no
-  such token.
+- [x] A plugin's own reason for an empty chart is heard on the first load (2026-12-26, local main, CHANGES). Was
+  "No data for ... The chart is empty." only. Shown by a test before the fix, not with AssetFeed itself.
+- [ ] Hear it: an AssetFeed chart with no key should say "No data for AEP from AssetFeed: <its reason>. The chart
+  is empty." Only if AssetFeed reports the reason on its error stream; if it throws instead, the terminal still
+  says "Failed to load data ... Please check connection." (not changed).
+- [x] Doc fix: `IndicatorMetadata.SpeechTemplate` no longer claims a `{date}` token (2026-12-26).
 
 ### Strategy step 4: TradingView trade lists (built 2026-12-24)
 
@@ -141,9 +141,9 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 - **Screen-reader pass of the Windows setup** (NVDA or JAWS). The runner installs, upgrades and
   uninstalls it silently and checks every file; nobody has gone through its screens.
 
-- **Try 2.18.0** (released 2026-12-19; the VPS runs the same build): the Windows setup or zip from
+- **Try 2.19.0** (released 2026-12-25; the VPS runs the same build): the Windows setup or zip from
   the download page, or your local server after a restart. What is not yet heard is listed under
-  "To hear"; all of 2.17.0's speech changes are there.
+  "To hear". 2.19.0 is the first version with the updater; the first update it can install is the next release.
 - **Downloads** (since 2026-11-28): `~/bin/att-downloads.sh` on the VPS prints GitHub's count per
   release file and the site's GoatCounter Download clicks. Subtract the one Linux test click from 11-28.
 - **Look at the chart's two 2.15.0 fixes** (Cody's 2026-11-22 screenshot): the date under the mouse

@@ -271,7 +271,8 @@ namespace AccessibleTrader.Sdk.Models
 
         /// <summary>
         /// Speech template for continuous line/oscillator components.
-        /// Supports {value}, {value:F1}, {value:F2}, {name}, {date} tokens.
+        /// Supports {name}, {type}, {value}, {value:Fn} (any number of decimals), {value:price}, {trend},
+        /// {zone} and {gradient_speech} tokens. There is no date token.
         /// When null, SpeechFormatter uses its generic fallback.
         /// Separate from DefaultSignalSpeechTemplate, which is for marker/dot signal events only.
         /// </summary>
