@@ -58,7 +58,7 @@ public class UpdateMarkerReleaseCheckTests
     [InlineData("webhost-macos", false)]
     public void The_release_check_reads_the_marker_inside_the_zip(string kindInZip, bool passes)
     {
-        string dir = Path.Combine(Path.GetTempPath(), "att-marker-" + Guid.NewGuid().ToString("N"));
+        string dir = TestTemp.NewPath("att-marker-");
         Directory.CreateDirectory(dir);
         try
         {

@@ -25,7 +25,7 @@ public sealed class SettingsUpdatesTabTests : IDisposable
     private static readonly UpdateVersion Running = new(2, 18, 0);
     private static readonly UpdatePackage Server = new(UpdatePackage.KindWebHostWindows, "AccessibleTrader-WebHost-{version}-win-x64.zip");
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-updtab-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-updtab-");
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private readonly BlazorTestHarness _h = new();
     private readonly List<string> _said = new();

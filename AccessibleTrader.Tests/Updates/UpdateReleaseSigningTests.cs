@@ -68,7 +68,7 @@ public class UpdateReleaseSigningTests
     [Fact]
     public void The_manifest_script_lists_every_shipped_file_with_its_hash()
     {
-        string tmp = Path.Combine(Path.GetTempPath(), "att-manifest-" + Guid.NewGuid().ToString("N"));
+        string tmp = TestTemp.NewPath("att-manifest-");
         Directory.CreateDirectory(tmp);
         try
         {

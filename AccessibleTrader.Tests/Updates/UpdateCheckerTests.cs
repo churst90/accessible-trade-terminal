@@ -190,7 +190,7 @@ public class UpdateTypesTests
     [Fact]
     public void A_missing_marker_means_no_updater()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "att-upd-" + Guid.NewGuid().ToString("N"));
+        string dir = TestTemp.NewPath("att-upd-");
         Directory.CreateDirectory(dir);
         try { Assert.Null(UpdatePackage.TryLoad(dir)); }
         finally { Directory.Delete(dir, true); }

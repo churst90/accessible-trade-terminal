@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Three test guards red on local main since the updater (54dea4b2, 2026-12-24), found by a full local run on 2026-12-25 (never pushed, so CI never saw them).** `HostParityTests`: the desktop app's `DesktopAppUpdateHead` and `DesktopUpdateRunner` are listed as intended differences (the WebHost has `WebHostUpdateHead` and `UpdateBackgroundService` in Program.cs). `TestTempScanTests`: eleven updater test files made temp folders with `Path.GetTempPath()`; they now use `TestTemp.NewPath`, which is cleaned up when the run ends. `BunitAsyncSettleGuardTests`: four `InvokeAsync` calls in `UpdateDialogTests` were not awaited; three tests are now async and the `Open` helper blocks. Test-only, no product change. Each guard was already red before the fix, which is its proof. Caveat: wide filters missed all three because none of the filters named them; run the full suite before the 2.19 push.
+
 **Tab rows: one Tab stop, and two focus defects, 2026-12-25 (lane `roving-tabs`, merged to local main, not pushed, not heard).** In six windows (Strategy Manager, Properties,
 Trading Dashboard account tabs, Watchlist, Level Report, Asset Dossier) every `role="tab"` button was its own
 Tab stop. Each now has a roving tabindex (0 on the selected tab, -1 on the rest); Strategy, Properties and

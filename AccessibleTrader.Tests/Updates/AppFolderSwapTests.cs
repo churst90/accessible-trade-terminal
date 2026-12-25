@@ -9,7 +9,7 @@ namespace AccessibleTrader.Tests.Updates;
 /// </summary>
 public class AppFolderSwapTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-swap-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-swap-");
 
     public AppFolderSwapTests() => Directory.CreateDirectory(_root);
 

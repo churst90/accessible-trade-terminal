@@ -26,7 +26,7 @@ public sealed class UpdateDialogTests : IDisposable
     private static readonly UpdateVersion V2 = new(2, 19, 0);
     private static readonly UpdatePackage Server = new(UpdatePackage.KindWebHostWindows, "AccessibleTrader-WebHost-{version}-win-x64.zip");
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-upddlg-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-upddlg-");
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private readonly TestContext _ctx = new();
     private readonly EventBus _bus = new();
@@ -135,7 +135,7 @@ public sealed class UpdateDialogTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => LastFocus() == id, TimeSpan.FromSeconds(5)), $"focus is on {LastFocus()}, not {id}");
 
     private void Open(IRenderedComponent<UpdateDialog> cut, UpdateOffer? offer = null) =>
-        cut.InvokeAsync(() => _bus.Publish(new OpenUpdateWindowEvent(offer ?? Offer())));
+        cut.InvokeAsync(() => _bus.Publish(new OpenUpdateWindowEvent(offer ?? Offer()))).GetAwaiter().GetResult();
 
     // ── Opening ──────────────────────────────────────────────────────────────
 
@@ -197,7 +197,7 @@ public sealed class UpdateDialogTests : IDisposable
     // ── Not on top of work ───────────────────────────────────────────────────
 
     [Fact]
-    public void While_the_user_is_typing_it_waits_says_so_once_and_opens_when_they_stop()
+    public async Task While_the_user_is_typing_it_waits_says_so_once_and_opens_when_they_stop()
     {
         _ctx.JSInterop.Setup<bool>("accessibleTrader.userIsBusy", _ => true).SetResult(true);
         var cut = Render();
@@ -209,22 +209,22 @@ public sealed class UpdateDialogTests : IDisposable
         Assert.Contains(true, _waits);
 
         _ctx.JSInterop.Setup<bool>("accessibleTrader.userIsBusy", _ => true).SetResult(false);
-        cut.InvokeAsync(() => cut.Instance.OnUserIdle());
+        await cut.InvokeAsync(() => cut.Instance.OnUserIdle());
         WaitForFocus("update-title");
         Assert.Single(cut.FindAll("[role=dialog]"));
     }
 
     [Fact]
-    public void Over_another_dialog_it_waits_and_opens_when_that_dialog_closes()
+    public async Task Over_another_dialog_it_waits_and_opens_when_that_dialog_closes()
     {
         var cut = Render();
-        cut.InvokeAsync(() => _bus.Publish(new ModalStateChangedEvent(true, "Settings")));
+        await cut.InvokeAsync(() => _bus.Publish(new ModalStateChangedEvent(true, "Settings")));
         Open(cut);
 
         Assert.Empty(cut.FindAll("[role=dialog]"));
         Assert.Equal("Accessible Trader 2.19.0 is available. It will open when you close this dialog.", Said().Single());
 
-        cut.InvokeAsync(() => _bus.Publish(new ModalStateChangedEvent(false, "Settings")));
+        await cut.InvokeAsync(() => _bus.Publish(new ModalStateChangedEvent(false, "Settings")));
         WaitForFocus("update-title");
         Assert.Single(cut.FindAll("[role=dialog]"));
     }

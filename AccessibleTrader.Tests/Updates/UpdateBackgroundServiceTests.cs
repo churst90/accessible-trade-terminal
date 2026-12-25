@@ -16,7 +16,7 @@ namespace AccessibleTrader.Tests.Updates;
 /// </summary>
 public sealed class UpdateBackgroundServiceTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-updbg-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-updbg-");
     private static readonly UpdatePackage Server = new(UpdatePackage.KindWebHostWindows, "AccessibleTrader-WebHost-{version}-win-x64.zip");
 
     public void Dispose()

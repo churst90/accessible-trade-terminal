@@ -13,7 +13,7 @@ namespace AccessibleTrader.Tests.Updates;
 [UnsupportedOSPlatform("windows")]
 public class StarterScriptUpdateTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-starter-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-starter-");
 
     public StarterScriptUpdateTests() => Directory.CreateDirectory(_root);
 

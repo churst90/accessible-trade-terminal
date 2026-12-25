@@ -16,7 +16,7 @@ namespace AccessibleTrader.Tests.Updates;
 /// </summary>
 public sealed class WebHostUpdateHeadTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-updhead-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-updhead-");
 
     public void Dispose()
     {

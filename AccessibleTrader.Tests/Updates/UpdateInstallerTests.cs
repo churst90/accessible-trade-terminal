@@ -12,7 +12,7 @@ namespace AccessibleTrader.Tests.Updates;
 /// </summary>
 public class UpdateInstallerTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-install-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-install-");
     private static UpdateVersion V(string s) => UpdateVersion.TryParse(s, out var v) ? v : throw new ArgumentException(s);
     private static readonly UpdateVersion V2 = V("2.19.0");
     private static readonly UpdatePackage Linux = new(UpdatePackage.KindWebHostLinux, "AccessibleTrader-WebHost-{version}-linux-x64.zip");

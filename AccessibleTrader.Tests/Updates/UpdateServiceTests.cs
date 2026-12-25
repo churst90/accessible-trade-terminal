@@ -14,7 +14,7 @@ namespace AccessibleTrader.Tests.Updates;
 /// </summary>
 public class UpdateServiceTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "att-updsvc-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = TestTemp.NewPath("att-updsvc-");
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private static readonly UpdateVersion Running = new(2, 18, 0);
     private static readonly UpdateVersion V2 = new(2, 19, 0);
