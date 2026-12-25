@@ -69,7 +69,7 @@ Not verified:
 Left from the pass:
 - [x] The ten unchecked items (Backtest tab, Alerts form, Monitoring and tray, Plugins, theme colours, Appearance preview, Pine colour words, profile pitches, quickstart mouse actions, pattern statistics) were checked and fixed on 2026-12-25; see CHANGES.
 - [x] Custom Script refusal wording: the tab is gated and the message names custom scripts (2026-12-25). Not reachable before either: the Strategy Manager is desktop-only.
-- [ ] Tab rows, left from the 2026-12-25 roving tabindex fix (not heard by Cody on a real screen reader): B3, the Trading Dashboard's arrow path announces counts (not done); B4, Home and End on a tab row do not preventDefault, so the page can scroll (not done). Also from the final review (note N2): if the selected tab is ever not rendered, focus sits on tab 0 with no tab selected, and Home there does nothing, because `TablistNavigator.Target` reads -1 as 0. Not shown to be reachable. The Dashboard's account tab row has no bUnit test (the scan covers its tabindex).
+- [x] Tab rows, left from the 2026-12-25 roving tabindex fix: B3 done 2026-12-25 (the Dashboard's arrow path says the count, with the shown name; bUnit test added); B4 shown already handled by keyboard.js and guarded in Chromium (`TabRowHomeEndBrowserTests`). Still open from the final review (note N2): if the selected tab is ever not rendered, focus sits on tab 0 with no tab selected, and Home there does nothing, because `TablistNavigator.Target` reads -1 as 0. Not shown to be reachable. None of it heard by Cody on a real screen reader.
 - [ ] The chart-pattern rate (8.1 to 9.2 percent) was measured before range detection; measure again if the manual should keep a number.
 - [ ] When 2.19 ships, check the manual's *Settings → Updates* section against what Cody heard.
 
@@ -114,7 +114,7 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 - [ ] Check the native Mac app for C# compile and import; it was not tried.
 - [ ] Hear the C# Import question ("Only import code you trust. Import and run it?") and a close with unsaved text only on the other tab ("Closing: the C# tab has unsaved changes.", then the question naming the tab).
 - [ ] Decide: should Delete also act on the indicator selected in the list, not only the open one? Now it says "Open an indicator from the list first.".
-- [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong); the saved list has no first-letter type-ahead; Escape inside the Pine Set inputs dialog was not checked to cancel only that dialog.
+- [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong). Done 2026-12-25: first-letter type-ahead in the saved list; Escape in Set inputs was already tested to cancel only that dialog.
 - [ ] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
 
 - **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,

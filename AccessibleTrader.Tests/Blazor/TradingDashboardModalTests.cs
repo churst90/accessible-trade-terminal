@@ -99,4 +99,30 @@ public class TradingDashboardModalTests
 
         Assert.Equal(1, BalanceReads(h));
     }
+    [Fact]
+    public void ArrowingTheAccountTabs_SaysTheCount_AsAClickDoes()
+    {
+        // Accessibility lead, 2026-12-25 (B3): a click on an account tab said "Orders, 3", but the
+        // arrow keys went their own way and said nothing, so the count was only for mouse users.
+        using var h = TradableHarness();
+        var said = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(e => { if (e.Message != null) said.Enqueue(e.Message); });
+
+        var cut = h.OpenModal<TradingDashboardModal>(b => b.Publish(new OpenTradingDashboardEvent()));
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#acct-tab-positions")), TimeSpan.FromSeconds(10));
+
+        cut.Find("#acct-tab-positions").Click();
+        Assert.Contains("Positions, 0", said);
+
+        said.Clear();
+        cut.Find("[role=tablist]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
+        cut.WaitForAssertion(() => Assert.Contains("Balances, 0", said), TimeSpan.FromSeconds(5));
+
+        // The order book is not a list of rows: its label, no count, and never the key "Book".
+        said.Clear();
+        cut.Find("[role=tablist]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
+        cut.WaitForAssertion(() => Assert.Contains("Order Book", said), TimeSpan.FromSeconds(5));
+        Assert.DoesNotContain(said, s => s.StartsWith("Book"));
+        Assert.Equal("true", cut.Find("#acct-tab-book").GetAttribute("aria-selected"));
+    }
 }

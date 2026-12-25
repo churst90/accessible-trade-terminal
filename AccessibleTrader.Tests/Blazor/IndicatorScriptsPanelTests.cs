@@ -658,4 +658,36 @@ public class IndicatorScriptsPanelTests
         dispatcher.Dispatch(SystemCommand.CloseModal);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[role='dialog']")));
     }
+    [Fact]
+    public void TypingALetterOnTheSavedList_MovesToTheNextNameStartingWithIt()
+    {
+        // Accessibility review, 2026-12-25: the saved list had no first-letter type-ahead, which a
+        // screen reader user expects of any list. Same letter again walks on and wraps.
+        using var h = new BlazorTestHarness();
+        var tiny = h.PineLibrary.Add(Good).Entry!;
+        var second = h.PineLibrary.Add(Second).Entry!;
+        var third = h.PineLibrary.Add(Good.Replace("Tiny Test", "Trend Test")).Entry!;
+        SeedChart(h);
+        var cut = Open(h);
+        string Selected() => cut.Find("[role=option][aria-selected=true]").Id!;
+        void Type(string k, bool ctrl = false) =>
+            cut.Find("[role=listbox]").KeyDown(new KeyboardEventArgs { Key = k, CtrlKey = ctrl });
+
+        Type("s");
+        cut.WaitForAssertion(() => Assert.Equal($"pine-opt-{second.Id}", Selected()));
+        Type("T");
+        cut.WaitForAssertion(() => Assert.Contains(Selected(), new[] { $"pine-opt-{tiny.Id}", $"pine-opt-{third.Id}" }));
+        string firstT = Selected();
+        Type("t");
+        cut.WaitForAssertion(() => Assert.NotEqual(firstT, Selected()));
+        Assert.Contains(Selected(), new[] { $"pine-opt-{tiny.Id}", $"pine-opt-{third.Id}" });
+        Type("t");
+        cut.WaitForAssertion(() => Assert.Equal(firstT, Selected()));   // wrapped past the S
+
+        // No name starts with Q, and Ctrl+S is not a letter typed: both leave the selection alone.
+        string before = Selected();
+        Type("q");
+        Type("s", ctrl: true);
+        Assert.Equal(before, Selected());
+    }
 }

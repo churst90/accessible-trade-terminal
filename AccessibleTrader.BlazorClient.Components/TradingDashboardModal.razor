@@ -1269,9 +1269,8 @@
         int? target = TablistNavigator.Target(e.Key, current, TabKeys.Length);
         if (target == null) return;
 
-        _accountTab = TabKeys[target.Value];
-        if (_accountTab == "Log") LoadOrderLog();
-        StateHasChanged();
+        // The same path as a click, so an arrow says how many rows the tab holds as a click does.
+        SelectAccountTab(TabKeys[target.Value]);
         await Task.Yield();
         try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", TabIds[target.Value]); }
         catch { /* best-effort focus, as everywhere else */ }
@@ -2246,16 +2245,18 @@
     {
         _accountTab = tab;
         if (tab == "Log") LoadOrderLog();
-        int count = tab switch
+        int? count = tab switch
         {
             "Log"       => _logRows.Count,
             "Positions" => _positions.Count,
             "Orders"    => _openOrders.Count,
             "History"   => _fills.Count,
             "Balances"  => _balances.Count(r => r.Balance.Free > 0 || r.Balance.Locked > 0),
-            _           => 0
+            _           => null    // the order book is not a list of rows to count
         };
-        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, $"{tab}, {count}", true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        // The tab's own label ("Order log", not the key "Log"), so speech says what the screen shows.
+        string label = tab switch { "Log" => "Order log", "Book" => "Order Book", _ => tab };
+        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, count is { } n ? $"{label}, {n}" : label, true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
         StateHasChanged();
     }
 

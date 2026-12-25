@@ -23,6 +23,7 @@ public partial class IndicatorScriptsPanel
             await OpenSelectedAsync();
             return;
         }
+        else if (TypeAheadTarget(e, items, idx) is { } found) next = found;
         else return;
         _selectedId = items[next].Id;
         _deleteArmId = null;
@@ -30,6 +31,23 @@ public partial class IndicatorScriptsPanel
         StateHasChanged();
         await Task.Yield();
         await FocusAsync(OptId(_selectedId));
+    }
+
+    /// <summary>
+    /// First-letter type-ahead, as in a native list: a letter or digit moves to the next saved
+    /// indicator whose name starts with it, after the current one and wrapping, so pressing the
+    /// same letter again walks through every name that starts with it. Null when the key is not
+    /// a single character, is held with Ctrl, Alt or Meta, or no name starts with it (focus stays).
+    /// </summary>
+    private static int? TypeAheadTarget(KeyboardEventArgs e, IReadOnlyList<IndicatorScriptItem> items, int current)
+    {
+        if (e.CtrlKey || e.AltKey || e.MetaKey || e.Key is not { Length: 1 } key || !char.IsLetterOrDigit(key[0])) return null;
+        for (int step = 1; step <= items.Count; step++)
+        {
+            int i = (current + step) % items.Count;
+            if (items[i].Name.StartsWith(key, StringComparison.CurrentCultureIgnoreCase)) return i;
+        }
+        return null;
     }
 
     private async Task OpenSelectedAsync()

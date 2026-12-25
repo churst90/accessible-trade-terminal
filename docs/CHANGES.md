@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-- **A plugin's own reason for an empty chart is heard on the first load** (2026-12-26). A plugin says why it has
+- **A plugin's own reason for an empty chart is heard on the first load** (2026-12-25). A plugin says why it has
   nothing on its error stream ("AssetFeed needs a key"), but that stream was only listened to once live updates
   started, and an empty load stops before they start. So the first load of such a chart said only "No data for
   AEP from AssetFeed. The chart is empty." `DataManager.RefreshDataAsync` now listens to the provider's error
@@ -14,6 +14,24 @@ All notable changes to this project will be documented in this file.
   of reporting still gets "Failed to load data ... Please check connection." Shown with a fake provider, not with
   AssetFeed (its source is not here), and not heard. Guard: `EmptyLoadHonestyTests` (2 new): red before the fix;
   red with the listener removed and with it left subscribed after the load.
+- **Arrowing the Trading Dashboard's account tabs says the count, as a click does** (2026-12-25). Left, Right,
+  Home and End on the Positions/Balances/Orders/Log/Book row selected the tab silently; only a click spoke
+  "Positions, 3". Both now go through one method, and it says the tab's name as shown ("Order log", "Order Book",
+  not the internal key "Log"/"Book"; the book has no count). Not heard. Guard:
+  `TradingDashboardModalTests.ArrowingTheAccountTabs_SaysTheCount_AsAClickDoes`, red with the arrow path silent
+  and with the internal key spoken.
+- **Home and End on a tab row: shown already handled, now guarded** (2026-12-25). The review read the code and
+  said the page could scroll; in Chromium, keyboard.js already cancels Home and End inside any tab row
+  (`ARROW_WIDGET_SELECTOR`). `TabRowHomeEndBrowserTests` (Settings, F12) checks focus, selection and that both
+  keys were cancelled; red with tab rows taken out of that selector.
+- **First-letter type-ahead in the Custom indicators saved list** (2026-12-25). A letter or digit moves to the
+  next saved indicator whose name starts with it, after the current one and wrapping, so the same letter again
+  walks through them; no match, or Ctrl/Alt/Meta held, leaves the selection alone. Not heard. Guard:
+  `IndicatorScriptsPanelTests.TypingALetterOnTheSavedList_MovesToTheNextNameStartingWithIt`, red with the
+  type-ahead removed, with the search starting at the current item, and with Ctrl ignored.
+- Escape in the Pine Set inputs dialog was already shown to cancel only that dialog
+  (`PineGoBarAndNotRunningTests.Escape_closes_only_the_confirm_dialog_first_and_then_the_panel`); the TODO item
+  that said it was unchecked is closed.
 - `IndicatorMetadata.SpeechTemplate`'s comment listed a `{date}` token that never existed; it now lists the tokens
   `SpeechFormatter` really replaces.
 
