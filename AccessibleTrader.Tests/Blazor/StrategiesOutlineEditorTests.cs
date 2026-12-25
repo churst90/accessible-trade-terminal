@@ -2,6 +2,7 @@ using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Strategies;
 using AccessibleTrader.Core.Strategies.Outline;
+using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Plugins;
 using AccessibleTrader.Sdk.Strategies;
 using Bunit;
@@ -266,6 +267,92 @@ public class StrategiesOutlineEditorTests
         Assert.Contains(r.Spoken, s => s.StartsWith("Moved up. Now 1 of 2."));
         r.Cut.Find("#outline-member-remove").Click();
         Assert.Single(r.Cut.FindAll("#outline-members-list [role=option]"));
+    }
+
+    /// <summary>Open the editor with two named lines in the signal catalog, so a member form has something to pick.</summary>
+    private static Rig OpenWithSignals()
+    {
+        var (ctx, _, _, _, bus) = StrategiesModalTests.BuildContext();
+        var catalog = Substitute.For<ISignalCatalog>();
+        catalog.All.Returns(new List<SignalDescriptor>
+        {
+            new("EMA.Fast", "EMA", "Fast", SignalKind.Line, "EMA fast"),
+            new("EMA.Slow", "EMA", "Slow", SignalKind.Line, "EMA slow"),
+        });
+        ctx.Services.AddSingleton(catalog);
+        var lib = (StrategiesModalTests.StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>();
+        lib.Extra.Add(Fixture());
+        StrategiesModalTests.Spoken(bus, out var spoken);
+        var cut = StrategiesModalTests.OpenModal(ctx, bus);
+        cut.Find("#strategies-saved-list [role=option]").Click();
+        return new Rig(ctx, cut, lib, bus, spoken);
+    }
+
+    private static void OpenNewMember(Rig r)
+    {
+        Key(r, "#outline-list-Conditions", "Enter");
+        r.Cut.Find("#outline-member-add-condition").Click();
+        r.Cut.Find("#outline-f-type").Change("signal");
+        r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
+    }
+
+    /// <summary>The line-cross operators ask which line it crosses against; the others never show that blank.</summary>
+    [Theory]
+    [InlineData("CrossesAboveLine")]
+    [InlineData("CrossesBelowLine")]
+    public void A_line_cross_member_asks_which_line_it_crosses_against_and_keeps_the_answer(string op)
+    {
+        var r = OpenWithSignals();
+        OpenNewMember(r);
+        Assert.Empty(r.Cut.FindAll("#outline-f-second"));
+
+        r.Cut.Find("#outline-f-op").Change(op);
+        Assert.NotEmpty(r.Cut.FindAll("#outline-f-second"));
+        Assert.Empty(r.Cut.FindAll("#outline-f-value"));
+
+        r.Cut.Find("#outline-form").Submit();
+        Assert.Contains("Choose the line it crosses against.", r.Spoken);
+        Assert.NotEmpty(r.Cut.FindAll("#outline-f-second"));
+
+        r.Cut.Find("#outline-f-second").Change("EMA.Slow");
+        r.Cut.Find("#outline-form").Submit();                     // back to the condition form
+        r.Cut.Find("#outline-form-apply").Click();
+        r.Cut.Find("#outline-save").Click();
+
+        var leaf = Assert.Single(r.Outlines.Saved["o.one"].Conditions[0].Members).Signal!;
+        Assert.Equal(Enum.Parse<LeafOperator>(op), leaf.Operator);
+        Assert.Equal("EMA.Fast", leaf.SignalDescriptorId);
+        Assert.Equal("EMA.Slow", leaf.SecondSignalDescriptorId);
+    }
+
+    [Fact]
+    public void A_number_operator_asks_for_a_value_and_not_for_a_second_line()
+    {
+        var r = OpenWithSignals();
+        OpenNewMember(r);
+        r.Cut.Find("#outline-f-op").Change("GreaterThan");
+        Assert.NotEmpty(r.Cut.FindAll("#outline-f-value"));
+        Assert.Empty(r.Cut.FindAll("#outline-f-second"));
+    }
+
+    /// <summary>The entry form offers exactly Buy and Sell, and the side chosen is the side saved.</summary>
+    [Fact]
+    public void The_entry_form_offers_buy_and_sell_and_saves_the_side_and_name()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Entries", "Enter");
+        var options = r.Cut.FindAll("#outline-f-side option");
+        Assert.Equal(new[] { "Buy", "Sell" }, options.Select(o => o.GetAttribute("value")).ToArray());
+        Assert.Equal("Buy", r.Cut.Find("#outline-f-side").GetAttribute("value"));
+
+        r.Cut.Find("#outline-f-name").Change("Short the bounce");
+        r.Cut.Find("#outline-f-side").Change("Sell");
+        r.Cut.Find("#outline-form-apply").Click();
+        r.Cut.Find("#outline-save").Click();
+
+        var entry = Assert.Single(r.Outlines.Saved["o.one"].Entries);
+        Assert.Equal(OrderSide.Sell, entry.Side);
+        Assert.Equal("Short the bounce", entry.Name);
     }
 
     [Fact]
