@@ -83,7 +83,7 @@ namespace AccessibleTrader.Tests
             // Chart A loads and computes.
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             // Same shape, different symbol: the series still carry BTC's arrays.
@@ -104,7 +104,7 @@ namespace AccessibleTrader.Tests
 
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             // Same asset, different granularity — the bars underneath the indicator all changed.
@@ -127,7 +127,7 @@ namespace AccessibleTrader.Tests
 
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             // A tick: same identity, one more bar. No new state emission — just fresh data.
@@ -151,7 +151,7 @@ namespace AccessibleTrader.Tests
 
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h") with { IsHeikinAshi = true });
@@ -197,7 +197,7 @@ namespace AccessibleTrader.Tests
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             var bricks = Bricks(4);
@@ -214,7 +214,7 @@ namespace AccessibleTrader.Tests
         {
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(Built(Bricks(4)));
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             // The feed's tick alone: the store has not rebuilt yet, so nothing may compute on
@@ -238,7 +238,7 @@ namespace AccessibleTrader.Tests
         {
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(Built(Bricks(4)));
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             var moved = Bricks(4, lastClose: 103.5);
@@ -256,7 +256,7 @@ namespace AccessibleTrader.Tests
         {
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(Built(Bricks(4), PriceChartStyle.Kagi));
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
@@ -272,7 +272,7 @@ namespace AccessibleTrader.Tests
         {
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(Built(Bricks(4), PriceChartStyle.Renko));
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             store.EmitState(Built(Bricks(4), PriceChartStyle.LineBreak));
@@ -293,7 +293,7 @@ namespace AccessibleTrader.Tests
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -323,7 +323,7 @@ namespace AccessibleTrader.Tests
             var (svc, store, data, spy) = BuildOrchestration();
             store.EmitState(ReadyState("Bitstamp", "BTC/USD", "1h"));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             var hold1 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -360,7 +360,7 @@ namespace AccessibleTrader.Tests
             // fetched at all).
             store.EmitState(WithHeatmap(ReadyState("Bitstamp", "BTC/USD", "1h")));
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             data.BookDelay = TimeSpan.FromMilliseconds(300);
@@ -399,7 +399,7 @@ namespace AccessibleTrader.Tests
             var ready = ReadyState("Bitstamp", "BTC/USD", "1h");
             store.EmitState(ready);
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             // What DataManager.OnFocusedFeedUpdated does for a tick: the bars, then the stamp.
@@ -420,7 +420,7 @@ namespace AccessibleTrader.Tests
             var ready = ReadyState("Bitstamp", "BTC/USD", "1h");
             store.EmitState(ready);
             data.RaiseDataUpdated();
-            await spy.WaitForAnyCallAsync();
+            await spy.WaitForSettledAsync();
             spy.Reset();
 
             var t0 = new DateTime(2026, 11, 23, 23, 0, 0, DateTimeKind.Utc);
@@ -620,6 +620,23 @@ namespace AccessibleTrader.Tests
                 Interlocked.Exchange(ref CancelledFulls, 0);
                 Interlocked.Exchange(ref LastOnlyCalls, 0);
                 while (_called.CurrentCount > 0) _called.Wait(0);
+            }
+
+            /// <summary>
+            /// The first call, and then any pass that trails it: a test's setup must be over before
+            /// <see cref="Reset"/>, or a pass it started is counted against what the test does next.
+            /// One state change can carry two triggers (the built shape and the viewport), and when
+            /// the second arrives after the first pass has begun, it is owed one more pass, which
+            /// waits out <see cref="DataOrchestrationService.MinPassGap"/> and lands about 250 ms
+            /// later. That is the right behaviour, and it was the "A_new_brick" flake: 7 runs in 200
+            /// had the trailing pass, landing just as that test checked that nothing had run
+            /// (2026-12-25).
+            /// </summary>
+            public async Task WaitForSettledAsync()
+            {
+                await WaitForAnyCallAsync();
+                var quiet = DataOrchestrationService.MinPassGap + TimeSpan.FromMilliseconds(250);
+                while (await _called.WaitAsync(quiet)) { }
             }
 
             /// <summary>The recalculation runs on a fire-and-forget task, so the assertions have to

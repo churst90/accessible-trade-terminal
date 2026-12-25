@@ -41,6 +41,15 @@ All notable changes to this project will be documented in this file.
 - Escape in the Pine Set inputs dialog was already shown to cancel only that dialog
   (`PineGoBarAndNotRunningTests.Escape_closes_only_the_confirm_dialog_first_and_then_the_panel`); the TODO item
   that said it was unchecked is closed.
+- **The Renko brick test flake was the test, not the app** (2026-12-25). `A_new_brick...` failed CI on both 2.19.0
+  pushes with "Expected 0, Actual 1" at its "the feed's tick starts nothing" check, about 250 ms in. One state
+  change in its setup carries two triggers (the built shape and the viewport). Usually the second folds into the
+  first pass; when it arrives after that pass has begun, it is owed one more, incremental pass, which waits out
+  the 250 ms gap between passes and so landed just as the test checked that nothing had run. Shown: 7 setups in
+  200 had that trailing pass. The app is right to run it. Every test in the class now waits for its setup to go
+  quiet (`WaitForSettledAsync`) before resetting the counters; a forced trailing pass fails the old wait and passes
+  the new one, and the test is still red with the feed's tick allowed to start a pass on a built chart. The class
+  takes about 17 s instead of 10. Not yet seen on CI.
 - `IndicatorMetadata.SpeechTemplate`'s comment listed a `{date}` token that never existed; it now lists the tokens
   `SpeechFormatter` really replaces.
 
