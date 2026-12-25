@@ -1269,11 +1269,15 @@
         int? target = TablistNavigator.Target(e.Key, current, TabKeys.Length);
         if (target == null) return;
 
-        // The same path as a click, so an arrow says how many rows the tab holds as a click does.
-        SelectAccountTab(TabKeys[target.Value]);
+        // The same path as a click, so an arrow says how many rows the tab holds as a click does; but
+        // the screen reader already reads the tab's name on focus, so the arrow says only the count,
+        // and only after focus has moved, so the two do not talk over each other.
+        string? count = SelectAccountTab(TabKeys[target.Value], speak: false);
         await Task.Yield();
         try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", TabIds[target.Value]); }
         catch { /* best-effort focus, as everywhere else */ }
+        if (count != null)
+            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, char.ToUpperInvariant(count[0]) + count[1..], true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
     }
 
     private bool _isLiveEnvironment;
@@ -2241,23 +2245,34 @@
         return _balances.Where(r => r.Account.Slug == account.Slug).Select(r => r.Balance);
     }
 
-    private void SelectAccountTab(string tab)
+    private void SelectAccountTab(string tab) => SelectAccountTab(tab, speak: true);
+
+    /// <summary>Selects the tab and returns what it holds as a phrase ("3 open orders"), null for the
+    /// order book, which is not a list of rows. A click speaks the tab's shown name with it ("Orders:
+    /// 3 open orders"); the arrow path speaks the phrase itself once focus has moved.</summary>
+    private string? SelectAccountTab(string tab, bool speak)
     {
         _accountTab = tab;
         if (tab == "Log") LoadOrderLog();
-        int? count = tab switch
+        string? count = tab switch
         {
-            "Log"       => _logRows.Count,
-            "Positions" => _positions.Count,
-            "Orders"    => _openOrders.Count,
-            "History"   => _fills.Count,
-            "Balances"  => _balances.Count(r => r.Balance.Free > 0 || r.Balance.Locked > 0),
-            _           => null    // the order book is not a list of rows to count
+            "Log"       => Rows(_logRows.Count, "log entry", "log entries"),
+            "Positions" => Rows(_positions.Count, "position", "positions"),
+            "Orders"    => Rows(_openOrders.Count, "open order", "open orders"),
+            "History"   => Rows(_fills.Count, "fill", "fills"),
+            "Balances"  => Rows(_balances.Count(r => r.Balance.Free > 0 || r.Balance.Locked > 0), "balance", "balances"),
+            _           => null
         };
-        // The tab's own label ("Order log", not the key "Log"), so speech says what the screen shows.
-        string label = tab switch { "Log" => "Order log", "Book" => "Order Book", _ => tab };
-        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, count is { } n ? $"{label}, {n}" : label, true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        if (speak)
+        {
+            // The tab's own label ("Order log", not the key "Log"), so speech says what the screen shows.
+            string label = tab switch { "Log" => "Order log", "Book" => "Order Book", _ => tab };
+            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, count != null ? $"{label}: {count}" : label, true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        }
         StateHasChanged();
+        return count;
+
+        static string Rows(int n, string one, string many) => n switch { 0 => $"no {many}", 1 => $"1 {one}", _ => $"{n} {many}" };
     }
 
     private void Close()

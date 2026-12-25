@@ -690,4 +690,66 @@ public class IndicatorScriptsPanelTests
         Type("s", ctrl: true);
         Assert.Equal(before, Selected());
     }
+
+    [Fact]
+    public void LettersTypedTogether_BuildAPrefix_AndAPauseStartsOver()
+    {
+        // Accessibility review, second round, 2026-12-25: one letter at a time can never reach
+        // "Trend Test" past "Tiny Test" by typing "tr", which a native list allows. Shift+letter is
+        // left alone, because keyboard.js also sends it to the chart's commands.
+        using var h = new BlazorTestHarness();
+        h.PineLibrary.Add(Good);
+        h.PineLibrary.Add(Second);
+        h.PineLibrary.Add(Good.Replace("Tiny Test", "Trend Test"));
+        SeedChart(h);
+        var cut = Open(h);
+        long now = 1_000_000;
+        cut.FindComponent<AccessibleTrader.BlazorClient.Components.IndicatorScriptsPanel>().Instance.TypeAheadNow = () => now;
+        string Selected() => cut.Find("[role=option][aria-selected=true]").TextContent;
+        void Key(string k, bool shift = false) =>
+            cut.Find("[role=listbox]").KeyDown(new KeyboardEventArgs { Key = k, ShiftKey = shift });
+
+        // Stand on the name just before "Tiny Test", so a lone T lands on Tiny, not Trend.
+        var names = cut.FindAll("[role=option]").Select(o => o.TextContent).ToList();
+        int tiny = names.FindIndex(n => n.Contains("Tiny Test"));
+        void StandBeforeTiny()
+        {
+            Key("Home");
+            for (int i = 0; i < (tiny + names.Count - 1) % names.Count; i++) Key("ArrowDown");
+        }
+
+        // T, a pause, then R: the pause started over, and no name starts with R alone.
+        StandBeforeTiny();
+        Key("t");
+        cut.WaitForAssertion(() => Assert.Contains("Tiny Test", Selected()));
+        now += 2_000;
+        Key("r");
+        Assert.Contains("Tiny Test", Selected());
+
+        // T then R together: the prefix "tr" reaches Trend past Tiny.
+        now += 2_000;
+        StandBeforeTiny();
+        Key("t");
+        cut.WaitForAssertion(() => Assert.Contains("Tiny Test", Selected()));
+        now += 100;
+        Key("r");
+        cut.WaitForAssertion(() => Assert.Contains("Trend Test", Selected()));
+
+        // An arrow key starts over too: T, an arrow onto Second, then R at once stays on Second.
+        now += 2_000;
+        StandBeforeTiny();
+        Key("t");
+        cut.WaitForAssertion(() => Assert.Contains("Tiny Test", Selected()));
+        int second = names.FindIndex(n => n.Contains("Second Test"));
+        Key(second == (tiny + 1) % names.Count ? "ArrowDown" : "ArrowUp");
+        cut.WaitForAssertion(() => Assert.Contains("Second Test", Selected()));
+        now += 100;
+        Key("r");
+        Assert.Contains("Second Test", Selected());
+
+        // Shift+T is not typed into the list.
+        now += 2_000;
+        Key("T", shift: true);
+        Assert.Contains("Second Test", Selected());
+    }
 }

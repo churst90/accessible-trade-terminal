@@ -14,21 +14,30 @@ All notable changes to this project will be documented in this file.
   of reporting still gets "Failed to load data ... Please check connection." Shown with a fake provider, not with
   AssetFeed (its source is not here), and not heard. Guard: `EmptyLoadHonestyTests` (2 new): red before the fix;
   red with the listener removed and with it left subscribed after the load.
-- **Arrowing the Trading Dashboard's account tabs says the count, as a click does** (2026-12-25). Left, Right,
-  Home and End on the Positions/Balances/Orders/Log/Book row selected the tab silently; only a click spoke
-  "Positions, 3". Both now go through one method, and it says the tab's name as shown ("Order log", "Order Book",
-  not the internal key "Log"/"Book"; the book has no count). Not heard. Guard:
-  `TradingDashboardModalTests.ArrowingTheAccountTabs_SaysTheCount_AsAClickDoes`, red with the arrow path silent
-  and with the internal key spoken.
+- **Arrowing the Trading Dashboard's account tabs says what the tab holds** (2026-12-25). Left, Right, Home and
+  End on the Positions/Balances/Orders/History/Order log/Order Book row selected the tab silently; only a click
+  spoke "Positions, 3". Now an arrow says just the count as words ("3 open orders", "No positions", "1 log
+  entry"), after focus has moved, because the screen reader already reads the tab's name; the Order Book, which
+  has no rows, adds nothing. A click says the name too ("Orders: 3 open orders", "Order Book"), never the internal
+  key ("Log", "Book"). Wording from the accessibility lead's second look. Not heard: whether the count lands
+  cleanly after the screen reader's own tab announcement is untested. Guard:
+  `TradingDashboardModalTests.ArrowingTheAccountTabs_SaysTheCount_AsAClickDoes`, red with the arrow path silent,
+  with the name spoken on arrow, with the speech sent before focus moves, and with the book speaking.
 - **Home and End on a tab row: shown already handled, now guarded** (2026-12-25). The review read the code and
   said the page could scroll; in Chromium, keyboard.js already cancels Home and End inside any tab row
   (`ARROW_WIDGET_SELECTOR`). `TabRowHomeEndBrowserTests` (Settings, F12) checks focus, selection and that both
   keys were cancelled; red with tab rows taken out of that selector.
-- **First-letter type-ahead in the Custom indicators saved list** (2026-12-25). A letter or digit moves to the
-  next saved indicator whose name starts with it, after the current one and wrapping, so the same letter again
-  walks through them; no match, or Ctrl/Alt/Meta held, leaves the selection alone. Not heard. Guard:
-  `IndicatorScriptsPanelTests.TypingALetterOnTheSavedList_MovesToTheNextNameStartingWithIt`, red with the
-  type-ahead removed, with the search starting at the current item, and with Ctrl ignored.
+- **Type-ahead in the Custom indicators saved list** (2026-12-25). Letters typed within half a second of each other
+  build a prefix and move to the first name starting with it, from the current one on ("tr" reaches "Trend" past
+  "Tiny"); one letter, or the same letter repeated, moves to the next name starting with it and wraps, so T walks
+  through every T; a prefix that matches nothing starts over from the last key. A pause, an arrow key, Home or End
+  starts the typing over. Names are matched without leading spaces. Ctrl, Alt, Meta and Shift letters are left
+  alone (keyboard.js also sends a Shift+letter to the chart's commands, so it must not move the list as well); no
+  match leaves the selection where it is, silently. Not heard. Guards: `IndicatorScriptsPanelTests`
+  `TypingALetterOnTheSavedList_MovesToTheNextNameStartingWithIt` and
+  `LettersTypedTogether_BuildAPrefix_AndAPauseStartsOver`; red with the type-ahead removed, the search starting
+  at the current item, Ctrl or Shift ignored, the prefix removed, the pause never starting over, arrows keeping
+  the typing, and no fallback to the last key.
 - Escape in the Pine Set inputs dialog was already shown to cancel only that dialog
   (`PineGoBarAndNotRunningTests.Escape_closes_only_the_confirm_dialog_first_and_then_the_panel`); the TODO item
   that said it was unchecked is closed.

@@ -104,25 +104,33 @@ public class TradingDashboardModalTests
     {
         // Accessibility lead, 2026-12-25 (B3): a click on an account tab said "Orders, 3", but the
         // arrow keys went their own way and said nothing, so the count was only for mouse users.
+        // Second review: the screen reader already reads the tab's name on focus, so the arrow says
+        // only what the count is, after focus has moved; a click keeps the name.
         using var h = TradableHarness();
-        var said = new System.Collections.Concurrent.ConcurrentQueue<string>();
-        h.EventBus.Subscribe<FeedbackRequestEvent>(e => { if (e.Message != null) said.Enqueue(e.Message); });
+        var said = new System.Collections.Concurrent.ConcurrentQueue<(string Text, string? FocusWas)>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(e =>
+        {
+            if (e.Message != null) said.Enqueue((e.Message, h.FocusedElementIds.LastOrDefault()));
+        });
 
         var cut = h.OpenModal<TradingDashboardModal>(b => b.Publish(new OpenTradingDashboardEvent()));
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#acct-tab-positions")), TimeSpan.FromSeconds(10));
 
         cut.Find("#acct-tab-positions").Click();
-        Assert.Contains("Positions, 0", said);
+        Assert.Contains(said, s => s.Text == "Positions: no positions");
 
         said.Clear();
         cut.Find("[role=tablist]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
-        cut.WaitForAssertion(() => Assert.Contains("Balances, 0", said), TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => Assert.Contains(said, s => s.Text == "No balances"), TimeSpan.FromSeconds(5));
+        Assert.Equal("acct-tab-balances", said.Single(s => s.Text == "No balances").FocusWas);
+        Assert.DoesNotContain(said, s => s.Text.StartsWith("Balances"));
 
-        // The order book is not a list of rows: its label, no count, and never the key "Book".
+        // The order book is not a list of rows: arriving on it adds nothing to the screen reader's
+        // own "Order Book, tab", and it is never the internal key "Book".
         said.Clear();
         cut.Find("[role=tablist]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
-        cut.WaitForAssertion(() => Assert.Contains("Order Book", said), TimeSpan.FromSeconds(5));
-        Assert.DoesNotContain(said, s => s.StartsWith("Book"));
-        Assert.Equal("true", cut.Find("#acct-tab-book").GetAttribute("aria-selected"));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#acct-tab-book").GetAttribute("aria-selected")), TimeSpan.FromSeconds(5));
+        h.WaitForFocus("acct-tab-book");
+        Assert.DoesNotContain(said, s => s.Text.Contains("Book"));
     }
 }

@@ -14,6 +14,7 @@ public partial class IndicatorScriptsPanel
         int idx = items.ToList().FindIndex(s => s.Id == _selectedId);
         if (idx < 0) idx = 0;
         int next = idx;
+        if (e.Key is "ArrowDown" or "ArrowUp" or "Home" or "End") _typed = "";
         if (e.Key == "ArrowDown") next = Math.Min(idx + 1, items.Count - 1);
         else if (e.Key == "ArrowUp") next = Math.Max(idx - 1, 0);
         else if (e.Key == "Home") next = 0;
@@ -33,21 +34,46 @@ public partial class IndicatorScriptsPanel
         await FocusAsync(OptId(_selectedId));
     }
 
+    /// <summary>What has been typed into the list so far, for type-ahead; cleared after a pause
+    /// and by the arrow keys, Home and End.</summary>
+    private string _typed = "";
+    private long _typedAt;
+    /// <summary>The type-ahead clock, in milliseconds; tests replace it to control the pause.</summary>
+    internal Func<long> TypeAheadNow { get; set; } = () => Environment.TickCount64;
+    private const long TypeAheadPauseMs = 500;
+
     /// <summary>
-    /// First-letter type-ahead, as in a native list: a letter or digit moves to the next saved
-    /// indicator whose name starts with it, after the current one and wrapping, so pressing the
-    /// same letter again walks through every name that starts with it. Null when the key is not
-    /// a single character, is held with Ctrl, Alt or Meta, or no name starts with it (focus stays).
+    /// Type-ahead, as in a native list. Letters typed close together build a prefix and move to the
+    /// first name that starts with it, from the current one on ("tr" reaches "Trend" past "Tiny").
+    /// One letter, or the same letter again and again, moves to the next name starting with it,
+    /// after the current one and wrapping, so pressing T walks through every T. A prefix that
+    /// matches nothing starts over from the key just pressed. Null when the key is not a single
+    /// letter or digit, is held with Ctrl, Alt, Meta or Shift (keyboard.js sends a Shift+letter to
+    /// the chart's commands too, so it must not also move the list), or nothing matches.
     /// </summary>
-    private static int? TypeAheadTarget(KeyboardEventArgs e, IReadOnlyList<IndicatorScriptItem> items, int current)
+    private int? TypeAheadTarget(KeyboardEventArgs e, IReadOnlyList<IndicatorScriptItem> items, int current)
     {
-        if (e.CtrlKey || e.AltKey || e.MetaKey || e.Key is not { Length: 1 } key || !char.IsLetterOrDigit(key[0])) return null;
-        for (int step = 1; step <= items.Count; step++)
+        if (e.CtrlKey || e.AltKey || e.MetaKey || e.ShiftKey
+            || e.Key is not { Length: 1 } key || !char.IsLetterOrDigit(key[0])) return null;
+        long now = TypeAheadNow();
+        if (now - _typedAt > TypeAheadPauseMs) _typed = "";
+        _typedAt = now;
+        _typed += key;
+
+        bool oneLetterRepeated = _typed.All(c => char.ToLowerInvariant(c) == char.ToLowerInvariant(_typed[0]));
+        if (!oneLetterRepeated && Find(_typed, from: 0) is { } byPrefix) return byPrefix;
+        _typed = oneLetterRepeated ? _typed : key;
+        return Find(key, from: 1);
+
+        int? Find(string prefix, int from)
         {
-            int i = (current + step) % items.Count;
-            if (items[i].Name.StartsWith(key, StringComparison.CurrentCultureIgnoreCase)) return i;
+            for (int step = from; step < from + items.Count; step++)
+            {
+                int i = (current + step) % items.Count;
+                if (items[i].Name.TrimStart().StartsWith(prefix, StringComparison.CurrentCultureIgnoreCase)) return i;
+            }
+            return null;
         }
-        return null;
     }
 
     private async Task OpenSelectedAsync()
