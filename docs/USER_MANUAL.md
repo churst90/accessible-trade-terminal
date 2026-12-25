@@ -6038,7 +6038,7 @@ link "Release notes for 2.20.0 (opens in browser)", and three buttons:
 - **Skip version 2.20.0** stops offering that version. A newer one is offered as usual.
 
 While it downloads you hear "Downloading Accessible Trader 2.20.0." and then 25, 50 and 75
-percent. **Close window** closes the window while the download carries on; the Updates tab
+percent. **Close update window** closes the window while the download carries on; the Updates tab
 shows it. Escape steps back from the install question, and from the first view it means Not
 now. Keys are ignored for a moment after the window opens, so a key you were already pressing
 cannot choose a button.

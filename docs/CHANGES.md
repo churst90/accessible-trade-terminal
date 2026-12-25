@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Update window: two guards that would have failed CI, 2026-12-25.** Found by a wide filtered test run
+before any push. The update window opens on its heading (the accessibility review's change of
+2026-12-24), but the focus contract still expected Download update; it now expects the heading. The
+button shown while a download runs was named only "Close window", which the generic-name guard refuses;
+it is now "Close update window" (accessibility lead's choice: visible text, no extra label; the
+download-continues sentence is already said and shown). Manual updated. Not heard.
+
 **Pine strategies checked against TradingView's own trade lists, 2026-12-25.** Claude captured the
 Strategy Tester's report for the five conformance scripts, and two probe scripts, from Cody's TradingView
 session (no CSV export was needed), together with the 6537 bars TradingView used (`BITSTAMP:BTCUSD`, 4 hour,
