@@ -190,6 +190,7 @@ public partial class StrategiesModal
 
     private Task OnOutlineSaved(StrategyOutline saved)
     {
+        _exportText = string.Empty;
         _libraryMessage = $"Saved {saved.Name}.";
         _spokenLibrary = _libraryMessage;
         return Task.CompletedTask;
@@ -277,6 +278,7 @@ public partial class StrategiesModal
     private async Task SelectAsync(string id)
     {
         if (id != _selectedId && Guard(() => SelectAsync(id), "opening another strategy")) return;
+        if (id != _selectedId) _exportText = string.Empty;     // the file text belongs to the strategy it was made from
         _selectedId = id;
         _labSpecId = id;
         _askDelete = false;
@@ -435,6 +437,8 @@ public partial class StrategiesModal
     {
         string id = _selectedId;
         string name = SelectedOutline?.Name ?? "The strategy";
+        _spokenLibrary = null;
+        _exportText = string.Empty;
         Coordinator.StopSpec(id);
         StrategyLibrary.Remove(id);
         OutlineLibrary.RemoveOutline(id);
@@ -484,6 +488,7 @@ public partial class StrategiesModal
 
     private void CheckPine()
     {
+        _spokenPine = null;       // the same result twice in a row must be said twice
         var created = PineStrategy.Create(_pineSource);
         _pineProblems = created.Problems;
         _pineStatus = created.Strategy != null
@@ -703,7 +708,9 @@ public partial class StrategiesModal
 
     private void TogglePause(string instanceId, bool isPaused)
     {
+        string name = Coordinator.ActiveStrategies.FirstOrDefault(a => a.InstanceId == instanceId)?.Strategy.Name ?? "The strategy";
         Coordinator.TogglePause(instanceId, isPaused);
+        Speak(FeedbackType.StateChange, isPaused ? $"Resumed {name}." : $"Paused {name}.");
         StateHasChanged();
     }
 
@@ -731,6 +738,7 @@ public partial class StrategiesModal
     /// </summary>
     private void AutoWarmup()
     {
+        _spokenBt = null;
         var (bars, r) = Coordinator.RecommendedWarmup(_selectedId);
         _btMessage = r.Message;
         _btError   = !r.IsSuccess;
@@ -759,6 +767,7 @@ public partial class StrategiesModal
 
     private void WalkForwardFirstHalf()
     {
+        _spokenBt = null;
         var data = Store.State.MarketBars;
         if (data == null || data.Count < 4)
         {
@@ -774,6 +783,7 @@ public partial class StrategiesModal
 
     private void WalkForwardLastHalf()
     {
+        _spokenBt = null;
         var data = Store.State.MarketBars;
         if (data == null || data.Count < 4)
         {
@@ -789,6 +799,7 @@ public partial class StrategiesModal
 
     private void ClearDateRange()
     {
+        _spokenBt = null;
         _btStartDate = null;
         _btEndDate   = null;
         _btMessage   = "Date range cleared. Backtest will use all loaded bars.";
@@ -798,6 +809,7 @@ public partial class StrategiesModal
 
     private async Task CompileAndAddCustomStrategyAsync()
     {
+        _spokenCs = null;
         _customCompiling = true;
         _customScriptMessage = null;
         StateHasChanged();

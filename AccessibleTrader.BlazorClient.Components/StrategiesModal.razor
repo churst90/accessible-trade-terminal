@@ -301,7 +301,7 @@
                     @if (!string.IsNullOrEmpty(_exportText))
                     {
                         <div class="modal-row">
-                            <label for="strategy-export-text">Exported strategy file</label>
+                            <label for="strategy-export-text">Exported strategy file: @_exportFile</label>
                         </div>
                         <textarea id="strategy-export-text" rows="6" readonly style="width: 100%; font-family: monospace;"
                                   aria-describedby="strategy-export-hint">@_exportText</textarea>

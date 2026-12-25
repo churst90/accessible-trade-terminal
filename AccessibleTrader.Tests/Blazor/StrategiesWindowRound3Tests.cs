@@ -1,6 +1,11 @@
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Strategies;
 using Bunit;
+using AccessibleTrader.Sdk.Strategies;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 
 namespace AccessibleTrader.Tests.Blazor;
 
@@ -108,5 +113,145 @@ public class StrategiesWindowRound3Tests
         r.Cut.Find("#outline-form-apply").Click();
         StrategiesOutlineEditorTests.Key(r, "#outline-root", "z", ctrl: true);
         r.Cut.WaitForAssertion(() => Assert.Equal($"outline-opt-limits-{n - 1}", StrategiesOutlineEditorTests.Focused(r).Last()));
+    }
+
+    // ----- 3: the same result twice in a row is spoken twice ---------------------------------------
+
+    private static (Bunit.TestContext Ctx, AngleSharp.Dom.IElement Dummy, IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal> Cut, List<string> Said,
+        StrategiesModalTests.StubCoordinator Coord) Window(bool withBars = false)
+    {
+        var bars = Enumerable.Range(0, 50).Select(i => new Ohlcv(new DateTime(2024, 1, 1).AddDays(i), 100, 101, 99, 100, 1000)).ToList();
+        var state = withBars ? WorkspaceState.Initial with { Data = new TimeSeriesBuffer<Ohlcv>(bars) }
+                             : WorkspaceState.Initial;
+        var (ctx, coord, _, _, bus) = StrategiesModalTests.BuildContext(new[] { StrategiesModalTests.PickSeed() }, state);
+        StrategiesModalTests.Spoken(bus, out var said);
+        var cut = StrategiesModalTests.OpenModal(ctx, bus);
+        return (ctx, null!, cut, said, (StrategiesModalTests.StubCoordinator)coord);
+    }
+
+    private static void ClickTwiceAndExpectTwoSpeeches(IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal> cut, List<string> said, Func<AngleSharp.Dom.IElement> button, string text)
+    {
+        cut.WaitForAssertion(() => button().Click());
+        cut.WaitForAssertion(() => Assert.Equal(1, said.Count(x => x == text)));
+        cut.WaitForAssertion(() => button().Click());
+        cut.WaitForAssertion(() => Assert.Equal(2, said.Count(x => x == text)));
+    }
+
+    [Theory]
+    [InlineData("Walk-fwd: first half", "Walk-forward range: first half (2024-01-01 to 2024-01-26).")]
+    [InlineData("Walk-fwd: last half", "Walk-forward range: last half (2024-01-26 to 2024-02-19).")]
+    [InlineData("Clear range", "Date range cleared. Backtest will use all loaded bars.")]
+    public void The_backtest_range_buttons_speak_again_when_pressed_again(string label, string text)
+    {
+        var (_, _, cut, said, _) = Window(withBars: true);
+        ClickTwiceAndExpectTwoSpeeches(cut, said, () => cut.FindAll("button").First(b => b.TextContent.Trim() == label), text);
+    }
+
+    [Fact]
+    public void Auto_warmup_speaks_again_when_pressed_again()
+    {
+        var (_, _, cut, said, coord) = Window();
+        coord.WarmupMessage = "Warmup set to 60 bars.";
+        ClickTwiceAndExpectTwoSpeeches(cut, said, () => cut.FindAll("button").First(b => b.TextContent.Trim() == "Auto"), "Warmup set to 60 bars.");
+    }
+
+    [Fact]
+    public void Checking_Pine_speaks_again_when_pressed_again()
+    {
+        var (_, _, cut, said, _) = Window();
+        cut.Find("#strategies-tab-pine").Click();
+        cut.Find("#strategies-pine-source").Input("not a strategy");
+        string expect = null!;
+        cut.Find("#strategies-pine-check").Click();
+        expect = cut.WaitForElement("#strategies-pine-status").TextContent.Trim();
+        cut.WaitForAssertion(() => Assert.Equal(1, said.Count(x => x == expect)));
+        cut.Find("#strategies-pine-check").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, said.Count(x => x == expect)));
+    }
+
+    [Fact]
+    public void Compiling_a_custom_strategy_speaks_again_when_the_result_repeats()
+    {
+        var (_, _, cut, said, coord) = Window();
+        coord.CompileMessage = "Added Custom One.";
+        cut.Find("#strategies-tab-cs").Click();
+        cut.WaitForAssertion(() => cut.FindAll("button").First(b => b.TextContent.Contains("Compile")).Click());
+        cut.WaitForAssertion(() => Assert.Equal(1, said.Count(x => x == "Added Custom One.")));
+        cut.Find("#strategies-tab-cs").Click();
+        cut.WaitForAssertion(() => cut.FindAll("button").First(b => b.TextContent.Contains("Compile")).Click());
+        cut.WaitForAssertion(() => Assert.Equal(2, said.Count(x => x == "Added Custom One.")));
+    }
+
+    [Fact]
+    public void Deleting_two_strategies_with_the_same_name_speaks_both_times()
+    {
+        var r = StrategiesOutlineEditorTests.Open(StrategiesOutlineEditorTests.Fixture("o.a", "Same"), StrategiesOutlineEditorTests.Fixture("o.b", "Same"), StrategiesOutlineEditorTests.Fixture("o.c", "Other"));
+        r.Cut.Find("#strategies-delete").Click();
+        r.Cut.Find("#strategies-delete-confirm").Click();
+        r.Cut.WaitForAssertion(() => Assert.Equal(1, r.Spoken.Count(x => x == "Deleted Same.")));
+        r.Cut.FindAll("#strategies-saved-list [role=option]").First(o => o.TextContent.Contains("Same")).Click();
+        r.Cut.Find("#strategies-delete").Click();
+        r.Cut.Find("#strategies-delete-confirm").Click();
+        r.Cut.WaitForAssertion(() => Assert.Equal(2, r.Spoken.Count(x => x == "Deleted Same.")));
+    }
+
+    // ----- 4: small items --------------------------------------------------------------------------
+
+    private static ActiveStrategy Running(string instance, string id, string name, bool paused = false)
+    {
+        var st = NSubstitute.Substitute.For<AccessibleTrader.Sdk.Strategies.ITradingStrategy>();
+        st.Id.Returns(id); st.Name.Returns(name);
+        st.GetMetrics().Returns(new StrategyMetrics(0, 0, 0, 0, 0, 0));
+        return new ActiveStrategy(instance, st, new Dictionary<string, object>(), StrategyExecutionMode.Suggestion, paused, "BTCUSDT", id);
+    }
+
+    [Theory]
+    [InlineData(false, "Paused Outline one.")]
+    [InlineData(true, "Resumed Outline one.")]
+    public void Pause_and_Resume_say_what_they_did(bool startsPaused, string text)
+    {
+        var r = StrategiesOutlineEditorTests.Open();
+        ((StrategiesModalTests.StubCoordinator)r.Ctx.Services.GetRequiredService<IStrategyModalCoordinator>()).Active.Add(Running("i1", "o.one", "Outline one", startsPaused));
+        r.Cut.Render();
+        r.Cut.Find("#strategies-pause-i1").Click();
+        r.Cut.WaitForAssertion(() => Assert.Contains(text, r.Spoken));
+    }
+
+    [Fact]
+    public void The_export_box_label_names_the_file_it_holds()
+    {
+        var r = StrategiesOutlineEditorTests.Open();
+        r.Cut.Find("#strategies-export-selected").Click();
+        Assert.Equal("Exported strategy file: strategy-outline-one.json", r.Cut.Find("label[for=strategy-export-text]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void The_export_box_goes_away_when_another_strategy_is_chosen()
+    {
+        var r = StrategiesOutlineEditorTests.Open(StrategiesOutlineEditorTests.Fixture("o.a", "A"), StrategiesOutlineEditorTests.Fixture("o.b", "B"));
+        r.Cut.Find("#strategies-export-selected").Click();
+        Assert.NotEmpty(r.Cut.FindAll("#strategy-export-text"));
+        r.Cut.FindAll("#strategies-saved-list [role=option]").First(o => !o.GetAttribute("aria-selected")!.Equals("true")).Click();
+        r.Cut.WaitForAssertion(() => Assert.Empty(r.Cut.FindAll("#strategy-export-text")));
+    }
+
+    [Fact]
+    public void The_export_box_goes_away_when_the_exported_strategy_is_deleted()
+    {
+        var r = StrategiesOutlineEditorTests.Open(StrategiesOutlineEditorTests.Fixture("o.a", "A"), StrategiesOutlineEditorTests.Fixture("o.b", "B"));
+        r.Cut.Find("#strategies-export-selected").Click();
+        r.Cut.Find("#strategies-delete").Click();
+        r.Cut.Find("#strategies-delete-confirm").Click();
+        r.Cut.WaitForAssertion(() => Assert.Empty(r.Cut.FindAll("#strategy-export-text")));
+    }
+
+    [Fact]
+    public void The_export_box_goes_away_when_the_exported_strategy_is_saved_with_changes()
+    {
+        var r = StrategiesOutlineEditorTests.Open();
+        r.Cut.Find("#strategies-export-selected").Click();
+        StrategiesOutlineEditorTests.Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
+        r.Cut.Find("#outline-save").Click();
+        r.Cut.WaitForAssertion(() => Assert.Empty(r.Cut.FindAll("#strategy-export-text")));
     }
 }

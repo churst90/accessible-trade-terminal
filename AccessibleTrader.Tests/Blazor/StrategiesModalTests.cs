@@ -64,8 +64,10 @@ public class StrategiesModalTests
         public StrategyCoordinatorResult TogglePause(string instanceId, bool currentlyPaused) =>
             StrategyCoordinatorResult.Ok("");
 
+        public string WarmupMessage = "";
+        public string CompileMessage = "";
         public (int RecommendedBars, StrategyCoordinatorResult Result) RecommendedWarmup(string specId) =>
-            (0, StrategyCoordinatorResult.Ok(""));
+            (0, StrategyCoordinatorResult.Ok(WarmupMessage));
 
         public Task<(BacktestResult? Result, StrategyCoordinatorResult Status)> RunBacktestAsync(
             string specId, IReadOnlyList<Ohlcv> data, BacktestConfig config, WorkspaceState state) =>
@@ -73,7 +75,7 @@ public class StrategiesModalTests
                 (null, StrategyCoordinatorResult.Ok("")));
 
         public Task<StrategyCoordinatorResult> CompileAndAddStrategyAsync(string code, StrategyExecutionMode execMode) =>
-            Task.FromResult(StrategyCoordinatorResult.Ok(""));
+            Task.FromResult(StrategyCoordinatorResult.Ok(CompileMessage));
     }
 
     // ── In-memory IStrategyLibrary backed by a list ──────────────────────

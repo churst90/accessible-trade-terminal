@@ -101,7 +101,7 @@ public class StrategiesExportTests
         var box = r.Cut.Find("#strategy-export-text");
         Assert.NotNull(box.GetAttribute("readonly"));
         Assert.Equal("strategy-export-hint", box.GetAttribute("aria-describedby"));
-        Assert.Equal("Exported strategy file", r.Cut.Find("label[for=strategy-export-text]").TextContent.Trim());
+        Assert.StartsWith("Exported strategy file", r.Cut.Find("label[for=strategy-export-text]").TextContent.Trim());
     }
 
     [Fact]
