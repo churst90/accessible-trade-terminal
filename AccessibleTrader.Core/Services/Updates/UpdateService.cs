@@ -4,6 +4,9 @@ namespace AccessibleTrader.Core.Services.Updates;
 /// <param name="InstallsItself">False for the Mac app, which offers the download page instead.</param>
 public sealed record UpdateOffer(UpdateVersion Version, UpdateVersion Running, Uri? Notes, bool InstallsItself);
 
+/// <summary>Opens the update window in this terminal (its window publishes it on its own bus).</summary>
+public sealed record OpenUpdateWindowEvent(UpdateOffer Offer);
+
 public enum UpdatePhase { Idle, Checking, Downloading, Installing, Failed }
 
 /// <summary>
@@ -101,10 +104,15 @@ public sealed class UpdateService
     public UpdateStatus Status { get; private set; }
     public event Action? Changed;
 
+    /// <summary>True once <see cref="LoadAsync"/> has read the state, so the startup window can be offered.</summary>
+    public bool IsLoaded { get; private set; }
+
     /// <summary>Reads <c>update-state.json</c> so the tab and the startup window have it.</summary>
     public async Task LoadAsync()
     {
-        Set(Status with { State = await _store.ReadAsync().ConfigureAwait(false) });
+        var state = await _store.ReadAsync().ConfigureAwait(false);
+        IsLoaded = true;
+        Set(Status with { State = state });
     }
 
     /// <summary>

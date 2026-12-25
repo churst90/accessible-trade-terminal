@@ -60,6 +60,9 @@ public sealed class UpdateHub : IUpdatePresenter
         return new Detach(this, window);
     }
 
+    /// <summary>How many windows are attached (for tests).</summary>
+    internal int AttachedCount { get { lock (_gate) return _windows.Count; } }
+
     private IUpdateWindow[] Windows()
     {
         lock (_gate) return _windows.ToArray();

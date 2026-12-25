@@ -178,7 +178,10 @@ namespace AccessibleTrader.Core.Services.Input
         private void OnModalStackChanged(ModalStackChange change)
         {
             _spokenNudgeRefusal = null;   // a different dialog on top is a different refusal
-            if (!change.IsOpen && change.Stack.Count == 0)
+            // The update window opens unasked; closing it puts focus back where the user was,
+            // which keyboard.js does (ModalStack.ReturnsFocusItself).
+            if (!change.IsOpen && change.Stack.Count == 0
+                && !(change.ModalName != null && ModalStack.ReturnsFocusItself.Contains(change.ModalName)))
                 _eventBus.Publish(new RequestChartFocusEvent());
         }
 

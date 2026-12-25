@@ -62,6 +62,17 @@ namespace AccessibleTrader.Core.Services.Input
             _sub = bus.Subscribe<ModalStateChangedEvent>(Apply);
         }
 
+        /// <summary>The update window's modal name (docs/UPDATER_DESIGN.md section 4).</summary>
+        public const string UpdateWindow = "Update available";
+
+        /// <summary>
+        /// Dialogs that open without the user asking. When the last one closes, focus goes back
+        /// to where the user was, not to the chart: keyboard.js does that (its
+        /// <c>_returnsFocusItself</c> names the same ones) and <see cref="CommandDispatcher"/>
+        /// does not send focus to the chart for them.
+        /// </summary>
+        public static readonly IReadOnlySet<string> ReturnsFocusItself = new HashSet<string> { UpdateWindow };
+
         /// <summary>Number of open modals.</summary>
         public int Count { get { lock (_lock) return _open.Count; } }
 

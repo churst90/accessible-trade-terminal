@@ -197,7 +197,8 @@ window.accessibleTrader = {
      * the removed modal opened, provided that element is still rendered and inside the
      * dialog now on top; otherwise the top dialog's labelling heading. When the LAST
      * modal closes nothing is done here — CommandDispatcher publishes
-     * RequestChartFocusEvent and the chart takes focus, as before.
+     * RequestChartFocusEvent and the chart takes focus, as before — except for a dialog
+     * in _returnsFocusItself, which goes back to where the user was.
      */
     setModalStack: function (names) {
         names = Array.isArray(names) ? names.map(n => (n === null || n === undefined) ? null : String(n)) : [];
@@ -235,6 +236,28 @@ window.accessibleTrader = {
         this._applyBackgroundInert();
 
         if (removed && next.length > 0) this._returnFocusAfterClose(removed);
+        else if (removed && this._returnsFocusItself.indexOf(removed.name) >= 0) this._returnFocusToPage(removed);
+    },
+
+    /**
+     * Dialogs that open without the user asking: the update window. When the last one closes,
+     * focus goes back to where the user was, not to the chart (CommandDispatcher leaves these
+     * to this; ModalStack.ReturnsFocusItself names the same ones).
+     */
+    _returnsFocusItself: ['Update available'],
+
+    /** Back to the element that had focus when the dialog opened, or to the chart if it is gone. */
+    _returnFocusToPage: function (removed) {
+        const target = removed.returnTo;
+        const usable = target && target.isConnected && target.focus && target !== document.body
+                    && !(target.hasAttribute && target.hasAttribute('disabled'))
+                    && target.getClientRects().length > 0
+                    && !this._visibleDialogs().some(dlg => dlg.contains(target));
+        if (usable) {
+            target.focus();
+            if (document.activeElement === target) return;
+        }
+        this.focusElement('chart-interact-zone');
     },
 
     /**
@@ -1380,5 +1403,75 @@ window.accessibleTrader = {
         this._keyCapture = null;
         this._keyCaptureTarget = null;
         this._keyCaptureBlur = null;
+    },
+
+    // ── The update window: when it may open (docs/UPDATER_DESIGN.md section 4) ──────────────
+    // It does not open on top of work: not while a text field has focus or within 2 seconds of
+    // a key. .NET asks userIsBusy() before opening; while an offer waits, updateWait() calls
+    // back once the field loses focus or the keys go quiet, and the dialog asks again.
+    _lastKeyAt: 0,
+    _updateRef: null,
+    _updateQuiet: null,
+
+    /** True while a text field has focus or a key was pressed in the last 2 seconds. */
+    userIsBusy: function () {
+        return this._inTextField(document.activeElement) || (Date.now() - this._lastKeyAt) < 2000;
+    },
+
+    _inTextField: function (el) {
+        if (!el || el === document.body) return false;
+        if (el.isContentEditable) return true;
+        const tag = el.tagName;
+        if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if (tag !== 'INPUT') return false;
+        const type = (el.getAttribute('type') || 'text').toLowerCase();
+        return ['button', 'checkbox', 'radio', 'submit', 'reset', 'range', 'color', 'file', 'image'].indexOf(type) < 0;
+    },
+
+    /**
+     * Registers the update window once per page: key times, whether the page is visible
+     * (reported through OnPageVisible), and the wake-up while an offer waits. Returns whether
+     * the page is visible now.
+     */
+    updateWatch: function (dotNetRef) {
+        this._updateRef = dotNetRef;
+        if (!this._updateWatching) {
+            this._updateWatching = true;
+            const self = this;
+            document.addEventListener('keydown', function () {
+                self._lastKeyAt = Date.now();
+                if (self._updateWaiting) {
+                    clearTimeout(self._updateQuiet);
+                    self._updateQuiet = setTimeout(function () { self._updateWake(); }, 2100);
+                }
+            }, true);
+            document.addEventListener('focusout', function (e) {
+                if (self._updateWaiting && self._inTextField(e.target))
+                    setTimeout(function () { self._updateWake(); }, 0);
+            }, true);
+            document.addEventListener('visibilitychange', function () {
+                const ref = self._updateRef;
+                if (ref) ref.invokeMethodAsync('OnPageVisible', document.visibilityState === 'visible').catch(function () { });
+            });
+        }
+        return document.visibilityState === 'visible';
+    },
+
+    /** An offer is waiting (true) or not (false). */
+    updateWait: function (waiting) {
+        this._updateWaiting = !!waiting;
+        if (!waiting) clearTimeout(this._updateQuiet);
+    },
+
+    _updateWake: function () {
+        if (!this._updateWaiting || this.userIsBusy()) return;
+        const ref = this._updateRef;
+        if (ref) ref.invokeMethodAsync('OnUserIdle').catch(function () { });
+    },
+
+    updateUnwatch: function () {
+        this._updateRef = null;
+        this._updateWaiting = false;
+        clearTimeout(this._updateQuiet);
     }
 };

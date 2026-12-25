@@ -111,6 +111,10 @@ public sealed class UpdateChecker
         _latest = latest ?? LatestUri;
     }
 
+    /// <summary>The release's page on GitHub, where the Mac app's update window sends the user (section 6).</summary>
+    public static Uri ReleasePage(UpdateVersion v) =>
+        new("https://github.com/churst90/accessible-trade-terminal/releases/tag/v" + v);
+
     public static Uri AssetUri(string tag, string file) =>
         new(ReleaseDownloadBase + Uri.EscapeDataString(tag) + "/" + Uri.EscapeDataString(file));
 

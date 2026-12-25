@@ -112,6 +112,11 @@ public class ModalFocusTargetContractTests
             + "from the modal never having focused anything of its own. THIS IS M11."),
         new("WithdrawModal",         "withdraw-asset",
             "money dialog, same shape as Wallet: the asset picker gates every field below it"),
+
+        // --- Opens on its action: the dialog opened unasked and has one thing to offer. ---
+        new("UpdateDialog",          "update-download",
+            "opens without being asked; its name and described-by sentence say it all, and Download "
+            + "update is what Cody asked it for (docs/UPDATER_DESIGN.md section 4)"),
     };
 
     private static DeclaredFocusTarget For(string modal) => Declared.Single(d => d.Modal == modal);

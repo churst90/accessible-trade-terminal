@@ -171,6 +171,9 @@
     <AssetDossierModal />
     <ThemeEditorModal />
     <LabelTextModal />
+    @* The update window: only on a copy of the terminal that installed itself, never in the demo
+       or on the hosted site (the updater is not registered there either). *@
+    @if (Demo.Mode == HostMode.Full) { <UpdateDialog /> }
 
     @* ARIA LIVE DOUBLE BUFFER — the app's ONE announcing channel.
        Two assertive regions swap on each spoken phrase so that identical strings are

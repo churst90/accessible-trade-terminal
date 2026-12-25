@@ -98,6 +98,8 @@ public static class ModalCatalog
         new("WalletModal",           c => c.RenderComponent<WalletModal>(),           b => b.Publish(new OpenWalletEvent()), SeedChartState),
         new("WatchlistModal",        c => c.RenderComponent<WatchlistModal>(),        b => b.Publish(new OpenWatchlistEvent()), SeedChartState),
         new("WithdrawModal",         c => c.RenderComponent<WithdrawModal>(),         b => b.Publish(new OpenWithdrawEvent()), SeedChartState),
+        new("UpdateDialog",          c => c.RenderComponent<UpdateDialog>(),          b => b.Publish(new AccessibleTrader.Core.Services.Updates.OpenUpdateWindowEvent(
+                                         new(new(2, 19, 0), new(2, 18, 0), new Uri("https://example.com/notes"), true)))),
     };
 
     public static readonly IReadOnlyList<BareCase> BareComponents = new BareCase[]

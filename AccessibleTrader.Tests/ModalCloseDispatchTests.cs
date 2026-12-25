@@ -124,6 +124,37 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void ChartFocus_IsNotRequested_WhenTheUpdateWindowClosesLast()
+        {
+            // The update window opens unasked, over whatever the user was in; closing it must
+            // put them back there (keyboard.js), not on the chart.
+            var (_, bus, _) = BuildDispatcher();
+            var focusRequests = new List<RequestChartFocusEvent>();
+            bus.Subscribe<RequestChartFocusEvent>(focusRequests.Add);
+
+            bus.Publish(new ModalStateChangedEvent(true, ModalStack.UpdateWindow));
+            bus.Publish(new ModalStateChangedEvent(false, ModalStack.UpdateWindow));
+            Assert.Empty(focusRequests);
+
+            // Any other last close still goes to the chart.
+            bus.Publish(new ModalStateChangedEvent(true, "Settings"));
+            bus.Publish(new ModalStateChangedEvent(false, "Settings"));
+            Assert.Single(focusRequests);
+        }
+
+        [Fact]
+        public void The_dialogs_that_return_focus_themselves_are_the_same_in_keyboard_js()
+        {
+            string js = File.ReadAllText(Path.Combine(RepoPaths.RepoRoot(), "AccessibleTrader.BlazorClient.Components",
+                "wwwroot", "js", "keyboard.js"));
+            var m = System.Text.RegularExpressions.Regex.Match(js, @"_returnsFocusItself:\s*\[([^\]]*)\]");
+            Assert.True(m.Success, "keyboard.js has no _returnsFocusItself list");
+            var names = System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, "'([^']*)'")
+                .Select(x => x.Groups[1].Value).OrderBy(x => x).ToArray();
+            Assert.Equal(ModalStack.ReturnsFocusItself.OrderBy(x => x).ToArray(), names);
+        }
+
+        [Fact]
         public void EscapeAsCancelDrawing_ReroutesToCloseModal_WhenModalOpen()
         {
             var (dispatcher, bus, captured) = BuildDispatcher();

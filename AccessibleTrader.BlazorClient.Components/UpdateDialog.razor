@@ -1,0 +1,336 @@
+@*
+    The update window (docs/UPDATER_DESIGN.md section 4; Cody, 2026-12-24: "if open, an update
+    modal should appear ... the modal should have a "download update" button so the user doesn't
+    need to go into the settings").
+
+    It opens without the user asking, so three things differ from the other dialogs:
+      • It does not open on top of work. While a text field has focus, another dialog is open or
+        a key was pressed in the last 2 seconds, it waits and says so once; it opens when a dialog
+        closes, the field loses focus or the keys go quiet (keyboard.js updateWait), never on a timer.
+      • Keys are ignored for 400 ms after it opens, so a keystroke already in flight cannot press
+        Download update.
+      • On close, focus goes back to where the user was, not to the chart (ModalStack.ReturnsFocusItself).
+
+    Download update asks first, in this same dialog: "Install Accessible Trader X? ..." with
+    Install now and Cancel. Escape steps back from that question, then means Not now. While the
+    download runs, Escape closes the window and the download goes on; the Updates tab shows it.
+*@
+@inherits ModalBase
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Core.Services.Input
+@using AccessibleTrader.Core.Services.Updates
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@if (_isVisible && _offer != null)
+{
+    <div class="modal-overlay" role="none">
+        <div class="modal-content" role="dialog" data-modal-name="Update available" aria-modal="true"
+             aria-labelledby="update-title" aria-describedby="update-desc"
+             style="max-width: 520px;">
+
+            <h2 id="update-title" tabindex="-1">Update available</h2>
+
+            <p id="update-desc">@OfferSentence(_offer)</p>
+
+            @if (_offer.Notes != null)
+            {
+                <p><a href="@_offer.Notes" target="_blank" rel="noopener noreferrer">Release notes for @_offer.Version (opens in browser)</a></p>
+            }
+
+            @if (_step == Step.Confirm)
+            {
+                <p id="update-confirm" tabindex="-1">@ConfirmSentence(_offer.Version)</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="update-cancel-install" @onclick="CancelConfirm">Cancel, do not install</button>
+                    <button type="button" id="update-install" class="primary" @onclick="InstallNow">Install now</button>
+                </div>
+            }
+            else if (_step == Step.Working)
+            {
+                <p id="update-progress" tabindex="-1">@(Progress ?? $"Downloading Accessible Trader {_offer.Version}.")</p>
+                <p style="color:var(--text-muted); font-size:0.9em;">@WorkingNote</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="update-close" @onclick="CloseWhileWorking">Close window</button>
+                </div>
+            }
+            else
+            {
+                @if (Failure is { } failed)
+                {
+                    <p id="update-progress">@failed</p>
+                }
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; flex-wrap:wrap;">
+                    <button type="button" id="update-skip" @onclick="SkipVersion">Skip version @_offer.Version</button>
+                    <button type="button" id="update-not-now" @onclick="NotNow">Not now</button>
+                    @if (_offer.InstallsItself)
+                    {
+                        <button type="button" id="update-download" class="primary" @onclick="Download">Download update</button>
+                    }
+                    else
+                    {
+                        <a id="update-download" class="primary" href="@UpdateChecker.ReleasePage(_offer.Version)"
+                           target="_blank" rel="noopener noreferrer" @onclick="OpenedDownloadPage">Open download page (opens in browser)</a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    internal enum Step { Offer, Confirm, Working }
+
+    /// <summary>How long keys are ignored after the window opens.</summary>
+    internal static TimeSpan KeyGuard = TimeSpan.FromMilliseconds(400);
+
+    internal const string WorkingNote = "Closing this window does not stop the download. The Updates tab in Settings shows its progress.";
+    internal const string ClosedWhileWorking = "The download continues. The Updates tab in Settings shows its progress.";
+
+    internal static string OfferSentence(UpdateOffer o) => $"Accessible Trader {o.Version} is available. You have {o.Running}.";
+
+    internal static string ConfirmSentence(UpdateVersion v) =>
+        $"Install Accessible Trader {v}? The terminal will close and open again. Your session and open orders are kept.";
+
+    internal static string WaitSentence(UpdateVersion v, bool forDialog) => forDialog
+        ? $"Accessible Trader {v} is available. It will open when you close this dialog."
+        : $"Accessible Trader {v} is available. It will open when you finish typing.";
+
+    internal static string SkippedSentence(UpdateVersion v) =>
+        $"Version {v} will not be offered again. Stop skipping is on the Updates tab in Settings.";
+
+    private UpdateService? _updates;
+    private UpdateHub? _hub;
+    private ModalStack? _modals;
+    private IEarconService? _earcons;
+    private IDisposable? _attached;
+    private DotNetObjectReference<UpdateDialog>? _self;
+
+    private UpdateOffer? _offer;        // the one shown
+    private UpdateOffer? _pending;      // waiting for the user to finish what they are doing
+    private string? _waitSaidFor;       // the version whose wait sentence was spoken
+    private Step _step;
+    private DateTime _openedAt;
+    private bool _startupOffered;
+    private volatile bool _pageVisible;
+
+    // A literal, as the modal contract scan reads it; UpdateDialogTests pins it to ModalStack.UpdateWindow,
+    // the name the chart-focus exception and keyboard.js match on.
+    protected override string ModalName => "Update available";
+
+    private string? Progress => _updates?.Status.Progress;
+
+    private string? Failure => _updates?.Status is { Phase: UpdatePhase.Failed, Progress: { } p } ? p : null;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _updates = Services.GetService<UpdateService>();
+        _hub = Services.GetService<UpdateHub>();
+        _modals = Services.GetService<ModalStack>();
+        _earcons = Services.GetService<IEarconService>();
+        _eventSub = EventBus.Subscribe<OpenUpdateWindowEvent>(e => InvokeAsync(() => TryOpenAsync(e.Offer)));
+        if (_updates != null) _updates.Changed += OnUpdatesChanged;
+        if (_modals != null) _modals.Changed += OnModalsChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _updates is not { Enabled: true } || _hub == null) return;
+        _self = DotNetObjectReference.Create(this);
+        try { _pageVisible = await JSRuntime.InvokeAsync<bool>("accessibleTrader.updateWatch", _self); }
+        catch { _pageVisible = true; /* no JS: assume the user can see the window */ }
+        _attached = _hub.Attach(new Window(this));
+        await OfferAtStartupAsync();
+    }
+
+    /// <summary>The window at startup, once the state is read (docs/UPDATER_DESIGN.md section 4).</summary>
+    private async Task OfferAtStartupAsync()
+    {
+        if (_startupOffered || _updates is not { IsLoaded: true }) return;
+        _startupOffered = true;
+        if (_updates.OfferAtStartup() is { } o) await TryOpenAsync(o);
+    }
+
+    private void OnUpdatesChanged() => InvokeAsync(async () =>
+    {
+        if (_updates == null) return;
+        await OfferAtStartupAsync();
+        // Not now in another tab, or Skip: drop what this window is waiting to show or showing.
+        var still = _updates.OfferAtStartup()?.Version;
+        if (_pending != null && _pending.Version != still) StopWaiting();
+        if (_isVisible && _step == Step.Offer && _offer != null && _offer.Version != still
+            && _updates.Status.Phase is not (UpdatePhase.Downloading or UpdatePhase.Installing))
+            CloseModal();
+        StateHasChanged();
+    });
+
+    private void OnModalsChanged(ModalStackChange change)
+    {
+        if (!change.IsOpen && change.Stack.Count == 0 && _pending != null)
+            InvokeAsync(RetryPendingAsync);
+    }
+
+    [JSInvokable]
+    public Task OnUserIdle() => InvokeAsync(RetryPendingAsync);
+
+    [JSInvokable]
+    public void OnPageVisible(bool visible)
+    {
+        _pageVisible = visible;
+        // Back from the tray or another tab with an offer waiting.
+        if (visible && _pending != null) InvokeAsync(RetryPendingAsync);
+    }
+
+    private async Task RetryPendingAsync()
+    {
+        if (_pending is { } p) await TryOpenAsync(p);
+    }
+
+    /// <summary>Opens the window now, or waits while the user is busy (section 4).</summary>
+    private async Task TryOpenAsync(UpdateOffer offer)
+    {
+        if (_isVisible) return;
+        bool dialogOpen = _modals?.IsAnyOpen == true;
+        bool busy = dialogOpen || await UserIsBusyAsync();
+        if (busy)
+        {
+            _pending = offer;
+            try { await JSRuntime.InvokeVoidAsync("accessibleTrader.updateWait", true); } catch { }
+            if (_waitSaidFor != offer.Version.ToString())
+            {
+                _waitSaidFor = offer.Version.ToString();
+                Say(WaitSentence(offer.Version, dialogOpen));
+            }
+            return;
+        }
+
+        StopWaiting();
+        _offer = offer;
+        _step = _updates?.Status.Phase is UpdatePhase.Downloading or UpdatePhase.Installing ? Step.Working : Step.Offer;
+        _openedAt = DateTime.UtcNow;
+        await ShowModalAsync(_step == Step.Working ? "update-progress" : "update-download");
+    }
+
+    private async Task<bool> UserIsBusyAsync()
+    {
+        try { return await JSRuntime.InvokeAsync<bool>("accessibleTrader.userIsBusy"); }
+        catch { return false; }
+    }
+
+    private void StopWaiting()
+    {
+        _pending = null;
+        try { _ = JSRuntime.InvokeVoidAsync("accessibleTrader.updateWait", false).AsTask(); } catch { }
+    }
+
+    /// <summary>A key already on its way when the window opened must not press a button.</summary>
+    private bool Guarded() => DateTime.UtcNow - _openedAt < KeyGuard;
+
+    private async Task Download()
+    {
+        if (Guarded()) return;
+        _step = Step.Confirm;
+        StateHasChanged();
+        await FocusAsync("update-confirm");
+    }
+
+    private async Task CancelConfirm()
+    {
+        _step = Step.Offer;
+        StateHasChanged();
+        await FocusAsync("update-download");
+    }
+
+    private async Task InstallNow()
+    {
+        if (_updates == null) return;
+        _step = Step.Working;
+        StateHasChanged();
+        await FocusAsync("update-progress");
+        // Not the circuit's token: closing the window or the tab does not stop the install.
+        bool installed = await Task.Run(() => _updates.InstallAsync(CancellationToken.None));
+        if (installed || !_isVisible) return;
+        // It did not install: the reason is in the progress line and was spoken.
+        _step = Step.Offer;
+        StateHasChanged();
+        await FocusAsync("update-download");
+    }
+
+    private void NotNow()
+    {
+        if (Guarded() || _offer == null) return;
+        var v = _offer.Version;
+        CloseModal();
+        _updates?.NotNow(v);
+    }
+
+    private async Task SkipVersion()
+    {
+        if (Guarded() || _offer == null) return;
+        var v = _offer.Version;
+        CloseModal();
+        if (_updates != null) await _updates.SkipAsync(v);
+        Say(SkippedSentence(v));
+    }
+
+    /// <summary>The Mac app: the page is open in the browser, so the window has done its job for this run.</summary>
+    private void OpenedDownloadPage()
+    {
+        if (_offer == null) return;
+        var v = _offer.Version;
+        CloseModal();
+        _updates?.NotNow(v);
+    }
+
+    private void CloseWhileWorking()
+    {
+        CloseModal();
+        Say(ClosedWhileWorking);
+    }
+
+    // Escape: back out of the question first, then Not now. During the download it closes the
+    // window and the download goes on.
+    protected override void OnCloseRequested()
+    {
+        switch (_step)
+        {
+            case Step.Confirm: _ = CancelConfirm(); break;
+            case Step.Working: CloseWhileWorking(); break;
+            default:
+                if (_offer != null) { var v = _offer.Version; CloseModal(); _updates?.NotNow(v); }
+                else CloseModal();
+                break;
+        }
+    }
+
+    private async Task FocusAsync(string id)
+    {
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", id); }
+        catch { /* focus is best-effort */ }
+    }
+
+    private void Say(string sentence) =>
+        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, sentence, Interrupt: false,
+            Channel: SpeechChannel.Interface));
+
+    /// <summary>This terminal as the hub sees it. Called off the circuit's thread.</summary>
+    private sealed class Window(UpdateDialog dialog) : IUpdateWindow
+    {
+        public bool CanReachUser => dialog._pageVisible;
+        public void PlayChime() => dialog.InvokeAsync(() => dialog._earcons?.PlayUpdate());
+        public void Offer(UpdateOffer offer) => dialog.EventBus.Publish(new OpenUpdateWindowEvent(offer));
+        public void Speak(string sentence) => dialog.InvokeAsync(() => dialog.Say(sentence));
+    }
+
+    public override void Dispose()
+    {
+        _attached?.Dispose();
+        if (_updates != null) _updates.Changed -= OnUpdatesChanged;
+        if (_modals != null) _modals.Changed -= OnModalsChanged;
+        try { _ = JSRuntime.InvokeVoidAsync("accessibleTrader.updateUnwatch").AsTask(); } catch { }
+        _self?.Dispose();
+        base.Dispose();
+    }
+}
