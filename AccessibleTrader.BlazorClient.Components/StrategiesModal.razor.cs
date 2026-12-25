@@ -334,6 +334,83 @@ public partial class StrategiesModal
 
     private const string SelectedStyle = "background:color-mix(in srgb, var(--accent-color) 26%, transparent); font-weight:bold; border-left:4px solid currentColor;";
 
+    // ----- export -------------------------------------------------------------------------------
+
+    private string _exportText = string.Empty;
+    private string _exportFile = "strategies.json";
+
+    private string? ExportSelectedGate() =>
+          Outlines.Count == 0 ? "There are no saved strategies to export."
+        : string.IsNullOrEmpty(_selectedId) ? "Choose a strategy first."
+        : null;
+
+    private string? ExportAllGate() => Outlines.Count == 0 ? "There are no saved strategies to export." : null;
+
+    private static string Slug(string name)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in name.ToLowerInvariant())
+            if (c is >= 'a' and <= 'z' or >= '0' and <= '9') sb.Append(c);
+            else if (sb.Length > 0 && sb[^1] != '-') sb.Append('-');
+        string slug = sb.ToString().Trim('-');
+        return slug.Length == 0 ? "strategy" : slug;
+    }
+
+    private async Task ExportSelectedAsync()
+    {
+        // A dirty editor asks first: the file holds the saved version, not the unsaved edits.
+        if (Guard(ExportSelectedAsync, "exporting it")) return;
+        var o = SelectedOutline;
+        if (o == null) return;
+        var spec = StrategyLibrary.GetById(o.Id);
+        var outline = OutlineLibrary.GetOutlineById(o.Id);
+        _exportText = StrategyBundleService.Write(
+            spec == null ? Array.Empty<StrategySpec>() : new[] { spec },
+            outline == null ? Array.Empty<StrategyOutline>() : new[] { outline },
+            "Accessible Trade Terminal", null, DateTime.UtcNow);
+        _exportFile = $"strategy-{Slug(o.Name)}.json";
+        await ExportedAsync($"Exported {o.Name}.");
+    }
+
+    private async Task ExportAllAsync()
+    {
+        if (Guard(ExportAllAsync, "exporting")) return;
+        var outlines = OutlineLibrary.Outlines.ToList();
+        _exportText = StrategyBundleService.Write(StrategyLibrary.All.ToList(), outlines,
+            "Accessible Trade Terminal", null, DateTime.UtcNow);
+        _exportFile = $"strategies-{DateTime.UtcNow:yyyy-MM-dd}.json";
+        await ExportedAsync($"Exported {outlines.Count} {(outlines.Count == 1 ? "strategy" : "strategies")}.");
+    }
+
+    private async Task ExportedAsync(string lead)
+    {
+        Speak(FeedbackType.StateChange, lead + " The file text is in the box below. Choose Copy or Save as file.");
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategy-export-text");
+    }
+
+    private async Task CopyExportAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", _exportText);
+            Speak(FeedbackType.StateChange, "Copied to the clipboard.");
+        }
+        catch { Speak(FeedbackType.Error, "Could not copy. Select the text in the box and copy it yourself."); }
+    }
+
+    private async Task SaveExportAsync()
+    {
+        try
+        {
+            string base64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(_exportText));
+            await JSRuntime.InvokeVoidAsync("accessibleTrader.downloadBlob", _exportFile, base64, "application/json");
+            Speak(FeedbackType.StateChange, $"Saved as {_exportFile}.");
+        }
+        catch { Speak(FeedbackType.Error, "Could not save the file. Copy the text from the box instead."); }
+    }
+
     private string DeleteSentence() =>
         $"Delete {SelectedOutline?.Name} for good? This cannot be undone." + (SelectedIsRunning ? " It is running and will be stopped." : "");
 

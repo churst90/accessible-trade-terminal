@@ -288,6 +288,31 @@
                 }
 
                 <fieldset style="border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 14px; margin-top: 20px;">
+                    <legend>Export strategies</legend>
+                    <p id="strategy-export-hint" style="color: var(--text-muted);">
+                        Export makes a strategy file you can paste into another copy of this app. The file holds the saved version of the strategy.
+                    </p>
+                    <div role="group" aria-label="Export actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <GatedButton ElementId="strategies-export-selected" OnClick="ExportSelectedAsync" Gate="ExportSelectedGate"
+                                     aria-describedby="strategy-export-hint">Export selected strategy</GatedButton>
+                        <GatedButton ElementId="strategies-export-all" OnClick="ExportAllAsync" Gate="ExportAllGate"
+                                     aria-describedby="strategy-export-hint">Export all strategies</GatedButton>
+                    </div>
+                    @if (!string.IsNullOrEmpty(_exportText))
+                    {
+                        <div class="modal-row">
+                            <label for="strategy-export-text">Exported strategy file</label>
+                        </div>
+                        <textarea id="strategy-export-text" rows="6" readonly style="width: 100%; font-family: monospace;"
+                                  aria-describedby="strategy-export-hint">@_exportText</textarea>
+                        <div role="group" aria-label="Export output actions" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+                            <button type="button" id="strategy-export-copy" @onclick="CopyExportAsync">Copy to clipboard</button>
+                            <button type="button" id="strategy-export-save" @onclick="SaveExportAsync">Save as file</button>
+                        </div>
+                    }
+                </fieldset>
+
+                <fieldset style="border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 14px; margin-top: 20px;">
                     <legend style="font-weight: 700; padding: 0 6px;">Import strategies</legend>
                     <p id="strategy-import-hint" style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0;">
                         Strategy files are JSON, written by the research lab
