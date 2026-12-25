@@ -1,0 +1,36 @@
+using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sdk.Plugins;
+using AccessibleTrader.Sdk.Strategies;
+
+namespace AccessibleTrader.Core.Strategies;
+
+/// <summary>
+/// Percent-of-equity size under the TradingView rules (STRATEGY_DESIGN 7.2 item 15), in one place
+/// so the broker (Pine and signal strategies) and <c>OutlineStrategy</c> size the same way.
+/// </summary>
+internal static class TradingViewSizing
+{
+    /// <summary>
+    /// Equity (realised result plus open profit with every open lot marked at the signal close on the
+    /// tick) times the percent, less a cash-per-order commission, divided by that close on the tick,
+    /// then rounded down to six decimals. The fill price plays no part.
+    /// </summary>
+    /// <param name="realisedEquity">Capital plus realised result, entry commissions paid.</param>
+    /// <param name="percent">The share of equity to put in, 0 to 100.</param>
+    /// <param name="openLots">Each open lot's side, entry price and quantity still open.</param>
+    public static double PercentOfEquityQuantity(
+        double realisedEquity, IEnumerable<(OrderSide Side, double EntryPrice, double Remaining)> openLots,
+        double signalClose, double percent, StrategyProperties props)
+    {
+        if (!(signalClose > 0)) return 0.0;
+        // TradingView sizes from the signal close on the symbol's tick (63558.21 sizes as 63558).
+        signalClose = TradingViewFillModel.ToTick(signalClose, props.Mintick);
+        double equity = realisedEquity;
+        foreach (var lot in openLots)
+            equity += (lot.Side == OrderSide.Buy ? signalClose - lot.EntryPrice : lot.EntryPrice - signalClose) * lot.Remaining;
+        double cash = equity * percent / 100.0;
+        if (props.CommissionKind == CommissionKind.PerOrder) cash -= props.CommissionRate;
+        double q = cash / signalClose;
+        return Math.Floor(q * 1e6 + 1e-7) / 1e6;
+    }
+}

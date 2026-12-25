@@ -170,19 +170,9 @@ internal sealed partial class SimulatedBroker
     /// bar's close) times the percent, less a cash-per-order commission, divided by that close,
     /// rounded DOWN to six decimals. The fill price plays no part in the size.
     /// </summary>
-    private double TradingViewPercentQuantity(double signalClose)
-    {
-        if (!(signalClose > 0)) return 0.0;
-        // TradingView sizes from the signal close on the symbol's tick (63558.21 sizes as 63558).
-        signalClose = TradingViewFillModel.ToTick(signalClose, _props.Mintick);
-        double equity = _equity;
-        foreach (var lot in _lots)
-            equity += (lot.Side == OrderSide.Buy ? signalClose - lot.EntryPrice : lot.EntryPrice - signalClose) * lot.Remaining;
-        double cash = equity * _props.SizeValue / 100.0;
-        if (_props.CommissionKind == CommissionKind.PerOrder) cash -= _props.CommissionRate;
-        double q = cash / signalClose;
-        return Math.Floor(q * 1e6 + 1e-7) / 1e6;
-    }
+    private double TradingViewPercentQuantity(double signalClose) =>
+        TradingViewSizing.PercentOfEquityQuantity(
+            _equity, _lots.Select(l => (l.Side, l.EntryPrice, l.Remaining)), signalClose, _props.SizeValue, _props);
 
     /// <summary>
     /// TradingView at 100 percent margin fills an entry only if it can pay for it: the quantity

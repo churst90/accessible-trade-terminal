@@ -178,6 +178,48 @@ public sealed class OutlineStrategyOrdersTests
         Assert.Equal(8000 * 0.25 / price, (double)Assert.Single(ctx.Entries).Quantity!, 9);
     }
 
+    /// <summary>Entry 2 beside the base Entry 1, same side, sized at a percent of equity, with a winning trade of Entry 1 open from bar 26.</summary>
+    private static (Ctx Ctx, OutlineStrategy Strategy) PyramidedPercentRun(FillRules rules)
+    {
+        var outline = Base();
+        var second = outline.Entries[0] with { Number = 2, PercentOfEquity = 25 };
+        outline = outline with
+        {
+            Entries = new[] { outline.Entries[0], second },
+            Properties = outline.Properties with { PyramidingLimit = 2, FillRules = rules },
+        };
+        return Drive(outline, FirstSignal + 21, (i, c, _) =>
+        {
+            c.EquityValue = 8000;
+            if (i >= FirstSignal + 20)
+            {
+                // Entry 1 is open: half a unit bought at 38000, now a winner at the signal close of 38811.18.
+                c.Position = 0.5;
+                c.Open = new() { new TradeInfo("1", OrderSide.Buy, 0.5, 38000, Data[FirstSignal].Date, EntryBarIndex: FirstSignal) };
+            }
+        });
+    }
+
+    [Fact]
+    public void Under_the_TradingView_rules_percent_of_equity_counts_the_open_profit_and_rounds_down()
+    {
+        // The Pine path (7.2 item 15): equity 8000 + (38811.18 - 38000) * 0.5 = 8405.59, 25 percent of it
+        // is 2101.3975, over the close 38811.18 is 0.0541441280..., rounded DOWN to six decimals.
+        Assert.Equal(38811.18, Data[FirstSignal + 20].Close);
+        var (ctx, _) = PyramidedPercentRun(FillRules.TradingView);
+        var second = ctx.Orders.Where(o => o.Bar == FirstSignal + 20).Select(o => o.Order).OfType<EntryOrder>().Single(e => e.Id == "2");
+        Assert.Equal(0.054144, second.Quantity!.Value, 12);
+    }
+
+    [Fact]
+    public void Under_the_terminal_rules_percent_of_equity_stays_on_the_realised_equity()
+    {
+        // The Pine path under the terminal rules sizes from the realised equity too: 2000 / 38811.18.
+        var (ctx, _) = PyramidedPercentRun(FillRules.Terminal);
+        var second = ctx.Orders.Where(o => o.Bar == FirstSignal + 20).Select(o => o.Order).OfType<EntryOrder>().Single(e => e.Id == "2");
+        Assert.Equal(2000 / 38811.18, second.Quantity!.Value, 12);
+    }
+
     // ----- Exits ------------------------------------------------------------------------------
 
     [Fact]

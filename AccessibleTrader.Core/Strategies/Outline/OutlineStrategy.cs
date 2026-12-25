@@ -100,7 +100,10 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     }
 
     public StrategyOutline Outline => _outline;
-    public StrategyProperties Properties { get; }
+    public StrategyProperties Properties { get; private set; }
+
+    /// <summary>Fills market orders at the bar's close instead of the next open. Internal: the outline has no setting for it yet, so only a test or a later outline property sets it.</summary>
+    internal void UseFillOnBarClose(bool on) => Properties = Properties with { FillOnBarClose = on };
     public bool SignalsOnHeikinAshi => _outline.Properties.SignalsOnHeikinAshi;
 
     // ----- ITradingStrategy: identity only; the orders are placed through IRunnableStrategy -----
@@ -299,7 +302,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
 
         if (!LimitsAdmit(ctx, entry, bar)) return;
 
-        double? qty = SizeOf(ctx, entry, resolved, PriceOf(entry, resolved, bar, market.History, out _, out _));
+        double? qty = SizeOf(ctx, entry, resolved, PriceOf(entry, resolved, bar, market.History, out _, out _), bar.Close);
         if (qty is not > 0)
         {
             Skip($"{EntryName(entry)} was skipped: the size came to zero");
@@ -335,9 +338,19 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
         return false;
     }
 
-    private double? SizeOf(IStrategyContext ctx, OutlineEntry entry, ResolvedRiskPlan resolved, double price)
+    private double? SizeOf(IStrategyContext ctx, OutlineEntry entry, ResolvedRiskPlan resolved, double price, double close)
     {
         if (entry.PercentOfEquity is not { } pct) return resolved.Quantity;
+        if (Properties.FillRules == FillRules.TradingView)
+        {
+            // The same rule as the Pine path (7.2 item 15): equity with the open profit marked at the
+            // signal close, on the tick, divided by that close, rounded down to six decimals. A resting
+            // order sizes at its own price, as the broker does for a limit or stop fill.
+            double at = entry.Order == OutlineOrderType.Market ? close : price;
+            if (at <= 0 || double.IsNaN(at)) return null;
+            return TradingViewSizing.PercentOfEquityQuantity(
+                ctx.Equity, ctx.OpenTrades.Select(t => (t.Side, t.EntryPrice, t.Quantity)), at, pct, Properties);
+        }
         if (price <= 0 || double.IsNaN(price)) return null;
         return ctx.Equity * pct / 100.0 / price;
     }
@@ -522,7 +535,11 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
                     }
                     break;
                 case OutlineLimitKind.WaitBarsAfterLoss:
-                    if (_lastLossBar is int lossBar && _lastIndex - lossBar < limit.Value)
+                    // "Wait N bars" is N whole bars after the bar the loss closed on, before the entry can
+                    // FILL. A market order given on bar S fills at the open of S+1, or at the close of S
+                    // with FillOnBarClose, so that mode needs one more bar between the loss and the signal.
+                    if (_lastLossBar is int lossBar
+                        && _lastIndex - lossBar < limit.Value + (Properties.FillOnBarClose ? 1 : 0))
                     {
                         Skip($"{EntryName(entry)} was skipped: waiting {limit.Value:0} " +
                              $"{(limit.Value == 1 ? "bar" : "bars")} after a loss");
