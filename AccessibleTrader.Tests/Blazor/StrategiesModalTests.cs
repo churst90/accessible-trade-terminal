@@ -33,7 +33,7 @@ namespace AccessibleTrader.Tests.Blazor;
 public class StrategiesModalTests
 {
     // ── Stub coordinator (records calls, returns canned results) ─────────
-    private sealed class StubCoordinator : IStrategyModalCoordinator
+    internal sealed class StubCoordinator : IStrategyModalCoordinator
     {
         public List<string> StartCalls { get; } = new();
         public List<string> StopCalls { get; } = new();
@@ -76,7 +76,7 @@ public class StrategiesModalTests
     }
 
     // ── In-memory IStrategyLibrary backed by a list ──────────────────────
-    private sealed class StubLibrary : IStrategyLibrary
+    internal sealed class StubLibrary : IStrategyLibrary
     {
         private readonly List<StrategySpec> _specs;
         public StubLibrary(IEnumerable<StrategySpec>? seeded = null)
@@ -95,7 +95,7 @@ public class StrategiesModalTests
     }
 
     // ── Outline view over the same library: every spec migrated, as the real library does ──
-    private sealed class StubOutlines : IOutlineLibrary
+    internal sealed class StubOutlines : IOutlineLibrary
     {
         private readonly StubLibrary _lib;
         public List<string> Removed { get; } = new();
@@ -118,7 +118,7 @@ public class StrategiesModalTests
     }
 
     // ── Stub workspace store with a static state ─────────────────────────
-    private sealed class StubWorkspaceStore : IWorkspaceStore
+    internal sealed class StubWorkspaceStore : IWorkspaceStore
     {
         public WorkspaceState State { get; }
         public IObservable<WorkspaceState> StateStream { get; } =
@@ -132,7 +132,7 @@ public class StrategiesModalTests
         public void Dispatch(WorkspaceAction action) { }
     }
 
-    private static (TestContext ctx, StubCoordinator coord, StubLibrary lib, StubWorkspaceStore store, IEventBus bus)
+    internal static (TestContext ctx, StubCoordinator coord, StubLibrary lib, StubWorkspaceStore store, IEventBus bus)
         BuildContext(IEnumerable<StrategySpec>? seededLibrary = null, WorkspaceState? state = null,
                      AccessibleTrader.Core.Services.HostMode mode = AccessibleTrader.Core.Services.HostMode.Full)
     {
@@ -159,7 +159,7 @@ public class StrategiesModalTests
         ctx.Services.AddSingleton(NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Strategies.ILabRunner>());
         // The modal calls JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", ...)
         // on first render after Show. Shim here so every test inherits it.
-        ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true);
+        ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();
         return (ctx, coord, lib, store, bus);
     }
 
@@ -168,7 +168,7 @@ public class StrategiesModalTests
     /// modal's subscription invokes its private ShowAsync. Mirrors the
     /// production open path (Toolbar button publishes the same event).
     /// </summary>
-    private static IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal>
+    internal static IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal>
         OpenModal(TestContext ctx, IEventBus bus)
     {
         var cut = ctx.RenderComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal>();
@@ -176,7 +176,7 @@ public class StrategiesModalTests
         return cut;
     }
 
-    private static StrategySpec PickSeed() =>
+    internal static StrategySpec PickSeed() =>
         StrategyCatalogue.AllSpecs()
             .First(s => s.Id == StrategyCatalogue.LongV13BlueDotSma200Id);
 
@@ -432,7 +432,7 @@ public class StrategiesModalTests
 
     // ── Window behaviour ─────────────────────────────────────────────────
 
-    private static IReadOnlyList<string> Spoken(IEventBus bus, out List<string> sink)
+    internal static IReadOnlyList<string> Spoken(IEventBus bus, out List<string> sink)
     {
         var list = new List<string>();
         bus.Subscribe<FeedbackRequestEvent>(e => { lock (list) list.Add(e.Message ?? ""); });

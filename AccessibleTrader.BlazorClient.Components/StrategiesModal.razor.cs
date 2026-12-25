@@ -123,6 +123,7 @@ public partial class StrategiesModal
         if (_askAuto) { await CancelAutoAsync(); return; }
         if (_editor != null && await _editor.BackOutAsync()) return;
         RequestClose();
+        StateHasChanged();
     }
 
     // ----- the outline editor and its unsaved-changes question ---------------------------------
