@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Strategy builder: three fixes after piece 2, 2026-12-25.** No window yet; the summary export
+wording is the one change a user can meet today. Built partly by a Sonnet agent, reviewed by Claude.
+
+- **Targets set past 100 percent.** Claude told Cody that today's builder makes a fourth target close
+  nothing (each new target 34 percent, 136 in all). That was wrong: Add target gives 33 percent, and
+  `RiskPlanResolver` already scales a ladder that adds up to more than the whole position to its
+  shares, so four targets close about 25 percent each (run through today's spec path by the agent:
+  25.56, 24.81, 24.81 and 24.81 of 100). What WAS wrong is what was said: piece 2's Check called it a
+  problem and the sentences said "33 percent". The scaling is now one helper,
+  `RiskPlanResolver.ClosedShares`, used by the run, the outline sentences ("4 targets at 1, 2, 3 and
+  4 R, set to 133 percent in all, so each closes its share: 25.6, 24.8, 24.8 and 24.8 percent.") and
+  the exported summary, which now adds the same shares. The Check is gone.
+- **Wait after a loss** was one bar short with bar-close fills (an entry filled 2 whole bars after
+  the loss with a wait of 3). Now N whole bars pass in both fill modes; pinned to bar numbers. Bar-close
+  fills cannot be chosen for an outline yet; the rule is ready for when they can.
+- **Percent of equity** in the outline now sizes exactly as the Pine path does under the TradingView
+  rules (open profit included, marked at the signal close, floored to six decimals), through one shared
+  function, `TradingViewSizing.PercentOfEquityQuantity`. Under the Terminal rules both still use
+  closed-trade equity.
+- 12 new tests; sabotages by the agent (6, one survived at first and got two tests) and by Claude (2:
+  the share rule, red in the run-side test and both new sentence tests; the wait rule, 4 red).
+- **Caveats.** The live position manager uses the same resolver but was not run with an over-100 ladder.
+  The outline has no tick size or commission setting yet, so its TradingView sizing was not checked with
+  either. `AccessibilityReviewRound3And4Tests.A_search_count_is_not_said_after_the_dialog_closes` failed
+  once in a wide parallel run and passed twice alone (a load flake, seen once).
+
 **Strategy builder, step 5 piece 2: the outline runs as orders, 2026-12-25.** No window yet; nothing a
 user can hear, and today's strategies run exactly as before. Built by a Sonnet agent, reviewed by Claude.
 
@@ -26,8 +52,8 @@ user can hear, and today's strategies run exactly as before. Built by a Sonnet a
   strategy design section 14.10 for Cody; two are open questions in TODO (hours and the daily-loss day are
   on UTC; an entry without a stop passes Check but is not run). `OutlineStrategy` has no setup events,
   speech, higher-timeframe warm-up or live path yet. The wait after a loss may be one bar off with
-  bar-close fills; not checked. The new "targets more than 100 percent" check will flag saved strategies
-  with four default targets (TODO).
+  bar-close fills; not checked. (A "targets more than 100 percent" check added here was
+  wrong and is gone; see the next entry.)
 
 **Strategy builder, step 5 piece 1: sentences and Check, 2026-12-25.** No window yet; nothing a user
 can hear. Built by a Sonnet agent, reviewed by Claude.
