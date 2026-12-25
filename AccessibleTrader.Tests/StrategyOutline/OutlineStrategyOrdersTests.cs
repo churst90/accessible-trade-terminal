@@ -1,3 +1,4 @@
+using AccessibleTrader.Sdk.Enums;
 using AccessibleTrader.Core.Services.Strategies;
 using AccessibleTrader.Core.Strategies;
 using AccessibleTrader.Core.Strategies.Outline;
@@ -70,18 +71,21 @@ public sealed class OutlineStrategyOrdersTests
 
     /// <summary>Runs the bars in order, letting the test change the context before each one.</summary>
     private static (Ctx Ctx, OutlineStrategy Strategy) Drive(StrategyOutline outline, int bars, Action<int, Ctx, OutlineStrategy>? before = null,
-        bool allowReverse = true, SameSideSignal sameSide = SameSideSignal.CloseAndReopen)
+        bool allowReverse = true, SameSideSignal sameSide = SameSideSignal.CloseAndReopen,
+        IReadOnlyList<Ohlcv>? data = null, WorkspaceState? state = null)
     {
+        data ??= Data;
+        state ??= State;
         var strategy = Make(outline);
         strategy.UseRunSettings(allowReverse, sameSide);
-        strategy.Initialize(Array.Empty<Ohlcv>(), State, new Dictionary<string, object>());
+        strategy.Initialize(Array.Empty<Ohlcv>(), state, new Dictionary<string, object>());
         var ctx = new Ctx();
         for (int i = 0; i < bars; i++)
         {
             ctx.Bar = i;
             before?.Invoke(i, ctx, strategy);
-            var history = new PrefixHistory(Data, i + 1);
-            strategy.OnBar(ctx, new StrategyMarket(Data[i], history, State, i));
+            var history = new PrefixHistory(data, i + 1);
+            strategy.OnBar(ctx, new StrategyMarket(data[i], history, state, i));
         }
         return (ctx, strategy);
     }
@@ -294,11 +298,10 @@ public sealed class OutlineStrategyOrdersTests
 
     // ----- Several entries and reversing ----------------------------------------------------------
 
-    private static StrategyOutline TwoEntries(bool reverse)
+    private static StrategyOutline TwoEntries()
     {
         var outline = Base();
         var first = outline.Entries[0];
-        var exits = reverse ? first.Exits.Append(new OutlineExit(OutlineExitKind.ReverseOnOpposite)).ToList() : first.Exits;
         var down = new OutlineCondition("Down", ConditionKind.AllOf,
             new[] { OutlineTestSupport.SignalMember(GoldenStrategy.Leaf("dn", "GOLDEN_OSC.value", LeafOperator.CrossesBelow, 50)) });
         return outline with
@@ -306,7 +309,7 @@ public sealed class OutlineStrategyOrdersTests
             Conditions = outline.Conditions.Append(down).ToList(),
             Entries = new[]
             {
-                first with { Exits = exits },
+                first,
                 new OutlineEntry(2, "Short", OrderSide.Sell, "Down", first.Exits)
             }
         };
@@ -315,26 +318,28 @@ public sealed class OutlineStrategyOrdersTests
     [Fact]
     public void Several_entries_each_give_their_own_orders_under_their_own_ids()
     {
-        var (ctx, _) = Drive(TwoEntries(false), 30);
+        var (ctx, _) = Drive(TwoEntries(), 30);
         Assert.Contains(ctx.Entries, e => e.Id == "1" && e.Side == OrderSide.Buy);
         Assert.Contains(ctx.Entries, e => e.Id == "2" && e.Side == OrderSide.Sell);
         Assert.Contains(ctx.Exits, x => x.Id == "2-stop" && x.FromEntry == "2");
     }
 
     [Fact]
-    public void An_opposite_entry_is_refused_with_a_note_unless_the_open_entry_reverses()
+    public void An_opposite_entry_follows_the_runs_reverse_on_signal_setting()
     {
         void Hold(int i, Ctx c, OutlineStrategy _)
         {
             c.Position = 1;
             c.Open = new() { Open("1", OrderSide.Buy, 5) };
         }
-        var (without, noteStrategy) = Drive(TwoEntries(false), 36, Hold);
+        var (without, noteStrategy) = Drive(TwoEntries(), 36, Hold, allowReverse: false);
         Assert.DoesNotContain(without.Entries, e => e.Id == "2");
-        Assert.Contains(noteStrategy.RunNotes, n => n.Contains("Entry 2 was skipped") && n.Contains("no exit reverses it"));
+        Assert.Contains(noteStrategy.RunNotes, n => n.Contains("Entry 2 was skipped") && n.Contains("reversing on a signal is off"));
 
-        var (with, _) = Drive(TwoEntries(true), 36, Hold);
-        Assert.Contains(with.Entries, e => e.Id == "2");
+        // On is the default: the broker's own reversal closes the long and opens the short.
+        var (with, withStrategy) = Drive(TwoEntries(), 36, Hold);
+        Assert.Contains(with.Entries, e => e.Id == "2" && e.Side == OrderSide.Sell);
+        Assert.DoesNotContain(withStrategy.RunNotes, n => n.Contains("Entry 2 was skipped"));
     }
 
     [Fact]
@@ -533,6 +538,312 @@ public sealed class OutlineStrategyOrdersTests
         Assert.Contains(result.Notes!, n => n.Contains("trade already made today") || n.Contains("trades already made today"));
     }
 
+    // ----- The market's own clock (14.10 item 18) -----------------------------------------------
+
+    /// <summary>The golden bars with new times: bar <see cref="FirstSignal"/> (the first signal) starts at signalBarUtc, 15 minutes apart.</summary>
+    private static IReadOnlyList<Ohlcv> OnClock(DateTime signalBarUtc)
+    {
+        var start = DateTime.SpecifyKind(signalBarUtc, DateTimeKind.Utc).AddMinutes(-15 * FirstSignal);
+        return Data.Select((b, i) => b with { Date = start.AddMinutes(15 * i) }).ToArray();
+    }
+
+    private static WorkspaceState In(MarketType market) => State with { SelectedMarketType = market };
+
+    private static bool Enters(StrategyOutline outline, DateTime signalBarUtc, MarketType market) =>
+        Drive(outline, FirstSignal + 1, data: OnClock(signalBarUtc), state: In(market)).Ctx.Entries.Any();
+
+    private static StrategyOutline NineThirtyToFour() =>
+        Base(null, new OutlineLimit(OutlineLimitKind.TradingHours, 9 * 60 + 30, EndValue: 16 * 60));
+
+    private static DateTime Utc(int y, int mo, int d, int h, int mi) => new(y, mo, d, h, mi, 0, DateTimeKind.Utc);
+
+    private static bool NewYorkKnown => AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern != TimeZoneInfo.Utc;
+
+    [Fact]
+    public void A_stock_run_reads_the_hours_on_new_york_time_across_the_spring_change()
+    {
+        if (!NewYorkKnown) return;
+        var o = NineThirtyToFour();
+        // Friday 12 March 2027 is still winter time (UTC-5), Monday 15 March is summer time (UTC-4).
+        Assert.False(Enters(o, Utc(2027, 3, 12, 14, 15), MarketType.Stock));   // 09:15 in New York
+        Assert.True(Enters(o, Utc(2027, 3, 12, 14, 30), MarketType.Stock));    // 09:30
+        Assert.False(Enters(o, Utc(2027, 3, 12, 13, 30), MarketType.Stock));   // 08:30 New York (the UTC clock would say 13:30, inside)
+        Assert.False(Enters(o, Utc(2027, 3, 15, 13, 15), MarketType.Stock));   // 09:15
+        Assert.True(Enters(o, Utc(2027, 3, 15, 13, 30), MarketType.Stock));    // 09:30
+        Assert.True(Enters(o, Utc(2027, 3, 15, 19, 45), MarketType.Stock));    // 15:45
+        Assert.False(Enters(o, Utc(2027, 3, 15, 20, 0), MarketType.Stock));    // 16:00 is out
+        Assert.True(Enters(o, Utc(2027, 3, 12, 20, 45), MarketType.Stock));    // 15:45 winter time
+        Assert.False(Enters(o, Utc(2027, 3, 12, 21, 0), MarketType.Stock));    // 16:00 winter time
+    }
+
+    [Fact]
+    public void A_stock_run_reads_the_hours_on_new_york_time_across_the_autumn_change()
+    {
+        if (!NewYorkKnown) return;
+        var o = NineThirtyToFour();
+        // Friday 5 November 2027 is summer time (UTC-4), Monday 8 November is winter time (UTC-5).
+        Assert.True(Enters(o, Utc(2027, 11, 5, 13, 30), MarketType.Stock));    // 09:30
+        Assert.False(Enters(o, Utc(2027, 11, 5, 13, 15), MarketType.Stock));   // 09:15
+        Assert.False(Enters(o, Utc(2027, 11, 8, 13, 30), MarketType.Stock));   // 08:30
+        Assert.True(Enters(o, Utc(2027, 11, 8, 14, 30), MarketType.Stock));    // 09:30
+        Assert.False(Enters(o, Utc(2027, 11, 8, 21, 0), MarketType.Stock));    // 16:00
+        Assert.True(Enters(o, Utc(2027, 11, 8, 20, 45), MarketType.Stock));    // 15:45
+    }
+
+    [Theory]
+    [InlineData(MarketType.Index)]
+    [InlineData(MarketType.Options)]
+    [InlineData(MarketType.Futures)]
+    [InlineData(MarketType.Bonds)]
+    public void The_other_exchange_markets_use_new_york_time_too(MarketType market)
+    {
+        if (!NewYorkKnown) return;
+        Assert.False(Enters(NineThirtyToFour(), Utc(2027, 3, 12, 13, 30), market));
+        Assert.True(Enters(NineThirtyToFour(), Utc(2027, 3, 12, 14, 30), market));
+    }
+
+    [Theory]
+    [InlineData(MarketType.Crypto)]
+    [InlineData(MarketType.Forex)]
+    public void A_crypto_or_forex_run_reads_the_hours_on_UTC_in_summer_and_winter(MarketType market)
+    {
+        var o = NineThirtyToFour();
+        foreach (var day in new[] { (2027, 3, 12), (2027, 3, 15), (2027, 11, 5), (2027, 11, 8) })
+        {
+            Assert.False(Enters(o, Utc(day.Item1, day.Item2, day.Item3, 9, 15), market));
+            Assert.True(Enters(o, Utc(day.Item1, day.Item2, day.Item3, 9, 30), market));
+            Assert.True(Enters(o, Utc(day.Item1, day.Item2, day.Item3, 13, 30), market));
+            Assert.False(Enters(o, Utc(day.Item1, day.Item2, day.Item3, 16, 0), market));
+        }
+    }
+
+    [Fact]
+    public void Hours_past_midnight_work_on_new_york_time()
+    {
+        if (!NewYorkKnown) return;
+        var o = Base(null, new OutlineLimit(OutlineLimitKind.TradingHours, 20 * 60, EndValue: 2 * 60));   // 20:00 to 02:00
+        Assert.True(Enters(o, Utc(2027, 3, 16, 1, 30), MarketType.Stock));     // 21:30 summer time, 15 March
+        Assert.True(Enters(o, Utc(2027, 3, 15, 5, 30), MarketType.Stock));     // 01:30 summer time
+        Assert.False(Enters(o, Utc(2027, 3, 15, 18, 0), MarketType.Stock));    // 14:00
+        Assert.True(Enters(o, Utc(2027, 3, 13, 2, 30), MarketType.Stock));     // 21:30 winter time, 12 March
+    }
+
+    [Fact]
+    public void A_host_can_name_the_clock_itself()
+    {
+        if (!NewYorkKnown) return;
+        var data = OnClock(Utc(2027, 3, 12, 13, 30));
+        var outline = NineThirtyToFour();
+        // A crypto chart state, but the host says New York.
+        var (ctx, _) = Drive(outline, FirstSignal + 1, (i, c, s) => { if (i == 0) s.UseClock(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern); },
+            data: data, state: In(MarketType.Crypto));
+        // Initialize ran before UseClock, so the clock the host named is the one that reads the bars.
+        Assert.Empty(ctx.Entries);
+    }
+
+    [Fact]
+    public void The_clock_is_the_markets_and_UTC_when_nothing_says()
+    {
+        var crypto = Make(Base());
+        crypto.Initialize(Array.Empty<Ohlcv>(), In(MarketType.Crypto), new Dictionary<string, object>());
+        Assert.Equal(TimeZoneInfo.Utc, crypto.Clock);
+        if (!NewYorkKnown) return;
+        var stock = Make(Base());
+        stock.Initialize(Array.Empty<Ohlcv>(), In(MarketType.Stock), new Dictionary<string, object>());
+        Assert.Equal(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern, stock.Clock);
+    }
+
+    private static FillInfo EnteredAt(DateTime t) => new("e", "1", OrderSide.Buy, 1, 100, t, true, "", 0);
+
+    private static bool EntersWithOneTradeToday(DateTime fillUtc, DateTime signalBarUtc, MarketType market) =>
+        Drive(Base(null, new OutlineLimit(OutlineLimitKind.MaxTradesPerDay, 1)), FirstSignal + 1,
+            (i, c, s) => { if (i == 3) s.OnFill(c, EnteredAt(fillUtc)); },
+            data: OnClock(signalBarUtc), state: In(market)).Ctx.Entries.Any();
+
+    [Fact]
+    public void Trades_a_day_counts_the_new_york_day_for_a_stock_run()
+    {
+        if (!NewYorkKnown) return;
+        // Winter: 18:30 and 20:30 on 8 November are one New York day, though the UTC day turns between them.
+        Assert.False(EntersWithOneTradeToday(Utc(2027, 11, 8, 23, 30), Utc(2027, 11, 9, 1, 30), MarketType.Stock));
+        // 23:30 on 8 November and 00:30 on 9 November are two New York days inside one UTC day.
+        Assert.True(EntersWithOneTradeToday(Utc(2027, 11, 9, 4, 30), Utc(2027, 11, 9, 5, 30), MarketType.Stock));
+        // Summer time began on 14 March: 22:30 EST on the 13th and 04:30 EDT on the 14th are two days.
+        Assert.True(EntersWithOneTradeToday(Utc(2027, 3, 14, 3, 30), Utc(2027, 3, 14, 8, 30), MarketType.Stock));
+        // Summer: 20:30 EDT and 23:30 EDT on 15 March are one day (UTC turns between them).
+        Assert.False(EntersWithOneTradeToday(Utc(2027, 3, 16, 0, 30), Utc(2027, 3, 16, 3, 30), MarketType.Stock));
+        // The day after summer time began, midnight is at 04:00 UTC: 03:30 UTC and 04:30 UTC on the 15th are two days.
+        Assert.True(EntersWithOneTradeToday(Utc(2027, 3, 15, 3, 0), Utc(2027, 3, 15, 4, 30), MarketType.Stock));
+    }
+
+    [Fact]
+    public void Trades_a_day_counts_the_UTC_day_for_a_crypto_run()
+    {
+        Assert.True(EntersWithOneTradeToday(Utc(2027, 11, 8, 23, 30), Utc(2027, 11, 9, 1, 30), MarketType.Crypto));
+        Assert.False(EntersWithOneTradeToday(Utc(2027, 11, 9, 4, 30), Utc(2027, 11, 9, 5, 30), MarketType.Crypto));
+        Assert.False(EntersWithOneTradeToday(Utc(2027, 3, 15, 3, 0), Utc(2027, 3, 15, 4, 30), MarketType.Crypto));
+    }
+
+    /// <summary>Equity 10000 on the first three bars, 9000 from the fourth on; limit 5 percent.</summary>
+    private static bool EntersAfterTenPercentFallOnBar3(DateTime signalBarUtc, MarketType market) =>
+        Drive(Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 5)), FirstSignal + 1,
+            (i, c, _) => c.EquityValue = i < 3 ? 10000 : 9000,
+            data: OnClock(signalBarUtc), state: In(market)).Ctx.Entries.Any();
+
+    [Fact]
+    public void The_daily_loss_day_turns_at_new_york_midnight_for_a_stock_run()
+    {
+        if (!NewYorkKnown) return;
+        // Bars run 04:15 to 05:45 UTC on 9 November: New York midnight (05:00 UTC in winter) falls at bar 3,
+        // so the day starts at 9000 and nothing was lost today.
+        Assert.True(EntersAfterTenPercentFallOnBar3(Utc(2027, 11, 9, 5, 45), MarketType.Stock));
+        // Summer time: midnight is at 04:00 UTC on 15 March, bar 3 of 03:15..04:45.
+        Assert.True(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 15, 4, 45), MarketType.Stock));
+        // The same bars on a fixed winter offset would still be on the old day at the signal: bars 0 to 2 are 03:15 to 03:45 UTC
+        // and the day turns at 04:00 UTC, so a signal at 04:45 UTC is on the new day. Here midnight is later than the signal.
+        Assert.False(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 15, 3, 45), MarketType.Stock));
+    }
+
+    [Fact]
+    public void The_daily_loss_day_turns_at_UTC_midnight_for_a_crypto_run()
+    {
+        // The same bars: all one UTC day, so the day started at 10000 and 10 percent is lost.
+        Assert.False(EntersAfterTenPercentFallOnBar3(Utc(2027, 11, 9, 5, 45), MarketType.Crypto));
+        Assert.False(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 15, 4, 45), MarketType.Crypto));
+        // UTC midnight falls at bar 3 (23:15..00:45 around 16 March 00:00): the new day starts at 9000.
+        Assert.True(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 16, 0, 45), MarketType.Crypto));
+    }
+
+    // ----- Entries with no stop run (14.10 item 16) ----------------------------------------------
+
+    private static StrategyOutline TargetOnly(double percent = 1.0) => Base(e => e with
+    {
+        Exits = new[] { new OutlineExit(OutlineExitKind.Targets, Rungs: new[] { new TpLadderRung(TargetSourceKind.PercentOfPrice, PercentValue: percent, ClosePortion: 1.0) }) }
+    });
+
+    [Fact]
+    public void A_target_only_entry_runs_and_gives_a_target_and_no_stop()
+    {
+        var (ctx, strategy) = Drive(TargetOnly(), FirstSignal + 1);
+        var entry = Assert.Single(ctx.Entries);
+        Assert.Equal(2, entry.Quantity);
+        Assert.Equal(new[] { "1-tp1" }, ctx.Exits.Select(x => x.Id).ToArray());
+        Assert.Equal(Data[FirstSignal].Close * 1.01, Assert.Single(ctx.Exits).ProfitPrice!.Value, 6);
+        Assert.Null(ctx.Exits.Single().LossPrice);
+        Assert.DoesNotContain(strategy.RunNotes, n => n.Contains("not run") || n.Contains("not was run"));
+    }
+
+    [Fact]
+    public async Task A_target_only_entry_closes_at_its_target_through_the_backtester()
+    {
+        var result = await new StrategyBacktester().RunAsync(Make(TargetOnly()), Data, new BacktestConfig(WarmupBars: 0, ReplayProfiles: false), State);
+        Assert.NotEmpty(result.Trades);
+        var hit = result.Trades.Where(t => t.ExitReason.StartsWith("TP rung hit")).ToList();
+        Assert.NotEmpty(hit);
+        Assert.All(hit, t => Assert.True(t.ExitPrice > t.EntryPrice && t.PnL > 0));
+        Assert.All(result.Trades, t => Assert.Null(t.StopPrice));
+    }
+
+    [Fact]
+    public void An_exit_after_bars_only_entry_runs_with_no_exit_orders_and_closes_after_its_bars()
+    {
+        var outline = Base(e => e with { Exits = new[] { new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 3) } });
+        var (ctx, _) = Drive(outline, FirstSignal + 1);
+        Assert.Single(ctx.Entries);
+        Assert.Empty(ctx.Exits);
+
+        var (later, _) = Drive(outline, 20, (i, c, _) =>
+        {
+            if (i >= 8) { c.Position = 1; c.Open = new() { Open("1", OrderSide.Buy, 7) }; }
+        });
+        var close = later.Orders.First(o => o.Order is CloseOrder { Id: "1-bars" });
+        Assert.Equal(10, close.Bar);
+    }
+
+    [Fact]
+    public async Task An_exit_after_bars_only_entry_closes_every_trade_after_that_many_bars_in_a_backtest()
+    {
+        var outline = Base(e => e with { Exits = new[] { new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 3) } });
+        var result = await new StrategyBacktester().RunAsync(Make(outline), Data, new BacktestConfig(WarmupBars: 0, ReplayProfiles: false), State);
+        Assert.NotEmpty(result.Trades);
+        Assert.All(result.Trades.Where(t => t.ExitTime != null && t.ExitReason.Contains("3 bars")), t =>
+            Assert.Equal(4 * 15, (t.ExitTime!.Value - t.EntryTime).TotalMinutes, 6));
+        Assert.Contains(result.Trades, t => t.ExitReason.Contains("3 bars"));
+    }
+
+    [Fact]
+    public void A_stop_only_entry_with_no_targets_runs()
+    {
+        var outline = Base(e => e with { Exits = new[] { e.Exits.First(x => x.Kind == OutlineExitKind.Stop) } });
+        var (ctx, _) = Drive(outline, FirstSignal + 1);
+        Assert.Single(ctx.Entries);
+        Assert.Equal(new[] { "1-stop" }, ctx.Exits.Select(x => x.Id).ToArray());
+    }
+
+    [Fact]
+    public void The_minimum_reward_to_risk_does_not_refuse_an_entry_with_no_stop()
+    {
+        var outline = Base(e => e with
+        {
+            Exits = new[] { new OutlineExit(OutlineExitKind.Targets, Rungs: new[] { new TpLadderRung(TargetSourceKind.PercentOfPrice, PercentValue: 1.0, ClosePortion: 1.0) }) }
+        }, new OutlineLimit(OutlineLimitKind.MinRewardRisk, 50));
+        var (ctx, strategy) = Drive(outline, FirstSignal + 1);
+        Assert.Single(ctx.Entries);
+        Assert.DoesNotContain(strategy.RunNotes, n => n.Contains("reward to risk"));
+    }
+
+    [Fact]
+    public void A_risk_sized_entry_with_no_stop_gives_nothing_and_does_not_throw()
+    {
+        var outline = Base(e => e with
+        {
+            Size = new PositionSizing(SizingMode.FixedRiskPercent, RiskPercent: 0.01),
+            Exits = new[] { new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 3) }
+        });
+        var (ctx, strategy) = Drive(outline, FirstSignal + 1);
+        Assert.Empty(ctx.Entries);
+        Assert.Contains(strategy.RunNotes, n => n.Contains("the size came to zero"));
+    }
+
+    [Fact]
+    public void The_resolver_works_out_a_plan_with_no_stop_and_invents_none()
+    {
+        var plan = new RiskPlan(new StopSource(StopSourceKind.PercentOfPrice),
+            new[] { new TpLadderRung(TargetSourceKind.PercentOfPrice, PercentValue: 2.0, ClosePortion: 1.0) },
+            new PositionSizing(SizingMode.FixedQuantity, FixedQuantity: 3), new EntryTrigger(), 5.0, StopAdjustOnTp1.None, 10000);
+        var history = new PrefixHistory(Data, FirstSignal + 1);
+        var resolver = new RiskPlanResolver(null);
+
+        var noStop = resolver.ResolveOpen(plan, OrderSide.Buy, history, State, null, hasStop: false, hasTargets: true, out _);
+        Assert.NotNull(noStop);
+        Assert.True(double.IsNaN(noStop!.StopPrice));
+        Assert.Equal(3, noStop.Quantity);
+        Assert.Equal(Data[FirstSignal].Close * 1.02, Assert.Single(noStop.TpPrices), 6);   // the 5 to 1 gate does not apply
+
+        var neither = resolver.ResolveOpen(plan, OrderSide.Buy, history, State, null, hasStop: false, hasTargets: false, out _);
+        Assert.NotNull(neither);
+        Assert.Empty(neither!.TpPrices);
+
+        var risky = plan with { Sizing = new PositionSizing(SizingMode.FixedRiskCash, RiskCash: 100) };
+        Assert.Equal(0, resolver.ResolveOpen(risky, OrderSide.Buy, history, State, null, hasStop: false, hasTargets: true, out _)!.Quantity);
+
+        var multiple = plan with { TpLadder = new[] { new TpLadderRung(TargetSourceKind.RiskRewardMultiple, Multiple: 2.0, ClosePortion: 1.0) } };
+        Assert.Null(resolver.ResolveOpen(multiple, OrderSide.Buy, history, State, null, hasStop: false, hasTargets: true, out _));
+
+        // With both, it is exactly the plain resolve.
+        var plain = resolver.Resolve(plan with { Stop = new StopSource(StopSourceKind.PercentOfPrice, PercentValue: 1.0), MinRewardRiskRatio = 0.1 }, OrderSide.Buy, history, State, null, out _);
+        var open = resolver.ResolveOpen(plan with { Stop = new StopSource(StopSourceKind.PercentOfPrice, PercentValue: 1.0), MinRewardRiskRatio = 0.1 }, OrderSide.Buy, history, State, null, true, true, out _);
+        Assert.Equal(plain!.StopPrice, open!.StopPrice);
+        Assert.Equal(plain.RewardRiskRatio, open.RewardRiskRatio);
+    }
+
+    [Fact]
+    public void The_old_spec_refuses_an_entry_with_no_stop_and_says_so()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => new OutlineMigrator().ToSpec(TargetOnly()));
+        Assert.Contains("needs a stop", ex.Message);
+    }
+
     // ----- Migration refusals and the detailed evaluation -----------------------------------------
 
     [Theory]
@@ -544,7 +855,6 @@ public sealed class OutlineStrategyOrdersTests
     [InlineData("hours")]
     [InlineData("afterbars")]
     [InlineData("oncondition")]
-    [InlineData("reverse")]
     [InlineData("owntrail")]
     public void The_old_spec_refuses_what_it_cannot_hold(string what)
     {
@@ -559,7 +869,6 @@ public sealed class OutlineStrategyOrdersTests
             "hours" => Base(null, new OutlineLimit(OutlineLimitKind.TradingHours, 0, EndValue: 60)),
             "afterbars" => Base(e => e with { Exits = e.Exits.Append(new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 3)).ToList() }),
             "oncondition" => Base(e => e with { Exits = e.Exits.Append(new OutlineExit(OutlineExitKind.ExitOnCondition, ConditionName: "x")).ToList() }),
-            "reverse" => Base(e => e with { Exits = e.Exits.Append(new OutlineExit(OutlineExitKind.ReverseOnOpposite)).ToList() }),
             _ => Base(e => e with { Exits = e.Exits.Append(new OutlineExit(OutlineExitKind.TrailByAtr, AtrMultiple: 2)).ToList() })
         };
         Assert.Throws<InvalidOperationException>(() => new OutlineMigrator().ToSpec(o));

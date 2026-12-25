@@ -155,6 +155,8 @@ public sealed class OutlineMigrator
     private static void RefuseWhatTheOldSpecCannotHold(StrategyOutline outline)
     {
         var entry = outline.Entries[0];
+        if (!entry.Exits.Any(e => e.Kind == OutlineExitKind.Stop && e.Stop != null))
+            throw new InvalidOperationException("The old condition tree needs a stop on its entry.");
         if (outline.Limits.Any(l => l.Kind != OutlineLimitKind.MinRewardRisk))
             throw new InvalidOperationException("The old condition tree cannot hold hours, loss, drawdown, cool-down or trades a day limits.");
         if (entry.Order != OutlineOrderType.Market)
@@ -167,7 +169,7 @@ public sealed class OutlineMigrator
             throw new InvalidOperationException("The old condition tree cannot hold a pyramiding limit or the TradingView fill rules.");
         foreach (var exit in entry.Exits)
         {
-            if (exit.Kind is OutlineExitKind.ExitOnCondition or OutlineExitKind.ExitAfterBars or OutlineExitKind.ReverseOnOpposite)
+            if (exit.Kind is OutlineExitKind.ExitOnCondition or OutlineExitKind.ExitAfterBars)
                 throw new InvalidOperationException($"The old condition tree cannot hold the exit {exit.Kind}.");
             if (exit.Kind == OutlineExitKind.TrailByAtr && exit.AtrMultiple != null)
                 throw new InvalidOperationException("The old condition tree trails with the stop's own ATR numbers.");
@@ -177,15 +179,16 @@ public sealed class OutlineMigrator
     /// <summary>
     /// The risk plan one entry stands for: its stop, targets, size, trigger and trail, the
     /// outline's minimum reward to risk and notional equity. ToSpec saves it; OutlineStrategy
-    /// resolves it. Throws when the entry has no stop or no size.
+    /// resolves it. Throws when the entry has no size, or no stop unless <paramref name="allowNoStop"/>
+    /// (a run of the outline; the old saved form needs a stop).
     /// </summary>
-    public static RiskPlan BuildRiskPlan(StrategyOutline outline, OutlineEntry entry)
+    public static RiskPlan BuildRiskPlan(StrategyOutline outline, OutlineEntry entry, bool allowNoStop = false)
     {
         var sizing = entry.Size ?? outline.Properties.DefaultSizing
             ?? (entry.PercentOfEquity != null ? new PositionSizing(SizingMode.FixedQuantity, FixedQuantity: 1.0) : null)
             ?? throw new InvalidOperationException("The entry has no size and the properties have no default size.");
         var stopExit = entry.Exits.FirstOrDefault(e => e.Kind == OutlineExitKind.Stop);
-        if (stopExit?.Stop == null)
+        if (stopExit?.Stop == null && !allowNoStop)
             throw new InvalidOperationException("The entry has no stop, which the old condition tree needs.");
         var ladder = entry.Exits.Where(e => e.Kind == OutlineExitKind.Targets)
             .SelectMany(e => e.Rungs ?? Array.Empty<TpLadderRung>()).ToList();
@@ -194,7 +197,9 @@ public sealed class OutlineMigrator
             : StopAdjustOnTp1.None;
         var minRewardRisk = outline.Limits.Where(l => l.Kind == OutlineLimitKind.MinRewardRisk).ToList();
         return new RiskPlan(
-            stopExit.Stop,
+            // With no stop (a run only, allowNoStop) the plan carries a stop the run never reads:
+            // OutlineStrategy resolves it with hasStop false and places no stop order.
+            stopExit?.Stop ?? new StopSource(StopSourceKind.PercentOfPrice),
             ladder,
             sizing,
             entry.LegacyTrigger ?? new EntryTrigger(),

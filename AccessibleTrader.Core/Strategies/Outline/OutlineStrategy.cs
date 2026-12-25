@@ -1,5 +1,6 @@
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
+using AccessibleTrader.Core.Services.MarketEvents;
 using AccessibleTrader.Core.Services.Strategies;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Plugins;
@@ -49,6 +50,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     private readonly IRiskPlanResolver _resolver;
     private readonly string[] _entryIds;
     private readonly RiskPlan?[] _plans;
+    private readonly bool[] _hasStop;
+    private readonly bool[] _hasTargets;
     private readonly bool _purePulse;
     private readonly bool _hasMinRewardRisk;
 
@@ -56,6 +59,11 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     private readonly Dictionary<string, int> _skips = new();
     private readonly List<string> _skipOrder = new();
     private readonly List<string> _once = new();
+
+    // The market's own clock (14.10 item 18): trading hours and the day of "trades a day" and
+    // "daily loss" are read on it. UTC until the run says otherwise.
+    private TimeZoneInfo _clock = TimeZoneInfo.Utc;
+    private TimeZoneInfo? _clockOverride;
 
     private bool _allowReverse = true;
     private SameSideSignal _sameSide = SameSideSignal.CloseAndReopen;
@@ -65,7 +73,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     // Limit bookkeeping.
     private int _lastIndex = -1;
     private DateTime _lastBarDate;
-    private DateTime _currentDay = DateTime.MinValue;
+    private DateTime _currentDay = DateTime.MinValue;   // the calendar day on the market's clock
     private double _dayStartEquity;
     private double _peakEquity;
     private bool _halted;
@@ -82,9 +90,14 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
         _resolver = resolver;
         _entryIds = outline.Entries.Select(e => e.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
         _plans = new RiskPlan?[outline.Entries.Count];
+        _hasStop = new bool[_plans.Length];
+        _hasTargets = new bool[_plans.Length];
         for (int i = 0; i < _plans.Length; i++)
         {
-            try { _plans[i] = OutlineMigrator.BuildRiskPlan(outline, outline.Entries[i]); }
+            var exits = outline.Entries[i].Exits;
+            _hasStop[i] = exits.Any(e => e.Kind == OutlineExitKind.Stop && e.Stop != null);
+            _hasTargets[i] = exits.Any(e => e.Kind == OutlineExitKind.Targets && e.Rungs is { Count: > 0 });
+            try { _plans[i] = OutlineMigrator.BuildRiskPlan(outline, outline.Entries[i], allowNoStop: true); }
             catch (InvalidOperationException) { _plans[i] = null; }
         }
         _hasMinRewardRisk = outline.Limits.Any(l => l.Kind == OutlineLimitKind.MinRewardRisk);
@@ -116,6 +129,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
 
     public void Initialize(IReadOnlyList<Ohlcv> history, WorkspaceState state, IDictionary<string, object> parameterValues)
     {
+        // The run's market is the chart's (the workspace state). A host that knows better calls UseClock.
+        _clock = _clockOverride ?? MarketEventChartZone.For(state.SelectedMarketType);
         _states = NewStates();
         _skips.Clear();
         _skipOrder.Clear();
@@ -134,6 +149,21 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     public void OnOrderFilled(OrderUpdate fill) { }
     public void OnStop() { }
     public StrategyMetrics GetMetrics() => new(0, 0, 0, 0, 0, 0);
+
+    /// <summary>The clock the hours and the day are read on. Overrides the market the run starts with. Null goes back to the market's own.</summary>
+    public void UseClock(TimeZoneInfo? clock)
+    {
+        _clockOverride = clock;
+        _clock = clock ?? _clock;
+    }
+
+    /// <summary>The clock in use: the market's (New York for stock, index, options, futures and bonds), otherwise UTC.</summary>
+    public TimeZoneInfo Clock => _clock;
+
+    private DateTime OnClock(DateTime utc) =>
+        ReferenceEquals(_clock, TimeZoneInfo.Utc)
+            ? utc
+            : TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _clock);
 
     public void UseRunSettings(bool allowReverseOnSignal, SameSideSignal sameSideSignal)
     {
@@ -195,7 +225,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             var plan = _plans[i];
             if (plan == null)
             {
-                Once($"{OutlinePlaces.Entry(entry)} was not run: it has no stop or no size.");
+                Once($"{OutlinePlaces.Entry(entry)} was not run: it has no size.");
                 continue;
             }
 
@@ -223,11 +253,16 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             }
             else
             {
-                var resolved = _resolver.Resolve(plan, entry.Side, market.History, market.State, null, out string? whyNot);
+                // An entry with both a stop and targets resolves as it always did. One without
+                // either is worked out without inventing it (14.10 item 16).
+                string? whyNot;
+                var resolved = _hasStop[i] && _hasTargets[i]
+                    ? _resolver.Resolve(plan, entry.Side, market.History, market.State, null, out whyNot)
+                    : _resolver.ResolveOpen(plan, entry.Side, market.History, market.State, null, _hasStop[i], _hasTargets[i], out whyNot);
                 if (resolved == null)
                 {
                     if (whyNot != null) Once($"{OutlinePlaces.Entry(entry)}: setup skipped, {whyNot}.");
-                    else if (_hasMinRewardRisk) Skip($"{EntryName(entry)} was skipped: reward to risk below the limit");
+                    else if (_hasMinRewardRisk && _hasStop[i] && _hasTargets[i]) Skip($"{EntryName(entry)} was skipped: reward to risk below the limit");
                     continue;
                 }
 
@@ -245,6 +280,17 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
                 string targets = resolved.TpPrices.Count == 1
                     ? $"target {resolved.TpPrices[0]:F4}"
                     : string.Join(", ", resolved.TpPrices.Select((tp, k) => $"target {k + 1} {tp:F4}"));
+                if (!_hasStop[i] || !_hasTargets[i])
+                {
+                    // No ratio without both a stop and a target; say only what there is.
+                    var parts = new List<string> { $"Entry {resolved.EntryPrice:F4}" };
+                    if (_hasStop[i]) parts.Add($"stop {resolved.StopPrice:F4}");
+                    if (resolved.TpPrices.Count > 0) parts.Add(targets);
+                    rationale =
+                        $"{(entry.Side == OrderSide.Buy ? "Long" : "Short")} setup, {_outline.Name}, score {normalized}. " +
+                        string.Join(", ", parts) + ". " + resolved.Notes;
+                }
+                else
                 rationale =
                     $"{(entry.Side == OrderSide.Buy ? "Long" : "Short")} setup, {_outline.Name}, score {normalized}. " +
                     $"Entry {resolved.EntryPrice:F4}, stop {resolved.StopPrice:F4}, {targets} " +
@@ -260,7 +306,10 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     public void OnFill(IStrategyContext ctx, FillInfo fill)
     {
         if (fill.IsEntry)
-            _entriesByDay[fill.Time.Date] = _entriesByDay.GetValueOrDefault(fill.Time.Date) + 1;
+        {
+            var fillDay = OnClock(fill.Time).Date;
+            _entriesByDay[fillDay] = _entriesByDay.GetValueOrDefault(fillDay) + 1;
+        }
         if (fill.PositionClosed && fill.PositionPnl is < 0)
             _lastLossBar = fill.Time > _lastBarDate ? _lastIndex + 1 : _lastIndex;
         if (fill.IsEntry)
@@ -287,9 +336,11 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
         bool ownOpen = open && !otherSideOpen
             && (_outline.Entries.Count == 1 || ctx.OpenTrades.Any(t => t.EntryId == id));
 
-        if (otherSideOpen && !OpenOtherSideReverses(ctx, entry))
+        // An entry on the other side follows the run's reverse-on-signal setting (14.10 item 10):
+        // on, the broker's own reversal closes the position and opens this one; off, it is skipped.
+        if (otherSideOpen && !_allowReverse)
         {
-            Skip($"{EntryName(entry)} was skipped: a trade on the other side is open and no exit reverses it");
+            Skip($"{EntryName(entry)} was skipped: a trade on the other side is open and reversing on a signal is off");
             return;
         }
         if (open && !_allowReverse) return;
@@ -326,17 +377,6 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
 
     private static bool AskGate(IStrategyContext ctx, string id) =>
         ctx is not IEntryGate gate || gate.AdmitsEntry(id, out _);
-
-    private bool OpenOtherSideReverses(IStrategyContext ctx, OutlineEntry entry)
-    {
-        foreach (var trade in ctx.OpenTrades.Where(t => t.Side != entry.Side))
-        {
-            var owner = _outline.Entries.FirstOrDefault(e =>
-                e.Number.ToString(System.Globalization.CultureInfo.InvariantCulture) == trade.EntryId);
-            if (owner != null && owner.Exits.Any(x => x.Kind == OutlineExitKind.ReverseOnOpposite)) return true;
-        }
-        return false;
-    }
 
     private double? SizeOf(IStrategyContext ctx, OutlineEntry entry, ResolvedRiskPlan resolved, double price, double close)
     {
@@ -425,7 +465,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             ? new TrailSpec(null, null, trailMultiple, trailPeriod)
             : null;
 
-        ctx.Exit(new ExitOrder($"{id}-stop", id, null, resolved.StopPrice, trail, AfterFirstTarget: plan.StopAdjust));
+        if (_hasStop[slot])
+            ctx.Exit(new ExitOrder($"{id}-stop", id, null, resolved.StopPrice, trail, AfterFirstTarget: plan.StopAdjust));
         for (int i = 0; i < rungPrices.Length; i++)
             ctx.Exit(new ExitOrder($"{id}-tp{i + 1}", id, rungPrices[i], null, null, rungPortions[i]));
         for (int i = rungPrices.Length; i < st.MostRungs; i++) ctx.Cancel(new CancelOrder($"{id}-tp{i + 1}"));
@@ -485,7 +526,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
 
     private void TrackDayAndEquity(IStrategyContext ctx, StrategyMarket market)
     {
-        var day = market.Bar.Date.Date;
+        var day = OnClock(market.Bar.Date).Date;
         if (day != _currentDay)
         {
             _currentDay = day;
@@ -509,7 +550,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             {
                 case OutlineLimitKind.TradingHours when limit.EndValue is { } end:
                 {
-                    double minute = bar.Date.TimeOfDay.TotalMinutes;
+                    double minute = OnClock(bar.Date).TimeOfDay.TotalMinutes;
                     bool inside = limit.Value < end
                         ? minute >= limit.Value && minute < end
                         : minute >= limit.Value || minute < end;
@@ -547,7 +588,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
                     }
                     break;
                 case OutlineLimitKind.MaxTradesPerDay:
-                    if (_entriesByDay.GetValueOrDefault(bar.Date.Date) >= limit.Value)
+                    if (_entriesByDay.GetValueOrDefault(OnClock(bar.Date).Date) >= limit.Value)
                     {
                         Skip($"{EntryName(entry)} was skipped: {limit.Value:0} " +
                              $"{(limit.Value == 1 ? "trade" : "trades")} already made today");

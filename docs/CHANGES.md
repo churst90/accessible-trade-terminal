@@ -48,6 +48,33 @@ are our own output, so the test guards against change, not against being wrong; 
 trades are not compared; script 03 trade 263 (the one known difference from TradingView) is recorded at
 our value.
 
+**Strategy builder: the clock, entries with no stop, the opposite side, 2026-12-25.** No window yet,
+so nothing here can be met by a user today. Built by a Sonnet agent, reviewed by Claude (ten
+sabotages, all red; one fix: clearing a host's clock went back to the last one used, not the market's). Three of Cody's 14.11 answers.
+
+- **The clock.** `OutlineStrategy` reads trading hours, the day of max daily loss and the day of max
+  trades a day on the market's clock: New York for stock, index, options, futures and bonds (daylight
+  saving through `TimeZoneInfo.ConvertTimeFromUtc`), UTC otherwise and when no market is known.
+  Overnight windows still work. The hours sentence names the clock ("between 09:30 and 16:00 New York
+  time", "UTC", or "market time" when said without a run). Caveat: the run takes the market from the
+  chart's market type, not from the symbol, and the outline does not record the clock.
+- **Entries with no stop run.** Check says "Entry 1: no way out. Add a stop, a target, a trail or an
+  exit." and "Entry 1: sized by risk but has no stop." `RiskPlanResolver.ResolveOpen` works out the
+  plan with no stop and no invented one; no stop order goes out. The old saved spec still refuses such
+  an entry. Beyond the answer, the builder made a risk-multiple target, a breakeven and an ATR trail
+  with no stop into Check problems, and let a stop-only entry (no targets) run.
+- **The opposite side follows the run's reverse setting.** The "reverse on opposite" exit kind is
+  removed. With reverse on (the default) the broker closes and reopens; with it off the entry is
+  skipped with a note.
+- **Tests.** New: New York stock hours across the March and November changes, other exchange markets,
+  crypto and forex on UTC, overnight hours, trades a day and the daily-loss day on both clocks, a
+  target-only entry (also through the backtester), an exit-after-bars-only entry, a stop-only entry,
+  the resolver with no stop, ToSpec refusing, the sentences, the Check problems. All 18 builder golden
+  cases still give identical trades.
+- **Sabotages.** 21 rules broken one at a time and each went red (1 to 10 tests) except one: the
+  `hasStop &&` guard before the reward-to-risk gate in the resolver survives, because with no stop the
+  ratio is NaN and a NaN never fails the gate. It is a safety guard, not a behaviour.
+
 **Strategy builder: three fixes after piece 2, 2026-12-25.** No window yet; the summary export
 wording is the one change a user can meet today. Built partly by a Sonnet agent, reviewed by Claude.
 

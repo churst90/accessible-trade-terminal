@@ -104,9 +104,7 @@ public enum OutlineExitKind
     /// <summary>Close the entry when the named condition is true.</summary>
     ExitOnCondition,
     /// <summary>Close the entry once it has been open this many bars.</summary>
-    ExitAfterBars,
-    /// <summary>Close the entry when an entry of the opposite side signals, and open that one.</summary>
-    ReverseOnOpposite
+    ExitAfterBars
 }
 
 /// <summary>

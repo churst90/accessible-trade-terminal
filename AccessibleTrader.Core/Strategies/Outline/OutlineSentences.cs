@@ -59,7 +59,7 @@ public static class OutlineSentences
     // ----- Every line -------------------------------------------------------------------------
 
     /// <summary>All lines in section order. Pass the check result to mark lines that have a problem.</summary>
-    public static IReadOnlyList<OutlineLine> Lines(StrategyOutline outline, OutlineCheckResult? checkResult = null, ISignalCatalog? catalog = null)
+    public static IReadOnlyList<OutlineLine> Lines(StrategyOutline outline, OutlineCheckResult? checkResult = null, ISignalCatalog? catalog = null, TimeZoneInfo? clock = null)
     {
         var problemPlaces = new HashSet<string>(
             (checkResult?.Problems ?? Array.Empty<OutlineProblem>()).Select(p => p.Place),
@@ -101,8 +101,8 @@ public static class OutlineSentences
             lines.Add(Make(
                 OutlineSection.Limits,
                 OutlinePlaces.Limit(i + 1),
-                LimitSentence(i + 1, outline.Limits[i]),
-                LimitSentence(i + 1, outline.Limits[i])));
+                LimitSentence(i + 1, outline.Limits[i], clock),
+                LimitSentence(i + 1, outline.Limits[i], clock)));
 
         return lines;
     }
@@ -301,6 +301,18 @@ public static class OutlineSentences
             : $"{Num(offset.Amount)} percent {direction}";
     }
 
+    /// <summary>
+    /// The clock the hours are read on, in words: "New York time" for the US exchange zone, "UTC" for
+    /// UTC, and "market time" when the run's market is not known where the line is said.
+    /// </summary>
+    public static string ClockName(TimeZoneInfo? clock)
+    {
+        if (clock == null) return "market time";
+        if (clock.Id == TimeZoneInfo.Utc.Id) return "UTC";
+        if (clock.Id == AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern.Id) return "New York time";
+        return "market time";
+    }
+
     /// <summary>Minutes after midnight as a clock time: 570 reads "09:30".</summary>
     public static string Clock(double minutes)
     {
@@ -345,8 +357,6 @@ public static class OutlineSentences
                     : $"close the entry when {exit.ConditionName} is true.";
             case OutlineExitKind.ExitAfterBars:
                 return $"close the entry after {Count(exit.Bars, "bar", "bars")}.";
-            case OutlineExitKind.ReverseOnOpposite:
-                return "when an entry on the other side signals, close this entry and open that one.";
             default:
                 return exit.Kind + ".";
         }
@@ -443,13 +453,13 @@ public static class OutlineSentences
 
     // ----- Limits -----------------------------------------------------------------------------
 
-    public static string LimitSentence(int limitNumber, OutlineLimit limit) =>
+    public static string LimitSentence(int limitNumber, OutlineLimit limit, TimeZoneInfo? clock = null) =>
         $"{OutlinePlaces.Limit(limitNumber)}: " + limit.Kind switch
         {
             OutlineLimitKind.MinRewardRisk => $"skip trades below {Num(limit.Value)} to 1 reward to risk.",
             OutlineLimitKind.TradingHours => limit.EndValue is { } end
-                ? $"enter only between {Clock(limit.Value)} and {Clock(end)}{(end < limit.Value ? ", past midnight" : "")}."
-                : $"enter only from {Clock(limit.Value)}, no end set.",
+                ? $"enter only between {Clock(limit.Value)} and {Clock(end)} {ClockName(clock)}{(end < limit.Value ? ", past midnight" : "")}."
+                : $"enter only from {Clock(limit.Value)} {ClockName(clock)}, no end set.",
             OutlineLimitKind.MaxDailyLoss => $"stop entering for the day after losing {Num(limit.Value)} percent of the day's starting equity.",
             OutlineLimitKind.MaxDrawdownHalt => $"stop entering for good when equity is {Num(limit.Value)} percent below its best.",
             OutlineLimitKind.WaitBarsAfterLoss => $"after a losing trade, wait {Count(limit.Value, "bar", "bars")} before entering again.",

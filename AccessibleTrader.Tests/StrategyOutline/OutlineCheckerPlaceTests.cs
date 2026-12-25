@@ -16,9 +16,13 @@ public sealed class OutlineCheckerPlaceTests
 
     private static OutlineExit Targets(params TpLadderRung[] rungs) => new(OutlineExitKind.Targets, Rungs: rungs);
 
+    /// <summary>An entry with these exits, and a stop at the end unless one is given (an entry needs a way out and a size by risk needs a stop).</summary>
     private static OutlineEntry EntryWith(
         OrderSide side, params OutlineExit[] exits) =>
-        new(1, "Entry", side, "Entry condition", exits);
+        new(1, "Entry", side, "Entry condition",
+            exits.Any(x => x.Kind == OutlineExitKind.Stop)
+                ? exits
+                : exits.Append(new OutlineExit(OutlineExitKind.Stop, Stop: new StopSource(StopSourceKind.PercentOfPrice))).ToArray());
 
     private static StrategyOutline With(OutlineEntry entry) =>
         OutlineTestSupport.Outline(new[] { Good }, new[] { entry });
@@ -73,6 +77,46 @@ public sealed class OutlineCheckerPlaceTests
             Properties = new OutlineProperties(StrategyExecutionMode.Suggestion, false, false)
         };
         Assert.Empty(Check(outline).Problems);
+    }
+
+    private static OutlineEntry Bare(params OutlineExit[] exits) => new(1, "Entry", OrderSide.Buy, "Entry condition", exits) { Size = new PositionSizing(SizingMode.FixedQuantity, FixedQuantity: 1) };
+
+    [Fact]
+    public void An_entry_with_no_way_out()
+    {
+        Assert.Equal("Entry 1: no way out. Add a stop, a target, a trail or an exit.", OnlyProblem(With(Bare())));
+        Assert.Contains(Check(With(Bare(new OutlineExit(OutlineExitKind.Breakeven)))).Problems, p => p.ToString().Contains("no way out"));
+    }
+
+    [Fact]
+    public void A_target_a_trail_or_an_exit_is_a_way_out_with_no_stop()
+    {
+        Assert.Empty(Check(With(Bare(Targets(new TpLadderRung(TargetSourceKind.PercentOfPrice, PercentValue: 2))))).Problems);
+        Assert.Empty(Check(With(Bare(new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 5)))).Problems);
+        Assert.Empty(Check(With(Bare(new OutlineExit(OutlineExitKind.ExitOnCondition, ConditionName: "Entry condition")))).Problems);
+        Assert.Empty(Check(With(Bare(new OutlineExit(OutlineExitKind.Stop, Stop: new StopSource(StopSourceKind.PercentOfPrice))))).Problems);
+    }
+
+    [Fact]
+    public void Sized_by_risk_with_no_stop()
+    {
+        var entry = Bare(new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 5)) with { Size = new PositionSizing(SizingMode.FixedRiskPercent, RiskPercent: 0.01) };
+        Assert.Equal("Entry 1: sized by risk but has no stop.", OnlyProblem(With(entry)));
+        var cash = entry with { Size = new PositionSizing(SizingMode.FixedRiskCash, RiskCash: 50) };
+        Assert.Equal("Entry 1: sized by risk but has no stop.", OnlyProblem(With(cash)));
+        var fixedSize = entry with { Size = new PositionSizing(SizingMode.FixedQuantity, FixedQuantity: 1) };
+        Assert.Empty(Check(With(fixedSize)).Problems);
+    }
+
+    [Fact]
+    public void Things_that_need_a_stop_to_measure_from()
+    {
+        var multiple = Bare(Targets(R(2)));
+        Assert.Contains(Check(With(multiple)).Problems, p => p.ToString().Contains("risk multiples needs a stop"));
+        var breakeven = Bare(new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 5), new OutlineExit(OutlineExitKind.Breakeven));
+        Assert.Contains(Check(With(breakeven)).Problems, p => p.ToString().Contains("it moves the stop"));
+        var trail = Bare(new OutlineExit(OutlineExitKind.TrailByAtr));
+        Assert.Contains(Check(With(trail)).Problems, p => p.ToString().Contains("it trails the stop"));
     }
 
     [Fact]

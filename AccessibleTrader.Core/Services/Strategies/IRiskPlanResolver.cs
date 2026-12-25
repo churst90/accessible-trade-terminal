@@ -51,5 +51,20 @@ namespace AccessibleTrader.Core.Services.Strategies
             whyNot = null;
             return Resolve(plan, side, history, state, accountEquity);
         }
+
+        /// <summary>
+        /// The same for an entry that may have no stop or no targets (the outline). A resolver that
+        /// does not know the difference reads it as the plain plan.
+        /// </summary>
+        ResolvedRiskPlan? ResolveOpen(
+            RiskPlan plan,
+            OrderSide side,
+            IReadOnlyList<Ohlcv> history,
+            WorkspaceState state,
+            double? accountEquity,
+            bool hasStop,
+            bool hasTargets,
+            out string? whyNot)
+            => Resolve(plan, side, history, state, accountEquity, out whyNot);
     }
 }

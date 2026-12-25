@@ -136,6 +136,20 @@ public sealed class OutlineChecker
             if (entry.PercentOfEquity is { } pct && (pct <= 0 || pct > 100))
                 problems.Add(new OutlineProblem(entryPlace, "the percent of equity must be more than 0 and at most 100."));
 
+            // Every entry needs some way out, and a size by risk needs a stop to measure the risk
+            // against (14.11 item 3). No stop alone is fine: targets, a trail, an exit on a
+            // condition or after N bars can close it.
+            bool hasStop = entry.Exits.Any(x => x.Kind == OutlineExitKind.Stop && x.Stop != null);
+            bool hasWayOut = hasStop || entry.Exits.Any(x =>
+                (x.Kind == OutlineExitKind.Targets && x.Rungs is { Count: > 0 })
+                || x.Kind is OutlineExitKind.TrailByAtr or OutlineExitKind.ExitOnCondition or OutlineExitKind.ExitAfterBars);
+            if (!hasWayOut)
+                problems.Add(new OutlineProblem(entryPlace, "no way out. Add a stop, a target, a trail or an exit."));
+            var sizing = entry.Size ?? outline.Properties.DefaultSizing;
+            if (!hasStop && entry.PercentOfEquity == null
+                && sizing is { Mode: SizingMode.FixedRiskPercent or SizingMode.FixedRiskCash })
+                problems.Add(new OutlineProblem(entryPlace, "sized by risk but has no stop."));
+
             for (int exitIndex = 0; exitIndex < entry.Exits.Count; exitIndex++)
             {
                 var exit = entry.Exits[exitIndex];
@@ -144,6 +158,8 @@ public sealed class OutlineChecker
                 {
                     case OutlineExitKind.Targets when exit.Rungs != null:
                         CheckTargetOrder(entry, exitIndex + 1, exit.Rungs, problems);
+                        if (!hasStop && exit.Rungs.Any(r => r.Kind == TargetSourceKind.RiskRewardMultiple))
+                            problems.Add(new OutlineProblem(exitPlace, "a target in risk multiples needs a stop to measure from."));
                         // More than 100 percent in all is not a problem: the run scales each target
                         // to its share, and the sentence says the shares (RiskPlanResolver.ClosedShares).
                         if (exit.Rungs.Any(r => r.ClosePortion <= 0))
@@ -159,15 +175,16 @@ public sealed class OutlineChecker
                         if (exit.Bars < 1)
                             problems.Add(new OutlineProblem(exitPlace, "the number of bars is zero or less."));
                         break;
+                    case OutlineExitKind.Breakeven when !hasStop:
+                        problems.Add(new OutlineProblem(exitPlace, "it moves the stop, and the entry has no stop."));
+                        break;
                     case OutlineExitKind.TrailByAtr:
+                        if (!hasStop)
+                            problems.Add(new OutlineProblem(exitPlace, "it trails the stop, and the entry has no stop."));
                         if (exit.AtrMultiple is { } mult && mult <= 0)
                             problems.Add(new OutlineProblem(exitPlace, "the ATR multiple is zero or less."));
                         if (exit.AtrMultiple != null && exit.AtrPeriod < 1)
                             problems.Add(new OutlineProblem(exitPlace, "the ATR period is less than 1."));
-                        break;
-                    case OutlineExitKind.ReverseOnOpposite:
-                        if (!outline.Entries.Any(o => o.Side != entry.Side))
-                            problems.Add(new OutlineProblem(exitPlace, "there is no entry on the other side to reverse into."));
                         break;
                 }
             }

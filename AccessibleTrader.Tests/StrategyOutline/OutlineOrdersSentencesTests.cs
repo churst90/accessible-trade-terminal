@@ -58,28 +58,41 @@ public sealed class OutlineOrdersSentencesTests
                 new OutlineExit(OutlineExitKind.TrailByAtr, AtrMultiple: 3, AtrPeriod: 10),
                 new OutlineExit(OutlineExitKind.ExitOnCondition, ConditionName: "Out"),
                 new OutlineExit(OutlineExitKind.ExitOnCondition),
-                new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 4),
-                new OutlineExit(OutlineExitKind.ReverseOnOpposite)
+                new OutlineExit(OutlineExitKind.ExitAfterBars, Bars: 4)
             }
         });
-        var lines = Enumerable.Range(1, 5).Select(n => OutlineSentences.ExitSentence(entry, n)).ToArray();
+        var lines = Enumerable.Range(1, 4).Select(n => OutlineSentences.ExitSentence(entry, n)).ToArray();
         Assert.Contains("after target 1, trail the stop by 3 times the 10 bar ATR.", lines[0]);
         Assert.Contains("close the entry when Out is true.", lines[1]);
         Assert.Contains("close the entry when no condition is chosen.", lines[2]);
         Assert.Contains("close the entry after 4 bars.", lines[3]);
-        Assert.Contains("when an entry on the other side signals, close this entry and open that one.", lines[4]);
     }
 
     [Fact]
     public void Limit_sentences()
     {
         string S(OutlineLimit l) => OutlineSentences.LimitSentence(1, l);
-        Assert.Contains("enter only between 09:30 and 16:00.", S(new(OutlineLimitKind.TradingHours, 570, EndValue: 960)));
+        Assert.Contains("enter only between 09:30 and 16:00 market time.", S(new(OutlineLimitKind.TradingHours, 570, EndValue: 960)));
         Assert.Contains("past midnight", S(new(OutlineLimitKind.TradingHours, 1320, EndValue: 360)));
         Assert.Contains("stop entering for the day after losing 3 percent of the day's starting equity.", S(new(OutlineLimitKind.MaxDailyLoss, 3)));
         Assert.Contains("stop entering for good when equity is 15 percent below its best.", S(new(OutlineLimitKind.MaxDrawdownHalt, 15)));
         Assert.Contains("after a losing trade, wait 5 bars before entering again.", S(new(OutlineLimitKind.WaitBarsAfterLoss, 5)));
         Assert.Contains("at most 4 trades a day.", S(new(OutlineLimitKind.MaxTradesPerDay, 4)));
+    }
+
+    [Fact]
+    public void The_hours_sentence_names_the_clock()
+    {
+        var hours = new OutlineLimit(OutlineLimitKind.TradingHours, 570, EndValue: 960);
+        Assert.Contains("between 09:30 and 16:00 UTC.", OutlineSentences.LimitSentence(1, hours, TimeZoneInfo.Utc));
+        Assert.Contains("between 09:30 and 16:00 market time.", OutlineSentences.LimitSentence(1, hours, null));
+        Assert.Equal("market time", OutlineSentences.ClockName(null));
+        Assert.Equal("UTC", OutlineSentences.ClockName(TimeZoneInfo.Utc));
+        if (AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern != TimeZoneInfo.Utc)
+        {
+            Assert.Equal("New York time", OutlineSentences.ClockName(AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern));
+            Assert.Contains("between 09:30 and 16:00 New York time.", OutlineSentences.LimitSentence(1, hours, AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern));
+        }
     }
 
     [Fact]
@@ -115,7 +128,6 @@ public sealed class OutlineOrdersSentencesTests
         Assert.Equal("Entry 1, exit 4: no condition is chosen.", P(new(OutlineExitKind.ExitOnCondition)));
         Assert.Equal("Entry 1, exit 4: it uses Nowhere, which does not exist.", P(new(OutlineExitKind.ExitOnCondition, ConditionName: "Nowhere")));
         Assert.Equal("Entry 1, exit 4: the ATR multiple is zero or less.", P(new(OutlineExitKind.TrailByAtr, AtrMultiple: 0)));
-        Assert.Equal("Entry 1, exit 4: there is no entry on the other side to reverse into.", P(new(OutlineExitKind.ReverseOnOpposite)));
     }
 
     [Fact]

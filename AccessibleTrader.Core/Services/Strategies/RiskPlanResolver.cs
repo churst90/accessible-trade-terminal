@@ -56,6 +56,30 @@ namespace AccessibleTrader.Core.Services.Strategies
             WorkspaceState state,
             double? accountEquity,
             out string? whyNot)
+            => ResolveCore(plan, side, history, state, accountEquity, hasStop: true, hasTargets: true, out whyNot);
+
+        /// <summary>
+        /// The outline's reading (docs/STRATEGY_DESIGN.md 14.10 item 16): an entry may have no stop or
+        /// no targets, because it can leave some other way (a trail, an exit on a condition, after N
+        /// bars). Nothing is invented. Without a stop, <see cref="ResolvedRiskPlan.StopPrice"/> is NaN,
+        /// a target in risk multiples cannot be worked out, a size by risk comes to zero, and the
+        /// minimum reward to risk gate does not apply. Without targets the list is empty and the gate
+        /// does not apply. With both, this is exactly <see cref="Resolve(RiskPlan, OrderSide, IReadOnlyList{Ohlcv}, WorkspaceState, double?, out string?)"/>.
+        /// </summary>
+        public ResolvedRiskPlan? ResolveOpen(
+            RiskPlan plan, OrderSide side, IReadOnlyList<Ohlcv> history, WorkspaceState state,
+            double? accountEquity, bool hasStop, bool hasTargets, out string? whyNot)
+            => ResolveCore(plan, side, history, state, accountEquity, hasStop, hasTargets, out whyNot);
+
+        private ResolvedRiskPlan? ResolveCore(
+            RiskPlan plan,
+            OrderSide side,
+            IReadOnlyList<Ohlcv> history,
+            WorkspaceState state,
+            double? accountEquity,
+            bool hasStop,
+            bool hasTargets,
+            out string? whyNot)
         {
             whyNot = null;
             if (plan == null || history.Count == 0) return null;
@@ -65,31 +89,36 @@ namespace AccessibleTrader.Core.Services.Strategies
             double entry = history[^1].Close;
 
             // Resolve the stop. Returns NaN if the plan references an unimplemented source.
-            double stop = ResolveStop(plan.Stop, side, entry, history, state);
-            if (double.IsNaN(stop))
+            double stop = double.NaN;
+            double riskPerUnit = double.NaN;
+            if (hasStop)
             {
-                if (LevelFailure() is string failed) whyNot = $"no stop: {failed} failed";
-                return null;
-            }
+                stop = ResolveStop(plan.Stop, side, entry, history, state);
+                if (double.IsNaN(stop))
+                {
+                    if (LevelFailure() is string failed) whyNot = $"no stop: {failed} failed";
+                    return null;
+                }
 
-            // Stop must be on the loss side of entry — invalid plans (stop above entry on a long)
-            // are rejected here so callers don't have to defensive-check downstream.
-            double riskPerUnit = side == OrderSide.Buy ? entry - stop : stop - entry;
-            if (riskPerUnit <= 0.0) return null;
+                // Stop must be on the loss side of entry — invalid plans (stop above entry on a long)
+                // are rejected here so callers don't have to defensive-check downstream.
+                riskPerUnit = side == OrderSide.Buy ? entry - stop : stop - entry;
+                if (riskPerUnit <= 0.0) return null;
+            }
 
             // Resolve the TP ladder. Each rung is independent — early rungs may be valid even
             // if a later rung references an unimplemented source. Drop unresolved rungs.
             var tpPrices = new List<double>();
             var portions = new List<double>();
             string? targetFailure = null;
-            foreach (var rung in plan.TpLadder)
+            foreach (var rung in hasTargets ? plan.TpLadder : Array.Empty<TpLadderRung>())
             {
                 double tp = ResolveTarget(rung, side, entry, riskPerUnit, history, state);
                 if (double.IsNaN(tp)) { targetFailure ??= LevelFailure(); continue; }
                 tpPrices.Add(tp);
                 portions.Add(Math.Clamp(rung.ClosePortion, 0.0, 1.0));
             }
-            if (tpPrices.Count == 0)
+            if (tpPrices.Count == 0 && hasTargets)
             {
                 if (targetFailure != null) whyNot = $"no target: {targetFailure} failed";
                 return null;
@@ -105,9 +134,14 @@ namespace AccessibleTrader.Core.Services.Strategies
             portions = ClosedShares(portions).ToList();
 
             // First-target reward/risk ratio is the gate.
-            double firstTpReward = side == OrderSide.Buy ? tpPrices[0] - entry : entry - tpPrices[0];
-            double rr = firstTpReward / riskPerUnit;
-            if (rr < plan.MinRewardRiskRatio) return null;
+            // Without a stop or without a target there is no first-target ratio, so no gate.
+            double rr = double.NaN;
+            if (hasStop && tpPrices.Count > 0)
+            {
+                double firstTpReward = side == OrderSide.Buy ? tpPrices[0] - entry : entry - tpPrices[0];
+                rr = firstTpReward / riskPerUnit;
+                if (rr < plan.MinRewardRiskRatio) return null;
+            }
 
             // LIVE equity when the caller knows it, the plan's static notional otherwise.
             //
@@ -118,10 +152,10 @@ namespace AccessibleTrader.Core.Services.Strategies
             // pass null rather than 0 for "unknown"; this is the belt-and-braces reading.
             double sizingEquity = accountEquity is > 0 ? accountEquity.Value : plan.NotionalEquity;
 
-            double qty = ResolveQuantity(plan.Sizing, sizingEquity, riskPerUnit);
-            double riskCash = qty * riskPerUnit;
+            double qty = ResolveQuantity(plan.Sizing, sizingEquity, hasStop ? riskPerUnit : 0.0);
+            double riskCash = hasStop ? qty * riskPerUnit : 0.0;
 
-            string notes = BuildNotes(plan.Stop, side, stop, history);
+            string notes = hasStop ? BuildNotes(plan.Stop, side, stop, history) : "";
 
             return new ResolvedRiskPlan(
                 EntryPrice: entry,
