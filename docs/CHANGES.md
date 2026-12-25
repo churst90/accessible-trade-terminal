@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Pine strategies checked against TradingView's own trade lists, 2026-12-25.** Claude captured the
+Strategy Tester's report for the five conformance scripts, and two probe scripts, from Cody's TradingView
+session (no CSV export was needed), together with the 6537 bars TradingView used (`BITSTAMP:BTCUSD`, 4 hour,
+2024-01-01 to 2026-12-25). Our `pine-strategy --rules tradingview` run on those bars was compared trade by
+trade. Before: only scripts 1 and 3 had the same trades, and no script agreed on prices, quantities or
+profit; script 4 was two trades short and script 5 had 123 trades to TradingView's 71.
+
+- **Fixed (TradingView rules only; the Terminal rules are unchanged):**
+  - Prices sit on the symbol's tick: market, gap, limit and target fills to the nearest tick; a resting
+    stop against the trader (buy stop up, sell stop down, trailing stops too), which also decides whether
+    the bar reached it.
+  - Percent-of-equity size comes from the bar the order was given on: equity with open profit at its
+    close, less a cash commission, over that close on the tick, rounded down to six decimals.
+  - `margin_long` and `margin_short` (0 or 100) are read; at 100 an entry the account cannot pay for is
+    not opened. v6 defaults to 100, older versions to 0 (shown by a v5 probe run both ways).
+  - A trade carries its entry's commission as well as its exit's, and a per-order close shared by several
+    entries is split by quantity (script 1's net profit was -93.73 against TradingView's -304.26).
+  - Both market orders of an OCA cancel group fill, the second reversing the first.
+  - Exit rows are named as TradingView names them: an exit by its comment, a close with no comment
+    "Close entry(s) order <id>". The close's default comment changed for Pine scripts under both rules.
+- **Result:** every closed trade agrees on every field (ids, times, prices, quantity, commission,
+  profit) except one of 1,390. Scripts 1 and 5 agree on all trades. The only other differences are trades
+  TradingView still held at capture, which it values at the live price. Each folder in
+  `Fixtures/PineStrategyConformance/` now holds our run (`ours-tradingview-rules.csv`) and a one-line
+  `comparison.txt`. No TradingView data is committed.
+- **Tests and sabotages:** sizing and margin, and commission, ticks and labels, were built
+  by two Sonnet agents with their own sabotages; Claude's eight sabotages on the commission work left three
+  green (the Pine mintick hand-over, the reversal split, a short's trail). A third Sonnet agent added 26
+  tests for those three and for Claude's last three rules (stop ticks against the trader and the reach
+  they decide, sizing from the rounded close, exit label); its 16 sabotages and Claude's floor-to-round
+  sabotage all went red. Goldens byte-identical.
+- **Caveats.** Margin is 0 or 100 only (other values are refused, as before). One trail exit, entered and
+  left within one bar, is a tick apart and not explained. A short's trail rounding, the reversal split and
+  `close_all`'s label are mirrors of what was seen, not seen. The comparison cannot be rerun from the repo
+  because the bars came from TradingView (TODO).
+
 **A stop given again keeps what it earned, 2026-12-25.** The 2026-12-24 trail fix (`KeepRunningTrail`) left
 two cases unchecked; both were real. An exit given again under the same id rebuilt its leg from the order,
 so (a) an ATR trail lost its ratchet and went back to the order's stop (or to none), and (b) a stop moved
