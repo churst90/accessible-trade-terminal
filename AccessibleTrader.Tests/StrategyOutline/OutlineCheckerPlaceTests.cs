@@ -87,7 +87,7 @@ public sealed class OutlineCheckerPlaceTests
     [Fact]
     public void Only_the_pair_that_is_out_of_order_is_named()
     {
-        var outline = With(EntryWith(OrderSide.Buy, Targets(R(1), R(3), R(2), R(4))));
+        var outline = With(EntryWith(OrderSide.Buy, Targets(R(1) with { ClosePortion = 0.25 }, R(3) with { ClosePortion = 0.25 }, R(2) with { ClosePortion = 0.25 }, R(4) with { ClosePortion = 0.25 })));
         Assert.Equal("Entry 1, exit 1: target 3 is below target 2.", OnlyProblem(outline));
     }
 

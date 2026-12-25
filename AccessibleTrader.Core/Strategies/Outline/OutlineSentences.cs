@@ -122,7 +122,13 @@ public static class OutlineSentences
             ("Notional equity", $"Notional equity: {Num(p.NotionalEquity)}."),
             ("Default size", p.DefaultSizing == null
                 ? "Default size: none."
-                : $"Default size: {SizeWords(p.DefaultSizing)}.")
+                : $"Default size: {SizeWords(p.DefaultSizing)}."),
+            ("Pyramiding", p.PyramidingLimit <= 1
+                ? "Pyramiding: no adding, one entry open at a time on a side."
+                : $"Pyramiding: up to {Count(p.PyramidingLimit, "entry", "entries")} open on a side."),
+            ("Fill rules", p.FillRules == FillRules.TradingView
+                ? "Fill rules: TradingView, an order fills on the bar after the signal bar closes, and a stop and a target in one bar fill the stop first."
+                : "Fill rules: Terminal, as the app has always filled.")
         };
         return lines;
     }
@@ -248,8 +254,10 @@ public static class OutlineSentences
             : known.Contains(entry.WhenCondition) ? entry.WhenCondition : $"{entry.WhenCondition}, missing";
         string side = entry.Side == OrderSide.Sell ? "go short" : "go long";
         var size = entry.Size ?? outline.Properties.DefaultSizing;
-        string sizeText = size == null ? "no size" : SizeWords(size);
-        return $"{EntryLabel(entry)}: when {when}, {side}, {sizeText}, {OrderWords(entry.Order)}.";
+        string sizeText = entry.PercentOfEquity != null
+            ? $"sized at {Num(entry.PercentOfEquity.Value)} percent of equity"
+            : size == null ? "no size" : SizeWords(size);
+        return $"{EntryLabel(entry)}: when {when}, {side}, {sizeText}, {OrderWords(entry)}.";
     }
 
     private static string EntryDetail(StrategyOutline outline, OutlineEntry entry)
@@ -264,11 +272,41 @@ public static class OutlineSentences
             ? OutlinePlaces.Entry(entry)
             : $"{OutlinePlaces.Entry(entry)}, {entry.Name}";
 
-    private static string OrderWords(OutlineOrderType order) => order switch
+    private static string OrderWords(OutlineEntry entry)
     {
-        OutlineOrderType.Market => "market, at the next bar's open",
-        _ => order.ToString()
-    };
+        string cancel = entry.CancelAfterBars is { } n ? $", cancelled after {Count(n, "bar", "bars")}" : "";
+        bool buy = entry.Side != OrderSide.Sell;
+        switch (entry.Order)
+        {
+            case OutlineOrderType.Market:
+                return "market, at the next bar's open";
+            case OutlineOrderType.Limit:
+                return $"limit order {OffsetWords(entry.Offset, buy ? "below" : "above")} the signal close{cancel}";
+            case OutlineOrderType.Stop:
+                return $"stop order {OffsetWords(entry.Offset, buy ? "above" : "below")} the signal close{cancel}";
+            case OutlineOrderType.StopLimit:
+                return $"stop limit order, stop {OffsetWords(entry.Offset, buy ? "above" : "below")} the signal close, " +
+                       $"limit {OffsetWords(entry.LimitOffset, buy ? "above" : "below")} the stop{cancel}";
+            default:
+                return entry.Order.ToString();
+        }
+    }
+
+    /// <summary>"0.5 percent below", "1.5 times the 14 bar ATR above"; "not set" when there is no offset.</summary>
+    private static string OffsetWords(OutlinePriceOffset? offset, string direction)
+    {
+        if (offset == null) return $"price not set, {direction}";
+        return offset.Unit == OutlineOffsetUnit.Atr
+            ? $"{Num(offset.Amount)} times the {offset.AtrPeriod} bar ATR {direction}"
+            : $"{Num(offset.Amount)} percent {direction}";
+    }
+
+    /// <summary>Minutes after midnight as a clock time: 570 reads "09:30".</summary>
+    public static string Clock(double minutes)
+    {
+        int m = (int)Math.Round(minutes);
+        return $"{m / 60:00}:{m % 60:00}";
+    }
 
     public static string SizeWords(PositionSizing sizing) => sizing.Mode switch
     {
@@ -298,7 +336,17 @@ public static class OutlineSentences
             case OutlineExitKind.Breakeven:
                 return "after target 1, move the stop to the entry price.";
             case OutlineExitKind.TrailByAtr:
-                return "after target 1, trail the stop by ATR.";
+                return exit.AtrMultiple is { } mult
+                    ? $"after target 1, trail the stop by {Num(mult)} times the {exit.AtrPeriod} bar ATR."
+                    : "after target 1, trail the stop by ATR.";
+            case OutlineExitKind.ExitOnCondition:
+                return string.IsNullOrWhiteSpace(exit.ConditionName)
+                    ? "close the entry when no condition is chosen."
+                    : $"close the entry when {exit.ConditionName} is true.";
+            case OutlineExitKind.ExitAfterBars:
+                return $"close the entry after {Count(exit.Bars, "bar", "bars")}.";
+            case OutlineExitKind.ReverseOnOpposite:
+                return "when an entry on the other side signals, close this entry and open that one.";
             default:
                 return exit.Kind + ".";
         }
@@ -384,6 +432,13 @@ public static class OutlineSentences
         $"{OutlinePlaces.Limit(limitNumber)}: " + limit.Kind switch
         {
             OutlineLimitKind.MinRewardRisk => $"skip trades below {Num(limit.Value)} to 1 reward to risk.",
+            OutlineLimitKind.TradingHours => limit.EndValue is { } end
+                ? $"enter only between {Clock(limit.Value)} and {Clock(end)}{(end < limit.Value ? ", past midnight" : "")}."
+                : $"enter only from {Clock(limit.Value)}, no end set.",
+            OutlineLimitKind.MaxDailyLoss => $"stop entering for the day after losing {Num(limit.Value)} percent of the day's starting equity.",
+            OutlineLimitKind.MaxDrawdownHalt => $"stop entering for good when equity is {Num(limit.Value)} percent below its best.",
+            OutlineLimitKind.WaitBarsAfterLoss => $"after a losing trade, wait {Count(limit.Value, "bar", "bars")} before entering again.",
+            OutlineLimitKind.MaxTradesPerDay => $"at most {Count(limit.Value, "trade", "trades")} a day.",
             _ => limit.Kind.ToString() + "."
         };
 

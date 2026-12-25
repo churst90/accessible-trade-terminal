@@ -267,6 +267,8 @@ public class StrategyBacktester : IStrategyBacktester
             };
 
         var historyBuffer = ImmutableList<Ohlcv>.Empty;
+        if (strategy is Outline.IOutlineRunHost outlineHost)
+            outlineHost.UseRunSettings(config.AllowReverseOnSignal, config.SameSideSignal);
         strategy.Initialize(historyBuffer, liveState, new Dictionary<string, object>());
 
         // Profile indicator series are replayed per bar; the codes are looked up once.
@@ -380,7 +382,9 @@ public class StrategyBacktester : IStrategyBacktester
                 AverageBarsInTrade: avgBars,
                 LongestLosingStreak: longestStreak,
                 SameSideSignalUsed: run.SameSideSignalUsed,
-                Notes: run.Notes);
+                Notes: strategy is Outline.IOutlineRunHost host && host.RunNotes.Count > 0
+                    ? (run.Notes ?? Array.Empty<string>()).Concat(host.RunNotes).ToList()
+                    : run.Notes);
         }
         finally
         {

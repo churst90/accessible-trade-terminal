@@ -30,7 +30,30 @@ internal sealed class NullEventBus : IEventBus
 
 internal static class GoldenStrategy
 {
+    /// <summary>The spec and levels each ConfigurableStrategy was built from, so the outline equivalence test can rebuild the same case as an outline.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ConfigurableStrategy, Tuple<StrategySpec, ILevelService?>> Origins = new();
+
+    public static bool TryOrigin(ITradingStrategy strategy, out StrategySpec spec, out ILevelService? levels)
+    {
+        if (strategy is ConfigurableStrategy c && Origins.TryGetValue(c, out var o))
+        {
+            spec = o.Item1;
+            levels = o.Item2;
+            return true;
+        }
+        spec = null!;
+        levels = null;
+        return false;
+    }
+
     public static ConfigurableStrategy Configurable(StrategySpec spec, ILevelService? levels = null)
+    {
+        var made = MakeConfigurable(spec, levels);
+        Origins.Add(made, Tuple.Create(spec, levels));
+        return made;
+    }
+
+    private static ConfigurableStrategy MakeConfigurable(StrategySpec spec, ILevelService? levels)
     {
         var catalog = new GoldenCatalog();
         return new ConfigurableStrategy(

@@ -131,21 +131,87 @@ public sealed class OutlineChecker
             if (entry.Size == null && outline.Properties.DefaultSizing == null)
                 problems.Add(new OutlineProblem(entryPlace, "no size. Set a default size in Properties."));
 
+            CheckEntryOrder(entry, entryPlace, problems);
+
+            if (entry.PercentOfEquity is { } pct && (pct <= 0 || pct > 100))
+                problems.Add(new OutlineProblem(entryPlace, "the percent of equity must be more than 0 and at most 100."));
+
             for (int exitIndex = 0; exitIndex < entry.Exits.Count; exitIndex++)
             {
                 var exit = entry.Exits[exitIndex];
-                if (exit.Kind != OutlineExitKind.Targets || exit.Rungs == null) continue;
-                CheckTargetOrder(entry, exitIndex + 1, exit.Rungs, problems);
+                string exitPlace = OutlinePlaces.Exit(entry, exitIndex + 1);
+                switch (exit.Kind)
+                {
+                    case OutlineExitKind.Targets when exit.Rungs != null:
+                        CheckTargetOrder(entry, exitIndex + 1, exit.Rungs, problems);
+                        double portions = exit.Rungs.Sum(r => r.ClosePortion);
+                        if (portions > 1.0 + 1e-9)
+                            problems.Add(new OutlineProblem(exitPlace,
+                                $"the targets close {Number(portions * 100)} percent in all, more than 100."));
+                        if (exit.Rungs.Any(r => r.ClosePortion <= 0))
+                            problems.Add(new OutlineProblem(exitPlace, "a target closes zero percent or less."));
+                        break;
+                    case OutlineExitKind.ExitOnCondition:
+                        if (string.IsNullOrWhiteSpace(exit.ConditionName))
+                            problems.Add(new OutlineProblem(exitPlace, "no condition is chosen."));
+                        else if (!byName.ContainsKey(exit.ConditionName))
+                            problems.Add(new OutlineProblem(exitPlace, $"it uses {exit.ConditionName}, which does not exist."));
+                        break;
+                    case OutlineExitKind.ExitAfterBars:
+                        if (exit.Bars < 1)
+                            problems.Add(new OutlineProblem(exitPlace, "the number of bars is zero or less."));
+                        break;
+                    case OutlineExitKind.TrailByAtr:
+                        if (exit.AtrMultiple is { } mult && mult <= 0)
+                            problems.Add(new OutlineProblem(exitPlace, "the ATR multiple is zero or less."));
+                        if (exit.AtrMultiple != null && exit.AtrPeriod < 1)
+                            problems.Add(new OutlineProblem(exitPlace, "the ATR period is less than 1."));
+                        break;
+                    case OutlineExitKind.ReverseOnOpposite:
+                        if (!outline.Entries.Any(o => o.Side != entry.Side))
+                            problems.Add(new OutlineProblem(exitPlace, "there is no entry on the other side to reverse into."));
+                        break;
+                }
             }
         }
+
+        if (outline.Properties.PyramidingLimit < 1)
+            problems.Add(new OutlineProblem("Pyramiding", "the limit is less than 1."));
 
         for (int limitIndex = 0; limitIndex < outline.Limits.Count; limitIndex++)
         {
             var limit = outline.Limits[limitIndex];
-            if (limit.Kind == OutlineLimitKind.MinRewardRisk && limit.Value <= 0)
-                problems.Add(new OutlineProblem(
-                    OutlinePlaces.Limit(limitIndex + 1),
-                    "the minimum reward to risk is zero or less."));
+            string limitPlace = OutlinePlaces.Limit(limitIndex + 1);
+            switch (limit.Kind)
+            {
+                case OutlineLimitKind.MinRewardRisk when limit.Value <= 0:
+                    problems.Add(new OutlineProblem(limitPlace, "the minimum reward to risk is zero or less."));
+                    break;
+                case OutlineLimitKind.TradingHours:
+                    if (limit.EndValue is not { } end)
+                        problems.Add(new OutlineProblem(limitPlace, "the trading hours have no end."));
+                    else if (limit.Value < 0 || limit.Value >= 1440 || end < 0 || end >= 1440)
+                        problems.Add(new OutlineProblem(limitPlace, "the hours must be between 00:00 and 23:59."));
+                    else if (Math.Abs(end - limit.Value) < 1e-9)
+                        problems.Add(new OutlineProblem(limitPlace, "the trading hours start and end at the same time."));
+                    break;
+                case OutlineLimitKind.MaxDailyLoss when limit.Value <= 0 || limit.Value > 100:
+                    problems.Add(new OutlineProblem(limitPlace, limit.Value <= 0
+                        ? "maximum daily loss is zero or less."
+                        : "maximum daily loss is more than 100 percent."));
+                    break;
+                case OutlineLimitKind.MaxDrawdownHalt when limit.Value <= 0 || limit.Value > 100:
+                    problems.Add(new OutlineProblem(limitPlace, limit.Value <= 0
+                        ? "maximum drawdown is zero or less."
+                        : "maximum drawdown is more than 100 percent."));
+                    break;
+                case OutlineLimitKind.WaitBarsAfterLoss when limit.Value < 1 || limit.Value != Math.Floor(limit.Value):
+                    problems.Add(new OutlineProblem(limitPlace, "the wait must be a whole number of bars, at least 1."));
+                    break;
+                case OutlineLimitKind.MaxTradesPerDay when limit.Value < 1 || limit.Value != Math.Floor(limit.Value):
+                    problems.Add(new OutlineProblem(limitPlace, "trades a day must be a whole number, at least 1."));
+                    break;
+            }
         }
 
         ReportCircles(outline, byName, problems);
@@ -158,6 +224,28 @@ public sealed class OutlineChecker
         var result = Check(outline);
         notes = result.Notes;
         return result.Problems;
+    }
+
+    private static void CheckEntryOrder(OutlineEntry entry, string place, List<OutlineProblem> problems)
+    {
+        bool needsOffset = entry.Order != OutlineOrderType.Market;
+        if (needsOffset && entry.Offset == null)
+            problems.Add(new OutlineProblem(place, "a limit or stop order needs a price offset."));
+        if (entry.Offset is { } o && (o.Amount <= 0 || (o.Unit == OutlineOffsetUnit.Atr && o.AtrPeriod < 1)))
+            problems.Add(new OutlineProblem(place, "the price offset must be more than zero."));
+        if (entry.Order == OutlineOrderType.StopLimit)
+        {
+            if (entry.LimitOffset == null)
+                problems.Add(new OutlineProblem(place, "a stop limit order needs a limit offset."));
+            else if (entry.LimitOffset.Amount <= 0)
+                problems.Add(new OutlineProblem(place, "the limit offset must be more than zero."));
+        }
+        else if (entry.LimitOffset != null)
+            problems.Add(new OutlineProblem(place, "a limit offset only belongs to a stop limit order."));
+        if (entry.Order == OutlineOrderType.Market && (entry.Offset != null || entry.CancelAfterBars != null))
+            problems.Add(new OutlineProblem(place, "a market order has no price offset and no cancel time."));
+        if (entry.CancelAfterBars is < 1)
+            problems.Add(new OutlineProblem(place, "cancel after bars is zero or less."));
     }
 
     private static void CheckTargetOrder(

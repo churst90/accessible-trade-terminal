@@ -367,7 +367,9 @@ public sealed class OutlineSentencesTests
             "Start with the app: yes.",
             "Signals on Heikin Ashi: yes.",
             "Notional equity: 54,321.",
-            "Default size: a fixed size of 2."
+            "Default size: a fixed size of 2.",
+            "Pyramiding: no adding, one entry open at a time on a side.",
+            "Fill rules: Terminal, as the app has always filled."
         }, OutlineSentences.PropertyLines(outline).Select(p => p.Sentence).ToArray());
     }
 

@@ -148,6 +148,61 @@ public sealed class OutlineMigrator
         return exits;
     }
 
+    /// <summary>
+    /// What an outline can say that the old saved spec cannot. ToSpec refuses it by name instead of
+    /// dropping it: an outline with these items runs only through <see cref="OutlineStrategy"/>.
+    /// </summary>
+    private static void RefuseWhatTheOldSpecCannotHold(StrategyOutline outline)
+    {
+        var entry = outline.Entries[0];
+        if (outline.Limits.Any(l => l.Kind != OutlineLimitKind.MinRewardRisk))
+            throw new InvalidOperationException("The old condition tree cannot hold hours, loss, drawdown, cool-down or trades a day limits.");
+        if (entry.Order != OutlineOrderType.Market)
+            throw new InvalidOperationException("The old condition tree places market orders only.");
+        if (entry.PercentOfEquity != null)
+            throw new InvalidOperationException("The old condition tree cannot size by percent of equity.");
+        if (entry.CancelAfterBars != null)
+            throw new InvalidOperationException("The old condition tree cannot cancel a waiting order.");
+        if (outline.Properties.PyramidingLimit != 1 || outline.Properties.FillRules != FillRules.Terminal)
+            throw new InvalidOperationException("The old condition tree cannot hold a pyramiding limit or the TradingView fill rules.");
+        foreach (var exit in entry.Exits)
+        {
+            if (exit.Kind is OutlineExitKind.ExitOnCondition or OutlineExitKind.ExitAfterBars or OutlineExitKind.ReverseOnOpposite)
+                throw new InvalidOperationException($"The old condition tree cannot hold the exit {exit.Kind}.");
+            if (exit.Kind == OutlineExitKind.TrailByAtr && exit.AtrMultiple != null)
+                throw new InvalidOperationException("The old condition tree trails with the stop's own ATR numbers.");
+        }
+    }
+
+    /// <summary>
+    /// The risk plan one entry stands for: its stop, targets, size, trigger and trail, the
+    /// outline's minimum reward to risk and notional equity. ToSpec saves it; OutlineStrategy
+    /// resolves it. Throws when the entry has no stop or no size.
+    /// </summary>
+    public static RiskPlan BuildRiskPlan(StrategyOutline outline, OutlineEntry entry)
+    {
+        var sizing = entry.Size ?? outline.Properties.DefaultSizing
+            ?? (entry.PercentOfEquity != null ? new PositionSizing(SizingMode.FixedQuantity, FixedQuantity: 1.0) : null)
+            ?? throw new InvalidOperationException("The entry has no size and the properties have no default size.");
+        var stopExit = entry.Exits.FirstOrDefault(e => e.Kind == OutlineExitKind.Stop);
+        if (stopExit?.Stop == null)
+            throw new InvalidOperationException("The entry has no stop, which the old condition tree needs.");
+        var ladder = entry.Exits.Where(e => e.Kind == OutlineExitKind.Targets)
+            .SelectMany(e => e.Rungs ?? Array.Empty<TpLadderRung>()).ToList();
+        var adjust = entry.Exits.Any(e => e.Kind == OutlineExitKind.TrailByAtr) ? StopAdjustOnTp1.TrailByAtr
+            : entry.Exits.Any(e => e.Kind == OutlineExitKind.Breakeven) ? StopAdjustOnTp1.MoveToBreakeven
+            : StopAdjustOnTp1.None;
+        var minRewardRisk = outline.Limits.Where(l => l.Kind == OutlineLimitKind.MinRewardRisk).ToList();
+        return new RiskPlan(
+            stopExit.Stop,
+            ladder,
+            sizing,
+            entry.LegacyTrigger ?? new EntryTrigger(),
+            minRewardRisk.Count >= 1 ? minRewardRisk.Max(l => l.Value) : 0,
+            adjust,
+            outline.Properties.NotionalEquity);
+    }
+
     public StrategySpec ToSpec(StrategyOutline outline)
     {
         var minRewardRisk = outline.Limits.Where(l => l.Kind == OutlineLimitKind.MinRewardRisk).ToList();
@@ -155,6 +210,8 @@ public sealed class OutlineMigrator
             throw new InvalidOperationException("The old condition tree holds one reward to risk limit.");
         if (outline.Entries.Count != 1)
             throw new InvalidOperationException("A migrated outline has exactly one entry.");
+
+        RefuseWhatTheOldSpecCannotHold(outline);
 
         var entry = outline.Entries[0];
         var byName = new Dictionary<string, OutlineCondition>(StringComparer.OrdinalIgnoreCase);
@@ -241,24 +298,7 @@ public sealed class OutlineMigrator
 
         var root = BuildCondition(entry.WhenCondition);
 
-        var sizing = entry.Size ?? outline.Properties.DefaultSizing
-            ?? throw new InvalidOperationException("The entry has no size and the properties have no default size.");
-        var stopExit = entry.Exits.FirstOrDefault(e => e.Kind == OutlineExitKind.Stop);
-        if (stopExit?.Stop == null)
-            throw new InvalidOperationException("The entry has no stop, which the old condition tree needs.");
-        var ladder = entry.Exits.Where(e => e.Kind == OutlineExitKind.Targets)
-            .SelectMany(e => e.Rungs ?? Array.Empty<TpLadderRung>()).ToList();
-        var adjust = entry.Exits.Any(e => e.Kind == OutlineExitKind.TrailByAtr) ? StopAdjustOnTp1.TrailByAtr
-            : entry.Exits.Any(e => e.Kind == OutlineExitKind.Breakeven) ? StopAdjustOnTp1.MoveToBreakeven
-            : StopAdjustOnTp1.None;
-        var risk = new RiskPlan(
-            stopExit.Stop,
-            ladder,
-            sizing,
-            entry.LegacyTrigger ?? new EntryTrigger(),
-            minRewardRisk.Count == 1 ? minRewardRisk[0].Value : 0,
-            adjust,
-            outline.Properties.NotionalEquity);
+        var risk = BuildRiskPlan(outline, entry);
 
         return new StrategySpec(
             outline.Id,

@@ -4,6 +4,14 @@ using AccessibleTrader.Sdk.Strategies;
 
 namespace AccessibleTrader.Core.Strategies.Outline;
 
+/// <summary>
+/// The answer for one condition. <see cref="Score"/> and <see cref="MaxScore"/> are the points of the
+/// signals that were true and of all the signals looked at, counted along the condition's tree the
+/// way the old evaluator counted a nested group: a condition used twice counts twice, and the
+/// steps of an in-this-order condition count nothing.
+/// </summary>
+public sealed record OutlineEvaluation(bool Result, double Score, double MaxScore);
+
 public sealed class OutlineConditionEvaluator
 {
     private readonly IConditionEvaluator _inner;
@@ -17,6 +25,12 @@ public sealed class OutlineConditionEvaluator
         StrategyOutline outline,
         string conditionName,
         IReadOnlyList<Ohlcv> history,
+        WorkspaceState state) => EvaluateDetailed(outline, conditionName, history, state).Result;
+
+    public OutlineEvaluation EvaluateDetailed(
+        StrategyOutline outline,
+        string conditionName,
+        IReadOnlyList<Ohlcv> history,
         WorkspaceState state)
     {
         var byName = new Dictionary<string, OutlineCondition>(StringComparer.OrdinalIgnoreCase);
@@ -26,20 +40,21 @@ public sealed class OutlineConditionEvaluator
         var memo = new Dictionary<string, ConditionResult>(StringComparer.OrdinalIgnoreCase);
         var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (!byName.TryGetValue(conditionName, out var root)) return false;
-        return EvalCondition(root).Result;
+        if (!byName.TryGetValue(conditionName, out var root)) return new OutlineEvaluation(false, 0, 0);
+        var rootResult = EvalCondition(root);
+        return new OutlineEvaluation(rootResult.Result, rootResult.Score, rootResult.MaxScore);
 
         ConditionResult EvalCondition(OutlineCondition condition)
         {
             if (memo.TryGetValue(condition.Name, out var cached)) return cached;
-            if (!visiting.Add(condition.Name)) return new ConditionResult(false, 0);
+            if (!visiting.Add(condition.Name)) return new ConditionResult(false, 0, 0, 0);
 
             ConditionResult result;
             // A condition with no members is false whatever its kind, as an empty group is in the
             // old evaluator; without this "at least 0 points" of nothing would be true.
             if (condition.Members.Count == 0)
             {
-                result = new ConditionResult(false, 0);
+                result = new ConditionResult(false, 0, 0, 0);
             }
             else if (condition.Kind == ConditionKind.InThisOrder)
             {
@@ -49,12 +64,15 @@ public sealed class OutlineConditionEvaluator
             {
                 var memberResults = new List<(OutlineMember Member, bool HasSignal, MemberResult Eval)>(condition.Members.Count);
                 double trueSignalPoints = 0;
+                double treeScore = 0, treeMax = 0;
 
                 foreach (var member in condition.Members)
                 {
                     var eval = EvalMember(member);
                     memberResults.Add((member, member.Signal != null && string.IsNullOrWhiteSpace(member.ConditionName), eval));
                     trueSignalPoints += eval.TrueSignalPoints;
+                    treeScore += eval.Score;
+                    treeMax += eval.MaxScore;
                 }
 
                 bool isTrue;
@@ -102,7 +120,7 @@ public sealed class OutlineConditionEvaluator
                         break;
                 }
 
-                result = new ConditionResult(isTrue, trueSignalPoints);
+                result = new ConditionResult(isTrue, trueSignalPoints, treeScore, treeMax);
             }
 
             visiting.Remove(condition.Name);
@@ -112,19 +130,19 @@ public sealed class OutlineConditionEvaluator
 
         ConditionResult EvalInThisOrder(OutlineCondition condition)
         {
-            if (condition.Members.Count == 0) return new ConditionResult(false, 0);
+            if (condition.Members.Count == 0) return new ConditionResult(false, 0, 0, 0);
 
             var children = new List<ConditionNode>(condition.Members.Count);
             foreach (var member in condition.Members)
             {
                 if (member.Signal == null || !string.IsNullOrWhiteSpace(member.ConditionName))
-                    return new ConditionResult(false, 0);
+                    return new ConditionResult(false, 0, 0, 0);
                 children.Add(member.Signal with { WithinNBars = member.Bars });
             }
 
             var tree = new ConditionGroup(condition.Name, LogicOperator.Sequence, children);
             bool fires = _inner.Evaluate(tree, history, state).OverallTrue;
-            return new ConditionResult(fires, 0);
+            return new ConditionResult(fires, 0, 0, 0);
         }
 
         MemberResult EvalMember(OutlineMember member)
@@ -132,22 +150,24 @@ public sealed class OutlineConditionEvaluator
             if (member.Signal != null && string.IsNullOrWhiteSpace(member.ConditionName))
             {
                 bool signalTrue = _inner.Evaluate(member.Signal, history, state).OverallTrue;
-                return new MemberResult(signalTrue, signalTrue ? Math.Max(0.0, member.Points) : 0, true);
+                double points = Math.Max(0.0, member.Points);
+                return new MemberResult(signalTrue, signalTrue ? points : 0, true, signalTrue ? points : 0, points);
             }
 
             if (!string.IsNullOrWhiteSpace(member.ConditionName) && member.Signal == null)
             {
                 if (!byName.TryGetValue(member.ConditionName, out var child))
-                    return new MemberResult(false, 0, false);
+                    return new MemberResult(false, 0, false, 0, 0);
                 var childResult = EvalCondition(child);
-                return new MemberResult(childResult.Result, childResult.TrueSignalPoints, false);
+                return new MemberResult(childResult.Result, childResult.TrueSignalPoints, false,
+                    childResult.Score, childResult.MaxScore);
             }
 
-            return new MemberResult(false, 0, member.Signal != null);
+            return new MemberResult(false, 0, member.Signal != null, 0, 0);
         }
     }
 
-    private readonly record struct ConditionResult(bool Result, double TrueSignalPoints);
+    private readonly record struct ConditionResult(bool Result, double TrueSignalPoints, double Score, double MaxScore);
 
-    private readonly record struct MemberResult(bool Result, double TrueSignalPoints, bool IsSignal);
+    private readonly record struct MemberResult(bool Result, double TrueSignalPoints, bool IsSignal, double Score, double MaxScore);
 }
