@@ -257,7 +257,9 @@ public static partial class PineBuiltinRegistry
                 $"{name} type must be strategy.cash or strategy.percent_of_equity."),
         };
         if (value is null) return PineValue.Na;
-        context.SetRiskLimit(new RiskLimit(kind, value.Value, unit, NonEmptyString(ctx, args, "alert_message", 2)));
+        // The day is the symbol's, as TradingView counts it, whatever broker the strategy runs on.
+        context.SetRiskLimit(new RiskLimit(kind, value.Value, unit, NonEmptyString(ctx, args, "alert_message", 2),
+            PineTimeZones.FindZone(PineTimeZones.EffectiveTimeZone(ctx.Options))));
         return PineValue.Na;
     }
 

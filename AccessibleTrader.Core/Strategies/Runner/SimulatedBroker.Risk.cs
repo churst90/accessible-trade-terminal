@@ -5,7 +5,7 @@ using AccessibleTrader.Sdk.Strategies;
 namespace AccessibleTrader.Core.Strategies;
 
 /// <summary>
-/// The account-wide risk limits (docs/STRATEGY_DESIGN.md section 7.2 items 20 to 22): a loss limit for
+/// The account-wide risk limits (docs/STRATEGY_DESIGN.md section 7.2 items 21 to 23): a loss limit for
 /// the day and a drawdown limit for the run, as TradingView's <c>strategy.risk.max_intraday_loss</c> and
 /// <c>strategy.risk.max_drawdown</c> work. Equity here is the starting capital plus the closed result
 /// plus the open profit at the price being looked at.
@@ -33,6 +33,8 @@ internal sealed partial class SimulatedBroker
     private int _riskBar = -1;             // the index of the bar being processed (orders given after it count as given on it)
     private int _zeroEquityBar = -1;        // the bar on which a percent-limit run's equity first reached zero
     private bool _inOpenPass;               // fills at the open of the bar are being made
+    private DateTime _riskBarDate;          // the UTC time of the bar being processed
+    private readonly HashSet<string> _riskNotes = new();   // a dropped entry is noted once per entry and reason
 
     /// <summary>
     /// The time zone that decides what "the day" is for the loss limit. TradingView uses the symbol's
@@ -49,17 +51,32 @@ internal sealed partial class SimulatedBroker
         // Pine calls this on every bar, so setting the same limit again must change nothing; a value
         // that is not a positive number takes the limit away.
         var kept = limit.Value > 0 && double.IsFinite(limit.Value) ? limit : null;
-        if (limit.Kind == RiskLimitKind.MaxIntradayLoss) _lossLimit = kept;
+        if (limit.Kind == RiskLimitKind.MaxIntradayLoss)
+        {
+            _lossLimit = kept;
+            // The limit may bring its own clock. The bar being processed keeps its base; only which day it
+            // belongs to is read again, so the next bar is not taken for a new day by a change of zone alone.
+            if (limit.DayZone is { } zone && zone.Id != DayZone.Id)
+            {
+                DayZone = zone;
+                if (_haveDay) _dayKey = DayOf(_riskBarDate);
+            }
+        }
         else _drawdownLimit = kept;
     }
+
+    private DateTime DayOf(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), DayZone).Date;
 
     /// <summary>True while the day is halted or the run is stopped: an entry given now is dropped.</summary>
     private bool RiskRefusesEntry(string id)
     {
         if (!Halted) return false;
-        _notes.Add(_stoppedForGood
-            ? $"Entry {id} was dropped: a risk limit stopped the run."
-            : $"Entry {id} was dropped: the daily loss limit was reached today.");
+        string note = _stoppedForGood ? $"Entry {id} was dropped: a risk limit stopped the run."
+            : DayHalted ? $"Entry {id} was dropped on a day the daily loss limit had been reached."
+            : $"Entry {id} was dropped: the equity reached zero with a percent-of-equity risk limit.";
+        // An entry given on every bar would otherwise add a note per bar for the rest of the run.
+        if (_riskNotes.Add(note)) _notes.Add(note);
         return true;
     }
 
@@ -69,7 +86,8 @@ internal sealed partial class SimulatedBroker
     {
         if (double.IsNaN(_peakClosed)) _peakClosed = _props.Capital;
         _riskBar = index;
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(bar.Date, DateTimeKind.Utc), DayZone).Date;
+        _riskBarDate = bar.Date;
+        var local = DayOf(bar.Date);
         _dayFirstBar = !_haveDay || local != _dayKey;
         _dayKey = local;
         _haveDay = true;

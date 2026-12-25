@@ -9,7 +9,7 @@ using Xunit;
 namespace AccessibleTrader.Tests
 {
     /// <summary>
-    /// docs/STRATEGY_DESIGN.md section 7.2 items 20 to 22: the loss limit for the day, the drawdown limit
+    /// docs/STRATEGY_DESIGN.md section 7.2 items 21 to 23: the loss limit for the day, the drawdown limit
     /// and zero equity with a percent-of-equity limit. Every number is worked out by hand in the comment
     /// beside the test. Bars are 6 hours apart, so four bars make a UTC day: bars 0 to 3 are day one, bars
     /// 4 to 7 day two. Flat bars are 100 / 101 / 99 / 100; one lot is traded; capital is 10000.
@@ -324,6 +324,37 @@ namespace AccessibleTrader.Tests
             Assert.Contains(plus6.Trades, t => t.EntryId == "Next");
         }
 
+        // The same day zone given on the limit (a Pine script's symbol zone, an outline's market clock)
+        // instead of to the broker: the run's own day turns at UTC 18:00 just the same.
+        [Fact]
+        public void A_limit_that_names_its_day_zone_moves_the_day_like_the_brokers_own()
+        {
+            var bars = Flat(8);
+            Set(bars, 2, 100, 101, 93, 95);
+            var plus6 = TimeZoneInfo.CreateCustomTimeZone("plus6", TimeSpan.FromHours(6), "plus6", "plus6");
+            var result = Run(Props(), bars, (i, c) =>
+            {
+                if (i == 0) c.Entry(Buy());
+                if (i == 3) c.Entry(Buy("Next"));
+            }, limit: Day(5) with { DayZone = plus6 });
+            Assert.Contains(result.Trades, t => t.EntryId == "Next");
+        }
+
+        // A strategy that gives the same entry on every bar of a halted day leaves one note, not one a bar.
+        [Fact]
+        public void An_entry_given_again_on_every_halted_bar_is_noted_once()
+        {
+            var bars = Flat(8);
+            Set(bars, 2, 100, 101, 93, 95);
+            var result = Run(Props(), bars, (i, c) =>
+            {
+                if (i == 0) c.Entry(Buy());
+                if (i is 2 or 3) c.Entry(Buy("Again"));
+            }, limit: Day(5));
+            Assert.DoesNotContain(result.Trades, t => t.EntryId == "Again");
+            Assert.Single(result.Notes, n => n.Contains("Entry Again was dropped"));
+        }
+
         // Capital 100, pyramiding 2: A and B are half a lot each, sold short at 100 (50 apiece). A closes at
         // 320 (the bar 3 open), a loss of 110, so closed equity is -10 while B is still open. With a percent-of-equity limit set
         // (here a drawdown limit of 500 percent, which never fires by itself) the run is over once equity
@@ -404,6 +435,34 @@ namespace AccessibleTrader.Tests
                 runner.OnBar(bars[i], new StrategyMarket(bars[i], bars.Take(i + 1).ToList(), WorkspaceState.Initial, i));
             runner.Finish(bars[^1]);
             Assert.Equal(DayLabel, runner.Result(props).Trades[0].ExitReason);
+        }
+
+        // The backtester builds its broker without a day zone. The script's symbol zone still sets the day:
+        // in Dhaka (UTC+6, no summer time) bar 3 is the next day, so the buy given there fills.
+        [Fact]
+        public void A_pine_limit_carries_the_symbol_zone_to_a_broker_built_without_one()
+        {
+            var bars = Flat(8);
+            Set(bars, 2, 100, 101, 93, 95);
+            var created = PineStrategy.Create("""
+                //@version=5
+                strategy("R")
+                strategy.risk.max_intraday_loss(5, strategy.cash)
+                if bar_index == 0
+                    strategy.entry("L", strategy.long)
+                if bar_index == 3
+                    strategy.entry("Next", strategy.long)
+                """, new PineRuntimeOptions { MinTick = 0.01, TimeZone = "Asia/Dhaka" }, FillRules.TradingView);
+            Assert.True(created.Strategy is not null, string.Join(" | ", created.Problems));
+            var props = created.Strategy!.Properties;
+            var broker = new SimulatedBroker(props, new CarryTerms(0, 8, 0), FillModels.For(props), bars);
+            var runner = new StrategyRunner(created.Strategy, broker, new RunnerOptions());
+            for (int i = 0; i < bars.Count - 1; i++)
+                runner.OnBar(bars[i], new StrategyMarket(bars[i], bars.Take(i + 1).ToList(), WorkspaceState.Initial, i));
+            runner.Finish(bars[^1]);
+            var trades = runner.Result(props).Trades;
+            Assert.Equal(DayLabel, trades[0].ExitReason);
+            Assert.Contains(trades, t => t.EntryId == "Next");
         }
 
         [Theory]

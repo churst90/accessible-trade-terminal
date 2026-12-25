@@ -21,7 +21,7 @@ internal interface IStrategyBroker
     void Cancel(string id);
     void CloseAll(string? comment = null);
 
-    /// <summary>Sets a risk limit; the latest of each kind wins (section 7.2 items 20 to 22).</summary>
+    /// <summary>Sets a risk limit; the latest of each kind wins (section 7.2 items 21 to 23).</summary>
     void SetRiskLimit(RiskLimit limit);
 
     /// <summary>

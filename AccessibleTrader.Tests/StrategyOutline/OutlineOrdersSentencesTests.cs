@@ -74,8 +74,8 @@ public sealed class OutlineOrdersSentencesTests
         string S(OutlineLimit l) => OutlineSentences.LimitSentence(1, l);
         Assert.Contains("enter only between 09:30 and 16:00 market time.", S(new(OutlineLimitKind.TradingHours, 570, EndValue: 960)));
         Assert.Contains("past midnight", S(new(OutlineLimitKind.TradingHours, 1320, EndValue: 360)));
-        Assert.Contains("stop entering for the day after losing 3 percent of the day's starting equity.", S(new(OutlineLimitKind.MaxDailyLoss, 3)));
-        Assert.Contains("stop entering for good when equity is 15 percent below its best.", S(new(OutlineLimitKind.MaxDrawdownHalt, 15)));
+        Assert.Contains("close everything and stop entering for the day after losing 3 percent of the day's starting equity, open loss included.", S(new(OutlineLimitKind.MaxDailyLoss, 3)));
+        Assert.Contains("close everything and stop entering for good when closed equity is 15 percent below its best.", S(new(OutlineLimitKind.MaxDrawdownHalt, 15)));
         Assert.Contains("after a losing trade, wait 5 bars before entering again.", S(new(OutlineLimitKind.WaitBarsAfterLoss, 5)));
         Assert.Contains("at most 4 trades a day.", S(new(OutlineLimitKind.MaxTradesPerDay, 4)));
     }

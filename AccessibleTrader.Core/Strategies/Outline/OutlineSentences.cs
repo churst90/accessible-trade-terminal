@@ -460,8 +460,8 @@ public static class OutlineSentences
             OutlineLimitKind.TradingHours => limit.EndValue is { } end
                 ? $"enter only between {Clock(limit.Value)} and {Clock(end)} {ClockName(clock)}{(end < limit.Value ? ", past midnight" : "")}."
                 : $"enter only from {Clock(limit.Value)} {ClockName(clock)}, no end set.",
-            OutlineLimitKind.MaxDailyLoss => $"stop entering for the day after losing {Num(limit.Value)} percent of the day's starting equity.",
-            OutlineLimitKind.MaxDrawdownHalt => $"stop entering for good when equity is {Num(limit.Value)} percent below its best.",
+            OutlineLimitKind.MaxDailyLoss => $"close everything and stop entering for the day after losing {Num(limit.Value)} percent of the day's starting equity, open loss included.",
+            OutlineLimitKind.MaxDrawdownHalt => $"close everything and stop entering for good when closed equity is {Num(limit.Value)} percent below its best.",
             OutlineLimitKind.WaitBarsAfterLoss => $"after a losing trade, wait {Count(limit.Value, "bar", "bars")} before entering again.",
             OutlineLimitKind.MaxTradesPerDay => $"at most {Count(limit.Value, "trade", "trades")} a day.",
             _ => limit.Kind.ToString() + "."

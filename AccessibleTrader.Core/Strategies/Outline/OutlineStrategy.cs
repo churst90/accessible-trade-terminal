@@ -74,10 +74,6 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     // Limit bookkeeping.
     private int _lastIndex = -1;
     private DateTime _lastBarDate;
-    private DateTime _currentDay = DateTime.MinValue;   // the calendar day on the market's clock
-    private double _dayStartEquity;
-    private double _peakEquity;
-    private bool _halted;
     private int? _lastLossBar;
     private readonly Dictionary<DateTime, int> _entriesByDay = new();
 
@@ -139,10 +135,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
         _once.Clear();
         _heikinAshiHistory = null;
         _lastIndex = -1;
-        _currentDay = DateTime.MinValue;
-        _halted = false;
         _lastLossBar = null;
-        _peakEquity = 0;
         _entriesByDay.Clear();
     }
 
@@ -196,7 +189,7 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
     {
         _lastIndex = market.Index;
         _lastBarDate = market.Bar.Date;
-        TrackDayAndEquity(ctx, market);
+        GiveRiskLimits(ctx);
 
         // The state the conditions read: Heikin-Ashi when the outline says so.
         IReadOnlyList<Ohlcv> signalHistory = market.History;
@@ -526,21 +519,20 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
 
     // ----- Limits -----------------------------------------------------------------------------
 
-    private void TrackDayAndEquity(IStrategyContext ctx, StrategyMarket market)
+    /// <summary>
+    /// The daily loss and drawdown limits are the broker's account-wide risk limits (STRATEGY_DESIGN 7.2 items
+    /// 21 to 23, 14.11 item 2): open loss counts for the day, closed equity for the drawdown, and reaching either
+    /// closes everything. Given on every bar, as a Pine script does; the day is read on this run's clock.
+    /// </summary>
+    private void GiveRiskLimits(IStrategyContext ctx)
     {
-        var day = OnClock(market.Bar.Date).Date;
-        if (day != _currentDay)
+        foreach (var limit in _outline.Limits)
         {
-            _currentDay = day;
-            _dayStartEquity = ctx.Equity;
-        }
-        if (ctx.Equity > _peakEquity) _peakEquity = ctx.Equity;
-        var halt = _outline.Limits.FirstOrDefault(l => l.Kind == OutlineLimitKind.MaxDrawdownHalt);
-        if (halt != null && !_halted && _peakEquity > 0
-            && (_peakEquity - ctx.Equity) / _peakEquity * 100.0 >= halt.Value)
-        {
-            _halted = true;
-            Once($"Trading halted at the bar of {market.Bar.Date:yyyy-MM-dd HH:mm}: equity fell {halt.Value:0.##} percent below its best.");
+            if (limit.Kind == OutlineLimitKind.MaxDailyLoss)
+                ctx.SetRiskLimit(new RiskLimit(RiskLimitKind.MaxIntradayLoss, limit.Value, RiskLimitUnit.PercentOfEquity,
+                    DayZone: _clock));
+            else if (limit.Kind == OutlineLimitKind.MaxDrawdownHalt)
+                ctx.SetRiskLimit(new RiskLimit(RiskLimitKind.MaxDrawdown, limit.Value, RiskLimitUnit.PercentOfEquity));
         }
     }
 
@@ -563,20 +555,6 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
                     }
                     break;
                 }
-                case OutlineLimitKind.MaxDailyLoss:
-                    if (_dayStartEquity > 0 && (_dayStartEquity - ctx.Equity) / _dayStartEquity * 100.0 >= limit.Value)
-                    {
-                        Skip($"{EntryName(entry)} was skipped: the daily loss limit is reached");
-                        return false;
-                    }
-                    break;
-                case OutlineLimitKind.MaxDrawdownHalt:
-                    if (_halted)
-                    {
-                        Skip($"{EntryName(entry)} was skipped: trading is halted by the drawdown limit");
-                        return false;
-                    }
-                    break;
                 case OutlineLimitKind.WaitBarsAfterLoss:
                     // "Wait N bars" is N whole bars after the bar the loss closed on, before the entry can
                     // FILL. A market order given on bar S fills at the open of S+1, or at the close of S

@@ -30,7 +30,8 @@ public sealed class OutlineStrategyOrdersTests
         public void Close(CloseOrder o) => Orders.Add((Bar, o));
         public void Cancel(CancelOrder o) => Orders.Add((Bar, o));
         public void CloseAll(string? comment = null) { }
-        public void SetRiskLimit(RiskLimit limit) { }
+        public readonly List<RiskLimit> Limits = new();
+        public void SetRiskLimit(RiskLimit limit) => Limits.Add(limit);
         public double PositionSize => Position;
         public double AveragePrice => 0;
         public double Equity => EquityValue;
@@ -383,28 +384,6 @@ public sealed class OutlineStrategyOrdersTests
         Assert.Single(Drive(wrapped, FirstSignal + 1).Ctx.Entries);
     }
 
-    [Fact]
-    public void A_daily_loss_refuses_entries_for_the_rest_of_that_day()
-    {
-        var outline = Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 5));
-        var (ctx, strategy) = Drive(outline, FirstSignal + 1, (i, c, _) => c.EquityValue = i == 0 ? 10000 : 9400);
-        Assert.Empty(ctx.Entries);
-        Assert.Contains(strategy.RunNotes, n => n.Contains("daily loss limit"));
-
-        var (small, _) = Drive(outline, FirstSignal + 1, (i, c, _) => c.EquityValue = i == 0 ? 10000 : 9600);
-        Assert.Single(small.Entries);
-    }
-
-    [Fact]
-    public void A_drawdown_halt_stops_entering_for_good_and_says_so_once()
-    {
-        var outline = Base(null, new OutlineLimit(OutlineLimitKind.MaxDrawdownHalt, 10));
-        var (ctx, strategy) = Drive(outline, 50, (i, c, _) => c.EquityValue = i < 3 ? 10000 : 8900);
-        Assert.Empty(ctx.Entries);
-        Assert.Single(strategy.RunNotes, n => n.StartsWith("Trading halted"));
-        Assert.Contains(strategy.RunNotes, n => n.Contains("halted by the drawdown limit"));
-    }
-
     private static FillInfo Loss(DateTime time) =>
         new("x", "1", OrderSide.Buy, 1, 100, time, false, "Stop hit", 0, PositionClosed: true, RealizedPnl: -5, PositionPnl: -5, StopFill: true);
 
@@ -488,13 +467,6 @@ public sealed class OutlineStrategyOrdersTests
         // Start after the signal, end after it too, start later than end: the signal is inside only by the wrap.
         var wrapped = Base(null, new OutlineLimit(OutlineLimitKind.TradingHours, at + 100, EndValue: at + 50));
         Assert.Single(Drive(wrapped, FirstSignal + 1).Ctx.Entries);
-    }
-
-    [Fact]
-    public void A_daily_loss_exactly_at_the_limit_refuses()
-    {
-        var outline = Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 12.5));
-        Assert.Empty(Drive(outline, FirstSignal + 1, (i, c, _) => c.EquityValue = i == 0 ? 10000 : 8750).Ctx.Entries);
     }
 
     [Fact]
@@ -697,35 +669,44 @@ public sealed class OutlineStrategyOrdersTests
         Assert.False(EntersWithOneTradeToday(Utc(2027, 3, 15, 3, 0), Utc(2027, 3, 15, 4, 30), MarketType.Crypto));
     }
 
-    /// <summary>Equity 10000 on the first three bars, 9000 from the fourth on; limit 5 percent.</summary>
-    private static bool EntersAfterTenPercentFallOnBar3(DateTime signalBarUtc, MarketType market) =>
-        Drive(Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 5)), FirstSignal + 1,
-            (i, c, _) => c.EquityValue = i < 3 ? 10000 : 9000,
-            data: OnClock(signalBarUtc), state: In(market)).Ctx.Entries.Any();
+    [Fact]
+    public void The_daily_loss_and_drawdown_limits_go_to_the_broker_on_every_bar_and_refuse_nothing_themselves()
+    {
+        // 14.11 item 2: the broker closes and refuses (OutlineStrategyRiskLimitTests); the outline only gives
+        // the limits. A fall in equity the old outline check refused on is no longer a reason here.
+        var outline = Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 5), new OutlineLimit(OutlineLimitKind.MaxDrawdownHalt, 10));
+        var (ctx, _) = Drive(outline, FirstSignal + 1, (i, c, _) => c.EquityValue = i == 0 ? 10000 : 5000);
+
+        Assert.Single(ctx.Entries);
+        Assert.Equal(2 * (FirstSignal + 1), ctx.Limits.Count);
+        Assert.All(ctx.Limits, l => Assert.Equal(RiskLimitUnit.PercentOfEquity, l.Unit));
+        Assert.Equal(FirstSignal + 1, ctx.Limits.Count(l => l.Kind == RiskLimitKind.MaxIntradayLoss && l.Value == 5));
+        Assert.Equal(FirstSignal + 1, ctx.Limits.Count(l => l.Kind == RiskLimitKind.MaxDrawdown && l.Value == 10));
+    }
 
     [Fact]
-    public void The_daily_loss_day_turns_at_new_york_midnight_for_a_stock_run()
+    public void An_outline_with_neither_limit_gives_none()
     {
+        Assert.Empty(Drive(Base(), FirstSignal + 1).Ctx.Limits);
+    }
+
+    private static TimeZoneInfo? DayZoneGiven(MarketType market, TimeZoneInfo? clock = null)
+    {
+        var (ctx, _) = Drive(Base(null, new OutlineLimit(OutlineLimitKind.MaxDailyLoss, 5)), 2,
+            (i, _, s) => { if (i == 0 && clock != null) s.UseClock(clock); }, state: In(market));
+        return ctx.Limits[^1].DayZone;
+    }
+
+    [Fact]
+    public void The_daily_loss_limit_counts_days_on_the_runs_clock()
+    {
+        Assert.Equal(TimeZoneInfo.Utc.Id, DayZoneGiven(MarketType.Crypto)!.Id);
         if (!NewYorkKnown) return;
-        // Bars run 04:15 to 05:45 UTC on 9 November: New York midnight (05:00 UTC in winter) falls at bar 3,
-        // so the day starts at 9000 and nothing was lost today.
-        Assert.True(EntersAfterTenPercentFallOnBar3(Utc(2027, 11, 9, 5, 45), MarketType.Stock));
-        // Summer time: midnight is at 04:00 UTC on 15 March, bar 3 of 03:15..04:45.
-        Assert.True(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 15, 4, 45), MarketType.Stock));
-        // The same bars on a fixed winter offset would still be on the old day at the signal: bars 0 to 2 are 03:15 to 03:45 UTC
-        // and the day turns at 04:00 UTC, so a signal at 04:45 UTC is on the new day. Here midnight is later than the signal.
-        Assert.False(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 15, 3, 45), MarketType.Stock));
+        Assert.Equal(ExchangeTime.UsEastern.Id, DayZoneGiven(MarketType.Stock)!.Id);
+        // A host's clock wins over the market's.
+        Assert.Equal(ExchangeTime.UsEastern.Id, DayZoneGiven(MarketType.Crypto, ExchangeTime.UsEastern)!.Id);
     }
 
-    [Fact]
-    public void The_daily_loss_day_turns_at_UTC_midnight_for_a_crypto_run()
-    {
-        // The same bars: all one UTC day, so the day started at 10000 and 10 percent is lost.
-        Assert.False(EntersAfterTenPercentFallOnBar3(Utc(2027, 11, 9, 5, 45), MarketType.Crypto));
-        Assert.False(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 15, 4, 45), MarketType.Crypto));
-        // UTC midnight falls at bar 3 (23:15..00:45 around 16 March 00:00): the new day starts at 9000.
-        Assert.True(EntersAfterTenPercentFallOnBar3(Utc(2027, 3, 16, 0, 45), MarketType.Crypto));
-    }
 
     // ----- Entries with no stop run (14.10 item 16) ----------------------------------------------
 

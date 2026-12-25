@@ -80,7 +80,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
 
     public void Submit(EntryOrder order, IReadOnlyDictionary<string, double>? featureSnapshot = null)
     {
-        // A day halted by the loss limit, or a run stopped by a limit, takes no entry (section 7.2 item 20).
+        // A day halted by the loss limit, or a run stopped by a limit, takes no entry (section 7.2 item 21).
         if (RiskRefusesEntry(order.Id)) return;
         if (order.Quantity is { } q && !(q > 0))
         {

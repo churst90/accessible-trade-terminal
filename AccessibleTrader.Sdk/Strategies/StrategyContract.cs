@@ -69,7 +69,12 @@ public enum RiskLimitUnit
 /// </summary>
 /// <param name="Value">Above zero: a sum of money, or a percent.</param>
 /// <param name="AlertMessage">What the strategy asked to be sent when the limit fires. Kept; nothing sends alerts yet.</param>
-public sealed record RiskLimit(RiskLimitKind Kind, double Value, RiskLimitUnit Unit, string? AlertMessage = null);
+/// <param name="DayZone">
+/// For <see cref="RiskLimitKind.MaxIntradayLoss"/>: the clock whose calendar day the limit counts (a Pine script's
+/// symbol zone; a built strategy's market clock). Null keeps the broker's own, which is UTC unless the host set it.
+/// </param>
+public sealed record RiskLimit(RiskLimitKind Kind, double Value, RiskLimitUnit Unit, string? AlertMessage = null,
+    TimeZoneInfo? DayZone = null);
 
 public interface IStrategyContext
 {
