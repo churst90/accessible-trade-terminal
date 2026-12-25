@@ -29,6 +29,21 @@ public class PineStrategyDeclarationTests
         Assert.Equal(FillRules.Terminal, p.FillRules);
     }
 
+    // The tick the broker rounds to comes from the symbol: a positive finite mintick is kept, a
+    // missing or nonsense one (NaN, zero, negative, infinity) means no tick (0).
+    [Theory]
+    [InlineData(0.5, 0.5)]
+    [InlineData(0.01, 0.01)]
+    [InlineData(double.NaN, 0.0)]
+    [InlineData(0.0, 0.0)]
+    [InlineData(-0.5, 0.0)]
+    [InlineData(double.PositiveInfinity, 0.0)]
+    public void The_mintick_given_becomes_the_strategy_mintick(double mintick, double expected)
+    {
+        var r = PineStrategyDeclaration.Read(Minimal, mintick, AccessibleTrader.Sdk.Strategies.FillRules.TradingView);
+        Assert.Equal(expected, r.Properties.Mintick, 12);
+    }
+
     [Fact]
     public void Version_6_defaults_follow_the_v6_reference()
     {
