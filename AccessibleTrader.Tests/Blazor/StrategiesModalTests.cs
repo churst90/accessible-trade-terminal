@@ -535,6 +535,23 @@ public class StrategiesModalTests
         Assert.DoesNotContain(said, m => m.Contains("no runnable form"));
     }
 
+    /// <summary>The Auto question reads the outline's own mode when there is no spec to read it from.</summary>
+    [Fact]
+    public void StrategiesModal_StartingAnAutoOutlineWithNoSpecView_AsksFirst()
+    {
+        var (ctx, coord, _, _, bus) = BuildContext();
+        var o = OutlineOnly();
+        ((StubOutlines)ctx.Services.GetRequiredService<IOutlineLibrary>()).Extra.Add(
+            o with { Properties = o.Properties with { ExecutionMode = StrategyExecutionMode.Auto } });
+        var cut = OpenModal(ctx, bus);
+        cut.Find("[role=option]").Click();
+
+        cut.Find("#strategies-start").Click();
+
+        Assert.Empty(coord.StartCalls);
+        Assert.Contains("real orders", cut.Find("#strategies-auto-question").TextContent);
+    }
+
     [Fact]
     public void StrategiesModal_AnOutlineWithNoSpecViewThatIsRunning_OffersStopAndStopsIt()
     {
