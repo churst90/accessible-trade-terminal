@@ -36,6 +36,14 @@ Release-day corrections, all from a What's New audit against the code:
   installed copy. The manual's Plugins section names it, its maker, its key, its fingerprint and what it sends.
   Not bundled with the terminal. Her question (saying which day the talk was from) has no answer today: speech
   templates have no date token (TODO).
+- **The first push of 2.19.0 (229b6f72) failed CI on one real test defect and one known flake.**
+  `StrategyStep4ScriptTests` compiled an order-placing C# strategy through `ACCESSIBLETRADER_SCRIPT_IN_PROCESS=1`,
+  which only Debug builds honour; CI runs Release, so it took the sandboxed path and was refused every time (the
+  test had never run in CI: it came in with commits that were not pushed until release day). Split like
+  `OutOfProcessScriptingTests`: the compile half expects success in Debug and the sandbox refusal in Release, and
+  a new test runs a wrapped order-placing strategy through the backtest runner in both. Passed in Debug and Release;
+  a wrapper that drops its orders turns the new test red. The other failure was the known Renko brick flake
+  (`StaleIndicatorOnAssetChangeTests.A_new_brick...`), which passed 5 runs out of 5 alone.
 
 **Strategies window, round 3 of the accessibility review and a real browser test (2026-12-25, branch strategies-window, not pushed, NOT heard).** The lead found no must items; these are its re-review findings.
 - A NEW condition that went through a member form (add, apply a member, Cancel) left the condition and its members in the list. The editor now keeps the outline and undo depth from before the add (`_newBase`, `_newDepth`) and the "new" flag across the stash and restore. Cancel puts the outline back exactly; Apply leaves ONE undo step, so one Ctrl+Z takes the whole new condition out. The old fold removed the wrong undo entry. Cancelling a member form says "Cancelled. Member not added." or "Cancelled. No change.".
