@@ -152,10 +152,11 @@ namespace AccessibleTrader.Tests
         }
 
         // Check B. A lot bought on day one is carried over; day two opens at 110 so the day's base is
-        // 10000 + 10 = 10010. Bar 4 stays flat at 110. A close given on bar 4 fills at bar 5's open, 100:
-        // the lot ends at +0, closed equity 10000. That fill is not the first bar of the day, and the closed
-        // equity before it was 10000, which is 10 below the base: over the limit of 5. The price never went
-        // past the limit with a position open (110 down to 109 is a loss of 1), so only check B can halt
+        // 10000 + 10 = 10010. Bar 4 stays flat at 110. A close given on bar 4 fills at bar 5's open, 101:
+        // the lot ends at +1, closed equity 10001. That fill is not the first bar of the day, and the closed
+        // equity BEFORE it (10000) is 10 below the base: it reaches the limit of 10 (after it, 9, would not).
+        // The price never went past the limit with a position open (110 down to 109 is a loss of 1), so only
+        // check B can halt
         // the day here. A buy given on bar 5 is dropped; the same run without the check lets it fill.
         [Fact]
         public void A_closing_fill_with_the_stale_equity_under_the_limit_halts_the_day()
@@ -177,13 +178,13 @@ namespace AccessibleTrader.Tests
         {
             var bars = Flat(12);
             Set(bars, 4, 110, 111, 109, 110);
-            Set(bars, 5, 100, 101, 99, 100);
+            Set(bars, 5, 101, 102, 100, 101);
             return Run(Props(), bars, (i, c) =>
             {
                 if (i == 0) c.Entry(Buy());
                 if (i == closeOnBar) c.CloseAll();
                 if (i == 5) c.Entry(Half("Later"));
-            }, limit: Day(5));
+            }, limit: Day(10));
         }
 
         // ── The drawdown limit ───────────────────────────────────────────────
@@ -221,8 +222,8 @@ namespace AccessibleTrader.Tests
         {
             var over = Run(Props(), ReversalBars(), ReversalScript(), drawdown: Drawdown(0.39, RiskLimitUnit.PercentOfEquity));
             Assert.Contains(over.Trades, t => t.ExitReason == DrawdownLabel);
-            var under = Run(Props(), ReversalBars(), ReversalScript(), drawdown: Drawdown(0.5, RiskLimitUnit.PercentOfEquity));
-            Assert.DoesNotContain(under.Trades, t => t.ExitReason == DrawdownLabel);
+            var under = Run(Props(), ReversalBars(), ReversalScript(), drawdown: Drawdown(0.4, RiskLimitUnit.PercentOfEquity));
+            Assert.DoesNotContain(under.Trades, t => t.ExitReason == DrawdownLabel);   // 40.20 of the peak; 40.00 of the capital would fire
         }
 
         // A plain close that reaches the limit leaves nothing to close: the run simply takes no more orders.
