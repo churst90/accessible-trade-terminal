@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+**Strategy builder, step 5 piece 1: sentences and Check, 2026-12-25.** No window yet; nothing a user
+can hear. Built by a Sonnet agent, reviewed by Claude.
+
+- The outline (the builder's new form) now holds everything a saved strategy holds: default size,
+  notional equity, each entry's size, order and trigger, its exits (stop, targets, breakeven or trail
+  after target 1) and the reward-to-risk limit. Migration fills them; turning an outline back into
+  today's form gives the same strategy (the equivalence tests and the strategy goldens are unchanged).
+- `OutlineSentences` reads every line as its sentence, as decided in the strategy design section 14:
+  the summary, every condition kind, entries ("Entry 1: when Long setup, go long, risking 0.5 percent
+  of equity, market, at the next bar's open."), exits ("4 targets of 25 percent each, at 1, 2, 3 and 4
+  R"), limits and properties; "Problem." on a line with a problem; a longer detail for Space with
+  "Used by". Today's fixed-risk size reads "risking 1 percent of equity", since it is risk to the stop.
+- Signals read by the names the builder already uses ("Price close crosses below SMA (period 50)").
+  The naming moved from `ConditionTreeEditor.razor` to `SignalLineNames` in Core, so both say the same;
+  the builder's rows are unchanged (a bUnit test compares them).
+- Check names each problem by its place, and gained: no entries, no name, a repeated name (ignoring
+  case), an entry with no condition or a missing one, no size, targets out of order ("Entry 1, exit 2:
+  target 2 is below target 1."), a reward-to-risk limit of zero or less.
+- 91 new tests; 43 sabotages by the agent and one by Claude (the circle check), all red.
+- **Caveats.** The model cannot yet hold the other limits, limit or stop entries, exits on a condition
+  or after N bars, reverse, percent-of-equity size or more than one entry (TODO). The timeframe wording
+  " on the daily chart" was not reviewed.
+
 **Update window: two guards that would have failed CI, 2026-12-25.** Found by a wide filtered test run
 before any push. The update window opens on its heading (the accessibility review's change of
 2026-12-24), but the focus contract still expected Download update; it now expects the heading. The
