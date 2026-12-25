@@ -1,0 +1,366 @@
+@*
+    Script drawings (Alt+Y; Ctrl+Alt+T opens it on Tables): what the chart's Pine scripts drew with line.new,
+    label.new, box.new, polyline.new and table.new, as real tables.
+
+    Only drawings that survived the last bar close are listed, the same ones arrowing and bar-close speech read; the
+    forming bar's are painted but not listed until the bar closes. Each drawing is named by its kind and the order the
+    script made it ("Line 3"), never by its colour. Enter on a name takes the chart to that drawing's bar, closes the
+    dialog and reads the bar. Tables sit on no bar, so their cells are text, not buttons.
+
+    The rows refresh as bars close. There is no live region: an update never speaks, and focus stays on the row it
+    was on (rows are keyed by drawing number). When that row's drawing is gone (the script deleted it), focus goes to
+    the selected tab, or to the heading when no tab is left, never to the page behind. No cell in the lists is left
+    blank; a Pine table's own empty cells stay empty, as the script left them.
+*@
+@inherits ModalBase
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.PineScript.Host
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Core.Services.Rendering
+@using AccessibleTrader.Sdk.Models
+@inject IWorkspaceStore Store
+@inject ISpeechFeedbackRouter SpeechRouter
+
+@if (_isVisible)
+{
+    var scripts = ScriptDrawingsReport.Scripts(Store.State);
+    var current = scripts.FirstOrDefault(s => s.Series.Id == _seriesId);
+    if (current.Series is null && scripts.Count > 0) current = scripts[0];
+    var drawings = current.Drawings ?? ScriptDrawings.Empty;
+    var kinds = ScriptDrawingsReport.Kinds(drawings);
+    var kind = kinds.Contains(_kind) ? _kind : kinds.FirstOrDefault();
+
+    <div class="modal-overlay" role="none" @onclick="CloseModal">
+        <div class="modal-content" role="dialog" data-modal-name="ScriptDrawings" aria-modal="true"
+             aria-labelledby="script-drawings-title" @onclick:stopPropagation="true"
+             style="max-width: 900px;">
+
+            <style>
+                .script-drawings-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+                .script-drawings-table th, .script-drawings-table td { padding: 6px 10px; border-bottom: 1px solid #2a2a2a; vertical-align: top; text-align: left; }
+                .script-drawings-table thead th { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); vertical-align: bottom; }
+                .script-drawings-table td.num { text-align: right; }
+                .script-drawings-table td.date { white-space: nowrap; }
+                .script-drawings-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
+                .script-drawings-pine td { border: 1px solid #555; padding: 4px 8px; white-space: pre-wrap; }
+            </style>
+
+            <h2 id="script-drawings-title" tabindex="-1">Script drawings@(current.Series is null ? "" : ", " + current.Series.Name)</h2>
+
+            @if (scripts.Count == 0)
+            {
+                <p>
+                    No Pine script on this chart has drawn anything yet. A script draws with line.new, label.new,
+                    box.new, polyline.new and table.new; what it draws shows here once a bar closes.
+                </p>
+            }
+            else
+            {
+                @if (scripts.Count > 1)
+                {
+                    <label for="script-drawings-script" style="display:block; margin-bottom:8px;">Script</label>
+                    <select id="script-drawings-script" value="@current.Series.Id" @onchange="OnScriptChanged"
+                            style="margin-bottom:8px;">
+                            @foreach (var s in scripts)
+                            {
+                                <option value="@s.Series.Id">@s.Series.Name, @(ScriptDrawingSpeech.Counts(s.Drawings))</option>
+                            }
+                    </select>
+                }
+
+                <div role="tablist" aria-label="Kinds of drawing" aria-orientation="horizontal"
+                     @onkeydown="e => OnTabListKeyDown(e, kinds)" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;">
+                    @foreach (var k in kinds)
+                    {
+                        var shown = k;
+                        <button role="tab" id="@TabId(shown)" tabindex="@(shown == kind ? "0" : "-1")"
+                                aria-selected="@(shown == kind ? "true" : "false")" aria-controls="script-drawings-panel"
+                                @onclick="() => _kind = shown">@ScriptDrawingsReport.TabName(drawings, shown)</button>
+                    }
+                </div>
+
+                <div id="script-drawings-panel" role="tabpanel" aria-labelledby="@TabId(kind)">
+                    @switch (kind)
+                    {
+                        case ScriptDrawingKind.Labels:
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Labels table">
+                                <table class="script-drawings-table">
+                                    <caption>@ScriptDrawingsReport.Caption(drawings, kind)</caption>
+                                    <thead><tr>
+                                        <th scope="col">Label</th><th scope="col">Text</th><th scope="col">Bar</th>
+                                        <th scope="col">Price</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        @foreach (var l in ScriptDrawingsReport.Labels(drawings))
+                                        {
+                                            <tr @key="l.Number">
+                                                <th scope="row">@NameButton(current.Series!, l)</th>
+                                                <td>@ScriptDrawingSpeech.LabelWords(l)@(l.FollowsPrice ? ", follows price" : "")</td>
+                                                <td class="date">@When(l.At)</td>
+                                                <td class="num">@Price(l.At.Price)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            break;
+                        case ScriptDrawingKind.Lines:
+                            @if (drawings.Lines.Count > 0)
+                            {
+                                var close = LastClose();
+                                <div class="table-scroll" tabindex="0" role="region" aria-label="Lines table">
+                                    <table class="script-drawings-table">
+                                        <caption>@ScriptDrawingsReport.Caption(drawings, kind)</caption>
+                                        <thead><tr>
+                                            <th scope="col">Line</th><th scope="col">Price now</th><th scope="col">Where price is</th>
+                                            <th scope="col">From</th><th scope="col">To</th><th scope="col">Reach</th>
+                                        </tr></thead>
+                                        <tbody>
+                                            @foreach (var line in ScriptDrawingsReport.Lines(drawings))
+                                            {
+                                                var now = LastBar() is { } b ? line.PriceAt(b) : double.NaN;
+                                                <tr @key="line.Number">
+                                                    <th scope="row">@NameButton(current.Series!, line)</th>
+                                                    <td class="num">@(double.IsNaN(now) ? "not reached" : Price(now))</td>
+                                                    <td>@(double.IsNaN(now) ? "not reached" : close is null ? "unknown" : close > now ? "price above" : close < now ? "price below" : "price on it")</td>
+                                                    <td class="date">@When(line.From), @Price(line.From.Price)</td>
+                                                    <td class="date">@When(line.To), @Price(line.To.Price)</td>
+                                                    <td>@(ScriptDrawingSpeech.Extends(line.Extend) ?? "ends at its points")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            @if (drawings.Linefills.Count > 0)
+                            {
+                                <h3 style="font-size:1rem; margin:12px 0 4px;">Fills, @drawings.Linefills.Count</h3>
+                                <ul>
+                                    @foreach (var f in drawings.Linefills)
+                                    {
+                                        <li @key="f.Number">@ScriptDrawingsReport.Fill(f)</li>
+                                    }
+                                </ul>
+                            }
+                            break;
+                        case ScriptDrawingKind.Boxes:
+                            {
+                                var close = LastClose();
+                                <div class="table-scroll" tabindex="0" role="region" aria-label="Boxes table">
+                                    <table class="script-drawings-table">
+                                        <caption>@ScriptDrawingsReport.Caption(drawings, kind)</caption>
+                                        <thead><tr>
+                                            <th scope="col">Box</th><th scope="col">Bottom</th><th scope="col">Top</th>
+                                            <th scope="col">Where price is</th><th scope="col">From</th><th scope="col">To</th>
+                                            <th scope="col">Reach</th><th scope="col">Text</th>
+                                        </tr></thead>
+                                        <tbody>
+                                            @foreach (var box in ScriptDrawingsReport.Boxes(drawings))
+                                            {
+                                                <tr @key="box.Number">
+                                                    <th scope="row">@NameButton(current.Series!, box)</th>
+                                                    <td class="num">@Price(box.Bottom)</td>
+                                                    <td class="num">@Price(box.Top)</td>
+                                                    <td>@(close is { } c ? ScriptDrawingSpeech.BoxRelation(box, c) : "unknown")</td>
+                                                    <td class="date">@When(box.TopLeft)</td>
+                                                    <td class="date">@When(box.BottomRight)</td>
+                                                    <td>@(ScriptDrawingSpeech.Extends(box.Extend) ?? "ends at its edges")</td>
+                                                    <td>@(ScriptDrawingSpeech.OneLine(box.Text) is { Length: > 0 } text ? text : "none")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            break;
+                        case ScriptDrawingKind.Polylines:
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Polylines table">
+                                <table class="script-drawings-table">
+                                    <caption>@ScriptDrawingsReport.Caption(drawings, kind)</caption>
+                                    <thead><tr>
+                                        <th scope="col">Polyline</th><th scope="col">Points</th>
+                                        <th scope="col">From</th><th scope="col">To</th><th scope="col">Shape</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        @foreach (var p in ScriptDrawingsReport.Polylines(drawings))
+                                        {
+                                            <tr @key="p.Number">
+                                                <th scope="row">@NameButton(current.Series!, p)</th>
+                                                <td class="num">@p.Points.Count</td>
+                                                <td class="date">@(p.Points.Count > 0 ? $"{When(p.Points[0])}, {Price(p.Points[0].Price)}" : "none")</td>
+                                                <td class="date">@(p.Points.Count > 0 ? $"{When(p.Points[^1])}, {Price(p.Points[^1].Price)}" : "none")</td>
+                                                <td>@(p.Closed ? "closed" : "open")@(p.Curved ? ", curved (drawn straight)" : "")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            break;
+                        case ScriptDrawingKind.Tables:
+                            @foreach (var table in drawings.Tables)
+                            {
+                                var rows = ScriptTableOverlay.Rows(table);
+                                <div @key="table.Number" class="table-scroll" tabindex="0" role="region"
+                                     aria-label="Script table @table.Number" style="margin-bottom:12px;">
+                                    @if (rows.Count == 0)
+                                    {
+                                        <p>Table @table.Number, @ScriptDrawingsReport.Position(table.Position): no cell written yet.</p>
+                                    }
+                                    else
+                                    {
+                                        <table class="script-drawings-table script-drawings-pine">
+                                            <caption>Table @table.Number, @ScriptDrawingsReport.Position(table.Position), @table.Columns @(table.Columns == 1 ? "column" : "columns"), @table.Rows @(table.Rows == 1 ? "row" : "rows")</caption>
+                                            <tbody>
+                                                @foreach (var row in rows)
+                                                {
+                                                    <tr>
+                                                        @foreach (var cell in row)
+                                                        {
+                                                            <td colspan="@cell.ColSpan" rowspan="@cell.RowSpan">@cell.Text</td>
+                                                        }
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                </div>
+                            }
+                            break;
+                    }
+                </div>
+            }
+
+            <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+                <button @onclick="CloseModal" aria-label="Close script drawings dialog">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ScriptDrawingKind _kind = ScriptDrawingKind.Labels;
+    private string? _seriesId;
+    private IDisposable? _stateSub;
+
+    protected override string? SpokenModalName => "Script drawings";
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _eventSub = EventBus.Subscribe<OpenScriptDrawingsEvent>(e => InvokeAsync(() => ShowAsync(e.Tables)));
+        // Bars close while it is open; the rows follow. Keyed rows keep focus where it was.
+        _stateSub = Store.StateStream.Subscribe(_ =>
+        {
+            if (!_isVisible) return;
+            _checkFocus = true;
+            InvokeAsync(StateHasChanged);
+        });
+    }
+
+    // Set when a bar close re-renders the rows: the focused row may be gone, and then focus must not fall to the page.
+    private bool _checkFocus;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!_checkFocus || !_isVisible) return;
+        _checkFocus = false;
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusIfLost", FocusFallbackId()); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    /// <summary>Where focus goes when its row went away: the selected tab, or the heading when no tab is left.</summary>
+    internal string FocusFallbackId()
+    {
+        var scripts = ScriptDrawingsReport.Scripts(Store.State);
+        var current = scripts.FirstOrDefault(s => s.Series.Id == _seriesId);
+        if (current.Series is null && scripts.Count > 0) current = scripts[0];
+        var kinds = ScriptDrawingsReport.Kinds(current.Drawings ?? ScriptDrawings.Empty);
+        if (kinds.Count == 0) return "script-drawings-title";
+        return TabId(kinds.Contains(_kind) ? _kind : kinds[0]);
+    }
+
+    private async Task ShowAsync(bool tables)
+    {
+        var scripts = ScriptDrawingsReport.Scripts(Store.State);
+        _seriesId = scripts.Count > 0 ? scripts[0].Series.Id : null;
+        if (tables)
+        {
+            // Ctrl+Alt+T: the first script with a table, on its Tables tab.
+            var withTable = scripts.FirstOrDefault(s => s.Drawings.Tables.Count > 0);
+            if (withTable.Series is not null) _seriesId = withTable.Series.Id;
+            _kind = ScriptDrawingKind.Tables;
+        }
+        else
+        {
+            _kind = ScriptDrawingKind.Labels;
+        }
+        await ShowModalAsync("script-drawings-title");
+    }
+
+    private static string TabId(ScriptDrawingKind kind) => $"script-drawings-tab-{kind.ToString().ToLowerInvariant()}";
+
+    private async Task OnTabListKeyDown(KeyboardEventArgs e, IReadOnlyList<ScriptDrawingKind> kinds)
+    {
+        int current = Math.Max(0, kinds.ToList().IndexOf(_kind));
+        await NavigateTablistAsync(e.Key, current, kinds.Select(TabId).ToList(), i => _kind = kinds[i]);
+    }
+
+    private void OnScriptChanged(ChangeEventArgs e) => _seriesId = e.Value?.ToString();
+
+    private RenderFragment NameButton(ChartSeries series, ScriptDrawing drawing) => __builder =>
+    {
+        <button type="button" @onclick="() => GoTo(series, drawing)">@ScriptDrawingSpeech.Name(drawing)</button>
+    };
+
+    /// <summary>
+    /// Enter on a name: the chart goes to that drawing's bar with the script focused, the dialog closes, and the bar
+    /// is read as a jump reads it (so its labels are said). A drawing off the loaded bars keeps the dialog open and
+    /// says so.
+    /// </summary>
+    private void GoTo(ChartSeries series, ScriptDrawing drawing)
+    {
+        var state = Store.State;
+        int? bar = ScriptDrawingsReport.JumpBar(drawing, state.Data?.Count ?? 0);
+        if (bar is not { } index)
+        {
+            SpeechRouter.Speak($"{ScriptDrawingSpeech.Name(drawing)} is not on the loaded bars.",
+                interrupt: true, channel: SpeechChannel.Interface);
+            return;
+        }
+        CloseModal();
+        Store.Dispatch(new SelectSeriesAction(series.Id));
+        Store.Dispatch(new SelectComponentAction(0));
+        Store.Dispatch(new NavigateAction(index));
+        Store.Dispatch(new SetInteractionContextAction(InteractionContext.Component));
+        EventBus.Publish(new FeedbackRequestEvent(FeedbackType.Navigation, "", true, IsXMove: true, IsJump: true));
+    }
+
+    // The last closed bar: the one the listed drawings have seen.
+    private int? LastBar()
+    {
+        int count = Store.State.Data?.Count ?? 0;
+        return count >= 2 ? count - 2 : count == 1 ? 0 : null;
+    }
+
+    private double? LastClose() => LastBar() is { } b ? Store.State.Data![b].Close : null;
+
+    private string When(ScriptPoint point)
+    {
+        var state = Store.State;
+        int index = double.IsNaN(point.Bar) ? -1 : (int)Math.Round(point.Bar);
+        if (state.Data != null && index >= 0 && index < state.Data.Count)
+            return PlaybackNarration.DateText(state.Data[index].Date, PlaybackNarration.BarSeconds(state));
+        return point.Time == DateTime.MinValue ? "unknown" : PlaybackNarration.DateText(point.Time, PlaybackNarration.BarSeconds(state));
+    }
+
+    private static string Price(double price) => double.IsNaN(price) ? "none" : SpeechPriceFormatter.FormatPrice(price);
+
+    public override void Dispose()
+    {
+        _stateSub?.Dispose();
+        base.Dispose();
+    }
+}

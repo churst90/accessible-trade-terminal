@@ -244,6 +244,7 @@ public static partial class PineBuiltinRegistry
             double x = BarX(ctx, args, "x", 1);
             CheckX(ctx, "label.set_x", "x", x, label.State.ByTime);
             label.Change(ctx.Run, s => s with { X = x });
+            label.MarkMoved(ctx.Run);
             return PineValue.Na;
         });
         Register("label.set_y", (ctx, args) =>
@@ -255,6 +256,7 @@ public static partial class PineBuiltinRegistry
             CheckX(ctx, "label.set_xy", "x", x, label.State.ByTime);
             double y = Number(ctx, args, "y", 2);
             label.Change(ctx.Run, s => s with { X = x, Y = y });
+            label.MarkMoved(ctx.Run);
             return PineValue.Na;
         });
         Register("label.set_xloc", (ctx, args) =>
@@ -264,6 +266,7 @@ public static partial class PineBuiltinRegistry
             double x = BarX(ctx, args, "x", 1);
             CheckX(ctx, "label.set_xloc", "x", x, byTime);
             label.Change(ctx.Run, s => s with { X = x, ByTime = byTime });
+            label.MarkMoved(ctx.Run);
             return PineValue.Na;
         });
         Register("label.set_point", (ctx, args) =>
@@ -272,6 +275,7 @@ public static partial class PineBuiltinRegistry
             var (x, y) = PointXy(ctx, args, "point", label.State.ByTime);
             CheckX(ctx, "label.set_point", "point", x, label.State.ByTime);
             label.Change(ctx.Run, s => s with { X = x, Y = y });
+            label.MarkMoved(ctx.Run);
             return PineValue.Na;
         });
         Register("label.set_yloc", (ctx, args) =>

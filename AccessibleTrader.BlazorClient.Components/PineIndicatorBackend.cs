@@ -88,9 +88,7 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
             string title = provider.Title ?? "Pine Script";
             return Task.FromResult(new IndicatorCheckOutcome(false, title,
                 Array.Empty<IndicatorProblem>(), Array.Empty<string>(), Array.Empty<string>(),
-                null, provider.DrawnKinds.Count > 0
-                    ? $"{title} draws only {KindList(provider.DrawnKinds)}. The terminal does not show them yet, so there is nothing to add."
-                    : $"{title} draws nothing. Nothing to add."));
+                null, $"{title} draws nothing. Nothing to add."));
         }
 
         string kindWord = kind switch
@@ -100,10 +98,7 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
             _ => "indicator",
         };
         string counts = string.Join(", ", BuildPassCounts(provider, meta));
-        // Said before "Ready to add" so a listener who stops there has heard it; goes when drawings are shown.
-        string notShown = provider.DrawnKinds.Count > 0
-            ? $" Its {KindList(provider.DrawnKinds)} are not shown yet." : string.Empty;
-        string pass = $"{provider.Title ?? provider.Name}, version {provider.Version} {kindWord}: {counts}.{notShown} Ready to add.";
+        string pass = $"{provider.Title ?? provider.Name}, version {provider.Version} {kindWord}: {counts}. Ready to add.";
         return Task.FromResult(new IndicatorCheckOutcome(true, provider.Title,
             Array.Empty<IndicatorProblem>(), BuildDrawItems(provider, meta), Array.Empty<string>(), pass, null));
     }
@@ -352,6 +347,8 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
         if (candles > 0) items.Add(IndicatorBackendText.Plural(candles, "script candle", "script candles"));
         if (ohlc > 0) items.Add(IndicatorBackendText.Plural(ohlc, "OHLC bar", "OHLC bars"));
         if (alerts > 0) items.Add(IndicatorBackendText.Plural(alerts, "alert condition", "alert conditions"));
+        // Script drawings (Alt+Y) lists them.
+        if (provider.DrawnKinds.Count > 0) items.Add("draws " + KindList(provider.DrawnKinds));
         return items;
     }
 
@@ -385,6 +382,7 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
         if (ohlc > 0) items.Add(IndicatorBackendText.Plural(ohlc, "OHLC bar", "OHLC bars"));
         int alerts = KindCount(meta, "alert");
         if (alerts > 0) items.Add(IndicatorBackendText.Plural(alerts, "alert condition", "alert conditions"));
+        if (provider.DrawnKinds.Count > 0) items.Add("draws " + KindList(provider.DrawnKinds) + ", listed in Script drawings, Alt+Y");
         return items;
     }
 }

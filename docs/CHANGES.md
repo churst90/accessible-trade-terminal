@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **A Pine script's drawings are shown and heard; Script drawings (Alt+Y) and its Tables tab (Ctrl+Alt+T)**
+  (2026-12-25, Pine phase 10 part 2, not heard). This supersedes part 1's "nothing is drawn or heard yet" (next entry)
+  and its Check sentences: Check now passes a script that only draws, and its counts end "draws lines and labels"
+  (the list adds "listed in Script drawings, Alt+Y"). Two snapshots per script (`ScriptDrawingStamp`, stamped by
+  `IndicatorOrchestrator`): the drawings that stood when the last bar closed, which speech, the dialog and the Object
+  Tree read, and the current ones, forming bar included, which `ScriptDrawingPainter` paints in the script's colours in
+  its pane and `ScriptTableOverlay` lays over the chart (aria-hidden, a visual mirror). Speech (`ScriptDrawingSpeech`):
+  names by kind and creation order ("Label 3"), never colour; with the script focused, arrowing reads a bar's labels
+  after the value (2, then "and N more labels"); the detail key reads the labels and the 5 nearest lines and boxes at
+  the bar ("Box 1, 50 to 200, price inside"); bar close says a label made on the bar that closed, once. A script with
+  more than 8 labels on more than a quarter of the closed bars is not read at bar close and says once "Too many labels
+  to read at each bar close. They are listed in Script drawings, Alt+Y."; the Object Tree row says "labels not read at
+  bar close". Script drawings (Alt+Y, Go bar `DRAWN`; Ctrl+Alt+T opens it on Tables, Go bar `PTAB`): one tab per kind
+  with its count (fills listed under Lines: "Lines, 2, and 1 fill", "Fills, 1"), a captioned table each, Enter on a
+  name goes to its bar with the script focused and closes, a drawing off the loaded bars is said and the dialog stays
+  open; a Pine table is a real table with merged cells and no buttons. The Object Tree row says "(drew 2 lines, 12
+  labels)", straight after the name in its spoken label. A script with no plot gets a hidden, muted, empty part
+  "Drawings" so the chart keeps it; the alerts dialog leaves it out. The accessibility lead reviewed the dialog and
+  every MUST and SHOULD is applied: focus a bar close leaves on a removed row goes to the selected tab or the heading
+  (`accessibleTrader.focusIfLost`); no blank cells ("not reached", "unknown", "none"); a box's reach in its own
+  column; regions "Labels table" and so on; a real label on the Script list; the overlay's text at least 0.75rem and
+  drawn black or white where the script's ink would not reach 4.5:1 on what is behind it (TradingView's default
+  black cell text on the dark chart). Not done (NICE): the style block inside the dialog, the muted header contrast.
+  Tests: `ScriptDrawingsReadingTests` (17), `ScriptDrawingsSpeechPathTests` (6), `ScriptDrawingsModalTests` (bUnit, 8),
+  `ScriptDrawingPainterTests` (3, read off the pixels); 19 sabotages, each red in Debug and Release (the first run
+  found four that survived, so the tests that a forming-bar-only table is shown, the dialog does not list it, and bar
+  close and the detail key read a label as it closed were added). Unverified: focus returning to the chart after Enter
+  closes the dialog; the dialog takes the last closed bar as the bar count less two, one bar early on a chart with no
+  forming bar. Simplified: a curved polyline is drawn straight, label shapes are plain marks, cell colours are not
+  read.
 - **Pine Script drawings run: lines, labels, boxes, linefills, polylines, tables and chart points** (2026-12-25, Pine
   phase 10 part 1, in Core only: nothing is drawn or heard yet). `PineLibraryDrawings` registers every constructor
   (both the x/y and the `chart.point` overloads), getter, setter, `copy`, `delete`, `.all`, `array.new_line/label/box/

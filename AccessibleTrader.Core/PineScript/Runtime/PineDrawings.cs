@@ -27,6 +27,9 @@ public abstract class PineDrawing
     // Creation order across the whole run (the order of line.all and the others).
     public long Serial { get; }
     public int CreatedBar { get; }
+    // 1 for the first line the run made, 2 for the second, and so on per kind: what the app calls it ("Line 3").
+    // Trimming and deleting leave the others' numbers alone; a forming bar's rolled-back drawing gives its back.
+    public int Number { get; internal set; }
     public bool IsDeleted { get; internal set; }
 
     internal abstract PineDrawing CopyAs(long serial, int createdBar);
@@ -73,6 +76,17 @@ public sealed class PineLabel : PineDrawing<PineLabelState>
 {
     internal PineLabel(long serial, int createdBar, PineLabelState state)
         : base(PineDrawingKind.Label, serial, createdBar, state) { }
+
+    // Its x was set on a bar after the one that made it: a label that follows the price (the app says so once
+    // instead of announcing it as new).
+    public bool Moved { get; private set; }
+
+    internal void MarkMoved(PineRunContext run)
+    {
+        if (Moved || run.BarIndex <= CreatedBar) return;
+        Moved = true;
+        run.RecordUndo(this, () => Moved = false);
+    }
 
     internal override PineDrawing CopyAs(long serial, int createdBar) => new PineLabel(serial, createdBar, State);
 }
@@ -200,6 +214,7 @@ internal sealed class PineDrawingStore
     private readonly int[] _limits = { DefaultLimit, DefaultLimit, DefaultLimit, DefaultLimit, DefaultLimit, int.MaxValue };
     private HashSet<PineDrawing> _heldLastBar = new(ReferenceEqualityComparer.Instance);
     private long _nextSerial;
+    private readonly int[] _made = new int[Enum.GetValues<PineDrawingKind>().Length];
     private bool _declarationRead;
 
     public PineDrawingStore(PineRunContext run)
@@ -237,8 +252,11 @@ internal sealed class PineDrawingStore
         var list = _live[(int)drawing.Kind];
         if (drawing is PineTable table) ReplaceTableAt(table.State.Position, table);
         list.Add(drawing);
+        int kind = (int)drawing.Kind;
+        drawing.Number = ++_made[kind];
         _run.RecordUndo(this, () =>
         {
+            _made[kind]--;
             list.Remove(drawing);
             // A varip variable may still hold it after the rollback; it reads as na there.
             drawing.IsDeleted = true;

@@ -34,6 +34,7 @@ public sealed partial class PineIndicatorProvider
         state.HasStopped = false;
         state.Runner = null;
         state.SeenCount = 0;
+        state.ClosedDrawings = state.CurrentDrawings = ScriptDrawings.Empty;
         int bars = data.Length;
         if (bars == 0)
         {
@@ -54,7 +55,10 @@ public sealed partial class PineIndicatorProvider
         for (int i = 0; i < bars - 1; i++) closed.Add(ToPineBar(data[i]));
         if (closed.Count > 0) runner.RunHistory(closed);
         if (runner.Error is null)
+        {
+            state.ClosedDrawings = ScriptDrawings.Capture(runner, data);
             runner.UpdateForming(ToPineBar(data[bars - 1]));
+        }
         else
             historyFailure = true;
         WriteLog(chartKey, parameters, data[0].Date, runner);
@@ -70,6 +74,7 @@ public sealed partial class PineIndicatorProvider
             state.StopReason = ShortReason(error.Code);
             state.Runner = null;
             state.SeenCount = bars;
+            state.ClosedDrawings = state.CurrentDrawings = ScriptDrawings.Empty;
             WriteOutputs(runner, bars, buffer, stopBar);
             ReportError(error, data, historyFailure, chartKey, parameters, state);
             return;
@@ -77,6 +82,7 @@ public sealed partial class PineIndicatorProvider
 
         state.Runner = runner;
         state.SeenCount = bars;
+        state.CurrentDrawings = ScriptDrawings.Capture(runner, data);
         WriteOutputs(runner, bars, buffer, bars);
     }
 
@@ -122,7 +128,10 @@ public sealed partial class PineIndicatorProvider
             closed = reran;
             runner.CloseBar(ToPineBar(data[bars - 2]));
             if (runner.Error is null)
+            {
+                state.ClosedDrawings = ScriptDrawings.Capture(runner, data);
                 runner.UpdateForming(ToPineBar(data[bars - 1]));
+            }
         }
         else
         {
@@ -141,12 +150,14 @@ public sealed partial class PineIndicatorProvider
             state.StopReason = ShortReason(error.Code);
             state.Runner = null;
             state.SeenCount = bars;
+            state.ClosedDrawings = state.CurrentDrawings = ScriptDrawings.Empty;
             WriteOutputs(runner, bars, buffer, stopBar);
             ReportError(error, data, historyPhase, chartKey, parameters, state);
             return;
         }
 
         state.SeenCount = bars;
+        state.CurrentDrawings = ScriptDrawings.Capture(runner, data);
         WriteOutputs(runner, bars, buffer, bars);
     }
 
@@ -259,6 +270,25 @@ public sealed partial class PineIndicatorProvider
         }
     }
 
+    /// <summary>
+    /// What the script has drawn on the chart these parameters name. Closed holds what was there when the last bar
+    /// closed (what the app reads out and lists); Current adds the forming bar's (what it paints). False when the
+    /// script is not on that chart or has stopped.
+    /// </summary>
+    public bool TryGetDrawings(string code, IReadOnlyDictionary<string, object> parameters,
+        out ScriptDrawings closed, out ScriptDrawings current)
+    {
+        closed = current = ScriptDrawings.Empty;
+        if (!string.Equals(code, Code, StringComparison.OrdinalIgnoreCase)) return false;
+        lock (_sync)
+        {
+            if (!_charts.TryGetValue(ChartKey(parameters), out var state) || state.Runner is null) return false;
+            closed = state.ClosedDrawings;
+            current = state.CurrentDrawings;
+            return true;
+        }
+    }
+
     private PineRuntimeOptions BuildOptions(Dictionary<string, object> parameters)
     {
         var t = _optionTemplate;
@@ -366,10 +396,19 @@ public sealed partial class PineIndicatorProvider
         for (int i = n; i < span.Length; i++) span[i] = double.NaN;
     }
 
+    // The hidden part of a script that only draws: one na per bar, so the series has a line for every bar.
+    private static double[] EmptyColumn(int bars)
+    {
+        var column = new double[bars];
+        Array.Fill(column, double.NaN);
+        return column;
+    }
+
     private void WriteOutputs(PineRunner? runner, int bars, IIndicatorResultBuffer buffer, int clipFrom)
     {
         if (_callsAlert && _metadata.Count > 0)
             WriteSpan(buffer, AlertCallsComponent, AlertCallColumn(runner, bars, clipFrom));
+        if (_drawingsOnly) WriteSpan(buffer, DrawingsComponent, EmptyColumn(bars));
         foreach (var binding in _bindings)
         {
             if (!binding.IsFill)
@@ -448,6 +487,7 @@ public sealed partial class PineIndicatorProvider
         if (bars <= 0) return;
         int last = bars - 1;
         if (_callsAlert && _metadata.Count > 0) buffer.SetValue(AlertCallsComponent, last, double.NaN);
+        if (_drawingsOnly) buffer.SetValue(DrawingsComponent, last, double.NaN);
         foreach (var binding in _bindings)
         {
             buffer.SetValue(binding.Name, last, double.NaN);

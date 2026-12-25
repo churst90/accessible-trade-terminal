@@ -541,6 +541,8 @@ there; `Escape` cancels a tool armed by accident.
 | F12 | Settings dialog |
 | Alt+A | Add Indicator dialog |
 | Alt+O | Object tree (manage chart layers, indicators, drawings) |
+| Alt+Y | Script drawings: the labels, lines, boxes, polylines and tables a Pine script drew, one tab each; Enter on a name goes to its bar (Go bar `DRAWN`) |
+| Ctrl+Alt+T | Script drawings opened on its Tables tab, each table read as a real table (Go bar `PTAB`) |
 | Alt+J | Alerts manager |
 | Alt+K | API key manager |
 | Alt+T | Trading dashboard |

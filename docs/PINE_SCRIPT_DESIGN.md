@@ -402,9 +402,9 @@ Every row is reviewed by the accessibility lead before it is built (phase 5).
 | `fill` between plots or hlines | a cloud | on arrival "{Fill name}: between {Upper} {price} and {Lower} {price}, {colour}."; later moves give the two values only, with the colour when it changes; an untitled fill is "Fill between {Upper} and {Lower}"; never "inside", bullish or bearish; colour clauses are suppressed when the same script has a cross clause on that bar |
 | `bgcolor` | background tint | at bar close: "turned", "changed from X to Y", and "cleared" only after 3 or more tinted bars; gate and Properties checkbox "Say tint changes" as for plots; arrowing reads "{Name}: {colour}" or "{Name}: none" |
 | `barcolor`, `plotcandle`, `plotbar` | coloured candles; the script's own candles in its pane | at bar close "{Name} turned {colour}."; arrowing reads "{Name}: {colour}", and on the candle series adds "Painted {colour} by {Script}." on arrival and change only when it differs from the app's own candle; script candles read "Open ..., high ..., low ..., close ..., rising or falling" with body colour on change, no pattern names and "no value" for na |
-| `label.*` | labels | a list of the script's labels (key in phase 10); a new label on the last bar is spoken at bar close ("Label: Bullish divergence at 43,210"); several new labels on one bar are one summary ("3 new labels"), with the list on demand |
-| `line.*`, `box.*`, `linefill.*`, `polyline.*` | as drawn, read-only, never saved as user drawings | listed with the user's drawings under the script's name; arrowing relations ("price is above Resistance line") through `DrawingSpeech` |
-| `table.*` | the table in its screen corner | a **Script tables** view (below) |
+| `label.*` | labels | built (phase 10 part 2): named "Label 3" by creation order; arrowing with the script focused reads a bar's labels after the value ("Label 1, Buy.", at most 2 then "and N more labels"); a label made on the bar that closed is said at bar close; a script labelling more than 8 labels and more than a quarter of the closed bars is not read at bar close and says so once; listed in Script drawings (Alt+Y), newest first |
+| `line.*`, `box.*`, `linefill.*`, `polyline.*` | as drawn, read-only, never saved as user drawings | built (phase 10 part 2) differently from this plan: not mixed into the user's drawings, but listed in Script drawings (Alt+Y), left to right, with the line's price on the last closed bar and where price is; the detail key reads the 5 nearest lines and boxes at the bar ("Box 1, 50 to 200, price inside") |
+| `table.*` | the table in its screen corner (a page overlay, hidden from screen readers) | the Tables tab of Script drawings (Ctrl+Alt+T), below |
 | `alertcondition` | nothing | listed in the alert dialog under the script's name as named conditions (phase 11) |
 | `alert()` | nothing | delivered through the alert channels, muted by Shift+F2 like other alerts (phase 11, done in tests) |
 | `runtime.error`, budget stops | the series stops | the message spoken once, as an error, with the script's name |
@@ -439,6 +439,14 @@ column as headings only by habit. So the view does not guess silently:
 - At bar close the view updates in place and never moves focus; focus stays on the same row and
   column. One polite "Table updated" per bar close, off by default, never per cell.
 - Reached with a key (chosen against `docs/SHORTCUTS.md` in phase 10) and the Go bar (`TABLES`).
+
+**As built (phase 10 part 2, 2026-12-25).** The view is the Tables tab of Script drawings, opened
+directly with Ctrl+Alt+T or Go bar `PTAB` (`TABLES` was not free). Each table is a plain table
+captioned "Table 1, top right, 2 columns, 2 rows"; merged cells are spans; an empty cell is an empty
+cell (screen readers say "blank"); a table with no cell written says "no cell written yet". Two parts
+of the plan above were not built: no row is guessed as headers (every table reads row by row, with no
+switch), and there is no "Table updated" announcement (the accessibility lead's part 2 design: tables
+never announce, and focus stays where it was). Cell colours are not read.
 
 ## Inputs in the Properties dialog
 
@@ -1235,7 +1243,7 @@ relative (S, M, L, XL), not promises.
 | 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built and reviewed in tests 2026-12-22 (accessibility lead signed off after fixes); not yet heard; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M |
 | 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **part 1 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; Phase 9 part 1, above), not heard** |
-| 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L, **part 1 (the runtime) done in tests 2026-12-25 (Phase 10 part 1, below); part 2 (drawn, heard, the labels list and Script tables view) not started** |
+| 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L, **done in tests 2026-12-25: part 1 the runtime, part 2 drawn, heard, Script drawings (Alt+Y) and its Tables tab (Ctrl+Alt+T) (Phase 10 parts 1 and 2, below); not heard** |
 | 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M, **done in tests 2026-12-25 (part 1 `alertcondition` and placeholders, part 2 `alert()`), not heard** |
 | 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |
 
@@ -1275,6 +1283,39 @@ matching):
 Unbuilt and refused by name: `text.format_*` and the `*_set_text_formatting` setters, and the
 `tile.*` family. Unverified: the default text colour of `label.new` (white, from the reference, not
 probed) and whether filling the same pair again takes the new colour (ours does).
+
+**Phase 10 part 2 (drawn and heard) is done in tests (2026-12-25, not heard).** Design: the
+accessibility lead's part 2 map (labels, the dialog, the detail key, bar close, the Object Tree).
+
+- Two snapshots per script (`ScriptDrawingStamp`, stamped by `IndicatorOrchestrator`): the drawings
+  that stood at the last bar close, which speech, Script drawings and the Object Tree read, and the
+  current ones, the forming bar's included, which the chart paints (`ScriptDrawingPainter`) and the
+  table overlay shows (`ScriptTableOverlay`). Nothing is said and then taken back.
+- Painted in the script's colours (`na` not drawn), in the script's pane. Simplified: a curved
+  polyline is straight, label shapes are plain marks, text in the chart's font at the script's size.
+- Speech (`ScriptDrawingSpeech`): names by kind and creation order, never colour; label shapes in
+  words; "follows price" for a label moved on a later bar. The bar-close rule for chatty scripts is
+  `made > 8 && made > closedBars / 4`; the floor of 8 stops a few-bar chart from swallowing a single
+  label.
+- Script drawings (Alt+Y, Go bar `DRAWN`): one tab per kind present with its count, a captioned
+  table each, Enter on a name goes to the bar and closes; a drawing off the loaded bars is said and
+  the dialog stays open. The Object Tree row says "(drew 2 lines, 12 labels)".
+- A script that only draws, with no plot, is added with one hidden, muted, empty part named
+  "Drawings" (component `drawings`) so the chart keeps it; the alerts dialog leaves that part out.
+- The lead's review of the dialog (2026-12-25), applied: focus that a bar close leaves on a
+  removed row goes to the selected tab, or the heading (`accessibleTrader.focusIfLost`, only when
+  focus fell to the page); the Lines tab names fills ("Lines, 2, and 1 fill", "Fills, 1"); no blank
+  cells ("not reached", "unknown", "none"), a box's reach in its own column; regions "Labels
+  table" and so on, "Script table N" for a Pine table; the Script list has a real label; the
+  overlay's text is at least 0.75rem and drawn black or white where the script's ink would not
+  reach 4.5:1 on what is behind it; bar close says "Too many labels to read at each bar close.
+  They are listed in Script drawings, Alt+Y." and the Object Tree "labels not read at bar close",
+  the note straight after the name. Not done (NICE): the dialog's style block sits inside it, as
+  other dialogs' do; the muted header text's contrast is the theme's; a region's name ("Lines table")
+  is heard just before its caption ("Lines, 2, left to right"), a near repeat (the lead's re-check).
+- Unverified: focus returning to the chart after Enter closes the dialog (bUnit sees the
+  dispatches, not the browser's focus); the dialog takes the last closed bar as the bar count less
+  two, which is right for a live chart and one bar early on a chart with no forming bar.
 
 **Phase 11 part 1 (`alertcondition`) is done in tests (2026-12-25, not heard).** Each `alertcondition`
 is a component the alerts dialog offers with the one condition "Is true", once per bar; the dialog

@@ -64,6 +64,8 @@ public class ModalFocusTargetContractTests
             "a trade log — the heading, then the entries"),
         new("LevelReportModal",      "levelreport-title",
             "a report; nothing to type"),
+        new("ScriptDrawingsModal",   "script-drawings-title",
+            "a report of what the scripts drew; the heading, then the tables"),
         new("LoadWorkspaceModal",    "load-workspace-title",
             "a chooser over a list, not a single-value form: the list is the content"),
         new("MarketEventCalendarModal", "market-event-calendar-title",

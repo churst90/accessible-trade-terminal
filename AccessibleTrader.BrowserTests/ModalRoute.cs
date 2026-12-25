@@ -83,6 +83,8 @@ internal static class ModalRoutes
             "gobar-input",          "Alt+G — type a command; the text box is where the user stands."),
         new("MarketEventCalendarModal", OpenBy.Shortcut, "Alt+e",
             "market-event-calendar-title", "Alt+E — the market event calendar."),
+        new("ScriptDrawingsModal",   OpenBy.Shortcut, "Alt+y",
+            "script-drawings-title", "Alt+Y: what the Pine scripts drew; the heading names it, then the tables."),
     };
 
     /// <summary>

@@ -377,6 +377,8 @@ namespace AccessibleTrader.Core.Services.Input
                 case SystemCommand.OpenMyData: _eventBus.Publish(new OpenMyDataEvent()); return;
                 case SystemCommand.OpenWatchlist: _eventBus.Publish(new OpenWatchlistEvent()); return;
                 case SystemCommand.OpenLevelReport: _eventBus.Publish(new OpenLevelReportEvent()); return;
+                case SystemCommand.OpenScriptDrawings: _eventBus.Publish(new OpenScriptDrawingsEvent()); return;
+                case SystemCommand.OpenScriptTables: _eventBus.Publish(new OpenScriptDrawingsEvent(Tables: true)); return;
                 case SystemCommand.OpenMarketEventCalendar: _eventBus.Publish(new OpenMarketEventCalendarEvent()); return;
                 case SystemCommand.OpenGoBar: _eventBus.Publish(new OpenGoBarEvent()); return;
                 case SystemCommand.OpenNewsList: _eventBus.Publish(new OpenGoBarEvent("NEWS")); return;

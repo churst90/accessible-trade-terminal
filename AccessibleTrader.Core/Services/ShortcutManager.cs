@@ -684,6 +684,8 @@ namespace AccessibleTrader.Core.Services
             s.Add(new(SystemCommand.OpenSoundDesigner, "W",     Alt: true)); // Alt+W
             s.Add(new(SystemCommand.OpenWatchlist,     "M",     Alt: true)); // Alt+M: market watch (watchlists + screener)
             s.Add(new(SystemCommand.OpenLevelReport,   "R",     Alt: true)); // Alt+R: respect report (ranked levels + MAs)
+            s.Add(new(SystemCommand.OpenScriptDrawings, "Y",    Alt: true)); // Alt+Y: Script drawings (Pine labels, lines, boxes, tables)
+            s.Add(new(SystemCommand.OpenScriptTables,  "T",     Ctrl: true, Alt: true)); // Ctrl+Alt+T: Script drawings, Tables tab
             s.Add(new(SystemCommand.OpenMarketEventCalendar, "E", Alt: true)); // Alt+E: market event calendar
             s.Add(new(SystemCommand.MarketPulse, "P", Alt: true)); // Alt+P: the market pulse in one sentence
             s.Add(new(SystemCommand.MarketPulseDetail, "P", Ctrl: true, Alt: true)); // Ctrl+Alt+P: that pulse in detail

@@ -159,6 +159,8 @@ namespace AccessibleTrader.Tests
         [InlineData(SystemCommand.OpenAIAnalyst)]
         [InlineData(SystemCommand.OpenWatchlist)]
         [InlineData(SystemCommand.OpenLevelReport)]
+        [InlineData(SystemCommand.OpenScriptDrawings)]
+        [InlineData(SystemCommand.OpenScriptTables)]
         [InlineData(SystemCommand.OpenMarketEventCalendar)]
         [InlineData(SystemCommand.MarketPulse)]
         [InlineData(SystemCommand.MarketPulseDetail)]
@@ -316,6 +318,7 @@ namespace AccessibleTrader.Tests
                 SystemCommand.SaveIndicatorTemplate, SystemCommand.ApplyIndicatorTemplate,
                 SystemCommand.ToggleEventSpeech, SystemCommand.ToggleEarcons, SystemCommand.OpenMyData,
                 SystemCommand.OpenWatchlist, SystemCommand.OpenLevelReport,
+                SystemCommand.OpenScriptDrawings, SystemCommand.OpenScriptTables,
                 SystemCommand.OpenMarketEventCalendar, SystemCommand.MarketPulse, SystemCommand.MarketPulseDetail,
                 SystemCommand.WhatChanged, SystemCommand.OpenGoBar, SystemCommand.OpenNewsList,
                 SystemCommand.MorningBrief,

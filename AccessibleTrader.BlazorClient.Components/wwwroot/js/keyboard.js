@@ -1238,6 +1238,17 @@ window.accessibleTrader = {
         attempt();
     },
 
+    /**
+     * Focus the element only if focus has been lost: the focused element was removed by a render (a row whose
+     * drawing went away at a bar close) and the browser dropped focus to the body. Focus anywhere else is left alone.
+     */
+    focusIfLost: function (elementId) {
+        const active = document.activeElement;
+        if (active && active !== document.body && active.isConnected) return;
+        const el = document.getElementById(elementId);
+        if (el) el.focus();
+    },
+
     setSelectionRange: function (elementId, start, end) {
         const el = document.getElementById(elementId);
         if (!el || typeof el.setSelectionRange !== 'function') return;

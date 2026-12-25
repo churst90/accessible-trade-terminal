@@ -354,6 +354,10 @@ namespace AccessibleTrader.Core.Models
     /// <summary>Alt+R — open the respect report (ranked levels and moving averages).</summary>
     public record OpenLevelReportEvent();
 
+    /// <summary>Opens Script drawings (Alt+Y): the Pine scripts' labels, lines, boxes, polylines and tables. Tables
+    /// true (Ctrl+Alt+T) opens it on its Tables tab.</summary>
+    public record OpenScriptDrawingsEvent(bool Tables = false);
+
     /// <summary>
     /// How the theme editor opens. Three verbs, decided by Cody for the 2026-09-03 settings
     /// restructure, because "New theme" and "Customise…" had left it unclear whether a change

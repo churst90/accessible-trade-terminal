@@ -374,6 +374,17 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     sayEmojiNames: state.SayEmojiNamesInScripts);
             }
 
+            // A script's labels on this bar, read with the script itself (not the candles: a chart with three scripts
+            // would read every one of them on every bar). Only what was there when the last bar closed.
+            if (PineSpeech.IsPine(series)
+                && PineScript.Host.ScriptDrawingSpeech.LabelsOnBar(
+                    PineScript.Host.ScriptDrawingStamp.Closed(series.Data).Labels, state.CurrentDataIndex) is { } labels)
+            {
+                msg = msg.TrimEnd();
+                if (msg.Length > 0 && !".!?".Contains(msg[^1])) msg += ".";
+                msg += (msg.Length > 0 ? " " : "") + labels + ".";
+            }
+
             if (seriesId == CoreSeriesIds.Candles)
             {
                 string painted = PinePaintedClause(state, state.CurrentDataIndex, arrived || isYMove, pt);

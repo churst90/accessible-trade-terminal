@@ -29,8 +29,13 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly bool _lookahead;
     // The script calls alert() somewhere (PineIndicatorProvider.Alerts.cs).
     private readonly bool _callsAlert;
-    // The kinds of drawing the script makes, as plural words in a fixed order; not shown yet (phase 10).
+    // The kinds of drawing the script makes, as plural words in a fixed order (Script drawings, Alt+Y, lists them).
     private readonly IReadOnlyList<string> _drawnKinds = Array.Empty<string>();
+    // The script only draws, so its one part is the hidden, empty DrawingsComponent.
+    private bool _drawingsOnly;
+    internal const string DrawingsComponent = "drawings";
+    internal const string DrawingsKind = "drawings";
+    internal const string DrawingsDisplayName = "Drawings";
     private readonly string[] _sourceLines;
     private string? _infoFormat;
     private int? _infoPrecision;
@@ -531,6 +536,26 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
             });
         }
 
+        // A script that only draws (labels, lines, boxes, tables) has no plot to hang its run on, so it gets one hidden,
+        // empty part; its drawings ride on the series (ScriptDrawingStamp) like any other script's.
+        if (components.Count == 0 && _drawnKinds.Count > 0)
+        {
+            _drawingsOnly = true;
+            components.Add(new IndicatorComponentMetadata
+            {
+                Name = DrawingsComponent,
+                DisplayName = DrawingsDisplayName,
+                Role = ComponentRole.Signal,
+                DisplayType = ComponentDisplayType.Line,
+                Causality = ComponentCausality.Causal,
+                PineKind = DrawingsKind,
+                ScriptOutputName = "drawings",
+                IsVisible = false,
+                DefaultIsMuted = true,
+                DefaultIsDrawn = false,
+            });
+        }
+
         string pane = info.Overlay ? "Main" : PaneAssignmentService.OwnPaneKey(Code);
         _bindings.AddRange(bindingByComponent);
         _metadata.Add(new IndicatorMetadata
@@ -900,5 +925,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         public bool AlertsPrimed;
         public long LastClosedAlertBar = long.MinValue;
         public readonly HashSet<(int Line, long BarTime)> FiredOncePerBar = new();
+        // Drawings (TryGetDrawings): taken after every run, replaced whole.
+        public ScriptDrawings ClosedDrawings = ScriptDrawings.Empty;
+        public ScriptDrawings CurrentDrawings = ScriptDrawings.Empty;
     }
 }

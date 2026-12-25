@@ -94,7 +94,7 @@ public class CustomScriptsPineTests
     }
 
     [Fact]
-    public void Check_says_drawings_are_not_shown_yet()
+    public void Check_says_what_a_script_draws_and_adds_a_drawing_only_script()
     {
         using var h = new BlazorTestHarness();
         SeedChart(h);
@@ -104,18 +104,17 @@ public class CustomScriptsPineTests
 
         InputSource(cut, Good + "label.new(bar_index, high, \"Hi\")\n");
         cut.Find("#pine-check").Click();
-        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level. Its labels are not shown yet. Ready to add.",
+        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level, draws labels. Ready to add.",
             feedback.Last().Message);
 
         InputSource(cut, Good + "t = table.new(position.top_right, 1, 1)\nb = box.new(0, 1, 1, 0)\nl = line.new(0, 1, 1, 2)\n");
         cut.Find("#pine-check").Click();
-        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level. Its lines, boxes and tables are not shown yet. Ready to add.",
+        Assert.Equal("Tiny Test, version 6 indicator: 1 plot, 1 level, draws lines, boxes and tables. Ready to add.",
             feedback.Last().Message);
 
         InputSource(cut, "//@version=6\nindicator(\"Only Labels\", overlay=true)\nlabel.new(bar_index, high, \"Hi\")\n");
         cut.Find("#pine-check").Click();
-        Assert.Equal("Only Labels draws only labels. The terminal does not show them yet, so there is nothing to add.",
-            Status(cut));
+        Assert.Equal("Only Labels, version 6 indicator: draws labels. Ready to add.", feedback.Last().Message);
     }
 
     [Fact]

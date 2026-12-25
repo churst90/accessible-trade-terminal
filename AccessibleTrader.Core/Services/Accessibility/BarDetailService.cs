@@ -541,7 +541,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     if (volumeRead && IsVolume(s)) continue;
                     if (candleRead && !state.IsHeikinAshi && IsPrice(s)) continue;
 
-                    string fact = LadderReading(s, index, barDate);
+                    string fact = LadderReading(s, index, barDate, state.Data);
                     if (fact.Length > 0) yield return fact;
                 }
             }
@@ -570,7 +570,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
         /// (<see cref="ChartSeries.Name"/>).
         /// </para>
         /// </summary>
-        private static string LadderReading(ChartSeries s, int index, DateTime? barDate = null)
+        private static string LadderReading(ChartSeries s, int index, DateTime? barDate = null, IReadOnlyList<Ohlcv>? bars = null)
         {
             // Plots with no value on any bar of this chart are left out as the status line leaves
             // them out (ChartStatusLine.NoDataAnywhere) — and so do not count towards labelling.
@@ -619,11 +619,28 @@ namespace AccessibleTrader.Core.Services.Accessibility
             }
 
             parts.AddRange(NarrativeFacts(s, index, barDate));
+            parts.AddRange(ScriptDrawingFacts(s, index, bars));
             if (parts.Count == 0) return "";
 
             string name = !string.IsNullOrWhiteSpace(s.Name) ? s.Name.Trim()
                 : !string.IsNullOrWhiteSpace(s.FriendlyName) ? s.FriendlyName.Trim() : s.Id;
             return Sentence($"{name}: {string.Join(", ", parts)}");
+        }
+
+        /// <summary>
+        /// A Pine script's drawings at this bar, as they were when the last bar closed: its labels here (two, then
+        /// "and N more"), and the lines and boxes nearest the close with where price sits against each.
+        /// </summary>
+        private static IEnumerable<string> ScriptDrawingFacts(ChartSeries s, int index, IReadOnlyList<Ohlcv>? bars)
+        {
+            if (!PineSpeech.IsPine(s)) yield break;
+            var drawings = PineScript.Host.ScriptDrawingStamp.Closed(s.Data);
+            if (drawings.IsEmpty) yield break;
+            if (PineScript.Host.ScriptDrawingSpeech.LabelsOnBar(drawings.Labels, index) is { } labels) yield return labels;
+            if (bars is null || index < 0 || index >= bars.Count) yield break;
+            double? previous = index > 0 ? bars[index - 1].Close : null;
+            if (PineScript.Host.ScriptDrawingSpeech.NearestAt(drawings, index, bars[index].Close, previous) is { } near)
+                yield return near;
         }
 
         /// <summary>

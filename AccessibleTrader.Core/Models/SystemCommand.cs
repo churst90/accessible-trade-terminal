@@ -30,6 +30,8 @@ namespace AccessibleTrader.Core.Models
         OpenMyData,         // Ctrl+Alt+Shift+I: import/manage My Data CSV datasets
         OpenWatchlist,      // Alt+M: market watch — watchlists + the screener
         OpenLevelReport,    // Alt+R: respect report — which lines this market actually honours
+        OpenScriptDrawings, // Alt+Y: Script drawings, what the Pine scripts drew
+        OpenScriptTables,   // Ctrl+Alt+T: Script drawings on its Tables tab
         OpenMarketEventCalendar, // Alt+E: the market event calendar (days, filters, alerts, history)
         MarketPulse,         // Alt+P: the market pulse in one spoken sentence
         MarketPulseDetail,   // Ctrl+Alt+P: the last pulse item by item — source, price, reference, age

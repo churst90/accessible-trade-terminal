@@ -607,6 +607,9 @@ namespace AccessibleTrader.Core.Services
             if (paneName == "Main" && _frameFormations is { Count: > 0 })
                 _formationLayer.Render(ctx with { TextObstacles = ValueLabelRenderer.Plates(ctx, nonProfileSeries) }, _frameFormations, _frameFormationLead, _frameFormationChosen);
 
+            // A Pine script's own lines, boxes and labels, in its pane, over the data and the formations.
+            ScriptDrawingPainter.Paint(ctx, series);
+
             if (paneName == "Main" && _frameHeadlineMarkers is { Count: > 0 })
                 HeadlineMarkerPainter.Paint(ctx, _frameHeadlineMarkers);
 

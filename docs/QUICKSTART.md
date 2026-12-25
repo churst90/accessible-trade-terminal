@@ -638,6 +638,7 @@ Windows.
 | Alt+T / Alt+B | Trading dashboard / order book |
 | Alt+J / Alt+S | Alerts / strategies |
 | Alt+O | Object tree |
+| Alt+Y / Ctrl+Alt+T | What a Pine script drew / its tables |
 | Alt+W / Alt+Comma | Sound designer / Custom indicators (Pine Script and C#) |
 | Alt+M / Alt+R / Alt+I | Market watch / respect report / asset dossier |
 | Alt+G or / | Go bar |

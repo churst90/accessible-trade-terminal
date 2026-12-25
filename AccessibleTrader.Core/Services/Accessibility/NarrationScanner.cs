@@ -70,6 +70,10 @@ namespace AccessibleTrader.Core.Services.Accessibility
         private readonly Dictionary<string, PineColourState> _pineColour = new();
         /// <summary>The bar index narration was seeded at, for the Pine colour seed-scan silence.</summary>
         private readonly Dictionary<string, int> _pineSeedBar = new();
+        // The last closed bar each script's labels were read for, and the scripts already told they label too often
+        // to be read (said once a session).
+        private readonly Dictionary<string, int> _scriptLabelBar = new();
+        private readonly HashSet<string> _scriptLabelsQuietSaid = new();
 
         private sealed class PineColourState
         {
@@ -221,6 +225,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             RemoveByPrefix(_lastPoc, prefix);
             RemoveByPrefix(_pineColour, prefix);
             _pineSeedBar.Remove(seriesId);
+            _scriptLabelBar.Remove(seriesId);
         }
 
         private static void RemoveByPrefix<T>(Dictionary<string, T> map, string prefix)
@@ -412,6 +417,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
             ReadValueAtClose(series, state, toIndex, utterance);
 
             ScanPineColourChanges(series, state, toIndex, utterance);
+
+            ScanScriptLabels(series, toIndex, utterance);
 
             // 2. Oscillator zone transitions.
             // A Pine script's zones come only from its own hlines (level crosses above), never
@@ -1493,6 +1500,31 @@ namespace AccessibleTrader.Core.Services.Accessibility
             => comp.PineKind is "plot" or "bgcolor" or "barcolor" or "fill" or "candle" or "ohlcbar"
                && !(comp.PineKind == "plot" && !PineSpeech.IsContinuous(series, comp)
                     && comp.DisplayType is ComponentDisplayType.Dot or ComponentDisplayType.Cross);
+
+        /// <summary>
+        /// The labels a Pine script made on the bar that just closed ("Label 7, Buy"), as they stood at the close: a
+        /// label a forming bar made and took back is never said. A script labelling more than a quarter of its bars is
+        /// not read, and says so once a session; its labels are in Script drawings (Alt+Y).
+        /// </summary>
+        private void ScanScriptLabels(ChartSeries series, int barIndex, ScanUtterance utterance)
+        {
+            if (!PineSpeech.IsPine(series) || barIndex < 0) return;
+            if (_pineSeedBar.TryGetValue(series.Id, out int seedBar) && barIndex <= seedBar) return;
+            if (_scriptLabelBar.TryGetValue(series.Id, out int last) && barIndex <= last) return;
+            _scriptLabelBar[series.Id] = barIndex;
+            var drawings = PineScript.Host.ScriptDrawingStamp.Closed(series.Data);
+            if (drawings.Labels.Count == 0) return;
+            string key = $"{series.Id}:label";
+            if (PineScript.Host.ScriptDrawingSpeech.LabelsTooFrequent(drawings, barIndex + 1))
+            {
+                if (_scriptLabelsQuietSaid.Add(series.Id))
+                    utterance.Add(ScanUtterance.TierSignal, series.FriendlyName, key,
+                        "Too many labels to read at each bar close. They are listed in Script drawings, Alt+Y.");
+                return;
+            }
+            if (PineScript.Host.ScriptDrawingSpeech.NewLabelsAt(drawings, barIndex) is { } said)
+                utterance.Add(ScanUtterance.TierSignal, series.FriendlyName, key, said + ".");
+        }
 
         private void ScanPineColourChanges(ChartSeries series, WorkspaceState state, int barIndex, ScanUtterance utterance)
         {

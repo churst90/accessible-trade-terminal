@@ -18,9 +18,14 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   average on a 4-hour chart, following TradingView's rules for `lookahead` and `gaps`. The
   higher-timeframe bars are built from the chart's own bars, so they start where the chart starts.
   Another symbol or a lower timeframe stops the script with a sentence saying why.
-- **Pine Script drawings run (not yet shown).** Scripts that draw lines, labels, boxes, fills between
-  lines, polylines and tables now run instead of stopping, with TradingView's limits on how many each
-  script keeps. The drawings are not on the chart or spoken yet; that comes next.
+- **Pine Script drawings are shown and heard.** Scripts that draw lines, labels, boxes, fills between
+  lines, polylines and tables now run, with TradingView's limits on how many each script keeps, and
+  their drawings are on the chart in the script's colours. With the script focused, arrowing onto a
+  bar reads its labels, the detail key also reads the nearest lines and boxes, and a new label is
+  said when its bar closes. Script drawings (Alt+Y) lists everything a script drew in tables, one
+  tab per kind; Enter on a name takes you to its bar. Ctrl+Alt+T opens a script's own tables as
+  real tables you can read cell by cell. Only what stood when the last bar closed is read, so
+  nothing is said and then taken back.
 
 ## 2.19.0: the terminal updates itself, a Strategies window, and Pine Script indicators
 

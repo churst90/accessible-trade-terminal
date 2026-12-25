@@ -176,6 +176,29 @@
         </div>
     }
 
+    @* A Pine script's tables (ScriptTableOverlay), in the script's pane at the place it asked for. aria-hidden and
+       pointer-events: none like the indicator tables above: a visual mirror, never announced. Script drawings
+       (Alt+Y, Ctrl+Alt+T for its Tables tab) reads them as real tables. *@
+    @foreach (var table in BuildScriptTables())
+    {
+        <div class="chart-script-table-slot" aria-hidden="true"
+             style="position:absolute; left:6px; right:calc(@(Pct(_scriptTableRight)) + 6px); top:calc(@(Pct(table.PaneTop)) + 6px); height:calc(@(Pct(table.PaneBottom - table.PaneTop)) - 12px); pointer-events:none; z-index:7; display:flex; justify-content:@(FlexPlace(table.Horizontal)); align-items:@(FlexPlace(table.Vertical));">
+            <table class="chart-script-table" data-series="@table.SeriesName" data-table="@table.Number"
+                   style="border-collapse:collapse; color:@_statusInk; background:@(table.Background ?? _statusBacking); font-size:0.8125rem; line-height:1.3; @(table.Border != null && table.BorderWidth > 0 ? $"border:{table.BorderWidth}px solid {table.Border};" : "")">
+                @foreach (var row in table.Rows)
+                {
+                    <tr>
+                        @foreach (var cell in row)
+                        {
+                            <td colspan="@cell.ColSpan" rowspan="@cell.RowSpan"
+                                style="padding:1px 6px; white-space:pre; text-align:@cell.HAlign; vertical-align:@(cell.VAlign == "center" ? "middle" : cell.VAlign); @(cell.Background != null ? "background:" + cell.Background + ";" : "") @(cell.Ink != null ? "color:" + cell.Ink + ";" : "") @(table.Border != null && table.BorderWidth > 0 ? $"border:{table.BorderWidth}px solid {table.Border};" : "") font-size:@(CellSize(cell.Size));">@cell.Text</td>
+                        }
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+
     @* Hover crosshair for sighted and low-vision users: a hairline at the hovered bar, a line at
        the pointer, and — TradingView's model, replacing the floating readout box (2026-10-17) —
        the bar's date as a label ON THE TIME AXIS at the hairline and the value at the pointer as
@@ -390,6 +413,47 @@
             return (Array.Empty<IndicatorTable>(), 0, 0);
         }
     }
+
+    // The price axis's width from the right, as a fraction of the chart: script tables stay off it.
+    private double _scriptTableRight;
+
+    /// <summary>The Pine scripts' tables, each with its pane's span (ScriptTableOverlay).</summary>
+    private IReadOnlyList<ScriptTableView> BuildScriptTables()
+    {
+        var state = Store.State;
+        if (state.Data == null || state.Data.Count == 0) return Array.Empty<ScriptTableView>();
+        try
+        {
+            _scriptTableRight = Math.Clamp(PaneLayout.AxisWidthFraction, 0f, 0.9f);
+            double plotBottom = 1.0 - Math.Clamp(PaneLayout.AxisHeightFraction, 0f, 0.5f);
+            // The ink is checked against what the page shows behind a cell: the status lines' backing, as below.
+            byte alpha = (byte)Math.Round(Math.Clamp(App.StatusLineBackingOpacity, 50, 100) * 255 / 100.0);
+            return ScriptTableOverlay.Build(state.ActiveSeries, PaneLayout.Dividers, plotBottom,
+                ChartStatusLine.Backing(ThemeService.Current, alpha));
+        }
+        catch (Exception ex)
+        {
+            // A visual mirror must never take the chart down with it.
+            Logger.LogError(ex, "Script tables failed to build");
+            return Array.Empty<ScriptTableView>();
+        }
+    }
+
+    private static string FlexPlace(string place) => place switch
+    {
+        "top" or "left" => "flex-start",
+        "bottom" or "right" => "flex-end",
+        _ => "center",
+    };
+
+    // TradingView's size words, kept in order but none below 0.75rem: a table is read for its words.
+    private static string CellSize(string size) => size switch
+    {
+        "tiny" or "small" => "0.75rem",
+        "large" => "1rem",
+        "huge" => "1.25rem",
+        _ => "0.8125rem",
+    };
 
     /// <summary>
     /// The hover date label's horizontal placement: centred on the hairline by the browser

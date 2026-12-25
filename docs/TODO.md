@@ -523,16 +523,15 @@ needed: "don't worry about the custom scripts on the hosted vps".
   on (the dialog says so); two instances of one script on a chart both fire an alert set on it (no instance
   match); **question for Cody**: `freq_all` on a fast chart can speak on every price update, should it have
   a cooldown? Next: phase 10 drawings and tables, then phase 8 libraries.
-- [ ] **Pine phase 10, drawings and tables.** Part 1, the runtime, is done in tests (2026-12-25, see CHANGES):
-  every `line`, `label`, `box`, `linefill`, `polyline`, `table` and `chart.point` call runs with TradingView's limits,
-  trimming, protection and errors; nothing is drawn or heard. Part 2: draw them on the chart (read-only, never saved as
-  user drawings), list lines and boxes with the user's drawings under the script's name, a labels list with a key,
-  say a new label on the last bar at bar close ("3 new labels" for several), the Script tables view with its key
-  (checked against `docs/SHORTCUTS.md`) and Go bar `TABLES`, then the accessibility lead's review (design "Outputs"
-  and "The Script tables view"). Not built: `text.format_*` and the `*_set_text_formatting` setters, `tile.*`.
-  Unverified: `label.new`'s default text colour (white, not probed); whether filling the same two lines again takes
-  the new colour (ours does). When part 2 shows drawings, remove Check's "Its ... are not shown yet." sentence and
-  the drawings-only refusal (`PineIndicatorBackend.CheckAsync`) and the manual's matching lines.
+- [ ] **Pine phase 10, drawings and tables.** Parts 1 and 2 are done in tests (2026-12-25, see CHANGES), not heard
+  or seen by Cody. To hear: a script that labels its signals (arrowing with it focused, bar close, the detail key),
+  Script drawings (Alt+Y) and a script's table (Ctrl+Alt+T); to see: the drawings and the table on the chart. Left:
+  no "Table updated" sound or speech when a cell changes, and no guessing of a header row (the dialog's Pine tables
+  have none); NICE items from the lead's review (the dialog's style block, the muted header text's contrast, a
+  region name heard just before a caption that says nearly the same).
+  Not built: `text.format_*` and the `*_set_text_formatting` setters, `tile.*`. Unverified: `label.new`'s default
+  text colour (white, not probed); whether filling the same two lines again takes the new colour (ours does); focus
+  returning to the chart after Enter in Script drawings; the dialog's last closed bar on a chart with no forming bar.
 - [ ] **Pine phase 9, requests.** Part 1 is done in tests (2026-12-25, see CHANGES), not heard:
   `request.security` on the chart's own symbol at its own or a higher timeframe, built from the chart's
   bars. Checked against three local TradingView captures (BTCUSD 4h and 1h, AEP daily). To hear: a

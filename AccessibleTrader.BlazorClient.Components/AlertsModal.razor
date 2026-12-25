@@ -444,7 +444,7 @@
                      && !string.IsNullOrEmpty(s.IndicatorCode)
                      && !IsPriceItself(s.IndicatorCode)
                      && !ProfileAnchoring.IsProfileCode(s.IndicatorCode)
-                     && s.Components.Count > 0);
+                     && s.Components.Any(c => !IsScriptDrawingsPart(c)));
 
     private ChartSeries? ChosenSeries =>
         IndicatorSeries.FirstOrDefault(s => s.Id.Equals(_newAlertSeriesId, StringComparison.Ordinal));
@@ -453,7 +453,12 @@
     /// "(left out)". A left-out part is still computed, so an alert can watch it without putting
     /// it on the chart (Cody, 2026-11-17); before, it had to be included first.</summary>
     private IEnumerable<ComponentConfig> ComponentsOfChosenIndicator =>
-        ChosenSeries is { } s ? s.Components.Concat(s.Config.ExcludedComponents) : Enumerable.Empty<ComponentConfig>();
+        ChosenSeries is { } s
+            ? s.Components.Concat(s.Config.ExcludedComponents).Where(c => !IsScriptDrawingsPart(c))
+            : Enumerable.Empty<ComponentConfig>();
+
+    // The hidden, empty part of a Pine script that only draws: nothing to watch.
+    private static bool IsScriptDrawingsPart(ComponentConfig c) => c.PineKind == "drawings";
 
     private bool IsLeftOut(ComponentConfig c) => ChosenSeries?.Config.ExcludedComponents.Contains(c) == true;
 

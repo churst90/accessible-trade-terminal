@@ -589,6 +589,13 @@ namespace AccessibleTrader.Core.Services
 
         private void ApplyScriptStopState(ChartSeries s, SeriesDataBuffer buffer, Dictionary<string, object> parameters)
         {
+            // A script's lines, labels, boxes and tables ride with the buffer (the chart paints them, speech
+            // reads them); none when it is not a Pine script, is not loaded or has stopped.
+            if (_engine.GetProvider(s.IndicatorCode) is PineScript.Host.PineIndicatorProvider drawer
+                && drawer.TryGetDrawings(s.IndicatorCode, parameters, out var closedDrawings, out var currentDrawings))
+                PineScript.Host.ScriptDrawingStamp.Set(buffer, closedDrawings, currentDrawings);
+            else
+                PineScript.Host.ScriptDrawingStamp.Clear(buffer);
             // D7: a series whose script is not loaded (it failed after an update, was deleted, or
             // came in a layout from elsewhere) stays on the chart and says it is not running,
             // where before it computed nothing and said nothing.

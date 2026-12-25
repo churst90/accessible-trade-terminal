@@ -82,6 +82,9 @@
                                     string seriesId = series.Id;
                                     firstItem = false;
                                     string notRunning = series.IsScriptNotRunning ? " (not running)" : "";
+                                    // What a Pine script drew (Script drawings, Alt+Y, lists it).
+                                    string? drew = AccessibleTrader.Core.PineScript.Host.ScriptDrawingsReport.TreeNote(
+                                        series, Math.Max(0, (Store.State.Data?.Count ?? 0) - 1));
                                     <div @key="series.Id" class="series-node @(isFocused ? "focused-series" : "")"
                                          role="treeitem"
                                          aria-level="2"
@@ -89,7 +92,7 @@
                                          aria-selected="@(isFocused ? "true" : "false")"
                                          @onfocus="() => OnSeriesRowFocused(seriesId)"
                                          aria-expanded="@(series.Components.Count > 0 ? ExpandedAttr(IsSeriesOpen(series.Id)) : null)"
-                                         aria-label="@($"{series.FriendlyName}{(series.IsScriptNotRunning ? ", not running" : "")}, {series.Components.Count} components, {(series.IsVisible ? "visible" : "hidden")}, {(series.IsMuted ? "muted" : "audible")}")">
+                                         aria-label="@($"{series.FriendlyName}{(series.IsScriptNotRunning ? ", not running" : "")}, {(drew is null ? "" : drew + ", ")}{series.Components.Count} components, {(series.IsVisible ? "visible" : "hidden")}, {(series.IsMuted ? "muted" : "audible")}")">
 
                                         @* aria-expanded above is null for a series with no components:
                                            a treeitem that declares itself collapsed and has nothing to
@@ -104,7 +107,7 @@
                                             <summary class="series-summary"
                                                      data-tree-activate="true"
                                                      @onclick="() => FocusSeries(series.Id)">
-                                                <span class="series-name">@series.FriendlyName@notRunning</span>
+                                                <span class="series-name">@series.FriendlyName@notRunning@(drew is null ? "" : $" ({drew})")</span>
                                                 <div class="series-actions">
                                                     @* Label states the ACTION the button performs (like IndicatorBar), with no
                                                        aria-pressed — a verb label plus a pressed state is two signals that can
