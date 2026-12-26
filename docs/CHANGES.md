@@ -23,8 +23,11 @@ All notable changes to this project will be documented in this file.
   three with `lookahead_on`, a 50-day SMA, an RSI, a 10-week EMA, `bar_index`, `gaps_on`) agrees on
   every bar; and the four request cases that disagreed at the start now agree there (daily and weekly
   `na`, a weekly `bar_index` 645 away, daily Heikin Ashi opens 881 away, EMAs and RSI). The bank went
-  from 39 of 45 cases and 461 of 504 plots to 44 of 49 and 511 of 531. What still fails: the last bars
-  of three captures that were live, and two cases that failed before. Caveats: a chart starting part
+  from 39 of 45 cases and 461 of 504 plots to 44 of 49 and 511 of 531, and to 45 and 512 once
+  `time-sessions-btcusd-4h` was marked as captured with its last bar live (its `barstate.isnew` is 0
+  there on TradingView, which only a live bar after its first update gives; the case had lacked the
+  mark since it was captured on 2026-12-22, not an engine change). What still fails: the last bars of
+  three captures that were live, and `requests-monthly-aep-1d` (agrees from 2002 on, as before). Caveats: a chart starting part
   way through a day is checked only by a second case made from the same capture with its first 7 hours
   dropped (`request-daily-history-midday-btcusd-1h`): TradingView's values hold for it only because
   its daily series does not depend on where the chart starts, and what TradingView shows there with
