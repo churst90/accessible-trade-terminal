@@ -43,10 +43,20 @@ internal sealed class PineRequestSite
         run.SourceColumn = Column;
 
         var options = run.Options;
-        var answer = PineRequestState.Classify(options, symbol, timeframe, currency, out var spec);
+        var id = string.IsNullOrWhiteSpace(symbol) ? null : PineTickerId.Parse(symbol);
+        var answer = PineRequestState.Classify(options, id, timeframe, currency, out var spec);
         bool answering = options.Request is not null;
         if (answer != PineRequestAnswer.Same && !answering && options.RequestsInline)
             answer = PineRequestAnswer.Same;
+        // Heikin Ashi bars at the chart's own timeframe come from a feed too. A runner answering a
+        // request is already on its bars.
+        bool heikinAshi = id?.IsHeikinAshi == true;
+        if (answer == PineRequestAnswer.Same && heikinAshi && !answering && !options.RequestsInline)
+        {
+            answer = PineRequestAnswer.Higher;
+            timeframe = options.TimeframePeriod;
+            spec = PineSessions.ParseTimeframe(timeframe);
+        }
         if (answer == PineRequestAnswer.Same)
         {
             var value = Expression(frame);
@@ -59,7 +69,7 @@ internal sealed class PineRequestSite
         switch (answer)
         {
             case PineRequestAnswer.Higher:
-                var feed = (run.Requests ??= new PineRequestState(run)).FeedFor(timeframe!, spec);
+                var feed = (run.Requests ??= new PineRequestState(run)).FeedFor(timeframe!, spec, heikinAshi);
                 feed.Advance();
                 return feed.Value(key, lookaheadOn, gapsOn, Fallback);
             case PineRequestAnswer.Lower:
@@ -68,7 +78,17 @@ internal sealed class PineRequestSite
                     "Lower timeframes are not supported yet; use the chart's timeframe or a higher one.");
             case PineRequestAnswer.OtherSymbol:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security asked for {symbol}, another symbol. Only the chart's own symbol is supported so far.");
+                    $"request.security asked for {id?.Symbol}, another symbol. Only the chart's own symbol is supported so far.");
+            case PineRequestAnswer.OtherBars:
+                throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                    $"request.security asked for {BarsName(id!.Type)} bars. Of the other chart types, only Heikin Ashi is supported so far.");
+            case PineRequestAnswer.OtherSession:
+                throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                    $"request.security asked for the {id!.Session} session. Only the chart's own session is supported so far.");
+            case PineRequestAnswer.OtherAdjustment:
+                throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                    "request.security asked for prices with another adjustment (" + AdjustmentWords(id!) +
+                    "). Only the chart's own prices are supported so far.");
             case PineRequestAnswer.OtherCurrency:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     $"request.security asked for values in {currency}. Currency conversion is not supported yet.");
@@ -76,6 +96,25 @@ internal sealed class PineRequestSite
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     $"request.security cannot use \"{timeframe}\" as a timeframe. Use one like \"60\", \"240\", \"D\", \"W\" or \"M\".");
         }
+    }
+
+    private static string BarsName(string? type) => type switch
+    {
+        "renko" => "Renko",
+        "kagi" => "Kagi",
+        "linebreak" => "Line Break",
+        "pointfigure" => "Point and Figure",
+        _ => type ?? "other",
+    };
+
+    private static string AdjustmentWords(PineTickerId id)
+    {
+        var words = new List<string>();
+        if (id.Adjustment is { } adjustment)
+            words.Add(adjustment == "none" ? "no adjustment" : "adjusted for " + adjustment);
+        if (id.Backadjustment is not null) words.Add("back-adjusted");
+        if (id.SettlementAsClose is { } settle) words.Add(settle ? "settlement as close" : "no settlement as close");
+        return string.Join(", ", words);
     }
 }
 
@@ -87,32 +126,43 @@ internal enum PineRequestAnswer
     OtherSymbol,
     OtherCurrency,
     BadTimeframe,
+    OtherBars,
+    OtherSession,
+    OtherAdjustment,
 }
 
 // The chart runner's feeds, one per higher timeframe asked for.
 internal sealed class PineRequestState
 {
     private readonly PineRunContext _chart;
-    private readonly Dictionary<(int, string), PineRequestFeed> _feeds = new();
+    private readonly Dictionary<(int, string, bool), PineRequestFeed> _feeds = new();
 
     public PineRequestState(PineRunContext chart) => _chart = chart;
 
-    public PineRequestFeed FeedFor(string timeframe, PineTimeframeSpec spec)
+    public PineRequestFeed FeedFor(string timeframe, PineTimeframeSpec spec, bool heikinAshi = false)
     {
-        var key = (spec.Multiplier, spec.Unit);
+        var key = (spec.Multiplier, spec.Unit, heikinAshi);
         if (!_feeds.TryGetValue(key, out var feed))
         {
-            feed = new PineRequestFeed(_chart, timeframe.Trim(), spec);
+            feed = new PineRequestFeed(_chart, timeframe.Trim(), spec, heikinAshi);
             _feeds[key] = feed;
         }
         return feed;
     }
 
-    public static PineRequestAnswer Classify(PineRuntimeOptions options, string? symbol, string? timeframe,
+    public static PineRequestAnswer Classify(PineRuntimeOptions options, PineTickerId? id, string? timeframe,
         string? currency, out PineTimeframeSpec spec)
     {
         spec = default;
-        if (!SameSymbol(options, symbol)) return PineRequestAnswer.OtherSymbol;
+        if (!SameSymbol(options, id?.Symbol)) return PineRequestAnswer.OtherSymbol;
+        if (id is not null && id.Type is not null && !id.IsHeikinAshi) return PineRequestAnswer.OtherBars;
+        // Sessions and adjustments change nothing on a market that trades around the clock with no
+        // splits or dividends (crypto). Elsewhere the terminal has only the chart's own bars.
+        bool aroundTheClock = PineSessions.DefaultSessionString(options) == "0000-0000:1234567";
+        if (id?.Session is not null && !aroundTheClock) return PineRequestAnswer.OtherSession;
+        if (id is not null && !aroundTheClock &&
+            (id.Adjustment is not null and not "splits" || id.Backadjustment is not null || id.SettlementAsClose is not null))
+            return PineRequestAnswer.OtherAdjustment;
         if (!string.IsNullOrWhiteSpace(currency) &&
             !string.Equals(currency, options.SymbolInfo?.Currency, StringComparison.OrdinalIgnoreCase))
             return PineRequestAnswer.OtherCurrency;
@@ -198,6 +248,8 @@ internal sealed class PineRequestRecords
 }
 
 // One higher timeframe: its runner, and the higher-timeframe bar being built from the chart's bars.
+// For Heikin Ashi (at that timeframe or the chart's own) each built bar is turned into its Heikin Ashi
+// bar before the runner sees it, as TradingView builds them from that timeframe's own bars.
 internal sealed class PineRequestFeed
 {
     private sealed class OpenBar
@@ -221,10 +273,15 @@ internal sealed class PineRequestFeed
     private int _fed;
     private OpenBar? _open;
     private int _formedAtFed = -1;
+    private readonly bool _heikinAshi;
+    // The last finished Heikin Ashi bar's open and close, which the next one's open is made from.
+    private double _haOpen = double.NaN;
+    private double _haClose = double.NaN;
 
-    public PineRequestFeed(PineRunContext chart, string timeframe, PineTimeframeSpec spec)
+    public PineRequestFeed(PineRunContext chart, string timeframe, PineTimeframeSpec spec, bool heikinAshi = false)
     {
         _chart = chart;
+        _heikinAshi = heikinAshi;
         _timeframe = timeframe;
         _spec = spec;
         var options = chart.Options;
@@ -345,8 +402,14 @@ internal sealed class PineRequestFeed
         var open = _open!;
         _open = null;
         _formedAtFed = -1;
-        if (history && !_runner.HasFormingBar) _runner.RunRequestedHistoryBar(open.Bar);
-        else _runner.CloseBar(open.Bar);
+        var bar = open.Bar;
+        if (_heikinAshi)
+        {
+            bar = HeikinAshi(bar);
+            (_haOpen, _haClose) = (bar.Open, bar.Close);
+        }
+        if (history && !_runner.HasFormingBar) _runner.RunRequestedHistoryBar(bar);
+        else _runner.CloseBar(bar);
         ThrowIfFailed();
         _firstChartIndex.Add(open.FirstChartIndex);
         _lastChartIndex.Add(open.LastChartIndex);
@@ -354,7 +417,7 @@ internal sealed class PineRequestFeed
 
     private void Form(PineBar bar)
     {
-        _runner.UpdateForming(bar);
+        _runner.UpdateForming(_heikinAshi ? HeikinAshi(bar) : bar);
         ThrowIfFailed();
     }
 
@@ -363,6 +426,23 @@ internal sealed class PineRequestFeed
         if (_runner.Error is not { } error) return;
         throw new PineRuntimeException(error.Code,
             $"{error.Message} (while working out request.security at the {_timeframe} timeframe)");
+    }
+
+    // TradingView's Heikin Ashi: close is the bar's average price, open the midpoint of the previous
+    // Heikin Ashi bar's open and close ((open + close) / 2 on the first bar), high and low take them in.
+    private PineBar HeikinAshi(PineBar bar)
+    {
+        double close = (bar.Open + bar.High + bar.Low + bar.Close) / 4;
+        double open = double.IsNaN(_haOpen) || double.IsNaN(_haClose)
+            ? (bar.Open + bar.Close) / 2
+            : (_haOpen + _haClose) / 2;
+        return bar with
+        {
+            Open = open,
+            High = Max(bar.High, Math.Max(open, close)),
+            Low = Min(bar.Low, Math.Min(open, close)),
+            Close = close,
+        };
     }
 
     private PineBar Start(PineBar bar, long key) => bar with { Time = BucketTime(bar.Time, key) };

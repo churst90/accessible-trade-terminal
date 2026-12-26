@@ -40,7 +40,8 @@ public sealed class AttPineEngine : IPineBankEngine
             TimeframeMultiplier = multiplier,
             TimeframePeriod = period,
             TimeZone = c.SymbolInfo?.Timezone ?? timeZone,
-            SymbolInfo = c.SymbolInfo,
+            // The case's symbol is the chart's ticker id, as TradingView spells it.
+            SymbolInfo = c.SymbolInfo ?? new PineSymbolInfo { TickerId = c.Symbol },
             CancellationToken = ct,
         };
         var runner = PineRunner.Create(bound, options);

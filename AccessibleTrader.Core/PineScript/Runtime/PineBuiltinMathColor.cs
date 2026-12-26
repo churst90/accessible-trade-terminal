@@ -182,6 +182,16 @@ public static partial class PineBuiltinRegistry
             ["barmerge.gaps_on"] = "gaps_on",
             ["barmerge.lookahead_off"] = "lookahead_off",
             ["barmerge.lookahead_on"] = "lookahead_on",
+            // ticker.new and ticker.modify's options, as their ticker ids spell them.
+            ["adjustment.none"] = "none",
+            ["adjustment.splits"] = "splits",
+            ["adjustment.dividends"] = "dividends",
+            ["backadjustment.on"] = "on",
+            ["backadjustment.off"] = "off",
+            ["backadjustment.inherit"] = "inherit",
+            ["settlement_as_close.on"] = "on",
+            ["settlement_as_close.off"] = "off",
+            ["settlement_as_close.inherit"] = "inherit",
         };
         // Drawing constants carry TradingView's own strings (probed 2026-12-25), because scripts compare
         // them and print them.

@@ -25,7 +25,9 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   chart's own symbol at the chart's timeframe or a higher one, such as the daily close or a weekly
   average on a 4-hour chart, following TradingView's rules for `lookahead` and `gaps`. The
   higher-timeframe bars are built from the chart's own bars, so they start where the chart starts.
-  Another symbol or a lower timeframe stops the script with a sentence saying why.
+  Another symbol or a lower timeframe stops the script with a sentence saying why. Heikin Ashi
+  requests (`ticker.heikinashi`, common in Heikin Ashi strategies) work too, at the chart's
+  timeframe or a higher one, and the other `ticker` functions build ids as TradingView does.
 - **Pine Script drawings are shown and heard.** Scripts that draw lines, labels, boxes, fills between
   lines, polylines and tables now run, with TradingView's limits on how many each script keeps, and
   their drawings are on the chart in the script's colours. With the script focused, arrowing onto a

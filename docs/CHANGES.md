@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: `ticker.*` and Heikin Ashi requests** (2026-12-25, Pine phase 9 part 2, not heard).
+  `ticker.new`, `ticker.modify`, `ticker.standard`, `ticker.inherit`, `ticker.heikinashi`, `ticker.renko`,
+  `ticker.kagi`, `ticker.linebreak` and `ticker.pointfigure` run, and `adjustment.*`, `backadjustment.*` and
+  `settlement_as_close.*` have values. The ids are spelled as TradingView spells them, probed on
+  BITSTAMP:BTCUSD: `PREFIX:TICKER` when plain, a sorted JSON object with modifiers, Heikin Ashi wrapped as
+  `={"inputs":{},"symbol":...,"type":"BarSetHeikenAshi@tv-basicstudies-60!"}`. `request.security` reads them:
+  a Heikin Ashi request for the chart's symbol, at the chart's timeframe or a higher one, runs on Heikin Ashi
+  bars built from that timeframe's bars (TradingView's formula; a live bar is built from the last finished
+  one without moving it). On crypto a session or adjustment changes nothing; elsewhere the extended session,
+  dividend or no adjustment, back-adjustment and settlement-as-close stop the script naming what was asked,
+  and split-adjusted prices are the chart's. Renko, Kagi, Line Break and Point and Figure requests stop the
+  script ("only Heikin Ashi is supported so far"); a refusal names the symbol, not the JSON. `syminfo.session`
+  is now `"regular"` (it was `na`), and the bank's ATT engine gives a case's symbol as `syminfo.tickerid`
+  when the case has no `syminfo` block (it was `na`; no other case moved). Checked against a local
+  TradingView capture (BITSTAMP:BTCUSD 4 hours, 6,540 bars, 26 plots, values not committed): Heikin Ashi
+  OHLCV at the chart's timeframe, an EMA and a previous value of it, and every id spelling agree on every
+  bar; the daily Heikin Ashi agrees once warmed up (TradingView starts it from days before the chart, the
+  difference halves daily and is 0 from day 60), and the live last day differs by 0.4 with `lookahead_on`.
+  Caveats: other symbols, including `ticker.inherit` onto one, still stop the script and wait on Cody's
+  answers about venues; the Renko, Kagi, Line Break and Point and Figure ids are not TradingView's
+  spellings. Tests: `PineTickerIdTests` (new, 40), `PineRequestSecurityTests`; 15 sabotages red in Debug and
+  Release.
 - **Pine Script: TradingView's own `ta` library runs, and its values match TradingView's** (2026-12-25, Pine phase 8
   part 3, not heard). A bank script that imports `TradingView/ta/14` and plots 27 of its functions (dema, tema, a
   second ema and rma, frama, kama, t3, trima, the Awesome Oscillator, Aroon up and down, stochastic k and d,

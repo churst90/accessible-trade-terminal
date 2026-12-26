@@ -194,7 +194,8 @@ internal static class PineLibraryValues
             "currency" => info?.Currency,
             "basecurrency" => info?.BaseCurrency,
             "timezone" => info?.Timezone,
-            "session" => info?.Session,
+            // The session type: the terminal's charts are regular-session charts.
+            "session" => info?.Session ?? "regular",
             "country" => info?.Country,
             "current_contract" => info?.CurrentContract,
             "industry" => info?.Industry,

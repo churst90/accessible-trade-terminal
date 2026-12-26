@@ -551,10 +551,14 @@ needed: "don't worry about the custom scripts on the hosted vps".
   in the request's time check); the app passes no session or exchange time zone
   (`PineIndicatorProvider.BuildOptions`), so on an intraday stock chart `240` bars count from
   midnight UTC, not the 09:30 open, and a `D`, `W` or `M` bar's `time` is midnight UTC (daily charts
-  are right: they take the first bar's own time). Left: other symbols
-  (symbol mapping and fetching, design "Requests"), `request.security_lower_tf`,
-  `request.currency_rate`, `ticker.*`, `calc_bars_count`, higher-timeframe history before the chart's
-  first bar (TradingView's reaches back; ours starts at the chart).
+  are right: they take the first bar's own time). Part 2 is done in tests (2026-12-25, see CHANGES),
+  not heard: `ticker.*` ids spelled as TradingView spells them, and Heikin Ashi requests on the
+  chart's symbol (checked against a local capture). To hear: a Heikin Ashi strategy that asks for
+  `ticker.heikinashi(syminfo.tickerid)`. Left: other symbols, which wait on Cody's answers (which
+  venue answers a `BINANCE:` or `NASDAQ:` prefix, asking once per prefix, and fetching then
+  recalculating; design "Requests"), `request.security_lower_tf`, `request.currency_rate`, Renko,
+  Kagi, Line Break and Point and Figure requests, `calc_bars_count`, higher-timeframe history before
+  the chart's first bar (TradingView's reaches back; ours starts at the chart).
 - [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
   paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
   a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class

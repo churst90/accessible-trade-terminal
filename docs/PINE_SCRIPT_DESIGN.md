@@ -578,6 +578,40 @@ Known differences, each by design or not yet checked:
 - A request called inside a loop gives one value per call place, the last iteration's; one inside an
   `if` has values only for the higher-timeframe bars where it ran; with `lookahead_on`, a chart bar
   worked out while its higher-timeframe bar was still forming keeps the forming value.
+
+**Phase 9 part 2 (`ticker.*` and Heikin Ashi requests) is done in tests (2026-12-25, not heard).**
+`ticker.new`, `ticker.modify`, `ticker.standard`, `ticker.inherit` and `ticker.heikinashi` build
+ticker ids spelled exactly as TradingView spells them, and `adjustment.*`, `backadjustment.*` and
+`settlement_as_close.*` have their values. The spellings were probed on TradingView (BITSTAMP:BTCUSD,
+2026-12-25): a plain id stays `PREFIX:TICKER` (an empty prefix gives `:BTCUSD`); modifiers make a JSON
+object with sorted keys, `={"adjustment":"splits","backadjustment":"default","session":"extended",
+"settlement-as-close":true,"symbol":"BITSTAMP:BTCUSD"}`, leaving out the regular or empty session and
+`backadjustment.off`; Heikin Ashi wraps the id, `={"inputs":{},"symbol":...,"type":
+"BarSetHeikenAshi@tv-basicstudies-60!"}`, the symbol being the plain string or the modifier object.
+`ticker.standard` gives the plain id back, and `syminfo.session` is `"regular"`. The ids for Renko,
+Kagi, Line Break and Point and Figure are built in the same shape with our own type names, not
+TradingView's (its Renko id is 140 characters we did not match), and a request for them stops the
+script saying only Heikin Ashi is supported. A request for the chart's own symbol as Heikin Ashi, at
+the chart's timeframe or a higher one, runs on Heikin Ashi bars built from that timeframe's bars:
+close is the bar's average (`ohlc4`), open the midpoint of the last Heikin Ashi open and close
+(`(open + close) / 2` on the first bar), high and low take in the Heikin Ashi open and close, volume
+is unchanged. A live bar is turned into Heikin Ashi from the last finished bar without moving it.
+On a market that trades around the clock (crypto) a session or adjustment changes nothing and is
+the chart; elsewhere the extended session, dividend or no adjustment, back-adjustment and
+settlement-as-close stop the script naming what was asked (split-adjusted prices are the chart's
+own). A refusal names the symbol, not the JSON.
+
+Checked against TradingView (local capture `ha-requests-btcusd-4h`, BITSTAMP:BTCUSD 4 hours, 6,540
+bars, 26 plots, values not committed): Heikin Ashi open, high, low, close and volume at the chart's
+timeframe, an EMA of the Heikin Ashi close and its previous close agree on every bar, and so do all
+the ticker id spellings. The daily Heikin Ashi requests agree once warmed up: TradingView builds the
+first days from daily bars before the chart's first bar, so the daily Heikin Ashi open starts 881
+away and the difference halves every day (0.86 after 10 days, 0 from day 60). With `lookahead_on`,
+the last day differs by 0.4: it was live while captured. The rest of the bank did not move.
+
+Known: other symbols (including `ticker.inherit` onto another symbol) still stop the script; Renko,
+Kagi, Line Break and Point and Figure requests are refused; a Heikin Ashi request at a lower
+timeframe is refused as lower timeframes are.
 - Not done: `request.security_lower_tf`, `request.currency_rate`, other symbols (symbol mapping
   above), `ticker.*`. Each is refused by name.
 
@@ -1239,10 +1273,10 @@ relative (S, M, L, XL), not promises.
 | 3. Runtime core | bar loop, series, `var`/`varip`, rollback, call-site state, functions, methods, types, enums, collections, budgets | the language unit tests and the rollback tests pass; performance targets met | XL, **done 2026-12-21** (Phase 3 result, above) |
 | 4. Library | `ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`, `timeframe`, `barstate`; coverage report | every bank case using only these matches TradingView; self-checks pass | XL, **done 2026-12-22** (Phase 4 result, above) |
 | 5. Chart outputs and speech | `PineIndicatorProvider`, plots, levels, fills, background, bar colours, markers, colour naming, ladder | a bank indicator on a chart is heard like a built-in, row by row of the outputs table | L, **done in tests 2026-12-22, not yet heard by Cody** (Phase 5 results, above) |
-| 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M |
+| 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M, **done in tests 2026-12-22** (parts A and B; Phase 6 result, above) |
 | 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built and reviewed in tests 2026-12-22 (accessibility lead signed off after fixes); not yet heard; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M, **parts 1 and 2 done in tests 2026-12-25** (binder and runtime; the Pine libraries section on the Pine Script tab, stored in `pine-scripts.json`, importers reloaded on change, used by the Strategies check); **part 3 done 2026-12-25**: TradingView's `ta` v14 library matches TradingView on 27 of 27 plots, BTC 4 hours and AEP daily |
-| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **part 1 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; Phase 9 part 1, above), not heard** |
+| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **parts 1 and 2 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; `ticker.*` and Heikin Ashi requests; Phase 9 parts 1 and 2, above), not heard** |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L, **done in tests 2026-12-25: part 1 the runtime, part 2 drawn, heard, Script drawings (Alt+Y) and its Tables tab (Ctrl+Alt+T) (Phase 10 parts 1 and 2, below); not heard** |
 | 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M, **done in tests 2026-12-25 (part 1 `alertcondition` and placeholders, part 2 `alert()`), not heard** |
 | 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |

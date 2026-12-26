@@ -65,6 +65,7 @@ public static partial class PineBuiltinRegistry
         RegisterLibraryTaWindows();
         RegisterLibraryTaTrend();
         RegisterLibraryStrings();
+        RegisterLibraryTickers();
         RegisterLibraryArrays();
         RegisterLibraryMatrices();
         RegisterLibraryTime();
