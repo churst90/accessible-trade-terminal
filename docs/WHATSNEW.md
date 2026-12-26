@@ -36,6 +36,9 @@ Nothing here has been heard by Cody yet; each item passed its tests.
 - **Pine strategy backtests no longer stop part way on a busy computer.** Each bar of a backtest
   used to have a tenth of a second, the limit for a live chart update, so a moment's pause could
   end the run early with fewer trades. Each bar now has up to 5 seconds.
+- **A Pine strategy that stops part way says so first.** If a script stops on an error or a limit,
+  you hear "Backtest stopped early on bar 8." instead of "Backtest complete.", and its open trade is
+  closed there instead of running on to the end of the data.
 - **Pine strategy backtests match TradingView in more cases.** Seven more test strategies were
   checked against TradingView's own trade lists and plotted statistics: entries that fill partway
   through a bar, orders processed on the close, limit orders against a position, commission per

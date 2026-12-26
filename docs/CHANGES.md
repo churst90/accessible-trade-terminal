@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: a strategy that stops part way no longer leaves its trade running** (2026-12-26, not
+  heard). When a script stopped on an error, its step limit or the time limit, a trade it had open ran
+  on to the end of the data and counted in the results, and an order it had left waiting could still
+  fill (demonstrated: an entry on bar 3 and `runtime.error` on bar 8 gave a short closed at "End of
+  data" for -22.50). Now its waiting orders are cancelled and its position closed, as
+  `strategy.cancel_all` and `strategy.close_all` would on that bar: at the next bar's open, or that
+  bar's close with `process_orders_on_close`; the exit reason is "Script stopped". The spoken sentence
+  begins "Backtest stopped early on bar 8." instead of "Backtest complete.", and the note leads with the
+  bar: "The script stopped on bar 8: boom. Its open position was closed at the next bar's open." A time
+  limit now says "one bar took more than 5 seconds", not "The update took", which is live-chart wording.
+  Wording from the accessibility lead's review. 5 new tests (7 with the time-limit pair); 11 sabotages red in Debug and Release. Wide
+  Pine and strategy run: 2,907 passed. Caveats: TradingView shows no results at all for a script that
+  stops, so these partial results have nothing to compare with; bar numbers are the script's
+  `bar_index`, counted from 0; the Strategy Lab `pine-strategy` command gets the same notes but prints
+  its own summary.
+
 - **Pine Script: a strategy backtest no longer stops part way when the computer is busy**
   (2026-12-26, not heard). A strategy runs each bar as a closing bar, and the runtime timed that bar
   with the live chart's update limit, 100 milliseconds. A pause of the machine on one bar (a garbage

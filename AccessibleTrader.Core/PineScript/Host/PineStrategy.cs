@@ -181,21 +181,59 @@ public sealed class PineStrategy : IRunnableStrategy
     {
         if (_runner.Error is not null)
         {
-            RecordError();
+            Stop(context);
             return;
         }
         _runner.AttachStrategyContext(context);
         _runner.CloseBar(ToPineBar(market.Bar));
-        if (_runner.Error is not null) RecordError();
+        if (_runner.Error is not null) Stop(context);
     }
 
     public void OnFill(IStrategyContext context, FillInfo fill) { }
 
-    private void RecordError()
+    /// <summary>The exit reason of a trade closed because the script stopped.</summary>
+    internal const string StoppedReason = "Script stopped";
+
+    // A script that stops places nothing more, so what it left must not run on without it: a trade it had
+    // open ran to the end of the data and counted in the results (2026-12-26). Its orders are cancelled and
+    // its position closed, as strategy.cancel_all and strategy.close_all would on that bar, so the results
+    // cover the bars up to the stop.
+    private void Stop(IStrategyContext context)
     {
         if (_errorRecorded || _runner.Error is null) return;
         _errorRecorded = true;
-        _notes.Add(_runner.Error.Message);
+        StoppedOnBar = _runner.Error.BarIndex;
+        bool open = context.PositionSize != 0;
+        _notes.Add(StopNote(_runner.Error, open ? (Properties.FillOnBarClose ? "that bar's close" : "the next bar's open") : null));
+        foreach (string id in _runner.Context?.StrategyOrderIds.ToList() ?? new List<string>())
+            context.Cancel(new CancelOrder(id));
+        if (open) context.CloseAll(StoppedReason);
+    }
+
+    /// <summary>The bar the script stopped on (its bar_index), or null while it runs; -1 when the error
+    /// names no bar.</summary>
+    public int? StoppedOnBar { get; private set; }
+
+    // Bar first, then why, then what became of the position (wording from the accessibility lead's review,
+    // 2026-12-26). The runtime words a time limit for a live chart ("The update took more than 100
+    // milliseconds"); a backtest bar is not an update.
+    internal static string StopNote(PineRuntimeError error, string? closedAt)
+    {
+        string bar = error.BarIndex.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        string message = error.Message;
+        string located = $", on bar {bar}.";
+        if (error.BarIndex >= 0 && message.EndsWith(located, StringComparison.Ordinal)) message = message[..^located.Length];
+        message = message.TrimEnd('.', ' ');
+        const string update = "The update took ", steps = "The script ran ";
+        if (error.Code == PineErrorCodes.TimeBudget && message.StartsWith(update, StringComparison.Ordinal))
+            message = "one bar took " + message[update.Length..];
+        else if (error.Code == PineErrorCodes.StepBudget && message.StartsWith(steps, StringComparison.Ordinal))
+            message = "it ran " + message[steps.Length..];
+        string end = message.EndsWith('!') || message.EndsWith('?') ? "" : ".";
+        string text = error.BarIndex >= 0
+            ? $"The script stopped on bar {bar}: {message}{end}"
+            : $"The script stopped: {message}{end}";
+        return closedAt is null ? text : $"{text} Its open position was closed at {closedAt}.";
     }
 
     private static PineBar ToPineBar(Ohlcv bar)

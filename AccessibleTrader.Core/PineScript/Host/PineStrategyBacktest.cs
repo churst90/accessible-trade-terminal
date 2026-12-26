@@ -81,7 +81,12 @@ public static class PineStrategyBacktest
         // read below. The note every run carries, about live orders, is not counted.
         int aboutRun = notes.Count(n => n != StrategyRunner.LiveOrdersNote);
         string noted = aboutRun switch { 0 => "", 1 => " 1 note.", _ => $" {aboutRun.ToString(CultureInfo.InvariantCulture)} notes." };
-        return new PineBacktestOutcome("Backtest complete. " + summary + noted, Array.Empty<string>(),
+        // A script that stopped part way gave results for part of the data: said first, so the numbers are
+        // heard as partial.
+        string opening = strategy.StoppedOnBar is int stopped
+            ? (stopped >= 0 ? $"Backtest stopped early on bar {stopped.ToString("N0", CultureInfo.InvariantCulture)}. " : "Backtest stopped early. ")
+            : "Backtest complete. ";
+        return new PineBacktestOutcome(opening + summary + noted, Array.Empty<string>(),
             new PineBacktestReport(m, run.Trades.Select(RunnerMetrics.ToBacktestTrade).ToList(), notes,
                 profitFactor, bars.Count, mintick, run.RulesUsed, summary));
     }

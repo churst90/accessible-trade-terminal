@@ -70,7 +70,7 @@ public class PineStrategyTimeLimitTests
         runner.Finish(bars[^1]);
         var run = runner.Result(props);
 
-        Assert.Contains(strategy.Notes, n => n.Contains("took more than", StringComparison.Ordinal));
+        Assert.Contains("The script stopped on bar 0: one bar took more than 0 milliseconds.", strategy.Notes);
         Assert.Equal(0, run.Metrics.TotalSignals);
     }
 }
