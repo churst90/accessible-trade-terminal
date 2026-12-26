@@ -45,7 +45,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
             _audit = audit;
             _notifier = notifier;
             SupportEmail = config["Accounts:SupportEmail"] ?? "support@accessibletrader.com";
-            _publicBaseUrl = (config["Accounts:PublicBaseUrl"] ?? "https://accessibletrader.com/terminal").TrimEnd('/');
+            _publicBaseUrl = (config["Accounts:PublicBaseUrl"] ?? "https://accessibletrader.com/chart").TrimEnd('/');
         }
 
         [BindProperty] public InputModel Input { get; set; } = new();

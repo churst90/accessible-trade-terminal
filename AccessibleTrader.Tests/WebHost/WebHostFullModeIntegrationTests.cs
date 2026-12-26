@@ -110,7 +110,7 @@ public sealed class WebHostFullModeIntegrationTests : IDisposable
             using (var hosted = WebHostIntegration.HostedFactory(hostedRoot))
             using (var hostedClient = WebHostIntegration.NewClient(hosted))
             {
-                await hostedClient.GetAsync("/terminal/account/login");
+                await hostedClient.GetAsync("/chart/account/login");
                 Assert.Null(PluginHostServices.SecureStorage);
             }
         }

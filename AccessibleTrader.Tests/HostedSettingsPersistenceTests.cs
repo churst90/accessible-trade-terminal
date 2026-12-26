@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace AccessibleTrader.Tests;
 
 /// <summary>
-/// "Are F12 preferences saved when I log into /terminal, use the terminal, and then log out?"
+/// "Are F12 preferences saved when I log into /chart, use the terminal, and then log out?"
 ///
 /// <para>
 /// Three things have to hold and each is a separate failure: the settings document must be

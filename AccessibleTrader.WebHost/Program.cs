@@ -318,6 +318,20 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 if (accountsEnabled)
     builder.Services.AddHostedAccounts(accountsDataRoot);
 
+// Guests: visitors who are not signed in get the same chart, with their setup kept until they
+// close the browser. Off unless Accounts:Guests is set; see GuestOptions for why.
+var guestOptions = accountsEnabled
+    ? AccessibleTrader.WebHost.Account.GuestOptions.From(builder.Configuration)
+    : new AccessibleTrader.WebHost.Account.GuestOptions(false, 0, TimeSpan.Zero);
+if (guestOptions.Enabled)
+{
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Account.GuestSessions(
+        guestOptions,
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.InstancePaths>().Paths.AppDataDirectory));
+    builder.Services.AddHostedService<AccessibleTrader.WebHost.Account.GuestDataSweeper>();
+    builder.Services.AddScoped<VisitorSession>();
+}
+
 var app = builder.Build();
 
 // ONE LINE NAMING EVERY CAPABILITY THIS PROCESS HAS.
@@ -471,10 +485,10 @@ if (accountsEnabled)
         }
 
         var resetToken = await resetUsers.GeneratePasswordResetTokenAsync(resetUser);
-        // Public HTTPS base, including the /terminal PathBase. Configurable so a
+        // Public HTTPS base, including the /chart PathBase. Configurable so a
         // differently-mounted host can still print a correct link.
         var resetBase = (builder.Configuration["Accounts:ResetLinkBaseUrl"]
-                         ?? "https://trade.codyhurst.com/terminal").TrimEnd('/');
+                         ?? "https://trade.codyhurst.com/chart").TrimEnd('/');
         var resetUrl = $"{resetBase}/account/resetpassword" +
                        $"?email={Uri.EscapeDataString(resetEmail)}" +
                        $"&token={Uri.EscapeDataString(resetToken)}";
@@ -541,7 +555,7 @@ if (accountsEnabled)
 }
 
 // The public builds are reverse-proxied behind nginx under a subpath on the marketing
-// site: --demo under /app/, hosted accounts under /terminal/. UsePathBase aligns every
+// site: --demo under /app/, hosted accounts under /chart/. UsePathBase aligns every
 // route, static asset, and the /_blazor SignalR endpoint with the base href App.razor
 // derives from Request.PathBase. Must run first in the pipeline.
 //
@@ -552,7 +566,7 @@ if (accountsEnabled)
 // had no automated coverage at the circuit level.
 string? pathBase = app.Configuration["PathBase"];
 if (string.IsNullOrWhiteSpace(pathBase))
-    pathBase = demoMode ? "/app" : accountsEnabled ? "/terminal" : null;
+    pathBase = demoMode ? "/app" : accountsEnabled ? "/chart" : null;
 if (pathBase != null)
 {
     app.UsePathBase(pathBase);
@@ -580,7 +594,7 @@ app.UseMiddleware<RefuseWhileStopping>();
 
 // Route AFTER UsePathBase, explicitly. Without this, WebApplication auto-inserts
 // endpoint routing at the very START of the pipeline, which matches against the
-// still-prefixed path (/terminal/..., /app/...). GETs survive that by accident —
+// still-prefixed path (/chart/..., /app/...). GETs survive that by accident —
 // the first pass finds nothing and the post-PathBase re-route matches — but a
 // POST whose prefixed path grazes the static-assets fallback ({**path:file},
 // GET/HEAD-only, present whenever the dev asset manifest is loaded) gets a
@@ -598,7 +612,7 @@ app.MapStaticAssets();
 
 // ── Liveness, and it is deliberately the cheapest endpoint in the application ───────
 //
-// Mapped HERE: after UsePathBase (so it lands at /terminal/healthz and /app/healthz rather
+// Mapped HERE: after UsePathBase (so it lands at /chart/healthz and /app/healthz rather
 // than at the origin root) and BEFORE the auth middleware (so it answers without a session).
 //
 // Asked for by the server on 2026-09-21, and the reason is a real outage rather than tidiness.
@@ -643,6 +657,8 @@ if (accountsEnabled)
     app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();
+    if (guestOptions.Enabled)
+        app.UseMiddleware<AccessibleTrader.WebHost.Account.GuestGateMiddleware>();
 }
 
 app.UseAntiforgery();
@@ -678,8 +694,11 @@ if (accountsEnabled)
 {
     // The whole app requires a signed-in user; anonymous visitors are redirected to the
     // accessible /account/login page (the cookie LoginPath). The login/register/logout
-    // Razor Pages are served separately and stay anonymous.
-    blazorApp.RequireAuthorization();
+    // Razor Pages are served separately and stay anonymous. With guests on, anyone may open
+    // the chart: GuestGateMiddleware gives them their cookie and turns new guests away when
+    // the guest places are full.
+    if (!guestOptions.Enabled)
+        blazorApp.RequireAuthorization();
     app.MapRazorPages();
 
     // ── Web Push endpoints (hosted only, authenticated) ──────────────────────

@@ -5,7 +5,7 @@ namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
 /// Both public heads run under a path prefix and nothing else: <c>--demo</c> under <c>/app/</c>,
-/// <c>--accounts</c> under <c>/terminal/</c>, behind nginx. The prefix-only bug class is real —
+/// <c>--accounts</c> under <c>/chart/</c>, behind nginx. The prefix-only bug class is real —
 /// <c>a535c744</c>: routing ran before <c>UsePathBase</c>, so every login POST under a prefix
 /// answered 405 off the GET-only static fallback — and until 2026-09-05 the DEMO head had no
 /// automated coverage of it at all, because <c>--demo</c> was read from argv alone and a
@@ -70,7 +70,7 @@ public sealed class WebHostPathBaseIntegrationTests : IDisposable
             using var factory = WebHostIntegration.HostedFactory(dataRoot);
             using var client = WebHostIntegration.NewClient(factory);
 
-            var resp = await client.PostAsync("/terminal/account/login", WebHostIntegration.Form(
+            var resp = await client.PostAsync("/chart/account/login", WebHostIntegration.Form(
                 ("Input.Email", "x@y.z"), ("Input.Password", "nope")));
 
             Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
@@ -87,7 +87,7 @@ public sealed class WebHostPathBaseIntegrationTests : IDisposable
             using var factory = WebHostIntegration.HostedFactory(dataRoot);
             using var client = WebHostIntegration.NewClient(factory);
 
-            var resp = await client.PostAsync("/terminal/_blazor/negotiate?negotiateVersion=1", new StringContent(""));
+            var resp = await client.PostAsync("/chart/_blazor/negotiate?negotiateVersion=1", new StringContent(""));
 
             Assert.NotEqual(HttpStatusCode.MethodNotAllowed, resp.StatusCode);
             Assert.NotEqual(HttpStatusCode.OK, resp.StatusCode);   // the circuit is behind login
@@ -100,22 +100,22 @@ public sealed class WebHostPathBaseIntegrationTests : IDisposable
     {
         // The override the browser harness runs on: Full mode, the honest surface for the
         // keyboard and modal sweeps, served under the hosted terminal's prefix.
-        using var factory = WebHostIntegration.FullFactoryUnder("/terminal");
+        using var factory = WebHostIntegration.FullFactoryUnder("/chart");
         using var client = WebHostIntegration.NewClient(factory);
 
-        var resp = await client.GetAsync("/terminal/");
+        var resp = await client.GetAsync("/chart/");
 
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        Assert.Equal("/terminal/", await BaseHrefOf(resp));
+        Assert.Equal("/chart/", await BaseHrefOf(resp));
 
-        var negotiate = await client.PostAsync("/terminal/_blazor/negotiate?negotiateVersion=1", new StringContent(""));
+        var negotiate = await client.PostAsync("/chart/_blazor/negotiate?negotiateVersion=1", new StringContent(""));
         Assert.Equal(HttpStatusCode.OK, negotiate.StatusCode);
     }
 
     [Fact]
     public async Task The_base_href_follows_the_request_not_the_mode()
     {
-        // Full mode, no prefix: root. The same component that says "/terminal/" above says "/"
+        // Full mode, no prefix: root. The same component that says "/chart/" above says "/"
         // here, because it reads Request.PathBase rather than re-deriving the mode's default.
         using var factory = WebHostIntegration.FullFactory();
         using var client = WebHostIntegration.NewClient(factory);

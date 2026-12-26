@@ -55,7 +55,7 @@ public class AccountEmailSenderTests
         var ok = await sender.SendAsync(
             "reader@gmail.com",
             "Reset your Accessible Trader password",
-            "Open https://accessibletrader.com/terminal/account/resetpassword?token=" + token);
+            "Open https://accessibletrader.com/chart/account/resetpassword?token=" + token);
 
         Assert.True(ok);
         Assert.NotNull(delivered);
@@ -118,8 +118,8 @@ public sealed class ForgotPasswordEmailTests : IClassFixture<HostedEmailWebHostF
     private static async Task<HttpResponseMessage> RequestResetAsync(HttpClient client, string email)
     {
         var token = await WebHostIntegration.GetAntiforgeryTokenAsync(
-            client, "/terminal/account/forgotpassword");
-        return await client.PostAsync("/terminal/account/forgotpassword",
+            client, "/chart/account/forgotpassword");
+        return await client.PostAsync("/chart/account/forgotpassword",
             WebHostIntegration.Form(("__RequestVerificationToken", token), ("Input.Email", email)));
     }
 

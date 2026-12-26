@@ -291,7 +291,7 @@ tab. Paste a script, press Check, go through any problems with F8 and Shift+F8, 
 it or Add to chart to use it. A Pine script with inputs asks for them when you add it, and keeps
 an Inputs tab in Properties. Saved scripts are in the Alt+A list from then on, under Pine Script
 or Custom, and come back after a restart. The manual's *Custom indicators* section has the
-details. On the website and the demo, custom scripts are off.
+details. On the website, custom scripts are off.
 
 **Tune it with P (or Shift+F12).** Five tabs: General (parameters), Appearance, Levels,
 Sonification (a sound patch per component, with bullish/bearish or above/below-midline pairs),
@@ -485,7 +485,7 @@ terminal gathers it for you, by keyboard and ear.
 
 **Settings (F12).** Up to twelve tabs: General, Speech, Narration, Sonification, Braille,
 Appearance, Keyboard, Plugins, License, Donate, Updates, About. A browser has no Braille tab (F4
-and Shift+F4 still work), and the website and demo also have no Plugins or Updates tab. Plugins
+and Shift+F4 still work), and the website also has no Plugins or Updates tab. Plugins
 holds a trust switch for each plugin you installed; Updates is in section 14. A search box
 at the top jumps to any setting. **Nothing is saved until you press Save**; Escape and Cancel
 discard. Appearance choices preview immediately and are put back on Cancel; keyboard rebinds
@@ -530,7 +530,7 @@ Windows.
   the terminal closes, installs it and starts again, and a browser tab reloads by itself. The Mac
   app opens the download page instead. F12, then Updates, has Check now, Download and install,
   Stop skipping (after you skipped a version) and a box to turn the hourly check off. The website
-  and demo are updated for you; a copy run from source never updates itself.
+  is updated for you; a copy run from source never updates itself.
 - **The keyboard is the same on every head.** Drawing chords are Alt+Shift+letter everywhere.
   The only differences are the browser-reserved tab chords above, and F11 for bar replay
   (use Ctrl+Alt+Shift+P in a browser). F1 always shows the bindings in effect on your host.

@@ -3,7 +3,7 @@
 The Accessible Trading Terminal separates business logic from platform-specific hardware drivers, and ships through two hosts over one component library: **.NET 10 MAUI Blazor Hybrid** on Windows, Android, macOS and iOS, and **ASP.NET Core Blazor Server** (`AccessibleTrader.WebHost`) on Linux and anything browser-reachable. The tables in section 1 describe the MAUI drivers; the WebHost's equivalents are in [§6.1](#61-the-linux-webhost-path), which is also the path the public deployment runs and the one most users install.
 
 > **What actually ships and has been run (2026-11-22).** The Linux web host is the one in daily use
-> (Orca, and the hosted terminal on the website). Each release also builds the Windows app (the
+> (Orca, and the chart on the website). Each release also builds the Windows app (the
 > release job starts it and runs its installer on a Windows runner, but no one has used it with a
 > screen reader on a real machine on record), the Mac app (a Mac Catalyst `.app`, built on a macOS
 > runner and **never started anywhere**; unsigned) and the Windows and macOS web host zips (the
@@ -105,7 +105,7 @@ User-compiled Roslyn indicators and strategies run in an **out-of-process worker
 that serves the existing `AccessibleTrader.BlazorClient.Components` RCL
 without going through MAUI. MAUI has no Linux head, so Linux is the
 WebHost's primary target; the same project is also the deploy target for
-the public-website chart demo (any OS that runs a modern browser can be
+the website's chart (any OS that runs a modern browser can be
 the client).
 
 Two RCL changes were required, both gated on

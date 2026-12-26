@@ -50,6 +50,12 @@ namespace AccessibleTrader.WebHost.Services
                 if (!_accountsEnabled)
                     return EnsureDir(_legacyAppData);
 
+                // A guest's folder sits outside users/ on purpose: everything that walks users/
+                // (the leaderboard, the alert monitor that works while you are away) then leaves
+                // guests alone without having to be told. GuestDataSweeper clears it.
+                if (_user.IsGuest)
+                    return EnsureDir(GuestDirectory(_dataRoot, _user.DataKey));
+
                 // Per-user: derive the folder from the immutable id (sanitised), never a
                 // user-supplied name — no path traversal, no collisions.
                 return EnsureDir(Path.Combine(_dataRoot, "users", Sanitize(_user.DataKey)));
@@ -57,6 +63,18 @@ namespace AccessibleTrader.WebHost.Services
         }
 
         public string CacheDirectory => _cacheDir;
+
+        /// <summary>The folder that holds every guest's data: {dataRoot}/guests.</summary>
+        public static string GuestsRoot(string dataRoot) => Path.Combine(dataRoot, "guests");
+
+        /// <summary>One guest's folder, named by the data key without its "guest-" prefix.</summary>
+        public static string GuestDirectory(string dataRoot, string guestDataKey)
+        {
+            string id = guestDataKey.StartsWith(Account.CurrentUser.GuestPrefix, StringComparison.Ordinal)
+                ? guestDataKey[Account.CurrentUser.GuestPrefix.Length..]
+                : guestDataKey;
+            return Path.Combine(GuestsRoot(dataRoot), Sanitize(id));
+        }
 
         private static string Sanitize(string s)
         {

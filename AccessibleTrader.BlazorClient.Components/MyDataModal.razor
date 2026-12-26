@@ -27,6 +27,17 @@
             {
                 <p role="alert">My Data isn't available in this mode.</p>
             }
+            else if (IsGuest)
+            {
+                @* A guest's files would sit on the server's disk for nobody to keep, so importing is
+                   for signed-in users. The dialog still opens: a key that silently does nothing is
+                   the defect this replaces. *@
+                <p id="mydata-guest">Sign in to import your own data files.</p>
+                <p><a href="account/login">Sign in</a></p>
+                <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+                    <button @onclick="CloseModal" aria-label="Close my data dialog">Close</button>
+                </div>
+            }
             else
             {
                 @if (!string.IsNullOrEmpty(_error))
@@ -127,6 +138,9 @@
 }
 
 @code {
+    /// <summary>A visitor who is not signed in, on the hosted chart. See VisitorSession.</summary>
+    private bool IsGuest => VisitorSession.IsGuestIn(Services);
+
     /// <summary>Null when the import can start; otherwise why it cannot.</summary>
     private string? ImportGate() =>
         _importing ? "An import is already running. Wait for it to finish." : null;

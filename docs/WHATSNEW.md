@@ -10,6 +10,20 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **One chart on the website, no sign-up needed.** The website's chart is now at one address,
+  `accessibletrader.com/chart/`, for everyone; the old `/terminal/` and `/app/` addresses lead
+  there. Without an account you are a guest with the same markets, timeframes, indicators, drawing
+  tools, paper trading and spoken alerts as an account, instead of the old demo's few symbols and
+  two timeframes. You hear that you are a guest once, when you arrive. A guest's setup lasts the
+  visit: it survives a reload, closing your browser ends it, and the server deletes it about two
+  hours after you close the chart. Settings (F12), General has an Account group: Sign in and Create a free
+  account for a guest, Your account and Sign out when signed in, with the same links at the foot of
+  the page. An account adds a saved setup, alerts by email, Telegram or webhook, your own data files
+  and the leaderboard. When the website is busy, a new guest is taken to the sign-in page and told
+  so. Pine Script and custom indicators stay in the desktop app for now.
+- **Links in dialogs are easier to see.** On dark themes, links in Settings, Alert delivery, My
+  Data and the About tab were dark blue on a dark panel. They now use the theme's text colour,
+  underlined, and show the same focus outline as buttons when you Tab to them.
 - **Pine scripts can read another symbol.** A Pine indicator on a chart that asks for another
   symbol, such as the daily close of ETHUSDT on a BTCUSDT chart, now gets it: from the venue the
   script names if you have it connected, otherwise from the chart's venue, otherwise from any other
@@ -33,12 +47,12 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   order size. Checked against TradingView on every bar of two test strategies. Backtests under
   TradingView's rules also match it in six more places, such as which trades a close takes first
   (`close_entries_rule`, now including "ANY") and how a percent of equity order counts commission.
-- **Pine strategy backtests no longer stop part way on a busy computer.** Each bar of a backtest
-  used to have a tenth of a second, the limit for a live chart update, so a moment's pause could
-  end the run early with fewer trades. Each bar now has up to 5 seconds.
-- **A Pine strategy that stops part way says so first.** If a script stops on an error or a limit,
-  you hear "Backtest stopped early on bar 8." instead of "Backtest complete.", and its open trade is
-  closed there instead of running on to the end of the data.
+- **Pine strategy backtests no longer stop part way on a busy computer, and say so when they do
+  stop.** Each bar of a backtest used to have a tenth of a second, the limit for a live chart
+  update, so a moment's pause could end the run early with fewer trades; each bar now has up to 5
+  seconds. A script that does stop on an error or a limit says "Backtest stopped early on bar 8."
+  instead of "Backtest complete.", and its open trade is closed there instead of running on to the
+  end of the data.
 - **Pine strategy backtests match TradingView in more cases.** Seven more test strategies were
   checked against TradingView's own trade lists and plotted statistics: entries that fill partway
   through a bar, orders processed on the close, limit orders against a position, commission per
@@ -82,7 +96,7 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   terminal fetches those bars from the chart's venue, so a 200-day average on an hourly chart has
   its values from the start. Intraday higher timeframes, such as 4 hours on a 1-hour chart, start
   where the chart starts, as they do on TradingView.
-  Another symbol stops the script with a sentence saying why. Heikin Ashi
+  Heikin Ashi
   requests (`ticker.heikinashi`, common in Heikin Ashi strategies) work too, and the other
   `ticker` functions build ids as TradingView does. Lower timeframes work as well:
   `request.security_lower_tf` gives each bar the values of the smaller bars inside it, such as the

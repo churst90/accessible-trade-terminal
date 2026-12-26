@@ -176,5 +176,53 @@ namespace AccessibleTrader.Tests
 
             Assert.Empty(flagged);
         }
+
+        /// <summary>
+        /// Links in a dialog (the Account group, Alert delivery's and My Data's Sign in, release
+        /// notes, the licence) had no rule at all until 2026-12-26 and took the browser's dark
+        /// blue, about 2:1 on a dark panel. Both sheets must give them the theme's text colour
+        /// and an underline, and a link must get the same keyboard focus ring as a button.
+        /// </summary>
+        [Fact]
+        public void DialogLinksFollowTheThemeAndShowFocus()
+        {
+            int sheets = 0;
+            foreach (var path in StyleSheets())
+            {
+                sheets++;
+                var rules = Rules(File.ReadAllText(path)).ToList();
+
+                var link = rules.Where(r => r.Selector.Split(',').Select(x => x.Trim()).Contains(".modal-content a")).ToList();
+                Assert.True(link.Count > 0, $"{path}: no .modal-content a rule");
+                Assert.Contains(link, r => Regex.IsMatch(r.Body, @"(^|;|\s)color\s*:\s*var\(--text-on-surface\)"));
+                Assert.Contains(link, r => Regex.IsMatch(r.Body, @"text-decoration\s*:\s*underline"));
+
+                Assert.Contains(rules, r =>
+                    r.Selector.Split(',').Select(x => x.Trim()).Contains("a:focus-visible")
+                    && r.Body.Contains("outline: var(--focus-outline)", StringComparison.Ordinal));
+            }
+            Assert.Equal(2, sheets);
+        }
+
+        /// <summary>
+        /// A colour written on the link itself beats the rule above: the About table's GitHub link
+        /// carried an inline #0078d4, about 3.5:1 on the dark panel.
+        /// </summary>
+        [Fact]
+        public void NoComponentLinkCarriesALiteralColour()
+        {
+            string dir = Path.Combine(RepoRoot(), "AccessibleTrader.BlazorClient.Components");
+            var files = Directory.EnumerateFiles(dir, "*.razor", SearchOption.AllDirectories)
+                .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+                .ToList();
+            Assert.Contains(files, f => Path.GetFileName(f) == "SettingsModal.razor");
+
+            var inlineLink = new Regex(@"<a\b[^>]*\bstyle\s*=\s*""[^""]*\bcolor\s*:\s*(#|rgb|hsl)", RegexOptions.IgnoreCase);
+            var offenders = files
+                .SelectMany(f => inlineLink.Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Value}"))
+                .ToList();
+            Assert.Empty(offenders);
+        }
     }
 }

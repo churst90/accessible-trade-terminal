@@ -2,6 +2,7 @@
 @model AccessibleTrader.WebHost.Pages.Account.LoginModel
 @{
     Layout = null;
+    bool GuestsOn = Model.HttpContext.RequestServices.GetService(typeof(AccessibleTrader.WebHost.Account.GuestSessions)) != null;
     ViewData["Title"] = "Sign in";
 }
 <!DOCTYPE html>
@@ -25,6 +26,22 @@
         <div class="auth-card">
             <h1>Sign in</h1>
             <p class="auth-sub">Welcome back &mdash; sign in to your paper-trading account.</p>
+
+            @* Guests (Accounts:Guests). "full" is the guest gate sending a new guest here because
+               every guest place is taken. That visitor did not ask for this page, so the notice
+               takes the opening focus (auth-announce) ahead of the email field, and gets a way
+               back to the chart. GET only: a failed sign-in posts back to this same address,
+               and its error box must be the one that takes the focus. Create account is the
+               link at the bottom, not repeated here. *@
+            @if (GuestsOn && Microsoft.AspNetCore.Http.HttpMethods.IsGet(Model.HttpContext.Request.Method) && Model.HttpContext.Request.Query["full"] == "1")
+            {
+                <div class="auth-note" id="guest-full" auth-announce role="status" aria-live="polite">The guest chart is full right now. Sign in or create a free account to use it, or try again in a few minutes.</div>
+                <p class="auth-guest-link"><a href="@Url.Content("~/")">Try the guest chart again</a></p>
+            }
+            @if (GuestsOn)
+            {
+                <p class="auth-sub" id="guest-carry-over">If you were using the chart as a guest, that setup is not carried over to your account.</p>
+            }
 
             @* The error block sits ABOVE the note deliberately. The two cannot both render
                today, but if they ever do, the one that renders first takes the page's

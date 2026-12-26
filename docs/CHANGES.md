@@ -4,6 +4,51 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: one chart at `/chart/` for everyone, guests without signing in** (2026-12-26, Cody's
+  decision the same day; not deployed, not heard). The hosted head (`--accounts`) now serves
+  visitors who are not signed in when `Accounts:Guests=true` (default false, so a self-hosted server
+  that turned accounts on stays private after an upgrade). A guest is keyed by a browser-session
+  cookie `att.guest` (128 random bits as 32 lowercase hex; anything else is refused and a new id
+  made) and writes under `{DataRoot}/guests/{id}`, outside `users/`, so the leaderboard and the
+  account tools never see it. `GuestGateMiddleware` hands out the cookie on page GETs only and sends a
+  NEW guest to `account/login?full=1` once `Accounts:MaxGuests` (default 40) guests have a tab
+  open; a guest already in, a signed-in user and the account pages always pass. `GuestDataSweeper`
+  (start, then every 15 minutes) clears a folder with no tab open whose last write or last tab close
+  is older than `Accounts:GuestIdleHours` (default 2), and evicts that guest's paper account and
+  sizing cache. Guests get no email, Telegram or webhook delivery (Settings says why and links Sign
+  in) and no My Data import. The guest notice "Guest session. Your setup is kept for this visit. Press
+  F12 for Settings to sign in." is said once per guest, not on reloads. F12 > General has an Account group (Sign in
+  and Create a free account for a guest; Your account and Sign out signed in), and the footer
+  carries the same links. The sign-in page says when the guest chart is full and offers the chart
+  as a guest; Create account names the guest option. The hosted default path is `/chart` (was
+  `/terminal`), and emailed links default to `https://accessibletrader.com/chart`. The website,
+  nginx redirects (`/terminal/` and `/app/` to `/chart/`), readiness check and FAQ changes are
+  prepared outside the repo for the release. Manual, SERVER_SETUP and WHATSNEW updated; the
+  manual's wrong lines fixed: hosted users cannot add a Finnhub key (no API Keys dialog there), the
+  demo's order-log sentence and "Not in the public demo" refusal are gone. Caveats: load with many
+  guests was not tried; the shared Twelve Data key's quota is shared with guests; a guest's setup
+  is not carried into an account on sign-in; the `--demo` head remains in the binary.
+
+- **Links in dialogs are readable on dark themes; links show a focus ring** (2026-12-26, accessibility
+  lead review of the guest work; not heard). Links inside a dialog had no rule and took the browser's
+  dark blue, about 2:1 on a dark panel: the Account group, Alert delivery's and My Data's Sign in,
+  release notes, and the About tab's licence and GitHub links (those two carried an inline `#0078d4`,
+  about 3.5:1). `.modal-content a` now takes `--text-on-surface`, underlined, in both stylesheets,
+  and `a:focus-visible` gets the same outline as buttons. `DialogContrastScanTests` pins both and
+  refuses a literal colour on any component link. On the sign-in page, "The guest chart is full" now
+  takes the opening focus (a screen reader starts on it, not on Email), only on the GET, so a failed
+  sign-in still opens on its error; Create a free account appears once.
+- **A red scan on local main fixed: `aria-invalid` and `aria-required` may be "true" or left out**
+  (2026-12-26). The Strategies outline editor (7abc6cfb) binds both as `"true" : null`, which is
+  right (a missing attribute means false), but `ModalContractScanTests` only accepted a "true"/"false"
+  pair and had been red on local main since; the earlier runs used filters that skipped it. The scan
+  now accepts `"true" : null` only where absence means false (invalid, required, disabled, hidden,
+  busy, modal, readonly, multiselectable), never for selected, expanded, pressed or checked. Proven:
+  a bare bool, `"true" : null` on an `aria-expanded`, and `"false" : null` each go red (Debug and
+  Release). A full run (16643 test cases) also showed two load flakes that pass alone 3 of 3:
+  `TradingDashboardMoneyTests.AStaleStopLossIsNamed` (bUnit: handler gone after a re-render) and
+  `SerialDotPadTests.Driver_TranslatesThePanKeys` (17 s timeout).
+
 - **Pine Script: a strategy that stops part way no longer leaves its trade running** (2026-12-26, not
   heard). When a script stopped on an error, its step limit or the time limit, a trade it had open ran
   on to the end of the data and counted in the results, and an order it had left waiting could still

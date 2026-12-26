@@ -405,6 +405,19 @@ namespace AccessibleTrader.Core.Services
             //     resolving wires the tab/settings subscriptions; one reconcile
             //     covers tabs restored from a saved workspace profile.
             _services.GetService<Feeds.IBackgroundTabFeedService>()?.Reconcile();
+
+            // 13. A guest on the hosted chart hears once per browser session that their setup is
+            //     not kept, and where to sign in. Last, and without interrupting, so it follows
+            //     the chart's own startup speech instead of cutting across it.
+            AnnounceGuestSession();
+        }
+
+        private void AnnounceGuestSession()
+        {
+            if (_services.GetService<VisitorSession>() is not { AnnounceGuestSession: true }) return;
+            _services.GetService<IEventBus>()?.Publish(new FeedbackRequestEvent(
+                FeedbackType.Info, VisitorSession.GuestStartupNotice, Interrupt: false, IsUserInitiated: false,
+                Channel: SpeechChannel.Interface));
         }
 
         private void AnnounceQuarantinedFiles()

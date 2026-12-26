@@ -37,6 +37,7 @@ Left after 2.19.0 (the first real update is 2.19.0 to the next release):
 - [ ] The first real update: when the next release is published (and `latest.json` names it), a 2.19.0 download should chime and offer it. Not yet seen on any download Cody uses; the Windows app, the Windows browser version and the Mac app's "open the download page" have never run an update anywhere. Ask Cody which one he will try first.
 - [ ] The website's features page lost its screenshot of your own indicators at 2.19.0 (it was out of date). Shoot a new one of the Custom indicators window and put it back (`includes/features.php`, the card-yours figure); accessibility lead to review the alt text.
 - [x] `StaleIndicatorOnAssetChangeTests.A_new_brick...` flake: found 2026-12-25, a race in the test, not the app (CHANGES, Unreleased). Watch the next CI runs to confirm it is gone.
+- [ ] Two load flakes from a full Debug run (2026-12-26, web-one-chart): `TradingDashboardMoneyTests.AStaleStopLossIsNamed` (bUnit `UnknownEventHandlerIdException`: an element found before a re-render was changed after it) and `SerialDotPadTests.Driver_TranslatesThePanKeys` (its 17 s wait ran out). Both pass alone 3 of 3. Not looked into; watch CI.
 - [ ] `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` failed once in a wide Debug run (2026-12-25, Pine phase 9 branch, which does not touch the window); passed 3 of 3 alone and in the Release run. Failed again 2026-12-26 in a wide Pine and strategy run (strategy-currency branch), 5 of 5 alone; the message was not kept. It finds an option and clicks it outside the dispatcher, the race fixed in `StrategiesPineTabTests` the same day (`On`); likely the same, unproven. 2026-12-26: the round-3 and outline-editor tests now find and click in one turn (CHANGES, Unreleased); watch CI.
 - [x] The browser tab reloads itself once the new server answers. Done: `/healthz` names the version, the page's meta names its own, and reconnect.js says "Updated to version X. Reloading." and reloads 4 seconds later. Not seen across a real update yet; part of the end-to-end run below.
 - [x] After the relaunch, say "Accessible Trader X is installed." once, and say so when a swap was rolled back. Done: the hand-over is recorded before it starts, and the first window after the next start says it (`UpdateRules.Started`). Not tried with a real swap yet; part of the end-to-end run below.
@@ -62,6 +63,42 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 >
 - [ ] With the browser closed: the chime and the desktop notification.
 - [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
 - [x] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
+
+## Website: one chart for everyone (Cody 2026-12-26; built, local main, not pushed, not deployed)
+
+Built: guests on the hosted head (`Accounts:Guests`, off by default; cap, sweeper, session cookie),
+the F12 Account group and footer links, the default path `/chart/`, emailed links to `/chart`. The
+website files, nginx snippets, readiness drop-in and FAQ/nav script are prepared outside the repo with
+a step list (`att-website-prep/2.20.0/DEPLOY.md` next to this repository's folder). See CHANGES.
+
+At the release (with Cody's go, together with the VPS):
+- [ ] Deploy by `DEPLOY.md`: chart proxy and the `/terminal/` and `/app/` redirects in both vhosts,
+  `Accounts__Guests=true`, readiness on `/chart/healthz`, stop and disable `accessible-trader-demo`,
+  site files, FAQ rows 9 and 12 and the nav, then `llms-full.txt` and docs, `latest.json` last.
+- [ ] Hear: the guest notice on arrival, F12 > General > Account as a guest and signed in, the
+  "guest chart is full" sign-in page.
+
+Not verified:
+- Load: 40 guests at once was not tried; memory per circuit and the shared Twelve Data key's daily
+  quota are the real limits. A guest storm could use up the key for everyone. No per-visitor limit
+  on venue requests beyond nginx's 10 connections per IP and the app's 200 requests per 10 s.
+- A guest who signs in starts on the account's setup; the guest's setup is not carried over (by
+  design, not asked of Cody).
+- The demo head (`--demo`, `DemoPolicy`'s demo lists) is still in the binary. Remove it once the
+  website has run without it for a release? Ask Cody.
+- Ask Cody: a first visit (a guest, or a new account) opens on the empty "Welcome to
+  AccessibleTrader" screen with Market Stock, Kalshi, KXAAPLPERP chosen (seen 2026-12-26 on a local
+  hosted server); the old demo opened on a live Bitcoin chart. Should a first visit open on BTC?
+
+Pine Script on the website (Cody 2026-12-26: signed-in users only, later; "dangerous, be diligent").
+Nothing built. Before it is turned on it needs, each with a test that a runaway script is stopped:
+- [ ] A cap on a whole run (all bars together), not only the 5 s per bar the desktop uses.
+- [ ] One run at a time per account, and a server-wide limit on runs at once.
+- [ ] Memory: caps on arrays, maps, drawings and history held per script, measured, not estimated.
+- [ ] `request.security` caps: how many requests and bars per script, served from the shared cache.
+- [ ] How many scripts an account keeps, and how large each may be.
+- [ ] An operator kill switch that turns Pine off on the server without a restart.
+- C# custom indicators never run on the website.
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 

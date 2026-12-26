@@ -527,6 +527,13 @@ namespace AccessibleTrader.Tests
             "aria-busy", "aria-modal", "aria-multiselectable", "aria-readonly",
         };
 
+        /// <summary>The state attributes whose absence is the same as false.</summary>
+        private static readonly HashSet<string> AbsentMeansFalse = new(StringComparer.Ordinal)
+        {
+            "aria-disabled", "aria-hidden", "aria-invalid", "aria-required",
+            "aria-busy", "aria-modal", "aria-multiselectable", "aria-readonly",
+        };
+
         /// <summary>
         /// The Razor expression bound to <paramref name="attr"/>, once per occurrence.
         ///
@@ -653,7 +660,11 @@ namespace AccessibleTrader.Tests
                         bool yieldsString =
                             (value.Contains("\"true\"") && value.Contains("\"false\""))
                             || value.Contains("ToString()")
-                            || value.Contains("Attr");   // a string-typed member, e.g. PressedAttr
+                            || value.Contains("Attr")    // a string-typed member, e.g. PressedAttr
+                            // "true" or nothing: right only where a missing attribute already means
+                            // false (aria-invalid, aria-required...). Not for selected, expanded,
+                            // pressed or checked, where leaving it out says "not that kind of control".
+                            || (AbsentMeansFalse.Contains(attr) && Regex.IsMatch(value, @"\?\s*""true""\s*:\s*null\s*\)\s*$"));
 
                         if (!yieldsString)
                             failures.Add($"{name}: {attr}=\"{value}\" — bind a string, not a bool.");

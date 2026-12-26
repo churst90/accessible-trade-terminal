@@ -42,7 +42,7 @@ namespace AccessibleTrader.WebHost.Services
             // scope (or re-enable prerendering in App.razor) and every user's paper
             // account would silently become users/anon/paper_account.json — one shared
             // account for the whole site. Money state must fail loudly, so refuse.
-            if (demo?.IsHosted == true && currentUser?.IsAuthenticated != true)
+            if (demo?.IsHosted == true && currentUser?.IsAuthenticated != true && currentUser?.IsGuest != true)
                 throw new InvalidOperationException(
                     "PaperAccountAttachment resolved before the circuit user was known. On the " +
                     "hosted head the paper account is per-user; creating it from a pre-circuit " +

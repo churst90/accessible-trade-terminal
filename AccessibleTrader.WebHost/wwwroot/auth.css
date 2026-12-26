@@ -207,6 +207,10 @@ body {
 }
 .auth-alt a { color: var(--brand-accent); font-weight: 600; }
 
+/* "Try the guest chart again", under the guest-full notice: the auth-alt look without its rule. */
+.auth-guest-link { margin: -0.5rem 0 1.25rem; text-align: center; }
+.auth-guest-link a { color: var(--brand-accent); font-weight: 600; }
+
 a { color: var(--brand-accent); }
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px;

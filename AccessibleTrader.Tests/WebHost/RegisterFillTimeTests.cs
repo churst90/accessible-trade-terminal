@@ -21,7 +21,7 @@ public sealed class RegisterFillTimeTests : IClassFixture<HostedWebHostFixture>
 
     private static async Task<(string Token, string Stamp)> OpenFormAsync(HttpClient client)
     {
-        var resp = await client.GetAsync("/terminal/account/register");
+        var resp = await client.GetAsync("/chart/account/register");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         var html = await resp.Content.ReadAsStringAsync();
         return (WebHostIntegration.ExtractAntiforgeryToken(html),
@@ -40,7 +40,7 @@ public sealed class RegisterFillTimeTests : IClassFixture<HostedWebHostFixture>
             ("Website", honeypot),
         };
         if (stamp != null) fields.Add(("FillTimeStamp", stamp));
-        return client.PostAsync("/terminal/account/register", WebHostIntegration.Form(fields.ToArray()));
+        return client.PostAsync("/chart/account/register", WebHostIntegration.Form(fields.ToArray()));
     }
 
     private async Task AssertNoAccountAsync(string email)
@@ -60,7 +60,7 @@ public sealed class RegisterFillTimeTests : IClassFixture<HostedWebHostFixture>
         var resp = await PostAsync(client, token, "fill-fast@example.test", stamp);
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.Equal("/terminal/", resp.Headers.Location!.OriginalString);
+        Assert.Equal("/chart/", resp.Headers.Location!.OriginalString);
         Assert.False(WebHostIntegration.SetsAuthCookie(resp));
         await AssertNoAccountAsync("fill-fast@example.test");
     }
@@ -75,7 +75,7 @@ public sealed class RegisterFillTimeTests : IClassFixture<HostedWebHostFixture>
         var resp = await PostAsync(client, token, "fill-slow@example.test", stamp);
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.Equal("/terminal/", resp.Headers.Location!.OriginalString);
+        Assert.Equal("/chart/", resp.Headers.Location!.OriginalString);
         Assert.True(WebHostIntegration.SetsAuthCookie(resp));
 
         using var scope = _host.Factory.Services.CreateScope();

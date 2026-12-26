@@ -25,6 +25,10 @@
         <div class="auth-card">
             <h1>Create your free account</h1>
             <p class="auth-sub">Paper-trade and learn the market by ear &mdash; your settings and progress, saved.</p>
+            @if (Model.HttpContext.RequestServices.GetService(typeof(AccessibleTrader.WebHost.Account.GuestSessions)) != null)
+            {
+                <p class="auth-sub" id="guest-carry-over">If you were using the chart as a guest, that setup is not carried over to your account.</p>
+            }
 
             @if (Model.Errors.Count > 0)
             {

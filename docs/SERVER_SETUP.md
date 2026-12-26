@@ -10,15 +10,29 @@ The same binary serves three modes, selected by flags/config:
 | Mode | Flag | Who | Path base | Auth | Persistence |
 |---|---|---|---|---|---|
 | **Local** | (none) | one user on their own machine | `/` | none | local single dir |
-| **Demo** | `--demo` (or `Demo:Enabled=true`) | anonymous public taste | `/app/` | none | none (ephemeral) |
-| **Hosted** | `--accounts` | logged-in paper-trading users | `/terminal/` | Identity login | per-user under the data root |
+| **Demo** | `--demo` (or `Demo:Enabled=true`) | anonymous, a few markets | `/app/` | none | none (ephemeral) |
+| **Hosted** | `--accounts` | signed-in users, and guests when `Accounts__Guests=true` | `/chart/` | Identity login | per-user (and per-guest) under the data root |
 
 `--demo` and `--accounts` are mutually exclusive deployments (run two services, or one).
-Outside both flags it's the plain single-user local app — unchanged.
+Outside both flags it's the plain single-user local app, unchanged. The public website runs
+only the hosted head, with guests on, at `/chart/`; the demo mode is still in the binary
+but the website no longer runs it, and `/terminal/` and `/app/` are 301 redirects to `/chart/`
+in nginx.
+
+**Guests (hosted).** Off unless `Accounts__Guests=true`, so a self-hosted server that turned
+accounts on stays login-only after an upgrade. With it on, a visitor who is not signed in gets
+the same chart as an account, keyed by a browser-session cookie (`att.guest`, 32 hex digits,
+HttpOnly, no expiry), with data under `{Accounts__DataRoot}/guests/{id}`, outside `users/`, so
+the leaderboard and account tools never see it. Guests cannot set up email, Telegram or webhook
+delivery and cannot import data files. At most `Accounts__MaxGuests` guests (default 40) have a
+tab open at once; a new guest past that is sent to `account/login?full=1`, and signing in
+always works. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
+has been written, or no tab closed, for `Accounts__GuestIdleHours` (default 2), and drops the
+guest's paper account from memory.
 
 The path base follows the mode. A `PathBase` configuration value (`PathBase=/anything`,
 env `PathBase`) overrides it in any mode; it exists so the browser test harness can run the
-local terminal under `/terminal/` the way production is served, and it is honoured on a
+local terminal under a prefix the way production is served, and it is honoured on a
 deployment too if you ever mount a head somewhere else. `App.razor` derives `<base href>`
 from the request's path base, so the two cannot disagree.
 
@@ -66,7 +80,7 @@ dotnet publish AccessibleTrader.WebHost/AccessibleTrader.WebHost.csproj \
 
 Smoke test after publish:
 ```bash
-curl -sf http://127.0.0.1:5150/terminal/_framework/blazor.web.js   # must be 200 (hosted)
+curl -sf http://127.0.0.1:5150/chart/_framework/blazor.web.js   # must be 200 (hosted)
 ```
 
 ## Deploy acceptance criteria
@@ -79,14 +93,14 @@ rather than only the deployment box knowing them.
 
 ```
 endpoints.json size                  ~107,800   (~93,700 = a WinExe build, will not boot)
-/app/_framework/blazor.web.js        200, ~200,500 bytes
-/app/_blazor/negotiate      POST →   JSON containing connectionToken
-/terminal/                       →   302 to /terminal/account/login
-/terminal/_blazor/negotiate POST →   401   (correct: auth required pre-login)
-/terminal/Account/Login      GET →   200
-/terminal/Account/Login     POST →   400, never 405
-manifest identical across dirs       md5sum matches on demo + terminal + publish
-systemctl NRestarts                  0 on both units
+/chart/_framework/blazor.web.js      200, ~200,500 bytes
+/chart/                          →   200 and a Set-Cookie att.guest (guests on)
+/chart/_blazor/negotiate    POST →   JSON containing connectionToken
+/chart/Account/Login         GET →   200
+/chart/Account/Login        POST →   400, never 405
+/terminal/x and /app/            →   301 to /chart/x and /chart/
+manifest identical across dirs       md5sum matches on terminal + publish
+systemctl NRestarts                  0
 journalctl -p err since deploy       empty
 browser harness                      128/128
 ```
@@ -123,7 +137,7 @@ one configuration among several — it is the only one.
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   -d 'Input.Email=x@y.z&Input.Password=nope' \
-  https://<host>/terminal/Account/Login
+  https://<host>/chart/Account/Login
 ```
 
 **Plugin trust lines differ by head, and that is normal.** The terminal loads plugins at boot
@@ -161,6 +175,9 @@ until it is fixed.
 | `Kestrel__Endpoints__Http__Url` | all | bind address, e.g. `http://127.0.0.1:5150` (behind nginx) |
 | `ASPNETCORE_ENVIRONMENT` | all | `Production` for deploys |
 | `Accounts__Enabled` | hosted | `true` (equivalent to `--accounts`) |
+| `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The three run modes*). Default `false`. |
+| `Accounts__MaxGuests` | hosted (optional) | most guests with a tab open at once; a new guest past it is sent to sign in. Default `40`. |
+| `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
 | `Demo__Enabled` | demo | `true` (equivalent to `--demo`): the locked-down public demo under `/app/` |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
 | `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
@@ -170,7 +187,7 @@ until it is fixed.
 | `FRED_APIKEY` | demo/hosted | server-side FRED key — unlocks the Economic market (CPI, NFP, GDP, unemployment, fed funds, yields). Read-only public research data. Falls back to `FRED_API_KEY`. |
 | `ACCOUNTS_SEED_EMAIL` / `ACCOUNTS_SEED_PASSWORD` | hosted (optional) | provision one owner/admin account at startup, bypassing the public password policy. Idempotent. |
 | `Accounts__OwnerEmail` | hosted (optional) | the account whose Web Push subscriptions receive operator notices (today: password-reset requests when no email service is configured). Defaults to `ACCOUNTS_SEED_EMAIL`. |
-| `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default `https://accessibletrader.com/terminal`. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
+| `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default `https://accessibletrader.com/chart`. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
 | `AccountEmail__Host` | hosted (optional) | SMTP relay host. Default `smtp-relay.brevo.com`. |
 | `AccountEmail__Port` | hosted (optional) | SMTP submission port. Default `587` with STARTTLS. |
 | `AccountEmail__User` | hosted (optional) | SMTP username. With no user/password the email service is off and account mail is not sent. |
@@ -219,8 +236,8 @@ opting in and setting a display name; emails and user ids are never written.
 `GET {PathBase}/account/status` (hosted only, anonymous) answers
 `{"signedIn": true|false, "displayName": "..."|null}` with `Cache-Control: no-store`. The
 public website uses it to show "My account" and "Sign out" instead of "Create your free
-account". It only works when the website and the terminal share a host (accessibletrader.com
-serves the terminal under `/terminal/` through `snippets/terminal-proxy.conf`), because the
+account". It only works when the website and the chart share a host (accessibletrader.com
+serves the chart under `/chart/` through `snippets/chart-proxy.conf`), because the
 session cookie is `__Host-` and goes only to the host that set it; the endpoint sends no CORS
 headers, so another site cannot read it. The user is looked up on every ask, so a deleted
 account reads as signed out. The display name is the only thing it reveals, never the email.
@@ -428,11 +445,15 @@ TWELVEDATA_APIKEY=xxxxxxxx
 # AccountEmail__User=your-brevo-smtp-login
 # AccountEmail__Password=your-brevo-smtp-key
 # AccountEmail__From=noreply@accessibletrader.com
-# Accounts__PublicBaseUrl=https://accessibletrader.com/terminal
+# Accounts__PublicBaseUrl=https://accessibletrader.com/chart
+# Guests (the public website turns them on)
+# Accounts__Guests=true
+# Accounts__MaxGuests=40
+# Accounts__GuestIdleHours=2
 ```
 Keep this file `0600` and owned by the service user.
-The demo is a parallel service with `--demo`, its own port (e.g. 5146), and
-`DEMO_TWELVEDATA_APIKEY`.
+A demo, if you want one, is a parallel service with `--demo`, its own port (e.g. 5146), and
+`DEMO_TWELVEDATA_APIKEY`. The public website no longer runs one.
 
 ## nginx reverse proxy
 
@@ -443,7 +464,8 @@ the WebSocket upgrade for the `/_blazor` SignalR circuit:
 
 ```nginx
 # in the trade.codyhurst.com server { } block
-location /terminal/ {
+location = /chart { return 301 /chart/; }
+location ^~ /chart/ {
     proxy_pass http://127.0.0.1:5150;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
@@ -454,7 +476,16 @@ location /terminal/ {
     limit_conn att_terminal 10;                        # per-IP connection cap
 }
 ```
-(`/app/` for the demo is the same shape on the demo's port.) The app *also* runs an
+The old addresses are permanent redirects, so bookmarks and emailed links keep working:
+
+```nginx
+location = /terminal { return 301 /chart/; }
+location ^~ /terminal/ { rewrite ^/terminal/(.*)$ /chart/$1 permanent; }
+location = /app { return 301 /chart/; }
+location ^~ /app/ { return 301 /chart/; }
+```
+
+The app *also* runs an
 in-process per-IP fixed-window rate limiter in accounts mode, so nginx `limit_conn` and
 the app limiter are belt-and-braces. Since 2026-07 the app limiter has two tiers per
 client IP (`AuthRateLimitPolicy`): 200 req / 10 s for general traffic, and a strict

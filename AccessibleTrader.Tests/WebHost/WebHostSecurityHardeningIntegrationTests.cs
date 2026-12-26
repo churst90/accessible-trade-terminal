@@ -102,7 +102,7 @@ public sealed class WebHostSecurityHardeningIntegrationTests : IDisposable
         await WebHostIntegration.SeedUserAsync(_factory, email, Password);
         using var client = WebHostIntegration.NewClient(_factory);
 
-        string url = "/terminal/account/login?returnUrl=" + Uri.EscapeDataString(returnUrl);
+        string url = "/chart/account/login?returnUrl=" + Uri.EscapeDataString(returnUrl);
         var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, url);
         var resp = await client.PostAsync(url, WebHostIntegration.Form(
             ("__RequestVerificationToken", token),
@@ -114,7 +114,7 @@ public sealed class WebHostSecurityHardeningIntegrationTests : IDisposable
 
         var location = resp.Headers.Location!.ToString();
         Assert.DoesNotContain("example.com", location, StringComparison.OrdinalIgnoreCase);
-        Assert.StartsWith("/terminal/", location, StringComparison.Ordinal);
+        Assert.StartsWith("/chart/", location, StringComparison.Ordinal);
     }
 
     /// <summary>The vacuity control: a legitimate local returnUrl must still be honoured.</summary>
@@ -125,8 +125,8 @@ public sealed class WebHostSecurityHardeningIntegrationTests : IDisposable
         await WebHostIntegration.SeedUserAsync(_factory, email, Password);
         using var client = WebHostIntegration.NewClient(_factory);
 
-        const string wanted = "/terminal/account/security";
-        string url = "/terminal/account/login?returnUrl=" + Uri.EscapeDataString(wanted);
+        const string wanted = "/chart/account/security";
+        string url = "/chart/account/login?returnUrl=" + Uri.EscapeDataString(wanted);
         var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, url);
         var resp = await client.PostAsync(url, WebHostIntegration.Form(
             ("__RequestVerificationToken", token),
@@ -147,7 +147,7 @@ public sealed class WebHostSecurityHardeningIntegrationTests : IDisposable
     {
         using var client = WebHostIntegration.NewClient(_factory);   // never signed in
 
-        var resp = await client.GetAsync("/terminal/Error");
+        var resp = await client.GetAsync("/chart/Error");
 
         Assert.Equal(HttpStatusCode.InternalServerError, resp.StatusCode);
         var body = await resp.Content.ReadAsStringAsync();
@@ -172,7 +172,7 @@ public sealed class WebHostSecurityHardeningIntegrationTests : IDisposable
         HttpResponseMessage? rejected = null;
         for (int attempt = 0; attempt <= AccessibleTrader.WebHost.Services.AuthRateLimitPolicy.AuthPermitLimit; attempt++)
         {
-            var resp = await client.PostAsync("/terminal/account/login",
+            var resp = await client.PostAsync("/chart/account/login",
                 WebHostIntegration.Form(("Input.Email", $"x{attempt}@example.test"), ("Input.Password", "nope")));
             if (resp.StatusCode == HttpStatusCode.TooManyRequests) { rejected = resp; break; }
         }
@@ -261,7 +261,7 @@ public sealed class WebHostDiagJournalIntegrationTests : IDisposable
                 .AddSpeech(spoken);
         }
 
-        var json = await client.GetStringAsync("/terminal/diag/journal");
+        var json = await client.GetStringAsync("/chart/diag/journal");
 
         Assert.Contains(spoken, json, StringComparison.Ordinal);
     }
@@ -290,7 +290,7 @@ public sealed class WebHostDiagJournalIntegrationTests : IDisposable
         Assert.Equal(HttpStatusCode.Found,
             (await WebHostIntegration.LoginAsync(bob, "diag-bob@example.test", Password)).StatusCode);
 
-        var json = await bob.GetStringAsync("/terminal/diag/journal");
+        var json = await bob.GetStringAsync("/chart/diag/journal");
 
         Assert.DoesNotContain(alicesPosition, json, StringComparison.Ordinal);
     }

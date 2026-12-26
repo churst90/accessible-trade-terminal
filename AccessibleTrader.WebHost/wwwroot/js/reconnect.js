@@ -135,7 +135,7 @@ window.terminalReconnect = (function () {
     function askVersion() {
         var mine = pageVersion();
         if (reloading || !mine || typeof fetch !== 'function') return Promise.resolve();
-        // Relative, so it resolves against <base href>: /terminal/healthz on the hosted site.
+        // Relative, so it resolves against <base href>: /chart/healthz on the hosted site.
         var opts = { cache: 'no-store' };
         if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(ASK_TIMEOUT_MS);
         return fetch('healthz', opts).then(function (r) {

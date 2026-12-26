@@ -207,7 +207,20 @@
     <StatusBar />
 
     <footer role="contentinfo" data-background-region class="app-footer">
-        <span>@Demo.FooterText</span>
+        @if (IsGuest)
+        {
+            @* A guest's footer says the setup is not kept and offers the two ways to keep it.
+               "Trading carries risk." stays: it is the same notice everyone else gets. *@
+            <span>Guest session: your setup is kept for this visit only. Trading carries risk.</span>
+            <ul class="app-footer-links" role="list">
+                <li><a href="account/login">Sign in</a></li>
+                <li><a href="account/register">Create a free account</a></li>
+            </ul>
+        }
+        else
+        {
+            <span>@Demo.FooterText</span>
+        }
     </footer>
 
 
@@ -216,6 +229,9 @@
 @inject AccessibleTrader.Core.Services.IEventBus _eventBus
 
 @code {
+    /// <summary>A visitor who is not signed in, on the hosted chart. See VisitorSession.</summary>
+    private bool IsGuest => VisitorSession.IsGuestIn(Services);
+
     /// <summary>The withdrawal release gate. Falls back to the shipped (closed) value when
     /// nothing is registered — see WithdrawalReleasePolicy.</summary>
     private bool WithdrawalsReleased =>

@@ -1716,8 +1716,7 @@ that must never be missed. F4 toggles the braille display on platforms that
 support one, and Shift+F4 opens Settings on its Braille tab, with focus already on it. None of these mutes persist —
 the terminal always starts with everything audible.
 
-One extra control exists on the public website versions (the demo and the
-hosted terminal), where the last speech hop is your browser: **Speech output
+One extra control exists on the website's chart, where the last speech hop is your browser: **Speech output
 on this device**. A browser cannot tell whether a screen reader is running, so
 on your first visit the terminal asks — let your screen reader do the talking,
 have the browser's voice read everything aloud, or both. Answering "screen
@@ -2164,9 +2163,9 @@ you which symbol it is for: *"It is for MSFT, not this chart. GP MSFT opens it."
 kept when you close the terminal: up to 3,000 headlines from the last 35 days (the newest 200 are
 listed).
 
-**On the hosted version.** Each person enters their own free Finnhub key in API Keys. A shared key
-on the server is not offered: Finnhub's terms do not allow its news to be passed on to others without
-its written permission. The SEC filings need no key and work for everyone.
+**On the website.** The headlines are SEC filings only, which need no key. The website has no API
+Keys dialog, so a Finnhub key cannot be added there, and a shared key on the server is not offered:
+Finnhub's terms do not allow its news to be passed on to others without its written permission.
 
 ### The calendar screen (Alt+E)
 
@@ -2474,7 +2473,7 @@ is still that command when typed in full, and it is listed first; while you are 
 the value matches come first and the command follows them in the list.
 
 **What each one says.** *"Loading BTCUSDT, 4 hours."* and then the load's own speech; already on
-it says *"Already on 4 hours."*; the public demo's refusal is *"Not in the public demo."* A
+it says *"Already on 4 hours."* A
 symbol that matches more than one place is never picked silently: *"BTC, 3 matches: MEXC BTCUSDT,
 MEXC BTCUSDC, Kraken XBTUSD."* — press Down to move onto the one you want, then Enter. An exact
 full symbol on the current venue runs on its own. A symbol from a watchlist brings its provider
@@ -5016,8 +5015,7 @@ History, Order log, and Order Book — and switching to one speaks its name and 
   it first, then the trigger, stop loss, take profit, leverage, reduce only, what is left,
   the profit or loss and the order number. **Filter by symbol or exchange** narrows the
   table as you type; **Save as CSV** saves what is shown. The table scrolls sideways
-  inside its own region. On the public web demo the tab is empty with a sentence saying
-  why: every visitor shares one paper account there, so it would show strangers' orders.
+  inside its own region.
 - **Balances** shows, for every asset you hold: the **free** and **locked**
   quantities, what the holding is **worth** in the account's quote currency, its
   **share** of the account as a percentage, and the **day's change**. Above the table
@@ -5525,7 +5523,7 @@ how a Bitcoin alert lands in your #btc Discord channel while a gold alert lands 
 it was created on and only evaluates there, so a BTC alert does not fire against
 whatever chart happens to be on screen (choose "any symbol" if you do want that).
 
-On the **hosted terminal**, alerts run only while your browser has the terminal open.
+On the **website**, alerts run only while your browser has the chart open.
 Alerts are not checked on the server and there are no browser notifications on the hosted
 site: it is a paper-only terminal, and an alert that arrives after you have closed the browser
 is not something you can act on there. Email, Telegram and webhook delivery all still work, from your open browser,
@@ -5561,7 +5559,7 @@ chart; see "The Pine Script tab" below), **C#**, **Running** (running strategies
 and **Strategy Lab**. Starting a strategy that places orders by itself asks you first,
 and Delete asks first. A strategy that could not be moved into the outline form is
 listed with "not migrated" after its name, and choosing it tells you why. The
-Strategies window is in the desktop app only; the website and the demo do not have it.
+Strategies window is in the desktop app only; the website does not have it.
 
 **The outline.** Choose a strategy in the Saved strategies list and its outline appears
 below it in five sections: Properties, Conditions, Entries, Exits and Limits. Each
@@ -5694,7 +5692,7 @@ whose `OnBar` returns a signal (there is an example to expand at the top of the 
 a **Strategy Name**, paste the code into **C# Code**, choose an **Execution mode**, either
 **Suggestion** (signal only, no auto-trade) or **Auto** (place orders automatically), and press
 **Compile & add custom strategy**. It is compiled and run in the same sandbox as custom
-indicators. The Strategies window is only in the desktop app: the website and the demo do not have
+indicators. The Strategies window is only in the desktop app: the website does not have
 it, because user code and automatic orders would run on the server. A script that places its own orders (limit and stop entries, through
 `IRunnableStrategy`) is not accepted in the app yet; you are told that it "cannot run in the
 sandboxed worker yet". Pine Script strategies run on the Pine Script tab instead (see "The Pine Script tab"
@@ -5777,7 +5775,7 @@ and never place orders; Ctrl+Alt+Shift+M reports the status of both.
 
 ### Custom indicators
 
-When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart: Pine scripts under the category **Pine Script**, C# indicators under **Custom**. You can also open the window with the toolbar's **Indicators** button, or from the Go bar: `SCR` opens the window and `PINE` opens it on the Pine Script tab. Custom indicators need the desktop app: the online demo and the hosted website do not offer them, because running your own code on a shared server is not safe.
+When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart: Pine scripts under the category **Pine Script**, C# indicators under **Custom**. You can also open the window with the toolbar's **Indicators** button, or from the Go bar: `SCR` opens the window and `PINE` opens it on the Pine Script tab. Custom indicators need the desktop app: the website does not offer them, because running your own code on a shared server is not safe.
 
 **The two tabs.** The window has two tabs, **Pine Script** and **C#**, and both tabs are the same panel. The only differences are which saved indicators the list shows, the language the source is checked as, and a few words. Both panels stay in the window, so switching tabs keeps your unsaved edits; the one you are not on is hidden, so a screen reader does not see it, and the two never share element ids. The tabs are a tablist named "Indicator languages"; only the selected tab is a Tab stop, and Left, Right, Home and End move between them.
 
@@ -6104,7 +6102,7 @@ chart and, with "Keep watching other tabs" on, the other open tabs, and nothing 
 on a symbol with no tab open is watched by nobody in the Mac app, and the Mac app
 has no tray and no minimise-to-tray. For browser-closed monitoring, run the local web host.
 
-The hosted website runs none of this: it is a paper-only terminal, its alerts evaluate only
+The website runs none of this: it is a paper-only terminal, its alerts evaluate only
 while your browser has it open, and it never shows a tray.
 
 ---
@@ -6122,7 +6120,7 @@ Press F12 for the settings dialog. It has up to twelve tabs: **General, Speech, 
 Sonification, Braille, Appearance, Keyboard, Plugins, License, Donate, Updates and About**.
 In the desktop app you have all twelve. In a browser the Braille tab is absent, because a
 Dot Pad connects to the machine running the terminal, never to the viewer's browser. On the
-hosted website and the demo, Plugins and Updates are absent too, so there are nine. Left and Right arrows move
+website, Plugins and Updates are absent too, so there are nine. Left and Right arrows move
 between them, and a **Search settings** box at the top jumps to any setting by name.
 
 **Save is what saves, and Escape is Cancel.** Every control in this dialog holds your change
@@ -6247,7 +6245,7 @@ on the network named there.
 #### Updates
 
 A copy of Accessible Trader you downloaded from the website or GitHub keeps itself current.
-The hosted website, the demo and a copy run from source never update themselves and have no
+The website and a copy run from source never update themselves and have no
 Updates tab.
 
 **When it checks.** At startup and then every hour, the terminal reads a small file on
@@ -6751,8 +6749,8 @@ from the protocol the BRLTTY project documents, because the vendor's Linux libra
 no graphics support. **The Linux driver has not been tried on a real Dot Pad yet.** It
 looks only at a Dot Pad's own USB serial port, and BRLTTY, if it is running, may have
 taken the Dot Pad first: stop it (for example `sudo systemctl stop brltty`), then unplug
-the Dot Pad and plug it back in. The website's hosted terminal and its demo never drive
-a Dot Pad, because the computer running them is not yours.
+the Dot Pad and plug it back in. The website's chart never drives
+a Dot Pad, because the computer running it is not yours.
 
 ### Turning it on
 
@@ -6846,7 +6844,7 @@ the web host.
   you trouble, the macOS web host download is the same terminal in your browser.
 - **Linux (web host, in a browser)** — works with Orca and other browser-compatible
   screen readers, with audio routed to your system through PipeWire or PulseAudio (or,
-  on a remote/demo deployment, streamed to the browser).
+  on a remote deployment such as the website, streamed to the browser).
 
 ### Which version to use
 
@@ -6857,7 +6855,7 @@ lowest-latency native audio, a chart that redraws at full speed, and your creden
 held in the operating system's own keychain. **On Linux, use the web host** — there is
 no native Linux build, and the web host is an excellent first-class client, speaking
 through Orca and playing through PipeWire or PulseAudio; it is also what powers the
-public chart demo on the website. **On a phone or tablet**, open the website's terminal in
+chart on the website. **On a phone or tablet**, open the website's chart in
 the browser: the mobile apps are not ready yet.
 
 Two capabilities tip the balance toward the native Windows app in particular. The
@@ -6921,10 +6919,30 @@ using, so it self-documents per platform.
 
 ---
 
-### Your account on the hosted terminal
+### The chart on the website, with or without an account
 
-The hosted terminal (the logged-in `--accounts` build at
-`accessibletrader.com/terminal`) has its own account page. Open **Settings** (F12),
+The website's chart is at `accessibletrader.com/chart/`, the same address whether you are
+signed in or not (the old `/terminal/` and `/app/` addresses lead there). It is the same
+terminal as the web host, paper trading only, without the parts that would run your own code
+or hold your keys on a shared server: API Keys, custom indicators and scripts, strategies, the AI
+analyst, plugins and updates.
+
+**As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
+tools, paper trading and spoken alerts as an account. On your first visit you hear that you are
+using the chart as a guest, and that F12 opens Settings, where you can sign in. Your setup is kept
+for that visit: a reload or a second tab keeps it. Closing your browser ends the visit, and the
+setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot
+import data files in My Data, and is not on the leaderboard. When the server is busy, a new
+guest is taken to the sign-in page and told the guest chart is full; signing in always works.
+Signing in starts with your account's own setup: a guest's setup is not carried over.
+
+**Settings (F12), General, Account** has **Sign in** and **Create a free account** for a guest,
+and **Your account** and **Sign out** when you are signed in. The same links are at the foot of
+the page.
+
+### Your account on the website
+
+The website's chart has an account page for signed-in users. Open **Settings** (F12),
 then the **General** tab, then **Your account**; the same page is at
 `/account/manage`, and there is a **Your account** link on the Account security page.
 At the top it offers **Back to the terminal** and **Account security**.

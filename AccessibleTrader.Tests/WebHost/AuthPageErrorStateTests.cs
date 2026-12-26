@@ -72,10 +72,10 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
 
     public static TheoryData<string> AnonymousPages => new()
     {
-        "/terminal/account/login",
-        "/terminal/account/register",
-        "/terminal/account/forgotpassword",
-        "/terminal/account/resetpassword?email=a@b.test&token=x",
+        "/chart/account/login",
+        "/chart/account/register",
+        "/chart/account/forgotpassword",
+        "/chart/account/resetpassword?email=a@b.test&token=x",
     };
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         // rule marks "Keep me signed in" — a plain bool — as a mandatory checkbox. That is
         // both false and unsatisfiable: the user cannot make an unchecked box "filled in".
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/login"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/login"));
 
         var remember = Field(doc, "Input.RememberMe");
         Assert.Null(remember.GetAttribute("aria-required"));
@@ -129,7 +129,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         // case reddens the moment Website becomes a non-nullable string, which is the
         // refactor that would actually reintroduce the defect. Proved red that way.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/register"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/register"));
 
         var pot = Field(doc, "Website");
         Assert.Equal("-1", pot.GetAttribute("tabindex"));
@@ -142,7 +142,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
     public async Task A_clean_page_marks_nothing_invalid_and_opens_on_the_first_field()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/login"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/login"));
 
         Assert.Empty(doc.QuerySelectorAll("[aria-invalid]"));
         Assert.DoesNotContain("Error:", doc.Title);
@@ -157,10 +157,10 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
     public async Task A_rejected_field_is_marked_invalid_and_is_where_the_page_opens()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/login");
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/login");
 
         // A password with no email. The email is the field that fails.
-        var resp = await client.PostAsync("/terminal/account/login", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/chart/account/login", WebHostIntegration.Form(
             ("__RequestVerificationToken", token),
             ("Input.Email", ""),
             ("Input.Password", Password)));
@@ -197,9 +197,9 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         // the case that was broken: an unconditional autofocus on Email dropped the user
         // into Email no matter which field the server rejected.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/register");
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/register");
 
-        var resp = await client.PostAsync("/terminal/account/register", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/chart/account/register", WebHostIntegration.Form(
             ("__RequestVerificationToken", token),
             ("Input.Email", "someone@example.test"),
             ("Input.Password", "short"),          // fails the 10-character minimum
@@ -222,7 +222,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         // pointed the password field at "pw-hint pw-err", so a user who had just failed
         // heard the twelve-word password policy before being told what went wrong.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/register"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/register"));
 
         var described = Field(doc, "Input.Password").GetAttribute("aria-describedby");
         Assert.Equal("pw-err pw-hint", described);
@@ -277,9 +277,9 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         Assert.Equal(HttpStatusCode.Found,
             (await WebHostIntegration.LoginAsync(client, email, Password)).StatusCode);
 
-        var page = await client.GetAsync("/terminal/account/enable2fa");
+        var page = await client.GetAsync("/chart/account/enable2fa");
         var html = await page.Content.ReadAsStringAsync();
-        var resp = await client.PostAsync("/terminal/account/enable2fa", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/chart/account/enable2fa", WebHostIntegration.Form(
             ("__RequestVerificationToken", WebHostIntegration.ExtractAntiforgeryToken(html)),
             ("Input.Code", "")));            // empty: [Required] fails
         var doc = await ParseAsync(resp);
@@ -309,7 +309,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         // shape of the error-box defect, on the confirmation a blind user most needs after
         // a reset.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/login?reset=1"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/login?reset=1"));
 
         var note = doc.QuerySelector(".auth-note");
         Assert.NotNull(note);
@@ -341,7 +341,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         // IDREF is handled differently by every screen reader, and an empty description
         // is announced as nothing — but it is plain text.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/login"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/login"));
 
         foreach (var span in doc.QuerySelectorAll(".field-error"))
         {
@@ -371,7 +371,7 @@ public sealed class AuthPageErrorStateTests : IClassFixture<HostedWebHostFixture
         Assert.Equal(HttpStatusCode.Found,
             (await WebHostIntegration.LoginAsync(client, email, Password)).StatusCode);
 
-        var doc = await ParseAsync(await client.GetAsync("/terminal/account/security"));
+        var doc = await ParseAsync(await client.GetAsync("/chart/account/security"));
 
         // Two-factor is off for a fresh user, so the password-confirm forms are not
         // rendered; the page still has to be reachable and clean.

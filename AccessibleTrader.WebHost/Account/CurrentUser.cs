@@ -21,6 +21,12 @@ namespace AccessibleTrader.WebHost.Account
         /// authenticated, or "anon" for anonymous/demo circuits (non-persistent).
         /// </summary>
         string DataKey { get; }
+
+        /// <summary>
+        /// A visitor who is not signed in, on a server that lets guests in. Their data key is
+        /// "guest-" plus the session cookie's value, and their folder is under guests/, not users/.
+        /// </summary>
+        bool IsGuest => false;
     }
 
     /// <summary>
@@ -65,7 +71,25 @@ namespace AccessibleTrader.WebHost.Account
 
         public bool IsAuthenticated => !string.IsNullOrEmpty(Resolve());
         public string? UserId => Resolve();
-        public string DataKey => Resolve() is { Length: > 0 } id ? id : "anon";
+        public string DataKey => Resolve() is { Length: > 0 } id ? id : _guestKey ?? "anon";
+
+        /// <summary>The prefix every guest data key starts with. Identity ids are GUIDs, so the two never meet.</summary>
+        public const string GuestPrefix = "guest-";
+
+        private string? _guestKey;
+
+        public bool IsGuest => _guestKey != null && !IsAuthenticated;
+
+        /// <summary>
+        /// Makes this circuit a guest's, keyed by the browser session's guest id. Called by the
+        /// circuit handler after <see cref="Set"/>(null), and only when the server lets guests in.
+        /// </summary>
+        public void SetGuest(string guestId)
+        {
+            _explicitlySet = true;
+            _explicitUserId = null;
+            _guestKey = GuestPrefix + guestId;
+        }
 
         /// <summary>Set once per circuit by the circuit handler. Null = anonymous.</summary>
         public void Set(string? userId)

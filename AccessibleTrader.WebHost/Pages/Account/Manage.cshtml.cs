@@ -543,7 +543,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
         // ── Helpers ──────────────────────────────────────────────────────────
 
         private string PublicBaseUrl =>
-            (_config["Accounts:PublicBaseUrl"] ?? "https://accessibletrader.com/terminal").TrimEnd('/');
+            (_config["Accounts:PublicBaseUrl"] ?? "https://accessibletrader.com/chart").TrimEnd('/');
 
         private string DataRoot => string.IsNullOrWhiteSpace(_config["Accounts:DataRoot"])
             ? new WebHostPathService().AppDataDirectory

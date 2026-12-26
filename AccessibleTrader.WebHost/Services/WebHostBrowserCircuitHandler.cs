@@ -41,6 +41,8 @@ namespace AccessibleTrader.WebHost.Services
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _circuitsByUser
             = new(StringComparer.Ordinal);
         private string? _userKey;
+        private string? _guestId;
+        private GuestSessions? _guests;
 
         /// <summary>Live circuits currently held by this user (0 when offline).</summary>
         internal static int ActiveCircuitsForUser(string userKey) =>
@@ -180,6 +182,19 @@ namespace AccessibleTrader.WebHost.Services
                         {
                             _userKey = current.DataKey;
                             _circuitsByUser.AddOrUpdate(_userKey, 1, (_, n) => n + 1);
+                        }
+                        else if (_scope.GetService<GuestSessions>() is { Options.Enabled: true } guests)
+                        {
+                            // A guest: keyed by the browser-session cookie the gate gave this
+                            // browser, so a reload finds the same setup. No cookie (blocked, or a
+                            // client that never loaded the page) means a guest for this tab only.
+                            string id = GuestCookie.Read(_scope.GetService<IHttpContextAccessor>()?.HttpContext)
+                                ?? GuestCookie.NewId();
+                            current.SetGuest(id);
+                            guests.Opened(id);
+                            _guestId = id;
+                            _guests = guests;
+                            _scope.GetService<VisitorSession>()?.MarkGuest(announce: guests.FirstAnnouncement(id));
                         }
                     }
                 }
@@ -492,6 +507,12 @@ namespace AccessibleTrader.WebHost.Services
                     }
                     else if (_circuitsByUser.TryUpdate(key, n - 1, n)) break;
                 }
+            }
+
+            if (_guestId != null)
+            {
+                _guests?.Closed(_guestId, DateTime.UtcNow);
+                _guestId = null;
             }
 
             // Final session snapshot before the circuit's scoped services die —

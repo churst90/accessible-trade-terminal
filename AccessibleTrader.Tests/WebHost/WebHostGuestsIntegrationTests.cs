@@ -1,0 +1,109 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace AccessibleTrader.Tests.WebHost;
+
+/// <summary>
+/// The real hosted head with <c>Accounts:Guests</c> on: anyone opens /chart and gets a guest
+/// cookie, the account pages tell a guest their setup is not carried over, and what was
+/// sign-in-only stays so. With guests off (the default) the head is unchanged, which
+/// <see cref="WebHostHostedAccountsIntegrationTests"/> covers: an anonymous visitor goes to sign in.
+/// </summary>
+[Collection("ProviderCredentialBridge")]
+public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsIntegrationTests.GuestsFixture>
+{
+    public sealed class GuestsFixture : IDisposable
+    {
+        private readonly PluginBridgeScope _bridges = new();
+        public string DataRoot { get; } = TestTemp.NewDir("att-webhost-guests-");
+        public WebApplicationFactory<WebHostDemoMode> Factory { get; }
+
+        public GuestsFixture() =>
+            Factory = WebHostIntegration.HostedFactory(DataRoot)
+                .WithWebHostBuilder(b => b.UseSetting("Accounts:Guests", "true"));
+
+        public void Dispose()
+        {
+            Factory.Dispose();
+            _bridges.Dispose();
+            try { Directory.Delete(DataRoot, recursive: true); } catch { }
+        }
+    }
+
+    private readonly GuestsFixture _host;
+    public WebHostGuestsIntegrationTests(GuestsFixture host) => _host = host;
+
+    [Fact]
+    public async Task An_anonymous_visitor_gets_the_chart_and_a_browser_session_guest_cookie()
+    {
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var resp = await client.GetAsync("/chart/");
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var cookie = Assert.Single(resp.Headers.GetValues("Set-Cookie"), c => c.StartsWith("att.guest=", StringComparison.Ordinal));
+        Assert.DoesNotContain("expires", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task The_sign_in_and_register_pages_say_a_guest_setup_is_not_carried_over()
+    {
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        foreach (var page in new[] { "/chart/account/login", "/chart/account/register" })
+        {
+            var html = await (await client.GetAsync(page)).Content.ReadAsStringAsync();
+            Assert.Contains("id=\"guest-carry-over\"", html);
+            Assert.DoesNotContain("id=\"guest-full\"", html);
+        }
+    }
+
+    [Fact]
+    public async Task Sent_here_because_the_guest_places_are_full_the_page_says_so_and_offers_a_way_back()
+    {
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var html = await (await client.GetAsync("/chart/account/login?full=1")).Content.ReadAsStringAsync();
+
+        Assert.Contains("The guest chart is full right now.", html);
+        Assert.Contains(">Try the guest chart again</a>", html);
+
+        // The visitor did not ask for this page: the notice takes the opening focus, ahead of
+        // the email field, so a screen reader starts on it.
+        var notice = System.Text.RegularExpressions.Regex.Match(html, @"<div[^>]*id=""guest-full""[^>]*>");
+        Assert.True(notice.Success, "no guest-full notice element");
+        Assert.Contains("autofocus", notice.Value);
+        Assert.Contains("role=\"status\"", notice.Value);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, @"\sautofocus(?=[\s=/>])"));   // not the email field too
+
+        // Create account once, at the bottom where every visitor finds it.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, ">Create a free account</a>"));
+    }
+
+    [Fact]
+    public async Task A_failed_sign_in_from_the_full_page_opens_on_its_error_not_the_full_notice()
+    {
+        // The form posts back to the same address, ?full=1 and all. The error is what the
+        // visitor needs to hear, so the full notice must not render and take the focus first.
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/login?full=1");
+        var resp = await client.PostAsync("/chart/account/login?full=1", WebHostIntegration.Form(
+            ("__RequestVerificationToken", token),
+            ("Input.Email", "nobody@example.com"),
+            ("Input.Password", "not-the-password-1")));
+        var html = await resp.Content.ReadAsStringAsync();
+
+        var error = System.Text.RegularExpressions.Regex.Match(html, @"<div[^>]*class=""auth-error""[^>]*>");
+        Assert.True(error.Success, "the failed sign-in rendered no error box");
+        Assert.Contains("autofocus", error.Value);
+        Assert.DoesNotContain("id=\"guest-full\"", html);
+    }
+
+    [Fact]
+    public async Task Push_stays_for_signed_in_users_when_guests_are_on()
+    {
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var key = await client.GetAsync("/chart/push/vapid-public-key");
+        Assert.Equal(HttpStatusCode.Found, key.StatusCode);
+        Assert.StartsWith("/chart/account/login", key.Headers.Location!.AbsolutePath);
+    }
+}

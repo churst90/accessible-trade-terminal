@@ -31,10 +31,10 @@ public sealed class WebHostTwoFactorIntegrationTests : IClassFixture<HostedWebHo
     public async Task Enable2fa_requires_a_signed_in_user()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/terminal/account/enable2fa");
+        var resp = await client.GetAsync("/chart/account/enable2fa");
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.StartsWith("/terminal/account/login", resp.Headers.Location!.AbsolutePath);
+        Assert.StartsWith("/chart/account/login", resp.Headers.Location!.AbsolutePath);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class WebHostTwoFactorIntegrationTests : IClassFixture<HostedWebHo
     {
         // No pending first factor (no TwoFactorUserId cookie) → nothing to challenge.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/terminal/account/loginwith2fa");
+        var resp = await client.GetAsync("/chart/account/loginwith2fa");
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
         Assert.EndsWith("/account/login", resp.Headers.Location!.OriginalString);
@@ -59,7 +59,7 @@ public sealed class WebHostTwoFactorIntegrationTests : IClassFixture<HostedWebHo
         var login = await WebHostIntegration.LoginAsync(enrollClient, email, Password);
         Assert.Equal(HttpStatusCode.Found, login.StatusCode);
 
-        var enrollPage = await enrollClient.GetAsync("/terminal/account/enable2fa");
+        var enrollPage = await enrollClient.GetAsync("/chart/account/enable2fa");
         Assert.Equal(HttpStatusCode.OK, enrollPage.StatusCode);
         var enrollHtml = await enrollPage.Content.ReadAsStringAsync();
 
@@ -67,7 +67,7 @@ public sealed class WebHostTwoFactorIntegrationTests : IClassFixture<HostedWebHo
         Assert.True(keyMatch.Success, "enable2fa page shows no shared key");
         string sharedKey = keyMatch.Groups[1].Value; // grouped-in-fours; Base32Decode skips the spaces
 
-        var confirm = await enrollClient.PostAsync("/terminal/account/enable2fa", WebHostIntegration.Form(
+        var confirm = await enrollClient.PostAsync("/chart/account/enable2fa", WebHostIntegration.Form(
             ("__RequestVerificationToken", WebHostIntegration.ExtractAntiforgeryToken(enrollHtml)),
             ("Input.Code", HostedAccountsTwoFactorTests.ComputeTotp(sharedKey, DateTimeOffset.UtcNow))));
         Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
@@ -90,37 +90,37 @@ public sealed class WebHostTwoFactorIntegrationTests : IClassFixture<HostedWebHo
         Assert.False(WebHostIntegration.SetsAuthCookie(secondLogin),
             "the first factor alone must not issue the session cookie");
 
-        var challenge = await totpClient.GetAsync("/terminal/account/loginwith2fa");
+        var challenge = await totpClient.GetAsync("/chart/account/loginwith2fa");
         Assert.Equal(HttpStatusCode.OK, challenge.StatusCode);
         var challengeHtml = await challenge.Content.ReadAsStringAsync();
 
-        var wrong = await totpClient.PostAsync("/terminal/account/loginwith2fa", WebHostIntegration.Form(
+        var wrong = await totpClient.PostAsync("/chart/account/loginwith2fa", WebHostIntegration.Form(
             ("__RequestVerificationToken", WebHostIntegration.ExtractAntiforgeryToken(challengeHtml)),
             ("RememberMe", "false"),
             ("Input.Code", "000000")));
         Assert.Equal(HttpStatusCode.OK, wrong.StatusCode);
         Assert.Contains("code didn", await wrong.Content.ReadAsStringAsync()); // generic error, no oracle
 
-        var retryHtml = await (await totpClient.GetAsync("/terminal/account/loginwith2fa")).Content.ReadAsStringAsync();
-        var right = await totpClient.PostAsync("/terminal/account/loginwith2fa", WebHostIntegration.Form(
+        var retryHtml = await (await totpClient.GetAsync("/chart/account/loginwith2fa")).Content.ReadAsStringAsync();
+        var right = await totpClient.PostAsync("/chart/account/loginwith2fa", WebHostIntegration.Form(
             ("__RequestVerificationToken", WebHostIntegration.ExtractAntiforgeryToken(retryHtml)),
             ("RememberMe", "false"),
             ("Input.Code", HostedAccountsTwoFactorTests.ComputeTotp(sharedKey, DateTimeOffset.UtcNow))));
         Assert.Equal(HttpStatusCode.Found, right.StatusCode);
         Assert.True(WebHostIntegration.SetsAuthCookie(right));
         Assert.Equal(HttpStatusCode.OK,
-            (await totpClient.GetAsync("/terminal/push/vapid-public-key")).StatusCode);
+            (await totpClient.GetAsync("/chart/push/vapid-public-key")).StatusCode);
 
         // ── Recovery code completes sign-in once, and only once ──
         using var recoveryClient = WebHostIntegration.NewClient(_host.Factory);
         var thirdLogin = await WebHostIntegration.LoginAsync(recoveryClient, email, Password);
         Assert.Contains("/account/loginwith2fa", thirdLogin.Headers.Location!.OriginalString);
 
-        var recoveryPage = await recoveryClient.GetAsync("/terminal/account/loginwithrecovery");
+        var recoveryPage = await recoveryClient.GetAsync("/chart/account/loginwithrecovery");
         Assert.Equal(HttpStatusCode.OK, recoveryPage.StatusCode);
         var recoveryHtml = await recoveryPage.Content.ReadAsStringAsync();
 
-        var redeemed = await recoveryClient.PostAsync("/terminal/account/loginwithrecovery", WebHostIntegration.Form(
+        var redeemed = await recoveryClient.PostAsync("/chart/account/loginwithrecovery", WebHostIntegration.Form(
             ("__RequestVerificationToken", WebHostIntegration.ExtractAntiforgeryToken(recoveryHtml)),
             ("Input.RecoveryCode", recoveryCodes[0])));
         Assert.Equal(HttpStatusCode.Found, redeemed.StatusCode);
@@ -130,8 +130,8 @@ public sealed class WebHostTwoFactorIntegrationTests : IClassFixture<HostedWebHo
         var fourthLogin = await WebHostIntegration.LoginAsync(replayClient, email, Password);
         Assert.Contains("/account/loginwith2fa", fourthLogin.Headers.Location!.OriginalString);
 
-        var replayHtml = await (await replayClient.GetAsync("/terminal/account/loginwithrecovery")).Content.ReadAsStringAsync();
-        var replay = await replayClient.PostAsync("/terminal/account/loginwithrecovery", WebHostIntegration.Form(
+        var replayHtml = await (await replayClient.GetAsync("/chart/account/loginwithrecovery")).Content.ReadAsStringAsync();
+        var replay = await replayClient.PostAsync("/chart/account/loginwithrecovery", WebHostIntegration.Form(
             ("__RequestVerificationToken", WebHostIntegration.ExtractAntiforgeryToken(replayHtml)),
             ("Input.RecoveryCode", recoveryCodes[0])));
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);

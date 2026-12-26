@@ -104,6 +104,20 @@ html, body {
     align-items: center;
 }
 
+/* A guest's two account links, after the footer text. Underlined so they read as links without colour. */
+.app-footer-links {
+    list-style: none;
+    display: flex;
+    gap: 12px;
+    margin: 0 0 0 12px;
+    padding: 0;
+}
+
+.app-footer-links a {
+    color: var(--text-on-surface);
+    text-decoration: underline;
+}
+
 /* ── Toolbars ──────────────────────────────────────────────────────────────── */
 
 .toolbar {
@@ -420,10 +434,22 @@ button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-[tabindex]:focus-visible {
+[tabindex]:focus-visible,
+a:focus-visible {
     outline: var(--focus-outline);
     outline-offset: 2px;
 }
+
+/* Links in dialogs (Account group, Alert delivery, My Data, release notes, licence). Without a
+   rule they took the browser's dark blue, about 2:1 on a dark panel. The theme's own text colour,
+   underlined so a link is told from text without colour. */
+.modal-content a,
+.modal-content a:visited {
+    color: var(--text-on-surface);
+    text-decoration: underline;
+}
+
+.modal-content a:hover { text-decoration-thickness: 2px; }
 
 /* The chart is the application's primary control and the gate for every single-letter
    command, and it had NO focus indicator at all: an inline `outline: none` on

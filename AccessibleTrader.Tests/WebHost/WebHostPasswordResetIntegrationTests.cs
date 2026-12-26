@@ -50,10 +50,10 @@ public sealed class WebHostPasswordResetIntegrationTests : IClassFixture<HostedW
 
         using var client = WebHostIntegration.NewClient(_host.Factory);
         var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(
-            client, "/terminal/account/resetpassword?email=" + Uri.EscapeDataString(email)
+            client, "/chart/account/resetpassword?email=" + Uri.EscapeDataString(email)
                   + "&token=" + Uri.EscapeDataString(resetToken));
 
-        var resp = await client.PostAsync("/terminal/account/resetpassword", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/chart/account/resetpassword", WebHostIntegration.Form(
             ("__RequestVerificationToken", pageToken),
             ("Input.Email", email),
             ("Input.Token", resetToken),
@@ -90,8 +90,8 @@ public sealed class WebHostPasswordResetIntegrationTests : IClassFixture<HostedW
         }
 
         // Known email, garbage token.
-        var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/resetpassword");
-        var badToken = await client.PostAsync("/terminal/account/resetpassword", WebHostIntegration.Form(
+        var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/resetpassword");
+        var badToken = await client.PostAsync("/chart/account/resetpassword", WebHostIntegration.Form(
             ("__RequestVerificationToken", pageToken),
             ("Input.Email", email),
             ("Input.Token", "not-a-real-token"),
@@ -101,8 +101,8 @@ public sealed class WebHostPasswordResetIntegrationTests : IClassFixture<HostedW
         var badTokenHtml = ExpectFailure(await badToken.Content.ReadAsStringAsync());
 
         // Unknown email — byte-for-byte the same generic message (no oracle).
-        var pageToken2 = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/resetpassword");
-        var unknown = await client.PostAsync("/terminal/account/resetpassword", WebHostIntegration.Form(
+        var pageToken2 = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/resetpassword");
+        var unknown = await client.PostAsync("/chart/account/resetpassword", WebHostIntegration.Form(
             ("__RequestVerificationToken", pageToken2),
             ("Input.Email", "nobody@example.test"),
             ("Input.Token", "not-a-real-token"),
@@ -117,9 +117,9 @@ public sealed class WebHostPasswordResetIntegrationTests : IClassFixture<HostedW
     public async Task Forgot_password_acknowledges_without_confirming_the_account_exists()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/forgotpassword");
+        var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/forgotpassword");
 
-        var resp = await client.PostAsync("/terminal/account/forgotpassword", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/chart/account/forgotpassword", WebHostIntegration.Form(
             ("__RequestVerificationToken", pageToken),
             ("Input.Email", "whoever@example.test")));
 
@@ -167,8 +167,8 @@ public sealed class WebHostPasswordResetIntegrationTests : IClassFixture<HostedW
             var ownerUser = await WebHostIntegration.SeedUserAsync(factory, owner, OldPassword);
 
             using var client = WebHostIntegration.NewClient(factory);
-            var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/forgotpassword");
-            var resp = await client.PostAsync("/terminal/account/forgotpassword", WebHostIntegration.Form(
+            var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/forgotpassword");
+            var resp = await client.PostAsync("/chart/account/forgotpassword", WebHostIntegration.Form(
                 ("__RequestVerificationToken", pageToken),
                 ("Input.Email", "stranded@example.test")));
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
@@ -189,9 +189,9 @@ public sealed class WebHostPasswordResetIntegrationTests : IClassFixture<HostedW
         // answer because the operator side is unconfigured — the visitor sees the same neutral
         // page, and the journal carries the request.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/forgotpassword");
+        var pageToken = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/forgotpassword");
 
-        var resp = await client.PostAsync("/terminal/account/forgotpassword", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/chart/account/forgotpassword", WebHostIntegration.Form(
             ("__RequestVerificationToken", pageToken),
             ("Input.Email", "nobody-home@example.test")));
 
