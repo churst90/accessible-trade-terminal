@@ -789,7 +789,8 @@ public sealed class OutlineStrategy : ITradingStrategy, IRunnableStrategy, IRead
             double at = entry.Order == OutlineOrderType.Market ? close : price;
             if (at <= 0 || double.IsNaN(at)) return null;
             return TradingViewSizing.PercentOfEquityQuantity(
-                ctx.Equity, ctx.OpenTrades.Select(t => (t.Side, t.EntryPrice, t.Quantity)), at, pct, Properties);
+                ctx.Equity, ctx.OpenTrades.Select(t => (t.Side, t.EntryPrice, t.Quantity)), at, pct, Properties,
+                entry.Order == OutlineOrderType.Market ? entry.Side : null);
         }
         if (price <= 0 || double.IsNaN(price)) return null;
         return ctx.Equity * pct / 100.0 / price;

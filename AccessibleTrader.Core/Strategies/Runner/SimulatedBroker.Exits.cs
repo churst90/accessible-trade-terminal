@@ -43,14 +43,26 @@ internal sealed partial class SimulatedBroker
         current is not double c ? candidate : (Buy(lot) ? Math.Max(c, candidate) : Math.Min(c, candidate));
 
     /// <summary>How much of the lot a leg covers when it fills.</summary>
-    private static double LegSize(ExitLeg leg, Lot lot)
+    private double LegSize(ExitLeg leg, Lot lot)
     {
+        if (WholeOwnExit(leg.Spec)) return Math.Min(OwnLeft(lot), _lots.Sum(l => l.Remaining));
         double size = leg.Spec.Quantity
             ?? (leg.Spec.Portion >= 1.0
                 ? lot.Remaining
                 : ManagedExitRules.CloseQuantity(lot.Remaining, lot.InitialQty, leg.Spec.Portion));
         return Math.Min(size, lot.Remaining);
     }
+
+    /// <summary>
+    /// TradingView, first in, first out: an exit for the whole entry is the entry's own quantity less
+    /// what its exits have filled, taken from the oldest trades, whoever's they are. One that has filled
+    /// all of it is used up and is not given again (probe p7: "XL2" took 1 of "L" and 0.5 of "L2", the
+    /// rest of L2 had no exit after; "XL" then closed 1 though 0.5 of L was left).
+    /// </summary>
+    private bool WholeOwnExit(ExitOrder spec) =>
+        _fill.Rules == FillRules.TradingView && _props.CloseOldestFirst && spec.Quantity == null && spec.Portion >= 1.0;
+
+    private static double OwnLeft(Lot lot) => Math.Max(0.0, lot.InitialQty - lot.ExitedOwn);
 
     private static string StopReason(ExitLeg leg) =>
         leg.Moved ? "Breakeven stop" : leg.Trailing ? "Trailing stop hit" : "Stop hit";
@@ -129,6 +141,7 @@ internal sealed partial class SimulatedBroker
                     orderShare: take / qty);
                 want -= take;
             }
+            lot.ExitedOwn += qty;
         }
         else
         {

@@ -65,7 +65,7 @@ internal sealed partial class SimulatedBroker
             BarsInTrade: index - lot.BarIndex, FeatureSnapshot: lot.Snapshot));
 
         // One closed trade per exit fill: the part of the entry this fill closed, after its costs.
-        ExcursionsToExit(lot, bar, price);
+        ExcursionsToExit(lot, index, bar, price);
         var (runup, drawdown) = Extremes(lot, qty, entryShare);
         _closedInfo.Add(new TradeInfo(
             lot.Id, lot.Side, qty, lot.EntryPrice, lot.Time, price, bar.Date, pnl - entryShare,
@@ -79,7 +79,12 @@ internal sealed partial class SimulatedBroker
         if (lot.Remaining <= ManagedExitRules.QuantityEpsilon)
         {
             _lots.Remove(lot);
-            _legs.RemoveAll(l => l.Lot == lot);
+            // Under the TradingView rules an exit for the whole entry that still has some of its own
+            // quantity to fill keeps working while the position lasts, though other exits, first in,
+            // first out, closed its trade (probe p7: "XL" took all of "L2", then L2's "XL2" closed
+            // the rest of "L").
+            _legs.RemoveAll(l => l.Lot == lot && !(_lots.Count > 0 && WholeOwnExit(l.Spec) && OwnLeft(lot) > ManagedExitRules.QuantityEpsilon));
+            if (_lots.Count == 0) _legs.RemoveAll(l => l.Lot != null);
         }
 
         TrackFillExtremes(price);
@@ -121,7 +126,7 @@ internal sealed partial class SimulatedBroker
         double marked = _equity + unrealised;
         _openProfit = unrealised;
         SampleDrawdown(marked);
-        MarkExtremes(bar);
+        MarkExtremes(index, bar);
 
         var point = new EquityPoint(bar.Date, index == 0 ? _equity : marked);
         // A bar can be marked twice (fills at the close come after the first mark); the later one stands.

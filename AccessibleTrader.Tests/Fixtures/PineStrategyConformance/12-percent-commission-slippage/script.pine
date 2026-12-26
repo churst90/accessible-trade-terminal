@@ -1,0 +1,11 @@
+//@version=6
+strategy("ATT p8a-pct-slip", overlay=false, initial_capital=100000, default_qty_type=strategy.percent_of_equity, default_qty_value=30, commission_type=strategy.commission.percent, commission_value=0.1, slippage=5, margin_long=0, margin_short=0)
+k = bar_index % 10
+if k == 0
+    strategy.entry("L", strategy.long)
+if k == 4 or k == 9
+    strategy.close_all()
+if k == 5
+    strategy.entry("S", strategy.short)
+plot(strategy.equity, "eq")
+plot(strategy.position_size, "pos")

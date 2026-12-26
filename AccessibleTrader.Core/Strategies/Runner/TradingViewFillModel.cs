@@ -26,7 +26,7 @@ internal sealed class TradingViewFillModel : IPathFillModel
             : new[] { bar.Open, bar.Low, bar.High, bar.Close };
     }
 
-    private static double Slip(double price, StrategyProperties p) =>
+    internal static double Slip(double price, StrategyProperties p) =>
         p.SlippageUnit == SlippageUnit.PriceUnits ? p.SlippagePercent : price * p.SlippagePercent;
 
     /// <summary>

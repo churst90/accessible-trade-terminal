@@ -111,6 +111,15 @@ internal sealed partial class SimulatedBroker
         List<FillInfo> fills)
     {
         double orderShare = 1.0;
+        // An entry given against a position that is still there, the same size, reverses it. Any other
+        // TradingView entry is a plain order of its size plus the reversal it was given with: against
+        // a smaller position it reverses, against a larger one it only takes its size off, and on the
+        // same side it adds the whole (probe p7: an "L2" given while short 1 filled as 1.5 after an
+        // "L" had reversed the short).
+        bool opposite = _lots.Count > 0 && _lots[0].Side != entry.Order.Side;
+        bool reversal = opposite && !entry.Modified && (_fill.Rules != FillRules.TradingView ||
+            Math.Abs(entry.Reversing - _lots.Sum(l => l.Remaining)) <= ManagedExitRules.QuantityEpsilon);
+        if (!reversal) qty += entry.Reversing;
         if (_lots.Count > 0)
         {
             if (_lots[0].Side == entry.Order.Side)
@@ -122,11 +131,12 @@ internal sealed partial class SimulatedBroker
                     return false;
                 }
             }
-            else if (entry.Modified)
+            else if (!reversal)
             {
-                // A modified entry is a plain order of its size: it takes that much off the position,
+                // A modified entry (and under the TradingView rules one given against another position,
+                // or none) is a plain order of its size: it takes that much off the position,
                 // oldest trades first. Larger than the position, the rest opens on the entry's side
-                // (unverified: every probe case was smaller).
+                // (probe p6, 2026-12-26: a 2.5 "L" against a 1 short opened 1.5).
                 double take = Math.Min(qty, _lots.Sum(l => l.Remaining));
                 double left = take;
                 foreach (var lot in _lots.ToList())
@@ -144,7 +154,9 @@ internal sealed partial class SimulatedBroker
                     RiskAfterExit(index, bar, fillPrice, fills, _inOpenPass);
                     return true;
                 }
-                orderShare = qty / (qty + take);
+                // Only a per-order commission is shared out: the others are already in proportion to
+                // the quantity (p6: 1.5 contracts at 2 a contract paid 3 to get in, not 1.8).
+                if (_props.CommissionKind == CommissionKind.PerOrder) orderShare = qty / (qty + take);
             }
             else
             {
@@ -188,9 +200,13 @@ internal sealed partial class SimulatedBroker
             Snapshot = entry.Snapshot,
             PositionId = ++_positionId,
             NoExitBar = noExit ? index : -1,
+            PathFrom = _inOpenPass || _pathNext < 0 ? 1 : _pathNext,
         };
         _lots.Add(lot);
         TrackFillExtremes(fillPrice);
+        // A fill at the close (orders processed on the close) is itself the trade's first point: one that
+        // never went against it from there has its commission for a drawdown (probe p7, 43 trades).
+        if (_pathNext >= 4) Excursion(lot, fillPrice);
 
         // The exits that waited for this entry now belong to the lot, priced from its own fill.
         foreach (var leg in _legs.Where(l => l.Waiting == entry).ToList())
@@ -257,7 +273,10 @@ internal sealed partial class SimulatedBroker
             case SizeMode.FixedQuantity: return _props.SizeValue;
             case SizeMode.FixedCash: return price > 0 ? _props.SizeValue / price : 0.0;
             case SizeMode.PercentOfEquity:
-                if (_fill.Rules == FillRules.TradingView) return TradingViewPercentQuantity(signalClose ?? price);
+                // A market order sizes at its signal close moved by the slippage; a resting order at
+                // its fill price, which has any slippage in it already (not probed).
+                if (_fill.Rules == FillRules.TradingView)
+                    return signalClose is { } c ? TradingViewPercentQuantity(c, order.Side) : TradingViewPercentQuantity(price, null);
                 return price > 0 ? _equity * _props.SizeValue / 100.0 / price : 0.0;
             case SizeMode.RiskToStop:
             {

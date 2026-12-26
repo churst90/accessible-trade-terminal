@@ -21,11 +21,17 @@ internal sealed class Lot
     public IReadOnlyDictionary<string, double>? Snapshot;
     public int PositionId;
     public int NoExitBar = -1;      // a resting entry that filled inside this bar is not stopped out on it (7.1 item 7)
-    // How far the price has gone for and against the lot from its entry, per unit, and whether a bar's
-    // close has been marked since it opened (SimulatedBroker.Extremes.cs).
-    public double Favourable;
-    public double Adverse;
+    // How far the price has gone for and against the lot from its entry, per unit, at the points it has
+    // passed (negative when it never went that way; minus infinity before the first point), and whether
+    // a bar's close has been marked since it opened (SimulatedBroker.Extremes.cs).
+    public double Favourable = double.NegativeInfinity;
+    public double Adverse = double.NegativeInfinity;
     public bool Marked;
+    // Under the TradingView rules, the first point of its fill bar's path (open, nearer extreme, other
+    // extreme, close) the price reached after the lot filled: 1 at the open, 4 at the close.
+    public int PathFrom = 1;
+    // What the lot's own exits have filled, from whichever trades first in, first out took it from.
+    public double ExitedOwn;
 }
 
 /// <summary>An entry that is waiting: a market order for the next open, or a resting limit, stop or stop-limit.</summary>
@@ -37,6 +43,7 @@ internal sealed class PendingEntry
     public bool StopTriggered;     // a stop-limit whose stop has fired and whose limit now rests
     public double Reduced;         // what an OCA reduce took off its size
     public bool Modified;          // TradingView: a market entry given again under its id before it filled
+    public double Reversing;       // TradingView: the other side's position when it was given, added to its size
 }
 
 /// <summary>

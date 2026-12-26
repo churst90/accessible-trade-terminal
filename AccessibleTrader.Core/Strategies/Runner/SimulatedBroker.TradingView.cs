@@ -46,15 +46,19 @@ internal sealed partial class SimulatedBroker
             RiskCheckAt(index, bar, path[0], fills);
         }
         _inOpenPass = false;
+        MarkAccountAt(index, bar, 0);
 
         for (int seg = 1; seg < path.Count; seg++)
         {
+            _pathNext = seg;
             double target = path[seg];
             Drain(target);
             cursor = target;
             UpdateTrailsAt(cursor);
+            MarkAccountAt(index, bar, seg);
             RiskCheckAt(index, bar, cursor, fills);
         }
+        _pathNext = path.Count;
 
         // ATR trails ratchet at the close, as in the Terminal rules.
         if (!lastBar)
@@ -107,14 +111,14 @@ internal sealed partial class SimulatedBroker
                 if (leg.Loss is double loss)
                     list.Add(new Candidate(0, leg.Seq, StopOnTick(loss, closing), StopLike: true, closing, price =>
                     {
-                        if (!_legs.Contains(leg) || !_lots.Contains(lot)) return;
+                        if (!_legs.Contains(leg) || _lots.Count == 0) return;
                         double px = _fill.Exit(price, lot.Side, _props);
                         FillLeg(leg, lot, index, bar, px, StopReason(leg), fills, stop: true, target: false);
                     }));
                 if (leg.Profit is double profit)
                     list.Add(new Candidate(1, leg.Seq, profit, StopLike: false, closing, price =>
                     {
-                        if (!_legs.Contains(leg) || !_lots.Contains(lot)) return;
+                        if (!_legs.Contains(leg) || _lots.Count == 0) return;
                         // A limit pays no slippage: it fills at its price or better.
                         FillLeg(leg, lot, index, bar, TradingViewFillModel.ToTick(price, _props.Mintick),
                             $"TP rung hit at {profit:F4}", fills, stop: false, target: true);
@@ -128,7 +132,7 @@ internal sealed partial class SimulatedBroker
             switch (o.Kind)
             {
                 case OrderKind.Limit:
-                    list.Add(new Candidate(2, p.Seq, o.Limit!.Value, false, o.Side,
+                    list.Add(new Candidate(2, p.Seq, LimitOnTick(o.Limit!.Value, o.Side), false, o.Side,
                         price => EntryFilled(p, price, slip: false)));
                     break;
                 case OrderKind.Stop:
@@ -141,12 +145,13 @@ internal sealed partial class SimulatedBroker
                         // The stop fires and becomes a limit order, which fills at once if the
                         // price is already inside the limit.
                         p.StopTriggered = true;
-                        bool inside = o.Side == OrderSide.Buy ? price <= o.Limit!.Value : price >= o.Limit!.Value;
+                        double limit = LimitOnTick(o.Limit!.Value, o.Side);
+                        bool inside = o.Side == OrderSide.Buy ? price <= limit : price >= limit;
                         if (inside) EntryFilled(p, price, slip: false);
                     }));
                     break;
                 case OrderKind.StopLimit:
-                    list.Add(new Candidate(2, p.Seq, o.Limit!.Value, false, o.Side,
+                    list.Add(new Candidate(2, p.Seq, LimitOnTick(o.Limit!.Value, o.Side), false, o.Side,
                         price => EntryFilled(p, price, slip: false)));
                     break;
             }
@@ -176,6 +181,14 @@ internal sealed partial class SimulatedBroker
     private double StopOnTick(double level, OrderSide side) =>
         TradingViewFillModel.ToTick(level, _props.Mintick, side == OrderSide.Buy ? TickRounding.Up : TickRounding.Down);
 
+    /// <summary>
+    /// A limit entry rests on the tick at its price or better: a buy limit rounded down, a sell limit
+    /// up (probe p7: buy limits at low - 200 on cent lows, 65161.65 filled at 65161, 27 trades). Exit
+    /// limits keep the nearest tick: their rounding is not probed.
+    /// </summary>
+    private double LimitOnTick(double level, OrderSide side) =>
+        TradingViewFillModel.ToTick(level, _props.Mintick, side == OrderSide.Buy ? TickRounding.Down : TickRounding.Up);
+
     private void UpdateTrailsAt(double price)
     {
         foreach (var lot in _lots.ToList()) UpdatePriceTrails(lot, price, price);
@@ -187,10 +200,10 @@ internal sealed partial class SimulatedBroker
     /// bar's close) times the percent, less a cash-per-order commission, divided by that close,
     /// rounded DOWN to six decimals. The fill price plays no part in the size.
     /// </summary>
-    private double TradingViewPercentQuantity(double signalClose) =>
+    private double TradingViewPercentQuantity(double signalClose, OrderSide? side) =>
         TradingViewSizing.PercentOfEquityQuantity(
             _sizingBasis?.Equity ?? _equity, _sizingBasis?.Lots ?? _lots.Select(l => (l.Side, l.EntryPrice, l.Remaining)),
-            signalClose, _props.SizeValue, _props);
+            signalClose, _props.SizeValue, _props, side);
 
     // The account as it stood when the bar's market orders were given: every order filling at one open
     // is sized from it, not from what an earlier fill there left (probe s2: an "S" that reversed and an

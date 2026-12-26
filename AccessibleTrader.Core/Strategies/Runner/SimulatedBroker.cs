@@ -106,7 +106,29 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
         // where a crossover and a bar_index rule both called strategy.entry("L") while short).
         bool modified = _fill.Rules == FillRules.TradingView && order.Kind == OrderKind.Market &&
             replaced.Any(p => p.Order.Kind == OrderKind.Market);
-        _pending.Add(new PendingEntry { Order = order, Snapshot = featureSnapshot, Seq = ++_seq, Modified = modified });
+        // TradingView sizes a reversal when the entry is given: a position on the other side then is
+        // added to the order, and the order is not resized when the position changes before it fills
+        // (probe p7: an "L2" limit given while flat took its 0.5 off a 1 short that opened later).
+        double reversing = _fill.Rules == FillRules.TradingView && !modified ? ReversingWhenGiven(order.Side) : 0.0;
+        _pending.Add(new PendingEntry { Order = order, Snapshot = featureSnapshot, Seq = ++_seq, Modified = modified, Reversing = reversing });
+    }
+
+    /// <summary>
+    /// The position on the other side an entry given now reverses: the position as the market entries
+    /// already waiting will leave it, each its own size plus the reversal it was given with (probe s1:
+    /// "L1" then "L2" given while short, and only L1 reverses; probe s2: "S" then "L" while long, and L
+    /// reverses the short S opens). Resting entries are not counted (not probed).
+    /// </summary>
+    private double ReversingWhenGiven(OrderSide side)
+    {
+        double position = _lots.Sum(l => Buy(l) ? l.Remaining : -l.Remaining);
+        double close = _lastClose ?? 0.0;
+        foreach (var waiting in _pending.Where(p => p.Order.Kind == OrderKind.Market).OrderBy(p => p.Seq))
+        {
+            double size = ResolveQuantity(waiting.Order, close, waiting, out _, close) + waiting.Reversing;
+            if (double.IsFinite(size)) position += waiting.Order.Side == OrderSide.Buy ? size : -size;
+        }
+        return side == OrderSide.Buy ? Math.Max(0.0, -position) : Math.Max(0.0, position);
     }
 
     public void Submit(ExitOrder order)
@@ -216,6 +238,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
 
         // 1. Orders given on the previous bar fill. A market order fills at this bar's open.
         _inOpenPass = true;
+        _pathNext = _fill is IPathFillModel ? 1 : -1;
         FillMarketOrders(index, bar, bar.Open, fills, _lastClose ?? bar.Open);
 
         if (_fill is IPathFillModel path) WalkPath(index, bar, previous, lastBar, path, fills);
@@ -289,6 +312,7 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
     public IReadOnlyList<FillInfo> FillAtBarClose(int index, Ohlcv bar)
     {
         var fills = new List<FillInfo>();
+        if (_fill is IPathFillModel) _pathNext = 4;
         if (_props.FillOnBarClose) FillMarketOrders(index, bar, bar.Close, fills);
         return fills;
     }

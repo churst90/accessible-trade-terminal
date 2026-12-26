@@ -11,8 +11,8 @@ namespace AccessibleTrader.Tests;
 /// A regression guard for the Pine strategy runtime under TradingView fill rules: each conformance
 /// script is run on a committed snapshot and its closed trades must equal the committed list (our own
 /// run's output, expected-closed-trades-bitstamp.csv in each script folder). Where a folder has
-/// expected-plots-bitstamp.csv (06 and 07, the strategy statistics), its plotted values at every 50th
-/// bar and the last must equal it too.
+/// expected-plots-bitstamp.csv (06 on, the strategy statistics and sizes), its plotted values at every
+/// 50th bar and the last must equal it too.
 ///
 /// The bars are BITSTAMP'S OWN public 4h BTC/USD candles (bitstamp-btcusd-4h.csv, fetched 2026-12-25,
 /// 2024-01-01 to 2026-12-25 04:00, the still-forming last bar dropped). They are not TradingView's bars:
@@ -21,7 +21,7 @@ namespace AccessibleTrader.Tests;
 /// the snapshot). On these bars, every closed trade of scripts 01 to 05 equals TradingView's own trade
 /// list as checked on 2026-12-25 (script 03 trade 263, a same-bar trail exit once a tick apart, agrees
 /// since the float-tick trail rule). TradingView's numbers are not in the repository. Open end-of-data trades are left out because they move with the last bar.
-/// Scripts 06 to 09 were added 2026-12-26 and checked on TradingView's own bars; each folder's
+/// Scripts 06 to 16 were added 2026-12-26 and checked on TradingView's own bars; each folder's
 /// comparison.txt says what agreed, and where Bitstamp's bars make them differ.
 ///
 /// If a trade changes, the fill model, the sizing or the script runtime changed behaviour. Check it
@@ -104,7 +104,12 @@ public class PineStrategyBitstampRegressionTests
     [Fact]
     public void The_statistics_scripts_have_plots_to_check()
     {
-        Assert.Equal(new[] { "06-statistics", "07-sizing" }, NamesWithPlots());
+        Assert.Equal(new[]
+        {
+            "06-statistics", "07-sizing", "10-fills-inside-the-bar", "11-orders-on-close",
+            "12-percent-commission-slippage", "13-order-commission-slippage", "14-contract-commission",
+            "15-slippage", "16-default-entry-qty",
+        }, NamesWithPlots());
     }
 
     [Theory]
@@ -139,7 +144,7 @@ public class PineStrategyBitstampRegressionTests
                 checkedValues++;
             }
         }
-        Assert.True(checkedValues > 1000, $"{name}: only {checkedValues} values checked");
+        Assert.True(checkedValues > 200, $"{name}: only {checkedValues} values checked");
     }
 
     [Theory]

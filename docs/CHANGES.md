@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: TradingView backtest rules found with seven more probes** (2026-12-26, not heard).
+  Probes p6 (stop entries inside the bar, cash per contract, slippage, `close_all`), p7 (orders
+  processed on the close, limits given against a position, pyramiding 2 with first in, first out)
+  and p8a to p8e (each commission kind with and without slippage, `default_entry_qty`), each
+  plotting the statistics on every one of 6,544 bars, agree with TradingView on every closed trade
+  (985, 1,266 and 1,309 each) and every plotted value, but one (caveat below). Fixed under the
+  TradingView rules (STRATEGY_DESIGN 7.2 items 14, 15, 26, 27, 29, 30 and 32 to 35): an entry's
+  reversal is sized when it is given, so a limit given while flat only takes its size off a short
+  opened later, and one given while short still adds that short after another entry reversed it;
+  a modified entry larger than the position opens the rest (p6, was unverified); a reversal shares
+  out only a cash-per-order commission (a per-contract one was being split, 1.8 for 3); under
+  first in, first out an exit for a whole entry fills its entry's own quantity from whichever
+  trades, and keeps working after other exits closed its trade (p7 trade 346); a resting buy limit
+  rounds down to the tick and a sell limit up (was the nearest tick, 27 trades); percent of equity
+  sizing moves the close by the slippage against the trader and adds a per-contract commission to
+  the price, and `default_entry_qty` too; the account's drawdown and run-up are marked at each
+  point of the bar path as the price reaches it, with the trades as they stand then (a short a
+  limit closed on the way down still counts at the high it passed first), and at a fill on the
+  close; a trade filled on the close has its fill price for its first point, so its drawdown is
+  at least its commission (43 trades). Committed as fixtures `10-fills-inside-the-bar` to
+  `16-default-entry-qty` (16 scripts now) on Bitstamp's bars, with our own lists, plus 6 unit tests
+  (`StrategyTradingViewOrderRulesTests`); all 10 rules sabotage-proven red in Debug and Release.
+  On Bitstamp's bars every closed trade of 10 and 12 to 16 equals TradingView's; in 11, trade 87's
+  limit is set from a low Bitstamp has 3 lower. Earlier probes unchanged (s1, s2, scripts 01 to
+  09). Caveats: once the equity is below zero TradingView's `max_runup_percent` (p7, from
+  2025-02-10 08:00) follows no formula tried, and ours keeps the percent it had; not probed: exit
+  limits' rounding, resting entries in a reversal sized when given, a flat position with an
+  opposite entry waiting. A check that an exit whose own quantity is spent is not armed again was
+  dropped: it changed nothing (the exit is sized zero).
+
 - **Pine Script: the strategy statistics, and six more TradingView backtest rules** (2026-12-26, Pine
   phase 12, not heard). The rest of `strategy.*`'s read-only values now run instead of being refused:
   `strategy.max_drawdown_percent` and `max_runup_percent`, `max_contracts_held_all`, `_long` and

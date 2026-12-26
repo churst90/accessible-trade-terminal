@@ -52,13 +52,14 @@ namespace AccessibleTrader.Tests
             Assert.Equal(98.0, Assert.Single(o.Trades).ExitPrice, 9);
         }
 
-        // A resting limit buy at 99.6: bar 3 (100/101/99/100) tests the low first (a tie), the path
-        // meets 99.6 on the way down and fills there, rounded to the tick: 100 (99.6 -> 100).
+        // A resting limit buy at 99.6 rests on the tick at its price or better: 99 (probe p7, buy
+        // limits at cent levels, 27 trades). Bar 3 (100/101/99/100) reaches 99 at its low and fills
+        // there; to the nearest tick it would have been 100.
         [Fact]
-        public void A_limit_entry_fills_at_the_nearest_tick()
+        public void A_limit_buy_rests_on_the_tick_below()
         {
             var o = Go(Tv(), Flat(8), (i, c) => { if (i == 2) c.Entry(new EntryOrder("A", OrderSide.Buy, 1, 99.6, null)); });
-            Assert.Equal(100.0, o.Entries.Single().Price, 9);
+            Assert.Equal(99.0, o.Entries.Single().Price, 9);
         }
 
         [Fact]

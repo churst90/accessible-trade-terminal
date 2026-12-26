@@ -32,6 +32,12 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   order size. Checked against TradingView on every bar of two test strategies. Backtests under
   TradingView's rules also match it in six more places, such as which trades a close takes first
   (`close_entries_rule`, now including "ANY") and how a percent of equity order counts commission.
+- **Pine strategy backtests match TradingView in more cases.** Seven more test strategies were
+  checked against TradingView's own trade lists and plotted statistics: entries that fill partway
+  through a bar, orders processed on the close, limit orders against a position, commission per
+  order, per contract and as a percent, slippage, and `strategy.default_entry_qty`. Every closed
+  trade now agrees, and so does every plotted value except one: the largest run-up percent after
+  the account has fallen below zero.
 - **Backtest a Pine Script strategy in the Strategies window.** The Pine Script tab (Alt+S) now
   keeps a list of your Pine strategies: paste one, Save it, choose it again later, or Delete it. Run
   backtest runs the strategy in the box over the bars on the chart, with TradingView's fill rules or
