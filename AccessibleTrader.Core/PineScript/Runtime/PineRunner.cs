@@ -91,6 +91,15 @@ public sealed class PineRunner
     /// </summary>
     public IReadOnlyList<PineSymbolRead> SymbolReads =>
         (IReadOnlyList<PineSymbolRead>?)_context?.SymbolReads ?? Array.Empty<PineSymbolRead>();
+    /// <summary>
+    /// In a trial run (<see cref="PineRuntimeOptions.RequestsInline"/>): the other symbols the script's
+    /// requests named, as written, in the order first asked.
+    /// </summary>
+    public IReadOnlyList<string> RequestedSymbols =>
+        (IReadOnlyList<string>?)_context?.RequestedSymbols ?? Array.Empty<string>();
+    /// <summary>In a trial run: the currencies the script's requests convert into.</summary>
+    public IReadOnlyList<PineCurrencyNeed> RequestedCurrencies =>
+        (IReadOnlyList<PineCurrencyNeed>?)_context?.RequestedCurrencies ?? Array.Empty<PineCurrencyNeed>();
     /// <summary>The script's live lines, labels, boxes, linefills, polylines and tables, oldest first.</summary>
     public IReadOnlyList<PineDrawing> Drawings => _context is null ? Array.Empty<PineDrawing>() : _context.Drawings.All();
     public PineRuntimeError? Error { get; private set; }

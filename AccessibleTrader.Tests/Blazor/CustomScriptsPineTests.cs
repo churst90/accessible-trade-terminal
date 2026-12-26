@@ -117,6 +117,62 @@ public class CustomScriptsPineTests
         Assert.Equal("Only Labels, version 6 indicator: draws labels. Ready to add.", feedback.Last().Message);
     }
 
+    // Item 1 part 6 (2026-12-26, the accessibility lead's wording): the count says where its list is, the
+    // list names each symbol as written and each conversion in words, and the trial-run caveat is always shown.
+    [Fact]
+    public void Check_names_the_other_symbols_and_conversions_a_script_reads()
+    {
+        using var h = new BlazorTestHarness();
+        SeedChart(h);
+        var cut = Open(h);
+        var feedback = new List<FeedbackRequestEvent>();
+        h.EventBus.Subscribe<FeedbackRequestEvent>(feedback.Add);
+
+        InputSource(cut, "//@version=6\nindicator(\"Compare\")\n" +
+            "eth = request.security(\"BINANCE:ETHUSDT\", \"D\", close, currency = currency.EUR)\n" +
+            "sol = request.security(\"SOLUSDT\", \"D\", close)\n" +
+            "own = request.security(syminfo.tickerid, \"D\", close, currency = currency.EUR)\n" +
+            "gbp = request.security(syminfo.tickerid, \"W\", close, currency = currency.GBP)\n" +
+            "plot(eth + sol + own + gbp, \"Sum\")\n");
+        cut.Find("#pine-check").Click();
+
+        Assert.Equal("Compare, version 6 indicator: 1 plot, reads 2 other symbols, converts to EUR and GBP, " +
+                     "listed under Other symbols and rates. Ready to add.", feedback.Last().Message);
+        var report = cut.Find("#pine-report");
+        var heading = report.QuerySelectorAll("h4").Single(e => e.TextContent == "Other symbols and rates");
+        var list = heading.NextElementSibling!;
+        Assert.Equal("UL", list.TagName);
+        Assert.Equal(new[]
+        {
+            "BINANCE:ETHUSDT",
+            "SOLUSDT",
+            "Rates from USDT to EUR, read from a currency pair such as USDTEUR",
+            "Rates from the chart's currency to EUR, read from a currency pair",
+            "Rates from the chart's currency to GBP, read from a currency pair",
+        }, list.QuerySelectorAll("li").Select(li => li.TextContent.Trim()));
+        var caveat = list.NextElementSibling!;
+        Assert.Equal("P", caveat.TagName);
+        Assert.Equal("When the script runs on a chart, each symbol comes from the first connected venue that lists it, " +
+                     "and you hear which one. This list comes from a trial run, so a symbol chosen by an input you " +
+                     "change is found later, when the script runs.", caveat.TextContent.Trim());
+        var drawn = report.QuerySelectorAll("h4").Single(e => e.TextContent == "What it draws").NextElementSibling!;
+        Assert.Contains("reads 2 other symbols", drawn.TextContent);
+        Assert.Contains("converts to EUR and GBP", drawn.TextContent);
+        Assert.Empty(cut.FindAll("[aria-live], [role=status], [role=alert]"));
+
+        // Checking again without an edit lists each item once, not twice.
+        cut.Find("#pine-check").Click();
+        Assert.Equal(5, cut.Find("#pine-report").QuerySelectorAll("h4").Single(e => e.TextContent == "Other symbols and rates")
+            .NextElementSibling!.QuerySelectorAll("li").Length);
+
+        // A script reading only its own symbol has no Other symbols section, and editing clears it.
+        InputSource(cut, Good);
+        Assert.Empty(cut.FindAll("#pine-report"));
+        cut.Find("#pine-check").Click();
+        Assert.DoesNotContain(cut.Find("#pine-report").QuerySelectorAll("h4"), e => e.TextContent == "Other symbols and rates");
+        Assert.DoesNotContain("other symbol", feedback.Last().Message);
+    }
+
     [Fact]
     public void Check_problems_show_buttons_without_aria_label_and_a_one_sentence_status()
     {

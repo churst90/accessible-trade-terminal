@@ -30,6 +30,7 @@ public partial class IndicatorScriptsPanel : IDisposable
     private readonly List<IndicatorProblem> _problems = new();
     private readonly List<string> _drawItems = new();
     private readonly List<string> _leftOut = new();
+    private readonly List<string> _otherSymbols = new();
 
     private string? _selectedId;
     private string? _openId;
@@ -124,6 +125,7 @@ public partial class IndicatorScriptsPanel : IDisposable
             _problems.Clear();
             _drawItems.Clear();
             _leftOut.Clear();
+            _otherSymbols.Clear();
             _status = "";
             _checkedPass = false;
             _stale = true;
@@ -151,6 +153,8 @@ public partial class IndicatorScriptsPanel : IDisposable
         _drawItems.AddRange(outcome.DrawItems);
         _leftOut.Clear();
         _leftOut.AddRange(outcome.LeftOut);
+        _otherSymbols.Clear();
+        _otherSymbols.AddRange(outcome.OtherSymbols ?? Array.Empty<string>());
 
         if (_problems.Count > 0)
         {
@@ -179,6 +183,7 @@ public partial class IndicatorScriptsPanel : IDisposable
         _problems.Clear();
         _drawItems.Clear();
         _leftOut.Clear();
+        _otherSymbols.Clear();
         _reportShown = false;
         _checkedPass = false;
         _stale = true;
@@ -190,6 +195,7 @@ public partial class IndicatorScriptsPanel : IDisposable
         _problems.AddRange(problems);
         _drawItems.Clear();
         _leftOut.Clear();
+        _otherSymbols.Clear();
         _reportShown = showReport && problems.Count > 0;
     }
 

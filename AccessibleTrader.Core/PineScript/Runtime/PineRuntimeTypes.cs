@@ -162,6 +162,12 @@ public sealed record PineSymbolAnswer(
 /// <summary>Another symbol a script read: as the script wrote it, the venue, and the venue's spelling.</summary>
 public sealed record PineSymbolRead(string Requested, string Venue, string VenueSymbol);
 
+/// <summary>
+/// A currency a script converts into, and the one it converts from when known (an other symbol's quote);
+/// null from is the chart's own currency.
+/// </summary>
+public sealed record PineCurrencyNeed(string? From, string To);
+
 public static class PineErrorCodes
 {
     public const string ArrayIndexOutOfRange = "PINE3001";

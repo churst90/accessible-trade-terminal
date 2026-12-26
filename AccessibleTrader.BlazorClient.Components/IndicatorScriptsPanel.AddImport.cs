@@ -222,6 +222,7 @@ public partial class IndicatorScriptsPanel
         _problems.AddRange(check.Problems);
         _drawItems.Clear();
         _leftOut.Clear();
+        _otherSymbols.Clear();
         _reportShown = true;
         StateHasChanged();
         await Task.Yield();

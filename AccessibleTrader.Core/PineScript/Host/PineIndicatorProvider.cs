@@ -31,6 +31,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly bool _callsAlert;
     // The kinds of drawing the script makes, as plural words in a fixed order (Script drawings, Alt+Y, lists them).
     private readonly IReadOnlyList<string> _drawnKinds = Array.Empty<string>();
+    private IReadOnlyList<string> _otherSymbols = Array.Empty<string>();
+    private IReadOnlyList<PineCurrencyNeed> _conversions = Array.Empty<PineCurrencyNeed>();
     // The script only draws, so its one part is the hidden, empty DrawingsComponent.
     private bool _drawingsOnly;
     internal const string DrawingsComponent = "drawings";
@@ -89,6 +91,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         if (_unsupported.Count == 0)
         {
             probe.RunHistory(ProbeBars());
+            _otherSymbols = probe.RequestedSymbols.ToList();
+            _conversions = probe.RequestedCurrencies.ToList();
             var info = probe.Indicator;
             Title = !string.IsNullOrWhiteSpace(info.Title) ? info.Title
                   : !string.IsNullOrWhiteSpace(info.ShortTitle) ? info.ShortTitle
@@ -117,6 +121,13 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     internal IReadOnlyList<OutputBinding> Bindings => _bindings;
     public bool IsLookahead => _lookahead;
     public IReadOnlyList<string> DrawnKinds => _drawnKinds;
+    /// <summary>
+    /// The other symbols the script's requests name, as written, found by the trial run with the default
+    /// inputs: a symbol an input or an untaken branch chooses can be missing.
+    /// </summary>
+    public IReadOnlyList<string> OtherSymbols => _otherSymbols;
+    /// <summary>The currencies the trial run's requests convert into (currency= and request.currency_rate).</summary>
+    public IReadOnlyList<PineCurrencyNeed> Conversions => _conversions;
     public int PlotCount => _bindings.Count(b => !b.IsFill);
     public int LevelCount => _levels.Count;
 

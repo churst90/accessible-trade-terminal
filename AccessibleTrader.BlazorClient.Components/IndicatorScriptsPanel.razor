@@ -104,7 +104,7 @@
     {
         <div id="@($"{Language}-report")" role="group" aria-labelledby="@($"{Language}-report-h")">
             <h3 id="@($"{Language}-report-h")">Check result</h3>
-            @if (_problems.Count == 0 && _drawItems.Count == 0 && _leftOut.Count == 0)
+            @if (_problems.Count == 0 && _drawItems.Count == 0 && _leftOut.Count == 0 && _otherSymbols.Count == 0)
             {
                 <p>No problems found.</p>
             }
@@ -133,6 +133,17 @@
                         <li>@item</li>
                     }
                 </ul>
+            }
+            @if (_otherSymbols.Count > 0)
+            {
+                <h4>Other symbols and rates</h4>
+                <ul>
+                    @foreach (var item in _otherSymbols)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+                <p>When the script runs on a chart, each symbol comes from the first connected venue that lists it, and you hear which one. This list comes from a trial run, so a symbol chosen by an input you change is found later, when the script runs.</p>
             }
             @if (_leftOut.Count > 0)
             {

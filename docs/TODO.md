@@ -585,8 +585,10 @@ needed: "don't worry about the custom scripts on the hosted vps".
   in tests (2026-12-26, see CHANGES), not heard: `currency=` converts at the previous day's close of a
   pair found like any symbol, and `request.currency_rate` gives the rate; not compared with
   TradingView's numbers (different sources). To hear: a script plotting
-  `request.currency_rate("USDT", "EUR")` on a MEXC chart says which venue gave the pair. Next: part 6,
-  a Check sentence. Left from part
+  `request.currency_rate("USDT", "EUR")` on a MEXC chart says which venue gave the pair. Part 6 done
+  in tests (2026-12-26), not heard: Check says "reads 2 other symbols, converts to EUR, listed under
+  Other symbols and rates" and the result lists them; to hear, Check a script that reads ETHUSDT.
+  Left from part 6: a symbol chosen by an input is listed as the input's default only. Left from part
   2: a found venue is kept for the session; strategies and backtests stop on another symbol; a
   stock's bars are matched in UTC. Then Renko, Kagi, Line Break and Point and Figure requests,
   `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first

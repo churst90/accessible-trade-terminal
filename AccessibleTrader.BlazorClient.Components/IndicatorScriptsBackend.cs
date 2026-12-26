@@ -20,7 +20,8 @@ public sealed record IndicatorCheckOutcome(
     IReadOnlyList<string> DrawItems,
     IReadOnlyList<string> LeftOut,
     string? PassSentence,
-    string? FailureSentence);
+    string? FailureSentence,
+    IReadOnlyList<string>? OtherSymbols = null);
 
 public sealed record IndicatorSaveOutcome(
     bool Ok,

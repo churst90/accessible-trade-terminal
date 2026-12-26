@@ -82,6 +82,7 @@ internal sealed class PineRequestSite
         var id = string.IsNullOrWhiteSpace(symbol) ? null : PineTickerId.Parse(symbol);
         var answer = PineRequestState.Classify(options, id, timeframe, currency, out var spec);
         bool answering = options.Request is not null;
+        if (!answering && options.RequestsInline) NoteForCheck(run, id, answer, currency);
         if (answer != PineRequestAnswer.Same && !answering && options.RequestsInline)
             answer = PineRequestAnswer.Same;
         // Heikin Ashi bars at the chart's own timeframe come from a feed too. A runner answering a
@@ -238,6 +239,27 @@ internal sealed class PineRequestSite
         symbolFeed.Advance();
         var value = symbolFeed.Value(key, lookaheadOn, gapsOn, Fallback);
         return LowerTf ? Arrays(run, new List<PineValue> { value }) : value;
+    }
+
+    // The trial run reads the chart's own bars for every request; it notes what each asked for, for the
+    // Check to name (item 1 part 6).
+    private static void NoteForCheck(PineRunContext run, PineTickerId? id, PineRequestAnswer answer, string? currency)
+    {
+        string? from = null;
+        if (answer == PineRequestAnswer.OtherSymbol && id is not null)
+        {
+            // The trial run's syminfo is na, so a ticker built from it ("BINANCE:" + na) has no ticker:
+            // that is the chart's own symbol.
+            string ticker = id.Symbol[(id.Symbol.IndexOf(':') + 1)..];
+            if (!ticker.Any(char.IsLetterOrDigit)) return;
+            var symbols = run.RequestedSymbols ??= new List<string>();
+            if (!symbols.Contains(id.Symbol)) symbols.Add(id.Symbol);
+            from = PineRequestState.InfoFor(id.Symbol).Currency;
+        }
+        else if (answer != PineRequestAnswer.OtherCurrency) return;
+        if (string.IsNullOrWhiteSpace(currency) || string.Equals(currency, "NONE", StringComparison.Ordinal)) return;
+        if (from is not null && PineCurrency.Same(from, currency)) return;
+        PineCurrency.Note(run, from, currency);
     }
 
     // Which venue answered for a symbol, once per symbol and venue, for the host to say.

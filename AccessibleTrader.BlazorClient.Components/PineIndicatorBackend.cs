@@ -103,10 +103,17 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
             PineScriptKind.Library => "library",
             _ => "indicator",
         };
-        string counts = string.Join(", ", BuildPassCounts(provider, meta));
+        var passCounts = BuildPassCounts(provider, meta);
+        var reads = ReadsClauses(provider);
+        var drawItems = BuildDrawItems(provider, meta);
+        drawItems.AddRange(reads);
+        // The accessibility lead (2026-12-26): a count says where its list is.
+        if (reads.Count > 0) reads[^1] += ", listed under Other symbols and rates";
+        passCounts.AddRange(reads);
+        string counts = string.Join(", ", passCounts);
         string pass = $"{provider.Title ?? provider.Name}, version {provider.Version} {kindWord}: {counts}. Ready to add.";
         return Task.FromResult(new IndicatorCheckOutcome(true, provider.Title,
-            Array.Empty<IndicatorProblem>(), BuildDrawItems(provider, meta), Array.Empty<string>(), pass, null));
+            Array.Empty<IndicatorProblem>(), drawItems, Array.Empty<string>(), pass, null, OtherSymbolItems(provider)));
     }
 
     public async Task<IndicatorSaveOutcome> SaveAsync(string? id, string source)
@@ -377,6 +384,28 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
         if (alerts > 0) items.Add(IndicatorBackendText.Plural(alerts, "alert condition", "alert conditions"));
         // Script drawings (Alt+Y) lists them.
         if (provider.DrawnKinds.Count > 0) items.Add("draws " + KindList(provider.DrawnKinds));
+        return items;
+    }
+
+    // "reads 2 other symbols", "converts to EUR": what the trial run's requests asked for (item 1 part 6).
+    private static List<string> ReadsClauses(PineIndicatorProvider provider)
+    {
+        var clauses = new List<string>();
+        int symbols = provider.OtherSymbols.Count;
+        if (symbols > 0) clauses.Add("reads " + IndicatorBackendText.Plural(symbols, "other symbol", "other symbols"));
+        var targets = provider.Conversions.Select(c => c.To).Distinct(StringComparer.Ordinal).ToList();
+        if (targets.Count > 0) clauses.Add("converts to " + KindList(targets));
+        return clauses;
+    }
+
+    // The Other symbols and rates list: each symbol as written, then each conversion in plain words.
+    private static List<string> OtherSymbolItems(PineIndicatorProvider provider)
+    {
+        var items = new List<string>(provider.OtherSymbols);
+        foreach (var c in provider.Conversions)
+            items.Add(c.From is { } from
+                ? $"Rates from {from} to {c.To}, read from a currency pair such as {from}{c.To}"
+                : $"Rates from the chart's currency to {c.To}, read from a currency pair");
         return items;
     }
 

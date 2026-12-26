@@ -22,6 +22,10 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   (not volume) instead of stopping, and `request.currency_rate` gives the rate. The rate is the
   previous day's close of a currency pair from your connected venues, and you hear which venue
   gave it. If no venue lists a pair, you hear what to connect.
+- **Check names the other symbols a Pine script reads.** Checking a script that reads another
+  symbol or converts a currency now says so, for example "reads 2 other symbols, converts to EUR,
+  listed under Other symbols and rates. Ready to add.", and the Check result lists each symbol and
+  each currency rate under that heading.
 - **Backtest a Pine Script strategy in the Strategies window.** The Pine Script tab (Alt+S) now
   keeps a list of your Pine strategies: paste one, Save it, choose it again later, or Delete it. Run
   backtest runs the strategy in the box over the bars on the chart, with TradingView's fill rules or

@@ -46,6 +46,10 @@ internal sealed class PineRunContext
     public HashSet<string>? MissingSymbols { get; set; }
     // The other symbols a request read, in the order first read.
     public List<PineSymbolRead>? SymbolReads { get; set; }
+    // In the trial run the Check makes (item 1 part 6): the other symbols the requests named, as written,
+    // and the currencies they convert into, in the order first asked.
+    public List<string>? RequestedSymbols { get; set; }
+    public List<PineCurrencyNeed>? RequestedCurrencies { get; set; }
 
     public void BeginExecution()
     {

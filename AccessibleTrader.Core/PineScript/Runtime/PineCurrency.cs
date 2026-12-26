@@ -71,6 +71,14 @@ internal static class PineCurrency
         return converted;
     }
 
+    // A conversion the trial run asked for, once each, for the Check to name.
+    public static void Note(PineRunContext run, string? from, string to)
+    {
+        var need = new PineCurrencyNeed(from?.Trim().ToUpperInvariant(), to.Trim().ToUpperInvariant());
+        var needs = run.RequestedCurrencies ??= new List<PineCurrencyNeed>();
+        if (!needs.Contains(need)) needs.Add(need);
+    }
+
     // The sentence when no venue lists a pair for the two currencies.
     public static string NotListedReason(string from, string to) =>
         $"No connected venue lists a pair for {from.Trim().ToUpperInvariant()} and {to.Trim().ToUpperInvariant()} to convert with. " +
@@ -91,6 +99,12 @@ public static partial class PineBuiltinRegistry
             if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return PineValue.Na;
             if (PineCurrency.Same(from, to)) return PineValue.NumberValue(1);
             var run = ctx.Run;
+            // The Check's trial run has no venues: it notes the rate and goes on, so later requests are seen.
+            if (run.Options.RequestsInline && run.Options.Request is null)
+            {
+                PineCurrency.Note(run, from, to);
+                return PineValue.Na;
+            }
             if (run.Options.SymbolBars is not { } lookup)
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     "request.currency_rate reads rates from the venues, so it works only on a chart.");

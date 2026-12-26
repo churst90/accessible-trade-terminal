@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: Check names the other symbols and currencies a script reads** (2026-12-26, item 1
+  part 6, not heard). Check's trial run has no venues, so every request reads the chart's own bars, but
+  it now notes what each one asked for: another symbol, as written and once each in the order first
+  asked (inside a function and in `request.security_lower_tf` too), and each conversion, from the
+  symbol's quote currency when it is known from the name (`BINANCE:ETHUSDT` in EUR is USDT to EUR) or
+  from the chart's own currency. Not listed: the chart's own symbol (`syminfo.tickerid`, a
+  `ticker.new` or `ticker.heikinashi` built from `syminfo`, an empty symbol), timeframe-only requests,
+  `currency.NONE` and a currency the symbol already has. `request.currency_rate` in the trial run notes
+  the rate and gives `na` instead of stopping, so requests after it are still seen. The pass sentence
+  adds the clauses before "Ready to add." ("Compare, version 6 indicator: 1 plot, reads 2 other
+  symbols, converts to EUR and GBP, listed under Other symbols and rates. Ready to add."), What it
+  draws gets the same two items, and the Check result has a new **Other symbols and rates** section
+  (an `h4`, a plain list, then an always-shown note: "When the script runs on a chart, each symbol
+  comes from the first connected venue that lists it, and you hear which one. This list comes from a
+  trial run, so a symbol chosen by an input you change is found later, when the script runs."). The
+  wording, the heading and the order were the accessibility lead's (design review, then a final review
+  of the built markup: no must-fix; the heading was renamed from "Other symbols" because a list of
+  only a rate would not match it). Caveats: the trial run uses the inputs' defaults, so a symbol from
+  an input is listed as its default; a hard-coded symbol that happens to be the chart's own is still
+  listed, since Check has no chart; currencies are named from the ticker's letters (`PineRequestState.InfoFor`),
+  not from a venue. Tests: new `PineCheckOtherSymbolTests` (5) and
+  `Check_names_the_other_symbols_and_conversions_a_script_reads` in `CustomScriptsPineTests` (the
+  sentence, the list, the note, What it draws, no live region, and a script reading only its own
+  symbol has no section). 15 sabotages (each built, restored with cp and touched), in Debug and Release: 14 red. The
+  survivor, dropping the list's clear in CheckAsync, is equivalent: CheckAsync starts by clearing the
+  report, as it does for Left out; dropping both clears is red, after the test gained a second Check of
+  the same script.
+
 - **Pine Script: converting currencies, `currency=` and `request.currency_rate`** (2026-12-26, item 1
   parts 4 and 5, not heard). `request.security` and `request.security_lower_tf` with a `currency=`
   other than the symbol's own now convert its prices instead of stopping the script: open, high, low
