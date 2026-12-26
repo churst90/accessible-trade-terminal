@@ -567,8 +567,13 @@ needed: "don't worry about the custom scripts on the hosted vps".
   request in a function that has never run starts when it first runs (TradingView's start is not
   checked); strategies and backtests have no lower bars (they stop with a sentence); lower bars
   on a Heikin Ashi chart are plain candles; one 5,000-bar fetch, so a long chart's early bars get
-  `na`. Left: other symbols, which wait on Cody's answers (which venue answers a `BINANCE:` or
-  `NASDAQ:` prefix, asking once per prefix, and fetching then recalculating; design "Requests"),
+  `na`. Left: other symbols, being built (Cody, 2026-12-26: the chart's venue first, then any
+  connected venue that lists the symbol, ask only if none does; say which venue answered;
+  `currency_rate` from a pair on those venues). Defaults chosen, to confirm with Cody: "connected" is
+  a venue set up to give bars (so keyless public crypto venues count); a prefix that names a connected
+  venue (`COINBASE:`, `BINANCE:`) goes to that venue, as premium scripts compare two venues; USD and
+  USDT are different currencies; `.P` looks in futures. Part 0 done (2026-12-26, see CHANGES):
+  `syminfo.currency` and `basecurrency` are known on a chart, and `currency.NONE` runs. Then
   `request.currency_rate`, Renko, Kagi, Line Break and Point and Figure requests,
   `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first
   bar, as TradingView's do (2026-12-25, checked against local captures, see CHANGES); intraday

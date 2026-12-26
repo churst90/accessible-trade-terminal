@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: a chart tells a script its currency, and `currency.NONE` runs** (2026-12-26, item 1
+  part 0, not heard). `syminfo.currency` and `syminfo.basecurrency` were `na` on every chart; they are
+  now the pair's quote and base ("USDT" and "BTC" on BTC_USDT, BTCUSDT or BTC/USDT), from the same split
+  the terminal uses for positions (`SymbolAssets.Split`). A symbol whose quote is not recognised (AAPL)
+  still has none. `request.security(..., currency = currency.NONE)` stopped the script as a currency
+  conversion; `NONE` is TradingView's "no conversion" and now runs as a plain request, and so does a
+  request in the chart's own currency now that it is known. Tests: five cases in
+  `PineRequestSecurityTests` (NONE, `syminfo.currency`, its lower case, empty, NONE with no known
+  currency) and five in the new `PineChartSymbolInfoTests`; the NONE and both host cases failed first.
+  Sabotages, red in Debug and Release: NONE read as a currency, no currency filled, the base set to the
+  quote. One survived and is equivalent: filling an unrecognised symbol's currency with the split's empty
+  quote ("" and `na` both mean no currency to a script's request). Caveats: a stock's currency is not
+  known (TradingView says USD for AAPL); `syminfo.tickerid` is still the bare symbol with no venue prefix.
+
 - **Strategies window: a Pine Script tab with saved strategies and a backtest** (2026-12-26, Cody's
   answer that day, item 4; not heard). The tab keeps a list of saved Pine strategies (in
   `pine-scripts.json` beside the imported indicators, `PineStrategyLibrary`), named by the title in each

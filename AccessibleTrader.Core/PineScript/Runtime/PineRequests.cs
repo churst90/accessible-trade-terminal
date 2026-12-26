@@ -246,7 +246,8 @@ internal sealed class PineRequestState
         if (id is not null && !aroundTheClock &&
             (id.Adjustment is not null and not "splits" || id.Backadjustment is not null || id.SettlementAsClose is not null))
             return PineRequestAnswer.OtherAdjustment;
-        if (!string.IsNullOrWhiteSpace(currency) &&
+        // currency.NONE ("NONE") is TradingView's "no conversion".
+        if (!string.IsNullOrWhiteSpace(currency) && !string.Equals(currency, "NONE", StringComparison.Ordinal) &&
             !string.Equals(currency, options.SymbolInfo?.Currency, StringComparison.OrdinalIgnoreCase))
             return PineRequestAnswer.OtherCurrency;
         if (string.IsNullOrWhiteSpace(timeframe)) return PineRequestAnswer.Same;

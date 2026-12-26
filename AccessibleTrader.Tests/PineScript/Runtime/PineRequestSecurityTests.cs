@@ -331,6 +331,32 @@ public class PineRequestSecurityTests
         Assert.Equal(3, runner.Error.Line);
     }
 
+    // currency.NONE is TradingView's "no conversion", and a request in the chart's own currency
+    // converts nothing; both stopped the script until 2026-12-26 ("NONE" read as a currency).
+    [Theory]
+    [InlineData("currency = currency.NONE")]
+    [InlineData("currency = syminfo.currency")]
+    [InlineData("currency = \"usdt\"")]
+    [InlineData("currency = \"\"")]
+    public void NoConversionOrTheChartsOwnCurrencyRunsAsAPlainRequest(string currency)
+    {
+        var options = Options("15", 15) with
+        {
+            SymbolInfo = new PineSymbolInfo { TickerId = "MEXC:BTCUSDT", Ticker = "BTCUSDT", Currency = "USDT" },
+        };
+        var runner = Run($"plot(request.security(syminfo.tickerid, \"60\", close, {currency}), \"x\")",
+            Bars(8, 15 * Minute), options: options);
+        Same(new[] { N, N, N, 3, 3, 3, 3, 7 }, Values(runner));
+    }
+
+    [Fact]
+    public void NoConversionRunsWhenTheChartsCurrencyIsNotKnown()
+    {
+        var runner = Run("plot(request.security(syminfo.tickerid, \"60\", close, currency = currency.NONE), \"x\")",
+            Bars(8, 15 * Minute));
+        Same(new[] { N, N, N, 3, 3, 3, 3, 7 }, Values(runner));
+    }
+
     [Fact]
     public void TheProbeWorksOutWhatTheChartCannotAnswerOnTheChart()
     {

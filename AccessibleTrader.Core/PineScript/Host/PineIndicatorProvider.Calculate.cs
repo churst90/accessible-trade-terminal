@@ -3,6 +3,7 @@ using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.PineScript.Runtime;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
+using AccessibleTrader.Core.Services.Trading;
 using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Sdk.Models;
 
@@ -300,7 +301,18 @@ public sealed partial class PineIndicatorProvider
         PineSymbolInfo? symbol = null;
         if (parameters.TryGetValue("__symbol", out var symObj)
             && symObj is string symbolText && !string.IsNullOrWhiteSpace(symbolText))
-            symbol = new PineSymbolInfo { TickerId = symbolText, Ticker = symbolText };
+        {
+            // A pair's quote is the currency its prices are in (syminfo.currency), its base the asset
+            // (syminfo.basecurrency). A symbol whose quote is not recognised (AAPL) leaves both na.
+            var pair = SymbolAssets.Split(symbolText);
+            symbol = new PineSymbolInfo
+            {
+                TickerId = symbolText,
+                Ticker = symbolText,
+                Currency = pair.Recognised ? pair.Quote : null,
+                BaseCurrency = pair.Recognised ? pair.Base : null,
+            };
+        }
 
         // The chart's own bars at other timeframes, from the venue the chart shows: lower ones, and daily
         // and longer ones for the periods before the chart's first bar.
