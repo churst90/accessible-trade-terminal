@@ -43,9 +43,14 @@ public class StrategiesOutlineEditorTests
         foreach (var o in outlines.Length == 0 ? new[] { Fixture() } : outlines) lib.Extra.Add(o);
         StrategiesModalTests.Spoken(bus, out var spoken);
         var cut = StrategiesModalTests.OpenModal(ctx, bus);
-        cut.Find("#strategies-saved-list [role=option]").Click();
+        cut.InvokeAsync(() => cut.Find("#strategies-saved-list [role=option]").Click()).GetAwaiter().GetResult();
         return new Rig(ctx, cut, lib, bus, spoken);
     }
+
+    // Find and click in one dispatcher turn: a click's later re-render (its awaited focus move) could
+    // replace the element in between, and the click then had no handler (UnknownEventHandlerIdException,
+    // Discard_drops_the_edits_and_carries_on once on 2026-12-26), as in StrategiesPineTabTests.
+    internal static void On(Rig r, Action trigger) => r.Cut.InvokeAsync(trigger).GetAwaiter().GetResult();
 
     internal static IReadOnlyList<string> Focused(Rig r) =>
         r.Ctx.JSInterop.Invocations.Where(i => i.Identifier == "accessibleTrader.focusElement").Select(i => (string)i.Arguments[0]!).ToList();
@@ -96,19 +101,19 @@ public class StrategiesOutlineEditorTests
     public void Each_add_button_adds_one_line_and_opens_its_form()
     {
         var r = Open();
-        r.Cut.Find("#outline-conditions-add").Click();
+        On(r, () => r.Cut.Find("#outline-conditions-add").Click());
         Assert.Equal(3, Texts(r, "outline-list-Conditions").Length);
         Assert.NotEmpty(r.Cut.FindAll("#outline-form"));
-        r.Cut.Find("#outline-form-apply").Click();
-        r.Cut.Find("#outline-entries-add").Click();
+        On(r, () => r.Cut.Find("#outline-form-apply").Click());
+        On(r, () => r.Cut.Find("#outline-entries-add").Click());
         Assert.Equal(2, Texts(r, "outline-list-Entries").Length);
-        r.Cut.Find("#outline-form-apply").Click();
-        r.Cut.Find("#outline-exits-add").Click();
+        On(r, () => r.Cut.Find("#outline-form-apply").Click());
+        On(r, () => r.Cut.Find("#outline-exits-add").Click());
         Assert.Equal(2, Texts(r, "outline-list-Exits").Length);
-        r.Cut.Find("#outline-form-apply").Click();
-        r.Cut.Find("#outline-limits-add").Click();
+        On(r, () => r.Cut.Find("#outline-form-apply").Click());
+        On(r, () => r.Cut.Find("#outline-limits-add").Click());
         Assert.Equal(2, Texts(r, "outline-list-Limits").Length);
-        r.Cut.Find("#outline-form-apply").Click();
+        On(r, () => r.Cut.Find("#outline-form-apply").Click());
         Assert.Contains("Unsaved changes", r.Cut.Find("#strategies-summary").TextContent);
     }
 
@@ -116,7 +121,7 @@ public class StrategiesOutlineEditorTests
     public async Task Escape_on_a_new_line_takes_it_back_out()
     {
         var r = Open();
-        r.Cut.Find("#outline-conditions-add").Click();
+        On(r, () => r.Cut.Find("#outline-conditions-add").Click());
         await r.Cut.InvokeAsync(() => r.Bus.Publish(new CloseTopModalEvent("Strategies")));
         Assert.Equal(2, Texts(r, "outline-list-Conditions").Length);
         Assert.Empty(r.Cut.FindAll("#outline-form"));
@@ -154,7 +159,7 @@ public class StrategiesOutlineEditorTests
         Assert.Contains("Trend up", Texts(r, "outline-list-Conditions")[0]);
         Assert.DoesNotContain("Unsaved changes", r.Cut.Find("#strategies-summary").TextContent);
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.Find("#outline-undo").Click();
+        On(r, () => r.Cut.Find("#outline-undo").Click());
         Assert.Contains("Trend up", Texts(r, "outline-list-Conditions")[0]);
         Assert.Contains(r.Spoken, x => x.StartsWith("Undone."));
     }
@@ -163,7 +168,7 @@ public class StrategiesOutlineEditorTests
     public void Undo_with_nothing_to_undo_says_why()
     {
         var r = Open();
-        r.Cut.Find("#outline-undo").Click();
+        On(r, () => r.Cut.Find("#outline-undo").Click());
         Assert.Contains("Nothing to undo.", r.Spoken);
     }
 
@@ -199,10 +204,10 @@ public class StrategiesOutlineEditorTests
     {
         var r = Open();
         Key(r, "#outline-list-Conditions", "Delete");
-        r.Cut.Find("#outline-delete-confirm").Click();
+        On(r, () => r.Cut.Find("#outline-delete-confirm").Click());
         Assert.Equal("outline-opt-conditions-0", Focused(r).Last());
         Key(r, "#outline-list-Conditions", "Delete");
-        r.Cut.Find("#outline-delete-confirm").Click();
+        On(r, () => r.Cut.Find("#outline-delete-confirm").Click());
         Assert.Equal("outline-conditions-add", Focused(r).Last());
         Assert.Contains(r.Spoken, s => s.StartsWith("Deleted Condition Pullback."));
     }
@@ -213,7 +218,7 @@ public class StrategiesOutlineEditorTests
         var r = Open();
         Key(r, "#outline-list-Conditions", "End");
         Key(r, "#outline-list-Conditions", "Delete");
-        r.Cut.Find("#outline-delete-confirm").Click();
+        On(r, () => r.Cut.Find("#outline-delete-confirm").Click());
         Assert.Equal("outline-opt-conditions-0", Focused(r).Last());
     }
 
@@ -293,7 +298,7 @@ public class StrategiesOutlineEditorTests
         Key(r, "#outline-list-Limits", "Enter");
         Assert.Equal("true", r.Cut.Find("#outline-f-value").GetAttribute("aria-required"));
         Assert.Null(r.Cut.Find("#outline-f-kind").GetAttribute("aria-required"));
-        r.Cut.Find("#outline-form-cancel").Click();
+        On(r, () => r.Cut.Find("#outline-form-cancel").Click());
         Key(r, "#outline-list-Conditions", "Enter");
         Assert.Equal("true", r.Cut.Find("#outline-f-name").GetAttribute("aria-required"));
         Assert.Null(r.Cut.Find("#outline-f-note").GetAttribute("aria-required"));
@@ -304,16 +309,16 @@ public class StrategiesOutlineEditorTests
     {
         var r = Open();
         Key(r, "#outline-list-Conditions", "Enter");
-        r.Cut.Find("#outline-member-add-condition").Click();      // opens the member form
+        On(r, () => r.Cut.Find("#outline-member-add-condition").Click());      // opens the member form
         Assert.NotEmpty(r.Cut.FindAll("#outline-f-type"));
         r.Cut.Find("#outline-form").Submit();                     // back to the condition form
         Assert.Single(r.Cut.FindAll("#outline-members-list [role=option]"));
-        r.Cut.Find("#outline-member-add-condition").Click();
+        On(r, () => r.Cut.Find("#outline-member-add-condition").Click());
         r.Cut.Find("#outline-form").Submit();
         Assert.Equal(2, r.Cut.FindAll("#outline-members-list [role=option]").Count);
-        r.Cut.Find("#outline-member-up").Click();
+        On(r, () => r.Cut.Find("#outline-member-up").Click());
         Assert.Contains(r.Spoken, s => s.StartsWith("Moved up. Now 1 of 2."));
-        r.Cut.Find("#outline-member-remove").Click();
+        On(r, () => r.Cut.Find("#outline-member-remove").Click());
         Assert.Single(r.Cut.FindAll("#outline-members-list [role=option]"));
     }
 
@@ -332,14 +337,14 @@ public class StrategiesOutlineEditorTests
         lib.Extra.Add(Fixture());
         StrategiesModalTests.Spoken(bus, out var spoken);
         var cut = StrategiesModalTests.OpenModal(ctx, bus);
-        cut.Find("#strategies-saved-list [role=option]").Click();
+        cut.InvokeAsync(() => cut.Find("#strategies-saved-list [role=option]").Click()).GetAwaiter().GetResult();
         return new Rig(ctx, cut, lib, bus, spoken);
     }
 
     internal static void OpenNewMember(Rig r)
     {
         Key(r, "#outline-list-Conditions", "Enter");
-        r.Cut.Find("#outline-member-add-condition").Click();
+        On(r, () => r.Cut.Find("#outline-member-add-condition").Click());
         r.Cut.Find("#outline-f-type").Change("signal");
         r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
     }
@@ -364,8 +369,8 @@ public class StrategiesOutlineEditorTests
 
         r.Cut.Find("#outline-f-second").Change("EMA.Slow");
         r.Cut.Find("#outline-form").Submit();                     // back to the condition form
-        r.Cut.Find("#outline-form-apply").Click();
-        r.Cut.Find("#outline-save").Click();
+        On(r, () => r.Cut.Find("#outline-form-apply").Click());
+        On(r, () => r.Cut.Find("#outline-save").Click());
 
         var leaf = Assert.Single(r.Outlines.Saved["o.one"].Conditions[0].Members).Signal!;
         Assert.Equal(Enum.Parse<LeafOperator>(op), leaf.Operator);
@@ -395,8 +400,8 @@ public class StrategiesOutlineEditorTests
 
         r.Cut.Find("#outline-f-name").Change("Short the bounce");
         r.Cut.Find("#outline-f-side").Change("Sell");
-        r.Cut.Find("#outline-form-apply").Click();
-        r.Cut.Find("#outline-save").Click();
+        On(r, () => r.Cut.Find("#outline-form-apply").Click());
+        On(r, () => r.Cut.Find("#outline-save").Click());
 
         var entry = Assert.Single(r.Outlines.Saved["o.one"].Entries);
         Assert.Equal(OrderSide.Sell, entry.Side);
@@ -408,10 +413,10 @@ public class StrategiesOutlineEditorTests
     {
         var r = Open(Fixture(), Fixture("o.two", "Outline two"));
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.FindAll("#strategies-saved-list [role=option]")[1].Click();
+        On(r, () => r.Cut.FindAll("#strategies-saved-list [role=option]")[1].Click());
         Assert.Contains("Outline one has unsaved changes. Save them before opening another strategy?", r.Cut.Find("#strategies-unsaved-question").TextContent);
         Assert.Contains(r.Spoken, s => s.StartsWith("Outline one has unsaved changes."));
-        r.Cut.Find("#strategies-unsaved-cancel").Click();
+        On(r, () => r.Cut.Find("#strategies-unsaved-cancel").Click());
         Assert.Empty(r.Cut.FindAll("#strategies-unsaved-question"));
         Assert.Contains("Outline one", r.Cut.Find("#strategies-name-heading").TextContent);
         Assert.Contains("Pullback", Texts(r, "outline-list-Conditions")[0]);
@@ -422,11 +427,11 @@ public class StrategiesOutlineEditorTests
     {
         var r = Open(Fixture(), Fixture("o.two", "Outline two"));
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.FindAll("#strategies-saved-list [role=option]")[1].Click();
-        r.Cut.Find("#strategies-unsaved-discard").Click();
+        On(r, () => r.Cut.FindAll("#strategies-saved-list [role=option]")[1].Click());
+        On(r, () => r.Cut.Find("#strategies-unsaved-discard").Click());
         Assert.Contains("Outline two", r.Cut.Find("#strategies-name-heading").TextContent);
         Assert.Empty(r.Outlines.Saved);
-        r.Cut.FindAll("#strategies-saved-list [role=option]")[0].Click();
+        On(r, () => r.Cut.FindAll("#strategies-saved-list [role=option]")[0].Click());
         Assert.Contains("Trend up", Texts(r, "outline-list-Conditions")[0]);
     }
 
@@ -435,8 +440,8 @@ public class StrategiesOutlineEditorTests
     {
         var r = Open(Fixture(), Fixture("o.two", "Outline two"));
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.FindAll("#strategies-saved-list [role=option]")[1].Click();
-        r.Cut.Find("#strategies-unsaved-save").Click();
+        On(r, () => r.Cut.FindAll("#strategies-saved-list [role=option]")[1].Click());
+        On(r, () => r.Cut.Find("#strategies-unsaved-save").Click());
         Assert.Equal("Pullback", r.Outlines.Saved["o.one"].Conditions[0].Name);
         Assert.True(r.Outlines.SaveCalls >= 1);
         Assert.Contains("Outline two", r.Cut.Find("#strategies-name-heading").TextContent);
@@ -446,11 +451,11 @@ public class StrategiesOutlineEditorTests
     public void The_Save_button_saves_and_is_unavailable_with_a_reason_when_nothing_changed()
     {
         var r = Open();
-        r.Cut.Find("#outline-save").Click();
+        On(r, () => r.Cut.Find("#outline-save").Click());
         Assert.Contains("There are no changes to save.", r.Spoken);
         Assert.Empty(r.Outlines.Saved);
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.Find("#outline-save").Click();
+        On(r, () => r.Cut.Find("#outline-save").Click());
         Assert.Equal("Pullback", r.Outlines.Saved["o.one"].Conditions[0].Name);
         Assert.DoesNotContain("Unsaved changes", r.Cut.Find("#strategies-summary").TextContent);
     }
@@ -460,10 +465,10 @@ public class StrategiesOutlineEditorTests
     {
         var r = Open();
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.Find("#strategies-close").Click();
+        On(r, () => r.Cut.Find("#strategies-close").Click());
         Assert.NotEmpty(r.Cut.FindAll("#strategies-unsaved-question"));
         Assert.NotEmpty(r.Cut.FindAll("[role=dialog]"));
-        r.Cut.Find("#strategies-unsaved-discard").Click();
+        On(r, () => r.Cut.Find("#strategies-unsaved-discard").Click());
         Assert.Empty(r.Cut.FindAll("[role=dialog]"));
     }
 
@@ -493,7 +498,7 @@ public class StrategiesOutlineEditorTests
     public async Task Escape_while_reading_stops_the_reading_and_keeps_the_window()
     {
         var r = Open();
-        r.Cut.Find("#outline-read").Click();
+        On(r, () => r.Cut.Find("#outline-read").Click());
         await r.Cut.InvokeAsync(() => r.Bus.Publish(new CloseTopModalEvent("Strategies")));
         Assert.Contains("Stopped reading.", r.Spoken);
         Assert.NotEmpty(r.Cut.FindAll("[role=dialog]"));
@@ -518,7 +523,7 @@ public class StrategiesOutlineEditorTests
     {
         var empty = Fixture() with { Limits = Array.Empty<OutlineLimit>() };
         var r = Open(empty);
-        r.Cut.Find("#outline-limits-delete").Click();
+        On(r, () => r.Cut.Find("#outline-limits-delete").Click());
         Assert.Contains("There is nothing in limits to delete.", r.Spoken);
     }
 
@@ -526,7 +531,7 @@ public class StrategiesOutlineEditorTests
     public void Add_exit_is_refused_with_a_reason_when_there_is_no_entry()
     {
         var r = Open(Fixture() with { Entries = Array.Empty<OutlineEntry>() });
-        r.Cut.Find("#outline-exits-add").Click();
+        On(r, () => r.Cut.Find("#outline-exits-add").Click());
         Assert.Contains(r.Spoken, s => s.StartsWith("Add an entry first."));
     }
 
@@ -534,7 +539,7 @@ public class StrategiesOutlineEditorTests
     public void New_strategy_creates_an_empty_outline_and_opens_it()
     {
         var r = Open();
-        r.Cut.Find("#strategies-new").Click();
+        On(r, () => r.Cut.Find("#strategies-new").Click());
         Assert.Contains("New strategy", r.Cut.Find("#strategies-name-heading").TextContent);
         Assert.Contains(r.Outlines.Saved.Values, o => o.Name.StartsWith("New strategy"));
     }
@@ -545,8 +550,8 @@ public class StrategiesOutlineEditorTests
         var auto = StrategiesModalTests.PickSeed() with { Id = "auto.one", Name = "Auto one", ExecutionMode = StrategyExecutionMode.Auto };
         var (ctx, coord, _, _, bus) = StrategiesModalTests.BuildContext(seededLibrary: new[] { auto });
         var cut = StrategiesModalTests.OpenModal(ctx, bus);
-        cut.Find("[role=option]").Click();
-        cut.Find("#strategies-start").Click();
+        await cut.InvokeAsync(() => cut.Find("[role=option]").Click());
+        await cut.InvokeAsync(() => cut.Find("#strategies-start").Click());
         Assert.NotEmpty(cut.FindAll("#strategies-auto-question"));
 
         await cut.InvokeAsync(() => bus.Publish(new CloseTopModalEvent("Strategies")));

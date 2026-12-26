@@ -5738,7 +5738,9 @@ runs. A script that asks for its results in another currency, as most published 
 `currency = currency.USD`, is not converted: on a USDT chart the note says "The script asks for
 results in USD. The chart is priced in USDT, so results are in USDT. They are not converted." USD and
 USDT count as different currencies. `strategy.account_currency` gives the chart's currency, not the
-one the script asked for (TradingView gives the one asked for).
+one the script asked for (TradingView gives the one asked for). Each bar of a backtest may take up to
+5 seconds; a script that takes longer, or loops without end, stops with a note saying where, and the
+results cover the bars before it.
 
 Three things to know. The terminal has no tick size for a symbol, so the tick is estimated from the
 chart's prices (the most decimals any recent price shows) and the results say so. A version 6

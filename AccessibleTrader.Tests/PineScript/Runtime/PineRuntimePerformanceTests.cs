@@ -9,6 +9,13 @@ using Xunit.Abstractions;
 
 namespace AccessibleTrader.Tests;
 
+// The timings are wall clock. Run beside the rest of the suite (classes run in parallel), the 20,000-bar
+// history took 1.5 to 2 seconds against its 1.5 second allowance now and then (2026-12-26); alone it is
+// well under. A collection that turns parallel running off runs after the parallel ones, alone.
+[CollectionDefinition(nameof(PineRuntimePerformanceTests), DisableParallelization = true)]
+public sealed class PineRuntimePerformanceCollection { }
+
+[Collection(nameof(PineRuntimePerformanceTests))]
 public class PineRuntimePerformanceTests
 {
     private readonly ITestOutputHelper _output;

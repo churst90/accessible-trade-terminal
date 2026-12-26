@@ -86,6 +86,12 @@ public sealed class PineStrategy : IRunnableStrategy
         IPineLibrarySource? libraries = null)
     {
         options ??= new PineRuntimeOptions();
+        // A strategy runs every bar as a closing bar, which the runtime times as a live update (100 ms by
+        // default, for a chart's ticks). A backtest is not live: a pause of the machine on one bar (a
+        // collection, another busy task) stopped it part way, so its trades depended on the load. Each bar
+        // gets the history run's limit instead (5 seconds by default); a loop is still stopped by the step
+        // limit, which counts steps, not time.
+        options = options with { UpdateTimeBudget = options.HistoryTimeBudget };
         var problems = new List<string>();
         var tree = PineParser.Parse(source ?? string.Empty);
         if (tree.Diagnostics.Count > 0)

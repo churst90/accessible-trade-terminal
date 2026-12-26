@@ -7,6 +7,9 @@ using Xunit.Abstractions;
 
 namespace AccessibleTrader.Tests;
 
+// Timed on the wall clock: run alone with the runtime's timing tests, not beside the parallel suite (500 ms
+// allowance; 1,244 ms once in a wide run on 2026-12-26).
+[Collection(nameof(PineRuntimePerformanceTests))]
 public class PineBinderPerformanceTests
 {
     private readonly ITestOutputHelper _output;

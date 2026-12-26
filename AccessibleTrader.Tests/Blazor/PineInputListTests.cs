@@ -13,6 +13,11 @@ namespace AccessibleTrader.Tests.Blazor;
 
 public class PineInputListTests
 {
+    // Find and act in one dispatcher turn: a change's later re-render (an awaited focus move) could
+    // replace the element in between, and the event then had no handler (UnknownEventHandlerIdException,
+    // Reset_all_inputs once in a wide run on 2026-12-26).
+    private static void On(IRenderedComponent<PineInputList> cut, Action act) => cut.InvokeAsync(act).GetAwaiter().GetResult();
+
     private sealed class Fixture : IDisposable
     {
         public TestContext Ctx { get; } = new();
@@ -312,11 +317,11 @@ public class PineInputListTests
         var texts = new Dictionary<string, string>();
         var inputs = new[] { Meta("timeframe", "TF", "in_0", "60") };
         var cut = f.Render(inputs, texts: texts);
-        cut.Find("#pine-in-0").Change("__custom__");
+        On(cut, () => cut.Find("#pine-in-0").Change("__custom__"));
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#pine-in-0-custom")));
         Assert.Equal("TF, custom timeframe", cut.Find("label[for='pine-in-0-custom']").TextContent.Trim());
 
-        cut.Find("#pine-in-0-custom").Change("nonsense");
+        On(cut, () => cut.Find("#pine-in-0-custom").Change("nonsense"));
         Assert.Equal("use a timeframe like 60 or 1D", cut.Find("#pine-in-0-err").TextContent.Trim());
         Assert.Equal("true", cut.Find("#pine-in-0-custom").GetAttribute("aria-invalid"));
         Assert.DoesNotContain("in_0", texts.Keys);
@@ -325,7 +330,7 @@ public class PineInputListTests
         Assert.Equal(FeedbackType.Error, said.Type);
         Assert.Equal(SpeechChannel.Interface, said.Channel);
 
-        cut.Find("#pine-in-0-custom").Change("2D");
+        On(cut, () => cut.Find("#pine-in-0-custom").Change("2D"));
         Assert.Equal("2D", texts["in_0"]);
         Assert.Empty(cut.FindAll("#pine-in-0-err"));
         Assert.Single(f.Spoken());
@@ -398,7 +403,7 @@ public class PineInputListTests
         var numbers = new Dictionary<string, double> { ["in_0"] = 3 };
         var inputs = new[] { Meta("int", "Length", "in_0", 3, min: 1, max: 50) };
         var cut = f.Render(inputs, numbers);
-        cut.Find("#pine-in-0").Change(raw);
+        On(cut, () => cut.Find("#pine-in-0").Change(raw));
 
         Assert.Equal("true", cut.Find("#pine-in-0").GetAttribute("aria-invalid"));
         var describedBy = cut.Find("#pine-in-0").GetAttribute("aria-describedby") ?? "";
@@ -410,7 +415,7 @@ public class PineInputListTests
         Assert.Equal(FeedbackType.Error, said.Type);
         Assert.Equal(SpeechChannel.Interface, said.Channel);
 
-        cut.Find("#pine-in-0").Change("7");
+        On(cut, () => cut.Find("#pine-in-0").Change("7"));
         Assert.Empty(cut.FindAll("#pine-in-0-err"));
         Assert.False(cut.Find("#pine-in-0").HasAttribute("aria-invalid"));
         Assert.Single(f.Spoken());
@@ -426,9 +431,9 @@ public class PineInputListTests
             Meta("int", "Floor", "in_0", 5, min: 1),
             Meta("int", "Ceil", "in_1", 5, max: 10),
         });
-        cut.Find("#pine-in-0").Change("0");
+        On(cut, () => cut.Find("#pine-in-0").Change("0"));
         Assert.Equal("Floor: must be at least 1", f.Spoken()[^1].Message);
-        cut.Find("#pine-in-1").Change("11");
+        On(cut, () => cut.Find("#pine-in-1").Change("11"));
         Assert.Equal("Ceil: must be at most 10", f.Spoken()[^1].Message);
     }
 
@@ -439,7 +444,7 @@ public class PineInputListTests
         var numbers = new Dictionary<string, double>();
         var cut = f.Render(new[] { Meta("int", "Length", "in_0", 3, min: 1, max: 50, step: 2) }, numbers);
         Assert.Equal("From 1 to 50, step 2", cut.Find("#pine-in-0-hint").TextContent.Trim());
-        cut.Find("#pine-in-0").Change("4");
+        On(cut, () => cut.Find("#pine-in-0").Change("4"));
         Assert.Equal(4, numbers["in_0"]);
         Assert.Empty(cut.FindAll("#pine-in-0-err"));
     }
@@ -450,7 +455,7 @@ public class PineInputListTests
         using var f = new Fixture();
         var cut = f.Render(new[] { Meta("int", "Length", "in_0", 3, min: 1) });
         Assert.DoesNotContain("oninput", cut.Markup);
-        cut.Find("#pine-in-0").Change("0");
+        On(cut, () => cut.Find("#pine-in-0").Change("0"));
         Assert.NotEmpty(cut.FindAll("#pine-in-0-err"));
         Assert.Single(f.Spoken());
     }
@@ -469,20 +474,20 @@ public class PineInputListTests
         };
         var texts = new Dictionary<string, string>();
         var cut = f.Render(inputs, texts: texts);
-        cut.Find("#pine-in-0").Change("9-5");
+        On(cut, () => cut.Find("#pine-in-0").Change("9-5"));
         Assert.Equal("Session: use hours and minutes like 0930-1600", f.Spoken()[^1].Message);
-        cut.Find("#pine-in-0").Change("0930-1600:1234567");
+        On(cut, () => cut.Find("#pine-in-0").Change("0930-1600:1234567"));
         Assert.Equal("0930-1600:1234567", texts["in_0"]);
         Assert.Empty(cut.FindAll("#pine-in-0-err"));
 
-        cut.Find("#pine-in-1").Change("tomorrow");
+        On(cut, () => cut.Find("#pine-in-1").Change("tomorrow"));
         Assert.Equal("When: use a date like 2026-12-22 14:30", f.Spoken()[^1].Message);
 
-        cut.Find("#pine-in-2").Change("");
+        On(cut, () => cut.Find("#pine-in-2").Change(""));
         Assert.Equal("Symbol: cannot be empty", f.Spoken()[^1].Message);
-        cut.Find("#pine-in-3").Change("   ");
+        On(cut, () => cut.Find("#pine-in-3").Change("   "));
         Assert.Equal("Name: cannot be empty", f.Spoken()[^1].Message);
-        cut.Find("#pine-in-4").Change("");
+        On(cut, () => cut.Find("#pine-in-4").Change(""));
         Assert.Empty(cut.FindAll("#pine-in-4-err"));
     }
 
@@ -494,10 +499,10 @@ public class PineInputListTests
         var numbers = new Dictionary<string, double> { ["in_0"] = epoch };
         var cut = f.Render(new[] { Meta("time", "When", "in_0", epoch) }, numbers);
         Assert.Equal("2026-12-22 14:30", cut.Find("#pine-in-0").GetAttribute("value"));
-        cut.Find("#pine-in-0").Change("2026-12-23 01:05");
+        On(cut, () => cut.Find("#pine-in-0").Change("2026-12-23 01:05"));
         Assert.Equal(new DateTimeOffset(2026, 12, 23, 1, 5, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
             numbers["in_0"]);
-        cut.Find("#pine-in-0").Change("2026-12-23");
+        On(cut, () => cut.Find("#pine-in-0").Change("2026-12-23"));
         Assert.Equal(new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(),
             numbers["in_0"]);
     }
@@ -569,7 +574,7 @@ public class PineInputListTests
         var cut = f.Render(new[] { Meta("color", "Colour", "in_0", "#2962FFFF") }, texts: texts);
         Assert.Empty(cut.FindAll("#pine-in-0-opacity"));
         Assert.Contains("Opacity is not used by this script.", cut.Find("#pine-in-0-desc").TextContent);
-        cut.Find("#pine-in-0-hex").Change("#00FF00");
+        On(cut, () => cut.Find("#pine-in-0-hex").Change("#00FF00"));
         Assert.Equal("#00FF00FF", texts["in_0"]);
     }
 
@@ -586,12 +591,12 @@ public class PineInputListTests
 
         opacity.Change("100");
         Assert.Equal("#FF0000FF", texts["in_0"]);
-        cut.Find("#pine-in-0-opacity").Change("0");
+        On(cut, () => cut.Find("#pine-in-0-opacity").Change("0"));
         Assert.Equal("#FF000000", texts["in_0"]);
-        cut.Find("#pine-in-0-opacity").Change("101");
+        On(cut, () => cut.Find("#pine-in-0-opacity").Change("101"));
         Assert.Equal("Colour opacity: must be between 0 and 100", f.Spoken()[^1].Message);
 
-        cut.Find("#pine-in-0-hex").Change("#00FF00");
+        On(cut, () => cut.Find("#pine-in-0-hex").Change("#00FF00"));
         Assert.Equal("#00FF0000", texts["in_0"]);
     }
 
@@ -610,7 +615,7 @@ public class PineInputListTests
             "High, low, close average (hlc3)", "Open, high, low, close average (ohlc4)",
             "High, low, close, close average (hlcc4)", "Volume",
         }, labels);
-        cut.Find("#pine-in-0").Change("hl2");
+        On(cut, () => cut.Find("#pine-in-0").Change("hl2"));
         Assert.Equal("hl2", texts["in_0"]);
     }
 
@@ -630,7 +635,7 @@ public class PineInputListTests
         Assert.Empty(cut.FindAll(".pine-reset"));
         Assert.Empty(cut.FindAll(".pine-reset-all"));
 
-        cut.Find("#pine-in-0").Change("7");
+        On(cut, () => cut.Find("#pine-in-0").Change("7"));
         var reset = cut.Find("button.pine-reset");
         Assert.Equal("Reset", reset.TextContent.Trim());
         Assert.Equal("Reset Length to 3", reset.GetAttribute("aria-label"));
@@ -643,7 +648,7 @@ public class PineInputListTests
         Assert.Equal(SpeechChannel.Interface, said.Channel);
         f.WaitForFocus("pine-in-0");
 
-        cut.Find("#pine-in-1").Change(false);
+        On(cut, () => cut.Find("#pine-in-1").Change(false));
         var boolReset = cut.Find("button.pine-reset");
         Assert.Equal("Reset Show to on", boolReset.GetAttribute("aria-label"));
         boolReset.Click();
@@ -661,19 +666,19 @@ public class PineInputListTests
             Meta("int", "Length", "in_0", 3),
             Meta("bool", "Show", "in_1", true),
         }, numbers);
-        cut.Find("#pine-in-0").Change("7");
-        cut.Find("#pine-in-1").Change(false);
+        On(cut, () => cut.Find("#pine-in-0").Change("7"));
+        On(cut, () => cut.Find("#pine-in-1").Change(false));
         var all = cut.Find(".pine-reset-all");
         Assert.Equal("Reset all inputs", all.TextContent.Trim());
-        all.Click();
+        On(cut, () => cut.Find(".pine-reset-all").Click());
         Assert.Equal(3, numbers["in_0"]);
         Assert.Equal(1, numbers["in_1"]);
         Assert.Equal("2 inputs reset", f.Spoken()[^1].Message);
         Assert.Empty(cut.FindAll(".pine-reset-all"));
         f.WaitForFocus("pine-in-0");
 
-        cut.Find("#pine-in-0").Change("9");
-        cut.Find(".pine-reset-all").Click();
+        On(cut, () => cut.Find("#pine-in-0").Change("9"));
+        On(cut, () => cut.Find(".pine-reset-all").Click());
         Assert.Equal("1 input reset", f.Spoken()[^1].Message);
     }
 
@@ -684,7 +689,7 @@ public class PineInputListTests
         var texts = new Dictionary<string, string> { ["in_0"] = "#00FF00FF" };
         var cut = f.Render(new[] { Meta("color", "Colour", "in_0", "#2962FFFF") }, texts: texts);
         Assert.Equal("Reset Colour to Blue", cut.Find("button.pine-reset").GetAttribute("aria-label"));
-        cut.Find("button.pine-reset").Click();
+        On(cut, () => cut.Find("button.pine-reset").Click());
         Assert.Equal("#2962FFFF", texts["in_0"]);
         Assert.Equal("Colour reset to Blue", f.Spoken()[^1].Message);
     }
@@ -701,7 +706,7 @@ public class PineInputListTests
             Meta("int", "Length", "in_0", 3, min: 1, max: 50),
             Meta("session", "Session", "in_1", "0930-1600"),
         }, texts: texts);
-        cut.Find("#pine-in-0").Change("");
+        On(cut, () => cut.Find("#pine-in-0").Change(""));
         f.Bus.Log.Clear();
         string? first = await cut.InvokeAsync(() => cut.Instance.Validate());
         Assert.Equal("pine-in-0", first);
@@ -735,7 +740,7 @@ public class PineInputListTests
         };
         var numbers = new Dictionary<string, double> { ["in_0"] = 1, ["in_1"] = 9 };
         var cut = f.Render(inputs, numbers);
-        cut.Find("button.pine-reset-all").Click();
+        On(cut, () => cut.Find("button.pine-reset-all").Click());
         f.WaitForFocus("pine-in-1");
         Assert.DoesNotContain(f.Ctx.JSInterop.Invocations, i =>
             i.Identifier == "accessibleTrader.focusElement" && i.Arguments[0]?.ToString() == "pine-in-0");
@@ -759,9 +764,9 @@ public class PineInputListTests
         var numbers = new Dictionary<string, double> { ["in_0"] = 3 };
         var cut = f.Render(inputs, numbers);
         Assert.Empty(cut.FindAll("button.pine-reset"));
-        cut.Find("#pine-in-0").Change("abc");
+        On(cut, () => cut.Find("#pine-in-0").Change("abc"));
         Assert.Equal("true", cut.Find("#pine-in-0").GetAttribute("aria-invalid"));
-        cut.Find("button.pine-reset").Click();
+        On(cut, () => cut.Find("button.pine-reset").Click());
         Assert.Null(cut.Find("#pine-in-0").GetAttribute("aria-invalid"));
         Assert.Equal("3", cut.Find("#pine-in-0").GetAttribute("value"));
         Assert.Empty(cut.FindAll("#pine-in-0-err"));
@@ -786,13 +791,13 @@ public class PineInputListTests
         using var f = new Fixture();
         var inputs = new[] { Meta("timeframe", "TF", "in_0", "60") };
         var cut = f.Render(inputs);
-        cut.Find("#pine-in-0").Change("__custom__");
-        cut.Find("#pine-in-0-custom").Change("nonsense");
-        cut.Find("button.pine-reset").Click();
+        On(cut, () => cut.Find("#pine-in-0").Change("__custom__"));
+        On(cut, () => cut.Find("#pine-in-0-custom").Change("nonsense"));
+        On(cut, () => cut.Find("button.pine-reset").Click());
         Assert.Empty(cut.FindAll("button.pine-reset"));
         Assert.Empty(cut.FindAll("#pine-in-0-err"));
         Assert.Equal(0, cut.Instance.InvalidCount);
-        cut.Find("#pine-in-0").Change("__custom__");
+        On(cut, () => cut.Find("#pine-in-0").Change("__custom__"));
         cut.InvokeAsync(() => cut.Instance.Validate());
         cut.WaitForAssertion(() =>
             Assert.Equal("cannot be empty", cut.Find("#pine-in-0-err").TextContent.Trim()));

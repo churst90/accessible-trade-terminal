@@ -98,6 +98,9 @@ plot(close, title = "named title")
             TimeframeMultiplier = 60,
             TimeframePeriod = "60",
             DisableFastPaths = !fast,
+            // Wall-clock limits made the general path fail now and then on a busy machine (PINE3008).
+            HistoryTimeBudget = PineRuntimeTestSupport.Untimed.HistoryTimeBudget,
+            UpdateTimeBudget = PineRuntimeTestSupport.Untimed.UpdateTimeBudget,
         });
         Assert.Empty(runner.Unsupported);
         var bars = Bars(260);

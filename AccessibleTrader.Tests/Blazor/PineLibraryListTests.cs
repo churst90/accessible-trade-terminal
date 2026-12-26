@@ -22,6 +22,11 @@ public class PineLibraryListTests
         return cut;
     }
 
+    // Find and act in one dispatcher turn: a change's later re-render could replace the element in between,
+    // and the event then had no handler (UnknownEventHandlerIdException, Delete_asks_first once in a wide
+    // run on 2026-12-26).
+    private static void On(IRenderedComponent<CustomScriptsModal> cut, Action act) => cut.InvokeAsync(act).GetAwaiter().GetResult();
+
     private static List<FeedbackRequestEvent> Listen(BlazorTestHarness h)
     {
         var feedback = new List<FeedbackRequestEvent>();
@@ -55,9 +60,9 @@ public class PineLibraryListTests
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-lib-path").Input("cody/MathLib/1");
-        cut.Find("#pine-lib-source").Input(MathLib);
-        cut.Find("#pine-lib-add").Click();
+        On(cut, () => cut.Find("#pine-lib-path").Input("cody/MathLib/1"));
+        On(cut, () => cut.Find("#pine-lib-source").Input(MathLib));
+        On(cut, () => cut.Find("#pine-lib-add").Click());
 
         cut.WaitForAssertion(() => Assert.Equal("Added cody/MathLib/1.", feedback.Last().Message));
         Assert.Equal(SpeechChannel.Interface, feedback.Last().Channel);
@@ -76,9 +81,9 @@ public class PineLibraryListTests
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-lib-path").Input("cody MathLib");
-        cut.Find("#pine-lib-source").Input(MathLib);
-        cut.Find("#pine-lib-add").Click();
+        On(cut, () => cut.Find("#pine-lib-path").Input("cody MathLib"));
+        On(cut, () => cut.Find("#pine-lib-source").Input(MathLib));
+        On(cut, () => cut.Find("#pine-lib-add").Click());
         cut.WaitForAssertion(() => Assert.StartsWith("An import path is the author", feedback.Last().Message));
         Assert.Equal(FeedbackType.Error, feedback.Last().Type);
         Assert.Equal("true", cut.Find("#pine-lib-path").GetAttribute("aria-invalid"));
@@ -88,10 +93,10 @@ public class PineLibraryListTests
         Assert.StartsWith("An import path is the author", cut.Find("#pine-lib-error").TextContent.Trim());
         h.WaitForFocus("pine-lib-path");
 
-        cut.Find("#pine-lib-path").Input("cody/MathLib/1");
+        On(cut, () => cut.Find("#pine-lib-path").Input("cody/MathLib/1"));
         Assert.Equal("false", cut.Find("#pine-lib-path").GetAttribute("aria-invalid"));
-        cut.Find("#pine-lib-source").Input("//@version=6\nindicator(\"x\")\nplot(close)\n");
-        cut.Find("#pine-lib-add").Click();
+        On(cut, () => cut.Find("#pine-lib-source").Input("//@version=6\nindicator(\"x\")\nplot(close)\n"));
+        On(cut, () => cut.Find("#pine-lib-add").Click());
         cut.WaitForAssertion(() => Assert.StartsWith("This source is not a library", feedback.Last().Message));
         Assert.Equal("true", cut.Find("#pine-lib-source").GetAttribute("aria-invalid"));
         Assert.Equal("pine-lib-source-hint pine-lib-error", cut.Find("#pine-lib-source").GetAttribute("aria-describedby"));
@@ -99,8 +104,8 @@ public class PineLibraryListTests
         h.WaitForFocus("pine-lib-source");
 
         // A library whose library() title differs from the path's name: the path is at fault.
-        cut.Find("#pine-lib-source").Input(MathLib.Replace("library(\"MathLib\")", "library(\"Other\")"));
-        cut.Find("#pine-lib-add").Click();
+        On(cut, () => cut.Find("#pine-lib-source").Input(MathLib.Replace("library(\"MathLib\")", "library(\"Other\")")));
+        On(cut, () => cut.Find("#pine-lib-add").Click());
         cut.WaitForAssertion(() => Assert.StartsWith("This library is called Other", feedback.Last().Message));
         Assert.Equal("true", cut.Find("#pine-lib-path").GetAttribute("aria-invalid"));
         Assert.Equal("false", cut.Find("#pine-lib-source").GetAttribute("aria-invalid"));
@@ -113,16 +118,16 @@ public class PineLibraryListTests
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-source").Input(User);
+        On(cut, () => cut.Find("#pine-source").Input(User));
         cut.WaitForAssertion(() => Assert.Equal("The script above imports cody/MathLib/1, which is not in the list.",
             cut.Find("#pine-libs-missing").TextContent.Trim()));
-        cut.Find("#pine-lib-use-cody-mathlib-1").Click();
+        On(cut, () => cut.Find("#pine-lib-use-cody-mathlib-1").Click());
         Assert.Equal("cody/MathLib/1", cut.Find("#pine-lib-path").GetAttribute("value"));
         Assert.Equal("Import path set to cody/MathLib/1. Paste the library's source.", feedback.Last().Message);
         h.WaitForFocus("pine-lib-source");
 
-        cut.Find("#pine-lib-source").Input(MathLib);
-        cut.Find("#pine-lib-add").Click();
+        On(cut, () => cut.Find("#pine-lib-source").Input(MathLib));
+        On(cut, () => cut.Find("#pine-lib-add").Click());
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#pine-libs-missing")));
     }
 
@@ -137,11 +142,11 @@ public class PineLibraryListTests
         var feedback = Listen(h);
         Assert.Contains("imported by Uses MathLib", cut.Find("#pine-lib-cody-mathlib-1-text").TextContent);
 
-        cut.Find("#pine-lib-cody-mathlib-1-open").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-open").Click());
         Assert.Equal("cody/MathLib/1", cut.Find("#pine-lib-path").GetAttribute("value"));
         h.WaitForFocus("pine-lib-source");
-        cut.Find("#pine-lib-source").Input(MathLib.Replace("x * 3", "x * 4"));
-        cut.Find("#pine-lib-add").Click();
+        On(cut, () => cut.Find("#pine-lib-source").Input(MathLib.Replace("x * 3", "x * 4")));
+        On(cut, () => cut.Find("#pine-lib-add").Click());
         cut.WaitForAssertion(() => Assert.Equal(
             "Replaced cody/MathLib/1. 1 script that imports was loaded again; 2 charts recalculate.", feedback.Last().Message));
         h.SeriesManager.Received(1).RebuildSeriesOf(user.Code);
@@ -156,7 +161,7 @@ public class PineLibraryListTests
         var cut = Open(h);
         var feedback = Listen(h);
 
-        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-delete").Click());
         Assert.Equal("Delete cody/MathLib/1? 1 saved script imports it and stops running until it is added again: Uses MathLib.",
             cut.Find("#pine-lib-delete-question").TextContent.Trim());
         Assert.Equal("Confirm deleting cody/MathLib/1", cut.Find("#pine-lib-delete-box").GetAttribute("aria-label"));
@@ -169,7 +174,7 @@ public class PineLibraryListTests
         h.WaitForFocus("pine-lib-cody-mathlib-1-delete");
         Assert.Single(h.PineLibrary.Libraries);
 
-        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-delete").Click());
         h.WaitForFocus("pine-lib-delete-cancel");
         cut.WaitForAssertion(() => cut.Find("#pine-lib-delete-confirm").Click());
         cut.WaitForAssertion(() => Assert.Equal("Deleted cody/MathLib/1. 1 script that imports was loaded again.", feedback.Last().Message));
@@ -185,8 +190,8 @@ public class PineLibraryListTests
         using var h = new BlazorTestHarness();
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-source").Input(MathLib);
-        cut.Find("#pine-check").Click();
+        On(cut, () => cut.Find("#pine-source").Input(MathLib));
+        On(cut, () => cut.Find("#pine-check").Click());
         cut.WaitForAssertion(() => Assert.Contains("This is a library, which is not added to a chart. Add it under Pine libraries",
             feedback.Last().Message));
     }
@@ -198,8 +203,8 @@ public class PineLibraryListTests
         h.PineLibrary.AddLibrary("cody/MathLib/1", MathLib);
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-source").Input(User);
-        cut.Find("#pine-check").Click();
+        On(cut, () => cut.Find("#pine-source").Input(User));
+        On(cut, () => cut.Find("#pine-check").Click());
         cut.WaitForAssertion(() => Assert.EndsWith("Ready to add.", feedback.Last().Message));
     }
 
@@ -210,7 +215,7 @@ public class PineLibraryListTests
         h.PineLibrary.AddLibrary("cody/MathLib/1", MathLib);
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-delete").Click());
         h.WaitForFocus("pine-lib-delete-cancel");
 
         h.EventBus.Publish(new CloseTopModalEvent("Custom indicators"));
@@ -227,7 +232,7 @@ public class PineLibraryListTests
         h.PineLibrary.AddLibrary("cody/MathLib/1", MathLib);
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-delete").Click());
         h.WaitForFocus("pine-lib-delete-cancel");
 
         string file = Assert.Single(Directory.GetFiles(h.PineRoot, "*.json", SearchOption.AllDirectories));
@@ -248,7 +253,7 @@ public class PineLibraryListTests
         h.PineLibrary.AddLibrary("cody/MathLib/1", MathLib);
         var cut = Open(h);
         var feedback = Listen(h);
-        cut.Find("#pine-lib-cody-mathlib-1-delete").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-delete").Click());
         h.WaitForFocus("pine-lib-delete-cancel");
 
         h.PineLibrary.DeleteLibrary("cody/MathLib/1");
@@ -265,9 +270,9 @@ public class PineLibraryListTests
         var cut = Open(h);
         var feedback = Listen(h);
         const string pasted = "//@version=6\nlibrary(\"Pasted\")\nexport f() => 1\n";
-        cut.Find("#pine-lib-source").Input(pasted);
+        On(cut, () => cut.Find("#pine-lib-source").Input(pasted));
 
-        cut.Find("#pine-lib-cody-mathlib-1-open").Click();
+        On(cut, () => cut.Find("#pine-lib-cody-mathlib-1-open").Click());
         Assert.Equal("The fields hold a library source you have not added. Choose Open cody/MathLib/1 again to replace it.", feedback.Last().Message);
         Assert.Equal(pasted, cut.Find("#pine-lib-source").GetAttribute("value"));
 

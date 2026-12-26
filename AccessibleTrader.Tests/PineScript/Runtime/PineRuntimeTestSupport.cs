@@ -18,12 +18,21 @@ internal static class PineRuntimeTestSupport
         return bars;
     }
 
+    // The runtime's time limits are wall clock: 100 ms per live update. A busy test machine (the suite
+    // runs classes in parallel) went past it now and then, and a test failed on a short plot. Tests that
+    // test the limits give their own options.
+    public static readonly PineRuntimeOptions Untimed = new()
+    {
+        HistoryTimeBudget = TimeSpan.FromMinutes(1),
+        UpdateTimeBudget = TimeSpan.FromMinutes(1),
+    };
+
     public static PineRunner CreateRunner(string source, PineRuntimeOptions? options = null)
     {
         var bound = PineCompiler.Check(source);
         Assert.True(bound.Diagnostics.Count == 0,
             "bind: " + string.Join(" | ", bound.Diagnostics.Select(d => $"line {d.Span.Line}:{d.Span.Column} {d.Code} {d.Message}")));
-        var runner = PineRunner.Create(bound, options ?? new PineRuntimeOptions());
+        var runner = PineRunner.Create(bound, options ?? Untimed);
         Assert.True(runner.Unsupported.Count == 0,
             "unsupported: " + string.Join(", ", runner.Unsupported.Select(u => u.Name)));
         return runner;

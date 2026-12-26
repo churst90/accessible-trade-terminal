@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: a strategy backtest no longer stops part way when the computer is busy**
+  (2026-12-26, not heard). A strategy runs each bar as a closing bar, and the runtime timed that bar
+  with the live chart's update limit, 100 milliseconds. A pause of the machine on one bar (a garbage
+  collection, another busy program) stopped the backtest there with "The update took more than 100
+  milliseconds", so the trades depended on the load: the Bitstamp regression case gave 1228 and 394
+  trades instead of 1264 in two wide test runs. Each backtest bar now gets the history limit (5 seconds);
+  a loop is still stopped by the step limit, which counts steps, not time. Applies to the Strategies
+  window, the Strategy Lab `pine-strategy` command and any `PineStrategy`. Two tests, 3 sabotages red in
+  Debug and Release. Tests: runtime tests no longer use the live time limits unless they test them
+  (`PineRuntimeTestSupport.Untimed`, also in the fast-path comparison, which failed on PINE3008 under
+  load); the runtime and binder timing tests run in a collection of their own, after the parallel ones
+  (the 20,000-bar history took 1.5 to 2 seconds beside the rest of the suite, 166 ms alone; the 2,000-line
+  parse took 1,244 ms against 500); and five bUnit flakes fixed in the tests, not the app: the Strategies
+  outline, round-3, Pine input list and Pine library list tests find and act in one dispatcher turn
+  (`On`; Discard, Reset all inputs and Delete failed once each on a stale handler id; the round-3
+  export-box failure is likely the same, unproven), and the Go bar PINE test waits for the window's
+  opening focus, which under load landed after its tab change. Its waits are on the wall clock
+  (`WaitForFocus`), not on renders: no render follows a focus call, so a render-driven wait timed out in
+  about half of the Blazor Pine runs (2 sabotages red in Debug and Release). Six wide Pine and strategy
+  runs before these test fixes: no time-limit failures; six after them: all 2,902 tests passed each time. Caveat: a strategy stopped by
+  the limit still says "The update took more than 5 seconds", though nothing live was updating.
+
 - **Pine Script: `strategy(currency=)` is read and noted, not converted; backtests know the chart's
   symbol** (2026-12-26, not heard). A Pine tab backtest now passes the chart's symbol, so
   `syminfo.ticker`, `syminfo.currency` and `strategy.account_currency` read it (they were `na`), and a

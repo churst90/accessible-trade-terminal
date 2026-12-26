@@ -33,6 +33,9 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   order size. Checked against TradingView on every bar of two test strategies. Backtests under
   TradingView's rules also match it in six more places, such as which trades a close takes first
   (`close_entries_rule`, now including "ANY") and how a percent of equity order counts commission.
+- **Pine strategy backtests no longer stop part way on a busy computer.** Each bar of a backtest
+  used to have a tenth of a second, the limit for a live chart update, so a moment's pause could
+  end the run early with fewer trades. Each bar now has up to 5 seconds.
 - **Pine strategy backtests match TradingView in more cases.** Seven more test strategies were
   checked against TradingView's own trade lists and plotted statistics: entries that fill partway
   through a bar, orders processed on the close, limit orders against a position, commission per

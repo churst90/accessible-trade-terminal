@@ -75,14 +75,19 @@ public class PineGoBarAndNotRunningTests
         Series(h, "Candles", "");
         var cut = h.OpenModal<AccessibleTrader.BlazorClient.Components.CustomScriptsModal>(
             bus => bus.Publish(new OpenCustomScriptsEvent()));
+        // Opening moves focus a turn or two later, to the source of whichever tab is showing by then. Wait
+        // for it: under load it landed after the tab change below, on the Pine source (2026-12-26). The
+        // waits are on the wall clock: no render follows a focus call (BlazorTestHarness.WaitForFocus).
+        h.WaitForFocus("pine-source");
         await cut.InvokeAsync(() => cut.Find("#cs-tab").Click());
         Assert.Equal("true", cut.Find("#cs-tab").GetAttribute("aria-selected"));
-        Assert.NotEqual("pine-source", h.FocusedElementIds.LastOrDefault());
+        int before = h.FocusedElementIds.Count;
 
         await cut.InvokeAsync(() => h.EventBus.Publish(new OpenCustomScriptsEvent("pine")));
 
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("#pine-tab").GetAttribute("aria-selected")));
-        cut.WaitForAssertion(() => Assert.Equal("pine-source", h.FocusedElementIds.LastOrDefault()));
+        Assert.True(SpinWait.SpinUntil(() => h.FocusedElementIds.Skip(before).LastOrDefault() == "pine-source", TimeSpan.FromSeconds(10)),
+            "Sent after the event: " + string.Join(", ", h.FocusedElementIds.Skip(before)));
     }
 
     [Fact]
