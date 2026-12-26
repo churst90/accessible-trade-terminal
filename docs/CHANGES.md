@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: `strategy(currency=)` is read and noted, not converted; backtests know the chart's
+  symbol** (2026-12-26, not heard). A Pine tab backtest now passes the chart's symbol, so
+  `syminfo.ticker`, `syminfo.currency` and `strategy.account_currency` read it (they were `na`), and a
+  request naming the chart's own symbol (`request.security("BTCUSDT", "D", close)` on BTCUSDT) runs; it
+  used to stop as "another symbol". When the script asks for its results in a currency other than the
+  chart's, and the chart's currency is known, the Notes say "The script asks for results in USD. The
+  chart is priced in USDT, so results are in USDT. They are not converted." (71 of 79 corpus strategies
+  declare `currency.USD`; MEXC pairs are USDT.) Notes are not spoken, so the spoken sentence now ends
+  with how many notes there are ("1 note."), not counting the live-orders note every run carries.
+  Wording and the count from the accessibility lead's review. Caveats: no conversion, so
+  `strategy.account_currency` gives the chart's currency where TradingView gives the one asked for; a
+  stock symbol has no known currency, so no note; USD and USDT are different currencies; Check and the
+  Strategy Lab have no chart symbol and do not note it. Sabotage-proven in Debug and Release (14 rules, 13
+  red; the one that stayed green is equivalent: a case-sensitive compare, as both currencies are always
+  upper case).
+- **Tests: the Pine tab window tests no longer race bUnit's re-render** (2026-12-26). Two tests failed
+  once each with `UnknownEventHandlerIdException`: an element found before a pending re-render had lost
+  its handler when the event fired. Each find and its event now run in one dispatcher call. The race
+  did not recur in 24 runs before or after, so the fix is by construction, not measured.
+
 - **Pine Script: a background tab's other-symbol reads are said when you switch to it**
   (2026-12-26, item 1 part 3's follow-up, not heard). A chart in another tab writes which venue
   answered to the Journal only; its first focused run after you switch to it (the recalculation the

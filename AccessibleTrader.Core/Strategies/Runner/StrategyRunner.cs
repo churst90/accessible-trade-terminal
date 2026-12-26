@@ -135,14 +135,18 @@ internal sealed class StrategyRunner
         return false;
     }
 
+    /// <summary>The note every result carries: it is about live trading, not about this run.</summary>
+    public const string LiveOrdersNote =
+        "Live stops and targets are sent as market orders at bar close, not left resting at the venue. "
+        + "A live fill can come later or worse than this replay shows.";
+
     public StrategyResult Result(StrategyProperties props)
     {
         var trades = _broker.Trades;
         var curve = _broker.EquityCurve;
         var notes = new List<string>(_broker.Notes);
         notes.AddRange(_notes);
-        notes.Add("Live stops and targets are sent as market orders at bar close, not left resting at the venue. "
-            + "A live fill can come later or worse than this replay shows.");
+        notes.Add(LiveOrdersNote);
 
         return new StrategyResult(
             _broker.Rules, props, trades, curve,

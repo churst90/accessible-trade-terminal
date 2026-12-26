@@ -47,7 +47,10 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   funds) and the trade log. Capital, size and costs come from the script's own `strategy()` line.
   The tick size is estimated from the chart's prices. It is a backtest only; a Pine strategy does
   not trade yet. Moving away from, or closing the window with, unsaved Pine text asks first: Save
-  and continue, Discard changes, or Cancel.
+  and continue, Discard changes, or Cancel. Notes are not spoken, so the sentence ends with how
+  many there are ("1 note."). The backtest knows the chart's symbol, so `syminfo` reads it. A
+  strategy that asks for its results in another currency (`currency = currency.USD` on a USDT
+  chart) is not converted, and a note says so.
 - **Builder forms point at the field to fix.** Apply with a bad number in a Strategies form now
   moves to that field, which is marked invalid with the error as its description, and fields the
   form needs are marked required. The Builder's Starting Capital says what it is for, and its

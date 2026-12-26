@@ -5729,7 +5729,16 @@ percent including open trades." The capital, order size and costs come from the 
 `strategy()` line, as on TradingView; the Builder's backtest settings do not apply. The **Results**
 show Trades, Percent profitable, Net profit, Max drawdown (including open trades), Profit factor, Bars
 used, Tick size and the fill rules used, then any **Notes** (for example an entry skipped for "not
-enough funds") and the **Trade Log** table, or "No trades.".
+enough funds") and the **Trade Log** table, or "No trades.". Notes are not spoken, so when a run has
+any, the sentence ends with how many: "... including open trades. 1 note." The note every run
+carries, that live stops and targets are sent as market orders, is not counted. The backtest knows
+the chart's symbol, so `syminfo.ticker`, `syminfo.currency` and `strategy.account_currency` read it, and
+a request that names the chart's own symbol (`request.security("BTCUSDT", "D", close)` on BTCUSDT)
+runs. A script that asks for its results in another currency, as most published strategies do with
+`currency = currency.USD`, is not converted: on a USDT chart the note says "The script asks for
+results in USD. The chart is priced in USDT, so results are in USDT. They are not converted." USD and
+USDT count as different currencies. `strategy.account_currency` gives the chart's currency, not the
+one the script asked for (TradingView gives the one asked for).
 
 Three things to know. The terminal has no tick size for a symbol, so the tick is estimated from the
 chart's prices (the most decimals any recent price shows) and the results say so. A version 6

@@ -149,8 +149,21 @@ public sealed class PineStrategy : IRunnableStrategy
         if (problems.Count > 0)
             return new CreationResult(null, problems, declaration.Properties);
 
-        return new CreationResult(new PineStrategy(runner, declaration.Properties,
-            PineTimeZones.FindZone(PineTimeZones.EffectiveTimeZone(options))), problems, declaration.Properties);
+        var strategy = new PineStrategy(runner, declaration.Properties,
+            PineTimeZones.FindZone(PineTimeZones.EffectiveTimeZone(options)));
+        if (CurrencyNote(declaration.Currency, options.SymbolInfo?.Currency) is { } note) strategy._notes.Add(note);
+        return new CreationResult(strategy, problems, declaration.Properties);
+    }
+
+    // strategy(currency=) is read but not acted on: TradingView converts each trade's money at a rate, and
+    // a backtest has no other pair's bars yet. Said only when the chart's currency is known and differs
+    // (an AAPL chart has none, as the terminal's stock symbols carry no currency).
+    internal static string? CurrencyNote(string? asked, string? chart)
+    {
+        if (asked is null || string.IsNullOrWhiteSpace(chart)) return null;
+        if (string.Equals(asked, chart, StringComparison.OrdinalIgnoreCase)) return null;
+        return $"The script asks for results in {asked}. The chart is priced in {chart}, so results are in {chart}. " +
+               "They are not converted.";
     }
 
     private static void AddProblem(List<string> problems, string sentence)

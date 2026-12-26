@@ -28,7 +28,8 @@ public sealed record PineBacktestReport(
 /// <summary>
 /// Runs a Pine strategy over the chart's bars as the Strategy Lab's <c>pine-strategy</c> command does:
 /// the script's own <c>strategy()</c> line sets the capital, the size and the costs. The terminal has no
-/// tick size for a symbol, so the tick is the smallest price step in the bars.
+/// tick size for a symbol, so the tick is the smallest price step in the bars. The chart's symbol, when
+/// given, is what <c>syminfo</c> reads, as on the chart.
 /// </summary>
 public static class PineStrategyBacktest
 {
@@ -37,7 +38,7 @@ public static class PineStrategyBacktest
 
     public static PineBacktestOutcome Run(
         string source, IReadOnlyList<Ohlcv> bars, string? timeframe, FillRules rules,
-        IPineLibrarySource? libraries = null, CancellationToken cancellationToken = default)
+        IPineLibrarySource? libraries = null, CancellationToken cancellationToken = default, string? symbol = null)
     {
         if (bars.Count < 2) return Refused("Load chart data first.");
 
@@ -48,6 +49,7 @@ public static class PineStrategyBacktest
             MinTick = mintick,
             TimeframeMultiplier = multiplier,
             TimeframePeriod = period,
+            SymbolInfo = PineIndicatorProvider.ChartSymbol(symbol),
             CancellationToken = cancellationToken,
         };
 
@@ -75,7 +77,11 @@ public static class PineStrategyBacktest
         double profitFactor = m.GrossLoss > 0 ? m.GrossProfit / m.GrossLoss : double.NaN;
         var notes = run.Notes.Concat(strategy.Notes).Distinct().ToList();
         string summary = Summary(m);
-        return new PineBacktestOutcome("Backtest complete. " + summary, Array.Empty<string>(),
+        // Notes are listed, not spoken: the count tells a listener there is something about this run to
+        // read below. The note every run carries, about live orders, is not counted.
+        int aboutRun = notes.Count(n => n != StrategyRunner.LiveOrdersNote);
+        string noted = aboutRun switch { 0 => "", 1 => " 1 note.", _ => $" {aboutRun.ToString(CultureInfo.InvariantCulture)} notes." };
+        return new PineBacktestOutcome("Backtest complete. " + summary + noted, Array.Empty<string>(),
             new PineBacktestReport(m, run.Trades.Select(RunnerMetrics.ToBacktestTrade).ToList(), notes,
                 profitFactor, bars.Count, mintick, run.RulesUsed, summary));
     }

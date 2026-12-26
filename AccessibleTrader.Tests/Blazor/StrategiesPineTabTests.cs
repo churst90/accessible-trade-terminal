@@ -20,18 +20,27 @@ public class StrategiesPineTabTests
     private sealed record Rig(TestContext Ctx, IRenderedComponent<AccessibleTrader.BlazorClient.Components.StrategiesModal> Cut,
         List<string> Said, PineStrategyLibrary Library);
 
-    private static Rig Open(bool withBars = true, params string[] saved)
+    private static Rig Open(bool withBars = true, params string[] saved) => OpenOn(null, withBars, saved);
+
+    private static Rig OpenOn(ChartIdentity? identity, bool withBars = true, params string[] saved)
     {
         var bars = Enumerable.Range(0, 50).Select(i => new Ohlcv(new DateTime(2024, 1, 1).AddDays(i), 100 + i, 101.5 + i, 99 + i, 100.25 + i, 1000)).ToList();
         var state = withBars ? WorkspaceState.Initial with { Data = new TimeSeriesBuffer<Ohlcv>(bars) } : WorkspaceState.Initial;
+        if (identity is { } id) state = state with { Identity = id };
         var (ctx, _, _, _, bus) = StrategiesModalTests.BuildContext(new[] { StrategiesModalTests.PickSeed() }, state);
         var library = ctx.Services.GetRequiredService<PineStrategyLibrary>();
         foreach (var s in saved) Assert.True(library.Save(null, s).Ok);
         StrategiesModalTests.Spoken(bus, out var said);
         var cut = StrategiesModalTests.OpenModal(ctx, bus);
-        cut.Find("#strategies-tab-pine").Click();
+        cut.InvokeAsync(() => cut.Find("#strategies-tab-pine").Click()).GetAwaiter().GetResult();
         return new Rig(ctx, cut, said, library);
     }
+
+    // Finds the element and fires the event in one dispatcher work item. Found first and fired after, a
+    // click's later re-render (its awaited focus move) could replace the element in between, and the
+    // event then had no handler (UnknownEventHandlerIdException: two tests, once each on 2026-12-26, in
+    // about 40 runs; 0 in 24 runs before and after this change, so the fix is by construction).
+    private static void On(Rig r, Action trigger) => r.Cut.InvokeAsync(trigger).GetAwaiter().GetResult();
 
     private static IReadOnlyList<string> Focused(Rig r) =>
         r.Ctx.JSInterop.Invocations.Where(i => i.Identifier == "accessibleTrader.focusElement").Select(i => (string)i.Arguments[0]!).ToList();
@@ -43,7 +52,7 @@ public class StrategiesPineTabTests
     {
         var r = Open();
         Assert.Equal("No saved Pine strategies yet. Paste one below and press Save.", r.Cut.Find("#strategies-pine-empty").TextContent.Trim());
-        r.Cut.Find("#strategies-pine-delete").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-delete").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Select a saved strategy first.", r.Said));
         Assert.Empty(r.Cut.FindAll("#strategies-pine-delete-question"));
     }
@@ -52,8 +61,8 @@ public class StrategiesPineTabTests
     public void Save_adds_it_to_the_list_by_its_title_and_says_so_where_focus_is()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
-        r.Cut.Find("#strategies-pine-save").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
+        On(r, () => r.Cut.Find("#strategies-pine-save").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Saved Breakout.", r.Said));
         Assert.Equal(new[] { "Breakout" }, Options(r));
         Assert.Equal("true", r.Cut.Find("#strategies-pine-list [role=option]").GetAttribute("aria-selected"));
@@ -64,9 +73,9 @@ public class StrategiesPineTabTests
     public void Saving_again_after_editing_the_title_updates_the_same_row()
     {
         var r = Open(true, Breakout);
-        r.Cut.Find("#strategies-pine-list [role=option]").Click();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout.Replace("\"Breakout\"", "\"Breakout fast\""));
-        r.Cut.Find("#strategies-pine-save").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-list [role=option]").Click());
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout.Replace("\"Breakout\"", "\"Breakout fast\"")));
+        On(r, () => r.Cut.Find("#strategies-pine-save").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Updated Breakout fast.", r.Said));
         Assert.Equal(new[] { "Breakout fast" }, Options(r));
         Assert.Single(r.Library.Strategies);
@@ -76,10 +85,10 @@ public class StrategiesPineTabTests
     public void Saving_the_same_thing_twice_says_it_twice()
     {
         var r = Open(true, Breakout);
-        r.Cut.Find("#strategies-pine-list [role=option]").Click();
-        r.Cut.Find("#strategies-pine-save").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-list [role=option]").Click());
+        On(r, () => r.Cut.Find("#strategies-pine-save").Click());
         r.Cut.WaitForAssertion(() => Assert.Equal(1, r.Said.Count(x => x == "Updated Breakout.")));
-        r.Cut.Find("#strategies-pine-save").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-save").Click());
         r.Cut.WaitForAssertion(() => Assert.Equal(2, r.Said.Count(x => x == "Updated Breakout.")));
     }
 
@@ -95,7 +104,7 @@ public class StrategiesPineTabTests
     {
         var other = Breakout.Replace("\"Breakout\"", "\"Other\"");
         var r = Open(true, Breakout, other);
-        r.Cut.Find("#strategies-pine-list").KeyDown(new KeyboardEventArgs { Key = "End" });
+        On(r, () => r.Cut.Find("#strategies-pine-list").KeyDown(new KeyboardEventArgs { Key = "End" }));
         r.Cut.WaitForAssertion(() => Assert.Equal(other, r.Cut.Find("#strategies-pine-source").GetAttribute("value")));
         var options = r.Cut.FindAll("#strategies-pine-list [role=option]");
         Assert.Equal("0", options[1].GetAttribute("tabindex"));
@@ -108,15 +117,15 @@ public class StrategiesPineTabTests
     {
         var other = Breakout.Replace("\"Breakout\"", "\"Other\"");
         var r = Open(true, Breakout, other);
-        r.Cut.FindAll("#strategies-pine-list [role=option]")[0].Click();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout + "// edited\n");
-        r.Cut.FindAll("#strategies-pine-list [role=option]")[1].Click();
+        On(r, () => r.Cut.FindAll("#strategies-pine-list [role=option]")[0].Click());
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout + "// edited\n"));
+        On(r, () => r.Cut.FindAll("#strategies-pine-list [role=option]")[1].Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Breakout has unsaved changes. Save it before opening another strategy?", r.Said));
         Assert.Equal("strategies-pine-unsaved-save", Focused(r).Last());
         // The backtest waits for the answer.
         Assert.Equal("true", r.Cut.Find("#strategies-pine-run-backtest").GetAttribute("aria-disabled"));
 
-        r.Cut.Find("#strategies-pine-unsaved-discard").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-unsaved-discard").Click());
         r.Cut.WaitForAssertion(() => Assert.Equal(other, r.Cut.Find("#strategies-pine-source").GetAttribute("value")));
         Assert.Equal(Breakout, r.Library.Strategies[0].Source);
         Assert.Empty(r.Cut.FindAll("#strategies-pine-unsaved-question"));
@@ -127,12 +136,12 @@ public class StrategiesPineTabTests
     public void Closing_with_unsaved_Pine_text_asks_first_and_Discard_closes()
     {
         var r = Open(true, Breakout);
-        r.Cut.Find("#strategies-pine-list [role=option]").Click();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout + "// edited\n");
-        r.Cut.Find("#strategies-close").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-list [role=option]").Click());
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout + "// edited\n"));
+        On(r, () => r.Cut.Find("#strategies-close").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Breakout has unsaved changes. Save it before closing?", r.Said));
         Assert.NotEmpty(r.Cut.FindAll("#strategies-pine-unsaved-question"));
-        r.Cut.Find("#strategies-pine-unsaved-discard").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-unsaved-discard").Click());
         r.Cut.WaitForAssertion(() => Assert.Empty(r.Cut.FindAll("#strategies-close")));
     }
 
@@ -140,14 +149,14 @@ public class StrategiesPineTabTests
     public void Closing_from_another_tab_goes_to_the_Pine_tab_to_ask()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
-        r.Cut.Find("#strategies-tab-builder").Click();
-        r.Cut.Find("#strategies-close").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
+        On(r, () => r.Cut.Find("#strategies-tab-builder").Click());
+        On(r, () => r.Cut.Find("#strategies-close").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains(
             "Closing: the Pine Script tab has unsaved changes. The Pine Script source has not been saved. Save it before closing?", r.Said));
         Assert.Equal("true", r.Cut.Find("#strategies-tab-pine").GetAttribute("aria-selected"));
         Assert.Equal("strategies-pine-unsaved-save", Focused(r).Last());
-        r.Cut.Find("#strategies-pine-unsaved-cancel").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-unsaved-cancel").Click());
         Assert.NotEmpty(r.Cut.FindAll("#strategies-close"));
         Assert.Equal(Breakout, r.Cut.Find("#strategies-pine-source").GetAttribute("value"));
     }
@@ -158,10 +167,10 @@ public class StrategiesPineTabTests
     {
         var other = Breakout.Replace("\"Breakout\"", "\"Other\"");
         var r = Open(true, Breakout, other);
-        r.Cut.Find("#strategies-pine-list").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" });
+        On(r, () => r.Cut.Find("#strategies-pine-list").KeyDown(new KeyboardEventArgs { Key = "ArrowDown" }));
         r.Cut.WaitForAssertion(() => Assert.Equal(Breakout, r.Cut.Find("#strategies-pine-source").GetAttribute("value")));
         var r2 = Open(true, Breakout, other);
-        r2.Cut.Find("#strategies-pine-list").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        On(r2, () => r2.Cut.Find("#strategies-pine-list").KeyDown(new KeyboardEventArgs { Key = "Enter" }));
         r2.Cut.WaitForAssertion(() => Assert.Equal(Breakout, r2.Cut.Find("#strategies-pine-source").GetAttribute("value")));
     }
 
@@ -170,11 +179,11 @@ public class StrategiesPineTabTests
     public void Save_and_continue_says_it_saved_before_the_window_closes()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
-        r.Cut.Find("#strategies-close").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
+        On(r, () => r.Cut.Find("#strategies-close").Click());
         r.Cut.WaitForAssertion(() => Assert.NotEmpty(r.Cut.FindAll("#strategies-pine-unsaved-question")));
         Assert.Equal("strategies-pine-unsaved-text", r.Cut.Find("#strategies-pine-unsaved-save").GetAttribute("aria-describedby"));
-        r.Cut.Find("#strategies-pine-unsaved-save").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-unsaved-save").Click());
         r.Cut.WaitForAssertion(() => Assert.Empty(r.Cut.FindAll("#strategies-close")));
         Assert.Single(r.Said, x => x == "Saved Breakout.");
     }
@@ -183,9 +192,9 @@ public class StrategiesPineTabTests
     public void The_close_question_keeps_its_lead_on_screen()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
-        r.Cut.Find("#strategies-tab-builder").Click();
-        r.Cut.Find("#strategies-close").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
+        On(r, () => r.Cut.Find("#strategies-tab-builder").Click());
+        On(r, () => r.Cut.Find("#strategies-close").Click());
         r.Cut.WaitForAssertion(() => Assert.StartsWith("Closing: the Pine Script tab has unsaved changes.",
             r.Cut.Find("#strategies-pine-unsaved-text").TextContent.Trim()));
     }
@@ -194,10 +203,10 @@ public class StrategiesPineTabTests
     public void Cancel_on_the_unsaved_question_keeps_the_edits_and_returns_to_the_box()
     {
         var r = Open(true, Breakout);
-        r.Cut.Find("#strategies-pine-source").Input("//@version=6\nstrategy(\"Draft\")\n");
-        r.Cut.Find("#strategies-pine-new").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input("//@version=6\nstrategy(\"Draft\")\n"));
+        On(r, () => r.Cut.Find("#strategies-pine-new").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("The Pine Script source has not been saved. Save it before starting a new one?", r.Said));
-        r.Cut.Find("#strategies-pine-unsaved-cancel").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-unsaved-cancel").Click());
         r.Cut.WaitForAssertion(() => Assert.Equal("strategies-pine-source", Focused(r).Last()));
         Assert.Contains("Draft", r.Cut.Find("#strategies-pine-source").GetAttribute("value"));
     }
@@ -206,12 +215,12 @@ public class StrategiesPineTabTests
     public void Delete_asks_with_its_own_buttons_and_removes_the_row()
     {
         var r = Open(true, Breakout);
-        r.Cut.Find("#strategies-pine-list [role=option]").Click();
-        r.Cut.Find("#strategies-pine-delete").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-list [role=option]").Click());
+        On(r, () => r.Cut.Find("#strategies-pine-delete").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Delete Breakout for good? This cannot be undone.", r.Said));
         Assert.Equal("strategies-pine-delete-cancel", Focused(r).Last());
         Assert.Equal("Delete Breakout", r.Cut.Find("#strategies-pine-delete-confirm").TextContent.Trim());
-        r.Cut.Find("#strategies-pine-delete-confirm").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-delete-confirm").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Deleted Breakout. There are no saved Pine strategies.", r.Said));
         Assert.Empty(r.Library.Strategies);
         Assert.Equal("strategies-pine-new", Focused(r).Last());
@@ -222,8 +231,8 @@ public class StrategiesPineTabTests
     {
         string title = new string('x', 100);
         var r = Open(true, Breakout.Replace("\"Breakout\"", $"\"{title}\""));
-        r.Cut.Find("#strategies-pine-list [role=option]").Click();
-        r.Cut.Find("#strategies-pine-delete").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-list [role=option]").Click());
+        On(r, () => r.Cut.Find("#strategies-pine-delete").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains($"Delete {new string('x', 60)}... for good? This cannot be undone.", r.Said));
     }
 
@@ -231,9 +240,9 @@ public class StrategiesPineTabTests
     public void Run_backtest_shows_and_says_the_result_and_keeps_focus_on_the_button()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
         int focusesBefore = Focused(r).Count;
-        r.Cut.Find("#strategies-pine-run-backtest").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains(r.Said, s => s.StartsWith("Backtest complete. ")));
         string said = r.Said.Last(s => s.StartsWith("Backtest complete. "));
         Assert.EndsWith("including open trades.", said);
@@ -245,17 +254,35 @@ public class StrategiesPineTabTests
         Assert.Equal(focusesBefore, Focused(r).Count);
 
         // The same result again is said again.
-        r.Cut.Find("#strategies-pine-run-backtest").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
         r.Cut.WaitForAssertion(() => Assert.Equal(2, r.Said.Count(s => s == said)));
+    }
+
+    // The chart's symbol reaches the backtest: a script asking for USD on a USDT chart is told its results
+    // are in USDT (strategy(currency=) is read, not converted).
+    [Fact]
+    public void A_backtest_on_a_USDT_chart_notes_that_results_asked_in_USD_are_not_converted()
+    {
+        var r = OpenOn(new ChartIdentity("crypto", "MEXC", "BTCUSDT", "1d"));
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout.Replace("strategy(\"Breakout\",", "strategy(\"Breakout\", currency = currency.USD,")));
+        On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
+        r.Cut.WaitForAssertion(() => Assert.Contains(r.Said, s => s.StartsWith("Backtest complete. ")));
+        var notes = r.Cut.FindAll("#strategies-pine-notes li").Select(li => li.TextContent.Trim()).ToList();
+        Assert.Contains("The script asks for results in USD. The chart is priced in USDT, so results are in USDT. They are not converted.", notes);
+        // Notes are not spoken: the spoken sentence (and the status line) counts them.
+        string said = r.Said.Last(s => s.StartsWith("Backtest complete. "));
+        // The live-orders note every run carries is not counted.
+        Assert.EndsWith(" 1 note.", said);
+        Assert.Equal(said, r.Cut.Find("#strategies-pine-bt-status").TextContent.Trim());
     }
 
     [Fact]
     public void Run_backtest_with_this_terminals_rules_says_so_in_the_results()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
-        r.Cut.Find("#strategies-pine-rules-terminal").Change(true);
-        r.Cut.Find("#strategies-pine-run-backtest").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
+        On(r, () => r.Cut.Find("#strategies-pine-rules-terminal").Change(true));
+        On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Fill rules used:</strong> This terminal's", r.Cut.Markup));
     }
 
@@ -263,8 +290,8 @@ public class StrategiesPineTabTests
     public void A_backtest_that_cannot_run_lists_the_problems_and_says_so()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input("//@version=6\nstrategy(\"S\")\nplot(nosuchthing)\n");
-        r.Cut.Find("#strategies-pine-run-backtest").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input("//@version=6\nstrategy(\"S\")\nplot(nosuchthing)\n"));
+        On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains(r.Said, s => s.StartsWith("The strategy cannot run:")));
         Assert.NotEmpty(r.Cut.FindAll("#strategies-pine-problems li"));
     }
@@ -273,9 +300,9 @@ public class StrategiesPineTabTests
     public void With_no_chart_Run_backtest_says_what_is_missing()
     {
         var r = Open(withBars: false);
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
         Assert.Equal("true", r.Cut.Find("#strategies-pine-run-backtest").GetAttribute("aria-disabled"));
-        r.Cut.Find("#strategies-pine-run-backtest").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Open a chart first.", r.Said));
     }
 
@@ -292,8 +319,8 @@ public class StrategiesPineTabTests
     public void Check_no_longer_says_running_is_not_built()
     {
         var r = Open();
-        r.Cut.Find("#strategies-pine-source").Input(Breakout);
-        r.Cut.Find("#strategies-pine-check").Click();
+        On(r, () => r.Cut.Find("#strategies-pine-source").Input(Breakout));
+        On(r, () => r.Cut.Find("#strategies-pine-check").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("No problems. This Pine strategy can run.", r.Said));
     }
 

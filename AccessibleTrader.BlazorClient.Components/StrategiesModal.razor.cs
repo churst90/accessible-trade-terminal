@@ -760,8 +760,10 @@ public partial class StrategiesModal
             string source = _pineSource;
             var bars = Store.State.MarketBars.ToList();
             string timeframe = Store.State.Identity.Timeframe;
+            string symbol = Store.State.Identity.Symbol;
             var rules = _pineRules;
-            var outcome = await Task.Run(() => PineStrategyBacktest.Run(source, bars, timeframe, rules, PineLibrary));
+            var outcome = await Task.Run(() => PineStrategyBacktest.Run(source, bars, timeframe, rules, PineLibrary,
+                symbol: symbol));
             _pineReport = outcome.Report;
             _pineBtMessage = outcome.Message;
             _pineBtError = !outcome.Ok;

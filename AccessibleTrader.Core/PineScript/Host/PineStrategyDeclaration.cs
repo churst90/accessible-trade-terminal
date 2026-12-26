@@ -8,7 +8,11 @@ namespace AccessibleTrader.Core.PineScript.Host;
 public sealed record PineStrategyDeclarationResult(
     StrategyProperties Properties,
     IReadOnlyList<string> Refusals,
-    bool FoundDeclaration);
+    bool FoundDeclaration)
+{
+    /// <summary>The currency the script asks its results in (<c>currency=</c>); null when not given or NONE.</summary>
+    public string? Currency { get; init; }
+}
 
 public static class PineStrategyDeclaration
 {
@@ -97,7 +101,10 @@ public static class PineStrategyDeclaration
             CloseOldestFirst = closeOldestFirst,
         };
 
-        return new PineStrategyDeclarationResult(properties, refusals, true);
+        return new PineStrategyDeclarationResult(properties, refusals, true)
+        {
+            Currency = ReadCurrency(args, refusals),
+        };
     }
 
     private static bool TryEvaluate(PineExpression expression, PineBoundScript bound,
@@ -345,6 +352,20 @@ public static class PineStrategyDeclaration
         if (name is "strategy.commission.cash_per_order") return CommissionKind.PerOrder;
         refusals.Add($"commission_type {name} is not available yet.");
         return CommissionKind.Percent;
+    }
+
+    // currency.USD reads as its builtin name; a plain "USD" is allowed too. currency.NONE (TradingView's
+    // default) means the chart's own currency.
+    private static string? ReadCurrency(IReadOnlyDictionary<string, object?> args, List<string> refusals)
+    {
+        if (!args.TryGetValue("currency", out var value)) return null;
+        if (value is not string text || string.IsNullOrWhiteSpace(text))
+        {
+            refusals.Add("The currency argument of strategy must be a currency, such as currency.USD.");
+            return null;
+        }
+        string code = text.StartsWith("currency.", StringComparison.Ordinal) ? text["currency.".Length..] : text.Trim();
+        return string.Equals(code, "NONE", StringComparison.OrdinalIgnoreCase) ? null : code.ToUpperInvariant();
     }
 
     private static void RefuseTrue(IReadOnlyDictionary<string, object?> args, string name,
