@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: requests inside functions and same-timeframe requests in branches** (2026-12-25,
+  Pine phase 9, not heard). Checked against a local TradingView capture (`request-branches-btcusd-1h`,
+  BITSTAMP:BTCUSD 1 hour, 8,617 history bars, values not committed), which showed two more cases of
+  part 3's defect: a `request.security` inside a function was worked out only on the requested bars
+  where the function ran (a 4-hour `ta.sma` in a function an `if` called on half the 4-hour bars gave
+  `na` on 3,228 hours and wrong averages elsewhere), and a request at the chart's own timeframe inside
+  an `if`, directly or in a function, was worked out only on the bars the `if` reached (4,306 hours
+  wrong). TradingView works both out on every bar. Request calls now sit on their frame's layout, and
+  after each bar every call the bar skipped is worked out, in functions as well as the top level: all
+  of them on a runner answering a request, and on the chart's runner the ones at its own timeframe. Now
+  4 of 4 plots agree on every bar; the rest of the local bank did not move (39 of 44 cases as before).
+  Caveats: a request inside a function that has never run has no state yet, so it starts on the bar the
+  function first runs (TradingView's start is not checked); a request the runtime does not support
+  (another symbol, a lower timeframe where there are no lower bars) is not worked out where no branch
+  reaches it, so it still does not stop the script; the capture's live last bar (TradingView's forming
+  4-hour average, which our engine also gives live) was dropped from the case. Tests:
+  `PineRequestSecurityTests` (three new); 7 sabotages red in Debug and Release.
 - **Pine Script: lower-timeframe requests** (2026-12-25, Pine phase 9 part 3, not heard).
   `request.security_lower_tf` runs, and so does `request.security` at a timeframe below the chart's, for
   the chart's own symbol (plain or Heikin Ashi). The terminal fetches that timeframe's bars from the

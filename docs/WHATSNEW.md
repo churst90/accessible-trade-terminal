@@ -31,7 +31,8 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   `request.security_lower_tf` gives each bar the values of the smaller bars inside it, such as the
   twelve 5-minute closes in an hour, fetched from the chart's venue in the background. They reach
   back 5,000 smaller bars, so the oldest bars of a long chart have none. Strategies cannot use lower
-  timeframes yet and say so.
+  timeframes yet and say so. As on TradingView, a request inside an `if` or a function is worked out
+  on every bar, not only on the bars where the script reaches it, so its averages match TradingView's.
 - **Pine Script drawings are shown and heard.** Scripts that draw lines, labels, boxes, fills between
   lines, polylines and tables now run, with TradingView's limits on how many each script keeps, and
   their drawings are on the chart in the script's colours. With the script focused, arrowing onto a

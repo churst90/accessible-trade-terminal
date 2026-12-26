@@ -31,24 +31,45 @@ internal sealed class PineRequestSite
     public required PineValue Fallback { get; init; }
     public required int Line { get; init; }
     public required int Column { get; init; }
-    // The run (PineRunContext.ExecutionId) this call last met.
-    private long _evaluatedFor = -1;
-
-    // On a runner answering a request, a call in the script's top level that its branches skipped on
-    // this bar: TradingView works a request's expression out on every bar of the requested data,
-    // whatever the branches around the call do there, so it is worked out now, after the bar's run.
-    public void CatchUp(PineFrame frame)
+    // Per frame: the call's key and the run (PineRunContext.ExecutionId) it last met.
+    private sealed class SiteState
     {
-        if (_evaluatedFor != frame.Run.ExecutionId) Evaluate(frame);
+        public required string Key { get; init; }
+        public long EvaluatedFor { get; set; } = -1;
     }
 
-    public PineValue Evaluate(PineFrame frame)
+    // TradingView works a request's expression out on every bar of the requested data, whatever the
+    // branches around the call do there, and inside a function whether or not the function was
+    // called on that bar. After each bar's run, every call the bar skipped is worked out now: on a
+    // runner answering a request, and on the chart's runner for a request at the chart's own timeframe
+    // (the others are worked out by the runners answering them). A call in a function that has never
+    // been called has no frame yet, so it starts on the bar the function first runs.
+    public static void CatchUpAll(PineFrame frame)
+    {
+        foreach (var site in frame.Layout.RequestSites) site.CatchUp(frame);
+        var children = frame.Children;
+        for (int i = 0; i < children.Length; i++)
+            if (children[i] is { Layout.HasRequests: true } child) CatchUpAll(child);
+    }
+
+    private void CatchUp(PineFrame frame)
+    {
+        if (frame.States[StateIndex] is SiteState { } state && state.EvaluatedFor == frame.Run.ExecutionId) return;
+        Evaluate(frame, catchingUp: true);
+    }
+
+    public PineValue Evaluate(PineFrame frame) => Evaluate(frame, catchingUp: false);
+
+    private PineValue Evaluate(PineFrame frame, bool catchingUp)
     {
         var run = frame.Run;
-        _evaluatedFor = run.ExecutionId;
-        string key = frame.States[StateIndex] as string
-            ?? (string)(frame.States[StateIndex] =
-                frame.Path + "#" + Id.ToString(CultureInfo.InvariantCulture));
+        var siteState = frame.States[StateIndex] as SiteState
+            ?? (SiteState)(frame.States[StateIndex] = new SiteState
+            {
+                Key = frame.Path + "#" + Id.ToString(CultureInfo.InvariantCulture),
+            });
+        siteState.EvaluatedFor = run.ExecutionId;
+        string key = siteState.Key;
         string? symbol = Symbol(frame).AsString;
         string? timeframe = Timeframe(frame).AsString;
         bool gapsOn = Gaps is not null && Gaps(frame).AsString == "gaps_on";
@@ -74,6 +95,7 @@ internal sealed class PineRequestSite
             timeframe = options.TimeframePeriod;
             spec = PineSessions.ParseTimeframe(timeframe);
         }
+        if (catchingUp && answer != PineRequestAnswer.Same) return Fallback;
         if (answer == PineRequestAnswer.Same)
         {
             var value = Expression(frame);

@@ -105,7 +105,6 @@ public sealed partial class PineLowering
     // request.security calls are numbered in lowering order, the same in every runner of one script.
     private int _nextRequestSite;
     // request.security calls in the script's top level, for a runner answering a request.
-    private readonly List<PineRequestSite> _globalRequestSites = new();
     private readonly List<PineUnsupported> _unsupported = new();
     private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
     private int _nextPlotId;
@@ -155,16 +154,14 @@ public sealed partial class PineLowering
             LowerFunctionPlan(plan);
 
         var globalBody = LowerStatements(globalStatements, _globalScope);
-        // A runner answering a request works out every top-level call its branches skipped (see
-        // PineRequestSite.CatchUp). Calls inside functions are worked out only where they are met.
-        if (_options.Request is not null && _globalRequestSites.Count > 0)
+        // After each bar, every request call the bar skipped is worked out (PineRequestSite.CatchUpAll).
+        if (MarkRequests(_globalLayout, new HashSet<PineFrameLayout>()))
         {
             var body = globalBody;
-            var sites = _globalRequestSites.ToArray();
             globalBody = frame =>
             {
                 var result = body(frame);
-                foreach (var site in sites) site.CatchUp(frame);
+                PineRequestSite.CatchUpAll(frame);
                 return result;
             };
         }
@@ -573,6 +570,17 @@ public sealed partial class PineLowering
                 _enumValues[key] = new PineEnumValue(enumName, member.Name, title);
             }
         }
+    }
+
+    // Sets HasRequests on every layout that has a request call in it or under it.
+    private static bool MarkRequests(PineFrameLayout layout, HashSet<PineFrameLayout> seen)
+    {
+        if (!seen.Add(layout)) return layout.HasRequests;
+        bool has = layout.RequestSites.Count > 0;
+        foreach (var child in layout.ChildLayouts)
+            has |= MarkRequests(child, seen);
+        layout.HasRequests = has;
+        return has;
     }
 
     private void BuildTypes()

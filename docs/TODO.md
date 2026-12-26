@@ -557,10 +557,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   `ticker.heikinashi(syminfo.tickerid)`. Part 3 is done in tests (2026-12-25, see CHANGES), not
   heard: `request.security_lower_tf` and lower-timeframe `request.security` on the chart's symbol,
   14 of 14 plots against a local capture. To hear: a script reading the 5-minute closes inside each
-  hour on a 1-hour chart, first while the bars load (empty), then after (recalculated). Left for
-  part 3: a request inside a function is still worked out only where the function runs, and the
-  chart's own same-timeframe requests inside an `if` are unchanged (neither checked against
-  TradingView); strategies and backtests have no lower bars (they stop with a sentence); lower bars
+  hour on a 1-hour chart, first while the bars load (empty), then after (recalculated). Requests
+  inside functions and same-timeframe requests inside an `if` are now worked out on every bar, as
+  TradingView does (2026-12-25, checked against a local capture, see CHANGES). Left for part 3: a
+  request in a function that has never run starts when it first runs (TradingView's start is not
+  checked); strategies and backtests have no lower bars (they stop with a sentence); lower bars
   on a Heikin Ashi chart are plain candles; one 5,000-bar fetch, so a long chart's early bars get
   `na`. Left: other symbols, which wait on Cody's answers (which venue answers a `BINANCE:` or
   `NASDAQ:` prefix, asking once per prefix, and fetching then recalculating; design "Requests"),
@@ -803,6 +804,9 @@ shapes are in the archive (the 2026-11-21 block at its end).
   - **Local, 2026-12-25, once**: `PineStrategyBitstampRegressionTests...(name: "02-pyramiding")` failed in a Pine
     filter run while a sabotage run loaded the machine (message not captured); the test has no time limit and
     nothing on its path is shared between tests that we found, and four reruns of the same filter were green.
+  - **Local, 2026-12-25, once**: `PineGoBarAndNotRunningTests.PINE_event_on_an_open_panel_switches_to_Pine_tab_and_focuses_source_not_title`
+    failed in a Debug Pine filter run (message not captured; the change in that commit was runtime-only), then
+    passed alone three times. Watch for a repeat.
     Unverified; capture the message if it recurs.
   - **It recurred on CI** (4def4063, xunit run 46170939862 attempt 1, 2026-11-28: `Assert.Contains`
     looked for "DIA" in ["AAVE/USD", "BTC/USD"], so the stock tab got the crypto list), with two

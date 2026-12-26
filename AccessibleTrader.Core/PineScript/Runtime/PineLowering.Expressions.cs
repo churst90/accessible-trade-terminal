@@ -705,7 +705,7 @@ public sealed partial class PineLowering
             Line = call.Span.Line,
             Column = call.Span.Column,
         };
-        if (scope == _globalScope) _globalRequestSites.Add(site);
+        scope.Layout.RequestSites.Add(site);
         return site.Evaluate;
     }
 

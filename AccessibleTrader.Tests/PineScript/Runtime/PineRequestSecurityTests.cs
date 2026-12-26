@@ -376,6 +376,47 @@ public class PineRequestSecurityTests
         Same(new[] { 0.0, 0, 0, 0, 0, 0, 3, 7, 7, 7, 7, 11 }, Values(runner));
     }
 
+    // Checked against TradingView (request-branches-btcusd-1h): a request inside a function the if
+    // calls is worked out on every hour too, as is a request at the chart's own timeframe in an if.
+    [Fact]
+    public void ARequestInAFunctionAnIfCallsHasValuesForEveryHour()
+    {
+        // The hours' closes are 3, 7, 11 and 15, so the running sums are 3, 10, 21 and 36. The hourly
+        // runner calls f only on its even hours; the odd ones are worked out after the bar all the same.
+        var runner = Run(
+            "f() => request.security(syminfo.tickerid, \"60\", ta.cum(close), lookahead = barmerge.lookahead_on)\n" +
+            "v = 0.0\nif bar_index % 2 == 0\n    v := f()\nplot(v, \"x\")",
+            Bars(16, 15 * Minute));
+        Same(new[] { 3.0, 0, 3, 0, 10, 0, 10, 0, 21, 0, 21, 0, 36, 0, 36, 0 }, Values(runner));
+    }
+
+    [Fact]
+    public void ARequestAtTheChartsOwnTimeframeInAnIfIsWorkedOutOnEveryBar()
+    {
+        // close is the bar's number, so a 3-bar average is the bar before's number from bar 2 on, though
+        // the if (and the function g) only reach the even bars.
+        var runner = Run(
+            "g() => request.security(syminfo.tickerid, timeframe.period, ta.sma(close, 3))\n" +
+            "v = 0.0\nw = 0.0\nif bar_index % 2 == 0\n" +
+            "    v := request.security(syminfo.tickerid, timeframe.period, ta.sma(close, 3))\n" +
+            "    w := g()\nplot(v, \"x\")\nplot(w, \"y\")",
+            Bars(8, 15 * Minute));
+        Same(new[] { N, 0, 1, 0, 3, 0, 5, 0 }, Values(runner));
+        Same(new[] { N, 0, 1, 0, 3, 0, 5, 0 }, Values(runner, "y"));
+    }
+
+    // Working out the skipped calls does not stop a script for a request it never reaches that is not
+    // supported here: the chart's runner works out only those at its own timeframe.
+    [Fact]
+    public void AnUnsupportedRequestABranchNeverReachesDoesNotStopTheScript()
+    {
+        var runner = Run(
+            "v = 0.0\nif close < 0\n    v := request.security(\"NASDAQ:AAPL\", \"60\", close)\n" +
+            "    v += request.security(syminfo.tickerid, \"5\", close)\nplot(v, \"x\")",
+            Bars(4, 15 * Minute));
+        Same(new[] { 0.0, 0, 0, 0 }, Values(runner));
+    }
+
     [Fact]
     public void AFailureAtTheHigherTimeframeNamesIt()
     {

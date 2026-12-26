@@ -632,10 +632,22 @@ is. A request at the chart's timeframe gives a one-item array; a higher one in
 
 Requests in branches: TradingView works a request's expression out on every bar of the requested
 data, whatever the branches around the call do on the chart (shown by `lower-tf-btcusd-4h`: an EMA
-in a conditional request matched only once it was). An answering runner (higher or lower) now works
-out every top-level request the script's branches skipped, after each bar's run
-(`PineRequestSite.CatchUp`). A request inside a function is still worked out only where the function
-runs, and the chart's own requests at its timeframe are not changed; both are unchecked.
+in a conditional request matched only once it was), and inside a function whether or not the
+function ran on that bar (shown by `request-branches-btcusd-1h`, below). After each bar's run,
+`PineRequestSite.CatchUpAll` walks the frames that have request calls in or under them
+(`PineFrameLayout.RequestSites`, `HasRequests`) and works out every call the bar did not reach: all of
+them on a runner answering a request (higher or lower), and on the chart's runner only those at the
+chart's own timeframe (the others are worked out by their own runners, and one the runtime does not
+support, such as another symbol, is not worked out where no branch reaches it, so it does not stop
+the script). A call in a function that has never run has no frame yet, so it starts on the bar the
+function first runs; TradingView would have worked it out from the first bar (not checked).
+
+Checked against TradingView (local capture `request-branches-btcusd-1h`, BITSTAMP:BTCUSD 1 hour,
+8,617 bars after dropping the live last one, values not committed): a 4-hour `ta.sma` request inside a
+function an `if` calls on half the 4-hour bars, a same-timeframe `ta.sma` request in an `if` on even
+hours, the same inside a function, and the top-level 4-hour request in an `if`: 4 of 4 agree on every
+bar (before the change the first three were off on 3,228 and 4,306 bars). The live last bar showed
+TradingView's forming 4-hour average, which our engine also gives on a live bar.
 
 Checked against TradingView (local capture `lower-tf-btcusd-4h`, BITSTAMP:BTCUSD 4 hours, fed the
 1-hour bars of `requests-hourly-btcusd-1h` through the case's `lower_bars`, 14 plots on the bars

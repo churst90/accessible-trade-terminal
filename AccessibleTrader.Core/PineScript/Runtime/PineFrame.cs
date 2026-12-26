@@ -89,6 +89,10 @@ internal sealed class PineFrameLayout
     public List<bool> Varip { get; } = new();
     public List<PineSeriesSpec?> SeriesSpecs { get; } = new();
     public List<PineFrameLayout> ChildLayouts { get; } = new();
+    // The request.security calls written in this frame's code, and whether this frame or any frame
+    // under it has one (PineRequestSite.CatchUpAll walks only those).
+    public List<PineRequestSite> RequestSites { get; } = new();
+    public bool HasRequests { get; set; }
     public int StateCount { get; private set; }
     public PineValue[] SlotDefaults { get; private set; } = Array.Empty<PineValue>();
 
