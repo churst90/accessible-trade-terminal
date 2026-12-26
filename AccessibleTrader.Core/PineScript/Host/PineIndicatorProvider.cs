@@ -44,6 +44,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
     private readonly IEventBus? _eventBus;
     private readonly IJournalService? _journal;
     private readonly PineScriptLog? _log;
+    private readonly PineLowerBarSource? _lowerBars;
     private readonly Dictionary<string, ChartState> _charts = new(StringComparer.Ordinal);
     private readonly object _sync = new();
     internal object SyncRoot => _sync; // tests hold it to prove every entry point waits
@@ -55,7 +56,8 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         PineRuntimeOptions? options = null,
         string? scriptId = null,
         PineScriptLog? log = null,
-        IPineLibrarySource? libraries = null)
+        IPineLibrarySource? libraries = null,
+        PineLowerBarSource? lowerBars = null)
     {
         if (scriptId is not null && !IsValidScriptId(scriptId))
             throw new ArgumentException("A script id is 4 to 32 capital letters or digits.", nameof(scriptId));
@@ -64,6 +66,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         _eventBus = eventBus;
         _journal = journal;
         _log = log;
+        _lowerBars = lowerBars;
         _optionTemplate = options;
         // A saved script keeps its id when its source is edited, so the charts using it keep
         // finding it; only an unsaved check falls back to a hash of the text.

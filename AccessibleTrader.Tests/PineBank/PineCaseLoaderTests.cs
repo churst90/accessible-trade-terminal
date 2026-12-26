@@ -218,6 +218,41 @@ public class PineCaseLoaderTests
         AssertRefused(dir, "bad-lib", expected);
     }
 
+    // An hourly case reads the 15-minute bars another case captured, for request.security_lower_tf.
+    [Fact]
+    public void Lower_bars_come_from_another_case_and_the_att_engine_reads_them()
+    {
+        using var tmp = new TempTree();
+        var quarters = new System.Text.StringBuilder("time,open,high,low,close,volume,p\n");
+        for (int i = 0; i < 8; i++) quarters.Append($"{1704067200 + i * 900},{i},{i + 1},{i - 1},{i},1,0\n");
+        WriteCase(tmp.Root, "quarters", capture: quarters.ToString());
+        string hourly = WriteCase(tmp.Root, "hourly",
+            json: DefaultJson("hourly").Replace("\"interval_seconds\": 60,", "\"interval_seconds\": 3600, \"lower_bars\": { \"15\": \"../quarters\" },"),
+            capture: "time,open,high,low,close,volume,p\n1704067200,0,4,-1,3,4,4\n1704070800,4,8,3,7,4,4\n",
+            script: "//@version=6\nindicator(\"test\")\nplot(array.sum(request.security_lower_tf(syminfo.tickerid, \"15\", close)), \"p\")\n");
+
+        PineCase loaded = PineCaseLoader.Load(hourly);
+        Assert.Equal(8, loaded.LowerBars["15"].Count);
+        Assert.Empty(PineCaseLoader.Load(Path.Combine(tmp.Root, "quarters")).LowerBars);
+        PineEngineResult run = new AttPineEngine().Run(loaded, CancellationToken.None);
+        Assert.Equal(PineEngineStatus.Ok, run.Status);
+        Assert.Equal(new[] { 6.0, 22.0 }, run.Plots!["p"]);
+    }
+
+    [Theory]
+    [InlineData("[\"../quarters\"]", "must be an object")]
+    [InlineData("{ \"15\": 3 }", "'15' must name a case folder")]
+    [InlineData("{ \"15\": \".\" }", "'15' names this case")]
+    [InlineData("{ \"15\": \"../gone\" }", "'15':")]
+    public void A_lower_bars_entry_that_cannot_be_read_is_refused_naming_it(string lowerBars, string expected)
+    {
+        using var tmp = new TempTree();
+        WriteCase(tmp.Root, "quarters");
+        string dir = WriteCase(tmp.Root, "bad-lower",
+            json: DefaultJson("bad-lower").Replace("\"interval_seconds\": 60,", $"\"interval_seconds\": 60, \"lower_bars\": {lowerBars},"));
+        AssertRefused(dir, "bad-lower", "lower_bars", expected);
+    }
+
     [Fact]
     public void Last_bar_forming_loads_and_defaults_to_false()
     {

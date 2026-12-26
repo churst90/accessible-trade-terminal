@@ -6,6 +6,7 @@ using AccessibleTrader.Core.PineScript.Syntax;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Indicators;
+using AccessibleTrader.Core.Services.Strategies;
 using Microsoft.Extensions.Logging;
 
 namespace AccessibleTrader.Core.PineScript.Host;
@@ -60,6 +61,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     private readonly IJournalService? _journal;
     private readonly ILogger<PineScriptLibrary>? _logger;
     private readonly TimeProvider _time;
+    private readonly PineLowerBarSource? _lowerBars;
     private readonly object _sync = new();
     private readonly List<PineScriptEntry> _entries = new();
     private readonly List<PineLibraryRecord> _libraries = new();
@@ -68,7 +70,8 @@ public sealed class PineScriptLibrary : IPineLibrarySource
 
     public PineScriptLibrary(PineScriptStore store, IRuntimeIndicatorRegistry registry,
         IEventBus? eventBus = null, IJournalService? journal = null,
-        ILogger<PineScriptLibrary>? logger = null, TimeProvider? time = null)
+        ILogger<PineScriptLibrary>? logger = null, TimeProvider? time = null,
+        IMultiTimeframeDataService? bars = null)
     {
         _store = store;
         _registry = registry;
@@ -76,6 +79,8 @@ public sealed class PineScriptLibrary : IPineLibrarySource
         _journal = journal;
         _logger = logger;
         _time = time ?? TimeProvider.System;
+        // The chart symbol's bars at lower timeframes, for request.security_lower_tf.
+        _lowerBars = bars is null ? null : new PineLowerBarSource(bars, eventBus);
     }
 
     public event Action? Changed;
@@ -153,7 +158,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
         lock (_sync)
         {
             string id = ExportedId(source) is { } kept && !_entries.Any(e => e.Id == kept) ? kept : NewId();
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id), libraries: this);
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id), libraries: this, lowerBars: _lowerBars);
             if (!provider.CanRun)
             {
                 _logs.Remove(id);
@@ -191,7 +196,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
             int i = _entries.FindIndex(e => e.Id == StripPrefix(id));
             if (i < 0) return new(null, "That script is no longer in your imported scripts.");
             var old = _entries[i];
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id), libraries: this);
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id), libraries: this, lowerBars: _lowerBars);
             if (!provider.CanRun) return new(null, Why(provider));
             var record = old.Record with
             {
@@ -291,7 +296,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     {
         try
         {
-            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id), libraries: this);
+            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id), libraries: this, lowerBars: _lowerBars);
             return provider.CanRun
                 ? new PineScriptEntry(record with { Name = provider.Name }, provider, null)
                 : new PineScriptEntry(record, null, Why(provider));

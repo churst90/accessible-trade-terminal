@@ -91,6 +91,14 @@ public sealed record PineRuntimeOptions
     public long? Now { get; init; }
     // Tests only: lower every built-in through the registry, so the fast paths can be checked against it.
     internal bool DisableFastPaths { get; init; }
+    /// <summary>
+    /// The chart symbol's bars at a timeframe below the chart's, by Pine timeframe ("1", "5", "30S"),
+    /// oldest first; the last may still be forming. They answer request.security_lower_tf and
+    /// request.security at a lower timeframe. The lookup gives null while the host is still fetching
+    /// them: those requests give na and empty arrays meanwhile, and the runner lists the timeframe in
+    /// <see cref="PineRunner.MissingTimeframes"/>. With no lookup at all, such a request stops the script.
+    /// </summary>
+    public Func<string, IReadOnlyList<PineBar>?>? LowerBars { get; init; }
     // Set on the runner that answers a request.security call: the timeframe it runs at. Its plots,
     // alerts and logs are never read, and its strategy orders do nothing.
     internal PineRequestTarget? Request { get; init; }

@@ -71,6 +71,13 @@ public sealed class PineRunner
         Precision = _context.IndicatorPrecision,
     };
     public IReadOnlyList<string> MissingSymbolInfo => _missingSymbolInfo;
+    /// <summary>
+    /// The lower timeframes the script's requests asked for whose bars <see cref="PineRuntimeOptions.LowerBars"/>
+    /// did not have yet ("1", "5"). Those requests gave na and empty arrays; run the script again once the
+    /// host has the bars.
+    /// </summary>
+    public IReadOnlyCollection<string> MissingTimeframes =>
+        (IReadOnlyCollection<string>?)_context?.MissingTimeframes ?? Array.Empty<string>();
     /// <summary>The script's live lines, labels, boxes, linefills, polylines and tables, oldest first.</summary>
     public IReadOnlyList<PineDrawing> Drawings => _context is null ? Array.Empty<PineDrawing>() : _context.Drawings.All();
     public PineRuntimeError? Error { get; private set; }

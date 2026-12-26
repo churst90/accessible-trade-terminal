@@ -40,6 +40,8 @@ internal sealed class PineRunContext
     public PineRequestState? Requests { get; set; }
     // On a runner that answers request.security: what each call worked out, per higher-timeframe bar.
     public PineRequestRecords? RequestRecords { get; init; }
+    // The lower timeframes a request asked for whose bars the host did not have yet.
+    public HashSet<string>? MissingTimeframes { get; set; }
 
     public void BeginExecution()
     {

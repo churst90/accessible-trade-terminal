@@ -104,6 +104,8 @@ public sealed partial class PineLowering
     private int _nextFillId;
     // request.security calls are numbered in lowering order, the same in every runner of one script.
     private int _nextRequestSite;
+    // request.security calls in the script's top level, for a runner answering a request.
+    private readonly List<PineRequestSite> _globalRequestSites = new();
     private readonly List<PineUnsupported> _unsupported = new();
     private readonly HashSet<string> _unsupportedNames = new(StringComparer.Ordinal);
     private int _nextPlotId;
@@ -153,6 +155,19 @@ public sealed partial class PineLowering
             LowerFunctionPlan(plan);
 
         var globalBody = LowerStatements(globalStatements, _globalScope);
+        // A runner answering a request works out every top-level call its branches skipped (see
+        // PineRequestSite.CatchUp). Calls inside functions are worked out only where they are met.
+        if (_options.Request is not null && _globalRequestSites.Count > 0)
+        {
+            var body = globalBody;
+            var sites = _globalRequestSites.ToArray();
+            globalBody = frame =>
+            {
+                var result = body(frame);
+                foreach (var site in sites) site.CatchUp(frame);
+                return result;
+            };
+        }
 
         _globalLayout.BuildDefaults();
         foreach (var plan in _planList)

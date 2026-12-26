@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: lower-timeframe requests** (2026-12-25, Pine phase 9 part 3, not heard).
+  `request.security_lower_tf` runs, and so does `request.security` at a timeframe below the chart's, for
+  the chart's own symbol (plain or Heikin Ashi). The terminal fetches that timeframe's bars from the
+  chart's venue in the background (5,000 bars, `PineLowerBarSource`); until they arrive the requests give
+  `na` and empty arrays, and when they arrive the chart is calculated again. A second runner of the script
+  works the expression out on every lower-timeframe bar; each chart bar reads the bars inside it, oldest
+  first, as an array for `request.security_lower_tf`, and for `request.security` the last one (the first
+  with `lookahead_on`, on history bars). A tuple gives a tuple of arrays; a request at the chart's own
+  timeframe gives a one-item array; a higher timeframe in `request.security_lower_tf` stops the script.
+  Checked against a local TradingView capture (`lower-tf-btcusd-4h`, BITSTAMP:BTCUSD 4 hours with the
+  1-hour bars of another case, 14 plots: array size, first, last, sum, highest high, lowest low, an SMA
+  and volume inside the request, the first bar's time, `request.security` with `lookahead` off and on, an
+  EMA, and a same-timeframe request; values not committed): 14 of 14 agree on every bar. That run found a
+  defect, fixed with tests that failed first: a request inside an `if` or a conditional was only worked
+  out on the requested bars where the script reached it, so its series (an EMA, `ta.cum`) skipped those
+  bars and a chart bar whose last hour skipped it had `na`. TradingView works the expression out on every
+  requested bar whatever the branches do; a request in the script's top level now does too, at a higher
+  timeframe as well as a lower one (part 1's "one inside an `if` has values only for the bars where it
+  ran" was wrong and is corrected). The bank harness takes a case's `"lower_bars": {"60":
+  "../other-case"}` to feed another case's captured bars. The rest of the local bank did not move (39 of
+  44 cases match; the five others are phase 9's known warm-up and live last bar differences).
+  Caveats: one fetch reaches back 5,000 lower bars, usually less far than the chart, so earlier chart bars
+  get `na` and empty arrays (TradingView also stops at an intrabar limit, but at its own); live, the lower
+  bars are fetched again about once a lower bar (between 15 seconds and 5 minutes), so they lag the venue
+  by up to that; `calc_bars_count` is ignored; strategies, backtests and Strategy Lab runs have no lower
+  bars and stop the script with a sentence naming the request; only a chart's recalculation picks the
+  bars up; lower bars on a Heikin Ashi chart are plain candles unless the script asks for
+  `ticker.heikinashi`. A request inside a function is still worked out only where the function runs, and
+  the chart's own requests at its own timeframe inside an `if` are unchanged; neither is checked against
+  TradingView. Tests: `PineLowerTimeframeTests` (new, 16), `PineLowerBarSourceTests` (new, 16, one of them that the app's container hands the library the bar service),
+  `PineRequestSecurityTests` (two new, one corrected), `PineTickerIdTests`, `PineCaseLoaderTests` (lower bars
+  load and run; four refusals); 29 sabotages red in Debug and Release (a case naming itself is refused, but
+  taking that check out recurses until the test host dies, so it is not sabotage-proven).
 - **Pine Script: `ticker.*` and Heikin Ashi requests** (2026-12-25, Pine phase 9 part 2, not heard).
   `ticker.new`, `ticker.modify`, `ticker.standard`, `ticker.inherit`, `ticker.heikinashi`, `ticker.renko`,
   `ticker.kagi`, `ticker.linebreak` and `ticker.pointfigure` run, and `adjustment.*`, `backadjustment.*` and

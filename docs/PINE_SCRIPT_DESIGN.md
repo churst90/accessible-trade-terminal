@@ -538,8 +538,8 @@ TradingView's rules: with `lookahead_off` a bar shows the finished higher-timefr
 chart bar inside it and the one before elsewhere; with `lookahead_on` the finished value on every
 bar inside it, or the forming one at the end of history; `gaps_on` keeps only the bar where a new
 value appears. Live, the forming higher-timeframe bar is merged with the forming chart bar on every
-run. Anything else (a lower timeframe, ticks, another symbol, another currency, an unknown
-timeframe) stops the script with a sentence naming it and the line; the add-indicator probe works
+run. Anything else (a lower timeframe until part 3, ticks, another symbol, another currency, an
+unknown timeframe) stops the script with a sentence naming it and the line; the add-indicator probe works
 those out on the chart so the indicator can still be added and its outputs listed.
 
 Checked against TradingView (local captures `requests-htf-btcusd-4h` with `D` and `W`,
@@ -575,9 +575,10 @@ Known differences, each by design or not yet checked:
 - `barstate.*` inside a request is approximate: the second runner never has `barstate.islast`.
 - `calc_bars_count` is ignored, and an exchange prefix is not compared with the chart's (`BINANCE:BTCUSDT`
   on a MEXC chart of BTC/USDT is the chart).
-- A request called inside a loop gives one value per call place, the last iteration's; one inside an
-  `if` has values only for the higher-timeframe bars where it ran; with `lookahead_on`, a chart bar
-  worked out while its higher-timeframe bar was still forming keeps the forming value.
+- A request called inside a loop gives one value per call place, the last iteration's; with
+  `lookahead_on`, a chart bar worked out while its higher-timeframe bar was still forming keeps the
+  forming value. (A request inside an `if` was first built to have values only where it ran; part 3
+  found that TradingView works it out on every requested bar, and corrected it.)
 
 **Phase 9 part 2 (`ticker.*` and Heikin Ashi requests) is done in tests (2026-12-25, not heard).**
 `ticker.new`, `ticker.modify`, `ticker.standard`, `ticker.inherit` and `ticker.heikinashi` build
@@ -610,10 +611,40 @@ away and the difference halves every day (0.86 after 10 days, 0 from day 60). Wi
 the last day differs by 0.4: it was live while captured. The rest of the bank did not move.
 
 Known: other symbols (including `ticker.inherit` onto another symbol) still stop the script; Renko,
-Kagi, Line Break and Point and Figure requests are refused; a Heikin Ashi request at a lower
-timeframe is refused as lower timeframes are.
-- Not done: `request.security_lower_tf`, `request.currency_rate`, other symbols (symbol mapping
-  above), `ticker.*`. Each is refused by name.
+Kagi, Line Break and Point and Figure requests are refused. (A Heikin Ashi request at a lower
+timeframe was refused here; part 3 made it work.)
+
+**Phase 9 part 3 (lower timeframes) is done in tests (2026-12-25, not heard).**
+`request.security_lower_tf`, and `request.security` at a timeframe below the chart's, read the
+chart symbol's bars at that timeframe (plain, or Heikin Ashi when the id asks for it). The host
+hands them over through `PineRuntimeOptions.LowerBars`; in the app `PineLowerBarSource` fetches 5,000
+of them from the chart's venue in the background, gives `null` (requests give `na` and empty arrays,
+and the timeframe is listed in `PineRunner.MissingTimeframes`) until they arrive, publishes one
+`IndicatorUpdatedEvent` when they do so the chart is calculated again, and fetches them again about
+once a lower bar (15 seconds to 5 minutes). With no lookup at all (strategies, backtests, Strategy
+Lab) such a request stops the script naming it. A second runner of the script (`PineLowerFeed`)
+runs over the lower bars, the ones before the chart's first bar warming it up; each chart bar reads
+the values of the lower bars inside it, oldest first: an array for `request.security_lower_tf` (a
+tuple of arrays for a tuple), the last value for `request.security`, or the first with
+`lookahead_on` on history bars. The newest lower bar is a forming bar while the chart bar it is in
+is. A request at the chart's timeframe gives a one-item array; a higher one in
+`request.security_lower_tf` stops the script.
+
+Requests in branches: TradingView works a request's expression out on every bar of the requested
+data, whatever the branches around the call do on the chart (shown by `lower-tf-btcusd-4h`: an EMA
+in a conditional request matched only once it was). An answering runner (higher or lower) now works
+out every top-level request the script's branches skipped, after each bar's run
+(`PineRequestSite.CatchUp`). A request inside a function is still worked out only where the function
+runs, and the chart's own requests at its timeframe are not changed; both are unchecked.
+
+Checked against TradingView (local capture `lower-tf-btcusd-4h`, BITSTAMP:BTCUSD 4 hours, fed the
+1-hour bars of `requests-hourly-btcusd-1h` through the case's `lower_bars`, 14 plots on the bars
+both captures cover; values not committed): the array's size, first and last values, sum, highest
+high, lowest low, an SMA and volume worked out inside the request, the first bar's time,
+`request.security` with `lookahead` off and on, an EMA in a conditional request, and a request at
+the chart's timeframe agree on every bar.
+
+- Not done: `request.currency_rate`, other symbols (symbol mapping above). Each is refused by name.
 
 ## Strategies (phase 12)
 
@@ -1276,7 +1307,7 @@ relative (S, M, L, XL), not promises.
 | 6. Inputs | every `input.*` in Properties, grouped, described, recomputing | the accessibility lead signs off; bUnit tests | M, **done in tests 2026-12-22** (parts A and B; Phase 6 result, above) |
 | 7. Import flow, persistence, script log | the Pine section, the imported-scripts list, the `confirm` dialog, the store, restart, export, `log.*`; the transpiler removed | **Cody pastes an indicator of his choice and hears it work**; it is there after a restart; it works on the native Mac app | M, **built and reviewed in tests 2026-12-22 (accessibility lead signed off after fixes); not yet heard; Mac untested** (Phase 7 result, above) |
 | 8. Libraries | Add library, `import` resolved from pasted libraries, `export` | bank cases using libraries match | M, **parts 1 and 2 done in tests 2026-12-25** (binder and runtime; the Pine libraries section on the Pine Script tab, stored in `pine-scripts.json`, importers reloaded on change, used by the Strategies check); **part 3 done 2026-12-25**: TradingView's `ta` v14 library matches TradingView on 27 of 27 plots, BTC 4 hours and AEP daily |
-| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **parts 1 and 2 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; `ticker.*` and Heikin Ashi requests; Phase 9 parts 1 and 2, above), not heard** |
+| 9. Requests | `request.security`, `security_lower_tf`, `currency_rate`, `ticker.*`, symbol mapping | bank request cases match, including lookahead and gaps | L, **parts 1 to 3 done in tests 2026-12-25 (`request.security` on the chart's symbol at its own or a higher timeframe; `ticker.*` and Heikin Ashi requests; lower timeframes; Phase 9 parts 1 to 3, above), not heard** |
 | 10. Drawings and tables | lines, labels, boxes, tables, linefills, polylines, the Script tables view | bank drawing cases match by position and count; lead signs off | L, **done in tests 2026-12-25: part 1 the runtime, part 2 drawn, heard, Script drawings (Alt+Y) and its Tables tab (Ctrl+Alt+T) (Phase 10 parts 1 and 2, below); not heard** |
 | 11. Alerts | `alertcondition` in the alert dialog, `alert()` through the channels, message placeholders | alerts fire on the right bars in tests; heard by Cody | M, **done in tests 2026-12-25 (part 1 `alertcondition` and placeholders, part 2 `alert()`), not heard** |
 | 12. Strategies | the `strategy.*` mapping onto the shared strategy contract and the TradingView fill rules (no emulator; see Strategies above) | bank strategy cases match TradingView's List of trades | L, re-estimated 2026-12-24 after strategy step 3 (was XL); built in strategy step 4 |

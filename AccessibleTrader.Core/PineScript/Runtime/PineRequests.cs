@@ -24,13 +24,28 @@ internal sealed class PineRequestSite
     public PineEval? Gaps { get; init; }
     public PineEval? Lookahead { get; init; }
     public PineEval? Currency { get; init; }
+    public PineEval? IgnoreInvalidTimeframe { get; init; }
+    // request.security_lower_tf: the call gives an array of values (a tuple of arrays for a tuple), and
+    // Fallback is one value's.
+    public bool LowerTf { get; init; }
     public required PineValue Fallback { get; init; }
     public required int Line { get; init; }
     public required int Column { get; init; }
+    // The run (PineRunContext.ExecutionId) this call last met.
+    private long _evaluatedFor = -1;
+
+    // On a runner answering a request, a call in the script's top level that its branches skipped on
+    // this bar: TradingView works a request's expression out on every bar of the requested data,
+    // whatever the branches around the call do there, so it is worked out now, after the bar's run.
+    public void CatchUp(PineFrame frame)
+    {
+        if (_evaluatedFor != frame.Run.ExecutionId) Evaluate(frame);
+    }
 
     public PineValue Evaluate(PineFrame frame)
     {
         var run = frame.Run;
+        _evaluatedFor = run.ExecutionId;
         string key = frame.States[StateIndex] as string
             ?? (string)(frame.States[StateIndex] =
                 frame.Path + "#" + Id.ToString(CultureInfo.InvariantCulture));
@@ -51,9 +66,11 @@ internal sealed class PineRequestSite
         // Heikin Ashi bars at the chart's own timeframe come from a feed too. A runner answering a
         // request is already on its bars.
         bool heikinAshi = id?.IsHeikinAshi == true;
+        bool chartTimeframe = false;
         if (answer == PineRequestAnswer.Same && heikinAshi && !answering && !options.RequestsInline)
         {
             answer = PineRequestAnswer.Higher;
+            chartTimeframe = true;
             timeframe = options.TimeframePeriod;
             spec = PineSessions.ParseTimeframe(timeframe);
         }
@@ -61,41 +78,73 @@ internal sealed class PineRequestSite
         {
             var value = Expression(frame);
             if (answering) run.RequestRecords?.Record(key, value, run.IsConfirmed, run.BarIndex);
-            return value;
+            return LowerTf ? Arrays(run, new List<PineValue> { value }) : value;
         }
         // A runner answering one request meets the script's other requests too; their values are
         // never read from it, so they are not worked out there.
-        if (answering) return Fallback;
+        if (answering) return LowerTf ? Arrays(run, new List<PineValue>()) : Fallback;
         switch (answer)
         {
+            case PineRequestAnswer.Higher when LowerTf && !chartTimeframe:
+                if (IgnoreInvalidTimeframe is not null && PineOps.Truthy(IgnoreInvalidTimeframe(frame))) return PineValue.Na;
+                throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                    $"request.security_lower_tf asked for the {timeframe} timeframe, above the chart's {options.TimeframePeriod}. " +
+                    "It reads the chart's timeframe or a lower one.");
             case PineRequestAnswer.Higher:
                 var feed = (run.Requests ??= new PineRequestState(run)).FeedFor(timeframe!, spec, heikinAshi);
                 feed.Advance();
-                return feed.Value(key, lookaheadOn, gapsOn, Fallback);
+                var higher = feed.Value(key, lookaheadOn, gapsOn, Fallback);
+                return LowerTf ? Arrays(run, new List<PineValue> { higher }) : higher;
             case PineRequestAnswer.Lower:
-                throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security asked for the {timeframe} timeframe, below the chart's {options.TimeframePeriod}. " +
-                    "Lower timeframes are not supported yet; use the chart's timeframe or a higher one.");
+                if (options.LowerBars is null)
+                    throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                        $"{Name} asked for the {timeframe} timeframe, below the chart's {options.TimeframePeriod}. " +
+                        "Lower timeframes are not available here: only on a chart.");
+                var lower = (run.Requests ??= new PineRequestState(run)).LowerFeedFor(timeframe!, spec, heikinAshi);
+                lower.Advance();
+                var values = lower.Values(key, Fallback);
+                if (LowerTf) return Arrays(run, values);
+                if (values.Count == 0) return Fallback;
+                return lookaheadOn && run.IsHistory ? values[0] : values[^1];
             case PineRequestAnswer.OtherSymbol:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security asked for {id?.Symbol}, another symbol. Only the chart's own symbol is supported so far.");
+                    $"{Name} asked for {id?.Symbol}, another symbol. Only the chart's own symbol is supported so far.");
             case PineRequestAnswer.OtherBars:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security asked for {BarsName(id!.Type)} bars. Of the other chart types, only Heikin Ashi is supported so far.");
+                    $"{Name} asked for {BarsName(id!.Type)} bars. Of the other chart types, only Heikin Ashi is supported so far.");
             case PineRequestAnswer.OtherSession:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security asked for the {id!.Session} session. Only the chart's own session is supported so far.");
+                    $"{Name} asked for the {id!.Session} session. Only the chart's own session is supported so far.");
             case PineRequestAnswer.OtherAdjustment:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    "request.security asked for prices with another adjustment (" + AdjustmentWords(id!) +
+                    Name + " asked for prices with another adjustment (" + AdjustmentWords(id!) +
                     "). Only the chart's own prices are supported so far.");
             case PineRequestAnswer.OtherCurrency:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security asked for values in {currency}. Currency conversion is not supported yet.");
+                    $"{Name} asked for values in {currency}. Currency conversion is not supported yet.");
             default:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"request.security cannot use \"{timeframe}\" as a timeframe. Use one like \"60\", \"240\", \"D\", \"W\" or \"M\".");
+                    $"{Name} cannot use \"{timeframe}\" as a timeframe. Use one like \"60\", \"240\", \"D\", \"W\" or \"M\".");
         }
+    }
+
+    private string Name => LowerTf ? "request.security_lower_tf" : "request.security";
+
+    // request.security_lower_tf's result: an array of the values, or for a tuple one array per item.
+    private PineValue Arrays(PineRunContext run, List<PineValue> values)
+    {
+        int max = run.Options.MaxCollectionElements;
+        if (Fallback.Reference is not PineValue[] items)
+            return PineValue.ReferenceValue(new PineArray(values, max));
+        var arrays = new PineValue[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            var column = new List<PineValue>(values.Count);
+            foreach (var value in values)
+                column.Add(value.Reference is PineValue[] tuple && i < tuple.Length ? tuple[i] : items[i]);
+            arrays[i] = PineValue.ReferenceValue(new PineArray(column, max));
+        }
+        return PineValue.ReferenceValue(arrays);
     }
 
     private static string BarsName(string? type) => type switch
@@ -136,6 +185,7 @@ internal sealed class PineRequestState
 {
     private readonly PineRunContext _chart;
     private readonly Dictionary<(int, string, bool), PineRequestFeed> _feeds = new();
+    private readonly Dictionary<(int, string, bool), PineLowerFeed> _lowerFeeds = new();
 
     public PineRequestState(PineRunContext chart) => _chart = chart;
 
@@ -146,6 +196,17 @@ internal sealed class PineRequestState
         {
             feed = new PineRequestFeed(_chart, timeframe.Trim(), spec, heikinAshi);
             _feeds[key] = feed;
+        }
+        return feed;
+    }
+
+    public PineLowerFeed LowerFeedFor(string timeframe, PineTimeframeSpec spec, bool heikinAshi)
+    {
+        var key = (spec.Multiplier, spec.Unit, heikinAshi);
+        if (!_lowerFeeds.TryGetValue(key, out var feed))
+        {
+            feed = new PineLowerFeed(_chart, timeframe.Trim(), spec, heikinAshi);
+            _lowerFeeds[key] = feed;
         }
         return feed;
     }
@@ -263,40 +324,37 @@ internal sealed class PineRequestFeed
     private readonly PineRunContext _chart;
     private readonly PineRunner _runner;
     private readonly string _timeframe;
-    private readonly PineTimeframeSpec _spec;
-    private readonly long _chartPeriodMs;
-    private readonly string _session;
-    private readonly string _zone;
+    private readonly PineTimeBuckets _buckets;
     private readonly List<int> _firstChartIndex = new();
     private readonly List<int> _lastChartIndex = new();
     private long _advancedFor = -1;
     private int _fed;
     private OpenBar? _open;
     private int _formedAtFed = -1;
-    private readonly bool _heikinAshi;
-    // The last finished Heikin Ashi bar's open and close, which the next one's open is made from.
-    private double _haOpen = double.NaN;
-    private double _haClose = double.NaN;
+    private readonly PineHeikinAshi? _heikinAshi;
 
     public PineRequestFeed(PineRunContext chart, string timeframe, PineTimeframeSpec spec, bool heikinAshi = false)
     {
         _chart = chart;
-        _heikinAshi = heikinAshi;
+        _heikinAshi = heikinAshi ? new PineHeikinAshi() : null;
         _timeframe = timeframe;
-        _spec = spec;
-        var options = chart.Options;
-        _chartPeriodMs = PineSessions.InSeconds(options.TimeframePeriod) * 1000L;
-        _session = PineSessions.DefaultSessionString(options);
-        _zone = PineTimeZones.EffectiveTimeZone(options);
-        var requestOptions = options with
+        _buckets = new PineTimeBuckets(chart.Options, spec);
+        _runner = AnsweringRunner(chart, timeframe, spec);
+    }
+
+    // A runner of the chart's script at another timeframe, answering its request.security calls there.
+    internal static PineRunner AnsweringRunner(PineRunContext chart, string timeframe, PineTimeframeSpec spec)
+    {
+        var requestOptions = chart.Options with
         {
             TimeframePeriod = timeframe,
             TimeframeMultiplier = spec.Multiplier,
             Request = new PineRequestTarget(timeframe),
             RequestsInline = false,
         };
-        _runner = PineRunner.Create(chart.Runner.Bound, requestOptions);
-        if (_runner.Context is { } context) context.StrategyContext = chart.StrategyContext;
+        var runner = PineRunner.Create(chart.Runner.Bound, requestOptions);
+        if (runner.Context is { } context) context.StrategyContext = chart.StrategyContext;
+        return runner;
     }
 
     internal PineRunner Runner => _runner;
@@ -307,7 +365,7 @@ internal sealed class PineRequestFeed
         if (_advancedFor == _chart.ExecutionId) return;
         _advancedFor = _chart.ExecutionId;
         var current = _chart.CurrentBar;
-        long currentKey = BucketKey(current.Time);
+        long currentKey = _buckets.Key(current.Time);
         if (_chart.HistoryBars is { } history)
         {
             // History: take in every bar of the current higher-timeframe bar, reading ahead.
@@ -315,7 +373,7 @@ internal sealed class PineRequestFeed
             while (_fed < known)
             {
                 var bar = HistoryBarAt(history, _fed);
-                long key = BucketKey(bar.Time);
+                long key = _buckets.Key(bar.Time);
                 if (_fed > _chart.BarIndex && key != currentKey) break;
                 Take(bar, key, _fed, history: true);
                 _fed++;
@@ -337,7 +395,7 @@ internal sealed class PineRequestFeed
         while (_fed < closed.Count)
         {
             var bar = closed[_fed];
-            Take(bar, BucketKey(bar.Time), _fed, history: false);
+            Take(bar, _buckets.Key(bar.Time), _fed, history: false);
             _fed++;
         }
         if (_open is not null && _open.Key != currentKey) Close(history: false);
@@ -368,7 +426,7 @@ internal sealed class PineRequestFeed
             return gapsOn ? fallback : records.Closed(key, closedCount - 1, fallback);
         }
         // Live: the forming higher-timeframe bar. With gaps on, only the chart bar that closes it has a value.
-        if (gapsOn && !(_chart.IsConfirmed && FinishesBucket(_chart.CurrentBar, BucketKey(_chart.CurrentBar.Time))))
+        if (gapsOn && !(_chart.IsConfirmed && _buckets.Finishes(_chart.CurrentBar, _buckets.Key(_chart.CurrentBar.Time))))
             return fallback;
         return records.Forming(key, fallback);
     }
@@ -394,7 +452,7 @@ internal sealed class PineRequestFeed
             _open.Bar = Merge(_open.Bar, bar);
             _open.LastChartIndex = chartIndex;
         }
-        if (FinishesBucket(bar, key)) Close(history);
+        if (_buckets.Finishes(bar, key)) Close(history);
     }
 
     private void Close(bool history)
@@ -402,12 +460,7 @@ internal sealed class PineRequestFeed
         var open = _open!;
         _open = null;
         _formedAtFed = -1;
-        var bar = open.Bar;
-        if (_heikinAshi)
-        {
-            bar = HeikinAshi(bar);
-            (_haOpen, _haClose) = (bar.Open, bar.Close);
-        }
+        var bar = _heikinAshi?.Close(open.Bar) ?? open.Bar;
         if (history && !_runner.HasFormingBar) _runner.RunRequestedHistoryBar(bar);
         else _runner.CloseBar(bar);
         ThrowIfFailed();
@@ -417,7 +470,7 @@ internal sealed class PineRequestFeed
 
     private void Form(PineBar bar)
     {
-        _runner.UpdateForming(_heikinAshi ? HeikinAshi(bar) : bar);
+        _runner.UpdateForming(_heikinAshi?.Form(bar) ?? bar);
         ThrowIfFailed();
     }
 
@@ -428,24 +481,7 @@ internal sealed class PineRequestFeed
             $"{error.Message} (while working out request.security at the {_timeframe} timeframe)");
     }
 
-    // TradingView's Heikin Ashi: close is the bar's average price, open the midpoint of the previous
-    // Heikin Ashi bar's open and close ((open + close) / 2 on the first bar), high and low take them in.
-    private PineBar HeikinAshi(PineBar bar)
-    {
-        double close = (bar.Open + bar.High + bar.Low + bar.Close) / 4;
-        double open = double.IsNaN(_haOpen) || double.IsNaN(_haClose)
-            ? (bar.Open + bar.Close) / 2
-            : (_haOpen + _haClose) / 2;
-        return bar with
-        {
-            Open = open,
-            High = Max(bar.High, Math.Max(open, close)),
-            Low = Min(bar.Low, Math.Min(open, close)),
-            Close = close,
-        };
-    }
-
-    private PineBar Start(PineBar bar, long key) => bar with { Time = BucketTime(bar.Time, key) };
+    private PineBar Start(PineBar bar, long key) => bar with { Time = _buckets.Time(bar.Time, key) };
 
     private static PineBar Merge(PineBar open, PineBar bar) => open with
     {
@@ -457,10 +493,28 @@ internal sealed class PineRequestFeed
 
     private static double Max(double a, double b) => double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Max(a, b);
     private static double Min(double a, double b) => double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Min(a, b);
+}
 
-    // Which higher-timeframe bar a chart bar opening at this time belongs to. Intraday bars are counted
+// The bars of one timeframe, as TradingView counts them, for building that timeframe's bars out of
+// shorter ones.
+internal sealed class PineTimeBuckets
+{
+    private readonly PineTimeframeSpec _spec;
+    private readonly long _chartPeriodMs;
+    private readonly string _session;
+    private readonly string _zone;
+
+    public PineTimeBuckets(PineRuntimeOptions chart, PineTimeframeSpec spec)
+    {
+        _spec = spec;
+        _chartPeriodMs = PineSessions.InSeconds(chart.TimeframePeriod) * 1000L;
+        _session = PineSessions.DefaultSessionString(chart);
+        _zone = PineTimeZones.EffectiveTimeZone(chart);
+    }
+
+    // Which bar of the timeframe a bar opening at this time belongs to. Intraday bars are counted
     // from the session's start each day; days, weeks and months from the trading day's date.
-    internal long BucketKey(long time)
+    public long Key(long time)
     {
         if (_spec.IsIntraday)
         {
@@ -484,19 +538,19 @@ internal sealed class PineRequestFeed
     // The higher-timeframe bar's own time: the start of its slot for intraday, else the session start
     // of the first trading day it holds. A daily or longer chart bar already opens at that session start,
     // so its own time is used: a stock's month then opens at 09:30, as TradingView stamps it.
-    private long BucketTime(long time, long key) =>
+    public long Time(long time, long key) =>
         _spec.IsIntraday ? key : _chartPeriodMs >= 86_400_000 ? time : DayStart(time);
 
-    private bool FinishesBucket(PineBar bar, long key)
+    public bool Finishes(PineBar bar, long key)
     {
         if (_chartPeriodMs <= 0) return false;
-        long end = BucketEnd(bar.Time, key);
+        long end = End(bar.Time, key);
         return end != long.MaxValue && bar.Time + _chartPeriodMs >= end;
     }
 
     // When the higher-timeframe bar ends, so the chart bar reaching it is known to be its last. Unknown
     // (the bar then closes when the next one starts) for several days at a time.
-    private long BucketEnd(long time, long key)
+    private long End(long time, long key)
     {
         if (_spec.IsIntraday)
             return Math.Min(key + _spec.Seconds * 1000L, PineSessions.SessionEndMs(time, _session, _zone));
@@ -526,4 +580,38 @@ internal sealed class PineRequestFeed
         (long)Math.Floor(PineSessions.TradingDayMs(time, _session, _zone) / 86_400_000.0);
 
     private static long FloorBy(long value, long n) => value >= 0 ? value / n * n : -((-value + n - 1) / n) * n;
+}
+
+// TradingView's Heikin Ashi: close is the bar's average price, open the midpoint of the previous
+// Heikin Ashi bar's open and close ((open + close) / 2 on the first bar), high and low take them in.
+internal sealed class PineHeikinAshi
+{
+    // The last finished Heikin Ashi bar's open and close, which the next one's open is made from.
+    private double _open = double.NaN;
+    private double _close = double.NaN;
+
+    // A finished bar: the next bar's open is made from it.
+    public PineBar Close(PineBar bar)
+    {
+        var ha = Form(bar);
+        (_open, _close) = (ha.Open, ha.Close);
+        return ha;
+    }
+
+    // A forming bar: nothing is kept.
+    public PineBar Form(PineBar bar)
+    {
+        double close = (bar.Open + bar.High + bar.Low + bar.Close) / 4;
+        double open = double.IsNaN(_open) || double.IsNaN(_close) ? (bar.Open + bar.Close) / 2 : (_open + _close) / 2;
+        return bar with
+        {
+            Open = open,
+            High = Max(bar.High, Math.Max(open, close)),
+            Low = Min(bar.Low, Math.Min(open, close)),
+            Close = close,
+        };
+    }
+
+    private static double Max(double a, double b) => double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Max(a, b);
+    private static double Min(double a, double b) => double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Min(a, b);
 }

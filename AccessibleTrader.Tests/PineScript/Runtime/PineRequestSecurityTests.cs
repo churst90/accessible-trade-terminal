@@ -54,6 +54,18 @@ public class PineRequestSecurityTests
         Same(new[] { N, N, N, 3, 3, 3, 3, 7 }, Values(runner));
     }
 
+    // The hourly runner works the expression out on every hour although the branch around the call
+    // is false there, as TradingView does.
+    [Fact]
+    public void ACallInABranchTheHigherBarsSkipStillWorksItsExpressionOutOnEveryOne()
+    {
+        var runner = Run(
+            "ok = timeframe.period == \"15\"\n" +
+            "plot(ok ? request.security(syminfo.tickerid, \"60\", ta.cum(close)) : na, \"x\")",
+            Bars(8, 15 * Minute));
+        Same(new[] { N, N, N, 3, 3, 3, 3, 10 }, Values(runner));
+    }
+
     [Fact]
     public void LookaheadOnShowsTheFinishedHourOnEveryQuarterInsideIt()
     {
@@ -300,7 +312,7 @@ public class PineRequestSecurityTests
     }
 
     [Theory]
-    [InlineData("syminfo.tickerid, \"5\", close", "Lower timeframes are not supported yet")]
+    [InlineData("syminfo.tickerid, \"5\", close", "Lower timeframes are not available here")]
     [InlineData("\"NASDAQ:AAPL\", \"60\", close", "another symbol")]
     [InlineData("syminfo.tickerid, \"1T\", close", "cannot use \"1T\" as a timeframe")]
     [InlineData("syminfo.tickerid, \"banana\", close", "cannot use \"banana\" as a timeframe")]
@@ -341,15 +353,27 @@ public class PineRequestSecurityTests
         Assert.All(Values(runner), v => Assert.True(double.IsNaN(v)));
     }
 
+    // Each hour works the expression out once: the call that ran is not worked out again after the
+    // bar, so a function's var counts one per hour.
     [Fact]
-    public void ARequestInsideAnIfHasValuesOnlyForTheHoursWhereItRan()
+    public void ARequestThatRanIsNotWorkedOutAgainAfterTheBar()
     {
-        // The hourly closes are 3, 7 and 11; on the first hour close > 5 is false, so the call did not
-        // run there and that hour has no value.
+        var runner = Run(
+            "f() =>\n    var int c = 0\n    c += 1\n    c\nplot(request.security(syminfo.tickerid, \"60\", f(), lookahead = barmerge.lookahead_on), \"x\")",
+            Bars(12, 15 * Minute));
+        Same(new[] { 1.0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3 }, Values(runner));
+    }
+
+    [Fact]
+    public void ARequestInsideAnIfHasValuesForEveryHourEvenOnesWhereTheIfWasFalse()
+    {
+        // The hourly closes are 3, 7 and 11; on the first hour close > 5 is false, but TradingView works
+        // the expression out on every hour all the same, so the chart's first bar inside the if (in the
+        // second hour) shows the first hour's 3.
         var runner = Run(
             "v = 0.0\nif close > 5\n    v := request.security(syminfo.tickerid, \"60\", close)\nplot(v, \"x\")",
             Bars(12, 15 * Minute));
-        Same(new[] { 0.0, 0, 0, 0, 0, 0, N, 7, 7, 7, 7, 11 }, Values(runner));
+        Same(new[] { 0.0, 0, 0, 0, 0, 0, 3, 7, 7, 7, 7, 11 }, Values(runner));
     }
 
     [Fact]

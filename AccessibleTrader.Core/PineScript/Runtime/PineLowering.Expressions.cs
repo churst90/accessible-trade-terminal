@@ -577,7 +577,7 @@ public sealed partial class PineLowering
     {
         string? name = binding.Builtin?.Name;
         if (name is null) return _ => PineValue.Na;
-        if (name == "request.security") return LowerRequestSecurity(call, binding, scope);
+        if (name is "request.security" or "request.security_lower_tf") return LowerRequestSecurity(call, binding, scope);
         var impl = PineBuiltinRegistry.Find(name);
         if (impl is null) return _ => PineValue.Na;
         var resultType = _bound.TypeOf(call);
@@ -676,7 +676,9 @@ public sealed partial class PineLowering
         var symbol = Lower("symbol") ?? (_ => PineValue.Na);
         var timeframe = Lower("timeframe") ?? (_ => PineValue.Na);
         var expression = Lower("expression") ?? (_ => PineValue.Na);
-        var resultType = _bound.TypeOf(call);
+        bool lowerTf = binding.Builtin.Name == "request.security_lower_tf";
+        // request.security_lower_tf gives arrays of the expression's values; the fallback is one value's.
+        var resultType = lowerTf ? (Arg("expression") is { } expr ? _bound.TypeOf(expr) : null) : _bound.TypeOf(call);
         PineValue fallback;
         if (resultType is { Kind: PineTypeKind.Tuple })
         {
@@ -697,10 +699,13 @@ public sealed partial class PineLowering
             Gaps = Lower("gaps"),
             Lookahead = Lower("lookahead"),
             Currency = Lower("currency"),
+            IgnoreInvalidTimeframe = Lower("ignore_invalid_timeframe"),
+            LowerTf = lowerTf,
             Fallback = fallback,
             Line = call.Span.Line,
             Column = call.Span.Column,
         };
+        if (scope == _globalScope) _globalRequestSites.Add(site);
         return site.Evaluate;
     }
 

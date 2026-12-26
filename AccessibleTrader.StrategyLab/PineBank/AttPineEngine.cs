@@ -42,6 +42,7 @@ public sealed class AttPineEngine : IPineBankEngine
             TimeZone = c.SymbolInfo?.Timezone ?? timeZone,
             // The case's symbol is the chart's ticker id, as TradingView spells it.
             SymbolInfo = c.SymbolInfo ?? new PineSymbolInfo { TickerId = c.Symbol },
+            LowerBars = LowerBars(c),
             CancellationToken = ct,
         };
         var runner = PineRunner.Create(bound, options);
@@ -79,6 +80,17 @@ public sealed class AttPineEngine : IPineBankEngine
             plots[plot.Title] = plot.Values.ToArray();
         }
         return new PineEngineResult(PineEngineStatus.Ok, plots, null, stopwatch.Elapsed);
+    }
+
+    // The case's lower-timeframe bars; a timeframe it has none for gives none.
+    private static Func<string, IReadOnlyList<AccessibleTrader.Core.PineScript.Runtime.PineBar>?> LowerBars(PineCase c)
+    {
+        var lower = c.LowerBars.ToDictionary(kv => kv.Key,
+            kv => (IReadOnlyList<AccessibleTrader.Core.PineScript.Runtime.PineBar>)kv.Value.Select(bar =>
+                new AccessibleTrader.Core.PineScript.Runtime.PineBar(
+                    bar.Time * 1000L, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume)).ToList(),
+            StringComparer.Ordinal);
+        return tf => lower.TryGetValue(tf, out var bars) ? bars : [];
     }
 
     // TradingView's timeframe.period and timeframe.multiplier: minutes are written bare ("240"), longer

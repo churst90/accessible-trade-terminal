@@ -213,13 +213,18 @@ public class PineTickerIdTests
     }
 
     [Fact]
-    public void HeikinAshiAtALowerTimeframeIsRefusedAsLowerTimeframesAre()
+    public void HeikinAshiAtALowerTimeframeIsBuiltFromThatTimeframesBars()
     {
-        var runner = PineRuntimeTestSupport.CreateRunner(
-            "//@version=6\nindicator(\"t\")\nplot(request.security(ticker.heikinashi(syminfo.tickerid), \"5\", close), \"x\")",
-            Crypto);
-        runner.RunHistory(Bars(4));
-        Assert.NotNull(runner.Error);
-        Assert.Contains("Lower timeframes are not supported yet", runner.Error!.Message);
+        // Five-minute bars with close i, open i: Heikin Ashi close i + 0.25, open 0, 0.125, 0.6875, ...
+        var fives = Enumerable.Range(0, 12).Select(i => Bar(Start + i * 5 * Minute, i)).ToList();
+        var options = Crypto with { LowerBars = tf => tf == "5" ? fives : null };
+        var runner = Run(
+            "id = ticker.heikinashi(syminfo.tickerid)\n" +
+            "plot(request.security(id, \"5\", close), \"x\")\n" +
+            "plot(request.security(id, \"5\", open, lookahead = barmerge.lookahead_on), \"o\")",
+            Bars(4), options);
+        Assert.Equal(new[] { 2.25, 5.25, 8.25, 11.25 }, PineRuntimeTestSupport.Plot(runner, "x"));
+        Assert.Equal(0, PineRuntimeTestSupport.Plot(runner, "o")[0]);
+        Assert.Equal(1.46875, PineRuntimeTestSupport.Plot(runner, "o")[1]);
     }
 }

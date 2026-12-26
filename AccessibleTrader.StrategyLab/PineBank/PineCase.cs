@@ -30,6 +30,10 @@ public sealed class PineCase
     public required string Script { get; init; }
     // The libraries the script imports, by import path ("TradingView/ta/7"), with their sources.
     public IReadOnlyDictionary<string, string> Libraries { get; init; } = new Dictionary<string, string>();
+    // Bars at timeframes below the chart's, for request.security_lower_tf, by Pine timeframe ("60"):
+    // another case's captured bars.
+    public IReadOnlyDictionary<string, IReadOnlyList<PineBar>> LowerBars { get; init; } =
+        new Dictionary<string, IReadOnlyList<PineBar>>();
     public required IReadOnlyList<PineBar> Bars { get; init; }
     public required IReadOnlyDictionary<string, double[]> PlotValues { get; init; }
 }

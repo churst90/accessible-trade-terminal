@@ -60,6 +60,7 @@ public static class PineCaseLoader
             catch (Exception ex) { throw Error(folderName, fullFolder, scriptFile, "cannot be read: " + ex.Message, ex); }
 
             var libraries = OptionalLibraries(root, folderName, fullFolder);
+            var lowerBars = OptionalLowerBars(root, folderName, fullFolder);
 
             string capturePath = Path.Combine(fullFolder, captureFile);
             if (!File.Exists(capturePath))
@@ -158,6 +159,7 @@ public static class PineCaseLoader
                 LastBarForming = lastBarForming,
                 Script = script,
                 Libraries = libraries,
+                LowerBars = lowerBars,
                 Bars = bars,
                 PlotValues = plotValues,
             };
@@ -234,6 +236,32 @@ public static class PineCaseLoader
             catch (Exception ex) { throw Error(folderName, fullFolder, file, "cannot be read: " + ex.Message, ex); }
         }
         return libraries;
+    }
+
+    // "lower_bars": {"60": "../requests-hourly-btcusd-1h"}: a Pine timeframe and the case folder whose
+    // captured bars answer it.
+    private static IReadOnlyDictionary<string, IReadOnlyList<PineBar>> OptionalLowerBars(JsonElement root,
+        string folderName, string fullFolder)
+    {
+        var lower = new Dictionary<string, IReadOnlyList<PineBar>>(StringComparer.Ordinal);
+        if (!root.TryGetProperty("lower_bars", out JsonElement el) || el.ValueKind == JsonValueKind.Null)
+            return lower;
+        if (el.ValueKind != JsonValueKind.Object)
+            throw Error(folderName, fullFolder, "case.json", "field 'lower_bars' must be an object of timeframe to case folder");
+        foreach (var entry in el.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(entry.Value.GetString()))
+                throw Error(folderName, fullFolder, "case.json", $"field 'lower_bars': '{entry.Name}' must name a case folder");
+            string other = Path.GetFullPath(Path.Combine(fullFolder, entry.Value.GetString()!));
+            if (string.Equals(other.TrimEnd(Path.DirectorySeparatorChar), fullFolder, StringComparison.Ordinal))
+                throw Error(folderName, fullFolder, "case.json", $"field 'lower_bars': '{entry.Name}' names this case");
+            try { lower[entry.Name] = Load(other).Bars; }
+            catch (PineCaseException ex)
+            {
+                throw Error(folderName, fullFolder, "case.json", $"field 'lower_bars': '{entry.Name}': {ex.Message}", ex);
+            }
+        }
+        return lower;
     }
 
     private static bool OptionalBool(JsonElement root, string name, string folderName, string fullFolder, string file)

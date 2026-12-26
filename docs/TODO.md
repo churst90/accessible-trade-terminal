@@ -554,11 +554,19 @@ needed: "don't worry about the custom scripts on the hosted vps".
   are right: they take the first bar's own time). Part 2 is done in tests (2026-12-25, see CHANGES),
   not heard: `ticker.*` ids spelled as TradingView spells them, and Heikin Ashi requests on the
   chart's symbol (checked against a local capture). To hear: a Heikin Ashi strategy that asks for
-  `ticker.heikinashi(syminfo.tickerid)`. Left: other symbols, which wait on Cody's answers (which
-  venue answers a `BINANCE:` or `NASDAQ:` prefix, asking once per prefix, and fetching then
-  recalculating; design "Requests"), `request.security_lower_tf`, `request.currency_rate`, Renko,
-  Kagi, Line Break and Point and Figure requests, `calc_bars_count`, higher-timeframe history before
-  the chart's first bar (TradingView's reaches back; ours starts at the chart).
+  `ticker.heikinashi(syminfo.tickerid)`. Part 3 is done in tests (2026-12-25, see CHANGES), not
+  heard: `request.security_lower_tf` and lower-timeframe `request.security` on the chart's symbol,
+  14 of 14 plots against a local capture. To hear: a script reading the 5-minute closes inside each
+  hour on a 1-hour chart, first while the bars load (empty), then after (recalculated). Left for
+  part 3: a request inside a function is still worked out only where the function runs, and the
+  chart's own same-timeframe requests inside an `if` are unchanged (neither checked against
+  TradingView); strategies and backtests have no lower bars (they stop with a sentence); lower bars
+  on a Heikin Ashi chart are plain candles; one 5,000-bar fetch, so a long chart's early bars get
+  `na`. Left: other symbols, which wait on Cody's answers (which venue answers a `BINANCE:` or
+  `NASDAQ:` prefix, asking once per prefix, and fetching then recalculating; design "Requests"),
+  `request.currency_rate`, Renko, Kagi, Line Break and Point and Figure requests,
+  `calc_bars_count`, higher-timeframe history before the chart's first bar (TradingView's reaches
+  back; ours starts at the chart).
 - [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
   paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
   a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class
