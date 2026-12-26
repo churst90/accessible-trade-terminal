@@ -936,6 +936,7 @@ public sealed partial class PineIndicatorProvider : IIndicatorProvider
         public bool AlertsPrimed;
         public long LastClosedAlertBar = long.MinValue;
         public readonly HashSet<(int Line, long BarTime)> FiredOncePerBar = new();
+        public readonly Dictionary<string, (DateTimeOffset Said, int Held)> SaidAll = new(StringComparer.Ordinal);
         // Drawings (TryGetDrawings): taken after every run, replaced whole.
         public ScriptDrawings ClosedDrawings = ScriptDrawings.Empty;
         public ScriptDrawings CurrentDrawings = ScriptDrawings.Empty;

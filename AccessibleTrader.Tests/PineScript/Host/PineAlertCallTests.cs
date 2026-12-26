@@ -30,10 +30,20 @@ public class PineAlertCallTests
         public string CacheDirectory { get; }
     }
 
+    // Moves on by Step each time it is read, so tests that are not about freq_all spacing are past it.
+    private sealed class StepClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 3, 12, 0, 0, 0, TimeSpan.Zero);
+        public TimeSpan Step = TimeSpan.FromSeconds(11);
+        public override DateTimeOffset GetUtcNow() { var now = _now; _now += Step; return now; }
+        public void Advance(TimeSpan by) => _now += by;
+    }
+
     private sealed class Rig
     {
         public readonly SpyEventBus Bus = new();
         public readonly PineScriptEntry Entry;
+        public readonly StepClock Clock = new();
         public bool Live = true;
 
         public Rig(string source)
@@ -42,6 +52,7 @@ public class PineAlertCallTests
                 new PineScriptStore(new Paths(TestTemp.NewDir("att-pine-alertcall-"))), new RuntimeIndicatorRegistry(), Bus);
             Entry = library.Add(source).Entry!;
             Assert.True(Entry.Provider!.CanRun, string.Join("; ", Entry.Provider.Unsupported.Select(u => u.Message)));
+            Entry.Provider.Clock = Clock;
         }
 
         public PineIndicatorProvider Provider => Entry.Provider!;
@@ -292,5 +303,89 @@ public class PineAlertCallTests
         rig.Full(bars);
         rig.Tick(WithClose(bars, 106));
         Assert.Empty(rig.Calls());
+    }
+
+    // ── freq_all spacing (Cody, 2026-12-26) ─────────────────────────────────
+
+    [Fact]
+    public void Freq_all_says_the_same_message_at_most_once_every_ten_seconds_and_counts_the_rest()
+    {
+        var rig = new Rig(Script(", alert.freq_all"));
+        rig.Clock.Step = TimeSpan.FromSeconds(1);
+        var bars = Bars(5);
+        rig.Full(bars);
+        for (int i = 0; i < 9; i++) rig.Tick(WithClose(bars, 106 + i * 0.5));   // 9 calls, 1 s apart
+        rig.Tick(WithClose(bars, 120.25));                                     // 9 s after the first: held
+        rig.Tick(WithClose(bars, 121));                                        // 10 s after the first
+
+        // Numbers aside it is one message: the first is said, the next 9 are held and counted, and
+        // the one 10 s later is said with its own numbers and the count.
+        var calls = rig.Calls();
+        Assert.Equal(new[] { "up at 106", "up at 121" }, calls.Select(c => c.Message));
+        Assert.Equal(new[] { 0, 9 }, calls.Select(c => c.Repeats));
+    }
+
+    [Fact]
+    public void Freq_all_spacing_keeps_different_messages_apart()
+    {
+        var rig = new Rig("""
+            //@version=6
+            indicator("Two")
+            alert(close > 104 ? "long " + str.tostring(close) : "short " + str.tostring(close), alert.freq_all)
+            plot(close, "c")
+            """);
+        rig.Clock.Step = TimeSpan.Zero;
+        var bars = Bars(5);
+        rig.Full(bars);
+        rig.Tick(WithClose(bars, 106));
+        rig.Tick(WithClose(bars, 103));
+        rig.Tick(WithClose(bars, 107));
+        rig.Tick(WithClose(bars, 102));
+
+        Assert.Equal(new[] { "long 106", "short 103" }, rig.Said());
+    }
+
+    [Fact]
+    public void Freq_all_spacing_is_per_chart()
+    {
+        var rig = new Rig(Script(", alert.freq_all"));
+        rig.Clock.Step = TimeSpan.Zero;
+        var bars = Bars(5);
+        rig.Full(bars);
+        rig.Tick(WithClose(bars, 106));
+        rig.Tick(WithClose(bars, 107));
+        Assert.Single(rig.Calls());
+
+        // The same script on another symbol has its own spacing.
+        var other = new Dictionary<string, object>
+        {
+            ["__symbol"] = "ETH_USDT", ["__timeframe"] = "1h", ["__provider"] = "MEXC", ["__market"] = "crypto",
+            [PineIndicatorProvider.LiveAlertsKey] = true,
+        };
+        void Run(List<Ohlcv> b, bool full)
+        {
+            var buffer = new IndicatorResultBuffer(new Dictionary<string, double[]>(), b.Count);
+            if (full) rig.Provider.Calculate(rig.Entry.Code, b.ToArray().AsSpan(), other, buffer);
+            else rig.Provider.UpdateLast(rig.Entry.Code, b.ToArray().AsSpan(), other, buffer);
+        }
+        Run(bars, full: true);
+        Run(WithClose(bars, 108), full: false);
+        Assert.Equal(new[] { "BTC_USDT", "ETH_USDT" }, rig.Calls().Select(c => c.Identity.Symbol));
+    }
+
+    [Fact]
+    public void Once_per_bar_calls_are_not_spaced()
+    {
+        var rig = new Rig(Script(""));
+        rig.Clock.Step = TimeSpan.Zero;
+        var bars = Bars(5);
+        rig.Full(bars);
+        rig.Tick(WithClose(bars, 106));
+        var next = NextBar(WithClose(bars, 106));
+        rig.Tick(next);
+        rig.Tick(NextBar(next));
+
+        Assert.Equal(3, rig.Calls().Count);
+        Assert.All(rig.Calls(), c => Assert.Equal(0, c.Repeats));
     }
 }

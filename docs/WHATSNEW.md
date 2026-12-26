@@ -20,7 +20,9 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   TradingView's own style (such as `// @version=6` with a space) now check.
 - **A Pine Script indicator's alerts can be set.** In the alerts manager (Alt+J), each
   `alertcondition` is offered as "Is true" with its message, and a script's `alert()` calls as
-  "Any alert() call", said in the script's own words as often as the script asks.
+  "Any alert() call", said in the script's own words as often as the script asks. A call made on
+  every price update says the same message at most once every 10 seconds on each chart, then
+  says how many times it repeated, for example "Price 102. Repeated 9 more times."
 - **Pine Script indicators can ask for a higher timeframe.** `request.security` now works for the
   chart's own symbol at the chart's timeframe or a higher one, such as the daily close or a weekly
   average on a 4-hour chart, following TradingView's rules for `lookahead` and `gaps`. Daily,

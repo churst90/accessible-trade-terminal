@@ -27,7 +27,7 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-## Updater (shipped in 2.19.0 on 2026-12-25, not heard)
+## Updater (shipped in 2.19.0 on 2026-12-25; heard as far as 2.19.0 can show it)
 
 Cody, 2026-12-24: check the website once an hour; a chime when an update is found, whether the browser is open or not; open: an update window with a Download update button; browser closed: a desktop notification; an Updates tab in Settings that downloads, installs and relaunches. Every desktop download installs itself, signed and checksummed. Design and decisions: `docs/UPDATER_DESIGN.md`.
 
@@ -56,12 +56,13 @@ Not verified:
 - Settings that change without an `input` event (buttons such as a theme apply or a key rebind) do not mark Settings unsaved, so Install now is not held for them.
 
 ### To hear (updater)
+Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 > Updates and Check now. The items left need a newer release to exist, because 2.19.0 is the newest: the window offering an update, its progress, and a real update.
 - [ ] The update window: chime, name, the version sentence, Download update, the confirm question, progress at 25/50/75 percent, Not now, Skip version.
 - [ ] The window waiting while you type in a field, then opening when you stop.
-- [ ] F12 > Updates: the tab order, Check now ("Checking for updates." then the result), Download and install, Cancel, do not install, Escape stepping back, Skip and Stop skipping, the automatic check checkbox and its hint.
+- [x] F12 > Updates: the tab order, Check now ("Checking for updates." then the result), Download and install, Cancel, do not install, Escape stepping back, Skip and Stop skipping, the automatic check checkbox and its hint.
 - [ ] With the browser closed: the chime and the desktop notification.
 - [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
-- [ ] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
+- [x] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 
@@ -72,7 +73,7 @@ Left from the pass:
 - [x] Custom Script refusal wording: the tab is gated and the message names custom scripts (2026-12-25). Not reachable before either: the Strategy Manager is desktop-only.
 - [x] Tab rows, left from the 2026-12-25 roving tabindex fix: B3 done 2026-12-25 (the Dashboard's arrow path says the count, with the shown name; bUnit test added); B4 shown already handled by keyboard.js and guarded in Chromium (`TabRowHomeEndBrowserTests`). Still open from the final review (note N2): if the selected tab is ever not rendered, focus sits on tab 0 with no tab selected, and Home there does nothing, because `TablistNavigator.Target` reads -1 as 0. Not shown to be reachable. None of it heard by Cody on a real screen reader.
 - [ ] The chart-pattern rate (8.1 to 9.2 percent) was measured before range detection; measure again if the manual should keep a number.
-- [ ] When 2.19 ships, check the manual's *Settings → Updates* section against what Cody heard.
+- [x] When 2.19 ships, check the manual's *Settings → Updates* section against what Cody heard. Cody, 2026-12-26: all of 2.19.0 heard; nothing reported wrong.
 
 ## Strategy design (2026-12-22): one system for builder, Pine and C#
 
@@ -81,7 +82,7 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 **Step 4 status, broker side (2026-12-24, on local main, not pushed, not heard):** done to the contract. The simulated broker takes stop-limit entries, pyramiding to the limit, one-fill reversal, per-entry exits (brackets, rungs, protective stops, distances from each entry's fill, trails with activation and offset, ATR trail), CloseOrder, CancelOrder, OCA Cancel and Reduce for entries, Cancel for exits, CloseAll, RiskToStop, FillOnBarClose, and the new TradeInfo fields (a closed trade is net of its share of the entry commission). `TradingViewFillModel` (path open, near extreme, far extreme, close) is chosen by `StrategyProperties.FillRules`; `Result` says which rules ran. C# script strategies implementing `IRunnableStrategy` compile and backtest through the runner. Gaps: `ExitOrder` has no `OcaType` (exit groups cancel only); the sandboxed worker pipe does not carry orders, so such scripts load on the in-process development path only; the causality probe does not check order streams; live pyramiding is still refused; `Lot.NoExitBar` is read only where the Terminal order of events already makes it dead, and `leg.TrailBest = leg.Activation` (vs the entry price) cannot differ because TrailBest is maxed with a high that already reached the activation (both are equivalent sabotage survivors). Percent-of-equity sizing uses realized equity, not open profit: unverified against TradingView. Pine side (2026-12-24): `strategy.*` runs on this broker end to end (pyramiding, brackets and trails in ticks, stop-limit, OCA cancel and reduce, exits waiting on an entry, both fill rule sets, the commission kinds, close by entry id), and `StrategyLab pine-strategy --rules tradingview` uses the TradingView fill model. Two defects found by running the conformance scripts and fixed: `syminfo.mintick` was na (so `x / syminfo.mintick` dropped the argument) and a trail given again every bar started over. An ATR trail or a stop moved after a target, given again by id, did start over the same way; fixed 2026-12-25 (`KeepEarnedStop`, see CHANGES). Left for step 4: compare against Cody's TradingView trade lists (below). Then step 5 (builder and Strategies window).
 **Step 3 status (2026-12-24, on local main, not pushed, not heard):** done. Runner, simulated broker, adapter; gap B (`OnOrderFilled` called, backtest and live); gap A (resting limit and stop entries, a limit fills on touch with commission only); live refuses Auto for a pyramiding limit above 1; the two gates and the same-side choice on the runner; every result says live stops are sent at bar close. Three golden cases moved on purpose (`plain_limit_order`, `sizer_kelly`, `sizer_risk_percent`, all gap A) and were regenerated after Cody said yes. Left open: a protective stop or target that fires at the venue (`StopHitEvent`, `TakeProfitHitEvent`) does not reach `OnOrderFilled`; the order-owner map is in memory only, so a fill after a restart is not routed; managed-exit fill timing per venue is untested. Live does not go through the runner yet (no gates there, same-side stays re-arm); that is step 6. The higher-timeframe defect in `ConditionEvaluator` is fixed (2026-12-24, its own change, see CHANGES); no Lab number moved. Next: step 4 (C# orders, then Pine `strategy.*`). Pine lane (2026-12-24, not pushed): declaration to properties, `strategy.*` orders and reads on `IStrategyContext`, `PineStrategy` as `IRunnableStrategy`, and `StrategyLab pine-strategy` are built and tested, and every other `strategy.*` name is refused by name; TradingView fill rules and the broker-side features are still open. Open, not scheduled: the Strategy Lab has no timeframe service, so a spec with a higher-timeframe leaf is false in every Lab run; a service that builds the higher timeframe from the Lab's own snapshot would let the Lab test them.
 
-**Strategies window (2026-12-25, branch strategies-window, not pushed):** stages A, B and C are built (see CHANGES). The outline sentences' section 9 wording ("on the daily chart" suffix, clock without a leading zero, daily loss and drawdown sentences) was done in 1fd06db0 (2026-12-25, see CHANGES); Export is built. Left: a Pine strategy library behind the Pine Script tab. Never run in a browser or heard with a screen reader: the Alt+Up/Down and Ctrl+Z carve-out is proven by a source scan and bUnit only. The accessibility review fixes M1 to M5 and S1 to S11 are in (CHANGES); not heard: aria-invalid on the failing field, and a browser pass for focus, scrolling keys and the new tab order.
+**Strategies window (2026-12-25, shipped in 2.19.0; heard, Cody 2026-12-25 "strategies modal works good" and 2026-12-26 all of 2.19.0):** stages A, B and C are built (see CHANGES). The outline sentences' section 9 wording ("on the daily chart" suffix, clock without a leading zero, daily loss and drawdown sentences) was done in 1fd06db0 (2026-12-25, see CHANGES); Export is built. Left: a Pine strategy library behind the Pine Script tab, and S7 (a failing field marked aria-invalid, its message tied to it, focus moved to it), which was deferred; Cody 2026-12-26 agreed to build both in one pass with an accessibility review. The accessibility review fixes M1 to M5 and the other S items are in (CHANGES).
 
 ## Cody to do
 
@@ -89,10 +90,9 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 - [x] Cody: rebuild and restart, then load an AssetFeed chart. Done 2026-12-24: "it seems to work good now".
 - [x] Listed in the manual (Settings, Plugins) for 2.19.0, Cody 2026-12-25 ("include that"). v0.1.0 was read
   against the three fixes asked for on issue #3 (all in); its DLL hash matches its release notes and Cody's copy.
-- [ ] Angelina asked how to say which day the talk was from. Not possible today: a speech template has no date
-  token (see the doc fix below), and her bars are stamped with the publish day on purpose. A `{date}` token, or a
-  "describes the day before" hint on `SymbolRenderHints`, would be an SDK addition for a later release, if Cody
-  wants it. Her README still says word labels are not read aloud; that was fixed in 2.18.0.
+- [x] Angelina asked how to say which day the talk was from. Declined by Cody 2026-12-26: the bar's date is
+  already read, and a plugin should not override the user's own date and time format, so no `{date}` token.
+  Posted on issue #3 the same day. Her README still says word labels are not read aloud; that was fixed in 2.18.0.
 - [x] A plugin's own reason for an empty chart is heard on the first load (2026-12-26, local main, CHANGES). Was
   "No data for ... The chart is empty." only. Shown by a test before the fix, not with AssetFeed itself.
 - [ ] Hear it: an AssetFeed chart with no key should say "No data for AEP from AssetFeed: <its reason>. The chart
@@ -108,15 +108,17 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 - [ ] Not settled: whether the float closeness is relative or a fixed part of a tick (only tick 1 at BTC prices was probed); a `close_all` beside a same-side entry. A probe on a symbol with tick 0.01 would settle the first.
 - [x] A rerunnable conformance test (2026-12-25): the TradingView bars cannot be committed, so a Bitstamp snapshot (5 bars differ from TradingView's, listed in CHANGES) plus our own closed-trade lists guard the five scripts: `PineStrategyBitstampRegressionTests`. The lists are ours, so it catches change, not error.
 
-### Custom indicators and C# startup (built 2026-12-22, not heard)
+### Custom indicators and C# startup (built 2026-12-22, in 2.19.0)
 
-- [ ] Hear the Custom indicators window with a screen reader: both tabs, the saved list, Open, New, Import, Export, Check, Save, Add to chart, Delete, View log, the unsaved question and the C# spoken results.
+Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. The listening items here are ticked; the checks that are not by ear stay open.
+
+- [x] Hear the Custom indicators window with a screen reader: both tabs, the saved list, Open, New, Import, Export, Check, Save, Add to chart, Delete, View log, the unsaved question and the C# spoken results.
 - [ ] Restart the app with a saved C# indicator on a chart and confirm it runs. The fix is tested through `IndicatorEngine.CalculateWithBandsAsync`, not with the app restarted.
 - [ ] Check the native Mac app for C# compile and import; it was not tried.
-- [ ] Hear the C# Import question ("Only import code you trust. Import and run it?") and a close with unsaved text only on the other tab ("Closing: the C# tab has unsaved changes.", then the question naming the tab).
+- [x] Hear the C# Import question ("Only import code you trust. Import and run it?") and a close with unsaved text only on the other tab ("Closing: the C# tab has unsaved changes.", then the question naming the tab).
 - [ ] Decide: should Delete also act on the indicator selected in the list, not only the open one? Now it says "Open an indicator from the list first.".
 - [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong). Done 2026-12-25: first-letter type-ahead in the saved list; Escape in Set inputs was already tested to cancel only that dialog.
-- [ ] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
+- [x] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
 
 - **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,
   but sends nothing until the steps below are done. **One person is waiting** (checked 2026-11-28): they
@@ -154,7 +156,9 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
   Settings > Keyboard, the Levels report, and anything at a narrow window. The dashboard and tables:
   Cody, 11-21, "read better now".
 
-## To hear (in 2.15.0, built 2026-11-21 and 11-22 from Cody's notes, not heard)
+## To hear (from 2.15.0 to 2.19.0)
+
+**Cody, 2026-12-26: "everything by ear has been heard in 2.19".** Every listening item below is ticked. Still open, because they are not by ear: headline markers and day separators (drawn only, for a sighted helper), the 9-13 against TradingView, and the manual read as a newcomer. Work after 2.19.0 (Pine phases 8 to 11, the 2026-12-26 small batch) is on local main only and not heard.
 
 Everything before this, from 2.13.1 to 2.14.1, Cody verified on 2026-11-21. On 2026-11-22 he heard the
 settings ("looks good on the short text"), the Donate tab (its BNB Smart Chain row is now one with
@@ -170,16 +174,16 @@ items below (the ladder, bars ago, forming signals, background looks, colours by
 sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
 trust, so that item stays open until he has run 2.18.0.
 
-- [ ] **Ctrl editing keys in text fields** (2026-12-22, branch `att-text-keys`, not merged). In the
+- [x] **Ctrl editing keys in text fields** (2026-12-22, branch `att-text-keys`, not merged). In the
   Custom Scripts panel's Pine source field: paste with Ctrl+V, select all with Ctrl+A, undo with Ctrl+Z,
   move by word with Ctrl+Left and Ctrl+Right, Ctrl+Home to the top. Then Add a script with `confirm=true`
   inputs, type a new value and press Enter: it should be added with the value you typed. Measured in
   headless Chromium only.
-- [ ] **The NEWS list after a restart** (2026-12-19, local main, not in 2.18.0). Let headlines come in
+- [x] **The NEWS list after a restart** (2026-12-19, local main, not in 2.18.0). Let headlines come in
   for a few minutes, close the terminal, open it again, and type NEWS in the Go bar: what you had
   should still be there, including other symbols and filings, with the ones you heard not marked
   "not said". Up to 30 seconds of the newest can be lost if the terminal crashes rather than closes.
-- [ ] **Context menus and the theme editor's colours** (2026-12-19, local main, not in 2.18.0).
+- [x] **Context menus and the theme editor's colours** (2026-12-19, local main, not in 2.18.0).
   Open the chart's context menu (Shift+F10 or the Applications key on the chart): it should say
   "Chart actions menu opened", and on Escape "Chart actions menu closed"; a drawing's menu says
   "Drawing actions menu". In the theme editor, each colour is now a list of named colours plus a hex
@@ -191,13 +195,13 @@ trust, so that item stays open until he has run 2.18.0.
   should have a small triangle under it near the bottom of the price pane: filled when a headline on
   it is important, hollow otherwise. Check it can be seen on your usual theme and on a light one, and
   that Settings, Appearance, "Draw headline markers" turns them off and says so. Nothing spoken changed.
-- [ ] **The focused chart's bar close names its chart** (2026-12-19, local main, not in 2.18.0; rebuild
+- [x] **The focused chart's bar close names its chart** (2026-12-19, local main, not in 2.18.0; rebuild
   and restart your local server). With two or three tabs open on different timeframes, wait for a close
   on the tab you are on: it should start like the others, *"BTCUSDT 1h: close ... New bar: Open ..."*,
   each tab still its own sentence. On a Renko or point and figure tab: *"BTCUSDT 1h: new up brick, ..."*,
   and a growing point and figure column *"BTCUSDT 1h: X column, 6 boxes, ..."*. A Kagi line's turn
   (*"Kagi turns thick at ..."*) is NOT led: it is not a close, and background tabs do not say it.
-- [ ] **Settings, Plugins: trust one plugin at a time** (2026-12-19, in 2.18.0; restart
+- [x] **Settings, Plugins: trust one plugin at a time** (2026-12-19, in 2.18.0; restart
   your local server). Put any third-party `AccessibleTrader.Plugins.*.dll` (AssetFeed's, issue #3, once
   built) in your plugins folder and restart, with `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` NOT set.
   Startup should say "1 plugin was not loaded because you have not trusted it: AssetFeed. To trust it,
@@ -521,8 +525,9 @@ needed: "don't worry about the custom scripts on the hosted vps".
   (ours does) or every output, and the string values of `alert.freq_*`; compare against TradingView. Left
   from part 2: the app-closed monitor (HeadlessChart / LocalBackgroundMonitor) does not pass `alert()` calls
   on (the dialog says so); two instances of one script on a chart both fire an alert set on it (no instance
-  match); **question for Cody**: `freq_all` on a fast chart can speak on every price update, should it have
-  a cooldown?
+  match). `freq_all` is spaced (2026-12-26, local main, not heard): the same message at most once every 10
+  seconds per chart, with a count; hear it on a 1-minute chart with a `freq_all` call on a true condition.
+  Not done: calls held at the end of a run are never said (no timer).
 - [ ] **Pine phase 8, libraries.** Parts 1 (binder and runtime) and 2 (the Pine libraries section, store,
   reload, Strategies check) are done in tests (2026-12-25, see CHANGES), not heard. To hear: add a library on the
   Pine Script tab, Fill in from a script that imports it, replace it and hear the reload count, delete it and hear
@@ -892,19 +897,19 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 ### 2026-12-15 — Cipher at BTC turns: NO EDGE from hindsight; candidate and top-down stack FAILED pre-registered (`docs/CIPHER_TURNS_FINDINGS.md`)
 - [x] The candidate (1h big red dot with 4h and daily money flow red) was pre-registered and tested 2026-12-15 with
   Cody's top-down stack: failed on fresh BTC and ETH (`docs/CIPHER_TOPDOWN_FINDINGS.md`).
-- [ ] Question for Cody: his top-down stack starved as rules (7 BTC and 4 ETH shorts in eight years, no longs), because
+- [x] CLOSED by Cody 2026-12-26 ("we're at the end of our road"; he reopens it if he wants). Was: his top-down stack starved as rules (7 BTC and 4 ETH shorts in eight years, no longs), because
   "where the larger timeframe's cycle is" was read as "the 4h wave points the trade's way". If he can say what he
   looks for on the larger wave when he takes a 1h green dot (4h wave low and turning? below 0?), that is a new
   pre-registration. Otherwise leave it: everything that did fire was null.
 
 ### 2026-10-30 — the parent strategy: RUN ONCE, NO EDGE (`docs/PARENT_STRATEGY_FINDINGS.md`; merged 2026-12-13)
-- [ ] Question for Cody: the pre-registered vote of 13 readings on 1- and 5-minute bars lost after costs in all 12
+- [x] CLOSED by Cody 2026-12-26 (he reopens it if he wants). Was: the pre-registered vote of 13 readings on 1- and 5-minute bars lost after costs in all 12
   cells and on every held-out asset (gross about 0 R a trade). A new pre-registration on a higher timeframe
   (1h/4h/daily), or with the trend readings only (the only votes better than random)? Or leave it closed? Nothing
   built in the app.
 
-### 2026-10-18 — Cosasverdes ("Tim") live-stream calls: PAUSED, not finished (material merged 2026-12-13)
-- [ ] Question for Cody: finish it or close it? Left to do: score the video calls, fold the frame and video readings
+### 2026-10-18 — Cosasverdes ("Tim") live-stream calls: CLOSED by Cody 2026-12-26, not finished (material merged 2026-12-13)
+- [x] CLOSED by Cody 2026-12-26 (he reopens it if he wants). It would have needed: score the video calls, fold the frame and video readings
   into `Corpus/rules/cosasverdes.md`, write up the method and the result. Provisional and not re-verified: 320 hits
   of 687 scored stream calls, p about 0.09, not distinguishable from the base rate. Frames and downloads are in
   `strategy-lab-data/tim-work-paused-2026-10-18/`. Do not fetch more from YouTube (bot checks).

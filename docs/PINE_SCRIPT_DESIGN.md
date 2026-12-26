@@ -1422,14 +1422,24 @@ alerts dialog offers with the one condition "Calls alert()". Only a live chart's
 the indicator orchestrator (full, tick and prepend paths) and a background tab's alert copy stamp the
 hidden parameter `__live_alerts`; backtests, the strategy lab and a background tab's strategy copy
 never do. On a live chart the provider's per-chart memory says nothing on the first run, drops calls
-on older bars, says `freq_all` every time, `freq_once_per_bar` once per call line and bar, and
+on older bars, says `freq_all` every time but spaced (below), `freq_once_per_bar` once per call line and bar, and
 `freq_once_per_bar_close` only from the closing run (a full recalculation treats the bar before the
 forming one as just closed, once). It publishes `PineAlertCallEvent`; the focused chart and each
 background tab fire the matching alerts on their own chart (`ScriptAlertCalls`). The message is said
 as built: TradingView does not fill placeholders in `alert()`. Unverified: the string values of
 `alert.freq_*` (TradingView does not publish them; a script that compares them as strings could
 differ). Not done: the app-closed monitor does not pass calls on; two instances of one script on a
-chart both fire; `freq_all` has no cooldown.
+chart both fire.
+
+`freq_all` spacing (Cody, 2026-12-26). A forming bar reruns on every price update, so `freq_all`
+on a true condition calls alert() several times a second. The provider says a `freq_all` message at
+most once every 10 seconds per chart (`RepeatSpacing`), where messages that differ only in their
+numbers count as the same ("up at 61,250.5" and "up at 61,251"). The calls in between are counted,
+and the next one said ends "Repeated N more times." ("Repeated once more." for one; `PineAlertCallEvent.Repeats`; wording from the accessibility lead, 2026-12-26).
+Different words are spaced apart separately; the other frequencies are not spaced. The script runs as
+on TradingView: only speech is spaced, and the alert's "Calls alert()" part still marks every bar.
+Calls held at the end of a run of them are not said later (no timer): if the condition stops, the
+count is lost. TradingView instead stops an alert that triggers too often; we did not check its limit.
 
 **The first release line is after phase 7.** From then on the manual says, truthfully, what runs: "Pine
 Script v5 and v6 indicators that do not use other symbols or timeframes, libraries, drawings, tables or

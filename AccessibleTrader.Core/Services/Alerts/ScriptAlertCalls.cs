@@ -9,7 +9,8 @@ namespace AccessibleTrader.Core.Services.Alerts
     /// it fires: each active <see cref="AlertCondition.CallsAlert"/> alert on that script whose
     /// scope takes in the chart. What is said is the alert's name and the script's message as the
     /// script built it; TradingView does not fill <c>{{placeholders}}</c> in an alert() message,
-    /// so neither does this. The provider has already applied the call's frequency.
+    /// so neither does this. The provider has already applied the call's frequency, and for
+    /// <c>freq_all</c> its spacing: a call that stands for others not said ends by counting them.
     /// </summary>
     public static class ScriptAlertCalls
     {
@@ -26,6 +27,9 @@ namespace AccessibleTrader.Core.Services.Alerts
                 if (!string.Equals(alert.IndicatorCode, call.IndicatorCode, StringComparison.Ordinal)) continue;
                 if (!AlertScope.AppliesTo(alert, symbolDisplayName, identity)) continue;
                 string message = string.IsNullOrWhiteSpace(call.Message) ? "alert() called." : call.Message.Trim();
+                if (call.Repeats > 0)
+                    message += (char.IsPunctuation(message[^1]) ? " " : ". ")
+                        + (call.Repeats == 1 ? "Repeated once more." : $"Repeated {call.Repeats} more times.");
                 yield return new AlertFired(alert, 1, null, $"{alert.Name}: {message}", symbolDisplayName);
             }
         }

@@ -291,7 +291,9 @@ namespace AccessibleTrader.Core.Models
     /// <see cref="Identity"/> the chart it ran on. Nothing is said until an alert on
     /// <see cref="AccessibleTrader.Sdk.Alerts.AlertCondition.CallsAlert"/> picks it up.
     /// </summary>
-    public record PineAlertCallEvent(string IndicatorCode, ChartIdentity Identity, string Message, DateTime BarTimeUtc);
+    /// <summary>A Pine script's alert() call that reaches the user. <paramref name="Repeats"/>: the
+    /// calls with the same message that were not said since it was last said (freq_all spacing).</summary>
+    public record PineAlertCallEvent(string IndicatorCode, ChartIdentity Identity, string Message, DateTime BarTimeUtc, int Repeats = 0);
 
     public record AlertFiredEvent(AlertFired Alert)
     {

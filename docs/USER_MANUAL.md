@@ -5473,7 +5473,7 @@ called." when the message is empty. Placeholders such as `{{close}}` are not fil
 TradingView does not fill them in an `alert()` message; a script builds its message from its own
 values instead. How often follows the call: `alert.freq_once_per_bar` (the default) says a call
 line's first call in a bar, `alert.freq_once_per_bar_close` says it only when the bar closes, and
-`alert.freq_all` says every call, which on a busy chart can be every price update. Nothing is said
+`alert.freq_all` says every call, which on a busy chart can be every price update, so on each chart the same message is said at most once every 10 seconds. A message whose numbers alone changed counts as the same: "Price 101" and "Price 102" are one message, "Long" and "Short" are two. The next time it is said, it ends with how many were skipped, for example "My alert: Price 102. Repeated 9 more times." If the condition stops, the skipped repeats are not announced. The other two frequencies are not spaced. Nothing is said
 for the bars that were already on the chart when it loaded, and a backtest never speaks. The calls
 are heard on the chart they were set on, on screen or on a background tab, while the app is open;
 with the app closed they are not watched yet, and the dialog says so when you add one. Two copies of

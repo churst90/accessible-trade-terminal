@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: `alert.freq_all` is spaced** (2026-12-26, Cody's answer that day, not heard). A
+  forming bar reruns on every price update, so an `alert(..., alert.freq_all)` on a true condition was
+  said several times a second on a busy chart. Now a chart says a `freq_all` message at most once every
+  10 seconds; messages that differ only in their numbers count as one ("up at 106" and "up at 121"),
+  different words are spaced apart separately, and the next one said ends "Repeated 9 more times." (wording from the
+  accessibility lead) The script still runs every call as TradingView does, the "Calls alert()" part still
+  marks every bar, and the other frequencies are not spaced. Tests: four in `PineAlertCallTests` (spacing
+  and its count, two messages kept apart, per chart, once-per-bar not spaced) and one wording test in
+  `ScriptAlertCallDeliveryTests`; ten sabotages (no spacing, spacing every frequency, the 10-second
+  boundary, exact-message match, the count lost or not kept, a sliding window, one memory for all
+  charts, no count said, the wrong singular) each turned a test red in Debug and Release. Caveats: calls held
+  at the end of a run are never said, because nothing runs until the next price update (if the
+  condition stops, its count is lost); 10 seconds is a constant, not a setting; TradingView's own rule
+  (it stops an alert that triggers too often) was not checked. Also on 2026-12-26: the three closed
+  research questions (Cipher top-down, the parent strategy, Tim) and the 2.19.0 listening items were
+  closed in TODO from Cody's answers, and Angelina's `{date}` token was declined (issue #3).
+
 - **Pine Script: daily, weekly and monthly requests reach back before the chart** (2026-12-25, Pine
   phase 9, not heard). TradingView's daily and longer series come from their own feed with their whole
   history; ours were built from the chart's bars only, so they started at the chart's first bar: the

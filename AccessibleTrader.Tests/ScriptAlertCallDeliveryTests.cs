@@ -76,6 +76,15 @@ namespace AccessibleTrader.Tests
                 Assert.Single(ScriptAlertCalls.Fire(new[] { Calls("mine") }, Call("Close {{close}}"), "BTCUSDT", Btc1h)).SpeechText);
         }
 
+        [Fact]
+        public void A_spaced_call_counts_the_calls_that_were_not_said()
+        {
+            Assert.Equal("mine: up at 121. Repeated 9 more times.",
+                Assert.Single(ScriptAlertCalls.Fire(new[] { Calls("mine") }, Call("up at 121") with { Repeats = 9 }, "BTCUSDT", Btc1h)).SpeechText);
+            Assert.Equal("mine: Above! Repeated once more.",
+                Assert.Single(ScriptAlertCalls.Fire(new[] { Calls("mine") }, Call("Above!") with { Repeats = 1 }, "BTCUSDT", Btc1h)).SpeechText);
+        }
+
         // ── The focused chart ────────────────────────────────────────────────────
 
         private static WorkspaceState Focused(ChartIdentity identity) => WorkspaceState.Initial with
