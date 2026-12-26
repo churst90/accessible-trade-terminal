@@ -190,4 +190,38 @@ public class PineLowerBarSourceTests
         Assert.Equal(new double[] { 3, 3, 3, 3 }, after["p0"]);
         Assert.Equal(new double[] { 2, 5, 8, 11 }, after["p1"]);
     }
+
+    // A daily request on an hourly chart reaches back before the chart's first bar: the venue's days
+    // are fetched the same way, and the chart is calculated again once they arrive.
+    [Fact]
+    public async Task ADailyRequestGetsTheVenuesDaysBeforeTheChartOnceTheyArrive()
+    {
+        var data = Substitute.For<IMultiTimeframeDataService>();
+        var bus = Substitute.For<IEventBus>();
+        var fetch = new TaskCompletionSource<IReadOnlyList<Ohlcv>>();
+        IReadOnlyList<Ohlcv> cached = Array.Empty<Ohlcv>();
+        data.GetBarsAsync("Spot", "mexc", "BTC/USDT", "1d", PineLowerBarSource.BarCount).Returns(_ => fetch.Task);
+        data.GetCachedBars("mexc", "BTC/USDT", "1d").Returns(_ => cached);
+        var source = new PineLowerBarSource(data, bus, new Clock());
+        var provider = new PineIndicatorProvider(
+            "//@version=6\nindicator(\"ATT days\")\nplot(request.security(syminfo.tickerid, \"D\", close), \"d\")",
+            bus, lowerBars: source);
+        var code = provider.GetIndicators().Single().Code;
+        var parameters = new Dictionary<string, object>
+        {
+            ["__symbol"] = "BTC/USDT", ["__provider"] = "mexc", ["__timeframe"] = "1h", ["__market"] = "Spot",
+        };
+
+        var before = PineProviderTests.Calculate(provider, code, Bars(4, 60), new(parameters));
+        // The last bar is live and shows the forming day.
+        Assert.Equal(new[] { double.NaN, double.NaN, double.NaN, 3 }, before["p0"]);
+
+        var days = Enumerable.Range(0, 3)
+            .Select(i => new Ohlcv(Start.AddDays(i - 3), 100 + i, 110 + i, 90 + i, 100 + i, 5)).ToList();
+        cached = days;
+        fetch.SetResult(days);
+        await source.Idle();
+        var after = PineProviderTests.Calculate(provider, code, Bars(4, 60), new(parameters));
+        Assert.Equal(new double[] { 102, 102, 102, 3 }, after["p0"]);
+    }
 }

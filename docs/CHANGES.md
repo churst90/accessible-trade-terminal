@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: daily, weekly and monthly requests reach back before the chart** (2026-12-25, Pine
+  phase 9, not heard). TradingView's daily and longer series come from their own feed with their whole
+  history; ours were built from the chart's bars only, so they started at the chart's first bar: the
+  first day was `na` (or partial), `bar_index` and `time` counted from the chart's start, and averages
+  (EMA, RSI, SMA) and Heikin Ashi took their warm-up again. On a chart the terminal now fetches that
+  timeframe's bars from the chart's venue too (the same 5,000-bar background fetch as lower timeframes,
+  `PineLowerBarSource`; the chart is calculated again when they arrive) and runs the periods before the
+  one the chart starts in before the chart's first bar (`PineRuntimeOptions.HigherBars`). A chart that
+  starts part way through a period takes that period's open, high, low, volume and time from the
+  venue's bar for it, when a later bar shows it has closed. With `gaps_on`, the period before the chart
+  shows on the chart's first bar, as on TradingView. Intraday higher timeframes still start at the
+  chart: TradingView's do too (a 4-hour request on its 1-hour chart is `na` until the first 4 hours
+  close). Checked against local TradingView captures (values not committed): the daily and weekly
+  BTCUSD bars as two new cases (`bars-btcusd-1d`, 5,577 days from 2011; `bars-btcusd-1w`, 802 weeks),
+  read by the other cases through a new case field, `higher_bars`; a new case of 13 daily and weekly
+  requests on 1 hour (`request-daily-history-btcusd-1h`, 8,616 bars: open, high, low, close, volume,
+  three with `lookahead_on`, a 50-day SMA, an RSI, a 10-week EMA, `bar_index`, `gaps_on`) agrees on
+  every bar; and the four request cases that disagreed at the start now agree there (daily and weekly
+  `na`, a weekly `bar_index` 645 away, daily Heikin Ashi opens 881 away, EMAs and RSI). The bank went
+  from 39 of 45 cases and 461 of 504 plots to 44 of 49 and 511 of 531. What still fails: the last bars
+  of three captures that were live, and two cases that failed before. Caveats: a chart starting part
+  way through a day is checked only by a second case made from the same capture with its first 7 hours
+  dropped (`request-daily-history-midday-btcusd-1h`): TradingView's values hold for it only because
+  its daily series does not depend on where the chart starts, and what TradingView shows there with
+  `gaps_on` is not known, so that plot is left out. The fetch reaches 5,000 bars back (13 years of
+  days for crypto). Strategies and backtests are not given the venue's bars, so their requests still
+  start at the chart. The two capture cases' last bars (live, and a day whose `lookahead_on` values
+  included the live hour) were dropped. Tests: `PineRequestHistoryTests` (14), a host test in
+  `PineLowerBarSourceTests`, and `PineCaseLoaderTests` for `higher_bars`; 24 of 25 sabotages red in Debug and
+  Release (the one that stays green removes the stop right after a warm-up bar fails: the chart's
+  first bar reports the same error at bar 0 anyway, so the stop only ends the warm-up sooner).
 - **Pine Script: requests inside functions and same-timeframe requests in branches** (2026-12-25,
   Pine phase 9, not heard). Checked against a local TradingView capture (`request-branches-btcusd-1h`,
   BITSTAMP:BTCUSD 1 hour, 8,617 history bars, values not committed), which showed two more cases of

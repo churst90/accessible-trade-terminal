@@ -302,14 +302,15 @@ public sealed partial class PineIndicatorProvider
             && symObj is string symbolText && !string.IsNullOrWhiteSpace(symbolText))
             symbol = new PineSymbolInfo { TickerId = symbolText, Ticker = symbolText };
 
-        // The chart's own bars at lower timeframes, from the venue the chart shows.
-        Func<string, IReadOnlyList<PineBar>?>? lowerBars = null;
+        // The chart's own bars at other timeframes, from the venue the chart shows: lower ones, and daily
+        // and longer ones for the periods before the chart's first bar.
+        Func<string, IReadOnlyList<PineBar>?>? otherBars = null;
         if (_lowerBars is not null && symbol is not null
             && parameters.TryGetValue("__provider", out var providerObj) && providerObj is string provider
             && !string.IsNullOrWhiteSpace(provider))
         {
             string market = parameters.TryGetValue("__market", out var marketObj) && marketObj is string m ? m : "";
-            lowerBars = _lowerBars.For(market, provider, symbol.TickerId!);
+            otherBars = _lowerBars.For(market, provider, symbol.TickerId!);
         }
 
         return new PineRuntimeOptions
@@ -329,7 +330,8 @@ public sealed partial class PineIndicatorProvider
             Now = t?.Now,
             CancellationToken = t?.CancellationToken ?? CancellationToken.None,
             DisableFastPaths = t?.DisableFastPaths ?? false,
-            LowerBars = lowerBars ?? t?.LowerBars,
+            LowerBars = otherBars ?? t?.LowerBars,
+            HigherBars = otherBars ?? t?.HigherBars,
         };
     }
 

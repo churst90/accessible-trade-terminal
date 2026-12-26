@@ -354,12 +354,18 @@ internal sealed class PineRequestFeed
     private OpenBar? _open;
     private int _formedAtFed = -1;
     private readonly PineHeikinAshi? _heikinAshi;
+    private readonly PineTimeframeSpec _spec;
+    private bool _warmedUp;
+    // The venue's bar for the period the chart starts in, when the chart starts part way through it.
+    private PineBar? _seed;
+    private long _seedKey;
 
     public PineRequestFeed(PineRunContext chart, string timeframe, PineTimeframeSpec spec, bool heikinAshi = false)
     {
         _chart = chart;
         _heikinAshi = heikinAshi ? new PineHeikinAshi() : null;
         _timeframe = timeframe;
+        _spec = spec;
         _buckets = new PineTimeBuckets(chart.Options, spec);
         _runner = AnsweringRunner(chart, timeframe, spec);
     }
@@ -388,6 +394,7 @@ internal sealed class PineRequestFeed
         _advancedFor = _chart.ExecutionId;
         var current = _chart.CurrentBar;
         long currentKey = _buckets.Key(current.Time);
+        if (!_warmedUp) WarmUp(ChartBarAt(0));
         if (_chart.HistoryBars is { } history)
         {
             // History: take in every bar of the current higher-timeframe bar, reading ahead.
@@ -405,7 +412,7 @@ internal sealed class PineRequestFeed
                 if (_fed < known) Close(history: true);
                 else if (_formedAtFed != _fed)
                 {
-                    Form(_open.Bar);
+                    Form(Complete(_open));
                     _formedAtFed = _fed;
                 }
             }
@@ -441,11 +448,12 @@ internal sealed class PineRequestFeed
                 if (lookaheadOn)
                     return gapsOn && chartIndex != _firstChartIndex[h] ? fallback : records.Closed(key, h, fallback);
                 if (chartIndex == _lastChartIndex[h]) return records.Closed(key, h, fallback);
-                return gapsOn ? fallback : records.Closed(key, h - 1, fallback);
+                return gapsOn && !WarmedBarAtFirstChartBar(h - 1, chartIndex) ? fallback : records.Closed(key, h - 1, fallback);
             }
             if (lookaheadOn)
                 return gapsOn && chartIndex != _open.FirstChartIndex ? fallback : records.Forming(key, fallback);
-            return gapsOn ? fallback : records.Closed(key, closedCount - 1, fallback);
+            return gapsOn && !WarmedBarAtFirstChartBar(closedCount - 1, chartIndex)
+                ? fallback : records.Closed(key, closedCount - 1, fallback);
         }
         // Live: the forming higher-timeframe bar. With gaps on, only the chart bar that closes it has a value.
         if (gapsOn && !(_chart.IsConfirmed && _buckets.Finishes(_chart.CurrentBar, _buckets.Key(_chart.CurrentBar.Time))))
@@ -453,8 +461,76 @@ internal sealed class PineRequestFeed
         return records.Forming(key, fallback);
     }
 
+    // With gaps on, a bar closed before the chart began has no chart bar of its own to close on: as on
+    // TradingView, its value shows on the chart's first bar.
+    private bool WarmedBarAtFirstChartBar(int h, int chartIndex) =>
+        chartIndex == 0 && h >= 0 && _lastChartIndex[h] < 0;
+
     private PineBar HistoryBarAt(IReadOnlyList<PineBar> history, int index) =>
         index < _chart.HistoryOffset ? _chart.Runner.CommittedBars[index] : history[index - _chart.HistoryOffset];
+
+    private PineBar ChartBarAt(int index)
+    {
+        if (_chart.HistoryBars is { } history) return HistoryBarAt(history, index);
+        var closed = _chart.Runner.CommittedBars;
+        return index < closed.Count ? closed[index] : _chart.CurrentBar;
+    }
+
+    // Daily and longer timeframes reach back before the chart's first bar, as on TradingView: the host's
+    // bars for the periods before the one the chart starts in are run first. Intraday ones start with
+    // the chart, on TradingView too.
+    private void WarmUp(PineBar first)
+    {
+        _warmedUp = true;
+        if (_spec.IsIntraday || _chart.Options.HigherBars?.Invoke(_timeframe) is not { Count: > 0 } bars) return;
+        long firstKey = _buckets.Key(first.Time);
+        PineBar? pending = null;
+        long pendingKey = 0;
+        int i = 0;
+        for (; i < bars.Count; i++)
+        {
+            var bar = bars[i];
+            long key = _buckets.Key(bar.Time);
+            if (key >= firstKey) break;
+            if (pending is { } done && key != pendingKey) RunWarm(done);
+            pending = pending is { } open && key == pendingKey ? Merge(open, bar) : Start(bar, key);
+            pendingKey = key;
+        }
+        if (pending is { } last) RunWarm(last);
+        // The period the chart starts in: the host's bar for it, when the chart misses its beginning
+        // and the bar has closed (a later bar follows it).
+        PineBar? seed = null;
+        for (; i < bars.Count && _buckets.Key(bars[i].Time) == firstKey; i++)
+            seed = seed is { } open ? Merge(open, bars[i]) : bars[i];
+        if (seed is { } s && i < bars.Count && s.Time < first.Time)
+        {
+            _seed = s;
+            _seedKey = firstKey;
+        }
+    }
+
+    private void RunWarm(PineBar bar)
+    {
+        _runner.RunRequestedHistoryBar(_heikinAshi?.Close(bar) ?? bar);
+        ThrowIfFailed();
+        _firstChartIndex.Add(-1);
+        _lastChartIndex.Add(-1);
+    }
+
+    // The bar the chart built for a period, with what it missed of the period it starts in.
+    private PineBar Complete(OpenBar open)
+    {
+        if (_seed is not { } seed || open.Key != _seedKey) return open.Bar;
+        var bar = open.Bar;
+        return bar with
+        {
+            Time = Start(seed, open.Key).Time,
+            Open = seed.Open,
+            High = Max(seed.High, bar.High),
+            Low = Min(seed.Low, bar.Low),
+            Volume = double.IsNaN(seed.Volume) ? bar.Volume : seed.Volume,
+        };
+    }
 
     private void Take(PineBar bar, long key, int chartIndex, bool history)
     {
@@ -482,7 +558,8 @@ internal sealed class PineRequestFeed
         var open = _open!;
         _open = null;
         _formedAtFed = -1;
-        var bar = _heikinAshi?.Close(open.Bar) ?? open.Bar;
+        var bar = Complete(open);
+        bar = _heikinAshi?.Close(bar) ?? bar;
         if (history && !_runner.HasFormingBar) _runner.RunRequestedHistoryBar(bar);
         else _runner.CloseBar(bar);
         ThrowIfFailed();

@@ -42,7 +42,8 @@ public sealed class AttPineEngine : IPineBankEngine
             TimeZone = c.SymbolInfo?.Timezone ?? timeZone,
             // The case's symbol is the chart's ticker id, as TradingView spells it.
             SymbolInfo = c.SymbolInfo ?? new PineSymbolInfo { TickerId = c.Symbol },
-            LowerBars = LowerBars(c),
+            LowerBars = OtherBars(c.LowerBars),
+            HigherBars = OtherBars(c.HigherBars),
             CancellationToken = ct,
         };
         var runner = PineRunner.Create(bound, options);
@@ -82,10 +83,11 @@ public sealed class AttPineEngine : IPineBankEngine
         return new PineEngineResult(PineEngineStatus.Ok, plots, null, stopwatch.Elapsed);
     }
 
-    // The case's lower-timeframe bars; a timeframe it has none for gives none.
-    private static Func<string, IReadOnlyList<AccessibleTrader.Core.PineScript.Runtime.PineBar>?> LowerBars(PineCase c)
+    // The case's bars at other timeframes; a timeframe it has none for gives none.
+    private static Func<string, IReadOnlyList<AccessibleTrader.Core.PineScript.Runtime.PineBar>?> OtherBars(
+        IReadOnlyDictionary<string, IReadOnlyList<PineBar>> bars)
     {
-        var lower = c.LowerBars.ToDictionary(kv => kv.Key,
+        var lower = bars.ToDictionary(kv => kv.Key,
             kv => (IReadOnlyList<AccessibleTrader.Core.PineScript.Runtime.PineBar>)kv.Value.Select(bar =>
                 new AccessibleTrader.Core.PineScript.Runtime.PineBar(
                     bar.Time * 1000L, bar.Open, bar.High, bar.Low, bar.Close, bar.Volume)).ToList(),

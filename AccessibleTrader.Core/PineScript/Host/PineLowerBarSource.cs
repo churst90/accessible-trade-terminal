@@ -9,7 +9,9 @@ namespace AccessibleTrader.Core.PineScript.Host;
 
 /// <summary>
 /// The chart symbol's bars at timeframes below the chart's, for request.security_lower_tf and
-/// request.security at a lower timeframe (<see cref="PineRuntimeOptions.LowerBars"/>). Bars come from
+/// request.security at a lower timeframe (<see cref="PineRuntimeOptions.LowerBars"/>), and at daily and
+/// longer timeframes above it, for request.security's periods before the chart's first bar
+/// (<see cref="PineRuntimeOptions.HigherBars"/>). Bars come from
 /// <see cref="IMultiTimeframeDataService"/>: the first ask starts a fetch in the background and the
 /// script gets na and empty arrays meanwhile; when the bars arrive the chart is calculated again
 /// (<see cref="IndicatorUpdatedEvent"/>). After that each ask reads the cache, and a fetch is started

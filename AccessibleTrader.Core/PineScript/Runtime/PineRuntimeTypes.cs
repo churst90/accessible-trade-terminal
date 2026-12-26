@@ -99,6 +99,16 @@ public sealed record PineRuntimeOptions
     /// <see cref="PineRunner.MissingTimeframes"/>. With no lookup at all, such a request stops the script.
     /// </summary>
     public Func<string, IReadOnlyList<PineBar>?>? LowerBars { get; init; }
+    /// <summary>
+    /// The chart symbol's bars at a daily or longer timeframe above the chart's, by Pine timeframe
+    /// ("D", "1W", "M"), oldest first; the last may still be forming. As on TradingView, request.security
+    /// at such a timeframe reaches back before the chart's first bar: the bars before the period the
+    /// chart starts in are run first, so the requested expression is warm when the chart begins, and a
+    /// chart that starts part way through a period gets that period's opening, high, low and volume
+    /// from them too. Null, or a lookup that gives null (still fetching), starts the request at the
+    /// chart's first bar. Intraday higher timeframes start at the chart's first bar on TradingView too.
+    /// </summary>
+    public Func<string, IReadOnlyList<PineBar>?>? HigherBars { get; init; }
     // Set on the runner that answers a request.security call: the timeframe it runs at. Its plots,
     // alerts and logs are never read, and its strategy orders do nothing.
     internal PineRequestTarget? Request { get; init; }

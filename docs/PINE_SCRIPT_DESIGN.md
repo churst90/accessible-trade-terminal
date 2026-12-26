@@ -562,9 +562,8 @@ last week: the market was closed on Christmas Day, so TradingView ran 24 Decembe
 that ends the week and the month, while the case treats it as live.
 
 Known differences, each by design or not yet checked:
-- TradingView's higher-timeframe series reaches back before the chart's first bar; ours starts at
-  it. So the first higher-timeframe bar is partial, `bar_index` and `time` inside a request count
-  from the chart's start, and smoothed values (RSI, EMA) take their usual warm-up again.
+- TradingView's higher-timeframe series reaches back before the chart's first bar; ours started at
+  it. Fixed for daily and longer timeframes, see "History before the chart" below.
 - Values the request reads from another context are not copied out (a request returns values, not
   references to arrays or objects made inside it).
 - On markets with sessions, a live higher-timeframe bar closes one chart bar late when its last
@@ -609,6 +608,22 @@ the ticker id spellings. The daily Heikin Ashi requests agree once warmed up: Tr
 first days from daily bars before the chart's first bar, so the daily Heikin Ashi open starts 881
 away and the difference halves every day (0.86 after 10 days, 0 from day 60). With `lookahead_on`,
 the last day differs by 0.4: it was live while captured. The rest of the bank did not move.
+
+**History before the chart (2026-12-25, not heard).** TradingView's daily, weekly and monthly series
+come from their own feed with their whole history: on its 1-hour BTCUSD chart starting 2026-01-01 a
+daily `bar_index` is already 5,216, and a weekly one on its 4-hour chart starting 2024-01-01 is 645.
+Its intraday higher timeframes do not: a 4-hour request on that 1-hour chart is `na` until the first
+4 hours close. So on a chart the host now hands the runtime the venue's bars for a daily or longer
+timeframe (`PineRuntimeOptions.HigherBars`, fetched by `PineLowerBarSource` as lower timeframes are),
+and the request feed runs the periods before the one the chart starts in through the answering runner
+before the chart's first bar (several venue bars in one period make one bar; Heikin Ashi starts from
+the venue's first bar). Their chart indexes are -1, so `lookahead` and `gaps` rules read them as
+closed bars no chart bar closed; with `gaps_on` the last of them shows on the chart's first bar, as
+TradingView shows it. When the chart starts part way through a period, that period's bar takes its
+open, high, low, volume and time from the venue's bar for it, provided a later venue bar shows it
+has closed; the close stays the chart's. A lookup that gives nothing (no host, still fetching, an
+intraday timeframe) leaves the old behaviour, starting at the chart. Checked on the bank (see
+CHANGES); the mid-period start is checked only on a capture with its first hours dropped.
 
 Known: other symbols (including `ticker.inherit` onto another symbol) still stop the script; Renko,
 Kagi, Line Break and Point and Figure requests are refused. (A Heikin Ashi request at a lower

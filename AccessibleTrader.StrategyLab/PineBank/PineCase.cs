@@ -34,6 +34,10 @@ public sealed class PineCase
     // another case's captured bars.
     public IReadOnlyDictionary<string, IReadOnlyList<PineBar>> LowerBars { get; init; } =
         new Dictionary<string, IReadOnlyList<PineBar>>();
+    // Bars at daily and longer timeframes above the chart's, by Pine timeframe ("D"), for the periods
+    // before the chart's first bar: another case's captured bars.
+    public IReadOnlyDictionary<string, IReadOnlyList<PineBar>> HigherBars { get; init; } =
+        new Dictionary<string, IReadOnlyList<PineBar>>();
     public required IReadOnlyList<PineBar> Bars { get; init; }
     public required IReadOnlyDictionary<string, double[]> PlotValues { get; init; }
 }

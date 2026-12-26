@@ -566,8 +566,12 @@ needed: "don't worry about the custom scripts on the hosted vps".
   `na`. Left: other symbols, which wait on Cody's answers (which venue answers a `BINANCE:` or
   `NASDAQ:` prefix, asking once per prefix, and fetching then recalculating; design "Requests"),
   `request.currency_rate`, Renko, Kagi, Line Break and Point and Figure requests,
-  `calc_bars_count`, higher-timeframe history before the chart's first bar (TradingView's reaches
-  back; ours starts at the chart).
+  `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first
+  bar, as TradingView's do (2026-12-25, checked against local captures, see CHANGES); intraday
+  higher timeframes start at the chart on TradingView too. Left from it: strategies and backtests
+  are not given the venue's bars, so their daily requests still start at the chart; the fetch
+  reaches back 5,000 bars; a chart starting part way through a day is checked only on a capture
+  with its first hours dropped, and `gaps_on` there is not checked.
 - [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
   paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
   a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class
@@ -808,6 +812,9 @@ shapes are in the archive (the 2026-11-21 block at its end).
     failed in a Debug Pine filter run (message not captured; the change in that commit was runtime-only), then
     passed alone three times. Watch for a repeat.
     Unverified; capture the message if it recurs.
+  - **Local, 2026-12-25, once**: `PineBinderPerformanceTests.TwoThousandLineScriptParsesAndBindsUnderHalfASecond`
+    took 847 ms in a Release Pine filter run (whole Pine filter at once, machine busy), then passed alone. A
+    timing budget under load; raise it or run it alone if it recurs.
   - **It recurred on CI** (4def4063, xunit run 46170939862 attempt 1, 2026-11-28: `Assert.Contains`
     looked for "DIA" in ["AAVE/USD", "BTC/USD"], so the stock tab got the crypto list), with two
     `SettledEventDispatchTests.A_trigger_fired_while_the_renderer_is_busy_has_run_its_handler_when_it_returns`

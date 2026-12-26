@@ -239,6 +239,42 @@ public class PineCaseLoaderTests
         Assert.Equal(new[] { 6.0, 22.0 }, run.Plots!["p"]);
     }
 
+    // An hourly case reads the days another case captured, for its daily request's days before the chart.
+    [Fact]
+    public void Higher_bars_come_from_another_case_and_the_att_engine_reads_them()
+    {
+        using var tmp = new TempTree();
+        var days = new System.Text.StringBuilder("time,open,high,low,close,volume,p\n");
+        for (int i = 0; i < 3; i++) days.Append($"{1704067200 - (3 - i) * 86400},{i},{i + 1},{i - 1},{100 + i},1,0\n");
+        WriteCase(tmp.Root, "days", capture: days.ToString());
+        string hourly = WriteCase(tmp.Root, "hourly",
+            json: DefaultJson("hourly").Replace("\"interval_seconds\": 60,", "\"interval_seconds\": 3600, \"higher_bars\": { \"D\": \"../days\" },"),
+            capture: "time,open,high,low,close,volume,p\n1704067200,0,4,-1,3,4,102\n1704070800,4,8,3,7,4,102\n",
+            script: "//@version=6\nindicator(\"test\")\nplot(request.security(syminfo.tickerid, \"D\", close), \"p\")\n");
+
+        PineCase loaded = PineCaseLoader.Load(hourly);
+        Assert.Equal(3, loaded.HigherBars["D"].Count);
+        Assert.Empty(loaded.LowerBars);
+        Assert.Empty(PineCaseLoader.Load(Path.Combine(tmp.Root, "days")).HigherBars);
+        PineEngineResult run = new AttPineEngine().Run(loaded, CancellationToken.None);
+        Assert.Equal(PineEngineStatus.Ok, run.Status);
+        Assert.Equal(new[] { 102.0, 102.0 }, run.Plots!["p"]);
+    }
+
+    [Theory]
+    [InlineData("[\"../days\"]", "must be an object")]
+    [InlineData("{ \"D\": 3 }", "'D' must name a case folder")]
+    [InlineData("{ \"D\": \".\" }", "'D' names this case")]
+    [InlineData("{ \"D\": \"../gone\" }", "'D':")]
+    public void A_higher_bars_entry_that_cannot_be_read_is_refused_naming_it(string higherBars, string expected)
+    {
+        using var tmp = new TempTree();
+        WriteCase(tmp.Root, "days");
+        string dir = WriteCase(tmp.Root, "bad-higher",
+            json: DefaultJson("bad-higher").Replace("\"interval_seconds\": 60,", $"\"interval_seconds\": 60, \"higher_bars\": {higherBars},"));
+        AssertRefused(dir, "bad-higher", "higher_bars", expected);
+    }
+
     [Theory]
     [InlineData("[\"../quarters\"]", "must be an object")]
     [InlineData("{ \"15\": 3 }", "'15' must name a case folder")]

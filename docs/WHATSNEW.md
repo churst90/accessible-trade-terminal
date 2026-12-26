@@ -23,8 +23,11 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   "Any alert() call", said in the script's own words as often as the script asks.
 - **Pine Script indicators can ask for a higher timeframe.** `request.security` now works for the
   chart's own symbol at the chart's timeframe or a higher one, such as the daily close or a weekly
-  average on a 4-hour chart, following TradingView's rules for `lookahead` and `gaps`. The
-  higher-timeframe bars are built from the chart's own bars, so they start where the chart starts.
+  average on a 4-hour chart, following TradingView's rules for `lookahead` and `gaps`. Daily,
+  weekly and monthly requests reach back before the chart's first bar, as on TradingView: the
+  terminal fetches those bars from the chart's venue, so a 200-day average on an hourly chart has
+  its values from the start. Intraday higher timeframes, such as 4 hours on a 1-hour chart, start
+  where the chart starts, as they do on TradingView.
   Another symbol stops the script with a sentence saying why. Heikin Ashi
   requests (`ticker.heikinashi`, common in Heikin Ashi strategies) work too, and the other
   `ticker` functions build ids as TradingView does. Lower timeframes work as well:
