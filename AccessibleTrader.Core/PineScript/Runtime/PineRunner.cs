@@ -85,6 +85,12 @@ public sealed class PineRunner
     /// </summary>
     public IReadOnlyCollection<string> MissingSymbols =>
         (IReadOnlyCollection<string>?)_context?.MissingSymbols ?? Array.Empty<string>();
+    /// <summary>
+    /// The other symbols the script's requests read, with the venue the host found each on, in the
+    /// order first read.
+    /// </summary>
+    public IReadOnlyList<PineSymbolRead> SymbolReads =>
+        (IReadOnlyList<PineSymbolRead>?)_context?.SymbolReads ?? Array.Empty<PineSymbolRead>();
     /// <summary>The script's live lines, labels, boxes, linefills, polylines and tables, oldest first.</summary>
     public IReadOnlyList<PineDrawing> Drawings => _context is null ? Array.Empty<PineDrawing>() : _context.Drawings.All();
     public PineRuntimeError? Error { get; private set; }

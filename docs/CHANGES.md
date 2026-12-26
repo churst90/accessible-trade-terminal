@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: you hear which venue answered another symbol** (2026-12-26, item 1 part 3, not
+  heard; the accessibility lead reviewed the design and then the wording). The first time a script on a chart reads another
+  symbol, the terminal says where it came from, once per chart, symbol and venue for the session:
+  "RSI compare reads ETHUSDT and SOLUSDT from Binance, and PEPEUSDT from MEXC, this chart's venue."
+  Symbols from one venue are said together, by the venue's own spelling. It is said on the Interface
+  channel, as information, without interrupting. Only the focused chart says it (the orchestrator
+  now marks that chart's runs, `PineIndicatorProvider.FocusedChartKey`); a background tab writes it
+  to the Journal only. One case is said on any chart, first: when the script names a venue
+  (`BYBIT:BTCUSDT`) and another one answered, "RSI compare asked for BTCUSDT on Bybit, but reads it
+  from MEXC." Speech names two venues at most and then says "It reads 2 more symbols. The Journal
+  names them.", adding "Control Alt Shift J opens the Journal." the first time. The Journal always
+  has the full text, starting with the chart ("On BTC_USDT 1h, "), as Info, under Pine Script and the
+  chart's symbol. A symbol first found on a live tick is said then.
+  **Defect found and fixed on the way** (part 2, unreleased): the chart's symbol carries no venue,
+  so `BINANCE:BTCUSDT` on a MEXC BTC_USDT chart was taken as the chart's own symbol and read MEXC's
+  bars, against the rule that a connected venue the script names answers first. The host now tells
+  the runtime which prefixes name another venue (`PineRuntimeOptions.NamesOtherVenue`; a stock or
+  forex prefix such as `NASDAQ:` names a market, not a venue), and the runner that works out another
+  symbol's expression does not inherit the chart's check (found when it made an existing host test
+  go red). Demonstrated red first: the new test plotted the chart's closes, not Binance's.
+  Tests: 15 in `PineSymbolReadTests` (said once with its channel and Journal entry, grouped with the
+  chart's venue named, a background chart's Journal line, the named-venue fallback said anywhere and
+  said first on the focused chart, a named venue or market prefix that is not a fallback, the
+  two-venue cap with the Journal's key said once, another chart said again,
+  found on a tick, the focused orchestrator's run, and which prefixes on the chart's own ticker make
+  another symbol). 21 sabotages, all red in Debug and Release (each built, restored with cp and touched).
+  Caveats: there is no readout or key that says it again (the Journal has it); a background tab's
+  reads are not said when you switch to it, since they were already written to the Journal; a
+  venue name is said as the terminal spells it.
+
 - **Pine Script: `request.security` and `request.security_lower_tf` read another symbol** (2026-12-26,
   item 1 part 2, not heard). A script on a chart that asks for another symbol (`BINANCE:ETHUSDT`,
   `ETHUSDT`, `COINBASE:BTCUSD`) now gets that symbol's bars from the venue the part 1 lookup finds,
@@ -44,8 +74,7 @@ All notable changes to this project will be documented in this file.
   service answers at once when its cache is fresh, so a second chart asking for the same bars
   within the cache's time would have kept the first answer for the session. Demonstrated red first
   (`AFetchAnsweredAtOnceIsStillFetchedAgainABarLater`: 1 fetch, not 2); not seen in the app.
-  Caveats: the spoken "reads X from venue" note is not built yet (part 3), so nothing says which
-  venue answered; no currency conversion (part 4) or `request.currency_rate` (part 5) yet; the
+  Caveats: the spoken "reads X from venue" note came in part 3 (above); no currency conversion (part 4) or `request.currency_rate` (part 5) yet; the
   found venue is kept for the session even if it later drops the symbol; one 5,000-bar fetch, so a
   long chart's early bars can be `na`; a stock's session and time zone are not known, so a stock's
   bars are matched in UTC.

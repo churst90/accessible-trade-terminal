@@ -133,7 +133,7 @@ public sealed class PineLowerBarSource
         var bars = Bars(match.Market!, match.Venue!, match.VenueSymbol!, timeframe);
         return bars is null
             ? PineSymbolAnswer.Pending
-            : new PineSymbolAnswer(PineSymbolStatus.Found, bars, InfoFor(match), match.Venue);
+            : new PineSymbolAnswer(PineSymbolStatus.Found, bars, InfoFor(match), match.Venue, VenueSymbol: match.VenueSymbol);
     }
 
     // The venue for a symbol, or null while the first look is under way.

@@ -118,6 +118,12 @@ public sealed record PineRuntimeOptions
     /// with the answer's message. With no lookup at all, another symbol stops the script.
     /// </summary>
     public Func<string, string, PineSymbolAnswer>? SymbolBars { get; init; }
+    /// <summary>
+    /// Whether a TradingView prefix ("BINANCE") names a venue other than the chart's. The chart's symbol
+    /// carries no prefix, so without this <c>BINANCE:BTCUSDT</c> on a MEXC BTC_USDT chart is the chart's
+    /// own symbol; with it, that request is another symbol, answered by Binance when it is connected.
+    /// </summary>
+    public Func<string, bool>? NamesOtherVenue { get; init; }
     // Set on the runner that answers a request.security call: the timeframe it runs at. Its plots,
     // alerts and logs are never read, and its strategy orders do nothing.
     internal PineRequestTarget? Request { get; init; }
@@ -139,17 +145,22 @@ public enum PineSymbolStatus
 /// <summary>
 /// The host's answer for another symbol (<see cref="PineRuntimeOptions.SymbolBars"/>): its bars when
 /// found, what <c>syminfo</c> says on them (<see cref="Info"/>; the symbol's own name when null), the
-/// venue they came from, or why no venue lists it (the runtime puts what asked for it first).
+/// venue they came from and its spelling of the symbol, or why no venue lists it (the runtime puts what
+/// asked for it first).
 /// </summary>
 public sealed record PineSymbolAnswer(
     PineSymbolStatus Status,
     IReadOnlyList<PineBar>? Bars = null,
     PineSymbolInfo? Info = null,
     string? Venue = null,
-    string? Message = null)
+    string? Message = null,
+    string? VenueSymbol = null)
 {
     public static readonly PineSymbolAnswer Pending = new(PineSymbolStatus.Pending);
 }
+
+/// <summary>Another symbol a script read: as the script wrote it, the venue, and the venue's spelling.</summary>
+public sealed record PineSymbolRead(string Requested, string Venue, string VenueSymbol);
 
 public static class PineErrorCodes
 {

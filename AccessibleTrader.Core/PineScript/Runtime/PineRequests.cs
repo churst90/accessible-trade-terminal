@@ -189,6 +189,12 @@ internal sealed class PineRequestSite
             return LowerTf ? Arrays(run, new List<PineValue>()) : Fallback;
         }
 
+        if (answer.Venue is { } venue)
+        {
+            var reads = run.SymbolReads ??= new List<PineSymbolRead>();
+            if (!reads.Exists(r => r.Requested == id.Symbol && r.Venue == venue))
+                reads.Add(new PineSymbolRead(id.Symbol, venue, answer.VenueSymbol ?? id.Symbol));
+        }
         var info = answer.Info ?? PineRequestState.InfoFor(id.Symbol);
         bool aroundTheClock = PineSessions.DefaultSessionString(options with { SymbolInfo = info }) == "0000-0000:1234567";
         if (id.Session is not null && !aroundTheClock)
@@ -393,6 +399,8 @@ internal sealed class PineRequestState
     private static bool SameSymbol(PineRuntimeOptions options, string? symbol)
     {
         if (string.IsNullOrWhiteSpace(symbol)) return true;
+        int colon = symbol.IndexOf(':');
+        if (colon > 0 && options.NamesOtherVenue?.Invoke(symbol[..colon].Trim()) == true) return false;
         var info = options.SymbolInfo;
         if (info is null) return false;
         string wanted = Bare(symbol);
@@ -498,6 +506,9 @@ internal sealed class PineRequestFeed
         var requestOptions = chart.Options with
         {
             SymbolInfo = info ?? chart.Options.SymbolInfo,
+            // A runner for another symbol answers that symbol under the prefix the script gave it, so the
+            // chart's venue says nothing about which prefixes are its own.
+            NamesOtherVenue = info is null ? chart.Options.NamesOtherVenue : null,
             TimeframePeriod = timeframe,
             TimeframeMultiplier = spec.Multiplier,
             Request = new PineRequestTarget(timeframe),

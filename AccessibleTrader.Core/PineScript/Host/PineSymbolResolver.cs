@@ -139,6 +139,13 @@ public sealed class PineSymbolResolver
         return text.StartsWith("XBT", StringComparison.Ordinal) ? "BTC" + text[3..] : text;
     }
 
+    /// <summary>Whether a prefix names a stock or forex market (NASDAQ, FX) rather than a venue.</summary>
+    internal static bool NamesMarket(string prefix) => Category(prefix) is not null;
+
+    /// <summary>Whether a prefix names a venue (not a market) other than <paramref name="venue"/>.</summary>
+    internal static bool NamesOtherVenue(string prefix, string venue) =>
+        prefix.Length > 0 && !NamesMarket(prefix) && Normalise(prefix) != Normalise(venue);
+
     private static string? Category(string? prefix)
     {
         if (prefix is null) return null;

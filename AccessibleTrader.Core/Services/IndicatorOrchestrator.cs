@@ -176,6 +176,7 @@ namespace AccessibleTrader.Core.Services
                         IndicatorCandles.Stamp(parameters, heikinAshi);
                         // This is the live chart: a Pine script's alert() calls on it are heard.
                         parameters[PineScript.Host.PineIndicatorProvider.LiveAlertsKey] = true;
+                        parameters[PineScript.Host.PineIndicatorProvider.FocusedChartKey] = true;
                         // The user asked for this run (Apply), so a stop is said again even if an
                         // earlier run on these settings already said it.
                         _announce.TryGetValue(s.Id, out var announce);
@@ -391,6 +392,7 @@ namespace AccessibleTrader.Core.Services
                             parameters["__market"] = curState.Identity.Market;
                         IndicatorCandles.Stamp(parameters, heikinAshi);
                         parameters[PineScript.Host.PineIndicatorProvider.LiveAlertsKey] = true;
+                        parameters[PineScript.Host.PineIndicatorProvider.FocusedChartKey] = true;
 
                         // A NEW BAR: settle the one that just closed first. A tick only rewrites the
                         // last bar, so the closed bar held whatever its last processed tick gave it,
@@ -653,6 +655,7 @@ namespace AccessibleTrader.Core.Services
                 if (!string.IsNullOrEmpty(state.Identity.Market)) parameters["__market"] = state.Identity.Market;
                 IndicatorCandles.Stamp(parameters, state.IsHeikinAshi);
                 parameters[PineScript.Host.PineIndicatorProvider.LiveAlertsKey] = true;
+                parameters[PineScript.Host.PineIndicatorProvider.FocusedChartKey] = true;
                 var (results, zoneBands) = await _engine.CalculateWithBandsAsync(s.IndicatorCode, data, parameters, ct).ConfigureAwait(false);
                 var buffer = _mapper.MapResultsToBuffer(s, results, data.Count);
                 ApplyScriptStopState(s, buffer, parameters);

@@ -577,8 +577,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   in tests (2026-12-26, see CHANGES), not heard: `request.security` and `security_lower_tf` read
   another symbol's bars from the venue found, matched to the chart by time. To hear: on a MEXC
   BTCUSDT 1-hour chart, a script plotting `request.security("ETHUSDT", "D", close)`: `na` at first,
-  then values once the chart is calculated again. Next: part 3, saying once which venue answered
-  ("reads ETHUSDT from Binance", Interface channel, plus the journal; accessibility review); part 4,
+  then values once the chart is calculated again. Part 3 done in tests (2026-12-26), not heard: the
+  focused chart says once which venue answered ("Compare reads ETHUSDT from Binance."), other tabs
+  write it to the Journal; to hear, the same script: the sentence once the values arrive. Left from
+  part 3 (accessibility lead's suggestions): first, a background tab's reads said (short, Info, not
+  interrupting) when you switch to it; then a readout or key to hear them again. Next: part 4,
   `currency=` conversion; part 5, `request.currency_rate`; part 6, a Check sentence. Left from part
   2: a found venue is kept for the session; strategies and backtests stop on another symbol; a
   stock's bars are matched in UTC. Then

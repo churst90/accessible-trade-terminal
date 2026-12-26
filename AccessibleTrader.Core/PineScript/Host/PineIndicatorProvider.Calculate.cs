@@ -63,6 +63,7 @@ public sealed partial class PineIndicatorProvider
         else
             historyFailure = true;
         WriteLog(chartKey, parameters, data[0].Date, runner);
+        SayReads(parameters, runner);
         DeliverAlertCalls(state, parameters, runner, data[bars - 1].Date,
             bars >= 2 ? data[bars - 2].Date : null);
 
@@ -140,6 +141,7 @@ public sealed partial class PineIndicatorProvider
             return;
         }
         WriteLog(chartKey, parameters, reran, runner);
+        SayReads(parameters, runner);
         DeliverAlertCalls(state, parameters, runner, data[bars - 1].Date, closed);
 
         if (runner.Error is { } error)
@@ -319,6 +321,7 @@ public sealed partial class PineIndicatorProvider
         // Other symbols, from the chart's venue or another connected venue that lists them.
         Func<string, IReadOnlyList<PineBar>?>? otherBars = null;
         Func<string, string, PineSymbolAnswer>? symbolBars = null;
+        string chartVenue = parameters.TryGetValue("__provider", out var venueObj) && venueObj is string v ? v.Trim() : "";
         if (_lowerBars is not null && symbol is not null
             && parameters.TryGetValue("__provider", out var providerObj) && providerObj is string provider
             && !string.IsNullOrWhiteSpace(provider))
@@ -348,6 +351,9 @@ public sealed partial class PineIndicatorProvider
             LowerBars = otherBars ?? t?.LowerBars,
             HigherBars = otherBars ?? t?.HigherBars,
             SymbolBars = symbolBars ?? t?.SymbolBars,
+            NamesOtherVenue = (symbolBars ?? t?.SymbolBars) is not null && chartVenue.Length > 0
+                ? prefix => PineSymbolResolver.NamesOtherVenue(prefix, chartVenue)
+                : t?.NamesOtherVenue,
         };
     }
 

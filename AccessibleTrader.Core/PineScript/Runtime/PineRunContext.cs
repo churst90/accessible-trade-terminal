@@ -44,6 +44,8 @@ internal sealed class PineRunContext
     public HashSet<string>? MissingTimeframes { get; set; }
     // The other symbols a request asked for whose bars the host did not have yet.
     public HashSet<string>? MissingSymbols { get; set; }
+    // The other symbols a request read, in the order first read.
+    public List<PineSymbolRead>? SymbolReads { get; set; }
 
     public void BeginExecution()
     {
