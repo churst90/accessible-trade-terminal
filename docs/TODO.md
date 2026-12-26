@@ -573,7 +573,8 @@ needed: "don't worry about the custom scripts on the hosted vps".
   a venue set up to give bars (so keyless public crypto venues count); a prefix that names a connected
   venue (`COINBASE:`, `BINANCE:`) goes to that venue, as premium scripts compare two venues; USD and
   USDT are different currencies; `.P` looks in futures. Part 0 done (2026-12-26, see CHANGES):
-  `syminfo.currency` and `basecurrency` are known on a chart, and `currency.NONE` runs. Then
+  `syminfo.currency` and `basecurrency` are known on a chart, and `currency.NONE` runs. Part 1 done (2026-12-26): the venue lookup, not yet
+  used by a script. Next: fetching the found venue's bars for the script. Then
   `request.currency_rate`, Renko, Kagi, Line Break and Point and Figure requests,
   `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first
   bar, as TradingView's do (2026-12-25, checked against local captures, see CHANGES); intraday

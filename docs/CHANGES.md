@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: finding a venue for another symbol** (2026-12-26, item 1 part 1, not yet used by a
+  script). `PineSymbolResolver` looks for a symbol a script asks for on a connected venue the TradingView
+  prefix names (`COINBASE:BTCUSD`), then the chart's venue, then the other connected venues in the
+  terminal's order, and says where it looked when none lists it. Symbols match on their letters and
+  digits (`BTCUSDT`, `BTC_USDT`, `BTC/USDT` and `BTC-USDT` are one), with Kraken's `XBT` read as `BTC`;
+  USD and USDT stay different. `.P` looks in futures and skips venues without them; a stock exchange
+  prefix (`NASDAQ:`) looks in stocks and a forex one (`FX:`, `OANDA:`) in forex, otherwise the chart's
+  market. "Connected" is a venue set up to give bars (`DataServiceVenueCatalog`), so Binance, MEXC and the
+  other public crypto venues count with no key. 17 tests in `PineSymbolResolverTests`; 12 sabotages red in
+  Debug and Release (one survived first, spot over futures, and got its own test). Caveats: an exact
+  match only (no `BTCUSD` to `BTCUSDT` guess, no renamed tickers); a stock with no prefix is looked for in
+  the chart's market; the venues' 24-hour symbol lists are used as they are.
+
 - **Pine Script: a chart tells a script its currency, and `currency.NONE` runs** (2026-12-26, item 1
   part 0, not heard). `syminfo.currency` and `syminfo.basecurrency` were `na` on every chart; they are
   now the pair's quote and base ("USDT" and "BTC" on BTC_USDT, BTCUSDT or BTC/USDT), from the same split
