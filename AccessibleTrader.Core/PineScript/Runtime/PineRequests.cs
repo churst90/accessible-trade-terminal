@@ -129,8 +129,7 @@ internal sealed class PineRequestSite
                 if (values.Count == 0) return Fallback;
                 return lookaheadOn && run.IsHistory ? values[0] : values[^1];
             case PineRequestAnswer.OtherSymbol:
-                throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"{Name} asked for {id?.Symbol}, another symbol. Only the chart's own symbol is supported so far.");
+                return OtherSymbol(frame, run, key, id!, timeframe, currency, lookaheadOn, gapsOn);
             case PineRequestAnswer.OtherBars:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     $"{Name} asked for {BarsName(id!.Type)} bars. Of the other chart types, only Heikin Ashi is supported so far.");
@@ -151,6 +150,75 @@ internal sealed class PineRequestSite
     }
 
     private string Name => LowerTf ? "request.security_lower_tf" : "request.security";
+
+    // Another symbol (item 1, 2026-12-26): the host finds a venue that lists it and fetches its bars at
+    // the requested timeframe (PineRuntimeOptions.SymbolBars). A runner of the script on those bars works
+    // the expression out, as for the chart's own symbol at another timeframe.
+    private PineValue OtherSymbol(PineFrame frame, PineRunContext run, string key, PineTickerId id, string? timeframe,
+        string? currency, bool lookaheadOn, bool gapsOn)
+    {
+        var options = run.Options;
+        if (options.SymbolBars is not { } lookup)
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{Name} asked for {id.Symbol}, another symbol. Other symbols are read only on a chart.");
+        if (id.Type is not null && !id.IsHeikinAshi)
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{Name} asked for {BarsName(id.Type)} bars. Of the other chart types, only Heikin Ashi is supported so far.");
+        string period = string.IsNullOrWhiteSpace(timeframe) ? options.TimeframePeriod : timeframe.Trim();
+        var spec = PineSessions.ParseTimeframe(period);
+        if (!PineRequestState.IsTimeframe(period) || spec.IsTicks || spec.Seconds <= 0)
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{Name} cannot use \"{timeframe}\" as a timeframe. Use one like \"60\", \"240\", \"D\", \"W\" or \"M\".");
+        long chartSeconds = PineSessions.ParseTimeframe(options.TimeframePeriod).Seconds;
+        bool lower = spec.Seconds < chartSeconds;
+        if (LowerTf && spec.Seconds > chartSeconds)
+        {
+            if (IgnoreInvalidTimeframe is not null && PineOps.Truthy(IgnoreInvalidTimeframe(frame))) return PineValue.Na;
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"request.security_lower_tf asked for the {timeframe} timeframe, above the chart's {options.TimeframePeriod}. " +
+                "It reads the chart's timeframe or a lower one.");
+        }
+
+        var answer = lookup(id.Symbol, period);
+        if (answer.Status == PineSymbolStatus.NotListed)
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{Name} asked for {id.Symbol}. " + (answer.Message ?? "No connected venue lists it."));
+        if (answer.Status == PineSymbolStatus.Pending)
+        {
+            (run.MissingSymbols ??= new HashSet<string>(StringComparer.Ordinal)).Add(id.Symbol);
+            return LowerTf ? Arrays(run, new List<PineValue>()) : Fallback;
+        }
+
+        var info = answer.Info ?? PineRequestState.InfoFor(id.Symbol);
+        bool aroundTheClock = PineSessions.DefaultSessionString(options with { SymbolInfo = info }) == "0000-0000:1234567";
+        if (id.Session is not null && !aroundTheClock)
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{Name} asked for the {id.Session} session. Only the venue's own session is supported so far.");
+        if (!aroundTheClock &&
+            (id.Adjustment is not null and not "splits" || id.Backadjustment is not null || id.SettlementAsClose is not null))
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                Name + " asked for prices with another adjustment (" + AdjustmentWords(id) +
+                "). Only the venue's own prices are supported so far.");
+        if (!string.IsNullOrWhiteSpace(currency) && !string.Equals(currency, "NONE", StringComparison.Ordinal) &&
+            !string.Equals(currency, info.Currency, StringComparison.OrdinalIgnoreCase))
+            throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                $"{Name} asked for {id.Symbol} in {currency}. Currency conversion is not supported yet.");
+
+        var state = run.Requests ??= new PineRequestState(run);
+        if (lower)
+        {
+            var feed = state.SymbolLowerFeedFor(id.Symbol, period, spec, id.IsHeikinAshi, info);
+            feed.Advance();
+            var values = feed.Values(key, Fallback);
+            if (LowerTf) return Arrays(run, values);
+            if (values.Count == 0) return Fallback;
+            return lookaheadOn && run.IsHistory ? values[0] : values[^1];
+        }
+        var symbolFeed = state.SymbolFeedFor(id.Symbol, period, spec, id.IsHeikinAshi, info);
+        symbolFeed.Advance();
+        var value = symbolFeed.Value(key, lookaheadOn, gapsOn, Fallback);
+        return LowerTf ? Arrays(run, new List<PineValue> { value }) : value;
+    }
 
     // request.security_lower_tf's result: an array of the values, or for a tuple one array per item.
     private PineValue Arrays(PineRunContext run, List<PineValue> values)
@@ -227,11 +295,62 @@ internal sealed class PineRequestState
         var key = (spec.Multiplier, spec.Unit, heikinAshi);
         if (!_lowerFeeds.TryGetValue(key, out var feed))
         {
-            feed = new PineLowerFeed(_chart, timeframe.Trim(), spec, heikinAshi);
+            string tf = timeframe.Trim();
+            var chart = _chart;
+            feed = new PineLowerFeed(_chart, tf, spec, heikinAshi, () => chart.Options.LowerBars?.Invoke(tf), null,
+                () => (chart.MissingTimeframes ??= new HashSet<string>(StringComparer.Ordinal)).Add(tf));
             _lowerFeeds[key] = feed;
         }
         return feed;
     }
+
+    // Another symbol's feeds, by the symbol as written, the timeframe and Heikin Ashi.
+    private readonly Dictionary<(string, int, string, bool), PineSymbolFeed> _symbolFeeds = new();
+    private readonly Dictionary<(string, int, string, bool), PineLowerFeed> _symbolLowerFeeds = new();
+
+    public PineSymbolFeed SymbolFeedFor(string symbol, string timeframe, PineTimeframeSpec spec, bool heikinAshi,
+        PineSymbolInfo info)
+    {
+        var key = (symbol, spec.Multiplier, spec.Unit, heikinAshi);
+        if (!_symbolFeeds.TryGetValue(key, out var feed))
+        {
+            feed = new PineSymbolFeed(_chart, symbol, timeframe, spec, heikinAshi, info);
+            _symbolFeeds[key] = feed;
+        }
+        return feed;
+    }
+
+    public PineLowerFeed SymbolLowerFeedFor(string symbol, string timeframe, PineTimeframeSpec spec, bool heikinAshi,
+        PineSymbolInfo info)
+    {
+        var key = (symbol, spec.Multiplier, spec.Unit, heikinAshi);
+        if (!_symbolLowerFeeds.TryGetValue(key, out var feed))
+        {
+            var chart = _chart;
+            feed = new PineLowerFeed(_chart, timeframe, spec, heikinAshi, () => PineSymbolFeed.Bars(chart, symbol, timeframe), info,
+                () => (chart.MissingSymbols ??= new HashSet<string>(StringComparer.Ordinal)).Add(symbol));
+            _symbolLowerFeeds[key] = feed;
+        }
+        return feed;
+    }
+
+    // syminfo on another symbol when the host says nothing more: its name, prefix and pair.
+    internal static PineSymbolInfo InfoFor(string symbol)
+    {
+        int colon = symbol.IndexOf(':');
+        string ticker = colon >= 0 ? symbol[(colon + 1)..] : symbol;
+        var pair = Services.Trading.SymbolAssets.Split(ticker);
+        return new PineSymbolInfo
+        {
+            TickerId = symbol,
+            Prefix = colon > 0 ? symbol[..colon] : null,
+            Ticker = ticker,
+            Currency = pair.Recognised ? pair.Quote : null,
+            BaseCurrency = pair.Recognised ? pair.Base : null,
+        };
+    }
+
+    internal static bool IsTimeframe(string text) => LooksLikeTimeframe(text);
 
     public static PineRequestAnswer Classify(PineRuntimeOptions options, PineTickerId? id, string? timeframe,
         string? currency, out PineTimeframeSpec spec)
@@ -371,11 +490,14 @@ internal sealed class PineRequestFeed
         _runner = AnsweringRunner(chart, timeframe, spec);
     }
 
-    // A runner of the chart's script at another timeframe, answering its request.security calls there.
-    internal static PineRunner AnsweringRunner(PineRunContext chart, string timeframe, PineTimeframeSpec spec)
+    // A runner of the chart's script at another timeframe, answering its request.security calls there;
+    // with info, on another symbol's bars.
+    internal static PineRunner AnsweringRunner(PineRunContext chart, string timeframe, PineTimeframeSpec spec,
+        PineSymbolInfo? info = null)
     {
         var requestOptions = chart.Options with
         {
+            SymbolInfo = info ?? chart.Options.SymbolInfo,
             TimeframePeriod = timeframe,
             TimeframeMultiplier = spec.Multiplier,
             Request = new PineRequestTarget(timeframe),

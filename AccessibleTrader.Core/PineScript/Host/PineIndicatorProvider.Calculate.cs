@@ -316,13 +316,16 @@ public sealed partial class PineIndicatorProvider
 
         // The chart's own bars at other timeframes, from the venue the chart shows: lower ones, and daily
         // and longer ones for the periods before the chart's first bar.
+        // Other symbols, from the chart's venue or another connected venue that lists them.
         Func<string, IReadOnlyList<PineBar>?>? otherBars = null;
+        Func<string, string, PineSymbolAnswer>? symbolBars = null;
         if (_lowerBars is not null && symbol is not null
             && parameters.TryGetValue("__provider", out var providerObj) && providerObj is string provider
             && !string.IsNullOrWhiteSpace(provider))
         {
             string market = parameters.TryGetValue("__market", out var marketObj) && marketObj is string m ? m : "";
             otherBars = _lowerBars.For(market, provider, symbol.TickerId!);
+            symbolBars = _lowerBars.SymbolsFor(market, provider);
         }
 
         return new PineRuntimeOptions
@@ -344,6 +347,7 @@ public sealed partial class PineIndicatorProvider
             DisableFastPaths = t?.DisableFastPaths ?? false,
             LowerBars = otherBars ?? t?.LowerBars,
             HigherBars = otherBars ?? t?.HigherBars,
+            SymbolBars = symbolBars ?? t?.SymbolBars,
         };
     }
 

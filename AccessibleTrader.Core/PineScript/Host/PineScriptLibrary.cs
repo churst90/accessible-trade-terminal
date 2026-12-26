@@ -71,7 +71,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     public PineScriptLibrary(PineScriptStore store, IRuntimeIndicatorRegistry registry,
         IEventBus? eventBus = null, IJournalService? journal = null,
         ILogger<PineScriptLibrary>? logger = null, TimeProvider? time = null,
-        IMultiTimeframeDataService? bars = null)
+        IMultiTimeframeDataService? bars = null, IDataService? venues = null)
     {
         _store = store;
         _registry = registry;
@@ -79,8 +79,9 @@ public sealed class PineScriptLibrary : IPineLibrarySource
         _journal = journal;
         _logger = logger;
         _time = time ?? TimeProvider.System;
-        // The chart symbol's bars at lower timeframes, for request.security_lower_tf.
-        _lowerBars = bars is null ? null : new PineLowerBarSource(bars, eventBus);
+        // The chart symbol's bars at other timeframes, and other symbols' bars from the connected venues.
+        _lowerBars = bars is null ? null
+            : new PineLowerBarSource(bars, eventBus, venues: venues is null ? null : new DataServiceVenueCatalog(venues));
     }
 
     public event Action? Changed;

@@ -1,7 +1,8 @@
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
-// request.security_lower_tf, and request.security at a timeframe below the chart's (phase 9 part 3):
-// the chart's own symbol only. The host hands over that timeframe's bars (PineRuntimeOptions.LowerBars).
+// request.security_lower_tf, and request.security at a timeframe below the chart's (phase 9 part 3).
+// The host hands over that timeframe's bars: the chart symbol's (PineRuntimeOptions.LowerBars) or
+// another symbol's (PineRuntimeOptions.SymbolBars).
 // A second runner of the script, fed those bars, works out each call's expression on every one of
 // them, and each chart bar reads back the values of the lower-timeframe bars inside it: all of them,
 // oldest first, for request.security_lower_tf; for request.security the last one, or the first with
@@ -23,14 +24,21 @@ internal sealed class PineLowerFeed
     private long _formingKey;
     private long _currentKey;
     private bool _missing;
+    private readonly Func<IReadOnlyList<PineBar>?> _bars;
+    private readonly Action _onMissing;
 
-    public PineLowerFeed(PineRunContext chart, string timeframe, PineTimeframeSpec spec, bool heikinAshi)
+    // bars: the lower-timeframe bars, or null while the host fetches them (onMissing is then called).
+    // info: syminfo on another symbol's bars; null for the chart's own.
+    public PineLowerFeed(PineRunContext chart, string timeframe, PineTimeframeSpec spec, bool heikinAshi,
+        Func<IReadOnlyList<PineBar>?> bars, PineSymbolInfo? info, Action onMissing)
     {
         _chart = chart;
         _timeframe = timeframe;
+        _bars = bars;
+        _onMissing = onMissing;
         _chartBars = new PineTimeBuckets(chart.Options, PineSessions.ParseTimeframe(chart.Options.TimeframePeriod));
         _heikinAshi = heikinAshi ? new PineHeikinAshi() : null;
-        _runner = PineRequestFeed.AnsweringRunner(chart, timeframe, spec);
+        _runner = PineRequestFeed.AnsweringRunner(chart, timeframe, spec, info);
     }
 
     // Brings the runner up to the end of the chart's current bar, once per chart run. Bars before the
@@ -40,11 +48,11 @@ internal sealed class PineLowerFeed
         if (_advancedFor == _chart.ExecutionId) return;
         _advancedFor = _chart.ExecutionId;
         _currentKey = _chartBars.Key(_chart.CurrentBar.Time);
-        var bars = _chart.Options.LowerBars?.Invoke(_timeframe);
+        var bars = _bars();
         if (bars is null)
         {
             _missing = true;
-            (_chart.MissingTimeframes ??= new HashSet<string>(StringComparer.Ordinal)).Add(_timeframe);
+            _onMissing();
             return;
         }
         _missing = false;

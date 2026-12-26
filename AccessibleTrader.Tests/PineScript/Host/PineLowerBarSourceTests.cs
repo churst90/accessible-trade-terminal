@@ -117,6 +117,24 @@ public class PineLowerBarSourceTests
         Assert.Equal(1, venue.Recalculations());
     }
 
+    // A service that answers from its cache at once ends the fetch before the source has noted it as
+    // running; that fetch must not stay noted as running, or the bars are never fetched again.
+    [Fact]
+    public async Task AFetchAnsweredAtOnceIsStillFetchedAgainABarLater()
+    {
+        var venue = new Venue();
+        venue.Arrive(Bars(6, 5));
+        var source = new PineLowerBarSource(venue.Data, venue.Bus, venue.Clock);
+        source.Bars("Spot", "mexc", "BTC/USDT", "5");
+        await source.Idle();
+        Assert.Equal(1, venue.Fetches);
+
+        venue.Clock.Now += TimeSpan.FromMinutes(5);
+        source.Bars("Spot", "mexc", "BTC/USDT", "5");
+        await source.Idle();
+        Assert.Equal(2, venue.Fetches);
+    }
+
     [Fact]
     public async Task AFetchThatFailsGivesNoBarsRatherThanWaitingForever()
     {

@@ -78,6 +78,13 @@ public sealed class PineRunner
     /// </summary>
     public IReadOnlyCollection<string> MissingTimeframes =>
         (IReadOnlyCollection<string>?)_context?.MissingTimeframes ?? Array.Empty<string>();
+    /// <summary>
+    /// The other symbols the script's requests asked for whose bars <see cref="PineRuntimeOptions.SymbolBars"/>
+    /// did not have yet, as the script wrote them. Those requests gave na; run the script again once the
+    /// host has the bars.
+    /// </summary>
+    public IReadOnlyCollection<string> MissingSymbols =>
+        (IReadOnlyCollection<string>?)_context?.MissingSymbols ?? Array.Empty<string>();
     /// <summary>The script's live lines, labels, boxes, linefills, polylines and tables, oldest first.</summary>
     public IReadOnlyList<PineDrawing> Drawings => _context is null ? Array.Empty<PineDrawing>() : _context.Drawings.All();
     public PineRuntimeError? Error { get; private set; }

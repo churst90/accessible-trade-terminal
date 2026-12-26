@@ -104,16 +104,19 @@ public sealed class PineSymbolResolver
     /// The sentence when no venue lists a symbol: which script function asked, what for, and where it
     /// looked.
     /// </summary>
-    public static string NotListedSentence(string function, PineSymbolMatch match, string chartVenue)
+    public static string NotListedSentence(string function, PineSymbolMatch match, string chartVenue) =>
+        $"{function} asked for {match.Requested}. " + NotListedReason(match, chartVenue);
+
+    /// <summary>The sentence without its start: where it looked, and what to do.</summary>
+    public static string NotListedReason(PineSymbolMatch match, string chartVenue)
     {
         string ticker = Parse(match.Requested).Ticker;
         if (match.LookedOn.Count == 0)
-            return $"{function} asked for {match.Requested}. No venue is connected for it to look on. " +
-                   "Connect a venue that has it, or change the symbol.";
+            return "No venue is connected for it to look on. Connect a venue that has it, or change the symbol.";
         var names = match.LookedOn.Select(v =>
             string.Equals(v, chartVenue, StringComparison.OrdinalIgnoreCase) ? v + " (this chart's venue)" : v);
-        return $"{function} asked for {match.Requested}. No connected venue lists {ticker}: looked on " +
-               $"{string.Join(", ", names)}. Connect a venue that has it, or change the symbol.";
+        return $"No connected venue lists {ticker}: looked on {string.Join(", ", names)}. " +
+               "Connect a venue that has it, or change the symbol.";
     }
 
     /// <summary>A requested symbol's TradingView prefix (or null), its ticker, and whether it ends in .P.</summary>

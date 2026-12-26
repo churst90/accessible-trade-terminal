@@ -109,6 +109,15 @@ public sealed record PineRuntimeOptions
     /// chart's first bar. Intraday higher timeframes start at the chart's first bar on TradingView too.
     /// </summary>
     public Func<string, IReadOnlyList<PineBar>?>? HigherBars { get; init; }
+    /// <summary>
+    /// Another symbol's bars, for request.security and request.security_lower_tf: by the symbol as the
+    /// script wrote it ("NASDAQ:AAPL", "BINANCE:ETHUSDT") and a Pine timeframe ("60", "D"), oldest first;
+    /// the last may still be forming. <see cref="PineSymbolStatus.Pending"/> while the host looks for a
+    /// venue or fetches: those requests give na meanwhile and the runner lists the symbol in
+    /// <see cref="PineRunner.MissingSymbols"/>. <see cref="PineSymbolStatus.NotListed"/> stops the script
+    /// with the answer's message. With no lookup at all, another symbol stops the script.
+    /// </summary>
+    public Func<string, string, PineSymbolAnswer>? SymbolBars { get; init; }
     // Set on the runner that answers a request.security call: the timeframe it runs at. Its plots,
     // alerts and logs are never read, and its strategy orders do nothing.
     internal PineRequestTarget? Request { get; init; }
@@ -118,6 +127,29 @@ public sealed record PineRuntimeOptions
 }
 
 internal sealed record PineRequestTarget(string Timeframe);
+
+/// <summary>Where the host is with another symbol a script asked for.</summary>
+public enum PineSymbolStatus
+{
+    Pending,
+    Found,
+    NotListed,
+}
+
+/// <summary>
+/// The host's answer for another symbol (<see cref="PineRuntimeOptions.SymbolBars"/>): its bars when
+/// found, what <c>syminfo</c> says on them (<see cref="Info"/>; the symbol's own name when null), the
+/// venue they came from, or why no venue lists it (the runtime puts what asked for it first).
+/// </summary>
+public sealed record PineSymbolAnswer(
+    PineSymbolStatus Status,
+    IReadOnlyList<PineBar>? Bars = null,
+    PineSymbolInfo? Info = null,
+    string? Venue = null,
+    string? Message = null)
+{
+    public static readonly PineSymbolAnswer Pending = new(PineSymbolStatus.Pending);
+}
 
 public static class PineErrorCodes
 {

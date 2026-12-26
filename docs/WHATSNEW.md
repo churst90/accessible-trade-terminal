@@ -10,6 +10,12 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **Pine scripts can read another symbol.** A Pine indicator on a chart that asks for another
+  symbol, such as the daily close of ETHUSDT on a BTCUSDT chart, now gets it: from the venue the
+  script names if you have it connected, otherwise from the chart's venue, otherwise from any other
+  connected venue that lists it. Its bars load in the background and line up with the chart's by
+  time. If no connected venue has it, you hear where the terminal looked. Strategies and backtests
+  still read the chart's own symbol only.
 - **Backtest a Pine Script strategy in the Strategies window.** The Pine Script tab (Alt+S) now
   keeps a list of your Pine strategies: paste one, Save it, choose it again later, or Delete it. Run
   backtest runs the strategy in the box over the bars on the chart, with TradingView's fill rules or

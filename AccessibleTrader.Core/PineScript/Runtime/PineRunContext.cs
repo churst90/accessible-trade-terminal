@@ -42,6 +42,8 @@ internal sealed class PineRunContext
     public PineRequestRecords? RequestRecords { get; init; }
     // The lower timeframes a request asked for whose bars the host did not have yet.
     public HashSet<string>? MissingTimeframes { get; set; }
+    // The other symbols a request asked for whose bars the host did not have yet.
+    public HashSet<string>? MissingSymbols { get; set; }
 
     public void BeginExecution()
     {

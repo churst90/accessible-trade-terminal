@@ -573,8 +573,15 @@ needed: "don't worry about the custom scripts on the hosted vps".
   a venue set up to give bars (so keyless public crypto venues count); a prefix that names a connected
   venue (`COINBASE:`, `BINANCE:`) goes to that venue, as premium scripts compare two venues; USD and
   USDT are different currencies; `.P` looks in futures. Part 0 done (2026-12-26, see CHANGES):
-  `syminfo.currency` and `basecurrency` are known on a chart, and `currency.NONE` runs. Part 1 done (2026-12-26): the venue lookup, not yet
-  used by a script. Next: fetching the found venue's bars for the script. Then
+  `syminfo.currency` and `basecurrency` are known on a chart, and `currency.NONE` runs. Part 1 done (2026-12-26): the venue lookup. Part 2 done
+  in tests (2026-12-26, see CHANGES), not heard: `request.security` and `security_lower_tf` read
+  another symbol's bars from the venue found, matched to the chart by time. To hear: on a MEXC
+  BTCUSDT 1-hour chart, a script plotting `request.security("ETHUSDT", "D", close)`: `na` at first,
+  then values once the chart is calculated again. Next: part 3, saying once which venue answered
+  ("reads ETHUSDT from Binance", Interface channel, plus the journal; accessibility review); part 4,
+  `currency=` conversion; part 5, `request.currency_rate`; part 6, a Check sentence. Left from part
+  2: a found venue is kept for the session; strategies and backtests stop on another symbol; a
+  stock's bars are matched in UTC. Then
   `request.currency_rate`, Renko, Kagi, Line Break and Point and Figure requests,
   `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first
   bar, as TradingView's do (2026-12-25, checked against local captures, see CHANGES); intraday

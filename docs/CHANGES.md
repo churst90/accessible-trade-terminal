@@ -4,6 +4,52 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: `request.security` and `request.security_lower_tf` read another symbol** (2026-12-26,
+  item 1 part 2, not heard). A script on a chart that asks for another symbol (`BINANCE:ETHUSDT`,
+  `ETHUSDT`, `COINBASE:BTCUSD`) now gets that symbol's bars from the venue the part 1 lookup finds,
+  fetched in the background at the requested timeframe (up to 5,000 bars) and matched to the chart's
+  bars by time (`PineSymbolFeed`), so a symbol that skips weekends or opens at another hour still
+  lines up. A requested bar is finished on the chart bar whose close reaches its end: its
+  timeframe's length after it opens, or sooner if the next bar opens sooner (a day shortened by a
+  clock change), with months as calendar months. Lookahead, gaps, live forming bars, Heikin Ashi
+  (`ticker.heikinashi`), lower timeframes and `syminfo` inside the expression (the requested
+  symbol's ticker, currency, base and kind) follow the chart's own-symbol rules. Until the lookup
+  and the bars arrive the request gives `na` (an empty array for `security_lower_tf`) and the chart is
+  calculated again when they do. A symbol no connected venue lists stops the script with where it
+  looked, for example "request.security asked for DOGEUSDT. No connected venue lists DOGEUSDT: looked
+  on MEXC (this chart's venue), Binance. Connect a venue that has it, or change the symbol, on bar
+  0."; that symbol is looked for again after 5 minutes, and a look that failed (a venue's list did
+  not load) after 15 seconds. Strategies, backtests and the Strategy Lab have no venue lookup and
+  stop with "request.security asked for X, another symbol. Other symbols are read only on a chart."
+  Refused on another symbol as on the chart's own: Renko, Kagi, Line Break and Point and Figure
+  bars; for a symbol that does not trade around the clock (a stock), another session or price
+  adjustment; and a currency other than the symbol's own (`currency.NONE` and the symbol's own
+  currency run). Tests: 22 in `PineOtherSymbolTests`, the matching ones checked against the same script on the
+  chart's own symbol (higher timeframe with all four lookahead and gaps pairs, the chart's own
+  timeframe, lower timeframes, daily from 6-hour bars, Heikin Ashi with and without lookahead,
+  weekdays-only matched by time, the clock-change day, the newest month's calendar end, the live
+  forming hour, `syminfo`, pending, not listed, refusals), and 7 in `PineOtherSymbolSourceTests` for the host (lookup then bars with
+  two recalculations, `syminfo` from the match, the 5-minute and 15-second re-looks, a look answered
+  at once, a script on a
+  chart through the indicator provider, and the container wiring the terminal's data service).
+  Sabotages, 21 red in Debug and Release: the bar end not capped by the next open, a month of 30 days,
+  lookahead and gaps ignored (three), no Heikin Ashi, a pending symbol not named, the reason dropped,
+  sessions and currencies not checked, lower bars from the chart's own symbol, both answered-at-once
+  fixes, never or always looking again (four), no market kind, no recalculation, the provider and the
+  library not wired. Three survived first: a month of 30 days and the look answered at once got
+  their own tests, and the third was a line no request could reach (removed).
+  **Defect found and fixed on the way** (`PineLowerBarSource`, lower and daily bars for the chart's
+  own symbol, unreleased since 2026-12-25): a fetch that the data service answered at once was marked
+  as still running after it had ended, so those bars were never fetched again. The terminal's data
+  service answers at once when its cache is fresh, so a second chart asking for the same bars
+  within the cache's time would have kept the first answer for the session. Demonstrated red first
+  (`AFetchAnsweredAtOnceIsStillFetchedAgainABarLater`: 1 fetch, not 2); not seen in the app.
+  Caveats: the spoken "reads X from venue" note is not built yet (part 3), so nothing says which
+  venue answered; no currency conversion (part 4) or `request.currency_rate` (part 5) yet; the
+  found venue is kept for the session even if it later drops the symbol; one 5,000-bar fetch, so a
+  long chart's early bars can be `na`; a stock's session and time zone are not known, so a stock's
+  bars are matched in UTC.
+
 - **Pine Script: finding a venue for another symbol** (2026-12-26, item 1 part 1, not yet used by a
   script). `PineSymbolResolver` looks for a symbol a script asks for on a connected venue the TradingView
   prefix names (`COINBASE:BTCUSD`), then the chart's venue, then the other connected venues in the
