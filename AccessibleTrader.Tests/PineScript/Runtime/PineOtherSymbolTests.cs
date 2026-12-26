@@ -235,6 +235,42 @@ public class PineOtherSymbolTests
         Assert.Equal("42", Values(runner)[5]);
     }
 
+    // Found 2026-12-26 (part 4): a live bar of another symbol that ends with the chart's bar, at the chart's
+    // timeframe or the last chart bar of a higher one, was taken as finished on its first update and kept.
+    [Theory]
+    [InlineData("15")]
+    [InlineData("60")]
+    public void A_live_bar_ending_with_the_charts_keeps_changing_until_the_chart_bar_closes(string timeframe)
+    {
+        var quarters = Bars(4, 15 * Minute);
+        var theirs = new List<PineBar>(timeframe == "15" ? quarters.Take(3) : Array.Empty<PineBar>());
+        var runner = Run($"plot(request.security(\"{Other}\", \"{timeframe}\", close), \"x\")\n" +
+                         $"plot(request.security(\"{Other}\", \"{timeframe}\", close, gaps = barmerge.gaps_on), \"gaps\")",
+            quarters.Take(3).ToList(),
+            Options("15", 15, Serve(new() { [timeframe] = theirs })));
+
+        // The chart's fourth quarter forms; the other symbol's bar holding it ends when it does.
+        long open = Start + (timeframe == "15" ? 3 * 15 * Minute : 0);
+        theirs.Add(Bar(open, 40));
+        runner.UpdateForming(Bar(Start + 45 * Minute, 7));
+        Assert.Equal("40", Values(runner)[3]);
+        theirs[^1] = Bar(open, 41);
+        runner.UpdateForming(Bar(Start + 45 * Minute, 8));
+        Assert.True(runner.Error is null, runner.Error?.Message);
+        Assert.Equal("41", Values(runner)[3]);
+
+        // It closes with the chart's bar, and the next chart bar reads it finished.
+        theirs[^1] = Bar(open, 42);
+        runner.CloseBar(Bar(Start + 45 * Minute, 8));
+        runner.UpdateForming(Bar(Start + 60 * Minute, 9));
+        Assert.True(runner.Error is null, runner.Error?.Message);
+        Assert.Equal("42", Values(runner)[3]);
+        Assert.Equal("42", Values(runner)[4]);
+        // With gaps on, the value comes on the chart bar its bar closed with, and not again on the next.
+        Assert.Equal("42", Values(runner, "gaps")[3]);
+        Assert.Equal("na", Values(runner, "gaps")[4]);
+    }
+
     [Fact]
     public void Syminfo_inside_the_expression_is_the_other_symbols()
     {
@@ -294,13 +330,14 @@ public class PineOtherSymbolTests
     }
 
     [Fact]
-    public void A_currency_other_than_the_symbols_own_is_not_converted_yet()
+    public void A_currency_with_no_pair_to_convert_with_stops_the_script()
     {
         var quarters = Bars(4, 15 * Minute);
         var runner = Create($"plot(request.security(\"{Other}\", \"15\", close, currency = currency.EUR), \"x\")",
             Options("15", 15, Serve(new() { ["15"] = quarters })));
         runner.RunHistory(quarters);
-        Stopped("request.security asked for BINANCE:ETHUSDT in EUR. Currency conversion is not supported yet.", runner);
+        Stopped("request.security asked for BINANCE:ETHUSDT in EUR. No connected venue lists a pair for USDT and EUR " +
+                "to convert with. Connect a venue that has one, or leave the currency out.", runner);
 
         // Its own quote, or currency.NONE, needs nothing.
         foreach (string currency in new[] { "currency.USDT", "currency.NONE" })

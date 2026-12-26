@@ -18,6 +18,10 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   ETHUSDT from Binance."; charts in other tabs write it to the Journal instead. If no connected
   venue has it, you hear where the terminal looked. Strategies and backtests still read the chart's
   own symbol only.
+- **Pine scripts can convert currencies.** A request with `currency=` now converts prices
+  (not volume) instead of stopping, and `request.currency_rate` gives the rate. The rate is the
+  previous day's close of a currency pair from your connected venues, and you hear which venue
+  gave it. If no venue lists a pair, you hear what to connect.
 - **Backtest a Pine Script strategy in the Strategies window.** The Pine Script tab (Alt+S) now
   keeps a list of your Pine strategies: paste one, Save it, choose it again later, or Delete it. Run
   backtest runs the strategy in the box over the bars on the chart, with TradingView's fill rules or

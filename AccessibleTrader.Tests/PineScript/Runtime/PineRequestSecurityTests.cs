@@ -316,7 +316,7 @@ public class PineRequestSecurityTests
     [InlineData("\"NASDAQ:AAPL\", \"60\", close", "another symbol")]
     [InlineData("syminfo.tickerid, \"1T\", close", "cannot use \"1T\" as a timeframe")]
     [InlineData("syminfo.tickerid, \"banana\", close", "cannot use \"banana\" as a timeframe")]
-    [InlineData("syminfo.tickerid, \"60\", close, currency = \"EUR\"", "Currency conversion is not supported yet")]
+    [InlineData("syminfo.tickerid, \"60\", close, currency = \"EUR\"", "Converting currencies reads rates from the venues, so it works only on a chart")]
     public void WhatCannotBeAnsweredStopsTheScriptAndSaysWhy(string args, string message)
     {
         var options = Options("15", 15) with

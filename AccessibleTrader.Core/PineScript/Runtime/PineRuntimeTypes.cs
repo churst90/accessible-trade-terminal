@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace AccessibleTrader.Core.PineScript.Runtime;
 
-public sealed class PineSymbolInfo
+public sealed record PineSymbolInfo
 {
     public string? TickerId { get; init; }
     public string? MainTickerId { get; init; }

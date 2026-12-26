@@ -141,8 +141,12 @@ internal sealed class PineRequestSite
                     Name + " asked for prices with another adjustment (" + AdjustmentWords(id!) +
                     "). Only the chart's own prices are supported so far.");
             case PineRequestAnswer.OtherCurrency:
-                throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                    $"{Name} asked for values in {currency}. Currency conversion is not supported yet.");
+                // The chart's own symbol in another currency is read like another symbol, converted.
+                var own = id ?? (options.SymbolInfo?.TickerId is { Length: > 0 } ticker ? PineTickerId.Parse(ticker) : null);
+                if (own is null)
+                    throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                        $"{Name} asked for values in {currency}, but the chart's symbol is not known, so they cannot be converted.");
+                return OtherSymbol(frame, run, key, own, timeframe, currency, lookaheadOn, gapsOn, ownSymbol: true);
             default:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     $"{Name} cannot use \"{timeframe}\" as a timeframe. Use one like \"60\", \"240\", \"D\", \"W\" or \"M\".");
@@ -153,14 +157,17 @@ internal sealed class PineRequestSite
 
     // Another symbol (item 1, 2026-12-26): the host finds a venue that lists it and fetches its bars at
     // the requested timeframe (PineRuntimeOptions.SymbolBars). A runner of the script on those bars works
-    // the expression out, as for the chart's own symbol at another timeframe.
+    // the expression out, as for the chart's own symbol at another timeframe. With currency= (part 4) the
+    // bars' prices are converted first (PineCurrency), and the chart's own symbol in another currency
+    // (ownSymbol) comes this way too.
     private PineValue OtherSymbol(PineFrame frame, PineRunContext run, string key, PineTickerId id, string? timeframe,
-        string? currency, bool lookaheadOn, bool gapsOn)
+        string? currency, bool lookaheadOn, bool gapsOn, bool ownSymbol = false)
     {
         var options = run.Options;
         if (options.SymbolBars is not { } lookup)
-            throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                $"{Name} asked for {id.Symbol}, another symbol. Other symbols are read only on a chart.");
+            throw new PineRuntimeException(PineErrorCodes.ScriptError, ownSymbol
+                ? $"{Name} asked for values in {currency}. Converting currencies reads rates from the venues, so it works only on a chart."
+                : $"{Name} asked for {id.Symbol}, another symbol. Other symbols are read only on a chart.");
         if (id.Type is not null && !id.IsHeikinAshi)
             throw new PineRuntimeException(PineErrorCodes.ScriptError,
                 $"{Name} asked for {BarsName(id.Type)} bars. Of the other chart types, only Heikin Ashi is supported so far.");
@@ -189,12 +196,7 @@ internal sealed class PineRequestSite
             return LowerTf ? Arrays(run, new List<PineValue>()) : Fallback;
         }
 
-        if (answer.Venue is { } venue)
-        {
-            var reads = run.SymbolReads ??= new List<PineSymbolRead>();
-            if (!reads.Exists(r => r.Requested == id.Symbol && r.Venue == venue))
-                reads.Add(new PineSymbolRead(id.Symbol, venue, answer.VenueSymbol ?? id.Symbol));
-        }
+        if (!ownSymbol) RecordRead(run, id.Symbol, answer);
         var info = answer.Info ?? PineRequestState.InfoFor(id.Symbol);
         bool aroundTheClock = PineSessions.DefaultSessionString(options with { SymbolInfo = info }) == "0000-0000:1234567";
         if (id.Session is not null && !aroundTheClock)
@@ -205,25 +207,46 @@ internal sealed class PineRequestSite
             throw new PineRuntimeException(PineErrorCodes.ScriptError,
                 Name + " asked for prices with another adjustment (" + AdjustmentWords(id) +
                 "). Only the venue's own prices are supported so far.");
+        string to = "";
         if (!string.IsNullOrWhiteSpace(currency) && !string.Equals(currency, "NONE", StringComparison.Ordinal) &&
             !string.Equals(currency, info.Currency, StringComparison.OrdinalIgnoreCase))
-            throw new PineRuntimeException(PineErrorCodes.ScriptError,
-                $"{Name} asked for {id.Symbol} in {currency}. Currency conversion is not supported yet.");
+        {
+            to = currency.Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(info.Currency))
+                throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                    $"{Name} asked for {id.Symbol} in {to}, but its own currency is not known, so it cannot be converted.");
+            var pair = PineCurrency.Find(run, lookup, info.Currency, to);
+            if (pair.Status == PineSymbolStatus.Pending) return LowerTf ? Arrays(run, new List<PineValue>()) : Fallback;
+            if (pair.Status == PineSymbolStatus.NotListed)
+                throw new PineRuntimeException(PineErrorCodes.ScriptError,
+                    $"{Name} asked for {id.Symbol} in {to}. " + PineCurrency.NotListedReason(info.Currency, to));
+            // The runner on the converted bars answers in the new currency, so its own request matches.
+            info = info with { Currency = to };
+        }
 
         var state = run.Requests ??= new PineRequestState(run);
         if (lower)
         {
-            var feed = state.SymbolLowerFeedFor(id.Symbol, period, spec, id.IsHeikinAshi, info);
+            var feed = state.SymbolLowerFeedFor(id.Symbol, period, spec, id.IsHeikinAshi, info, to);
             feed.Advance();
             var values = feed.Values(key, Fallback);
             if (LowerTf) return Arrays(run, values);
             if (values.Count == 0) return Fallback;
             return lookaheadOn && run.IsHistory ? values[0] : values[^1];
         }
-        var symbolFeed = state.SymbolFeedFor(id.Symbol, period, spec, id.IsHeikinAshi, info);
+        var symbolFeed = state.SymbolFeedFor(id.Symbol, period, spec, id.IsHeikinAshi, info, to);
         symbolFeed.Advance();
         var value = symbolFeed.Value(key, lookaheadOn, gapsOn, Fallback);
         return LowerTf ? Arrays(run, new List<PineValue> { value }) : value;
+    }
+
+    // Which venue answered for a symbol, once per symbol and venue, for the host to say.
+    internal static void RecordRead(PineRunContext run, string requested, PineSymbolAnswer answer)
+    {
+        if (answer.Venue is not { } venue) return;
+        var reads = run.SymbolReads ??= new List<PineSymbolRead>();
+        if (!reads.Exists(r => r.Requested == requested && r.Venue == venue))
+            reads.Add(new PineSymbolRead(requested, venue, answer.VenueSymbol ?? requested));
     }
 
     // request.security_lower_tf's result: an array of the values, or for a tuple one array per item.
@@ -311,33 +334,63 @@ internal sealed class PineRequestState
     }
 
     // Another symbol's feeds, by the symbol as written, the timeframe and Heikin Ashi.
-    private readonly Dictionary<(string, int, string, bool), PineSymbolFeed> _symbolFeeds = new();
-    private readonly Dictionary<(string, int, string, bool), PineLowerFeed> _symbolLowerFeeds = new();
+    private readonly Dictionary<(string, int, string, bool, string), PineSymbolFeed> _symbolFeeds = new();
+    private readonly Dictionary<(string, int, string, bool, string), PineLowerFeed> _symbolLowerFeeds = new();
+    // Converted bars by symbol, timeframe and currency, with what they were made from: the two lists, and
+    // their counts and last bars, as a forming bar changes in place.
+    private readonly Dictionary<(string, string, string), (Made Made, List<PineBar> Bars)> _converted = new();
 
-    public PineSymbolFeed SymbolFeedFor(string symbol, string timeframe, PineTimeframeSpec spec, bool heikinAshi,
-        PineSymbolInfo info)
+    private readonly record struct Made(IReadOnlyList<PineBar> Source, int SourceCount, PineBar SourceLast,
+        IReadOnlyList<PineBar> Daily, int DailyCount, PineBar DailyLast)
     {
-        var key = (symbol, spec.Multiplier, spec.Unit, heikinAshi);
+        public static Made Of(IReadOnlyList<PineBar> source, IReadOnlyList<PineBar> daily) => new(
+            source, source.Count, source.Count > 0 ? source[^1] : default,
+            daily, daily.Count, daily.Count > 0 ? daily[^1] : default);
+    }
+
+    // to: the currency to convert prices into, or "" for none.
+    public PineSymbolFeed SymbolFeedFor(string symbol, string timeframe, PineTimeframeSpec spec, bool heikinAshi,
+        PineSymbolInfo info, string to = "")
+    {
+        var key = (symbol, spec.Multiplier, spec.Unit, heikinAshi, to);
         if (!_symbolFeeds.TryGetValue(key, out var feed))
         {
-            feed = new PineSymbolFeed(_chart, symbol, timeframe, spec, heikinAshi, info);
+            feed = new PineSymbolFeed(_chart, symbol, timeframe, spec, heikinAshi, info, () => SymbolBars(symbol, timeframe, to));
             _symbolFeeds[key] = feed;
         }
         return feed;
     }
 
     public PineLowerFeed SymbolLowerFeedFor(string symbol, string timeframe, PineTimeframeSpec spec, bool heikinAshi,
-        PineSymbolInfo info)
+        PineSymbolInfo info, string to = "")
     {
-        var key = (symbol, spec.Multiplier, spec.Unit, heikinAshi);
+        var key = (symbol, spec.Multiplier, spec.Unit, heikinAshi, to);
         if (!_symbolLowerFeeds.TryGetValue(key, out var feed))
         {
             var chart = _chart;
-            feed = new PineLowerFeed(_chart, timeframe, spec, heikinAshi, () => PineSymbolFeed.Bars(chart, symbol, timeframe), info,
+            feed = new PineLowerFeed(_chart, timeframe, spec, heikinAshi, () => SymbolBars(symbol, timeframe, to), info,
                 () => (chart.MissingSymbols ??= new HashSet<string>(StringComparer.Ordinal)).Add(symbol));
             _symbolLowerFeeds[key] = feed;
         }
         return feed;
+    }
+
+    // Another symbol's bars, in another currency when `to` is given; null while any of it is on its way.
+    private IReadOnlyList<PineBar>? SymbolBars(string symbol, string timeframe, string to)
+    {
+        var source = PineSymbolFeed.Bars(_chart, symbol, timeframe);
+        if (source is null || to.Length == 0) return source;
+        var answer = _chart.Options.SymbolBars!(symbol, timeframe);
+        string? from = (answer.Info ?? InfoFor(symbol)).Currency;
+        if (string.IsNullOrWhiteSpace(from)) return null;
+        var pair = PineCurrency.Find(_chart, _chart.Options.SymbolBars!, from, to);
+        if (!pair.Found) return null;
+        var key = (symbol, timeframe, to);
+        var now = Made.Of(source, pair.Daily);
+        if (_converted.TryGetValue(key, out var cached) && cached.Made == now) return cached.Bars;
+        var bars = PineCurrency.Convert(source, pair);
+        _converted[key] = (now, bars);
+        return bars;
     }
 
     // syminfo on another symbol when the host says nothing more: its name, prefix and pair.

@@ -66,6 +66,7 @@ public static partial class PineBuiltinRegistry
         RegisterLibraryTaTrend();
         RegisterLibraryStrings();
         RegisterLibraryTickers();
+        RegisterLibraryCurrency();
         RegisterLibraryArrays();
         RegisterLibraryMatrices();
         RegisterLibraryTime();

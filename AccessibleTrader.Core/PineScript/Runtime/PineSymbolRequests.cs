@@ -22,6 +22,7 @@ internal sealed class PineSymbolFeed
     private readonly long _chartPeriodMs;
     private readonly PineHeikinAshi? _heikinAshi;
     private long _advancedFor = -1;
+    private readonly Func<IReadOnlyList<PineBar>?> _source;
     private IReadOnlyList<PineBar>? _bars;
     // How many requested bars the runner has finished.
     private int _fed;
@@ -34,9 +35,10 @@ internal sealed class PineSymbolFeed
     private int _finishedNow = -1, _coveringNow = -1;
 
     public PineSymbolFeed(PineRunContext chart, string symbol, string timeframe, PineTimeframeSpec spec,
-        bool heikinAshi, PineSymbolInfo info)
+        bool heikinAshi, PineSymbolInfo info, Func<IReadOnlyList<PineBar>?> bars)
     {
         _chart = chart;
+        _source = bars;
         _symbol = symbol;
         _timeframe = timeframe;
         _spec = spec;
@@ -62,11 +64,13 @@ internal sealed class PineSymbolFeed
             (_finishedBefore, _coveringBefore) = (_finishedNow, _coveringNow);
         }
         // The request asked the host first and gave na while the bars were pending, so they are here.
-        _bars = Bars(_chart, _symbol, _timeframe);
+        _bars = _source();
         if (_bars is null) return;
         long time = _chart.CurrentBar.Time;
-        long chartEnd = time + _chartPeriodMs;
-        while (_fed < _bars.Count && End(_fed) <= chartEnd)
+        // A requested bar is finished by the chart bar's end once the chart bar is (in history, or the run
+        // that closes it); while the chart bar forms, one ending with it is still forming too.
+        long finishedBy = _chart.HistoryBars is null && !_chart.IsConfirmed ? time : time + _chartPeriodMs;
+        while (_fed < _bars.Count && End(_fed) <= finishedBy)
         {
             var bar = _heikinAshi?.Close(_bars[_fed]) ?? _bars[_fed];
             if (_runner.HasFormingBar) _runner.CloseBar(bar);

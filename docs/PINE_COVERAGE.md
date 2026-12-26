@@ -513,7 +513,7 @@ position.middle_right	named in unit tests only
 position.top_center	named in unit tests only
 position.top_left	named in unit tests only
 position.top_right	matches a TradingView capture
-request.currency_rate	not yet (phase 9)
+request.currency_rate	named in unit tests only
 request.dividends	not yet (phase 9)
 request.earnings	not yet (phase 9)
 request.economic	not yet (phase 9)
@@ -919,7 +919,7 @@ order: 2 entries, TradingView capture 1, unit tests only 1, built not checked 0,
 plot: 14 entries, TradingView capture 7, unit tests only 4, built not checked 3, not yet 0
 polyline: 3 entries, TradingView capture 2, unit tests only 1, built not checked 0, not yet 0
 position: 9 entries, TradingView capture 3, unit tests only 6, built not checked 0, not yet 0
-request: 11 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 9
+request: 11 entries, TradingView capture 0, unit tests only 3, built not checked 0, not yet 8
 runtime: 4 entries, TradingView capture 0, unit tests only 2, built not checked 0, not yet 2
 scale: 3 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 3
 session: 9 entries, TradingView capture 0, unit tests only 9, built not checked 0, not yet 0

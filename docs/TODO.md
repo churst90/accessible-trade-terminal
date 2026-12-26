@@ -581,11 +581,14 @@ needed: "don't worry about the custom scripts on the hosted vps".
   focused chart says once which venue answered ("Compare reads ETHUSDT from Binance."), other tabs
   write it to the Journal; to hear, the same script: the sentence once the values arrive. Left from
   part 3 (accessibility lead's suggestions): first, a background tab's reads said (short, Info, not
-  interrupting) when you switch to it; then a readout or key to hear them again. Next: part 4,
-  `currency=` conversion; part 5, `request.currency_rate`; part 6, a Check sentence. Left from part
+  interrupting) when you switch to it; then a readout or key to hear them again. Parts 4 and 5 done
+  in tests (2026-12-26, see CHANGES), not heard: `currency=` converts at the previous day's close of a
+  pair found like any symbol, and `request.currency_rate` gives the rate; not compared with
+  TradingView's numbers (different sources). To hear: a script plotting
+  `request.currency_rate("USDT", "EUR")` on a MEXC chart says which venue gave the pair. Next: part 6,
+  a Check sentence. Left from part
   2: a found venue is kept for the session; strategies and backtests stop on another symbol; a
-  stock's bars are matched in UTC. Then
-  `request.currency_rate`, Renko, Kagi, Line Break and Point and Figure requests,
+  stock's bars are matched in UTC. Then Renko, Kagi, Line Break and Point and Figure requests,
   `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first
   bar, as TradingView's do (2026-12-25, checked against local captures, see CHANGES); intraday
   higher timeframes start at the chart on TradingView too. Left from it: strategies and backtests

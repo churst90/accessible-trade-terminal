@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: converting currencies, `currency=` and `request.currency_rate`** (2026-12-26, item 1
+  parts 4 and 5, not heard). `request.security` and `request.security_lower_tf` with a `currency=`
+  other than the symbol's own now convert its prices instead of stopping the script: open, high, low
+  and close are multiplied by the rate; volume is not. This works for another symbol and for the
+  chart's own (`request.security(syminfo.tickerid, "D", close, currency = currency.EUR)`), and inside
+  the request `syminfo.currency` is the new currency. `request.currency_rate(from, to)` is new and
+  gives the rate on each bar. The rate comes from a pair's daily bars, read like any other symbol
+  (Cody's rule: the chart's venue first, then any connected venue that lists it): the terminal asks for
+  the pair written from-then-to (`USDTEUR`), then to-then-from with the rate turned over (`EURUSDT`),
+  then each as a forex pair (`FX:USDTEUR`, `FX:EURUSDT`). The venue that gave the rate is said like any
+  other symbol's ("Compare reads EURUSDT from Kraken."). A bar converts at the close of the last daily
+  bar finished before it opens, as TradingView's reference says it uses "the previous daily value";
+  the first day has no rate, so `na`. While the pair is being looked for the value is `na` and the
+  chart is calculated again when it comes. With no pair anywhere the script stops: "request.security
+  asked for BINANCE:ETHUSDT in EUR. No connected venue lists a pair for USDT and EUR to convert with.
+  Connect a venue that has one, or leave the currency out."; `request.currency_rate` with
+  `ignore_invalid_currency = true` gives `na` instead. A symbol whose own currency is not known says
+  so; converting off a chart (a strategy, a backtest) stops with "Converting currencies reads rates from
+  the venues, so it works only on a chart." `PineSymbolInfo` is now a record (nothing compared it).
+  `PINE_COVERAGE.md` regenerated. **Found and fixed while testing (part 2 defect, shown by a failing
+  test first):** live, another symbol's bar that ends with the chart's bar (the chart's timeframe, or
+  the last chart bar of a higher one) was taken as finished on its first update, so its value froze
+  until the next chart bar; it now forms with the chart's bar and closes when it does. Tests: new
+  `PineCurrencyTests` (15: the previous day's rate, volume kept, the same symbol unconverted in the same
+  script, each pair spelling and its order, a forex pair, the chart's own symbol and its
+  `syminfo.currency`, a lower timeframe, a forming bar changing in place, pending, no pair, unknown own
+  currency, off a chart, `currency_rate` values, 1 for the same currency, a zero close, ignore) and
+  `A_live_bar_ending_with_the_charts_keeps_changing_until_the_chart_bar_closes` (2 cases) in
+  `PineOtherSymbolTests`; two tests that expected "not supported yet" now expect the new sentences.
+  26 sabotages (each built, restored with cp and touched), in Debug and Release: 25 red. Two survived
+  the first run. One, closing the other symbol's bar only on the next chart bar instead of the run that
+  closes the chart's bar, showed the live-bar test checked values but not *when* the bar closed; a
+  `gaps_on` plot now fails it (na on the next bar), red in both. The other, dropping the early na while
+  the pair is looked for, is equivalent: the feed's bars stay null until the pair is found, so the
+  value is na either way. Caveats: (1) not compared with TradingView's numbers: its rates come from other
+  sources than the terminal's venues, so values will differ a little; (2) the rate is the pair's last
+  close, not an average or the venue's quoted rate; (3) "connected" pairs only, so a stock in EUR needs a
+  venue that lists a EUR pair; (4) the daily pair is fetched like any daily request (up to 5,000 bars).
+
 - **Pine Script: you hear which venue answered another symbol** (2026-12-26, item 1 part 3, not
   heard; the accessibility lead reviewed the design and then the wording). The first time a script on a chart reads another
   symbol, the terminal says where it came from, once per chart, symbol and venue for the session:
