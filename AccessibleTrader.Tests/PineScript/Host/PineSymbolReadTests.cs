@@ -45,12 +45,14 @@ public class PineSymbolReadTests
         public readonly PineIndicatorProvider Provider;
         // While false every symbol is still being looked for.
         public bool Ready = true;
+        // Symbols still being looked for while the rest are found.
+        public readonly HashSet<string> Waiting = new();
 
         public World(string source, Dictionary<string, (string, string)> found)
         {
             var venues = Venues(found);
             Provider = new PineIndicatorProvider(source, Bus, Journal,
-                new PineRuntimeOptions { SymbolBars = (s, tf) => Ready ? venues(s, tf) : PineSymbolAnswer.Pending });
+                new PineRuntimeOptions { SymbolBars = (s, tf) => Ready && !Waiting.Contains(s) ? venues(s, tf) : PineSymbolAnswer.Pending });
         }
 
         public void Calc(bool focused = true, string symbol = "BTC_USDT", int bars = 10, bool tick = false)
@@ -129,6 +131,76 @@ public class PineSymbolReadTests
         Assert.Equal("On BTC_USDT 1h, Compare reads ETHUSDT from Binance.", Assert.Single(w.Journaled()).Text);
     }
 
+    // On the switch to it, its first focused run says what it read in the background, as something
+    // earlier, once (the accessibility lead, 2026-12-26). The Journal has it once, from the background.
+    [Fact]
+    public void A_background_charts_reads_are_said_as_earlier_on_the_switch_to_it_once()
+    {
+        var w = new World(Script("ETHUSDT"), new() { ["ETHUSDT"] = ("Binance", "ETHUSDT") });
+        w.Calc(focused: false);
+        Assert.Empty(w.Spoken());
+        w.Calc(bars: 11, tick: true);
+        var said = Assert.Single(w.Spoken());
+        Assert.Equal("Earlier, Compare read ETHUSDT from Binance.", said.Message);
+        Assert.Equal(FeedbackType.Info, said.Type);
+        Assert.False(said.Interrupt);
+        Assert.False(said.IsUserInitiated);
+
+        w.Calc(focused: false);
+        w.Calc();
+        Assert.Single(w.Spoken());
+        Assert.Single(w.Journaled());
+    }
+
+    // Another chart's held reads stay with it: this chart says only its own, and that chart says its
+    // own when it is switched to.
+    [Fact]
+    public void A_charts_held_reads_are_said_on_that_chart_only()
+    {
+        var w = new World(Script("ETHUSDT"), new() { ["ETHUSDT"] = ("Binance", "ETHUSDT") });
+        w.Calc(focused: false, symbol: "SOL_USDT");
+        w.Calc();
+        Assert.Equal("Compare reads ETHUSDT from Binance.", Assert.Single(w.Spoken()).Message);
+        w.Calc(symbol: "SOL_USDT");
+        Assert.Equal("Earlier, Compare read ETHUSDT from Binance.", w.Spoken()[1].Message);
+    }
+
+    // A background chart says the substituted venue at once, so the switch says only the rest.
+    [Fact]
+    public void The_switch_does_not_say_a_substituted_venue_again()
+    {
+        var w = new World(Script("BYBIT:ETHUSDT", "SOLUSDT"), new()
+        {
+            ["BYBIT:ETHUSDT"] = ("Binance", "ETHUSDT"),
+            ["SOLUSDT"] = ("Binance", "SOLUSDT"),
+        });
+        w.Calc(focused: false);
+        Assert.Equal("On BTC_USDT 1h, Compare asked for ETHUSDT on Bybit, but reads it from Binance.",
+            Assert.Single(w.Spoken()).Message);
+        w.Calc();
+        Assert.Equal("Earlier, Compare read SOLUSDT from Binance.", w.Spoken()[1].Message);
+    }
+
+    // Earlier reads first, then the ones found on the switch, two venues in all and the rest counted.
+    [Fact]
+    public void Earlier_and_new_reads_share_the_two_venues_said()
+    {
+        var w = new World(Script("ETHUSDT", "SOL-USD", "XBT/USD"), new()
+        {
+            ["ETHUSDT"] = ("Binance", "ETHUSDT"),
+            ["SOL-USD"] = ("Coinbase", "SOL-USD"),
+            ["XBT/USD"] = ("Kraken", "XBT/USD"),
+        });
+        w.Waiting.Add("SOL-USD");
+        w.Waiting.Add("XBT/USD");
+        w.Calc(focused: false);
+        w.Waiting.Clear();
+        w.Calc();
+        Assert.Equal("Earlier, Compare read ETHUSDT from Binance. Compare reads SOL-USD from Coinbase. " +
+                     "It reads 1 more symbol. The Journal names it. Control Alt Shift J opens the Journal.",
+            Assert.Single(w.Spoken()).Message);
+    }
+
     [Fact]
     public void A_venue_other_than_the_one_the_script_names_is_said_on_any_chart()
     {
@@ -136,6 +208,10 @@ public class PineSymbolReadTests
         w.Calc(focused: false);
         Assert.Equal("On BTC_USDT 1h, Compare asked for BTCUSDT on Bybit, but reads it from MEXC.",
             Assert.Single(w.Spoken()).Message);
+
+        // Said already, so the switch to that chart does not say it again.
+        w.Calc();
+        Assert.Single(w.Spoken());
     }
 
     [Theory]

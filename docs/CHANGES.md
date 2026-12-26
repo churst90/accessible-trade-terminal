@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: a background tab's other-symbol reads are said when you switch to it**
+  (2026-12-26, item 1 part 3's follow-up, not heard). A chart in another tab writes which venue
+  answered to the Journal only; its first focused run after you switch to it (the recalculation the
+  switch starts, or the next tick) now says them once, as something earlier: "Earlier, Compare read
+  ETHUSDT from Binance." Reads found on that same run follow in the present tense, and the two
+  venues spoken are shared between the two, the rest counted ("It reads 1 more symbol. The Journal
+  names it."). A chart's held reads are said on that chart only. A substituted venue ("asked for
+  BTCUSDT on Bybit, but reads it from MEXC") is said on any chart already, so it is not said again.
+  Wording from the accessibility lead's review. Caveat: the lead asked that the reads be forgotten
+  only once heard; speech gives no word back that it played, so they are forgotten once sent, and a
+  switch away before the sentence plays loses it (TODO). Sabotage-proven in Debug and Release.
+
 - **Pine Script: TradingView backtest rules found with seven more probes** (2026-12-26, not heard).
   Probes p6 (stop entries inside the bar, cash per contract, slippage, `close_all`), p7 (orders
   processed on the close, limits given against a position, pyramiding 2 with first in, first out)

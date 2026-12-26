@@ -589,9 +589,12 @@ needed: "don't worry about the custom scripts on the hosted vps".
   BTCUSDT 1-hour chart, a script plotting `request.security("ETHUSDT", "D", close)`: `na` at first,
   then values once the chart is calculated again. Part 3 done in tests (2026-12-26), not heard: the
   focused chart says once which venue answered ("Compare reads ETHUSDT from Binance."), other tabs
-  write it to the Journal; to hear, the same script: the sentence once the values arrive. Left from
-  part 3 (accessibility lead's suggestions): first, a background tab's reads said (short, Info, not
-  interrupting) when you switch to it; then a readout or key to hear them again. Parts 4 and 5 done
+  write it to the Journal; to hear, the same script: the sentence once the values arrive. A background tab's reads
+  are said on the switch to it, as "Earlier, ..." (2026-12-26, see CHANGES), not heard. To hear: put
+  the same script on a second tab, switch away before it loads, wait, switch back. Left from part 3:
+  a readout or key to hear them again; the reads are forgotten once the sentence is sent, not once
+  it is heard (speech gives no word back), so switching away before it plays loses it (the
+  accessibility lead asked for "once heard"). Parts 4 and 5 done
   in tests (2026-12-26, see CHANGES), not heard: `currency=` converts at the previous day's close of a
   pair found like any symbol, and `request.currency_rate` gives the rate; not compared with
   TradingView's numbers (different sources). To hear: a script plotting

@@ -15,7 +15,8 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   script names if you have it connected, otherwise from the chart's venue, otherwise from any other
   connected venue that lists it. Its bars load in the background and line up with the chart's by
   time. The first time it reads one, you hear which venue answered, for example "RSI compare reads
-  ETHUSDT from Binance."; charts in other tabs write it to the Journal instead. If no connected
+  ETHUSDT from Binance."; charts in other tabs write it to the Journal instead, and you hear it
+  when you switch to that tab: "Earlier, RSI compare read ETHUSDT from Binance." If no connected
   venue has it, you hear where the terminal looked. Strategies and backtests still read the chart's
   own symbol only.
 - **Pine scripts can convert currencies.** A request with `currency=` now converts prices
