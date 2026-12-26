@@ -10,6 +10,20 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **Backtest a Pine Script strategy in the Strategies window.** The Pine Script tab (Alt+S) now
+  keeps a list of your Pine strategies: paste one, Save it, choose it again later, or Delete it. Run
+  backtest runs the strategy in the box over the bars on the chart, with TradingView's fill rules or
+  this terminal's, and says one sentence: trades, percent profitable, net profit and the largest
+  drawdown. The results list the same numbers, any notes (such as an entry skipped for not enough
+  funds) and the trade log. Capital, size and costs come from the script's own `strategy()` line.
+  The tick size is estimated from the chart's prices. It is a backtest only; a Pine strategy does
+  not trade yet. Moving away from, or closing the window with, unsaved Pine text asks first: Save
+  and continue, Discard changes, or Cancel.
+- **Builder forms point at the field to fix.** Apply with a bad number in a Strategies form now
+  moves to that field, which is marked invalid with the error as its description, and fields the
+  form needs are marked required. The Builder's Starting Capital says what it is for, and its
+  drawdown is labelled "including open trades". In both saved lists, Down arrow or Enter on a
+  freshly opened window now chooses the first strategy; Down used to skip it.
 - **Pine Script libraries.** A Pine script that imports a library now runs once you add that
   library: the Pine Script tab of Custom indicators (Alt+Comma) has a Pine libraries section where
   you paste a library's source under the path scripts import it by, such as `LuxAlgo/MathHelpers/2`.

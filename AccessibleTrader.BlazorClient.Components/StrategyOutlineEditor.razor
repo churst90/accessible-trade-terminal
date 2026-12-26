@@ -47,7 +47,9 @@
                         <label for="outline-f-@f.Key">@f.Label</label>
                         @if (f.Type == "select")
                         {
-                            <select id="outline-f-@f.Key" value="@V(f.Key)" @onchange="e => SetVal(f.Key, e)">
+                            <select id="outline-f-@f.Key" value="@V(f.Key)" @onchange="e => SetVal(f.Key, e)"
+                                    aria-required="@(Required(f) ? "true" : null)" aria-invalid="@(_errorField == f.Key ? "true" : null)"
+                                    aria-describedby="@(_errorField == f.Key ? "outline-form-error" : null)">
                                 @if (f.Options!.All(o => o.Value != V(f.Key)))
                                 {
                                     <option value="@V(f.Key)">@(string.IsNullOrEmpty(V(f.Key)) ? "none chosen" : V(f.Key))</option>
@@ -61,7 +63,9 @@
                         else
                         {
                             <input id="outline-f-@f.Key" type="@(f.Type == "number" ? "text" : "text")" inputmode="@(f.Type == "number" ? "decimal" : "text")"
-                                   value="@V(f.Key)" @onchange="e => SetVal(f.Key, e)" />
+                                   value="@V(f.Key)" @onchange="e => SetVal(f.Key, e)"
+                                   aria-required="@(Required(f) ? "true" : null)" aria-invalid="@(_errorField == f.Key ? "true" : null)"
+                                   aria-describedby="@(_errorField == f.Key ? "outline-form-error" : null)" />
                         }
                     </div>
                 }

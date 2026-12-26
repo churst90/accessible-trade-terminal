@@ -5556,8 +5556,8 @@ Press Alt+S for the Strategies window, labelled **EXPERIMENTAL**, with the stand
 caveat that backtested results do not guarantee live performance. It opens on a row of
 tabs: **Builder** (your saved strategies in one list, the outline of the one you choose,
 Start or Stop, Delete, New, Run backtest, the backtest settings, the results and the
-import form), **Pine Script** (paste a Pine strategy and check it; it cannot run one
-from here yet), **C#**, **Running** (running strategies, with Pause, Resume and Remove)
+import form), **Pine Script** (your saved Pine strategies, and a backtest of one over the
+chart; see "The Pine Script tab" below), **C#**, **Running** (running strategies, with Pause, Resume and Remove)
 and **Strategy Lab**. Starting a strategy that places orders by itself asks you first,
 and Delete asks first. A strategy that could not be moved into the outline form is
 listed with "not migrated" after its name, and choosing it tells you why. The
@@ -5578,7 +5578,10 @@ Tab leaves it. A button that cannot work now still answers, and says why.
 **Forms.** Enter on a line, or an Add button, opens a form for that line: a few labelled
 fields, then Apply and Cancel. Enter in a field applies. A condition's form also lists its
 members (signals and other conditions) with buttons to add, edit, remove and move them. Apply
-with a bad number keeps the form open and says which field is wrong. Escape cancels the form;
+with a bad number, or an empty field the form needs, keeps the form open, says what is wrong
+and moves to that field. The field is marked invalid, with the error as its description, until
+you change it; only the first wrong field is marked. Fields the form cannot do without (every
+number, a condition's name, a choice that may be empty) are marked required. Escape cancels the form;
 if the line was just added, Cancel takes it back out. Renaming a condition renames it
 everywhere it is used and tells you how many places changed.
 
@@ -5677,7 +5680,10 @@ one, times 1.2). **Start date (optional)** and **End date (optional)** drop bars
 range. **Walk-fwd: first half** and **Walk-fwd: last half** set the dates to the earlier or
 later half of the loaded data, and **Clear range** removes them. Press **Run Backtest**.
 It runs with take-profit, stop and volume-profile replay on. A status line says how it went.
-The Results show Trades, Win Rate, Total P&L, Max Drawdown, Sharpe Ratio and Bars used
+The size of each trade comes from the strategy itself; Starting Capital is the account balance
+that percent-of-equity sizing, return and drawdown are measured from, and the field says so.
+The Results show Trades, Win Rate, Total P&L, "Max Drawdown, including open trades" (a loss
+still open at a bar's close counts), Sharpe Ratio and Bars used
 (warm-up, evaluated, and one close-out bar). If there are trades, a **Trade Log** you can
 expand is a table with the columns Entry (date and time), Side, Entry $, Exit $, P&L and
 Exit Reason. Because the whole feature is experimental, read those numbers as a study of
@@ -5691,13 +5697,47 @@ a **Strategy Name**, paste the code into **C# Code**, choose an **Execution mode
 indicators. The Strategies window is only in the desktop app: the website and the demo do not have
 it, because user code and automatic orders would run on the server. A script that places its own orders (limit and stop entries, through
 `IRunnableStrategy`) is not accepted in the app yet; you are told that it "cannot run in the
-sandboxed worker yet". Pine Script strategies do not run here either: they run only in the
-Strategy Lab, below. A signal can still ask for a limit entry (its order type set to Limit, with a
+sandboxed worker yet". Pine Script strategies run on the Pine Script tab instead (see "The Pine Script tab"
+below). A signal can still ask for a limit entry (its order type set to Limit, with a
 limit price). In a backtest that entry waits at its price: a buy limit fills when a bar's low
 touches it, a sell limit when a bar's high does, at the limit or at the open if the bar opens
 past it. A limit fill pays commission only, no slippage and no spread, and if the market never
 reaches the price there is no trade. The strategy's `OnOrderFilled` is told about each backtest
 fill, so a position sizer that learns from fills, such as Kelly, starts from the first trade.
+
+**The Pine Script tab** keeps your Pine strategies (scripts that call `strategy()`) and backtests
+them over the bars on the chart. At the top is the **Saved Pine strategies** list; Up and Down move
+through it, Home and End jump to the first and last, and choosing a strategy puts its source in the
+**Pine Script source** box. Each is listed by the title its `strategy()` line gives; two with the same
+title read "Breakout" and "Breakout (2)", and one with no title is "Untitled strategy 1". With nothing
+saved the list says "No saved Pine strategies yet. Paste one below and press Save." Below the list,
+**New** empties the box for a new strategy and **Delete** asks "Delete {name} for good? This cannot be
+undone." with **Cancel** (focused) and **Delete {name}**. Choosing another strategy, New, or closing the
+window while the box holds unsaved text asks "{name} has unsaved changes. Save it before opening
+another strategy?" (or "before starting a new one?", "before closing?"; an unsaved new strategy is "The
+Pine Script source"), with **Save and continue**, **Discard changes** and **Cancel**; Escape cancels.
+
+Under the box, **Fill rules** chooses **TradingView's fill rules** (the default, matching its Strategy
+Tester) or **This terminal's fill rules** (fills more like a live market: a stop fills at its price or
+worse). Then **Check** (lists any problems by line and column, or says "No problems. This Pine strategy
+can run."), **Save** (saves the box as it is, problems and all, as long as it reads as a strategy; you
+hear "Saved {name}." or "Updated {name}." and focus stays on Save) and **Run backtest**. A backtest runs
+the source in the box, saved or not, over every bar loaded on the chart; focus stays on the button,
+which reads "Running backtest..." until it finishes, and then you hear one sentence, for example
+"Backtest complete. 6 trades, 100.0 percent profitable, net profit 30.00, maximum drawdown 0.0
+percent including open trades." The capital, order size and costs come from the script's own
+`strategy()` line, as on TradingView; the Builder's backtest settings do not apply. The **Results**
+show Trades, Percent profitable, Net profit, Max drawdown (including open trades), Profit factor, Bars
+used, Tick size and the fill rules used, then any **Notes** (for example an entry skipped for "not
+enough funds") and the **Trade Log** table, or "No trades.".
+
+Three things to know. The terminal has no tick size for a symbol, so the tick is estimated from the
+chart's prices (the most decimals any recent price shows) and the results say so. A version 6
+strategy with no size given buys 100 percent of equity at the signal bar's close, so an entry on a
+bar that opens higher can be skipped for "not enough funds"; set `default_qty_type` and
+`default_qty_value` in `strategy()` to size it yourself. And the saved list lives in your Pine scripts
+file beside your indicators and libraries; an older version of the terminal keeps working but drops
+the list if it saves that file.
 
 **A running strategy belongs to the chart it was started on**: its venue, symbol and
 timeframe. A strategy started on a Kraken BTCUSDT 1h tab is never run on a Bitstamp BTCUSDT
@@ -5741,7 +5781,7 @@ When the built-in indicator set does not have the one you want, you can write yo
 
 **Keys and focus.** Alt+Comma opens the window on the tab used last (Pine the first time), with focus on the list, or in the source field when the list is empty so pasting costs no Tab. The Go bar's PINE command opens the Pine Script tab with an empty new indicator and focus in the source field; if the window is already open with unsaved Pine text, it keeps that text. Escape backs out of the innermost layer first (an inline question, the log), then asks about unsaved changes, then closes the window. After Import focus goes to the imported indicator in the list (to the field when it had problems). After Save focus stays on Save; after Delete it goes to the list (or the field if the list is now empty); after Open it goes to the field with the caret at the start and says "Opened {Name}. {N} lines.". Spoken results go through the app's speech (the Interface channel) and are also shown in the status paragraph, which is not a live region, so nothing is said twice.
 
-**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators**, including those that import a library you have added (see Pine Script: libraries). A script that draws lines, labels, boxes, fills between lines, polylines or tables shows them on the chart, and you can hear and list them (see Pine Script: what a script draws). A script that only draws, with no plot, can be added too. `request.security` works for the chart's own symbol at the chart's timeframe or a higher one (for example the daily close on a 4-hour chart): the terminal builds the higher-timeframe bars from the chart's own bars, so they start at the chart's first bar, and a smoothed value such as an RSI needs its usual warm-up from there. Asking for another symbol, a lower timeframe or another currency stops the script on the chart, and you hear why, for example "request.security asked for NASDAQ:AAPL, another symbol. Only the chart's own symbol is supported so far."; `request.security_lower_tf` and the other `request.*` functions are named when you Check. An `alertcondition` is kept as a hidden, muted part of the indicator, and the alerts manager (Alt+J) offers it as an alert; so are a script's `alert()` calls, as "Any alert() call" (see Alerts). Anything not supported is named when you Check: "{name} is not available in the terminal yet." A script that imports a library you have not added says so at its `import` line, for example "The library TradingView/ta version 7 is not in your library list." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies run only in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
+**Pine Script.** The Pine Script tab runs **Pine Script v5 and v6 indicators**, including those that import a library you have added (see Pine Script: libraries). A script that draws lines, labels, boxes, fills between lines, polylines or tables shows them on the chart, and you can hear and list them (see Pine Script: what a script draws). A script that only draws, with no plot, can be added too. `request.security` and `request.security_lower_tf` work for the chart's own symbol, plain or Heikin Ashi, at any timeframe: the daily close on a 4-hour chart, or the 1-hour bars inside each 4-hour bar. A daily, weekly or monthly request, and any lower timeframe, is fetched from the chart's venue in the background (up to 5,000 bars); until it arrives the request gives no value, and the chart is calculated again when it does. A daily or longer request reaches back before the chart's first bar, so its averages are warmed up as on TradingView. An intraday higher timeframe (1 hour on a 15-minute chart, say) is built from the chart's own bars, so it starts at the chart's first bar and a smoothed value such as an RSI needs its usual warm-up from there. Asking for another symbol or another currency stops the script on the chart, and you hear why, for example "request.security asked for NASDAQ:AAPL, another symbol. Only the chart's own symbol is supported so far."; the other `request.*` functions are named when you Check. An `alertcondition` is kept as a hidden, muted part of the indicator, and the alerts manager (Alt+J) offers it as an alert; so are a script's `alert()` calls, as "Any alert() call" (see Alerts). Anything not supported is named when you Check: "{name} is not available in the terminal yet." A script that imports a library you have not added says so at its `import` line, for example "The library TradingView/ta version 7 is not in your library list." A Pine *strategy* is refused here with "Strategies are not supported yet."; strategies are backtested on the Strategies window's Pine Script tab (Alt+S), and in the Strategy Lab, the command-line research tool in the project's repository. Paste a script, check it, then save or add it to a chart. A Pine export is a `.pine` text file whose first line carries the script's id, so pasting it back after a Delete reconnects saved layouts. A Pine script whose stored source cannot load is kept and marked not running, and the reason is said once at startup. A not-running entry is shown with ", not running" after its name.
 
 **C#.** A C# indicator is a class implementing `ICustomIndicator`: an `Id` (a short stable code), a `DisplayName` (what you hear in the indicator list), the `ComponentNames` (one name per output line), the `DisplayTypes` (how each line is drawn and heard), a set of `DefaultParameters`, and a `Calculate` method that returns one array per component, each the length of the input. It may also declare `Causality` for each component. Leave it out and every component is Undeclared: drawn and heard, but never offered to a strategy. A component declared Causal is tested when it is registered, and a claim that turns out to read ahead is refused. Saving a C# indicator compiles it and takes its name from `DisplayName`; there is no Name field and no Active or Saved word. A C# indicator imported in an older version and never run is not run at startup: it shows as not running with "it has not run since it was imported. Open it and press Save to run it". Saved C# indicators are compiled and registered again at startup before the workspace is restored, so a C# indicator on a chart comes back after a restart. One that fails is kept, marked not running with its reason, and said once, as a Pine script is. The `.atpkg` format is a zip with `manifest.json` and `source.cs`; `.atpkg` import goes through Import, and the old legacy JSON paste box is removed.
 
@@ -5887,10 +5927,10 @@ add its source once and every script that imports it runs.
 ### The Strategy Lab
 
 The Strategy Lab, the command-line research tool this project tests strategy ideas in, is not
-part of the terminal or the downloads; it lives only in the project's GitHub repository. It is
-also the only place a Pine Script strategy (a script that calls `strategy()`) runs; the Custom
-indicators window takes indicators only and says "Strategies are not supported yet." for a
-strategy.
+part of the terminal or the downloads; it lives only in the project's GitHub repository. It runs
+Pine Script strategies (scripts that call `strategy()`) the same way the Strategies window's Pine
+Script tab does, and compares them with TradingView's results; the Custom indicators window takes
+indicators only and says "Strategies are not supported yet." for a strategy.
 
 ---
 
@@ -7077,7 +7117,7 @@ first bar on screen, which is zero. Useful for comparing moves without the price
 getting in the way; the zero moves as you pan.
 
 **Pine Script.** TradingView's scripting language. The terminal runs Pine indicators you paste
-into Custom indicators; Pine strategies run only in the Strategy Lab.
+into Custom indicators; Pine strategies are backtested on the Strategies window's Pine Script tab.
 
 **Point of Control (POC).** In a volume profile, the price level that saw the most
 trading volume.

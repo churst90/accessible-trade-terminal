@@ -70,6 +70,8 @@ public partial class StrategyOutlineEditor : IDisposable
     private bool _memberFromCondition;
     private readonly Dictionary<string, string> _vals = new();
     private string? _formError;
+    // The field the form error is about: it is marked invalid, described by the error and focused.
+    private string? _errorField;
     private string? _formOpener;
     private bool _reading;
     private string? _status;
@@ -525,7 +527,7 @@ public partial class StrategyOutlineEditor : IDisposable
 
     private void OpenForm(string kind, int a, int b, bool isNew)
     {
-        _form = kind; _fa = a; _fb = b; _formIsNew = isNew; _formError = null; _vals.Clear();
+        _form = kind; _fa = a; _fb = b; _formIsNew = isNew; _formError = null; _errorField = null; _vals.Clear();
         FillValues();
         _pendingFocus = "outline-f-" + Fields().First().Key;
         Speak(FeedbackType.Info, FormTitle());
@@ -686,7 +688,7 @@ public partial class StrategyOutlineEditor : IDisposable
     private void SetVal(string key, ChangeEventArgs e)
     {
         var before = Fields().Select(f => (f.Key, f.Label)).ToList();
-        _vals[key] = e.Value?.ToString() ?? ""; _formError = null;
+        _vals[key] = e.Value?.ToString() ?? ""; _formError = null; _errorField = null;
         var after = Fields().Select(f => (f.Key, f.Label)).ToList();
         // A choice that adds or removes fields says so, since nothing else tells a screen reader user the form changed.
         var added = after.Where(a => before.All(b => b.Key != a.Key)).Select(a => a.Label).ToList();
@@ -694,6 +696,18 @@ public partial class StrategyOutlineEditor : IDisposable
         if (added.Count > 0) Speak(FeedbackType.Info, $"Now {added.Count} more {(added.Count == 1 ? "field" : "fields")}: {string.Join(", ", added)}.");
         else if (removed > 0) Speak(FeedbackType.Info, $"Now {removed} fewer {(removed == 1 ? "field" : "fields")}.");
     }
+
+    /// <summary>Notes which field <paramref name="message"/> is about and returns the message.</summary>
+    private string Bad(string fieldKey, string message)
+    {
+        _errorField = fieldKey;
+        return message;
+    }
+
+    // A field the form cannot be applied without: every number, a condition's name, and a choice
+    // that may be empty (an entry's condition, a member's signal or condition, a line to cross).
+    private bool Required(Field f) =>
+        f.Type == "number" || (_form == "condition" && f.Key == "name") || f.Key is "when" or "cond" or "signal" or "op" or "second";
 
     private bool TryNum(string key, out double d) =>
         double.TryParse(V(key), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
@@ -704,13 +718,14 @@ public partial class StrategyOutlineEditor : IDisposable
     private async Task ApplyFormAsync()
     {
         string? error = null;
+        _errorField = null;
         var o = _work!;
         string spoken = "Applied.";
         switch (_form)
         {
             case "property":
-                if (!TryNum("equity", out var eq) || eq <= 0) { error = "Notional equity must be a number above zero."; break; }
-                if (!TryInt("pyramid", out var py) || py < 1) { error = "Entries open at once must be a whole number of at least one."; break; }
+                if (!TryNum("equity", out var eq) || eq <= 0) { error = Bad("equity", "Notional equity must be a number above zero."); break; }
+                if (!TryInt("pyramid", out var py) || py < 1) { error = Bad("pyramid", "Entries open at once must be a whole number of at least one."); break; }
                 Commit(o with { Properties = o.Properties with
                 {
                     ExecutionMode = Enum.Parse<StrategyExecutionMode>(V("mode")), IsAutoActivate = V("auto") == "true",
@@ -720,13 +735,13 @@ public partial class StrategyOutlineEditor : IDisposable
                 break;
             case "condition":
                 string name = V("name").Trim();
-                if (name.Length == 0) { error = "A condition needs a name."; break; }
+                if (name.Length == 0) { error = Bad("name", "A condition needs a name."); break; }
                 if (o.Conditions.Where((_, i) => i != _fa).Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
-                { error = $"Another condition is already called {name}."; break; }
+                { error = Bad("name", $"Another condition is already called {name}."); break; }
                 double? pts = null;
                 if (V("kind") is "AtLeastPoints" or "MoreThanZeroPoints")
                 {
-                    if (!TryNum("points", out var pv)) { error = "Points needed must be a number."; break; }
+                    if (!TryNum("points", out var pv)) { error = Bad("points", "Points needed must be a number."); break; }
                     pts = pv;
                 }
                 var old = o.Conditions[_fa];
@@ -741,25 +756,25 @@ public partial class StrategyOutlineEditor : IDisposable
                 break;
             case "member":
                 var cond = o.Conditions[_fa]; var members = cond.Members.ToList();
-                if (!TryNum("points", out var points)) { error = "Points must be a number."; break; }
-                if (!TryInt("bars", out var bars) || bars < 0) { error = "Bars must be a whole number, zero or more."; break; }
+                if (!TryNum("points", out var points)) { error = Bad("points", "Points must be a number."); break; }
+                if (!TryInt("bars", out var bars) || bars < 0) { error = Bad("bars", "Bars must be a whole number, zero or more."); break; }
                 OutlineMember mem;
                 if (V("type") == "condition")
                 {
-                    if (string.IsNullOrEmpty(V("cond"))) { error = "Choose a condition."; break; }
+                    if (string.IsNullOrEmpty(V("cond"))) { error = Bad("cond", "Choose a condition."); break; }
                     mem = new OutlineMember(null, V("cond"), points, bars);
                 }
                 else
                 {
-                    if (string.IsNullOrEmpty(V("signal"))) { error = "Choose a signal."; break; }
-                    if (!Enum.TryParse<LeafOperator>(V("op"), out var op)) { error = "Choose an operator."; break; }
+                    if (string.IsNullOrEmpty(V("signal"))) { error = Bad("signal", "Choose a signal."); break; }
+                    if (!Enum.TryParse<LeafOperator>(V("op"), out var op)) { error = Bad("op", "Choose an operator."); break; }
                     double val = 0; double? val2 = null;
-                    if (_vals.ContainsKey("value") && Fields().Any(f => f.Key == "value") && !TryNum("value", out val)) { error = "Value must be a number."; break; }
-                    if (Fields().Any(f => f.Key == "value2")) { if (!TryNum("value2", out var v2)) { error = "Upper bound must be a number."; break; } val2 = v2; }
+                    if (_vals.ContainsKey("value") && Fields().Any(f => f.Key == "value") && !TryNum("value", out val)) { error = Bad("value", "Value must be a number."); break; }
+                    if (Fields().Any(f => f.Key == "value2")) { if (!TryNum("value2", out var v2)) { error = Bad("value2", "Upper bound must be a number."); break; } val2 = v2; }
                     string? second = null;
-                    if (Fields().Any(f => f.Key == "second")) { second = V("second"); if (string.IsNullOrEmpty(second)) { error = "Choose the line it crosses against."; break; } }
+                    if (Fields().Any(f => f.Key == "second")) { second = V("second"); if (string.IsNullOrEmpty(second)) { error = Bad("second", "Choose the line it crosses against."); break; } }
                     int within = 1;
-                    if (Fields().Any(f => f.Key == "within") && (!TryInt("within", out within) || within < 1)) { error = "Within the last bars must be a whole number of at least one."; break; }
+                    if (Fields().Any(f => f.Key == "within") && (!TryInt("within", out within) || within < 1)) { error = Bad("within", "Within the last bars must be a whole number of at least one."); break; }
                     var prev = cond.Members[_fm].Signal;
                     var leaf = new ConditionLeaf(prev?.Id ?? Guid.NewGuid().ToString("N")[..8], V("signal"), op, val, val2, within,
                         prev?.Score ?? 1.0, string.IsNullOrWhiteSpace(V("tf")) ? null : V("tf").Trim(), second, prev?.MinLevelStrength ?? 0.0,
@@ -771,7 +786,7 @@ public partial class StrategyOutlineEditor : IDisposable
                 spoken = "Member updated.";
                 break;
             case "entry":
-                if (string.IsNullOrEmpty(V("when"))) { error = "Choose the condition this entry waits for. Add a condition first if there is none."; break; }
+                if (string.IsNullOrEmpty(V("when"))) { error = Bad("when", "Choose the condition this entry waits for. Add a condition first if there is none."); break; }
                 var en = o.Entries[_fa];
                 Commit(OutlineEdits.ReplaceEntry(o, _fa, en with
                 {
@@ -787,9 +802,9 @@ public partial class StrategyOutlineEditor : IDisposable
                 spoken = $"{OutlinePlaces.Exit(o.Entries[_fa], _fb + 1)} updated.";
                 break;
             case "limit":
-                if (!TryNum("value", out var lv)) { error = "Value must be a number."; break; }
+                if (!TryNum("value", out var lv)) { error = Bad("value", "Value must be a number."); break; }
                 double? end = null;
-                if (V("kind") == "TradingHours") { if (!TryNum("end", out var ev)) { error = "The end must be a number of minutes."; break; } end = ev; }
+                if (V("kind") == "TradingHours") { if (!TryNum("end", out var ev)) { error = Bad("end", "The end must be a number of minutes."); break; } end = ev; }
                 Commit(OutlineEdits.ReplaceLimit(o, _fa, o.Limits[_fa] with { Kind = Enum.Parse<OutlineLimitKind>(V("kind")), Value = lv, EndValue = end }));
                 spoken = $"{OutlinePlaces.Limit(_fa + 1)} updated.";
                 break;
@@ -797,8 +812,10 @@ public partial class StrategyOutlineEditor : IDisposable
         if (error != null)
         {
             _formError = error;
+            // The app says the error itself (it may be the only voice); focus goes to the field it is about.
             Speak(FeedbackType.Error, error);
-            _pendingFocus = "outline-form-error";
+            if (_errorField != null && Fields().All(f => f.Key != _errorField)) _errorField = null;
+            _pendingFocus = _errorField != null ? "outline-f-" + _errorField : "outline-form-error";
             return;
         }
         // The change was one undo step on top of "add" when the form was for a new line; fold them.
@@ -816,28 +833,28 @@ public partial class StrategyOutlineEditor : IDisposable
             case OutlineExitKind.Stop:
                 var sk = Enum.Parse<StopSourceKind>(V("stopkind"));
                 var stop = new StopSource(sk);
-                if (sk == StopSourceKind.PercentOfPrice) { if (!TryNum("percent", out var p) || p <= 0) { error = "Percent must be a number above zero."; return null; } stop = stop with { PercentValue = p }; }
+                if (sk == StopSourceKind.PercentOfPrice) { if (!TryNum("percent", out var p) || p <= 0) { error = Bad("percent", "Percent must be a number above zero."); return null; } stop = stop with { PercentValue = p }; }
                 if (sk == StopSourceKind.AtrMultiple)
                 {
-                    if (!TryNum("atrmult", out var m) || m <= 0) { error = "ATR multiple must be a number above zero."; return null; }
-                    if (!TryInt("atrperiod", out var ap) || ap < 1) { error = "ATR period must be a whole number of at least one."; return null; }
+                    if (!TryNum("atrmult", out var m) || m <= 0) { error = Bad("atrmult", "ATR multiple must be a number above zero."); return null; }
+                    if (!TryInt("atrperiod", out var ap) || ap < 1) { error = Bad("atrperiod", "ATR period must be a whole number of at least one."); return null; }
                     stop = stop with { AtrMultiple = m, AtrPeriod = ap };
                 }
-                if (sk == StopSourceKind.BelowSwingLow) { if (!TryInt("lookback", out var lb) || lb < 1) { error = "Look back must be a whole number of at least one."; return null; } stop = stop with { LookbackBars = lb }; }
-                if (sk == StopSourceKind.Fixed) { if (!TryNum("fixed", out var fp)) { error = "Price must be a number."; return null; } stop = stop with { FixedPrice = fp }; }
+                if (sk == StopSourceKind.BelowSwingLow) { if (!TryInt("lookback", out var lb) || lb < 1) { error = Bad("lookback", "Look back must be a whole number of at least one."); return null; } stop = stop with { LookbackBars = lb }; }
+                if (sk == StopSourceKind.Fixed) { if (!TryNum("fixed", out var fp)) { error = Bad("fixed", "Price must be a number."); return null; } stop = stop with { FixedPrice = fp }; }
                 return new OutlineExit(kind, stop);
             case OutlineExitKind.Targets:
-                if (!TryNum("multiple", out var mult) || mult <= 0) { error = "The target must be a number above zero."; return null; }
+                if (!TryNum("multiple", out var mult) || mult <= 0) { error = Bad("multiple", "The target must be a number above zero."); return null; }
                 return new OutlineExit(kind, Rungs: new[] { new TpLadderRung(TargetSourceKind.RiskRewardMultiple, mult, ClosePortion: 1.0) });
             case OutlineExitKind.TrailByAtr:
-                if (!TryNum("atrmult", out var tm) || tm <= 0) { error = "ATR multiple must be a number above zero."; return null; }
-                if (!TryInt("atrperiod", out var tp) || tp < 1) { error = "ATR period must be a whole number of at least one."; return null; }
+                if (!TryNum("atrmult", out var tm) || tm <= 0) { error = Bad("atrmult", "ATR multiple must be a number above zero."); return null; }
+                if (!TryInt("atrperiod", out var tp) || tp < 1) { error = Bad("atrperiod", "ATR period must be a whole number of at least one."); return null; }
                 return new OutlineExit(kind, AtrMultiple: tm, AtrPeriod: tp);
             case OutlineExitKind.ExitOnCondition:
-                if (string.IsNullOrEmpty(V("cond"))) { error = "Choose the condition that ends the trade."; return null; }
+                if (string.IsNullOrEmpty(V("cond"))) { error = Bad("cond", "Choose the condition that ends the trade."); return null; }
                 return new OutlineExit(kind, ConditionName: V("cond"));
             case OutlineExitKind.ExitAfterBars:
-                if (!TryInt("bars", out var b) || b < 1) { error = "Bars must be a whole number of at least one."; return null; }
+                if (!TryInt("bars", out var b) || b < 1) { error = Bad("bars", "Bars must be a whole number of at least one."); return null; }
                 return new OutlineExit(kind, Bars: b);
         }
         return new OutlineExit(kind);
@@ -846,7 +863,7 @@ public partial class StrategyOutlineEditor : IDisposable
     private void CloseForm(string spoken)
     {
         string kind = _form!;
-        _form = null; _formError = null;
+        _form = null; _formError = null; _errorField = null;
         Speak(FeedbackType.StateChange, spoken);
         if (kind == "member" && _memberFromCondition) { _memberFromCondition = false; ReopenCondition(); return; }
         var s = kind switch { "property" => OutlineSection.Properties, "condition" => OutlineSection.Conditions, "entry" => OutlineSection.Entries, "exit" => OutlineSection.Exits, _ => OutlineSection.Limits };
@@ -867,7 +884,7 @@ public partial class StrategyOutlineEditor : IDisposable
             return;
         }
         bool wasNew = _formIsNew;
-        _form = null; _formError = null;
+        _form = null; _formError = null; _errorField = null;
         if (wasNew && _newBase != null) { _work = _newBase; if (_undo.Count > _newDepth) _undo.RemoveRange(_newDepth, _undo.Count - _newDepth); _check = null; Speak(FeedbackType.StateChange, "Cancelled. Nothing was added."); }
         else Speak(FeedbackType.StateChange, "Cancelled. No change.");
         var s = kind switch { "property" => OutlineSection.Properties, "condition" => OutlineSection.Conditions, "entry" => OutlineSection.Entries, "exit" => OutlineSection.Exits, _ => OutlineSection.Limits };

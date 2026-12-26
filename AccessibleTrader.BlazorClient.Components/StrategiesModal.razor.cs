@@ -127,6 +127,8 @@ public partial class StrategiesModal
         if (_askUnsaved) { await CancelUnsavedAsync(); return; }
         if (_askDelete) { await CancelDeleteAsync(); return; }
         if (_askAuto) { await CancelAutoAsync(); return; }
+        if (_pineAskUnsaved) { await CancelPineUnsavedAsync(); return; }
+        if (_pineAskDelete) { await CancelPineDeleteAsync(); return; }
         if (_editor != null && await _editor.BackOutAsync()) return;
         RequestClose();
         StateHasChanged();
@@ -156,7 +158,15 @@ public partial class StrategiesModal
 
     private void RequestClose()
     {
-        if (Guard(() => { Close(); return Task.CompletedTask; }, "closing")) return;
+        // The outline is asked about first; once it is settled, closing asks about the Pine Script tab.
+        if (Guard(() => { RequestClose(); return Task.CompletedTask; }, "closing")) return;
+        if (PineDirty)
+        {
+            string? from = _activeTab == "pine" ? null : "Closing: the Pine Script tab has unsaved changes. ";
+            _activeTab = "pine";
+            PineGuard(() => { Close(); return Task.CompletedTask; }, "closing", from);
+            return;
+        }
         Close();
     }
 
@@ -243,7 +253,8 @@ public partial class StrategiesModal
         Once(ref _spokenImport, _importMessage, _importError);
         Once(ref _spokenLibrary, _libraryMessage, _libraryError);
         Once(ref _spokenCs, _customScriptMessage, _customScriptError);
-        Once(ref _spokenPine, _pineStatus, false);
+        Once(ref _spokenPine, _pineStatus, _pineStatusError);
+        Once(ref _spokenPineBt, _pineBtMessage, _pineBtError);
     }
 
     private async Task OnTabListKeyDown(KeyboardEventArgs e)
@@ -262,15 +273,7 @@ public partial class StrategiesModal
     {
         var all = Outlines;
         if (all.Count == 0) return;
-        int current = all.Select((o, i) => (o, i)).FirstOrDefault(x => x.o.Id == _selectedId).i;
-        int next = e.Key switch
-        {
-            "ArrowDown" => Math.Min(all.Count - 1, current + 1),
-            "ArrowUp" => Math.Max(0, current - 1),
-            "Home" => 0,
-            "End" => all.Count - 1,
-            _ => -1,
-        };
+        int next = ListKeyTarget(e.Key, IndexOf(all, o => o.Id == _selectedId), all.Count);
         if (next < 0) return;
         await SelectAsync(all[next].Id);
     }
@@ -491,12 +494,304 @@ public partial class StrategiesModal
         _spokenPine = null;       // the same result twice in a row must be said twice
         var created = PineStrategy.Create(_pineSource, libraries: PineLibrary);
         _pineProblems = created.Problems;
+        _pineStatusError = created.Strategy == null;
         _pineStatus = created.Strategy != null
-            ? "No problems. This Pine strategy can run, but running it from this window is not built yet."
+            ? "No problems. This Pine strategy can run."
             : $"{created.Problems.Count} {(created.Problems.Count == 1 ? "problem" : "problems")} found.";
     }
 
-    public void Dispose() { _eventSub?.Dispose(); _closeSub?.Dispose(); }
+    // ----- the Pine Script tab's saved strategies and backtest ---------------------------------
+
+    private string _pineSelectedId = string.Empty;
+    private bool _pineStatusError;
+    private bool _pineAskDelete;
+    private bool _pineAskUnsaved;
+    private Func<Task>? _pineAfterUnsaved;
+    private string _pineUnsavedWhat = "continuing";
+    private FillRules _pineRules = FillRules.TradingView;
+    private bool _pineBtRunning;
+    // "Closing: ..." when the question was asked from another tab; shown with the question so it survives a missed speech.
+    private string? _pineUnsavedLead;
+    private PineBacktestReport? _pineReport;
+    private string? _pineBtMessage;
+    private bool _pineBtError;
+    private string? _spokenPineBt;
+
+    // A name read aloud or put on a button: a script's title can be any length.
+    private const int MaxSpokenName = 60;
+
+    private IReadOnlyList<PineStrategyRecord> PineSaved => PineStrategies.Strategies;
+
+    private PineStrategyRecord? PineSelected =>
+        string.IsNullOrEmpty(_pineSelectedId) ? null : PineSaved.FirstOrDefault(s => s.Id == _pineSelectedId);
+
+    private static string PineOptionId(string id) => "strategies-pine-option-" + id;
+
+    private bool IsPineOptionStop(string id) =>
+        (PineSelected != null ? _pineSelectedId : PineSaved.FirstOrDefault()?.Id) == id;
+
+    /// <summary>The name the list shows for <paramref name="record"/> (numbered when another has the same title), cut short for speech.</summary>
+    private string PineSpokenName(PineStrategyRecord record)
+    {
+        var all = PineSaved;
+        int i = all.Select((s, n) => (s, n)).FirstOrDefault(x => x.s.Id == record.Id).n;
+        string name = all.Count > i && all[i].Id == record.Id ? PineStrategyLibrary.DisplayNames(all)[i] : record.Name;
+        return name.Length <= MaxSpokenName ? name : name[..MaxSpokenName].TrimEnd() + "...";
+    }
+
+    /// <summary>The box holds text the saved list does not: edits to the selected strategy, or a new one not yet saved.</summary>
+    private bool PineDirty => PineSelected is { } sel ? _pineSource != sel.Source : !string.IsNullOrWhiteSpace(_pineSource);
+
+    private string? PineSaveGate() =>
+        string.IsNullOrWhiteSpace(_pineSource) ? "Nothing to save yet. Paste a Pine Script strategy." : null;
+
+    private string? PineDeleteGate() => PineSelected == null ? "Select a saved strategy first." : null;
+
+    private string? PineBacktestGate() =>
+          _pineBtRunning ? "A backtest is already running. Wait for it to finish."
+        : _pineAskUnsaved ? "Answer the unsaved changes question first."
+        : string.IsNullOrWhiteSpace(_pineSource) ? "Nothing to run yet. Paste a Pine Script strategy."
+        : (Store.State.MarketBars == null || !Store.State.MarketBars.Any()) ? "Open a chart first."
+        : null;
+
+    /// <summary>Runs <paramref name="then"/> now, or after the unsaved-changes question when the box has unsaved text.</summary>
+    private bool PineGuard(Func<Task> then, string what, string? lead = null)
+    {
+        if (!PineDirty) return false;
+        _pineAfterUnsaved = then; _pineUnsavedWhat = what; _pineUnsavedLead = lead; _pineAskUnsaved = true; _pineAskDelete = false;
+        Speak(FeedbackType.Error, lead + PineUnsavedSentence());
+        _ = FocusAsync("strategies-pine-unsaved-save");
+        return true;
+    }
+
+    private string PineUnsavedSentence() =>
+        (PineSelected is { } sel ? $"{PineSpokenName(sel)} has unsaved changes." : "The Pine Script source has not been saved.")
+        + $" Save it before {_pineUnsavedWhat}?";
+
+    private async Task CancelPineUnsavedAsync()
+    {
+        _pineAskUnsaved = false; _pineAfterUnsaved = null;
+        Speak(FeedbackType.StateChange, "Cancelled. Your changes are still there.");
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-pine-source");
+    }
+
+    private async Task PineSaveAndContinueAsync()
+    {
+        bool saved = SavePineCore();
+        if (saved && _pineStatus != null)
+        {
+            // Said now: when the question was asked by closing, the window is gone before the status
+            // line would have been read out.
+            Speak(FeedbackType.StateChange, _pineStatus);
+            _spokenPine = _pineStatus;
+        }
+        if (!saved)
+        {
+            // Not saved: nothing is lost, and the reason is in the status line.
+            _pineAskUnsaved = false; _pineAfterUnsaved = null;
+            StateHasChanged();
+            await Task.Yield();
+            await FocusAsync("strategies-pine-source");
+            return;
+        }
+        await ContinueAfterPineUnsavedAsync();
+    }
+
+    private async Task PineDiscardAndContinueAsync()
+    {
+        _pineSource = PineSelected?.Source ?? string.Empty;
+        await ContinueAfterPineUnsavedAsync();
+    }
+
+    private async Task ContinueAfterPineUnsavedAsync()
+    {
+        var then = _pineAfterUnsaved;
+        _pineAskUnsaved = false; _pineAfterUnsaved = null;
+        if (then != null) await then();
+    }
+
+    private async Task OnPineListKeyDown(KeyboardEventArgs e)
+    {
+        var all = PineSaved;
+        if (all.Count == 0) return;
+        int next = ListKeyTarget(e.Key, IndexOf(all, s => s.Id == _pineSelectedId), all.Count);
+        if (next < 0) return;
+        await SelectPineAsync(all[next].Id);
+    }
+
+    /// <summary>
+    /// The row a key moves a saved list to, or -1 for a key the list leaves alone. With nothing chosen
+    /// (<paramref name="current"/> -1) the first row holds the tab stop: Down, Enter and Space choose it.
+    /// Until 2026-12-26 "not found" read as the first row, so Down went to the second and the first
+    /// could not be reached from the keyboard.
+    /// </summary>
+    internal static int ListKeyTarget(string key, int current, int count) => key switch
+    {
+        "ArrowDown" => Math.Min(count - 1, current + 1),
+        "ArrowUp" => Math.Max(0, current - 1),
+        "Home" => 0,
+        "End" => count - 1,
+        "Enter" or " " when current < 0 => 0,
+        _ => -1,
+    };
+
+    private static int IndexOf<T>(IReadOnlyList<T> list, Func<T, bool> match)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (match(list[i])) return i;
+        return -1;
+    }
+
+    private async Task SelectPineAsync(string id)
+    {
+        if (id != _pineSelectedId && PineGuard(() => SelectPineAsync(id), "opening another strategy")) return;
+        if (id != _pineSelectedId && PineSaved.FirstOrDefault(s => s.Id == id) is { } record)
+        {
+            _pineSource = record.Source;
+            _pineProblems = Array.Empty<string>();
+            _pineStatus = null;
+        }
+        _pineSelectedId = id;
+        _pineAskDelete = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync(PineOptionId(id));
+    }
+
+    private async Task NewPineAsync()
+    {
+        if (PineGuard(NewPineAsync, "starting a new one")) return;
+        _pineSelectedId = string.Empty;
+        _pineSource = string.Empty;
+        _pineProblems = Array.Empty<string>();
+        _pineAskDelete = false;
+        _spokenPine = null;
+        _pineStatusError = false;
+        _pineStatus = "New strategy. Paste a Pine strategy in the source box.";
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-pine-source");
+    }
+
+    private void SavePine() => SavePineCore();
+
+    private bool SavePineCore()
+    {
+        _spokenPine = null;
+        var result = PineStrategies.Save(PineSelected?.Id, _pineSource);
+        if (result.Record is not { } saved)
+        {
+            _pineStatusError = true;
+            _pineStatus = result.Error;
+            return false;
+        }
+        _pineSelectedId = saved.Id;
+        _pineStatusError = false;
+        _pineStatus = $"{(result.Updated ? "Updated" : "Saved")} {PineSpokenName(saved)}.";
+        return true;
+    }
+
+    // The tick as the prices showed it, "0.01" and not a price format's "0.010000".
+    private static string TickText(double tick) =>
+        double.IsNaN(tick) ? "unknown"
+        : $"{((decimal)tick).ToString(System.Globalization.CultureInfo.InvariantCulture)}, estimated from the chart's prices";
+
+    private string PineDeleteSentence() =>
+        PineSelected is { } sel ? $"Delete {PineSpokenName(sel)} for good? This cannot be undone." : "";
+
+    private async Task AskPineDeleteAsync()
+    {
+        _pineAskDelete = true;
+        _pineAskUnsaved = false;
+        StateHasChanged();
+        await Task.Yield();
+        Speak(FeedbackType.Error, PineDeleteSentence());
+        await FocusAsync("strategies-pine-delete-cancel");
+    }
+
+    private async Task CancelPineDeleteAsync()
+    {
+        _pineAskDelete = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync("strategies-pine-delete");
+    }
+
+    private async Task ConfirmPineDeleteAsync()
+    {
+        if (PineSelected is not { } sel) return;
+        string name = PineSpokenName(sel);
+        _pineAskDelete = false;
+        _spokenPine = null;
+        if (PineStrategies.Delete(sel.Id))
+        {
+            _pineSelectedId = string.Empty;
+            _pineSource = string.Empty;
+            _pineProblems = Array.Empty<string>();
+            _pineStatusError = false;
+            _pineStatus = PineSaved.Count > 0 ? $"Deleted {name}." : $"Deleted {name}. There are no saved Pine strategies.";
+        }
+        else
+        {
+            _pineStatusError = true;
+            _pineStatus = $"{name} could not be deleted.";
+        }
+        StateHasChanged();
+        await Task.Yield();
+        await FocusAsync(PineSaved.Count > 0 ? PineOptionId(PineSelected?.Id ?? PineSaved[0].Id) : "strategies-pine-new");
+    }
+
+    /// <summary>
+    /// Runs the source in the box, saved or not, over the chart's bars. Focus stays on the button; the
+    /// result is shown under Results and said once.
+    /// </summary>
+    private async Task RunPineBacktestAsync()
+    {
+        _pineBtRunning = true;
+        _pineReport = null;
+        _pineBtMessage = null;
+        _spokenPineBt = null;     // the same result twice in a row must be said twice
+        Speak(FeedbackType.Info, "Running backtest.");
+        StateHasChanged();
+        try
+        {
+            string source = _pineSource;
+            var bars = Store.State.MarketBars.ToList();
+            string timeframe = Store.State.Identity.Timeframe;
+            var rules = _pineRules;
+            var outcome = await Task.Run(() => PineStrategyBacktest.Run(source, bars, timeframe, rules, PineLibrary));
+            _pineReport = outcome.Report;
+            _pineBtMessage = outcome.Message;
+            _pineBtError = !outcome.Ok;
+            if (!outcome.Ok && outcome.Problems.Count > 0)
+            {
+                _pineProblems = outcome.Problems;
+                _pineStatus = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            _pineBtMessage = $"Backtest failed: {ex.Message}";
+            _pineBtError = true;
+        }
+        finally
+        {
+            _pineBtRunning = false;
+            StateHasChanged();
+        }
+    }
+
+    // Another window (or another tab of the browser terminal) saved or deleted a Pine strategy.
+    private void OnPineStrategiesChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        _eventSub?.Dispose();
+        _closeSub?.Dispose();
+        PineStrategies.Changed -= OnPineStrategiesChanged;
+    }
 
     // ── Strategy import state ────────────────────────────────────────────────
     private string _importPasted = string.Empty;

@@ -51,6 +51,7 @@ public class OutlineKeyCarveOutScanTests
         Assert.True(at > 0, "keyboard.js has no scroll guard for options in the outline and the saved list.");
         string block = js.Substring(at, 600);
         Assert.Contains("#strategies-saved-list", block);
+        Assert.Contains("#strategies-pine-list", block);
         Assert.Contains("data-owns-keys=\"outline\"", block);
         foreach (var key in new[] { "' '", "'PageUp'", "'PageDown'", "'Home'", "'End'" }) Assert.Contains(key, block);
         int cancel = block.IndexOf("e.preventDefault()", StringComparison.Ordinal);

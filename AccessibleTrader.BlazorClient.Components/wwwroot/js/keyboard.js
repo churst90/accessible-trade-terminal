@@ -617,7 +617,7 @@ window.accessibleTrader = {
             // StrategiesWindowKeyBrowserTests red; removing PageDown alone does not (see above).
             if (!e.ctrlKey && !e.altKey && !e.metaKey && e.target.closest &&
                 e.target.closest('[role="option"]') &&
-                e.target.closest('[data-owns-keys="outline"], #strategies-saved-list') &&
+                e.target.closest('[data-owns-keys="outline"], #strategies-saved-list, #strategies-pine-list') &&
                 (e.key === ' ' || e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Home' || e.key === 'End')) {
                 e.preventDefault();
                 return;

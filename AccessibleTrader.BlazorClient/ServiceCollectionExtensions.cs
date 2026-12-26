@@ -352,6 +352,7 @@ namespace AccessibleTrader.BlazorClient
             // AppStartupService before the workspace restores.
             services.AddSingleton<AccessibleTrader.Core.PineScript.Host.PineScriptStore>();
             services.AddSingleton<AccessibleTrader.Core.PineScript.Host.PineScriptLibrary>();
+            services.AddSingleton<AccessibleTrader.Core.PineScript.Host.PineStrategyLibrary>();
             services.AddSingleton<AccessibleTrader.Core.Services.CSharpIndicatorLibrary>();
 
             services.AddSingleton<IIndicatorService, IndicatorService>();

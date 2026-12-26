@@ -3,6 +3,7 @@
 @using AccessibleTrader.Sdk.Strategies
 @using AccessibleTrader.Core.Services.Strategies
 @using AccessibleTrader.Core.Strategies.Outline
+@using AccessibleTrader.Core.PineScript.Host
 @using AccessibleTrader.BlazorClient.Services
 @using Microsoft.AspNetCore.Components.Web
 @inject IStrategyModalCoordinator Coordinator
@@ -11,6 +12,7 @@
 @inject IWorkspaceStore Store
 @inject IEventBus EventBus
 @inject AccessibleTrader.Core.PineScript.Host.PineScriptLibrary PineLibrary
+@inject AccessibleTrader.Core.PineScript.Host.PineStrategyLibrary PineStrategies
 @inject DemoPolicy Demo
 @inject IJSRuntime JSRuntime
 @inject AccessibleTrader.Core.Services.Strategies.ILabRunner LabRunner
@@ -128,11 +130,12 @@
 
 
                 <h3>Backtest settings</h3>
+                <p id="bt-size-note" style="font-size:0.85rem; color: var(--text-muted);">Trade size comes from the strategy itself. Starting Capital is the account balance that percent-of-equity sizing, return and drawdown are measured from.</p>
                 <div role="group" aria-label="Backtest settings" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
 
                     <div>
                         <label for="bt-capital">Starting Capital:</label>
-                        <input id="bt-capital" type="number" step="any" min="1"
+                        <input id="bt-capital" type="number" step="any" min="1" aria-describedby="bt-size-note"
                                value="@_btCapital"
                                @onchange="e => double.TryParse(e.Value?.ToString(), out _btCapital)" />
                     </div>
@@ -241,7 +244,7 @@
                             <p style="margin:2px 0;"><strong>Trades:</strong> @m.TotalSignals</p>
                             <p style="margin:2px 0;"><strong>Win Rate:</strong> @(m.TotalSignals == 0 ? "-" : m.WinRate.ToString("P1"))</p>
                             <p style="margin:2px 0;"><strong>Total P&amp;L:</strong> @PriceFormatter.FormatPnL(m.TotalPnL)</p>
-                            <p style="margin:2px 0;"><strong>Max Drawdown:</strong> @m.MaxDrawdown.ToString("P2")</p>
+                            <p style="margin:2px 0;"><strong>Max Drawdown, including open trades:</strong> @m.MaxDrawdown.ToString("P2")</p>
                             <p style="margin:2px 0;"><strong>Sharpe Ratio:</strong> @(double.IsNaN(m.SharpeRatio) ? "-" : m.SharpeRatio.ToString("F2"))</p>
                             @if (_btResult.EvaluatedBars > 0)
                             {
@@ -361,23 +364,140 @@
 
             <section id="strategies-panel-pine" role="tabpanel" aria-labelledby="strategies-tab-pine"
                      hidden="@(_activeTab != "pine")" style="margin-top:20px;">
-                <h3>Pine Script strategy</h3>
-                <p style="color: var(--text-muted);">Paste a Pine Script strategy and check it. Checking reports what this app cannot run yet. Running a Pine strategy from this window is not built yet.</p>
+                <h3 id="strategies-pine-saved-heading">Saved Pine strategies</h3>
+                @if (PineSaved.Count == 0)
+                {
+                    <p id="strategies-pine-empty" style="color: var(--text-muted);">No saved Pine strategies yet. Paste one below and press Save.</p>
+                }
+                else
+                {
+                    var pineNames = PineStrategyLibrary.DisplayNames(PineSaved);
+                    <div role="listbox" id="strategies-pine-list" aria-labelledby="strategies-pine-saved-heading"
+                         @onkeydown="OnPineListKeyDown">
+                        @for (int i = 0; i < PineSaved.Count; i++)
+                        {
+                            var ps = PineSaved[i];
+                            <div role="option" @key="ps.Id" id="@PineOptionId(ps.Id)" tabindex="@(IsPineOptionStop(ps.Id) ? "0" : "-1")"
+                                 aria-selected="@(ps.Id == _pineSelectedId ? "true" : "false")"
+                                 @onclick="() => SelectPineAsync(ps.Id)"
+                                 style="padding:4px 8px; cursor:pointer; @(ps.Id == _pineSelectedId ? SelectedStyle : "border-left:4px solid transparent;")">@pineNames[i]</div>
+                        }
+                    </div>
+                }
+                <div role="group" aria-label="Saved Pine strategies actions" style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;">
+                    <button type="button" id="strategies-pine-new" @onclick="NewPineAsync">New</button>
+                    <GatedButton ElementId="strategies-pine-delete" OnClick="AskPineDeleteAsync" Gate="PineDeleteGate">Delete</GatedButton>
+                </div>
+                @if (_pineAskUnsaved)
+                {
+                    <div role="group" aria-label="Unsaved changes" id="strategies-pine-unsaved-question">
+                        <p id="strategies-pine-unsaved-text">@_pineUnsavedLead@PineUnsavedSentence()</p>
+                        <button type="button" id="strategies-pine-unsaved-save" aria-describedby="strategies-pine-unsaved-text" @onclick="PineSaveAndContinueAsync">Save and continue</button>
+                        <button type="button" id="strategies-pine-unsaved-discard" @onclick="PineDiscardAndContinueAsync">Discard changes</button>
+                        <button type="button" id="strategies-pine-unsaved-cancel" aria-label="Cancel and keep editing" @onclick="CancelPineUnsavedAsync">Cancel</button>
+                    </div>
+                }
+                @if (_pineAskDelete && PineSelected is { } pdel)
+                {
+                    <div role="group" aria-label="Delete Pine strategy" id="strategies-pine-delete-question">
+                        <p id="strategies-pine-delete-text">@PineDeleteSentence()</p>
+                        <button type="button" id="strategies-pine-delete-cancel" aria-describedby="strategies-pine-delete-text" aria-label="Cancel, do not delete the strategy" @onclick="CancelPineDeleteAsync">Cancel</button>
+                        <button type="button" id="strategies-pine-delete-confirm" @onclick="ConfirmPineDeleteAsync">Delete @PineSpokenName(pdel)</button>
+                    </div>
+                }
+
                 <label for="strategies-pine-source">Pine Script source</label>
                 <textarea id="strategies-pine-source" rows="12" style="width:100%; font-family:monospace;"
                           @bind="_pineSource" @bind:event="oninput"></textarea>
-                <div role="group" aria-label="Strategy actions" style="margin-top:8px;">
+                <fieldset aria-describedby="strategies-pine-rules-hint" style="border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; margin-top:8px;">
+                    <legend>Fill rules</legend>
+                    <p id="strategies-pine-rules-hint" style="margin:0 0 6px; font-size:0.85rem; color: var(--text-muted);">TradingView's rules match its Strategy Tester. This terminal's rules fill more like a live market: stops fill at the stop price or worse.</p>
+                    <div>
+                        <input type="radio" id="strategies-pine-rules-tv" name="strategies-pine-rules" checked="@(_pineRules == FillRules.TradingView)" @onchange="() => _pineRules = FillRules.TradingView" />
+                        <label for="strategies-pine-rules-tv">TradingView's fill rules</label>
+                    </div>
+                    <div>
+                        <input type="radio" id="strategies-pine-rules-terminal" name="strategies-pine-rules" checked="@(_pineRules == FillRules.Terminal)" @onchange="() => _pineRules = FillRules.Terminal" />
+                        <label for="strategies-pine-rules-terminal">This terminal's fill rules</label>
+                    </div>
+                </fieldset>
+                <div role="group" aria-label="Strategy actions" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
                     <GatedButton ElementId="strategies-pine-check" OnClick="CheckPine" Gate="PineCheckGate">Check</GatedButton>
+                    <GatedButton ElementId="strategies-pine-save" OnClick="SavePine" Gate="PineSaveGate">Save</GatedButton>
+                    <GatedButton ElementId="strategies-pine-run-backtest" class="primary" OnClick="RunPineBacktestAsync" Gate="PineBacktestGate">@(_pineBtRunning ? "Running backtest..." : "Run backtest")</GatedButton>
                 </div>
-                @if (!string.IsNullOrEmpty(_pineStatus))
-                {
-                    <p id="strategies-pine-status">@_pineStatus</p>
-                }
+                <p id="strategies-pine-settings-note" style="color: var(--text-muted); font-size:0.85rem;">Capital, order size and commission come from the script's strategy() line, as on TradingView. The Builder's backtest settings do not apply here.</p>
+                <p id="strategies-pine-status">@_pineStatus</p>
                 @if (_pineProblems.Count > 0)
                 {
                     <ul id="strategies-pine-problems">
                         @foreach (var p in _pineProblems) { <li>@p</li> }
                     </ul>
+                }
+
+                <h3 id="strategies-pine-results-heading">Results</h3>
+                @if (!_pineBtRunning && string.IsNullOrEmpty(_pineBtMessage) && _pineReport == null)
+                {
+                    <p id="strategies-pine-results-empty" style="color: var(--text-muted);">No results yet. Run a backtest to see them here.</p>
+                }
+                <p id="strategies-pine-bt-status">@_pineBtMessage</p>
+                @if (_pineReport is { } pr)
+                {
+                    var pm = pr.Metrics;
+                    <div style="font-size: 0.9rem;">
+                        <p style="margin:2px 0;"><strong>Trades:</strong> @pm.TotalSignals</p>
+                        <p style="margin:2px 0;"><strong>Percent profitable:</strong> @(pm.TotalSignals == 0 ? "-" : pm.WinRate.ToString("P1"))</p>
+                        <p style="margin:2px 0;"><strong>Net profit:</strong> @PriceFormatter.FormatPnL(pm.TotalPnL)</p>
+                        <p style="margin:2px 0;"><strong>Max drawdown, including open trades:</strong> @pm.MaxDrawdown.ToString("P2")</p>
+                        <p style="margin:2px 0;"><strong>Profit factor:</strong> @(double.IsNaN(pr.ProfitFactor) ? "-" : pr.ProfitFactor.ToString("F2"))</p>
+                        <p style="margin:2px 0;"><strong>Bars used:</strong> @pr.BarsUsed</p>
+                        <p style="margin:2px 0;"><strong>Tick size:</strong> @TickText(pr.Mintick)</p>
+                        <p style="margin:2px 0;"><strong>Fill rules used:</strong> @(pr.RulesUsed == FillRules.TradingView ? "TradingView's" : "This terminal's")</p>
+                    </div>
+                    @if (pr.Notes.Count > 0)
+                    {
+                        <h4 id="strategies-pine-notes-heading">Notes</h4>
+                        <ul id="strategies-pine-notes">
+                            @foreach (var n in pr.Notes) { <li>@n</li> }
+                        </ul>
+                    }
+                    @if (pr.Trades.Count == 0)
+                    {
+                        <p id="strategies-pine-no-trades">No trades.</p>
+                    }
+                    else
+                    {
+                        <details style="margin-top: 12px;">
+                            <summary style="cursor: pointer; font-weight: 600;"><h4 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Trade Log (@pr.Trades.Count @(pr.Trades.Count == 1 ? "row" : "rows"))</h4></summary>
+                            <div style="max-height: 200px; overflow-y: auto; margin-top: 8px;">
+                                <table id="strategies-pine-trades" style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                                    <thead>
+                                        <tr style="border-bottom: 1px solid var(--border-color);">
+                                            <th scope="col" style="text-align: left; padding: 3px 6px;">Entry</th>
+                                            <th scope="col" style="text-align: left; padding: 3px 6px;">Side</th>
+                                            <th scope="col" style="text-align: right; padding: 3px 6px;">Entry $</th>
+                                            <th scope="col" style="text-align: right; padding: 3px 6px;">Exit $</th>
+                                            <th scope="col" style="text-align: right; padding: 3px 6px;">P&amp;L</th>
+                                            <th scope="col" style="text-align: left; padding: 3px 6px;">Exit Reason</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var t in pr.Trades)
+                                        {
+                                            <tr style="border-bottom: 1px solid #2a2a2a; color: @(t.PnL.HasValue && t.PnL.Value >= 0 ? "#4a4" : "#f66");">
+                                                <td style="padding: 3px 6px;">@t.EntryTime.ToString("MM/dd HH:mm")</td>
+                                                <td style="padding: 3px 6px;">@t.Side</td>
+                                                <td style="padding: 3px 6px; text-align: right;">@PriceFormatter.FormatPrice(t.EntryPrice)</td>
+                                                <td style="padding: 3px 6px; text-align: right;">@(t.ExitPrice.HasValue ? PriceFormatter.FormatPrice(t.ExitPrice.Value) : "-")</td>
+                                                <td style="padding: 3px 6px; text-align: right;">@(t.PnL.HasValue ? PriceFormatter.FormatPnL(t.PnL.Value) : "-")</td>
+                                                <td style="padding: 3px 6px;">@t.ExitReason</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    }
                 }
             </section>
 
@@ -662,6 +782,7 @@ public class MyStrategy : BaseStrategy
     protected override void OnInitialized()
     {
         _eventSub = EventBus.Subscribe<OpenStrategiesEvent>(_ => InvokeAsync(ShowAsync));
+        PineStrategies.Changed += OnPineStrategiesChanged;
         _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
         {
             if (!_isVisible || e.ModalName != "Strategies") return;

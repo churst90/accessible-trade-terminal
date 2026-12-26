@@ -384,6 +384,7 @@ namespace AccessibleTrader.WebHost
             // AppStartupService before the workspace restores.
             services.AddScoped<AccessibleTrader.Core.PineScript.Host.PineScriptStore>();
             services.AddScoped<AccessibleTrader.Core.PineScript.Host.PineScriptLibrary>();
+            services.AddScoped<AccessibleTrader.Core.PineScript.Host.PineStrategyLibrary>();
             services.AddScoped<AccessibleTrader.Core.Services.CSharpIndicatorLibrary>();
 
             services.AddScoped<IIndicatorService, IndicatorService>();

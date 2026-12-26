@@ -72,7 +72,10 @@ public class StrategiesModalTests
         public Task<(BacktestResult? Result, StrategyCoordinatorResult Status)> RunBacktestAsync(
             string specId, IReadOnlyList<Ohlcv> data, BacktestConfig config, WorkspaceState state) =>
             Task.FromResult<(BacktestResult?, StrategyCoordinatorResult)>(
-                (null, StrategyCoordinatorResult.Ok("")));
+                (BacktestResult, StrategyCoordinatorResult.Ok("")));
+
+        /// <summary>What a Builder backtest returns; none unless a test sets one.</summary>
+        public BacktestResult? BacktestResult { get; set; }
 
         public Task<StrategyCoordinatorResult> CompileAndAddStrategyAsync(string code, StrategyExecutionMode execMode) =>
             Task.FromResult(StrategyCoordinatorResult.Ok(CompileMessage));
@@ -166,9 +169,12 @@ public class StrategiesModalTests
         catalog.All.Returns(new List<SignalDescriptor>());
         ctx.Services.AddSingleton(catalog);
         // The Pine tab checks a strategy against the saved libraries it may import.
+        var pineStore = new AccessibleTrader.Core.PineScript.Host.PineScriptStore(new TempPaths(TestTemp.NewDir("att-strategies-pine-")));
+        ctx.Services.AddSingleton(pineStore);
         ctx.Services.AddSingleton(new AccessibleTrader.Core.PineScript.Host.PineScriptLibrary(
-            new AccessibleTrader.Core.PineScript.Host.PineScriptStore(new TempPaths(TestTemp.NewDir("att-strategies-pine-"))),
-            new AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry(), bus));
+            pineStore, new AccessibleTrader.Core.Services.Indicators.RuntimeIndicatorRegistry(), bus));
+        // ...and saves Pine strategies beside them.
+        ctx.Services.AddSingleton(new AccessibleTrader.Core.PineScript.Host.PineStrategyLibrary(pineStore));
         // Lab tab (Part: in-app research harness) injects ILabRunner.
         ctx.Services.AddSingleton(NSubstitute.Substitute.For<AccessibleTrader.Core.Services.Strategies.ILabRunner>());
         // The modal calls JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", ...)
@@ -652,6 +658,21 @@ public class StrategiesModalTests
         Assert.Equal("true", opts[1].GetAttribute("aria-selected"));
         Assert.Equal("0", opts[1].GetAttribute("tabindex"));
         Assert.Equal("-1", opts[0].GetAttribute("tabindex"));
+    }
+
+    // Review 2026-12-26: with nothing chosen yet (the window just opened), Down went to the second
+    // strategy, because "not found" read as the first one's index, and Enter chose nothing.
+    [Fact]
+    public void StrategiesModal_WithNothingChosen_DownAndEnterChooseTheFirst()
+    {
+        var seeds = StrategyCatalogue.AllSpecs().Take(3).ToList();
+        foreach (var key in new[] { "ArrowDown", "Enter", " " })
+        {
+            var (ctx, _, _, _, bus) = BuildContext(seededLibrary: seeds);
+            var cut = OpenModal(ctx, bus);
+            cut.Find("[role=listbox]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = key });
+            Assert.Equal("true", cut.FindAll("[role=option]")[0].GetAttribute("aria-selected"));
+        }
     }
 
     /// <summary>The window markup holds no native disabled, no live regions and a named tablist.</summary>

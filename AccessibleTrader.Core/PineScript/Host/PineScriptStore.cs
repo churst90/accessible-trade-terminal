@@ -18,9 +18,14 @@ public sealed record PineLibraryRecord(string User, string Name, int Version, st
     public string Path => PineLibrarySourceMap.Key(User, Name, Version);
 }
 
-// Libraries were added after version 1 without changing it: an older terminal ignores the list, though
-// it drops it if it saves a script (written in CHANGES).
-internal sealed record PineScriptDocument(int Version, List<PineScriptRecord> Scripts, List<PineLibraryRecord>? Libraries = null);
+/// <summary>One Pine strategy as saved from the Strategies window: the source the user pasted and the
+/// name its <c>strategy()</c> line gave it when it was last saved.</summary>
+public sealed record PineStrategyRecord(string Id, string Name, string Source, DateTime AddedUtc, DateTime UpdatedUtc);
+
+// Libraries and strategies were added after version 1 without changing it: an older terminal ignores the
+// lists, though it drops them if it saves a script (written in CHANGES).
+internal sealed record PineScriptDocument(int Version, List<PineScriptRecord> Scripts, List<PineLibraryRecord>? Libraries = null,
+    List<PineStrategyRecord>? Strategies = null);
 
 /// <summary>
 /// The imported-scripts file, <c>pine-scripts.json</c> under the app-data directory: per user on
@@ -57,36 +62,49 @@ public sealed class PineScriptStore
 
     public IReadOnlyList<PineScriptRecord> Load()
     {
-        lock (_gate) return ReadUnlocked(out _, out _);
+        lock (_gate) return ReadUnlocked(out _, out _, out _);
     }
 
     public IReadOnlyList<PineLibraryRecord> LoadLibraries()
     {
         lock (_gate)
         {
-            ReadUnlocked(out _, out var libraries);
+            ReadUnlocked(out _, out var libraries, out _);
             return libraries;
+        }
+    }
+
+    public IReadOnlyList<PineStrategyRecord> LoadStrategies()
+    {
+        lock (_gate)
+        {
+            ReadUnlocked(out _, out _, out var strategies);
+            return strategies;
         }
     }
 
     /// <summary>Writes the whole list of scripts, keeping the libraries. Returns false, writing nothing,
     /// when the existing file could not be read: a read error must never turn into an empty list that
     /// overwrites the scripts.</summary>
-    public bool Save(IReadOnlyList<PineScriptRecord> scripts) => Write(scripts, null);
+    public bool Save(IReadOnlyList<PineScriptRecord> scripts) => Write(scripts, null, null);
 
     /// <summary>Writes the whole list of libraries, keeping the scripts; false as for <see cref="Save"/>.</summary>
-    public bool SaveLibraries(IReadOnlyList<PineLibraryRecord> libraries) => Write(null, libraries);
+    public bool SaveLibraries(IReadOnlyList<PineLibraryRecord> libraries) => Write(null, libraries, null);
 
-    private bool Write(IReadOnlyList<PineScriptRecord>? scripts, IReadOnlyList<PineLibraryRecord>? libraries)
+    /// <summary>Writes the whole list of Pine strategies, keeping the rest; false as for <see cref="Save"/>.</summary>
+    public bool SaveStrategies(IReadOnlyList<PineStrategyRecord> strategies) => Write(null, null, strategies);
+
+    private bool Write(IReadOnlyList<PineScriptRecord>? scripts, IReadOnlyList<PineLibraryRecord>? libraries,
+        IReadOnlyList<PineStrategyRecord>? strategies)
     {
         lock (_gate)
         {
-            var oldScripts = ReadUnlocked(out bool readable, out var oldLibraries);
+            var oldScripts = ReadUnlocked(out bool readable, out var oldLibraries, out var oldStrategies);
             if (!readable) return false;
             try
             {
                 var doc = new PineScriptDocument(CurrentVersion, (scripts ?? oldScripts).ToList(),
-                    (libraries ?? oldLibraries).ToList());
+                    (libraries ?? oldLibraries).ToList(), (strategies ?? oldStrategies).ToList());
                 string json = JsonSerializer.Serialize(doc, Options);
                 AtomicFile.WriteAllText(_filepath, json);
                 return true;
@@ -99,10 +117,12 @@ public sealed class PineScriptStore
         }
     }
 
-    private List<PineScriptRecord> ReadUnlocked(out bool ok, out List<PineLibraryRecord> libraries)
+    private List<PineScriptRecord> ReadUnlocked(out bool ok, out List<PineLibraryRecord> libraries,
+        out List<PineStrategyRecord> strategies)
     {
         ok = true;
         libraries = new();
+        strategies = new();
         try
         {
             if (!File.Exists(_filepath)) return new();
@@ -113,6 +133,11 @@ public sealed class PineScriptStore
                 .Where(l => l is not null && !string.IsNullOrWhiteSpace(l.User) && !string.IsNullOrWhiteSpace(l.Name) && l.Version > 0)
                 .GroupBy(l => l.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
                 .Select(l => l with { Source = l.Source ?? "" })
+                .ToList();
+            strategies = (doc?.Strategies ?? new())
+                .Where(s => s is not null && !string.IsNullOrEmpty(s.Id) && PineIndicatorProvider.IsValidScriptId(s.Id))
+                .GroupBy(s => s.Id, StringComparer.Ordinal).Select(g => g.First())
+                .Select(s => s with { Name = s.Name ?? "", Source = s.Source ?? "" })
                 .ToList();
             return (doc?.Scripts ?? new())
                 .Where(s => s is not null && !string.IsNullOrEmpty(s.Id) && PineIndicatorProvider.IsValidScriptId(s.Id))

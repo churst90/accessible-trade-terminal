@@ -251,6 +251,54 @@ public class StrategiesOutlineEditorTests
         Assert.Contains("Value must be a number.", r.Spoken);
     }
 
+    // S7 (2026-12-26): the field a form error is about is marked invalid, described by the error,
+    // and focused; the mark goes when the field is changed. Shown on the code before: focus went to
+    // the error paragraph and no field carried aria-invalid.
+    [Fact]
+    public void A_bad_number_marks_its_field_invalid_and_focuses_it()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Limits", "Enter");
+        r.Cut.Find("#outline-f-value").Change("lots");
+        r.Cut.Find("#outline-form").Submit();
+        var field = r.Cut.Find("#outline-f-value");
+        Assert.Equal("true", field.GetAttribute("aria-invalid"));
+        Assert.Equal("outline-form-error", field.GetAttribute("aria-describedby"));
+        Assert.Equal("outline-f-value", Focused(r).Last());
+        Assert.Null(r.Cut.Find("#outline-f-kind").GetAttribute("aria-invalid"));
+
+        r.Cut.Find("#outline-f-value").Change("3");
+        Assert.Null(r.Cut.Find("#outline-f-value").GetAttribute("aria-invalid"));
+        Assert.Null(r.Cut.Find("#outline-f-value").GetAttribute("aria-describedby"));
+        Assert.Empty(r.Cut.FindAll("#outline-form-error"));
+    }
+
+    [Fact]
+    public void Only_the_first_bad_field_is_marked()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Conditions", "Enter");
+        r.Cut.Find("#outline-f-name").Change("");
+        r.Cut.Find("#outline-form").Submit();
+        Assert.Equal("true", r.Cut.Find("#outline-f-name").GetAttribute("aria-invalid"));
+        Assert.Equal("outline-f-name", Focused(r).Last());
+        Assert.Single(r.Cut.FindAll("[aria-invalid=true]"));
+        Assert.Contains("A condition needs a name.", r.Spoken);
+    }
+
+    [Fact]
+    public void Fields_the_form_needs_say_they_are_required()
+    {
+        var r = Open();
+        Key(r, "#outline-list-Limits", "Enter");
+        Assert.Equal("true", r.Cut.Find("#outline-f-value").GetAttribute("aria-required"));
+        Assert.Null(r.Cut.Find("#outline-f-kind").GetAttribute("aria-required"));
+        r.Cut.Find("#outline-form-cancel").Click();
+        Key(r, "#outline-list-Conditions", "Enter");
+        Assert.Equal("true", r.Cut.Find("#outline-f-name").GetAttribute("aria-required"));
+        Assert.Null(r.Cut.Find("#outline-f-note").GetAttribute("aria-required"));
+    }
+
     [Fact]
     public void Members_can_be_added_removed_and_moved_from_the_condition_form()
     {

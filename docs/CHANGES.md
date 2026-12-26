@@ -4,6 +4,49 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Strategies window: a Pine Script tab with saved strategies and a backtest** (2026-12-26, Cody's
+  answer that day, item 4; not heard). The tab keeps a list of saved Pine strategies (in
+  `pine-scripts.json` beside the imported indicators, `PineStrategyLibrary`), named by the title in each
+  script's `strategy()` line; two with the same title read "Breakout" and "Breakout (2)", and one with no
+  literal title is "Untitled strategy 1". New, Delete (with a question), Check, Save and Run backtest. A
+  strategy is saved as pasted, problems and all, if it parses and declares `strategy(...)`. Moving to
+  another strategy, starting a new one, deleting, or closing the window with unsaved text asks first
+  (Save and continue, Discard changes, Cancel); closing from another tab moves to the Pine Script tab to
+  ask, and the sentence starts "Closing: the Pine Script tab has unsaved changes." Run backtest runs the
+  script over the chart's bars as the Strategy Lab's `pine-strategy` command does
+  (`PineStrategyBacktest`): the script's `strategy()` line sets the capital, the size and the costs, and
+  the fill rules on the tab (the same set the Builder offers) set the fills. Results: trades, percent
+  profitable, net profit or loss, profit factor, maximum drawdown including open trades, the bars and the
+  tick used, notes, and a Trade Log. The same day, from Cody's item 3, the Builder's results say what
+  sets the size (the plan's size, not the starting capital) and label the drawdown "including open
+  trades". Also S7 (deferred 2026-12-24): a Builder form whose apply fails now marks the field at fault
+  (`aria-invalid`, described by the error, focus moved to it; only the first bad field; cleared on the
+  next change), and the fields a form needs carry `aria-required`. The accessibility lead reviewed the
+  tab twice; the second review (no Must findings) gave four fixes: with nothing chosen, Down went to the
+  second saved strategy and Enter chose nothing, in both saved lists (the Builder's had the same fault:
+  "not found" read as the first row); "Save and continue" on a close question closed in silence (now
+  says "Saved Breakout." first); the unsaved question's text, including the "Closing:" lead, is now on
+  screen and describes the Save button; and "No results yet" no longer shows while a backtest runs.
+  Tests: 14 in `PineStrategyListTests`, 22 in `StrategiesPineTabTests`, three S7 tests in
+  `StrategiesOutlineEditorTests`, one list test in `StrategiesModalTests`, and `OutlineKeyCarveOutScanTests`
+  names the new list. 27 sabotages, each red in Debug and Release (`ONLY` sets, one build each): the
+  backtest message said again, display names, the capital and rules descriptions, the unsaved gate and
+  its focus, delete focus, the tick format, name truncation, the four S7 parts (invalid mark, focus,
+  clearing, required, wrong field), the keyboard.js carve-out, the untitled number, the loss wording,
+  the tick decimals, the close question (not asked, wrong tab, no lead), and the five review fixes. One
+  survived and is equivalent: removing the early `return false` for `indicator`/`library`/`study` still
+  returns false, because no `strategy()` line follows. Caveats: the tick is estimated from the decimals of
+  the last 500 bars (the terminal has no tick size per symbol); TradingView v6's default size is 100
+  percent of equity at the signal bar's close, so a gap up skips the entry with the note "not enough
+  funds", as on TradingView; a terminal older than this drops the saved list from the file when it saves
+  an indicator; a strategy that imports a library runs only if the library is imported on the Custom
+  Indicators side; nothing here runs live (step 6), and nothing has been heard. "No results yet" while
+  running has no test. `Saving_again_after_editing_the_title_updates_the_same_row` failed once while two
+  other tests were hanging 10 seconds each, and passed alone and in three full runs after. Also: the manual's
+  Pine paragraph under Custom indicators still said a lower timeframe stops a script and that every
+  higher timeframe starts at the chart's first bar (stale since phase 9 parts 3 and the daily reach-back);
+  corrected.
+
 - **Pine Script: `alert.freq_all` is spaced** (2026-12-26, Cody's answer that day, not heard). A
   forming bar reruns on every price update, so an `alert(..., alert.freq_all)` on a true condition was
   said several times a second on a busy chart. Now a chart says a `freq_all` message at most once every

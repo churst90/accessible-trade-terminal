@@ -297,6 +297,7 @@ public sealed class BlazorTestHarness : IDisposable
         PineLibrary = new PineScriptLibrary(
             new PineScriptStore(new HarnessPaths(_pineRoot)), runtimeRegistry, EventBus);
         Ctx.Services.AddSingleton(PineLibrary);
+        Ctx.Services.AddSingleton(new PineStrategyLibrary(new PineScriptStore(new HarnessPaths(_pineRoot))));
         var customRegistry = new AccessibleTrader.Core.Services.Indicators.CustomIndicatorRegistry();
         Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Indicators.ICustomIndicatorRegistry>(customRegistry);
         Ctx.Services.AddSingleton(sp => new CSharpIndicatorLibrary(
