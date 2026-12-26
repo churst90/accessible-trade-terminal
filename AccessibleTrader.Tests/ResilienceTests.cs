@@ -27,7 +27,7 @@ namespace AccessibleTrader.Tests
         {
             eventBus = new SpyEventBus();
             var logger = NullLogger<DataOrchestrator>.Instance;
-            return new DataOrchestrator(fetcher, new MockLiveStreamManager(), eventBus, logger, new DemoPolicy(isDemo: false));
+            return new DataOrchestrator(fetcher, new MockLiveStreamManager(), eventBus, logger, new DemoPolicy(HostMode.Full));
         }
 
         // ── 1. General network failure ────────────────────────────────────────

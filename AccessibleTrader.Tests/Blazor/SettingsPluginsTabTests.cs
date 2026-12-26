@@ -103,8 +103,7 @@ public sealed class SettingsPluginsTabTests
 
     [Theory]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
-    public void The_hosted_and_demo_sites_have_no_plugins_tab(HostMode mode)
+    public void The_hosted_site_has_no_plugins_tab(HostMode mode)
     {
         using var h = new BlazorTestHarness();
         h.Ctx.Services.AddSingleton(new DemoPolicy(mode));

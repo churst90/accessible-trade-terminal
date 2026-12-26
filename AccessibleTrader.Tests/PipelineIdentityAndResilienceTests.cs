@@ -43,7 +43,7 @@ namespace AccessibleTrader.Tests
         }
 
         private static MarketFeedHub Hub(KeyedFeedsTests.FakeOrchestrator orch) =>
-            new(orch, Substitute.For<IDataService>(), new DemoPolicy(false), NullLoggerFactory.Instance);
+            new(orch, Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
 
         // ── The tab-switch tick merge ────────────────────────────────────────
 
@@ -317,7 +317,7 @@ namespace AccessibleTrader.Tests
         {
             var fetcher = new CountingFetcher(() => throw new HttpRequestException("socket closed"));
             using var orchestrator = new DataOrchestrator(fetcher, new MockLiveStreamManager(),
-                new SpyEventBus(), NullLogger<DataOrchestrator>.Instance, new DemoPolicy(isDemo: false));
+                new SpyEventBus(), NullLogger<DataOrchestrator>.Instance, new DemoPolicy(HostMode.Full));
 
             var bars = await orchestrator.FetchOhlcvAsync("Crypto", "P1", "BTC/USD", "1h");
 
@@ -335,7 +335,7 @@ namespace AccessibleTrader.Tests
         {
             var fetcher = new CountingFetcher(() => throw new InvalidOperationException("bad symbol"));
             using var orchestrator = new DataOrchestrator(fetcher, new MockLiveStreamManager(),
-                new SpyEventBus(), NullLogger<DataOrchestrator>.Instance, new DemoPolicy(isDemo: false));
+                new SpyEventBus(), NullLogger<DataOrchestrator>.Instance, new DemoPolicy(HostMode.Full));
 
             await orchestrator.FetchOhlcvAsync("Crypto", "P2", "BTC/USD", "1h");
 
@@ -354,7 +354,7 @@ namespace AccessibleTrader.Tests
             var fetcher = new CountingFetcher(() => throw new HttpRequestException("socket closed"));
             var bus = new SpyEventBus();
             using var orchestrator = new DataOrchestrator(fetcher, new MockLiveStreamManager(),
-                bus, NullLogger<DataOrchestrator>.Instance, new DemoPolicy(isDemo: false));
+                bus, NullLogger<DataOrchestrator>.Instance, new DemoPolicy(HostMode.Full));
 
             // 10 failures allowed before breaking; each call spends two of them (retry).
             for (int i = 0; i < 6; i++)

@@ -885,7 +885,7 @@ namespace AccessibleTrader.Tests
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<AccessibleTrader.Core.Services.GeneralOrderService>.Instance,
                 new AccessibleTrader.Core.Services.EventBus(), paper,
                 NSubstitute.Substitute.For<AccessibleTrader.Core.Services.ISettingsManager>(),
-                new AccessibleTrader.Core.Services.DemoPolicy(isDemo: false), new AccessibleTrader.Core.Services.Trading.QuickTradeEquity());
+                new AccessibleTrader.Core.Services.DemoPolicy(AccessibleTrader.Core.Services.HostMode.Full), new AccessibleTrader.Core.Services.Trading.QuickTradeEquity());
             svc.ProtectionVerifyDelay = TimeSpan.Zero;
             return svc;
         }

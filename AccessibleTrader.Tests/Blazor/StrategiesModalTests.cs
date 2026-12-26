@@ -216,9 +216,8 @@ public class StrategiesModalTests
     }
 
     [Theory]
-    [InlineData(AccessibleTrader.Core.Services.HostMode.Demo)]
     [InlineData(AccessibleTrader.Core.Services.HostMode.Hosted)]
-    public void StrategiesModal_DemoAndHosted_HideCustomScriptTabAndPanel(AccessibleTrader.Core.Services.HostMode mode)
+    public void StrategiesModal_Hosted_HidesCustomScriptTabAndPanel(AccessibleTrader.Core.Services.HostMode mode)
     {
         var (ctx, _, _, _, bus) = BuildContext(mode: mode);
 

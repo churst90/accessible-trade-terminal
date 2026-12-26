@@ -249,8 +249,6 @@ namespace AccessibleTrader.Core.Services
 
         public void SaveSettings()
         {
-            // In the public demo, never write settings.json — visitors share one
-            // server process and must not clobber each other's (or the host's) state.
             if (_demo is { AllowSettingsPersist: false }) return;
             try
             {

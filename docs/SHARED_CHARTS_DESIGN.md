@@ -32,7 +32,7 @@ Cody's second round of questions (2026-11-22, the same day) is answered under **
   for the leaderboard; a shared chart shows it as the author.
 - `/terminal/account/status` (`AccountStatusEndpoint`) is the precedent for an anonymous route in the
   terminal service.
-- The demo at `/app/` (shown on `/chart`) proves a chart can be opened read-only with no account.
+- Guests at `/chart/` (2026-12-26) prove a chart can be used with no account. (The old demo at `/app/` is gone.)
 - `DemoPolicy.HostedProviders` lists the data sources the server can fetch for anyone with no
   user key. A shared chart can only use these (see Data).
 
@@ -115,7 +115,7 @@ Where they appear:
    - **signed in:** the chart opens as a new tab in their own terminal, named
      **"BTCUSDT 1h, Cody's chart, read only"**. The name is what the screen reader says on switching
      to the tab, which is the "read only tag" Cody asked for;
-   - **signed out:** it opens in a read-only viewer, like the demo, with the same name. No account
+   - **signed out:** it opens in a read-only viewer, with the same name. No account
      needed.
 2. The viewer moves freely: their own cursor, zoom, focused pane, mutes and speech settings. None of
    that is shared or overwritten by the owner's updates.
@@ -170,14 +170,13 @@ Both the owner and signed-in viewers run in the **terminal** service, so a small
 following that id. The owner's store publishes after each committed action; viewers apply the change
 through their own store as a "remote" action that bypasses the read-only check.
 
-The open question is **signed-out viewers**: the demo runs in a separate process (`/app/`, port 5145).
-Two choices:
+The open question is **signed-out viewers** (the old demo process no longer exists; guests are served by the hosted head). Two choices:
 
 - **(Recommended)** Serve signed-out viewers from the terminal service on an anonymous route
   (`/terminal/s/<id>`, like `account/status`), so there is one process and one hub. That needs a
   per-circuit read-only mode in a service that today requires sign-in for everything; the policy has
   to be per-circuit, not `DemoPolicy`'s per-process `HostMode`.
-- Run the viewer in the demo process and pass changes between processes (through the database plus a
+- Run the viewer in a separate process and pass changes between processes (through the database plus a
   short poll, or a socket). More moving parts; only worth it if the first proves hard.
 
 The saved state is written to the database on every commit too, so a restart loses nothing and a new

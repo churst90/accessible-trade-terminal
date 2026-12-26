@@ -300,14 +300,11 @@ public sealed class LeaderboardPublisherTests : IDisposable
     // ── Accounts off ─────────────────────────────────────────────────────────
 
     [Fact]
-    public void Desktop_and_demo_do_not_register_the_publisher()
+    public void Desktop_does_not_register_the_publisher()
     {
         using var full = WebHostIntegration.FullFactory();
-        using var demo = WebHostIntegration.DemoFactory();
 
         Assert.DoesNotContain(full.Services.GetServices<IHostedService>(),
-            service => service is LeaderboardPublisher);
-        Assert.DoesNotContain(demo.Services.GetServices<IHostedService>(),
             service => service is LeaderboardPublisher);
     }
 }

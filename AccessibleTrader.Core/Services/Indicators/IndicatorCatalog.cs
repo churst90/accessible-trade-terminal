@@ -4,7 +4,7 @@ using AccessibleTrader.Sdk.Models;
 namespace AccessibleTrader.Core.Services.Indicators
 {
     /// <summary>
-    /// The indicator choices the Add Indicator dialog and the Go bar share: the same demo and
+    /// The indicator choices the Add Indicator dialog and the Go bar share: the same
     /// deprecated filter, the same metadata defaults, the same "where does it land" words and
     /// the same name/code/description search.
     ///
@@ -14,11 +14,10 @@ namespace AccessibleTrader.Core.Services.Indicators
     /// </summary>
     public static class IndicatorCatalog
     {
-        /// <summary>The dialog's list: allowed by the demo policy and not retired.</summary>
+        /// <summary>The dialog's list: not retired.</summary>
         public static IReadOnlyList<IndicatorMetadata> Available(
             IIndicatorService indicators, DemoPolicy demo)
             => indicators.GetAvailableIndicators()
-                .Where(i => demo.IsIndicatorAllowed(i.Code))
                 .Where(i => !i.IsDeprecated)
                 .ToList();
 

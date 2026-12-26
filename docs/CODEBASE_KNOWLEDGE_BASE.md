@@ -58,8 +58,8 @@ each with a prose summary. When something here changes, check whether a diagram 
 - **Dependencies:** references `AccessibleTrader.Sdk` only (for `Ohlcv` etc). No platform deps.
 
 ### `AccessibleTrader.WebHost`
-- **Role:** ASP.NET Core Blazor Server head. Kestrel, server-side PNG chart rendering over SignalR, Orca D-Bus speech with `spd-say` and browser `SpeechSynthesis` fallbacks. Per-circuit DI scoping makes it multi-user; `--accounts` adds self-hosted ASP.NET Identity accounts and `--demo` the anonymous public demo.
-- **Host gating:** `DemoPolicy` (`HostMode.Full | Demo | Hosted`) decides which features a head may expose. Read it before adding anything to a hosted head. Standing constraint: **no hosted head may hold real broker credentials or place a live order, not even behind a flag.**
+- **Role:** ASP.NET Core Blazor Server head. Kestrel, server-side PNG chart rendering over SignalR, Orca D-Bus speech with `spd-say` and browser `SpeechSynthesis` fallbacks. Per-circuit DI scoping makes it multi-user; `--accounts` adds self-hosted ASP.NET Identity accounts (and guests with `Accounts:Guests`). The old `--demo` head was removed 2026-12-26.
+- **Host gating:** `DemoPolicy` (`HostMode.Full | Hosted`) decides which features a head may expose. Read it before adding anything to a hosted head. Standing constraint: **no hosted head may hold real broker credentials or place a live order, not even behind a flag.**
 - **Publish:** always `-p:ServerPublish=true`. Without it the Windows Release `OutputType=WinExe` silently drops `_framework/blazor.web.js` from the static-asset manifest — pages return 200 and the circuit never boots. Guarded by `WebHostStaticAssetManifestTests`.
 
 ### `AccessibleTrader.StrategyLab`

@@ -87,19 +87,6 @@ public class CommandDispatcherGoBarTests
             Assert.Contains(bus.Log, e => e is OpenApplyIndicatorTemplateEvent);
     }
 
-    [Theory]
-    [InlineData(SystemCommand.SaveIndicatorTemplate)]
-    [InlineData(SystemCommand.ApplyIndicatorTemplate)]
-    public void TheIndicatorTemplateCommandsRefuseInThePublicDemo(SystemCommand command)
-    {
-        var (dispatcher, bus, _, _) = Build(new DemoPolicy(isDemo: true));
-
-        dispatcher.Dispatch(command);
-
-        Assert.Contains(bus.Log, e => e is FeedbackRequestEvent { Message: "Not in the public demo." });
-        Assert.DoesNotContain(bus.Log, e => e is OpenSaveIndicatorTemplateEvent or OpenApplyIndicatorTemplateEvent);
-    }
-
     [Fact]
     public void DispatchFromGoBarStillObeysTheModalTrap()
     {

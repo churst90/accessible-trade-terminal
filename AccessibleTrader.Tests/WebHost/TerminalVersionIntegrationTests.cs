@@ -17,16 +17,16 @@ public sealed class TerminalVersionIntegrationTests : IDisposable
     [Fact]
     public async Task The_page_and_healthz_name_the_version_this_server_runs()
     {
-        using var factory = WebHostIntegration.DemoFactory();
+        using var factory = WebHostIntegration.FullFactory();
         using var client = WebHostIntegration.NewClient(factory);
 
-        var health = await client.GetAsync("/app/healthz");
+        var health = await client.GetAsync("/healthz");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         Assert.Equal("ok", await health.Content.ReadAsStringAsync());
         Assert.True(health.Headers.TryGetValues(TerminalVersion.Header, out var values), "healthz carries no version");
         string served = Assert.Single(values);
 
-        string html = await (await client.GetAsync("/app/")).Content.ReadAsStringAsync();
+        string html = await (await client.GetAsync("/")).Content.ReadAsStringAsync();
         var m = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"terminal-version\" content=\"([^\"]*)\"");
         Assert.True(m.Success, "the page carries no terminal-version meta");
 

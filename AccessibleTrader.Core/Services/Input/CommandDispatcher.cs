@@ -486,13 +486,6 @@ namespace AccessibleTrader.Core.Services.Input
                 case SystemCommand.SaveIndicatorTemplate:
                 case SystemCommand.ApplyIndicatorTemplate:
                 {
-                    if (_demo?.IsDemo == true)
-                    {
-                        _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error,
-                            "Not in the public demo.", true,
-                            Channel: SpeechChannel.Interface));
-                        return;
-                    }
                     if (command == SystemCommand.SaveIndicatorTemplate)
                         _eventBus.Publish(new OpenSaveIndicatorTemplateEvent());
                     else

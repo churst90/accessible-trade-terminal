@@ -36,7 +36,7 @@ public sealed class TradingDashboardMoneyTests
         });
 
         if (paper)
-            h.With(new DemoPolicy(isDemo: true));
+            h.With(new DemoPolicy(HostMode.Hosted));
 
         h.Ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         h.Ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();

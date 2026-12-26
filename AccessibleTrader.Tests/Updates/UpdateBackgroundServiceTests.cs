@@ -86,9 +86,8 @@ public sealed class UpdateBackgroundServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(HostMode.Demo)]
     [InlineData(HostMode.Hosted)]
-    public async Task The_demo_and_the_hosted_server_never_check(HostMode mode)
+    public async Task The_hosted_server_never_checks(HostMode mode)
     {
         using var rig = new Rig(_root, mode);
         await rig.Service.StartAsync(CancellationToken.None);

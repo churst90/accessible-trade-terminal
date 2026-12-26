@@ -55,20 +55,4 @@ public sealed class HostedSettingsPersistenceTests
         Assert.Equal(0.1, Make(alice, HostMode.Hosted).GetSetting("audio.masterVolume")!.ToObject<double>(), 3);
         Assert.Equal(0.9, Make(bob, HostMode.Hosted).GetSetting("audio.masterVolume")!.ToObject<double>(), 3);
     }
-
-    /// <summary>
-    /// The anonymous demo still must not write: visitors share one process, and one person's
-    /// preferences becoming everyone's is the reason that gate exists.
-    /// </summary>
-    [Fact]
-    public void TheAnonymousDemoStillPersistsNothing()
-    {
-        var paths = new TempWorkspacePaths();
-
-        var demo = Make(paths, HostMode.Demo);
-        demo.SetSetting("audio.masterVolume", JToken.FromObject(0.42));
-        demo.SaveSettings();
-
-        Assert.False(File.Exists(Path.Combine(paths.AppDataDirectory, "settings.json")));
-    }
 }

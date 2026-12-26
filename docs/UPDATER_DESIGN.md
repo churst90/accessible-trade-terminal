@@ -30,8 +30,8 @@ The updater runs only in a copy that came from a release download. Each package 
 | `webhost-macos` | `AccessibleTrader-WebHost-<v>-osx-{arm64,x64}.zip` | Same as Linux, with `Accessible Trader.command` |
 | `macos-app` | `AccessibleTrader-macOS-<v>-universal.zip` | Notice only, plus a button that opens the download page (section 6) |
 
-With no marker the updater does nothing. That covers a source run, the hosted server and the demo.
-The Settings tab then says why. A hosted or demo WebHost does not show the tab at all, as with
+With no marker the updater does nothing. That covers a source run, the hosted server.
+The Settings tab then says why. A hosted WebHost does not show the tab at all, as with
 Plugins.
 
 ## 2. What is fetched, and what is trusted
@@ -238,7 +238,7 @@ browser version (`webhost-macos`) updates itself.
 - Inno: a source scan that the `/RELAUNCH` `[Run]` entry exists.
 - Release job: the manifest lists every asset in `SHA256SUMS.txt`, and its signature verifies with
   the app's public key.
-- Settings tab: arrow-key reach, last before About, hidden on hosted and demo (the existing tab
+- Settings tab: arrow-key reach, last before About, hidden on hosted (the existing tab
   tests).
 
 ## 8. Not checked until a real release

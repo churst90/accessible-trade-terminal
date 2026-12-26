@@ -91,7 +91,7 @@ namespace AccessibleTrader.Tests
             var bus = new SpyEventBus();
             var store = NewStore();
             var hub = new MarketFeedHub(EmptyOrchestrator(), Substitute.For<IDataService>(),
-                new DemoPolicy(isDemo: false), NullLoggerFactory.Instance);
+                new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             var manager = new DataManager(hub, store, bus,
                 NullLogger<DataManager>.Instance, Substitute.For<IServiceProvider>());
 
@@ -115,7 +115,7 @@ namespace AccessibleTrader.Tests
             var store = NewStore();
             var hub = new MarketFeedHub(
                 OrchestratorReturning(Enumerable.Range(0, 5).Select(i => Bar(i, 100 + i)).ToList()),
-                Substitute.For<IDataService>(), new DemoPolicy(isDemo: false), NullLoggerFactory.Instance);
+                Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             var manager = new DataManager(hub, store, bus,
                 NullLogger<DataManager>.Instance, Substitute.For<IServiceProvider>());
 
@@ -137,7 +137,7 @@ namespace AccessibleTrader.Tests
             var bus = new SpyEventBus();
             var store = NewStore();
             var hub = new MarketFeedHub(OrchestratorThatComplains(reasons, "AssetFeed needs a key."),
-                Substitute.For<IDataService>(), new DemoPolicy(isDemo: false), NullLoggerFactory.Instance);
+                Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             var manager = new DataManager(hub, store, bus,
                 NullLogger<DataManager>.Instance, ServicesWithProvider("AssetFeed", reasons));
 
@@ -159,7 +159,7 @@ namespace AccessibleTrader.Tests
             var bus = new SpyEventBus();
             var store = NewStore();
             var hub = new MarketFeedHub(EmptyOrchestrator(), Substitute.For<IDataService>(),
-                new DemoPolicy(isDemo: false), NullLoggerFactory.Instance);
+                new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             var manager = new DataManager(hub, store, bus,
                 NullLogger<DataManager>.Instance, ServicesWithProvider("AssetFeed", reasons));
 
@@ -186,7 +186,7 @@ namespace AccessibleTrader.Tests
             var dataManager = Substitute.For<IDataManager>();
             var orch = new MarketOrchestrator(
                 Substitute.For<IDataService>(), dataManager, store,
-                Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false))
+                Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full))
             {
                 SelectedProvider = "binance",
                 SelectedSymbol = "GHOST/USD",
@@ -218,7 +218,7 @@ namespace AccessibleTrader.Tests
 
             var orch = new MarketOrchestrator(
                 Substitute.For<IDataService>(), dataManager, store,
-                Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false))
+                Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full))
             {
                 SelectedProvider = "binance",
                 SelectedSymbol = "BTC/USDT",

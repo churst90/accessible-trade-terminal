@@ -34,7 +34,7 @@ namespace AccessibleTrader.BrowserTests;
 /// sweep.
 /// </para>
 /// </summary>
-internal sealed class TerminalServerFactory : WebApplicationFactory<WebHostDemoMode>
+internal sealed class TerminalServerFactory : WebApplicationFactory<WebHostEntryPoint>
 {
     private IHost? _kestrelHost;
     private readonly string _dataRoot;

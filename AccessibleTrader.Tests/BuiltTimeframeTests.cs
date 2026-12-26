@@ -36,7 +36,7 @@ public sealed class BuiltTimeframeTests
         bus.Subscribe<FeedbackRequestEvent>(e => { lock (said) said.Add(e.Message ?? ""); });
         var store = new WorkspaceStore(bus, new ViewportRangeCalculator(), new ViewportNavigationService(), new VolumeStateService());
         var orch = new MarketOrchestrator(data, Substitute.For<IDataManager>(), store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
         return (orch, said);
     }
 

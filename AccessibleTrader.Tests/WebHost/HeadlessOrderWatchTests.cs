@@ -601,7 +601,7 @@ public class HeadlessOrderWatchTests : IDisposable
             Session = new HeadlessSession(
                 _root.GetRequiredService<IServiceScopeFactory>(), NullLogger<HeadlessSession>.Instance);
             Watch = new HeadlessOrderWatch(
-                Session, new DemoPolicy(isDemo: false), Presenter, NullLogger<HeadlessOrderWatch>.Instance);
+                Session, new DemoPolicy(HostMode.Full), Presenter, NullLogger<HeadlessOrderWatch>.Instance);
         }
 
         /// <summary>Pretend the venue's stream is already hooked.</summary>

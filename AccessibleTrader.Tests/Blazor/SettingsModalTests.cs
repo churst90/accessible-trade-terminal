@@ -894,7 +894,7 @@ public class SettingsModalControlFocusTests
     public void AnUnavailableControlOpensItsTabAndSaysSo()
     {
         using var h = new BlazorTestHarness();
-        h.With(new DemoPolicy(isDemo: true));   // paper trading is desktop-only
+        h.With(new DemoPolicy(HostMode.Hosted));   // paper trading is desktop-only (hosted is paper)
         var spoken = new List<AnnouncementEvent>();
         h.EventBus.Subscribe<AnnouncementEvent>(spoken.Add);
 

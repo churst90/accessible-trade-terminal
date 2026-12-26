@@ -20,7 +20,7 @@ GitHub Release.
 The **WebHost** is the cross-platform Blazor Server desktop head: unzip, run the
 starter at the top of the folder, and it serves the terminal on a local
 Kestrel port (5145) and opens your browser. Flags, passed through the starter: `--no-launch`
-(don't auto-open the browser), `--demo` (read-only demo mode).
+(don't auto-open the browser).
 
 The WebHost downloads are laid out by `packaging/webhost/package.sh` (Linux, macOS) and
 `packaging/webhost/package.ps1` (Windows), which the release job runs. Each puts the publish in

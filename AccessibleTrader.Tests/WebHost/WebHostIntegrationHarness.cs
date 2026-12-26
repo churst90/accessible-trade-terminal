@@ -19,7 +19,7 @@ namespace AccessibleTrader.Tests.WebHost;
 /// actually issued).
 ///
 /// <para>
-/// The entry-point marker is <see cref="WebHostDemoMode"/> — a public type
+/// The entry-point marker is <see cref="WebHostEntryPoint"/> — a public type
 /// declared in Program.cs, so its assembly IS the WebHost entry assembly.
 /// (The generated <c>Program</c> class is internal; using a public marker
 /// avoids leaning on InternalsVisibleTo for the factory's type argument.)
@@ -38,11 +38,11 @@ namespace AccessibleTrader.Tests.WebHost;
 internal static class WebHostIntegration
 {
     /// <summary>Hosted multi-user mode (--accounts equivalent). Requests must use the /chart path base.</summary>
-    public static WebApplicationFactory<WebHostDemoMode> HostedFactory(
+    public static WebApplicationFactory<WebHostEntryPoint> HostedFactory(
         string dataRoot,
         string environment = "Production",
         Action<IServiceCollection>? configureTestServices = null)
-        => new WebApplicationFactory<WebHostDemoMode>().WithWebHostBuilder(b =>
+        => new WebApplicationFactory<WebHostEntryPoint>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment(environment);
             b.UseSetting("Accounts:Enabled", "true");
@@ -53,33 +53,30 @@ internal static class WebHostIntegration
         });
 
     /// <summary>
+    /// A host started with the RETIRED demo switch (<c>Demo:Enabled</c>, the configuration form
+    /// of <c>--demo</c>). The demo head was removed on 2026-12-26; the switch must now change
+    /// nothing, and the guard tests boot this to prove it. Same desktop-only services removed
+    /// as <see cref="FullFactory"/>.
+    /// </summary>
+    public static WebApplicationFactory<WebHostEntryPoint> RetiredDemoSwitchFactory(string environment = "Production")
+        => FullFactory(environment).WithWebHostBuilder(b => b.UseSetting("Demo:Enabled", "true"));
+
+    /// <summary>
     /// Full mode (local single-user desktop host, no flags). The tray applet
     /// and the local background monitor are removed — they shell out to
     /// D-Bus / notify-send / speech tools, which a test box may not have and
     /// a test run must not disturb. Everything else is the real pipeline.
     /// </summary>
-    /// <summary>
-    /// The DEMO head — <c>--demo</c>, served under <c>/app/</c>. Boots through the
-    /// <c>Demo:Enabled</c> configuration switch added 2026-09-05, because a factory cannot pass
-    /// argv and until then no test could boot this head at all.
-    /// </summary>
-    public static WebApplicationFactory<WebHostDemoMode> DemoFactory(string environment = "Production")
-        => new WebApplicationFactory<WebHostDemoMode>().WithWebHostBuilder(b =>
-        {
-            b.UseEnvironment(environment);
-            b.UseSetting("Demo:Enabled", "true");
-            b.UseSetting("Launch:Disabled", "true");
-        });
 
     /// <summary>
     /// The Full-mode head served under an arbitrary prefix through the <c>PathBase</c>
     /// override — the configuration the browser harness runs in.
     /// </summary>
-    public static WebApplicationFactory<WebHostDemoMode> FullFactoryUnder(string pathBase, string environment = "Production")
+    public static WebApplicationFactory<WebHostEntryPoint> FullFactoryUnder(string pathBase, string environment = "Production")
         => FullFactory(environment).WithWebHostBuilder(b => b.UseSetting("PathBase", pathBase));
 
-    public static WebApplicationFactory<WebHostDemoMode> FullFactory(string environment = "Production")
-        => new WebApplicationFactory<WebHostDemoMode>().WithWebHostBuilder(b =>
+    public static WebApplicationFactory<WebHostEntryPoint> FullFactory(string environment = "Production")
+        => new WebApplicationFactory<WebHostEntryPoint>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment(environment);
             b.UseSetting("Launch:Disabled", "true");
@@ -94,7 +91,7 @@ internal static class WebHostIntegration
             });
         });
 
-    public static HttpClient NewClient(WebApplicationFactory<WebHostDemoMode> factory)
+    public static HttpClient NewClient(WebApplicationFactory<WebHostEntryPoint> factory)
         => factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
@@ -184,7 +181,7 @@ internal static class WebHostIntegration
     /// is one shared "unknown" — for the assertions that need them.
     /// </summary>
     public static async Task<AppUser> SeedUserAsync(
-        WebApplicationFactory<WebHostDemoMode> factory, string email, string password)
+        WebApplicationFactory<WebHostEntryPoint> factory, string email, string password)
     {
         using var scope = factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -314,7 +311,7 @@ public sealed class HostedWebHostFixture : IDisposable
 
     public string DataRoot { get; } = TestTemp.NewDir("att-webhost-int-");
     public TestTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
-    public WebApplicationFactory<WebHostDemoMode> Factory { get; }
+    public WebApplicationFactory<WebHostEntryPoint> Factory { get; }
 
     public HostedWebHostFixture()
     {
@@ -344,7 +341,7 @@ public sealed class HostedEmailWebHostFixture : IDisposable
     public string DataRoot { get; } = TestTemp.NewDir("att-webhost-email-");
     public TestTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
     public RecordingAccountEmailSender Email { get; } = new();
-    public WebApplicationFactory<WebHostDemoMode> Factory { get; }
+    public WebApplicationFactory<WebHostEntryPoint> Factory { get; }
 
     public HostedEmailWebHostFixture()
     {

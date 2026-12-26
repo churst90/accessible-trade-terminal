@@ -5,19 +5,18 @@ desktop/MAUI heads are not covered here — this is the browser/server side only
 
 ## The three run modes
 
-The same binary serves three modes, selected by flags/config:
+The same binary serves two modes, selected by flags/config:
 
 | Mode | Flag | Who | Path base | Auth | Persistence |
 |---|---|---|---|---|---|
 | **Local** | (none) | one user on their own machine | `/` | none | local single dir |
-| **Demo** | `--demo` (or `Demo:Enabled=true`) | anonymous, a few markets | `/app/` | none | none (ephemeral) |
 | **Hosted** | `--accounts` | signed-in users, and guests when `Accounts__Guests=true` | `/chart/` | Identity login | per-user (and per-guest) under the data root |
 
-`--demo` and `--accounts` are mutually exclusive deployments (run two services, or one).
-Outside both flags it's the plain single-user local app, unchanged. The public website runs
-only the hosted head, with guests on, at `/chart/`; the demo mode is still in the binary
-but the website no longer runs it, and `/terminal/` and `/app/` are 301 redirects to `/chart/`
-in nginx.
+Without `--accounts` it is the plain single-user local app. The public website runs only the
+hosted head, with guests on, at `/chart/`; `/terminal/` and `/app/` are 301 redirects to `/chart/`
+in nginx. The old `--demo` mode was removed on 2026-12-26: `--demo` and `Demo__Enabled` are ignored
+(they change nothing), so an old service unit still starts, as Local or Hosted. A first visit in
+either mode opens Crypto, Bitstamp, BTC/USDT, 1d, loaded.
 
 **Guests (hosted).** Off unless `Accounts__Guests=true`, so a self-hosted server that turned
 accounts on stays login-only after an upgrade. With it on, a visitor who is not signed in gets
@@ -39,7 +38,7 @@ from the request's path base, so the two cannot disagree.
 **Local mode only:** the plain (no-flag) local app also registers a **desktop
 system-tray applet** and background-alert monitoring so the server is usable with
 the browser closed (see the User Manual). Both are gated to `HostMode.Full` and
-are **never** active under `--demo` or `--accounts` — a hosted/demo server has no
+are **never** active under `--accounts` — a hosted server has no
 local user at the box and stays headless.
 
 ## Prerequisites
@@ -141,14 +140,14 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \
 ```
 
 **Plugin trust lines differ by head, and that is normal.** The terminal loads plugins at boot
-and logs its 33 "matches trusted hash" lines within a second. The demo loads them **lazily, on
+and logs its 33 "matches trusted hash" lines within a second. A hosted server loads them **lazily, on
 the first chart request**, so it logs none until a visitor arrives — historically anywhere from
-27 minutes to 8 hours after a restart. Reading zero on the demo just after a restart is not a
+27 minutes to 8 hours after a restart. Reading zero on a hosted server just after a restart is not a
 trust failure. The check that holds immediately is that the manifest is byte-identical
 everywhere, since one rsync feeds all three directories:
 
 ```bash
-md5sum /opt/accessible-trader-{demo,terminal}/plugins_trusted.manifest
+md5sum /opt/accessible-trader-terminal/plugins_trusted.manifest
 ```
 
 **The browser harness is the only check that proves the app *renders*** — it drives a real
@@ -161,10 +160,10 @@ dotnet test AccessibleTrader.BrowserTests/AccessibleTrader.BrowserTests.csproj \
   -c Release -p:UseRazorSourceGenerator=false
 ```
 
-On a machine that is already serving the demo, add
+On a machine that is already serving the terminal, add
 `Kestrel__Endpoints__Http__Url=http://127.0.0.1:5199` in front of that command. The harness
 binds port 0 for the host under test but the builder still reads the WebHost's
-`appsettings.json`, which names 5145 — the demo's port — so the extra bind collides. That is a
+`appsettings.json`, which names 5145 — the hosted server's port — so the extra bind collides. That is a
 known defect in `TerminalServerFactory`, filed in `TODO.md`; the override is the workaround
 until it is fixed.
 
@@ -178,13 +177,12 @@ until it is fixed.
 | `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The three run modes*). Default `false`. |
 | `Accounts__MaxGuests` | hosted (optional) | most guests with a tab open at once; a new guest past it is sent to sign in. Default `40`. |
 | `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
-| `Demo__Enabled` | demo | `true` (equivalent to `--demo`): the locked-down public demo under `/app/` |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
 | `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
 | `Accounts__DataRoot` | hosted | where per-user data + `auth.db` + `dp-keys` live, e.g. `/var/lib/accessible-trader-terminal` |
 | `Leaderboard__OutputPath` | hosted (optional) | where the public leaderboard JSON is written. Default `{Accounts__DataRoot}/public/leaderboard.json`; on a real server point it outside the data root — see *Public leaderboard file* below. |
-| `TWELVEDATA_APIKEY` | demo/hosted | server-side stock/forex market-data key (read-only; never a trading credential). Falls back to `DEMO_TWELVEDATA_APIKEY`. |
-| `FRED_APIKEY` | demo/hosted | server-side FRED key — unlocks the Economic market (CPI, NFP, GDP, unemployment, fed funds, yields). Read-only public research data. Falls back to `FRED_API_KEY`. |
+| `TWELVEDATA_APIKEY` | hosted | server-side stock/forex market-data key (read-only; never a trading credential). Falls back to `DEMO_TWELVEDATA_APIKEY`. |
+| `FRED_APIKEY` | hosted | server-side FRED key — unlocks the Economic market (CPI, NFP, GDP, unemployment, fed funds, yields). Read-only public research data. Falls back to `FRED_API_KEY`. |
 | `ACCOUNTS_SEED_EMAIL` / `ACCOUNTS_SEED_PASSWORD` | hosted (optional) | provision one owner/admin account at startup, bypassing the public password policy. Idempotent. |
 | `Accounts__OwnerEmail` | hosted (optional) | the account whose Web Push subscriptions receive operator notices (today: password-reset requests when no email service is configured). Defaults to `ACCOUNTS_SEED_EMAIL`. |
 | `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default `https://accessibletrader.com/chart`. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
@@ -268,13 +266,6 @@ Neither server-keyed build holds user broker keys, so both curate the provider/m
 down to sources that work without one — but they curate to **different widths**, and that
 distinction is the whole design.
 
-**Demo (`--demo`, anonymous)** — a guided taste. One provider per market, no choice:
-
-- **Crypto → Bitstamp** (live WebSocket, no key, hundreds of pairs)
-- **Stock / Forex → Twelve Data** (seeded key)
-
-Demo also clamps symbols, timeframes and indicators to a tight whitelist.
-
 **Hosted (`--accounts`, logged in)** — the full app minus the desktop-only differentiators.
 Every provider that needs no user key is offered, and the choice between them is the user's:
 
@@ -323,7 +314,7 @@ users/{userId}/  per-user data — settings, sound design, paper-trading, journa
                    SecurityEvents/   this user's audit log
                    OrderAudit/       orders-yyyy-MM.jsonl: one line per order sent, refused,
                                      cancelled or reported back (20 MB a month at most). On the
-                                     demo every visitor shares one folder, so one file.
+                                     local app there is one folder, so one file.
                    change-log.json   Alt+U's change log (at most 500 entries, 7 days)
                    headlines.json    the Go bar's NEWS list (at most 3,000, 35 days)
 cache/           SHARED HTTP / analytics-series cache (public market data, one for everyone)
@@ -406,8 +397,8 @@ gains a column, delete `trader_local.db` on deploy and let it rebuild — it is 
 nothing in it is authoritative. The store logs at **Error** when its table is unusable, which is
 the signal to do that; ordinary misses log at Warning.
 
-> **Co-located demo + terminal:** when `Accounts__DataRoot` is set, the shared secret store
-> lives under it (`secrets/`). This matters if you run the `--demo` and `--accounts`
+> **Two services on one box:** when `Accounts__DataRoot` is set, the shared secret store
+> lives under it (`secrets/`). This matters if you run two `--accounts`
 > services on the same box: without it, both resolve their secret store to the default
 > `~/.local/share/AccessibleTrader` and clobber each other's encrypted market-data secret
 > (last writer wins, because each persists DataProtection keys to a different ring). Pinning
@@ -452,8 +443,6 @@ TWELVEDATA_APIKEY=xxxxxxxx
 # Accounts__GuestIdleHours=2
 ```
 Keep this file `0600` and owned by the service user.
-A demo, if you want one, is a parallel service with `--demo`, its own port (e.g. 5146), and
-`DEMO_TWELVEDATA_APIKEY`. The public website no longer runs one.
 
 ## nginx reverse proxy
 

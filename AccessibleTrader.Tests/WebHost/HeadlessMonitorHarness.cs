@@ -182,7 +182,7 @@ internal sealed class HeadlessMonitorHarness : IDisposable
         _root = services.BuildServiceProvider();
         Session = new HeadlessSession(_root.GetRequiredService<IServiceScopeFactory>(), NullLogger<HeadlessSession>.Instance);
         Monitor = new LocalBackgroundMonitor(
-            Session, new DemoPolicy(isDemo: false), new RecentAlertsBuffer(), new AlertSnooze(),
+            Session, new DemoPolicy(HostMode.Full), new RecentAlertsBuffer(), new AlertSnooze(),
             Presenter, NullLogger<LocalBackgroundMonitor>.Instance);
     }
 

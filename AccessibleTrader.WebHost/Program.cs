@@ -43,24 +43,18 @@ builder.Host.UseDefaultServiceProvider(o =>
 // run` on Windows without a launchSettings.json).
 builder.WebHost.UseStaticWebAssets();
 
-// --demo  → public website chart demo mode (read-only, no API keys, no orders).
-//           Wired in phase L7. Recognised at L1 only as a flag we don't crash on.
 // --no-launch → skip the browser auto-launch (useful when running headless or
 //               attaching from VS Code). Also settable as config Launch:Disabled=true,
 //               because WebApplicationFactory-based integration tests can pass settings
 //               but not command-line args.
-// --demo (or Demo:Enabled=true) → the locked-down public taste under /app/. The configuration
-// form exists for the same reason as Accounts:Enabled below: a WebApplicationFactory can pass
-// settings but not argv, and until 2026-09-05 no test could boot the demo head at all — so the
-// /app/ prefix, the one the public demo runs under and nothing else, was checked only by
-// curling the server after a deploy (hosted notes §3).
-bool demoMode = args.Contains("--demo")
-    || builder.Configuration.GetValue<bool>("Demo:Enabled");
+// The old public demo head (--demo, Demo:Enabled) was removed on 2026-12-26. The flag is not
+// read: passing it changes nothing. The website serves everyone from the hosted head
+// (--accounts) at /chart/, with guests who need no account.
 bool autoLaunch = !args.Contains("--no-launch")
     && !builder.Configuration.GetValue<bool>("Launch:Disabled");
 
 // --accounts (or Accounts:Enabled=true) → hosted multi-user mode: ASP.NET Core Identity
-// login + per-user persistence. OFF by default, so the local single-user and --demo modes
+// login + per-user persistence. OFF by default, so the local single-user mode
 // (and the MAUI head) are completely unaffected. See docs/archive/HOSTED_AUTH_PERSISTENCE_DESIGN.md.
 bool accountsEnabled = args.Contains("--accounts")
     || builder.Configuration.GetValue<bool>("Accounts:Enabled");
@@ -93,14 +87,11 @@ if (accountsEnabled)
 
 builder.Services.AddAccessibleTraderWebHostServices();
 
-builder.Services.AddSingleton(new WebHostDemoMode(demoMode));
-// Central feature policy — three tiers (see DemoPolicy / HostMode):
+// Central feature policy — two tiers (see DemoPolicy / HostMode):
 //   Full   (no flags) — desktop + local web, everything on
-//   Demo   (--demo)   — locked-down, whitelisted public taste
 //   Hosted (--accounts) — full app MINUS desktop-only scripts / real-money trading /
 //                         broker keys / AI analyst (paper trading + everything else ON)
 var hostMode = accountsEnabled ? HostMode.Hosted
-             : demoMode        ? HostMode.Demo
              :                    HostMode.Full;
 var demoPolicy = new DemoPolicy(hostMode);
 builder.Services.AddSingleton(demoPolicy);
@@ -231,7 +222,7 @@ if (hostMode == HostMode.Hosted)
     // The public leaderboard: one JSON file rebuilt every five minutes from the users who
     // opted in. Accounts-only (Hosted is exactly --accounts) and deliberately NOT behind
     // DemoPolicy.AllowBackgroundAlerts — that switch is about alerts, and the leaderboard is a
-    // product surface of the hosted build. Desktop and --demo never reach this block.
+    // product surface of the hosted build. Desktop never reaches this block.
     string leaderboardOutput = builder.Configuration["Leaderboard:OutputPath"] ?? "";
     if (string.IsNullOrWhiteSpace(leaderboardOutput))
         leaderboardOutput = Path.Combine(instanceRoot, "public", "leaderboard.json");
@@ -554,8 +545,8 @@ if (accountsEnabled)
     app.UseForwardedHeaders(fwd);
 }
 
-// The public builds are reverse-proxied behind nginx under a subpath on the marketing
-// site: --demo under /app/, hosted accounts under /chart/. UsePathBase aligns every
+// The public build is reverse-proxied behind nginx under a subpath on the marketing
+// site: hosted accounts under /chart/. UsePathBase aligns every
 // route, static asset, and the /_blazor SignalR endpoint with the base href App.razor
 // derives from Request.PathBase. Must run first in the pipeline.
 //
@@ -566,7 +557,7 @@ if (accountsEnabled)
 // had no automated coverage at the circuit level.
 string? pathBase = app.Configuration["PathBase"];
 if (string.IsNullOrWhiteSpace(pathBase))
-    pathBase = demoMode ? "/app" : accountsEnabled ? "/chart" : null;
+    pathBase = accountsEnabled ? "/chart" : null;
 if (pathBase != null)
 {
     app.UsePathBase(pathBase);
@@ -850,11 +841,11 @@ if (autoLaunch)
 }
 
 // Stocks/forex market data (Twelve Data) needs a server-side key; crypto (Bitstamp) needs
-// none. Seed it from an env var in BOTH the public demo AND hosted-accounts modes — hosted
+// none. Seed it from an env var in hosted-accounts mode — hosted
 // users can't add their own keys (the API-keys modal is gated off), so the server provides
 // the shared market-data key. The key never lands in source control. (It is read-only
 // market data, not a trading credential — hosted trading is paper-only.)
-if (demoMode || accountsEnabled)
+if (accountsEnabled)
 {
     // Each entry: the provider's Name, the env vars to read (first non-empty wins), and the
     // MarketType to store the key under — the sub-type the data path looks it up by
@@ -863,7 +854,7 @@ if (demoMode || accountsEnabled)
     var seeds = new[]
     {
         (Provider: "Twelve Data",
-         EnvVars:  new[] { "TWELVEDATA_APIKEY", "DEMO_TWELVEDATA_APIKEY" },
+         EnvVars:  new[] { "TWELVEDATA_APIKEY" },
          Market:   "Spot"),
         // FRED unlocks the Economic market (CPI, NFP, GDP, unemployment, fed funds, yields).
         // Read-only public research data; there is nothing to trade with it, so it is safe to
@@ -939,7 +930,7 @@ if (hostMode == HostMode.Full && !args.Contains("--unsafe-remote-full"))
         throw new InvalidOperationException(
             $"Refusing to serve Full mode on non-loopback address '{offending}'. Full mode is the " +
             "fully-trusted local terminal: live trading, the API-keys modal and custom scripts are " +
-            "all enabled with no authentication. To host publicly use --accounts (or --demo), or " +
+            "all enabled with no authentication. To host publicly use --accounts, or " +
             "bind to localhost (Kestrel__Endpoints__Http__Url=http://localhost:5145). If this is a " +
             "trusted private network and you accept that every visitor gets the whole terminal, " +
             "pass --unsafe-remote-full.");
@@ -975,8 +966,7 @@ static void OpenBrowser(string url)
 }
 
 /// <summary>
-/// Marker singleton consulted by demo-mode-aware components (introduced in
-/// phase L7). Present at L1 so the type is referenceable and the CLI flag
-/// is parsed, but no component branches on it yet.
+/// Marker type naming this assembly's entry point, for <c>WebApplicationFactory&lt;T&gt;</c> in
+/// the tests (the top-level-statements Program class is not public).
 /// </summary>
-public sealed record WebHostDemoMode(bool IsDemo);
+public sealed class WebHostEntryPoint { }

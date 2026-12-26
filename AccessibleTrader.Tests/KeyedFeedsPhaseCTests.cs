@@ -65,7 +65,7 @@ namespace AccessibleTrader.Tests
             var dataService = Substitute.For<IDataService>();
             dataService.GetProviderAsync("MultiProv").Returns(Task.FromResult<IMarketDataProvider?>(provider));
             var hub = new MarketFeedHub(orchestrator ?? Substitute.For<IDataOrchestrator>(), dataService,
-                new DemoPolicy(false), NullLoggerFactory.Instance);
+                new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             return (hub, dataService, provider);
         }
 
@@ -186,7 +186,7 @@ namespace AccessibleTrader.Tests
                 Provider = provider;
                 DataService = Substitute.For<IDataService>();
                 DataService.GetProviderAsync("MultiProv").Returns(Task.FromResult<IMarketDataProvider?>(provider));
-                Hub = new MarketFeedHub(Orch, DataService, new DemoPolicy(false), NullLoggerFactory.Instance);
+                Hub = new MarketFeedHub(Orch, DataService, new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
                 var store = Substitute.For<IWorkspaceStore>();
                 store.State.Returns(WorkspaceState.Initial);
                 store.When(s => s.Dispatch(Arg.Any<WorkspaceAction>())).Do(ci =>

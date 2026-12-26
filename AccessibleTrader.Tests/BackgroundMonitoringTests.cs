@@ -286,7 +286,6 @@ namespace AccessibleTrader.Tests
 
         [Theory]
         [InlineData(HostMode.Hosted)]
-        [InlineData(HostMode.Demo)]
         public void Service_NeverMonitors_OnServerHostedBuilds(HostMode mode)
         {
             using var svc = BuildService(mode, settingOn: true, Snap(1, "BTC/USD"));

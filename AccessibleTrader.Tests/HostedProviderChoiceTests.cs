@@ -111,20 +111,6 @@ public sealed class HostedProviderChoiceTests
         Assert.Contains("My Data", orch.AvailableProviders);
         Assert.Equal("My Data", orch.SelectedProvider);
     }
-
-    [Fact]
-    public async Task Demo_StillCollapsesToOneProviderPerMarket()
-    {
-        // The anonymous demo must NOT inherit the hosted breadth — one correct choice per market
-        // is the whole design of the guided taste.
-        var orch = Make(HostMode.Demo,
-            new List<string> { "Bitstamp", "Binance", "MEXC", "Kraken" });
-        await orch.RefreshPipelineAsync();
-
-        Assert.Equal(new[] { "Bitstamp" }, orch.AvailableProviders);
-        Assert.DoesNotContain(MarketOrchestrator.AnalyticsMarket, orch.AvailableMarkets);
-    }
-
     [Fact]
     public async Task Full_LocalDesktop_FiltersNothing()
     {

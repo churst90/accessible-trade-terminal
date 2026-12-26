@@ -153,8 +153,7 @@
         // IndicatorService.GetAvailableIndicators() includes VPVR, VPFR, and TPO from
         // ProfileIndicatorProvider (registered under "Volume Profile" category).
         // Do NOT add synthetic duplicates here — use the registry as the sole source of truth.
-        // In the public demo the list is narrowed to the curated indicator codes.
-        // The same list the Go bar's IND uses: demo-allowed and not retired. It lives in
+        // The same list the Go bar's IND uses: every indicator that is not retired. It lives in
         // IndicatorCatalog so a typed IND can never offer a different set from this dialog.
         _allIndicators = IndicatorCatalog.Available(IndicatorService, Demo).ToList();
 

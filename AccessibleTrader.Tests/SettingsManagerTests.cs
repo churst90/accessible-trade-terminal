@@ -136,18 +136,5 @@ namespace AccessibleTrader.Tests
             Assert.True(reloaded["fresh"]!["key"]!.Value<bool>());
             Assert.Single(Directory.GetFiles(_dir, "settings.json.corrupt-*"));
         }
-
-        [Fact]
-        public void DemoPolicy_BlocksSettingsPersistence_SoVisitorsCannotClobberSharedState()
-        {
-            var mgr = NewManager(new DemoPolicy(HostMode.Demo));
-            mgr.SetSetting("theme", new JValue("dark"));
-
-            mgr.SaveSettings();
-
-            // The public demo shares one server process across anonymous visitors —
-            // settings.json must never be written in that mode.
-            Assert.False(File.Exists(SettingsFile));
-        }
     }
 }

@@ -202,13 +202,13 @@ public sealed class IndicatorTemplateDialogTests
     // ── Toolbar ──────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public void The_template_buttons_are_hidden_exactly_when_the_workspace_buttons_are(
-        bool isDemo, bool expected)
+    [InlineData(HostMode.Full)]
+    [InlineData(HostMode.Hosted)]
+    public void The_template_buttons_are_shown_with_the_workspace_buttons(HostMode mode)
     {
+        const bool expected = true;
         using var h = new BlazorTestHarness();
-        h.With(new DemoPolicy(isDemo: isDemo));
+        h.With(new DemoPolicy(mode));
 
         var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
         var labels = cut.FindAll(".icon-btn-label").Select(l => l.TextContent.Trim()).ToList();

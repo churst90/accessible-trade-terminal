@@ -32,7 +32,7 @@ namespace AccessibleTrader.WebHost.Services
 
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
-            if (_demo.IsDemo || _demo.IsHosted || !_updates.Enabled) return;
+            if (_demo.IsHosted || !_updates.Enabled) return;
             try
             {
                 await _updates.LoadAsync().ConfigureAwait(false);

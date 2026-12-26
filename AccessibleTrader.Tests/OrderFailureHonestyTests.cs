@@ -44,7 +44,7 @@ namespace AccessibleTrader.Tests
             var err = Substitute.For<IGlobalErrorCoordinator>();
             var svc = new GeneralOrderService(data, err, NullLogger<GeneralOrderService>.Instance,
                 new EventBus(), paper, Substitute.For<ISettingsManager>(),
-                new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                new DemoPolicy(HostMode.Full), new QuickTradeEquity());
             return new Harness(svc, (ITradingProvider)tp, err);
         }
 

@@ -11,7 +11,7 @@ internal static class HostedAccountTestSupport
     public const string Password = "Correct-h0rse-battery";
 
     public static async Task<HttpClient> SeedAndSignInAsync(
-        WebApplicationFactory<WebHostDemoMode> factory, string email, string password = Password)
+        WebApplicationFactory<WebHostEntryPoint> factory, string email, string password = Password)
     {
         await WebHostIntegration.SeedUserAsync(factory, email, password);
 
@@ -32,7 +32,7 @@ internal static class HostedAccountTestSupport
     }
 
     public static async Task<AppUser> UserAsync(
-        WebApplicationFactory<WebHostDemoMode> factory, string email)
+        WebApplicationFactory<WebHostEntryPoint> factory, string email)
     {
         using var scope = factory.Services.CreateScope();
         var users = scope.ServiceProvider

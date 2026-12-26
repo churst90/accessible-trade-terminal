@@ -48,7 +48,7 @@ namespace AccessibleTrader.Tests
 
             var svc = new GeneralOrderService(data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, new EventBus(), paper, settings,
-                new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                new DemoPolicy(HostMode.Full), new QuickTradeEquity());
             return (svc, tp, paper);
         }
 

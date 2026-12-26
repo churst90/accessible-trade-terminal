@@ -87,7 +87,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false),
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full),
                 new QuickTradeEquity());
 
             var services = new ServiceCollection();
@@ -203,7 +203,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
 
             var services = new ServiceCollection();
             services.AddSingleton(data);
@@ -268,7 +268,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
 
             await orders.SubscribeOrderUpdatesAsync("Binance");
             Assert.Equal(new[] { "Binance" }, orders.LiveOrderStreamProviders.ToArray());
@@ -318,7 +318,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
 
             await orders.SubscribeOrderUpdatesAsync("Gemini");
 
@@ -349,7 +349,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
 
             await orders.SubscribeOrderUpdatesAsync("Binance");
             stream.OnCompleted();
@@ -380,7 +380,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
 
             await orders.SubscribeOrderUpdatesAsync("Binance");
 
@@ -403,7 +403,7 @@ namespace AccessibleTrader.Tests
             var orders = new GeneralOrderService(
                 Substitute.For<IDataService>(), Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, bus, paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
 
             paperStream.OnNext(Fill("paper-1"));
             await Task.CompletedTask;

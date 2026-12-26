@@ -4,13 +4,11 @@ using System.Net.Http.Json;
 namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
-/// Both public heads run under a path prefix and nothing else: <c>--demo</c> under <c>/app/</c>,
-/// <c>--accounts</c> under <c>/chart/</c>, behind nginx. The prefix-only bug class is real —
-/// <c>a535c744</c>: routing ran before <c>UsePathBase</c>, so every login POST under a prefix
-/// answered 405 off the GET-only static fallback — and until 2026-09-05 the DEMO head had no
-/// automated coverage of it at all, because <c>--demo</c> was read from argv alone and a
-/// <see cref="Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory{T}"/> cannot pass argv
-/// (hosted notes §3). These are the server's post-deploy curl checks, as tests.
+/// The public head (<c>--accounts</c>) runs under a path prefix and nothing else: <c>/chart/</c>,
+/// behind nginx. The prefix-only bug class is real — <c>a535c744</c>: routing ran before
+/// <c>UsePathBase</c>, so every login POST under a prefix answered 405 off the GET-only static
+/// fallback. These are the server's post-deploy curl checks, as tests. (The old <c>--demo</c>
+/// head under <c>/app/</c> was removed on 2026-12-26.)
 /// </summary>
 [Collection("ProviderCredentialBridge")]
 public sealed class WebHostPathBaseIntegrationTests : IDisposable
@@ -25,39 +23,6 @@ public sealed class WebHostPathBaseIntegrationTests : IDisposable
         Assert.True(m.Success, "the app shell carries no <base href>");
         return m.Groups[1].Value;
     }
-
-    [Fact]
-    public async Task The_demo_head_serves_the_app_shell_under_slash_app()
-    {
-        using var factory = WebHostIntegration.DemoFactory();
-        using var client = WebHostIntegration.NewClient(factory);
-
-        var resp = await client.GetAsync("/app/");
-
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        Assert.Equal("/app/", await BaseHrefOf(resp));
-    }
-
-    [Fact]
-    public async Task The_demo_head_negotiates_a_circuit_under_its_prefix()
-    {
-        // The one POST a visitor's browser always makes. A sticky 405 from a pre-PathBase
-        // routing pass lands here first.
-        using var factory = WebHostIntegration.DemoFactory();
-        using var client = WebHostIntegration.NewClient(factory);
-
-        var resp = await client.PostAsync("/app/_blazor/negotiate?negotiateVersion=1", new StringContent(""));
-
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        var body = await resp.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        Assert.True(body.TryGetProperty("connectionToken", out _), "negotiate answered without a connection token");
-    }
-
-    // NOT here: "a POST to /app/account/login is never 405". There is no login page on the demo
-    // head, and with the GET/HEAD-only static fallback mapped, 405 IS the framework's answer for
-    // a POST that matches nothing — on any prefix, with routing in the right place. The a535c744
-    // regression was a 405 on a page that EXISTS; on the demo head the POST that exists is the
-    // SignalR negotiate above, and that is the probe.
 
     [Fact]
     public async Task The_hosted_head_answers_a_prefixed_login_post_with_400_not_405()

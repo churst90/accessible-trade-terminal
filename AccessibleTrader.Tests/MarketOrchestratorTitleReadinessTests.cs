@@ -27,7 +27,7 @@ public sealed class MarketOrchestratorTitleReadinessTests
 
         var orch = new MarketOrchestrator(
             Substitute.For<IDataService>(), dataManager, store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
         return (orch, store, bus);
     }
 

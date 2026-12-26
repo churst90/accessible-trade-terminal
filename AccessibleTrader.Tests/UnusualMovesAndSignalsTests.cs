@@ -195,7 +195,7 @@ public class UnusualMovesAndSignalsTests
     private sealed class Rig : IDisposable
     {
         public readonly MarketFeedHub Hub = new(Substitute.For<IDataOrchestrator>(),
-            Substitute.For<IDataService>(), new DemoPolicy(isDemo: false), NullLoggerFactory.Instance);
+            Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
         public readonly IBackgroundTabFeedService Tabs = Substitute.For<IBackgroundTabFeedService>();
         public readonly IWorkspaceStore Store = Substitute.For<IWorkspaceStore>();
         public readonly EventBus Bus = new();

@@ -388,7 +388,7 @@
 
                         @* Local-only (the server outlives the browser here; on the hosted
                            terminal the server has no speakers that reach the user). *@
-                        @if (Platform.IsBrowserHost && !Demo.IsDemo && !Demo.IsHosted)
+                        @if (Platform.IsBrowserHost && !Demo.IsHosted)
                         {
                             <div class="modal-row">
                                 <label for="s-bg-local">Keep monitoring when the browser is closed</label>

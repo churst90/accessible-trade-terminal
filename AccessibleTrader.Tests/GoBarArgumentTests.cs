@@ -244,20 +244,6 @@ public class GoBarArgumentTests
     }
 
     [Fact]
-    public void TfDemoRefusalIsSaid()
-    {
-        Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10),
-            timeframe: "1h"));
-        _orchestrator.Outcome = new(GoBarLoadOutcomeKind.NotInDemo);
-        var service = Build();
-
-        service.Run(Only(service, "TF 5m"));
-
-        WaitForSpoken("Not in the public demo.");
-        Assert.Contains("Loading BTCUSDT, 5 minutes.", Spoken);
-    }
-
-    [Fact]
     public void TfWithoutAChartSaysNoChartLoaded()
     {
         Use(State());
@@ -308,7 +294,7 @@ public class GoBarArgumentTests
     }
 
     [Fact]
-    public void ProviderDemoRefusalIsSaid()
+    public void ProviderRefusalIsSaid()
     {
         Use(State());
         _orchestrator.RefuseProviderChange = true;
@@ -317,7 +303,7 @@ public class GoBarArgumentTests
         var option = Only(service, "PROV Kraken");
         service.Run(option);
 
-        Assert.Contains("Not in the public demo.", Spoken);
+        Assert.Contains("Not available on the website.", Spoken);
         Assert.Equal(0, _orchestrator.RefreshSymbolsCalls);
     }
 
@@ -531,7 +517,7 @@ public class GoBarArgumentTests
         Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10)));
         var series = Substitute.For<ISeriesManagementService>();
         var service = Build(indicators: Indicators(Rsi()), series: series,
-            demo: new DemoPolicy(isDemo: false));
+            demo: new DemoPolicy(HostMode.Full));
 
         var option = Only(service, "IND rsi");
         Assert.Equal("Add RSI", option.Name);
@@ -549,17 +535,11 @@ public class GoBarArgumentTests
     {
         Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10)));
         var retired = Indicators(Rsi(), Ema(deprecated: true));
-        var service = Build(indicators: retired, demo: new DemoPolicy(isDemo: false));
+        var service = Build(indicators: retired, demo: new DemoPolicy(HostMode.Full));
 
         // A retired indicator stays functional but is not offered.
         Assert.Equal("No indicator called ema.", service.Suggest("IND ema").Sentence);
         Assert.Single(service.Suggest("IND rsi").Options);
-
-        // In the public demo the curated code list is the second filter.
-        var notCurated = new IndicatorMetadata { Code = "CipherB", Name = "Cipher B" };
-        var demo = Build(indicators: Indicators(Rsi(), notCurated), demo: new DemoPolicy(isDemo: true));
-        Assert.Equal("No indicator called cipher.", demo.Suggest("IND cipher").Sentence);
-        Assert.Single(demo.Suggest("IND rsi").Options);
     }
 
     [Fact]
@@ -568,7 +548,7 @@ public class GoBarArgumentTests
         Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10),
             shape: ProviderDataShape.SingleValueLine));
         var service = Build(indicators: Indicators(Rsi()), series: Substitute.For<ISeriesManagementService>(),
-            demo: new DemoPolicy(isDemo: false));
+            demo: new DemoPolicy(HostMode.Full));
 
         service.Run(Only(service, "IND rsi"));
 
@@ -580,7 +560,7 @@ public class GoBarArgumentTests
     {
         Use(State());
         var service = Build(indicators: Indicators(Rsi()), series: Substitute.For<ISeriesManagementService>(),
-            demo: new DemoPolicy(isDemo: false));
+            demo: new DemoPolicy(HostMode.Full));
 
         service.Run(Only(service, "IND rsi"));
 
@@ -996,7 +976,7 @@ public class GoBarArgumentTests
         var manager = Substitute.For<IDataManager>();
         var orch = new MarketOrchestrator(
             data, manager, store, Substitute.For<IWorkspaceInitializer>(),
-            new EventBus(), demo ?? new DemoPolicy(isDemo: false));
+            new EventBus(), demo ?? new DemoPolicy(HostMode.Full));
         return (orch, store, data, manager);
     }
 
@@ -1020,15 +1000,15 @@ public class GoBarArgumentTests
     }
 
     [Fact]
-    public async Task LoadOnActiveTabTurnsTheDemosSilentRefusalIntoAnOutcome()
+    public async Task LoadOnActiveTabTurnsAHostedProviderRefusalIntoAnOutcome()
     {
         var tab = State(Daily(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 3),
             provider: "Bitstamp", symbol: "BTC/USD", timeframe: "1d");
-        var (orch, _, _, manager) = RealOrchestrator(demo: new DemoPolicy(isDemo: true), state: tab);
+        var (orch, _, _, manager) = RealOrchestrator(demo: new DemoPolicy(HostMode.Hosted), state: tab);
 
-        var outcome = await orch.LoadOnActiveTabAsync(null, null, "15m", null, null);
+        var outcome = await orch.LoadOnActiveTabAsync("Coinbase", null, null, null, null);
 
-        Assert.Equal(GoBarLoadOutcomeKind.NotInDemo, outcome.Kind);
+        Assert.Equal(GoBarLoadOutcomeKind.ProviderNotOffered, outcome.Kind);
         await manager.DidNotReceive().RefreshDataAsync();
     }
 
@@ -1096,7 +1076,7 @@ public class GoBarArgumentTests
         _orchestrator.AvailableProviders = new[] { "Change The Exchange" };
         var service = Build(
             indicators: Indicators(Named("TabInd", "Tab Indicator"), Named("IndInd", "Indicator Index")),
-            demo: new DemoPolicy(isDemo: false));
+            demo: new DemoPolicy(HostMode.Full));
 
         var wrong = new List<string>();
         foreach (var entry in GoBarRegistry.All)
@@ -1125,7 +1105,7 @@ public class GoBarArgumentTests
     {
         Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10)));
         var service = Build(indicators: Indicators(Named("TabInd", "Tab Indicator")),
-            demo: new DemoPolicy(isDemo: false));
+            demo: new DemoPolicy(HostMode.Full));
 
         var options = service.Suggest("add tab").Options;
 
@@ -1138,7 +1118,7 @@ public class GoBarArgumentTests
     {
         Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10)));
         var service = Build(indicators: Indicators(Named("TabInd", "Tab Indicator")),
-            demo: new DemoPolicy(isDemo: false));
+            demo: new DemoPolicy(HostMode.Full));
 
         var options = service.Suggest("add ta").Options;
 
@@ -1222,21 +1202,6 @@ public class GoBarArgumentTests
 
         Assert.Empty(suggestion.Options);
         Assert.Equal("No indicator template called nope.", suggestion.Sentence);
-    }
-
-    [Fact]
-    public void TplRefusesInThePublicDemo()
-    {
-        Use(State(Hourly(new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), 10)));
-        var templates = TemplatesWith("Oscillators");
-        templates.Load("Oscillators").Returns(TemplateWith("RSI 14"));
-        var init = Substitute.For<IWorkspaceInitializer>();
-        var service = Build(templates: templates, workspaceInit: init, demo: new DemoPolicy(isDemo: true));
-
-        service.Run(Only(service, "TPL Oscillators"));
-
-        WaitForSpoken("Not in the public demo.");
-        init.DidNotReceiveWithAnyArgs().ApplyIndicatorTemplate(default!, default!);
     }
 
     [Fact]

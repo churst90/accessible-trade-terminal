@@ -49,7 +49,7 @@ public class TradingReconciliationTests
         paths.AppDataDirectory.Returns(dataDir ?? TestTemp.NewDir("att-recon-"));
         var coordinator = new TradingReconciliationCoordinator(
             bus, orders, paper, settings,
-            new DemoPolicy(isDemo: false), paths,
+            new DemoPolicy(HostMode.Full), paths,
             NullLogger<TradingReconciliationCoordinator>.Instance);
         return new Harness(coordinator, bus, orders, paper);
     }

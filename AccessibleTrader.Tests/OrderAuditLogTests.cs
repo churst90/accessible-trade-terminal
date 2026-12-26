@@ -44,7 +44,7 @@ namespace AccessibleTrader.Tests
             var audit = new OrderAuditLog(new TempWorkspacePaths(), null, () => Now);
             var svc = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(), NullLogger<GeneralOrderService>.Instance,
-                new EventBus(), paper, Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false),
+                new EventBus(), paper, Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full),
                 new QuickTradeEquity(), audit);
             return new Rig(svc, live, paperStream, audit);
         }

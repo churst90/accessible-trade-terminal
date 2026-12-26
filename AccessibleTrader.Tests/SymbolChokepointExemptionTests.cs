@@ -145,7 +145,7 @@ namespace AccessibleTrader.Tests
             bus = new SpyEventBus();
             IDataService? svc = providers.Length > 0 ? new StubDataService(providers) : null;
             return new DataOrchestrator(fetcher, new MockLiveStreamManager(), bus,
-                NullLogger<DataOrchestrator>.Instance, new DemoPolicy(isDemo: false), svc);
+                NullLogger<DataOrchestrator>.Instance, new DemoPolicy(HostMode.Full), svc);
         }
 
         private static bool SaidInvalidSymbol(SpyEventBus bus) =>

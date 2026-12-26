@@ -160,9 +160,9 @@ public sealed class SettingsUpdatesTabTests : IDisposable
     }
 
     [Fact]
-    public void On_the_demo_site_there_is_no_tab_even_with_an_updater()
+    public void On_the_hosted_site_there_is_no_tab_even_with_an_updater()
     {
-        _h.Ctx.Services.AddSingleton(new DemoPolicy(isDemo: true));
+        _h.Ctx.Services.AddSingleton(new DemoPolicy(HostMode.Hosted));
         Updater();
         var cut = Open(null);
 

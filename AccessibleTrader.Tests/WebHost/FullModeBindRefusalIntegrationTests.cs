@@ -39,7 +39,7 @@ public sealed class FullModeBindRefusalIntegrationTests : IDisposable
     private readonly PluginBridgeScope _bridges = new();
     public void Dispose() => _bridges.Dispose();
 
-    private static WebApplicationFactory<WebHostDemoMode> FullOnKestrel(string url)
+    private static WebApplicationFactory<WebHostEntryPoint> FullOnKestrel(string url)
     {
         var factory = WebHostIntegration.FullFactory()
             .WithWebHostBuilder(b => b.UseSetting("Kestrel:Endpoints:Http:Url", url));

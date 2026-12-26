@@ -804,11 +804,6 @@
                                        and every fill or cancel a venue reported (OrderAuditLog). History is
                                        the venue's list of fills; this is what the terminal did, refusals
                                        included, which no venue lists. Newest first, the last 200. *@
-                                    @if (Demo.IsDemo)
-                                    {
-                                        <p>The order log is kept in the app and for signed-in accounts. On this public demo every visitor shares one paper account, so it is not shown here.</p>
-                                    }
-                                    else
                                     {
                                         var shown = FilteredLog().ToList();
                                         <div class="order-log-tools">
@@ -1215,7 +1210,7 @@
     private void LoadOrderLog()
     {
         var audit = (AccessibleTrader.Core.Services.Trading.OrderAuditLog?)AppServices.GetService(typeof(AccessibleTrader.Core.Services.Trading.OrderAuditLog));
-        _logRows = Demo.IsDemo || audit == null
+        _logRows = audit == null
             ? new()
             : audit.Recent(200).Select(OrderLogRow.From).ToList();
     }

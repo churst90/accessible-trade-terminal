@@ -111,7 +111,7 @@
 
     @* ── Modals ── All modals subscribe to their own OpenXxxEvent on the EventBus.
        They are rendered here (outside <main>) so they overlay the entire viewport. *@
-    @* Always available (even in the public demo): chart tooling + read-only views. *@
+    @* Always available: chart tooling + read-only views. *@
     <AddIndicatorModal />
     <ObjectTreeModal />
     <ScriptDrawingsModal />
@@ -125,14 +125,14 @@
     <GoBarModal />
     @if (Demo.AllowDrawingTools)     { <DrawingToolsModal /> }
 
-    @* Gated in the public demo (download incentives / shared-server safety). *@
+    @* Gated by the host policy (hosted builds hold no keys and trade on paper only). *@
     @if (Demo.AllowSettingsModal)    { <SettingsModal /> }
     @if (Demo.AllowSoundDesigner)    { <SoundDesignerModal /> }
     @if (Demo.AllowTrading)          { <TradingDashboardModal /> }
     @if (Demo.AllowOrderBook)        { <OrderBookModal /> }
     @if (Demo.AllowApiKeysModal)     { <ApiKeysModal /> }
-    @* Deposit addresses. Gated on real trading rather than the demo: it reads from
-       an authenticated wallet API with the user's own keys, which the locked demo
+    @* Deposit addresses. Gated on real trading: it reads from
+       an authenticated wallet API with the user's own keys, which the hosted build
        has none of. The button that opens it is separately gated on the provider
        actually implementing IWalletProvider. *@
     @if (Demo.AllowTrading)          { <WalletModal /> }
@@ -155,25 +155,23 @@
         <SaveWorkspaceModal /> <LoadWorkspaceModal />
         <SaveIndicatorTemplateModal /> <ApplyIndicatorTemplateModal />
     }
-    @* Brick settings: NOT gated. The demo offers Renko, Kagi and the rest in the Chart type
+    @* Brick settings: NOT gated. The hosted build offers Renko, Kagi and the rest in the Chart type
        list and shows the settings button for them; this dialog only changes the chart in
        memory (SetRenkoSettingsAction), it saves nothing. It sat in the save/load block above
-       until 2026-11-27, so in the demo the button did nothing and said nothing. *@
+       until 2026-11-27, so on the hosted build the button did nothing and said nothing. *@
     <ChartTypeSettingsModal />
-    @* My Data import — hidden in the shared public demo (no per-visitor persistence). *@
-    @if (!Demo.IsDemo)               { <MyDataModal /> }
-    @* Market watch (Alt+M) — watchlists + screener. Hidden in the shared public demo for
-       the same reason My Data is: no per-visitor persistence, and screens fan REST requests
-       out across the server's shared keys. *@
-    @if (!Demo.IsDemo)               { <WatchlistModal /> }
+    @* My Data import. *@
+    <MyDataModal />
+    @* Market watch (Alt+M) — watchlists + screener. *@
+    <WatchlistModal />
     @* Respect report (Alt+R) — read-only measurement over already-loaded bars, so it is safe
-       in the demo: no keys, no outbound requests. *@
+       on every build: no keys, no outbound requests. *@
     <LevelReportModal />
     <AssetDossierModal />
     <ThemeEditorModal />
     <LabelTextModal />
-    @* The update window: only on a copy of the terminal that installed itself, never in the demo
-       or on the hosted site (the updater is not registered there either). *@
+    @* The update window: only on a copy of the terminal that installed itself, never on
+       the hosted site (the updater is not registered there either). *@
     @if (Demo.Mode == HostMode.Full) { <UpdateDialog /> }
 
     @* ARIA LIVE DOUBLE BUFFER — the app's ONE announcing channel.

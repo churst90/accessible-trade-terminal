@@ -39,7 +39,7 @@ namespace AccessibleTrader.Tests
         private static MarketFeedHub Hub(KeyedFeedsTests.FakeOrchestrator? orch = null, IDataService? ds = null) =>
             new(orch ?? new KeyedFeedsTests.FakeOrchestrator(),
                 ds ?? Substitute.For<IDataService>(),
-                new DemoPolicy(false), NullLoggerFactory.Instance);
+                new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
 
         // ── F3: channel residue must not reach the newly focused feed ────────
 
@@ -188,7 +188,7 @@ namespace AccessibleTrader.Tests
             {
                 DataService.GetProviderAsync("MultiProv").Returns(Task.FromResult<IMarketDataProvider?>(provider));
                 Hub = new MarketFeedHub(new KeyedFeedsTests.FakeOrchestrator(), DataService,
-                    new DemoPolicy(false), NullLoggerFactory.Instance);
+                    new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
                 Store.State.Returns(_ => _state);
                 Store.StateStream.Returns(StateSubject);
                 var settings = Substitute.For<ISettingsManager>();

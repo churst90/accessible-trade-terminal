@@ -152,7 +152,7 @@ namespace AccessibleTrader.WebHost.Services
 
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
-            if (_demo.IsDemo || _demo.IsHosted) return; // local desktops only
+            if (_demo.IsHosted) return; // local desktops only
 
             _logger.LogInformation(
                 "Local background monitor available ({Delivery}). Waiting for the opt-in setting.",

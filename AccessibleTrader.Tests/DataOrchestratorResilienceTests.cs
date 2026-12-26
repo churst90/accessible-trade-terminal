@@ -63,7 +63,7 @@ namespace AccessibleTrader.Tests
         {
             bus = new SpyEventBus();
             return new DataOrchestrator(fetcher, new MockLiveStreamManager(), bus,
-                NullLogger<DataOrchestrator>.Instance, new DemoPolicy(isDemo: false));
+                NullLogger<DataOrchestrator>.Instance, new DemoPolicy(HostMode.Full));
         }
 
         private static Task<List<Ohlcv>> Fetch(DataOrchestrator o, string provider) =>
@@ -343,7 +343,7 @@ namespace AccessibleTrader.Tests
             var bus = new SpyEventBus();
             var live = new MockLiveStreamManager();
             using var o = new DataOrchestrator(f, live, bus,
-                NullLogger<DataOrchestrator>.Instance, new DemoPolicy(isDemo: false));
+                NullLogger<DataOrchestrator>.Instance, new DemoPolicy(HostMode.Full));
 
             live.EmitTick(new Ohlcv());
             await Task.Delay(50);

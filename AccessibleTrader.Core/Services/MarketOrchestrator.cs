@@ -40,8 +40,8 @@ namespace AccessibleTrader.Core.Services
         /// <summary>
         /// The Go bar's load: start from the chart ON SCREEN (not from a toolbar selection the
         /// user changed without pressing Load), apply only the parts given, refresh the
-        /// provider's lists only when the provider changes, read every value back so the demo's
-        /// silent refusals become a spoken one, then load through the normal path. The public
+        /// provider's lists only when the provider changes, read the provider back so a
+        /// hosted refusal becomes a spoken one, then load through the normal path. The public
         /// setters are used so the toolbar receives its <c>PipelineUpdated</c> pulses.
         /// </summary>
         Task<GoBar.GoBarLoadOutcome> LoadOnActiveTabAsync(
@@ -93,6 +93,7 @@ namespace AccessibleTrader.Core.Services
         private string _selectedSubType = "Spot";
         private string _selectedSymbol = "";
         private string _selectedTimeframe = "1h";
+
 
         private List<string> _availableMarkets = new();
         private List<string> _availableProviders = new();
@@ -146,7 +147,7 @@ namespace AccessibleTrader.Core.Services
         public string SelectedProvider
         {
             get => _selectedProvider;
-            // Curated-data guard (demo + hosted): reject a non-whitelisted provider so a
+            // Curated-data guard (hosted): reject a non-whitelisted provider so a
             // crafted request can't escape the server-keyed set even if the UI is bypassed.
             set { if (_demo.RestrictsData && !_demo.IsProviderAllowed(value)) return; _selectedProvider = value; }
         }
@@ -160,15 +161,13 @@ namespace AccessibleTrader.Core.Services
         public string SelectedSymbol
         {
             get => _selectedSymbol;
-            // Demo guard: reject a symbol outside the active provider's whitelist.
-            set { if (_demo.IsDemo && !_demo.IsSymbolAllowed(_selectedProvider, value)) return; _selectedSymbol = value; _pipelineUpdated.OnNext(Unit.Default); }
+            set { _selectedSymbol = value; _pipelineUpdated.OnNext(Unit.Default); }
         }
 
         public string SelectedTimeframe
         {
             get => _selectedTimeframe;
-            // Demo guard: reject a timeframe outside the curated set.
-            set { if (_demo.IsDemo && !_demo.IsTimeframeAllowed(value)) return; _selectedTimeframe = value; _pipelineUpdated.OnNext(Unit.Default); }
+            set { _selectedTimeframe = value; _pipelineUpdated.OnNext(Unit.Default); }
         }
 
         /// <summary>
@@ -212,7 +211,7 @@ namespace AccessibleTrader.Core.Services
 
         private CancellationTokenSource _tabSwitchCts = new();
 
-        // Public-demo whitelist. A no-op (everything allowed) outside demo mode.
+        // Host policy. A no-op (everything allowed) in the Full build.
         private readonly DemoPolicy _demo;
 
         public MarketOrchestrator(
@@ -288,8 +287,8 @@ namespace AccessibleTrader.Core.Services
                 // when BOTH fields were empty, and the store's first state is ChartIdentity.Empty:
                 // provider "Bitstamp", symbol "". So every boot ran the sync below on a background
                 // task that wrote "" over the symbol the Toolbar's own cascade had just chosen,
-                // and the public demo's auto-load (gated on a symbol) never fired.
-                // See DemoOpensOnItsChartTests.
+                // and the first-visit auto-load (gated on a symbol) never fired.
+                
                 if (string.IsNullOrEmpty(id.Symbol)) return;
 
                 AdoptIdentityIntoToolbar(id);
@@ -462,7 +461,7 @@ namespace AccessibleTrader.Core.Services
                 if (analyticsTypes.Count == 0)
                     analyticsTypes.AddRange(AnalyticsCategories);
 
-                // Demo/hosted whitelist: drop any category that has no whitelisted provider,
+                // Hosted whitelist: drop any category that has no whitelisted provider,
                 // so a selection can never land on an empty provider list.
                 if (_demo.RestrictsData)
                 {
@@ -482,9 +481,7 @@ namespace AccessibleTrader.Core.Services
                     _availableMarkets.Add("Crypto");   // absolute fallback
 
                 if (string.IsNullOrEmpty(_selectedMarket) || !_availableMarkets.Contains(_selectedMarket))
-                    _selectedMarket = _demo.IsDemo && _availableMarkets.Contains(_demo.DefaultMarket)
-                        ? _demo.DefaultMarket
-                        : _availableMarkets[0];
+                    _selectedMarket = _availableMarkets[0];
 
                 // Keep the analytics-type selection valid so EffectiveMarket resolves the
                 // moment the umbrella is (or becomes) the active market.
@@ -557,30 +554,17 @@ namespace AccessibleTrader.Core.Services
                     break;
             }
 
-            // DEMO: pin each market to its single server-keyed provider. (A flat whitelist isn't
-            // enough — Twelve Data also advertises Crypto, so it would otherwise be selectable for
-            // BTC/USD where its free stream fails.) The anonymous demo is a guided taste; one
-            // correct choice per market is the point.
-            if (_demo.IsDemo)
-            {
-                var only = _demo.ProviderForMarket(market);
-                _availableProviders = string.IsNullOrEmpty(only)
-                    ? new List<string>()
-                    : new List<string> { only };
-            }
             // HOSTED: keep every provider that works without a user key — the logged-in tier is the
             // full app, so the choice between Bitstamp, Binance, Kraken and MEXC is the user's.
             // Key-required providers are still dropped: the API-keys modal is off in hosted, so
             // offering them could only ever render as "API key required".
-            else if (_demo.RestrictsData)
+            if (_demo.RestrictsData)
             {
                 _availableProviders = _demo.FilterProviders(_availableProviders).ToList();
             }
 
             if (string.IsNullOrEmpty(_selectedProvider) || !_availableProviders.Contains(_selectedProvider))
-                _selectedProvider = _demo.IsDemo && _availableProviders.Contains(_demo.DefaultProvider)
-                    ? _demo.DefaultProvider
-                    : _availableProviders.FirstOrDefault() ?? "";
+                _selectedProvider = _availableProviders.FirstOrDefault() ?? "";
 
             await RefreshSymbolsAsync().ConfigureAwait(false);
         }
@@ -635,10 +619,7 @@ namespace AccessibleTrader.Core.Services
             if (string.IsNullOrEmpty(_selectedProvider))
             {
                 _availableSymbols = new List<string>();
-                // In demo, never expose the full timeframe set on a fallback path.
-                _availableTimeframes = _demo.IsDemo
-                    ? _demo.AllowedTimeframes.ToList()
-                    : new List<string> { "1m", "5m", "15m", "1h", "4h", "1d" };
+                _availableTimeframes = new List<string> { "1m", "5m", "15m", "1h", "4h", "1d" };
                 _pipelineUpdated.OnNext(Unit.Default);
                 return;
             }
@@ -654,9 +635,7 @@ namespace AccessibleTrader.Core.Services
                 _availableSubTypes   = new List<string> { "Spot" };
                 _availableSymbols    = new List<string> { ApiKeyRequiredSentinel };
                 _selectedSymbol      = ApiKeyRequiredSentinel;
-                _availableTimeframes = _demo.IsDemo
-                    ? _demo.AllowedTimeframes.ToList()
-                    : new List<string> { "1h" };
+                _availableTimeframes = new List<string> { "1h" };
 
                 // Say WHY there are no symbols. The sentinel in the dropdown is deliberately terse
                 // so it cannot reflow the toolbar, which leaves this as the only place the reason
@@ -704,7 +683,7 @@ namespace AccessibleTrader.Core.Services
             if (_availableTimeframes.Count == 0)
                 _availableTimeframes = new List<string> { "1m", "5m", "15m", "1h", "4h", "1d" };
 
-            // Curated-data modes (demo + hosted, no user keys): Twelve Data's free-tier symbol
+            // Curated-data mode (hosted, no user keys): Twelve Data's free-tier symbol
             // lists are unusable — /stocks comes back empty and /forex_pairs returns 1000+ obscure
             // pairs — so substitute a curated major-symbol list per market. These chart fine via
             // time_series, and symbol search still lets the user pull up any other valid ticker.
@@ -715,29 +694,11 @@ namespace AccessibleTrader.Core.Services
                 if (curatedTd.Count > 0) _availableSymbols = curatedTd;
             }
 
-            // Demo whitelist: restrict symbols to the curated set and force the two
-            // demo timeframes, so the fixups below land on allowed values and no
-            // other symbol/timeframe is reachable from the UI.
-            if (_demo.IsDemo)
-            {
-                var curated = _demo.FilterSymbols(_selectedProvider, _availableSymbols).ToList();
-                // Fall back to the curated symbol list when the provider's symbol-list
-                // endpoint is empty (e.g. Twelve Data /stocks on the free tier). These
-                // chart fine via the data endpoint even though the listing is empty.
-                if (curated.Count == 0)
-                    curated = _demo.DemoSymbolsForMarket(market).ToList();
-                _availableSymbols = curated;
-                _availableTimeframes = _demo.AllowedTimeframes.ToList();
-                if (!_demo.IsTimeframeAllowed(_selectedTimeframe))
-                    _selectedTimeframe = _demo.DefaultTimeframe;
-            }
-
             if (string.IsNullOrEmpty(_selectedSymbol)
                 || _selectedSymbol == ApiKeyRequiredSentinel
                 || !_availableSymbols.Contains(_selectedSymbol))
             {
-                _selectedSymbol = _demo.DefaultSymbolIn(_selectedProvider, _availableSymbols)
-                               ?? _availableSymbols.FirstOrDefault() ?? "";
+                _selectedSymbol = _availableSymbols.FirstOrDefault() ?? "";
             }
 
             // A timeframe the venue does not list is still kept when it can be BUILT from one it
@@ -746,8 +707,7 @@ namespace AccessibleTrader.Core.Services
             // ones passed here, so a saved 8h tab on Bitstamp heard "Bitstamp does not offer 8h;
             // timeframe set to 1h" on every tab switch, though the fetch would have built 8h
             // from 4h. Cody: "I calculate custom timeframe candles, why are they not being used".
-            // The quick-pick list stays the venue's own; the demo whitelist above already
-            // replaced anything outside its set.
+            // The quick-pick list stays the venue's own.
             //
             // Built only from a timeframe the venue both LISTS and serves natively. My Data
             // declares every timeframe native (1m to 1y) so the fetch passes requests straight
@@ -757,7 +717,7 @@ namespace AccessibleTrader.Core.Services
             // say what can really be served.
             var servable = (_dataService.GetNativeTimeframes(_selectedProvider) ?? new List<string>())
                 .Where(_availableTimeframes.Contains);
-            bool buildable = !_demo.IsDemo && TimeframeUtility.CanBuildFrom(_selectedTimeframe, servable);
+            bool buildable = TimeframeUtility.CanBuildFrom(_selectedTimeframe, servable);
             if (!_availableTimeframes.Contains(_selectedTimeframe) && !buildable)
             {
                 // Coerce to a timeframe the provider ACTUALLY offers. The old fallback
@@ -886,9 +846,10 @@ namespace AccessibleTrader.Core.Services
         /// symbol list, and nothing is held in the toolbar's own private selection beyond what
         /// the user asked for.
         ///
-        /// <para><b>The demo refuses silently in the setters.</b> Each value is therefore read
-        /// back; a refusal becomes <see cref="GoBar.GoBarLoadOutcomeKind.NotInDemo"/> rather
-        /// than a load of something else.</para>
+        /// <para><b>The hosted build refuses a provider silently in the setter.</b> The value is
+        /// therefore read back; a refusal becomes
+        /// <see cref="GoBar.GoBarLoadOutcomeKind.ProviderNotOffered"/> rather than a load of
+        /// something else.</para>
         ///
         /// <para><b>The shape-change check lives here, not in the box.</b> The toolbar warns
         /// before a symbol load that would strip a tab's indicators. The Go bar cannot show that
@@ -947,7 +908,7 @@ namespace AccessibleTrader.Core.Services
                 SelectedProvider = targetProvider;
                 if (!string.Equals(_selectedProvider, targetProvider, StringComparison.Ordinal))
                 {
-                    return new(GoBar.GoBarLoadOutcomeKind.NotInDemo,
+                    return new(GoBar.GoBarLoadOutcomeKind.ProviderNotOffered,
                         targetProvider, targetSymbol, targetTimeframe);
                 }
 
@@ -964,21 +925,9 @@ namespace AccessibleTrader.Core.Services
                 await RefreshSymbolsAsync().ConfigureAwait(false);
             }
 
-            // Read back every value the demo guards can refuse. Assigning through the public
-            // setters also keeps the toolbar's PipelineUpdated pulses.
+            // Assigning through the public setters keeps the toolbar's PipelineUpdated pulses.
             SelectedSymbol = targetSymbol;
-            if (!string.Equals(_selectedSymbol, targetSymbol, StringComparison.Ordinal))
-            {
-                return new(GoBar.GoBarLoadOutcomeKind.NotInDemo,
-                    targetProvider, targetSymbol, targetTimeframe);
-            }
-
             SelectedTimeframe = targetTimeframe;
-            if (!string.Equals(_selectedTimeframe, targetTimeframe, StringComparison.Ordinal))
-            {
-                return new(GoBar.GoBarLoadOutcomeKind.NotInDemo,
-                    targetProvider, targetSymbol, targetTimeframe);
-            }
 
             await LoadChartAsync().ConfigureAwait(false);
 

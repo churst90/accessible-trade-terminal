@@ -81,7 +81,7 @@ namespace AccessibleTrader.Tests
         private static MarketFeedHub Hub(FakeOrchestrator? orch = null, IDataService? dataService = null, DemoPolicy? demo = null) =>
             new(orch ?? new FakeOrchestrator(),
                 dataService ?? Substitute.For<IDataService>(),
-                demo ?? new DemoPolicy(false),
+                demo ?? new DemoPolicy(HostMode.Full),
                 NullLoggerFactory.Instance);
 
         // ── ChartFeed: refresh ───────────────────────────────────────────────
@@ -368,7 +368,7 @@ namespace AccessibleTrader.Tests
 
             public AdapterHarness()
             {
-                Hub = new MarketFeedHub(Orch, Substitute.For<IDataService>(), new DemoPolicy(false), NullLoggerFactory.Instance);
+                Hub = new MarketFeedHub(Orch, Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
                 Store.State.Returns(_ => WorkspaceState.Initial with { DataStatus = _status });
                 Store.When(s => s.Dispatch(Arg.Any<WorkspaceAction>())).Do(ci =>
                 {

@@ -70,7 +70,7 @@ public class ResumedSessionSymbolTests
 
         var orch = new MarketOrchestrator(
             ds, Substitute.For<IDataManager>(), store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
         return (orch, store);
     }
 
@@ -121,7 +121,7 @@ public class ResumedSessionSymbolTests
         ds.GetProviderAsync(Arg.Any<string>()).Returns((IMarketDataProvider?)null);
         var orch = new MarketOrchestrator(
             ds, Substitute.For<IDataManager>(), store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
 
         store.Dispatch(new SetIdentityAction(Restored()));
         await orch.LoadRestoredActiveTabAsync();
@@ -192,7 +192,7 @@ public class ResumedSessionSymbolTests
         // store's TabSwitchedEvent reaches the orchestrator's subscription.
         using var orch = new MarketOrchestrator(
             ds, Substitute.For<IDataManager>(), store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
 
         store.Dispatch(new SetIdentityAction(new ChartIdentity
         {

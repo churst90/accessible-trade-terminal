@@ -22,8 +22,7 @@ public class ScriptingPolicyWallTests
 
     [Theory]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
-    public async Task HostedAndDemo_RefuseEveryRoslynEntryPoint(HostMode mode)
+    public async Task Hosted_RefusesEveryRoslynEntryPoint(HostMode mode)
     {
         var svc = Roslyn(mode);
 

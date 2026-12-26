@@ -16,9 +16,8 @@ namespace AccessibleTrader.WebHost.Services;
 /// explicitly for older browsers where 'self' does not cover scheme upgrades
 /// to the SignalR circuit. <c>frame-ancestors 'none'</c> +
 /// <c>X-Frame-Options DENY</c> on the hosted accounts terminal and the desktop
-/// build; the public <c>--demo</c> build relaxes both to same-origin
-/// (<c>frame-ancestors 'self'</c> / <c>SAMEORIGIN</c>) because it is embedded in a
-/// same-origin iframe on the marketing homepage.
+/// build. (The retired <c>--demo</c> build, embedded in a same-origin iframe, was the one
+/// exception; it is gone.)
 /// </para>
 /// </summary>
 public static class SecurityHeadersPolicy
@@ -35,27 +34,11 @@ public static class SecurityHeadersPolicy
         + "form-action 'self'; "
         + "frame-ancestors 'none'";
 
-    /// <summary>Same as <see cref="ContentSecurityPolicy"/> but with
-    /// <c>frame-ancestors 'self'</c>. The public <c>--demo</c> build is embedded
-    /// in a same-origin &lt;iframe&gt; on the marketing homepage, so it must permit
-    /// same-origin framing; no other mode does.</summary>
-    public const string DemoContentSecurityPolicy =
-        "default-src 'self'; "
-        + "script-src 'self'; "
-        + "style-src 'self' 'unsafe-inline'; "
-        + "img-src 'self' data:; "
-        + "font-src 'self'; "
-        + "connect-src 'self' ws: wss:; "
-        + "object-src 'none'; "
-        + "base-uri 'self'; "
-        + "form-action 'self'; "
-        + "frame-ancestors 'self'";
-
     public const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
 
     /// <summary>
     /// Applies the standard header set to a response. HSTS is only sent on
-    /// HTTPS requests (the hosted/demo deployments terminate TLS at nginx and
+    /// HTTPS requests (the hosted deployment terminates TLS at nginx and
     /// forward X-Forwarded-Proto, so IsHttps is accurate there; plain local
     /// HTTP runs must not send HSTS at all).
     /// </summary>
@@ -66,23 +49,10 @@ public static class SecurityHeadersPolicy
         h["Referrer-Policy"] = "strict-origin-when-cross-origin";
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
 
-        // The public --demo build is DESIGNED to be embedded in a same-origin
-        // <iframe> on the marketing homepage, so it allows same-origin framing.
-        // Every other mode (hosted accounts terminal, local desktop) refuses all
-        // framing. Null-safe: contexts without a service provider (e.g. unit tests
-        // using a bare DefaultHttpContext) fall through to the strict default.
-        bool isDemo = ctx.RequestServices?
-            .GetService<AccessibleTrader.Core.Services.DemoPolicy>()?.IsDemo == true;
-        if (isDemo)
-        {
-            h["X-Frame-Options"] = "SAMEORIGIN";
-            h["Content-Security-Policy"] = DemoContentSecurityPolicy;
-        }
-        else
-        {
-            h["X-Frame-Options"] = "DENY";
-            h["Content-Security-Policy"] = ContentSecurityPolicy;
-        }
+        // Nothing is meant to be framed: the hosted accounts terminal and the local desktop
+        // build both refuse all framing.
+        h["X-Frame-Options"] = "DENY";
+        h["Content-Security-Policy"] = ContentSecurityPolicy;
 
         if (ctx.Request.IsHttps)
             h["Strict-Transport-Security"] = StrictTransportSecurity;
@@ -241,8 +211,8 @@ public static class RateLimitRejection
 /// is the fully-trusted local terminal — live trading, the API-keys modal and
 /// server-side Roslyn scripts all on, with no authentication in front of any
 /// of them. Before this guard, the difference between that and the hosted
-/// product was one absent command-line flag: a WebHost started with neither
-/// <c>--accounts</c> nor <c>--demo</c> on a public bind handed every anonymous
+/// product was one absent command-line flag: a WebHost started without
+/// <c>--accounts</c> on a public bind handed every anonymous
 /// visitor the whole terminal. Program.cs checks the actually-bound addresses
 /// right after Kestrel starts and shuts down if any is non-loopback, unless
 /// the operator passed <c>--unsafe-remote-full</c> (for a trusted LAN behind a

@@ -39,7 +39,7 @@ public sealed class MarketOrchestratorConsolidationTests
             store,
             Substitute.For<IWorkspaceInitializer>(),
             new EventBus(),
-            new DemoPolicy(isDemo: false));   // HostMode.Full → no whitelist filtering
+            new DemoPolicy(HostMode.Full));   // HostMode.Full → no whitelist filtering
         return (orch, data, store);
     }
 

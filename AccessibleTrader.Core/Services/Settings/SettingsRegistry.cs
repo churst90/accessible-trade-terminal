@@ -19,7 +19,6 @@ namespace AccessibleTrader.Core.Services.Settings
         bool AllowBackgroundMonitoring,
         bool IsBrowserHost,
         bool IsWindows,
-        bool IsDemo,
         bool IsHosted,
         bool IsBrowserTtsBackend,
         bool HasUpdater = false)
@@ -32,7 +31,6 @@ namespace AccessibleTrader.Core.Services.Settings
                 AllowBackgroundMonitoring: demo?.AllowBackgroundMonitoring ?? false,
                 IsBrowserHost: platform?.IsBrowserHost ?? false,
                 IsWindows: platform?.IsWindows ?? false,
-                IsDemo: demo?.IsDemo ?? false,
                 IsHosted: demo?.IsHosted ?? false,
                 IsBrowserTtsBackend: speechOutput?.IsBrowserTtsBackend ?? false,
                 HasUpdater: updates?.Enabled ?? false);
@@ -145,14 +143,14 @@ namespace AccessibleTrader.Core.Services.Settings
             "s-paper-trading"  => host.AllowLiveTrading,
             "s-dead-mans-switch" or "s-dead-mans-seconds" => host.AllowLiveTrading,
             "s-bg-monitor" or "s-bg-poll" or "s-bg-live-tabs" => host.AllowBackgroundMonitoring,
-            "s-bg-local"       => host.AllowBackgroundMonitoring && host.IsBrowserHost && !host.IsDemo && !host.IsHosted,
+            "s-bg-local"       => host.AllowBackgroundMonitoring && host.IsBrowserHost && !host.IsHosted,
             "s-minimize-to-tray" => !host.IsBrowserHost && host.IsWindows,
             "s-braille-enabled" => !host.IsBrowserHost,
             "s-speech-output"  => host.IsBrowserTtsBackend,
             // A local install only: the hosted site has no user plugin trust list.
-            "tab-plugins" or "s-plugins-folder" => !host.IsDemo && !host.IsHosted,
+            "tab-plugins" or "s-plugins-folder" => !host.IsHosted,
             // Only a copy from a release download has the updater (docs/UPDATER_DESIGN.md section 1).
-            "tab-updates" or "s-updates-check" or "s-updates-auto" => host.HasUpdater && !host.IsDemo && !host.IsHosted,
+            "tab-updates" or "s-updates-check" or "s-updates-auto" => host.HasUpdater && !host.IsHosted,
             _ => true,
         };
 

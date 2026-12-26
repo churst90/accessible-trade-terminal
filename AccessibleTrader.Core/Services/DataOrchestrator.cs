@@ -340,7 +340,7 @@ namespace AccessibleTrader.Core.Services
             _stateMachine.Fire(DataTrigger.GapFillStarted);
             // Gap fill is deferred to the DataManager pipeline.
 
-            // Demo: some providers have no live feed (Twelve Data's free tier has no
+            // Hosted: some providers have no live feed (Twelve Data's free tier has no
             // WebSocket), where a live subscription only loops on reconnects. Skip the
             // live stream for those and serve the chart from history alone.
             if (_demo.AllowsLiveStream(providerName))
@@ -349,7 +349,7 @@ namespace AccessibleTrader.Core.Services
             }
             else
             {
-                _logger.LogInformation("Live stream skipped for {Provider} (demo: historical-only).", providerName);
+                _logger.LogInformation("Live stream skipped for {Provider} (hosted: historical-only).", providerName);
             }
             _stateMachine.Fire(DataTrigger.LiveStreamStarted);
         }

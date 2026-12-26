@@ -39,7 +39,7 @@ public sealed class StatusBarLiveRegionTests
         var bus = new EventBus();
         ctx.Services.AddSingleton<IEventBus>(bus);
         ctx.Services.AddSingleton<ISettingsManager>(Substitute.For<ISettingsManager>());
-        ctx.Services.AddSingleton(new DemoPolicy(isDemo: false));
+        ctx.Services.AddSingleton(new DemoPolicy(HostMode.Full));
         // The strip reads the key store to decide whether the LIVE badge belongs there. A bare
         // substitute answers null for GetAllKeysAsync, which NSubstitute cannot await — give it
         // an empty list, i.e. "no keys, so nothing is live".

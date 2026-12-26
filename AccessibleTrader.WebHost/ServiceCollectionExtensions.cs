@@ -247,7 +247,7 @@ namespace AccessibleTrader.WebHost
         private static IServiceCollection AddDataPipeline(this IServiceCollection services)
         {
             // The user's own trust list (Settings, Plugins) exists only on a local install. The
-            // hosted and demo sites are one server for many people: no visitor may decide what
+            // hosted site is one server for many people: no visitor may decide what
             // code it runs, so they get no list and TrustByUser refuses.
             services.AddSingleton(sp => PluginTrustPolicy.ForInstall(
                 AppContext.BaseDirectory,
@@ -289,11 +289,9 @@ namespace AccessibleTrader.WebHost
             // My Data: user-imported CSV datasets. Per-circuit store (per-user
             // directory on the hosted terminal via the user-scoped path service);
             // the provider registers into DataService at startup via the
-            // IBuiltInDataProvider hook. Registered in every mode; see the demo note below.
+            // IBuiltInDataProvider hook. Registered in every mode.
             services.AddScoped<AccessibleTrader.Core.Services.MyData.IMyDataStore,
                 AccessibleTrader.Core.Services.MyData.MyDataStore>();
-            // Demo mode needs no special-case here: DemoPolicy.FilterMarkets hides
-            // the MyData market (allow-list), and the import UI is demo-gated.
             services.AddScoped<AccessibleTrader.Core.Services.MyData.IBuiltInDataProvider,
                 AccessibleTrader.Core.Services.MyData.MyDataProvider>();
 
@@ -686,7 +684,7 @@ namespace AccessibleTrader.WebHost
                 new RoslynScriptingService(
                     sp.GetRequiredService<AccessibleTrader.Core.Services.Scripting.IScriptWorkerLauncher>(),
                     RoslynScriptingService.DefaultWorkerPathResolver,
-                    // Service-layer enforcement of AllowCustomScripts: on Hosted/Demo the
+                    // Service-layer enforcement of AllowCustomScripts: on Hosted the
                     // compile entry points throw — the Razor @if that hides the modal is
                     // presentation, not a security boundary.
                     sp.GetRequiredService<AccessibleTrader.Core.Services.DemoPolicy>()));

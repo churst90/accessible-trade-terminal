@@ -145,7 +145,7 @@ public sealed class RenkoMarketBarsTests
 
         var orch = new MarketOrchestrator(
             Substitute.For<IDataService>(), dataManager, store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
 
         await orch.LoadRestoredActiveTabAsync();
 

@@ -260,7 +260,7 @@ public class QuickTradeFailureReportingTests
             _hub = new AccessibleTrader.Core.Services.Feeds.MarketFeedHub(
                 NSubstitute.Substitute.For<AccessibleTrader.Core.Services.IDataOrchestrator>(),
                 NSubstitute.Substitute.For<AccessibleTrader.Core.Services.IDataService>(),
-                new AccessibleTrader.Core.Services.DemoPolicy(false),
+                new AccessibleTrader.Core.Services.DemoPolicy(AccessibleTrader.Core.Services.HostMode.Full),
                 Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
             _feed = _hub.SetFocus(identity);
 

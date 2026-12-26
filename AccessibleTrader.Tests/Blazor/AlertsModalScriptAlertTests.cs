@@ -38,7 +38,7 @@ public class AlertsModalScriptAlertTests
         bus.Subscribe<FeedbackRequestEvent>(e => { if (e.Message != null) spoken.Add(e.Message); });
         ctx.Services.AddSingleton<IAlertOrchestrator>(orch);
         ctx.Services.AddSingleton(bus);
-        ctx.Services.AddSingleton(new DemoPolicy(isDemo: false));
+        ctx.Services.AddSingleton(new DemoPolicy(HostMode.Full));
 
         var bars = Enumerable.Range(0, 10)
             .Select(i => new Ohlcv(T0.AddHours(i), 100 + i, 101 + i, 99 + i, 100.5 + i, 10)).ToArray();

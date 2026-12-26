@@ -63,7 +63,7 @@ namespace AccessibleTrader.Tests
             {
                 if (withNarration) Charts = BuildNarrationStack(out _root);
                 Hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(),
-                    Substitute.For<IDataService>(), new DemoPolicy(isDemo: false),
+                    Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full),
                     NullLoggerFactory.Instance);
                 Store.State.Returns(_ => WorkspaceState.Initial);
                 TabFeeds.LiveBackgroundFeeds.Returns(_ => _liveTabs.ToList());

@@ -51,7 +51,7 @@ public class AlertsModalTests
         // The modal asks the host policy whether background alerts exist at all before it says
         // "background monitoring cannot watch it" (hosted gating, 2026-09-11). Full mode here, so
         // the caveat tests keep their meaning.
-        ctx.Services.AddSingleton(new DemoPolicy(isDemo: false));
+        ctx.Services.AddSingleton(new DemoPolicy(HostMode.Full));
 
         // AlertsModal now injects IWorkspaceStore (current-symbol default) and
         // ISettingsManager (webhook-target dropdown). Provide substitutes with a

@@ -89,7 +89,7 @@ namespace AccessibleTrader.Tests
 
             var announcements = Substitute.For<IEventBus>();
             using var svc = new SessionAutosaveService(store, library, initializer,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(false), announcements,
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), announcements,
                 NullLogger<SessionAutosaveService>.Instance);
 
             Assert.True(svc.TryResumeAtStartup(), "the resume itself failed; nothing to announce");

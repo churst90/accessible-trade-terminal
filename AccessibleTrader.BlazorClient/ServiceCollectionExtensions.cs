@@ -209,9 +209,9 @@ namespace AccessibleTrader.BlazorClient
             // Plugin loader discovers provider assemblies from the Plugins/ directory.
             services.AddSingleton<IPluginLoaderService, PluginLoaderService>();
 
-            // Public-demo policy — always a no-op in the MAUI/desktop heads, but
+            // Host policy — always a no-op (Full) in the MAUI/desktop heads, but
             // registered so components and MarketOrchestrator can always @inject it.
-            services.AddSingleton(new DemoPolicy(isDemo: false));
+            services.AddSingleton(new DemoPolicy(HostMode.Full));
             // The withdrawal release gate, injected rather than read off a static so the markup
             // that depends on it can be rendered both ways in tests. Shipped == closed for 2.4.0.
             services.AddSingleton(AccessibleTrader.Core.Services.Trading.WithdrawalReleasePolicy.Shipped);

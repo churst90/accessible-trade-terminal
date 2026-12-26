@@ -586,7 +586,7 @@ public class FinnhubNewsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
-        services.AddSingleton(new DemoPolicy(isDemo: false));
+        services.AddSingleton(new DemoPolicy(HostMode.Full));
         services.AddAccessibleTraderWebHostServices();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var scope = provider.CreateScope();

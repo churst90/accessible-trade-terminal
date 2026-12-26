@@ -89,14 +89,6 @@ public sealed class HostedPaperModeTests
         var (svc, _) = MakeService(HostMode.Hosted);
         Assert.True(await svc.SupportsTradingAsync("Twelve Data"));
     }
-
-    [Fact]
-    public async Task Demo_forces_paper_too()
-    {
-        var (svc, _) = MakeService(HostMode.Demo);
-        Assert.True(await svc.SupportsTradingAsync("Bitstamp"));
-    }
-
     [Fact]
     public async Task Full_desktop_leaves_trading_provider_dependent_when_setting_off()
     {
@@ -126,7 +118,6 @@ public sealed class HostedPaperModeTests
 
     [Theory]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
     public async Task Paper_is_forced_even_when_the_setting_is_explicitly_false(HostMode mode)
     {
         var (svc, settings) = MakeService(mode);
@@ -137,7 +128,6 @@ public sealed class HostedPaperModeTests
 
     [Theory]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
     public async Task An_order_routes_to_the_paper_broker_and_never_to_the_live_provider(HostMode mode)
     {
         // SupportsTradingAsync is a claim about capability; this is the claim about money. All

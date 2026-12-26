@@ -78,7 +78,7 @@ namespace AccessibleTrader.Tests
             var settings = Substitute.For<ISettingsManager>();
             var svc = new GeneralOrderService(
                 data, err, NullLogger<GeneralOrderService>.Instance, bus, paper, settings,
-                new DemoPolicy(isDemo: false), new AccessibleTrader.Core.Services.Trading.QuickTradeEquity());
+                new DemoPolicy(HostMode.Full), new AccessibleTrader.Core.Services.Trading.QuickTradeEquity());
             return (svc, bus, paperStream);
         }
 

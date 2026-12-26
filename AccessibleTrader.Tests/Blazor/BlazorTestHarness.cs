@@ -244,7 +244,7 @@ public sealed class BlazorTestHarness : IDisposable
         wavetables.SampleIds.Returns(new List<string>());
         Ctx.Services.AddSingleton(wavetables);
         // MainLayout/Toolbar/AddIndicatorModal inject DemoPolicy; no-op in tests.
-        Ctx.Services.AddSingleton(new DemoPolicy(isDemo: false));
+        Ctx.Services.AddSingleton(new DemoPolicy(HostMode.Full));
         // Settings, Plugins reads the trust policy, which every head registers. A local install's
         // shape: a user trust list, in a folder of this harness's own so Trust never writes to
         // the real data folder.

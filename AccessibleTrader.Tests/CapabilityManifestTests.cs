@@ -28,7 +28,6 @@ public sealed class CapabilityManifestTests
     [Theory]
     [InlineData(HostMode.Full)]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
     public void TheManifestCarriesEveryBooleanThePolicyDeclares(HostMode mode)
     {
         var policy = new DemoPolicy(mode);
@@ -51,7 +50,6 @@ public sealed class CapabilityManifestTests
     [Theory]
     [InlineData(HostMode.Full)]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
     public void EveryFlagReportsWhatThePolicyAnswers(HostMode mode)
     {
         var policy = new DemoPolicy(mode);
@@ -80,15 +78,15 @@ public sealed class CapabilityManifestTests
     }
 
     /// <summary>
-    /// The three modes produce three different lines. Identical lines would mean the manifest is
+    /// The two modes produce two different lines. Identical lines would mean the manifest is
     /// reading something that is not the policy.
     /// </summary>
     [Fact]
-    public void TheThreeModesAreDistinguishable()
+    public void TheTwoModesAreDistinguishable()
     {
-        var lines = new[] { HostMode.Full, HostMode.Hosted, HostMode.Demo }
+        var lines = new[] { HostMode.Full, HostMode.Hosted }
             .Select(m => CapabilityManifest.StartupLine(new DemoPolicy(m))).ToList();
-        Assert.Equal(3, lines.Distinct().Count());
+        Assert.Equal(2, lines.Distinct().Count());
     }
 
     /// <summary>
@@ -117,6 +115,5 @@ public sealed class CapabilityManifestTests
     {
         Assert.True(CapabilityManifest.For(new DemoPolicy(HostMode.Full))["AllowBackgroundAlerts"]);
         Assert.False(CapabilityManifest.For(new DemoPolicy(HostMode.Hosted))["AllowBackgroundAlerts"]);
-        Assert.False(CapabilityManifest.For(new DemoPolicy(HostMode.Demo))["AllowBackgroundAlerts"]);
     }
 }

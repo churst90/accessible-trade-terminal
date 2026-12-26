@@ -54,7 +54,7 @@ public class RestoredHistoryDepthTests
             var indicators = Substitute.For<IIndicatorService>();
             indicators.GetAvailableIndicators().Returns(new List<IndicatorMetadata>());
             Initializer = new WorkspaceInitializer(Substitute.For<ISeriesManagementService>(), Store, indicators);
-            var hub = new MarketFeedHub(Orch, Substitute.For<IDataService>(), new DemoPolicy(false), NullLoggerFactory.Instance);
+            var hub = new MarketFeedHub(Orch, Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             Manager = new DataManager(hub, Store, bus, NullLogger<DataManager>.Instance, Substitute.For<IServiceProvider>());
         }
 

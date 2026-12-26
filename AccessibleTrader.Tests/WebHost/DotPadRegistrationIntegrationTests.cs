@@ -22,13 +22,13 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
         try { Directory.Delete(_dataRoot, recursive: true); } catch { /* best effort */ }
     }
 
-    private static IDotPadNative Resolve(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> factory)
+    private static IDotPadNative Resolve(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostEntryPoint> factory)
     {
         using var scope = factory.Services.CreateScope();
         return scope.ServiceProvider.GetRequiredService<IDotPadNative>();
     }
 
-    private static ITactileDriver ResolveDriver(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> factory)
+    private static ITactileDriver ResolveDriver(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostEntryPoint> factory)
     {
         using var scope = factory.Services.CreateScope();
         return scope.ServiceProvider.GetRequiredService<ITactileDriver>();
@@ -46,13 +46,11 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void TheDemoAndHostedHeads_NeverGetTheSerialDriver()
+    public void TheHostedHead_NeverGetsTheSerialDriver()
     {
         // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
         // every later provider test asks the real (empty) credential store.
         using var bridges = new PluginBridgeScope();
-        using var demo = WebHostIntegration.DemoFactory();
-        Assert.IsNotType<SerialDotPadNative>(Resolve(demo));
         using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
         Assert.IsNotType<SerialDotPadNative>(Resolve(hosted));
     }
@@ -71,13 +69,11 @@ public sealed class DotPadRegistrationIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void TheDemoAndHostedHeads_NeverLookForACanute()
+    public void TheHostedHead_NeverLooksForACanute()
     {
         // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
         // every later provider test asks the real (empty) credential store.
         using var bridges = new PluginBridgeScope();
-        using var demo = WebHostIntegration.DemoFactory();
-        Assert.IsNotType<FirstConnectedTactileDriver>(ResolveDriver(demo));
         using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
         Assert.IsNotType<FirstConnectedTactileDriver>(ResolveDriver(hosted));
     }

@@ -181,7 +181,7 @@ public class GoBarSettingsAndMoneyTests
         var stack = new ModalStack(bus);
         var dispatcher = Substitute.For<ICommandDispatcher>();
         return (new GoBarService(dispatcher, shortcuts, bus, stack,
-            demo: demo ?? new DemoPolicy(isDemo: false),
+            demo: demo ?? new DemoPolicy(HostMode.Full),
             platform: platform), dispatcher, bus);
     }
 
@@ -237,7 +237,7 @@ public class GoBarSettingsAndMoneyTests
             () => DateTime.UtcNow);
         var with = new GoBarService(Substitute.For<ICommandDispatcher>(),
             new ShortcutManager(new TempPaths(dir)), new SpyEventBus(), new ModalStack(new SpyEventBus()),
-            demo: new DemoPolicy(isDemo: false), updates: updates);
+            demo: new DemoPolicy(HostMode.Full), updates: updates);
 
         var names = with.Suggest("SET check for updates").Options.Select(o => o.Name).ToList();
         Assert.Contains("Check for updates now", names);
@@ -274,7 +274,7 @@ public class GoBarSettingsAndMoneyTests
     [Fact]
     public void UnavailableSettingsAreNotOffered()
     {
-        var (service, _, _) = Build(demo: new DemoPolicy(isDemo: false), platform: Browser());
+        var (service, _, _) = Build(demo: new DemoPolicy(HostMode.Full), platform: Browser());
 
         var suggestion = service.Suggest("SET braille");
 

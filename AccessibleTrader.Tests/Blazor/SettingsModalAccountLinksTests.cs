@@ -42,16 +42,4 @@ public class SettingsModalAccountLinksTests
         Assert.Empty(cut.FindAll("a[href='account/manage']"));
         Assert.Empty(cut.FindAll("a[href='account/logout']"));
     }
-
-    [Fact]
-    public void Demo_does_not_show_the_Account_group()
-    {
-        using var h = new BlazorTestHarness();
-        h.With(new DemoPolicy(HostMode.Demo));
-
-        var cut = Open(h);
-
-        Assert.Empty(cut.FindAll("a[href='account/manage']"));
-        Assert.Empty(cut.FindAll("a[href='account/logout']"));
-    }
 }

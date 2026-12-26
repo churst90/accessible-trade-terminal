@@ -47,7 +47,7 @@ public class MonitoringStatusSentenceTests
         engine.ActiveStrategies.Returns(new List<ActiveStrategy>());
 
         var service = new BackgroundMonitoringService(
-            new MockWorkspaceStore(), bus, settings, new DemoPolicy(isDemo: false),
+            new MockWorkspaceStore(), bus, settings, new DemoPolicy(HostMode.Full),
             Substitute.For<IMarketFeeds>(), Substitute.For<IIndicatorService>(),
             alerts, Substitute.For<IAlertEvaluator>(), engine,
             NullLogger<BackgroundMonitoringService>.Instance);

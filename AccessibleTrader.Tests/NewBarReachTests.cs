@@ -62,7 +62,7 @@ namespace AccessibleTrader.Tests
                 Store = new WorkspaceStore(Bus, new ViewportRangeCalculator(),
                     new ViewportNavigationService(), new VolumeStateService());
                 Hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(),
-                    Substitute.For<IDataService>(), new DemoPolicy(isDemo: false),
+                    Substitute.For<IDataService>(), new DemoPolicy(HostMode.Full),
                     NullLoggerFactory.Instance);
                 Manager = new DataManager(Hub, Store, Bus,
                     NullLogger<DataManager>.Instance, Substitute.For<IServiceProvider>());

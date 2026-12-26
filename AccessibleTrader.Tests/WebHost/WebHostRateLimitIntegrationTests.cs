@@ -22,7 +22,7 @@ public sealed class WebHostRateLimitIntegrationTests : IDisposable
     // Declared FIRST so it snapshots before the factory boots — see PluginBridgeScope.
     private readonly PluginBridgeScope _bridges = new();
     private readonly string _dataRoot = TestTemp.NewDir("att-ratelimit-int-");
-    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> _factory;
+    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostEntryPoint> _factory;
 
     public WebHostRateLimitIntegrationTests()
     {

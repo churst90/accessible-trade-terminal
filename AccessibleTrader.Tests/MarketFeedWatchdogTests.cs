@@ -72,7 +72,7 @@ namespace AccessibleTrader.Tests
             data.GetProviderAsync("MultiProv").Returns(Task.FromResult<IMarketDataProvider?>(provider));
             var err = Substitute.For<IGlobalErrorCoordinator>();
             var hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(), data,
-                new DemoPolicy(false), NullLoggerFactory.Instance, err);
+                new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance, err);
             return (hub, provider, err);
         }
 

@@ -180,7 +180,7 @@ public class HeadlessSessionTests : IDisposable
             Scopes = new CountingScopeFactory(_root.GetRequiredService<IServiceScopeFactory>());
             Session = new HeadlessSession(Scopes, NullLogger<HeadlessSession>.Instance);
             Monitor = new LocalBackgroundMonitor(
-                Session, new DemoPolicy(isDemo: false), Recent, new AlertSnooze(),
+                Session, new DemoPolicy(HostMode.Full), Recent, new AlertSnooze(),
                 Presenter, NullLogger<LocalBackgroundMonitor>.Instance);
         }
 

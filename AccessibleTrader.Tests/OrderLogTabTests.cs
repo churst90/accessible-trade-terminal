@@ -137,14 +137,13 @@ namespace AccessibleTrader.Tests
 
         // ── The tab ──────────────────────────────────────────────────────────
 
-        private static BlazorTestHarness Harness(OrderAuditLog? audit, bool demo = false)
+        private static BlazorTestHarness Harness(OrderAuditLog? audit)
         {
             var h = new BlazorTestHarness();
             ModalCatalog.SeedChartState(h);
             h.Ctx.JSInterop.Mode = JSRuntimeMode.Loose;
             h.Ctx.JSInterop.SetupVoid("accessibleTrader.focusElement", _ => true).SetVoidResult();
             if (audit != null) h.With(audit);
-            if (demo) h.With(new DemoPolicy(isDemo: true));
             var keys = new List<ApiKeyConfig> { new("kraken", "main", "key", "secret", Environment: "Live", IsActive: true) };
             h.ApiKeyService.GetAllKeysAsync().Returns(keys);
             h.ApiKeyService.GetKeysForProviderAsync(default!).ReturnsForAnyArgs(keys);
@@ -223,21 +222,6 @@ namespace AccessibleTrader.Tests
             Assert.False(save.HasAttribute("disabled"));
             Assert.Equal("true", save.GetAttribute("aria-disabled"));
             Assert.Contains("No orders recorded yet.", cut.Find("#" + save.GetAttribute("aria-describedby")!.Split(' ')[^1]).TextContent);
-        }
-
-        [Fact]
-        public void The_public_demo_does_not_show_the_shared_file()
-        {
-            var paths = new TempWorkspacePaths();
-            LogAt(paths, Nov).Placement("Kraken", Signal("SOMEONE_ELSES"), new OrderPlacement(OrderOutcome.Placed, "o1", "o1", null));
-            using var h = Harness(LogAt(paths, Nov), demo: true);
-
-            var cut = h.OpenModal<TradingDashboardModal>(b => b.Publish(new OpenTradingDashboardEvent()));
-            cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("button#acct-tab-log")), TimeSpan.FromSeconds(10));
-            cut.Find("button#acct-tab-log").Click();
-
-            Assert.DoesNotContain("SOMEONE_ELSES", cut.Markup);
-            Assert.Contains("public demo", cut.Find("#acct-panel").TextContent);
         }
     }
 }

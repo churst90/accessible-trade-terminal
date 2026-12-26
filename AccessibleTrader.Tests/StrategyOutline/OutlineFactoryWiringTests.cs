@@ -23,7 +23,7 @@ public class OutlineFactoryWiringTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
-        services.AddSingleton(new DemoPolicy(isDemo: false));
+        services.AddSingleton(new DemoPolicy(HostMode.Full));
         services.AddAccessibleTraderWebHostServices();
         // A stand-in, so the test never reads or writes a real strategies.json.
         var outlines = Substitute.For<IOutlineLibrary>();
@@ -44,7 +44,7 @@ public class OutlineFactoryWiringTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
-        services.AddSingleton(new DemoPolicy(isDemo: false));
+        services.AddSingleton(new DemoPolicy(HostMode.Full));
         services.AddAccessibleTraderWebHostServices();
         var outlines = Substitute.For<IOutlineLibrary>();
         services.AddScoped(_ => outlines);

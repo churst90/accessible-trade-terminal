@@ -74,7 +74,7 @@ namespace AccessibleTrader.WebHost.Services
 
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
-            if (_demo.IsDemo || _demo.IsHosted) return;   // local desktops only, like the monitor
+            if (_demo.IsHosted) return;   // local desktops only, like the monitor
 
             while (!ct.IsCancellationRequested)
             {

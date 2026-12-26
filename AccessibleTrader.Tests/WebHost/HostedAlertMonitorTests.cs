@@ -108,7 +108,7 @@ namespace AccessibleTrader.Tests.WebHost
             // is null so the report's observable is the warning it logs first, unconditionally.
             return new HostedAlertMonitor(
                 Substitute.For<IServiceScopeFactory>(),
-                new DemoPolicy(isDemo: false),
+                new DemoPolicy(HostMode.Full),
                 usersRoot: "/nonexistent/users/root",
                 logger: log,
                 push: null);

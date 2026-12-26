@@ -17,7 +17,7 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     {
         private readonly PluginBridgeScope _bridges = new();
         public string DataRoot { get; } = TestTemp.NewDir("att-webhost-guests-");
-        public WebApplicationFactory<WebHostDemoMode> Factory { get; }
+        public WebApplicationFactory<WebHostEntryPoint> Factory { get; }
 
         public GuestsFixture() =>
             Factory = WebHostIntegration.HostedFactory(DataRoot)

@@ -25,7 +25,7 @@ panel (Alt+Comma), pastes it and presses one button. Then:
    and its tables readable as tables.
 5. Its inputs are in the Properties dialog as proper controls, named as the script names them.
 6. It survives a restart, and works on every platform the terminal runs on, including the native
-   Mac app and the public demo if Cody allows it there.
+   Mac app and the website if Cody allows it there.
 7. When a script uses something that cannot work (below), the terminal says so by name and line at
    import, before anything is drawn. It never runs a quietly different calculation.
 
@@ -237,7 +237,7 @@ The four misses are exactly the kind of rule only a capture finds. Each becomes 
   ("a script has no way to reach anything") would rest on code we do not write.
 - **Not checked:** its live-update path on a forming bar.
 - **Licence is not the blocker.** AGPL-3.0 and the terminal's GPL-3.0 may be combined (section 13 of
-  each), and the terminal's source is already public, which is what the network clause asks of the demo.
+  each), and the terminal's source is already public, which is what the network clause asks of a hosted copy.
 
 A quicker preview (PineTS on the desktop now, our runtime later) was also weighed and is not
 recommended: phases 5 to 7 (chart, speech, inputs) could be shared, but it would ship values already
@@ -1491,7 +1491,7 @@ listed after question 16.
    The account is a spare free one; anything on it may be removed.
 2. **Which indicators first?** *Recommendation:* you name up to ten you use or want, and I fill the rest
    of the bank to cover the language.
-3. **The public demo.** Allow Pine import there? The runtime needs no sandbox (D1), but a visitor's script
+3. **The website.** Allow Pine import there? (The demo is gone; Cody 2026-12-26: signed-in users only, later.) The runtime needs no sandbox (D1), but a visitor's script
    uses server time within the budgets. *Recommendation:* yes, with tighter budgets, after phase 7 has
    run on the desktop for a release.
 4. **Strategies on accounts.** Backtest only in this stage, as above? *Recommendation:* yes; paper and live

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Demo mode removed** (2026-12-26, Cody's decision; not deployed, not heard). `--demo`,
+  `Demo:Enabled`, `HostMode.Demo`, `IsDemo`, the `/app/` path base, the demo content-security policy,
+  the demo allow-lists and every demo branch are gone; `DemoPolicy` stays (Full and Hosted rules live
+  there), and the hosted refusal now says "Not available on the website." The switches are ignored,
+  so an old service unit still starts (guard test `RetiredDemoSwitchIntegrationTests`, sabotaged: a
+  `/app` path base and a Demo-forced mode each went red). The demo tests are removed or moved to
+  `HostedPolicyTests`; the `WebApplicationFactory` users take `WebHostEntryPoint`.
+
 - **Website: one chart at `/chart/` for everyone, guests without signing in** (2026-12-26, Cody's
   decision the same day; not deployed, not heard). The hosted head (`--accounts`) now serves
   visitors who are not signed in when `Accounts:Guests=true` (default false, so a self-hosted server

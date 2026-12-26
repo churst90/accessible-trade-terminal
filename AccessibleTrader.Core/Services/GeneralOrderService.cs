@@ -329,7 +329,7 @@ namespace AccessibleTrader.Core.Services
         // ── Helpers ────────────────────────────────────────────────────────────
 
         // Hosted/demo web builds may never route real money: DemoPolicy.AllowLiveTrading
-        // is false for HostMode.Hosted (--accounts) and HostMode.Demo, forcing every
+        // is false for HostMode.Hosted (--accounts), forcing every
         // order to the paper broker regardless of the user setting — the user cannot turn
         // this off. On the desktop (HostMode.Full) it falls through to the opt-in setting.
         // Mirrors the gating already done in TradingDashboardModal/StatusBar so the engine

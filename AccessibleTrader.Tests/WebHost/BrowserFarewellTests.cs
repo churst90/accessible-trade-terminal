@@ -48,7 +48,7 @@ public sealed class BrowserFarewellTests : IDisposable
             Session = new HeadlessSession(_root.GetRequiredService<IServiceScopeFactory>(),
                                           NullLogger<HeadlessSession>.Instance);
             Service = new BrowserFarewellService(
-                Session, new DemoPolicy(isDemo: false), Presenter,
+                Session, new DemoPolicy(HostMode.Full), Presenter,
                 NullLogger<BrowserFarewellService>.Instance);
         }
 

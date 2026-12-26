@@ -66,7 +66,7 @@ public class AlertsModalSimpleFormTests
         IEventBus bus = new EventBus();
         ctx.Services.AddSingleton<IAlertOrchestrator>(orch);
         ctx.Services.AddSingleton(bus);
-        ctx.Services.AddSingleton(new DemoPolicy(isDemo: false));
+        ctx.Services.AddSingleton(new DemoPolicy(HostMode.Full));
 
         var bars = Enumerable.Range(0, 10)
             .Select(i => new Ohlcv(T0.AddHours(i), 64_000 + i, 64_300 + i, 63_900 + i, 64_241.5 + i, 10))

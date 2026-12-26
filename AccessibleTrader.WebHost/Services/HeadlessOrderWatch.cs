@@ -99,7 +99,7 @@ namespace AccessibleTrader.WebHost.Services
 
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
-            if (_demo.IsDemo || _demo.IsHosted) return;   // local desktops only — see the credentials note
+            if (_demo.IsHosted) return;   // local desktops only — see the credentials note
 
             _logger.LogInformation(
                 "Headless order watch available ({Delivery}). Waiting for the opt-in setting.",

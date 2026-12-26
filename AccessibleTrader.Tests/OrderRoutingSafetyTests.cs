@@ -72,7 +72,7 @@ namespace AccessibleTrader.Tests
             var err = Substitute.For<IGlobalErrorCoordinator>();
             var svc = new GeneralOrderService(
                 data, err, NullLogger<GeneralOrderService>.Instance, new EventBus(), paper, settings,
-                new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                new DemoPolicy(HostMode.Full), new QuickTradeEquity());
             return new Rig(svc, tp, data, err);
         }
 

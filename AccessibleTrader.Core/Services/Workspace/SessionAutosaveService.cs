@@ -18,19 +18,21 @@ namespace AccessibleTrader.Core.Services.Workspace
     /// shutdown hooks (MAUI page teardown, WebHost circuit close). At startup,
     /// <see cref="TryResumeAtStartup"/> restores it through the same
     /// RestoreWorkspace flow the Load Workspace modal uses. Opt-out via the
-    /// "workspace.resumeLastSession" setting (default ON); demo sessions never
-    /// autosave.
+    /// "workspace.resumeLastSession" setting (default ON).
     /// </summary>
     public interface ISessionAutosaveService : IDisposable
     {
-        /// <summary>Snapshot the current workspace now (no-op when blank,
-        /// disabled, or in demo mode). Called from shutdown hooks.</summary>
+        /// <summary>Snapshot the current workspace now (no-op when blank
+        /// or disabled). Called from shutdown hooks.</summary>
         void SaveNow();
 
         /// <summary>Restore the last session at startup. Returns false when
-        /// disabled, in demo mode, nothing was saved, or a workspace is already
+        /// disabled, nothing was saved, or a workspace is already
         /// loaded. Announces the resume on success.</summary>
         bool TryResumeAtStartup();
+
+        /// <summary>False when the user turned "resume last session" off.</summary>
+        bool IsEnabled { get; }
     }
 
     public sealed class SessionAutosaveService : ISessionAutosaveService
@@ -94,15 +96,12 @@ namespace AccessibleTrader.Core.Services.Workspace
             _eventBus = eventBus;
             _logger = logger;
 
-            if (!_demo.IsDemo)
-            {
-                // Sample, not Throttle: a busy live chart dispatches constantly and
-                // a trailing-edge throttle would never fire. Sample emits at most
-                // once per interval and only when the state actually changed.
-                _sampleSub = _store.StateStream
-                    .Sample(sampleInterval ?? DefaultSampleInterval)
-                    .Subscribe(_ => Save(force: false));
-            }
+            // Sample, not Throttle: a busy live chart dispatches constantly and
+            // a trailing-edge throttle would never fire. Sample emits at most
+            // once per interval and only when the state actually changed.
+            _sampleSub = _store.StateStream
+                .Sample(sampleInterval ?? DefaultSampleInterval)
+                .Subscribe(_ => Save(force: false));
         }
 
         public bool IsEnabled =>
@@ -132,7 +131,7 @@ namespace AccessibleTrader.Core.Services.Workspace
         /// </summary>
         private void Save(bool force)
         {
-            if (_demo.IsDemo || !IsEnabled) return;
+            if (!IsEnabled) return;
             // A blank session must NEVER clobber the saved one — startup runs
             // with an empty store before resume, and the user may simply not
             // have loaded anything yet.
@@ -207,7 +206,7 @@ namespace AccessibleTrader.Core.Services.Workspace
 
         public bool TryResumeAtStartup()
         {
-            if (_demo.IsDemo || !IsEnabled) return false;
+            if (!IsEnabled) return false;
             if (IsMeaningful(_store.State)) return false; // something is already loaded
 
             WorkspaceConfiguration? config;

@@ -28,37 +28,9 @@ public class WebHostSecurityPolicyTests
     }
 
     [Fact]
-    public void Apply_DemoMode_AllowsSameOriginFraming()
-    {
-        // The --demo build is embedded in a same-origin iframe on the marketing site.
-        var services = new ServiceCollection();
-        services.AddSingleton(new AccessibleTrader.Core.Services.DemoPolicy(
-            AccessibleTrader.Core.Services.HostMode.Demo));
-        var ctx = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
-
-        SecurityHeadersPolicy.Apply(ctx);
-
-        var h = ctx.Response.Headers;
-        Assert.Equal("SAMEORIGIN", h["X-Frame-Options"]);
-        Assert.Contains("frame-ancestors 'self'", h["Content-Security-Policy"].ToString());
-        Assert.DoesNotContain("frame-ancestors 'none'", h["Content-Security-Policy"].ToString());
-    }
-
-    [Fact]
-    public void DemoCsp_DiffersFromStrictCsp_OnlyInFrameAncestors()
-    {
-        // The demo CSP is a full copy of the strict one with a single directive
-        // changed — this pin stops the copies drifting apart when someone edits
-        // one and forgets the other (new script-src, connect-src, etc.).
-        string strictNormalized = SecurityHeadersPolicy.ContentSecurityPolicy
-            .Replace("frame-ancestors 'none'", "frame-ancestors 'self'");
-        Assert.Equal(SecurityHeadersPolicy.DemoContentSecurityPolicy, strictNormalized);
-    }
-
-    [Fact]
     public void Apply_HostedAndDesktop_RefuseAllFraming()
     {
-        // A non-demo context (hosted accounts / desktop) keeps DENY + 'none'.
+        // Hosted accounts and desktop both keep DENY + 'none'.
         var services = new ServiceCollection();
         services.AddSingleton(new AccessibleTrader.Core.Services.DemoPolicy(
             AccessibleTrader.Core.Services.HostMode.Hosted));
@@ -106,23 +78,19 @@ public class WebHostSecurityPolicyTests
     }
 
     /// <summary>
-    /// The script-src DIRECTIVE, read whole, for both policies.
+    /// The script-src DIRECTIVE, read whole.
     ///
     /// <para>
     /// <b>A2o, O17.</b> The test above asserts <c>Contains("script-src 'self'")</c>, which is
     /// green under <c>script-src 'self' 'unsafe-inline'</c> — the one change that removes the
-    /// CSP's XSS value. The mutant was caught only by
-    /// <see cref="DemoCsp_DiffersFromStrictCsp_OnlyInFrameAncestors"/>, a PARITY pin whose
-    /// natural repair is to make the same edit to the demo copy, after which both policies
-    /// allow inline script and every test is green. The property is: the app ships no inline
+    /// CSP's XSS value. The mutant slipped past the Contains check. The property is: the app ships no inline
     /// script (App.razor loads everything from files), so script-src is exactly 'self'.
     /// </para>
     /// </summary>
-    [Theory]
-    [InlineData(SecurityHeadersPolicy.ContentSecurityPolicy)]
-    [InlineData(SecurityHeadersPolicy.DemoContentSecurityPolicy)]
-    public void Script_src_is_exactly_self_in_every_policy(string csp)
+    [Fact]
+    public void Script_src_is_exactly_self()
     {
+        string csp = SecurityHeadersPolicy.ContentSecurityPolicy;
         string? scriptSrc = csp.Split(';', StringSplitOptions.TrimEntries)
             .SingleOrDefault(d => d.StartsWith("script-src ", StringComparison.Ordinal));
         Assert.Equal("script-src 'self'", scriptSrc);
@@ -189,7 +157,7 @@ public class WebHostSecurityPolicyTests
 /// Pins the Full-mode bind guard: an unauthenticated fully-trusted terminal
 /// (live trading, API keys, server-side scripts) must never be served on an
 /// address other machines can reach. Before 2026-08-22 a WebHost started with
-/// neither --accounts nor --demo on a public bind gave HostMode.Full to every
+/// no --accounts on a public bind gave HostMode.Full to every
 /// anonymous visitor.
 /// </summary>
 public class FullModeBindPolicyTests

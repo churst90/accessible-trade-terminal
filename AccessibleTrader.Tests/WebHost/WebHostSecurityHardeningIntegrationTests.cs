@@ -27,7 +27,7 @@ public sealed class WebHostSecurityHardeningIntegrationTests : IDisposable
     // Declared FIRST so it snapshots before the factory boots — see PluginBridgeScope.
     private readonly PluginBridgeScope _bridges = new();
     private readonly string _dataRoot = TestTemp.NewDir("att-sec-hardening-int-");
-    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> _factory;
+    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostEntryPoint> _factory;
 
     private const string Password = "Correct-h0rse-battery";
 
@@ -215,7 +215,7 @@ public sealed class WebHostDiagJournalIntegrationTests : IDisposable
     // Declared FIRST so it snapshots before the factory boots — see PluginBridgeScope.
     private readonly PluginBridgeScope _bridges = new();
     private readonly string _dataRoot = TestTemp.NewDir("att-diag-journal-int-");
-    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> _factory;
+    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostEntryPoint> _factory;
 
     private const string Password = "Correct-h0rse-battery";
 

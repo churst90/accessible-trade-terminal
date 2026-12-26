@@ -84,8 +84,7 @@ Not verified:
   on venue requests beyond nginx's 10 connections per IP and the app's 200 requests per 10 s.
 - A guest who signs in starts on the account's setup; the guest's setup is not carried over (by
   design, not asked of Cody).
-- The demo head (`--demo`, `DemoPolicy`'s demo lists) is still in the binary. Remove it once the
-  website has run without it for a release? Ask Cody.
+- Done 2026-12-26 (not heard): the demo head is removed (`--demo` and `Demo:Enabled` are ignored).
 - Ask Cody: a first visit (a guest, or a new account) opens on the empty "Welcome to
   AccessibleTrader" screen with Market Stock, Kalshi, KXAAPLPERP chosen (seen 2026-12-26 on a local
   hosted server); the old demo opened on a live Bitcoin chart. Should a first visit open on BTC?

@@ -54,7 +54,7 @@ public sealed class ToolbarFollowsTheChartTests
         var orch = new MarketOrchestrator(
             data, Substitute.For<IDataManager>(), store,
             Substitute.For<IWorkspaceInitializer>(), new EventBus(),
-            new DemoPolicy(isDemo: false));
+            new DemoPolicy(HostMode.Full));
 
         return (orch, store);
     }

@@ -292,7 +292,7 @@ public class LocalBackgroundMonitorTests
         return new LocalBackgroundMonitor(
             new HeadlessSession(Substitute.For<IServiceScopeFactory>(),
                 NullLogger<HeadlessSession>.Instance),
-            new DemoPolicy(isDemo: false),
+            new DemoPolicy(HostMode.Full),
             new RecentAlertsBuffer(),
             new AlertSnooze(),
             presenter,

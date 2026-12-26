@@ -199,8 +199,7 @@ public sealed class WebHostPluginTrustRegistrationTests
 
     [Theory]
     [InlineData(HostMode.Hosted)]
-    [InlineData(HostMode.Demo)]
-    public void The_hosted_and_demo_sites_have_no_user_trust_list(HostMode mode)
+    public void The_hosted_site_has_no_user_trust_list(HostMode mode)
     {
         var policy = Resolve(mode);
         Assert.Null(policy.UserManifestPath);

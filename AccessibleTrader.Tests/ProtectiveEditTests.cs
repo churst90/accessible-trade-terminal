@@ -426,7 +426,7 @@ namespace AccessibleTrader.Tests
             paper.AttachesProtectiveLegs(Arg.Any<TradeSignal>()).Returns(true);   // NSubstitute answers FALSE here too, which arms the bracket refusal
             var err = Substitute.For<IGlobalErrorCoordinator>();
             var svc = new GeneralOrderService(data, err, NullLogger<GeneralOrderService>.Instance, new EventBus(), paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), new QuickTradeEquity());
             svc.ProtectionVerifyDelay = TimeSpan.Zero;
             return (svc, tp, err);
         }

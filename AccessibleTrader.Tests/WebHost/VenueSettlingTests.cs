@@ -66,7 +66,7 @@ public sealed class VenueSettlingTests
         // Empty is skipped quietly by HasComparableBars; null would report a dead feed.
         var m = new HostedAlertMonitor(
             NSubstitute.Substitute.For<Microsoft.Extensions.DependencyInjection.IServiceScopeFactory>(),
-            new AccessibleTrader.Core.Services.DemoPolicy(isDemo: false), usersRoot: "/nonexistent/users/root",
+            new AccessibleTrader.Core.Services.DemoPolicy(AccessibleTrader.Core.Services.HostMode.Full), usersRoot: "/nonexistent/users/root",
             logger: Microsoft.Extensions.Logging.Abstractions.NullLogger<HostedAlertMonitor>.Instance);
         var chart = ("Bitstamp", "BTC/USD", "1h", "Spot");
 

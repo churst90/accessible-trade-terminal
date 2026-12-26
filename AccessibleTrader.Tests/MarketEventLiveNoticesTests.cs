@@ -130,7 +130,7 @@ public class MarketEventLiveNoticesTests
 
             Service = new MarketEventLiveNotices(
                 Store, Bus, Feed, Orders, Paper, Keys, Settings,
-                new DemoPolicy(isDemo: false),
+                new DemoPolicy(HostMode.Full),
                 timeProvider: Clock,
                 calendar: new MarketEventCalendar(Array.Empty<MarketEvent>(), Feed, expected),
                 presence: new FakePresence { CanReachUser = present });

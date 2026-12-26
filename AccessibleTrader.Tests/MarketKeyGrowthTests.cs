@@ -64,7 +64,7 @@ public sealed class MarketKeyGrowthTests
 
         var orch = new MarketOrchestrator(
             ds, Substitute.For<IDataManager>(), store,
-            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(isDemo: false));
+            Substitute.For<IWorkspaceInitializer>(), bus, new DemoPolicy(HostMode.Full));
         return (orch, store);
     }
 

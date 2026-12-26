@@ -167,7 +167,7 @@ namespace AccessibleTrader.Tests
             var dataService = Substitute.For<IDataService>();
             dataService.GetProviderAsync("MultiProv").Returns(Task.FromResult<IMarketDataProvider?>(provider));
             var hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(), dataService,
-                demo ?? new DemoPolicy(false), NullLoggerFactory.Instance);
+                demo ?? new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             return (hub, provider);
         }
 
@@ -213,18 +213,18 @@ namespace AccessibleTrader.Tests
             dataService.GetProviderAsync("SingleProv")
                 .Returns(Task.FromResult<IMarketDataProvider?>(new MinimalProvider()));
             using var hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(), dataService,
-                new DemoPolicy(false), NullLoggerFactory.Instance);
+                new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
 
             Assert.Equal(FeedLiveStart.NotSupported, await hub.TryStartFeedLiveAsync(Id(provider: "SingleProv")));
             Assert.False(hub.IsFeedLive(Id(provider: "SingleProv")));
         }
 
         [Fact]
-        public async Task Hub_honors_the_demo_live_stream_policy()
+        public async Task Hub_honors_the_hosted_live_stream_policy()
         {
             var dataService = Substitute.For<IDataService>();
             using var hub = new MarketFeedHub(Substitute.For<IDataOrchestrator>(), dataService,
-                new DemoPolicy(true), NullLoggerFactory.Instance); // demo: only Bitstamp streams
+                new DemoPolicy(HostMode.Hosted), NullLoggerFactory.Instance); // hosted: only venues with a public socket stream
 
             Assert.Equal(FeedLiveStart.PolicyDenied, await hub.TryStartFeedLiveAsync(Id(provider: "MultiProv")));
             await dataService.DidNotReceive().GetProviderAsync(Arg.Any<string>());

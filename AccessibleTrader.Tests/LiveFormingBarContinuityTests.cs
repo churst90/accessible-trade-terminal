@@ -120,7 +120,7 @@ namespace AccessibleTrader.Tests
                     ci.ArgAt<string>(0), ci.ArgAt<string>(1), ci.ArgAt<string>(2), ci.ArgAt<string>(3)));
             orchestrator.StopLiveStreamAsync().Returns(_ => manager.StopLiveStreamAsync());
 
-            var hub = new MarketFeedHub(orchestrator, data, new DemoPolicy(false), NullLoggerFactory.Instance);
+            var hub = new MarketFeedHub(orchestrator, data, new DemoPolicy(HostMode.Full), NullLoggerFactory.Instance);
             return new Rig { Provider = provider, Manager = manager, Hub = hub, Fetch = fetch };
         }
 

@@ -79,7 +79,7 @@ public class WebHostServiceLifetimeTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
-        services.AddSingleton(new DemoPolicy(isDemo: false));   // Program.cs registers it
+        services.AddSingleton(new DemoPolicy(HostMode.Full));   // Program.cs registers it
         services.AddAccessibleTraderWebHostServices();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var circuit = provider.CreateScope();
@@ -102,7 +102,7 @@ public class WebHostServiceLifetimeTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
-        services.AddSingleton(new DemoPolicy(isDemo: false));   // Program.cs registers it
+        services.AddSingleton(new DemoPolicy(HostMode.Full));   // Program.cs registers it
         services.AddAccessibleTraderWebHostServices();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var circuit = provider.CreateScope();
@@ -144,7 +144,7 @@ public class WebHostServiceLifetimeTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
-        services.AddSingleton(new DemoPolicy(isDemo: false));   // Program.cs registers it
+        services.AddSingleton(new DemoPolicy(HostMode.Full));   // Program.cs registers it
         services.AddAccessibleTraderWebHostServices();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var circuit = provider.CreateScope();

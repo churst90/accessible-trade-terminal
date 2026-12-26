@@ -454,7 +454,7 @@ namespace AccessibleTrader.Tests
             var svc = new GeneralOrderService(
                 data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, new EventBus(), paper,
-                Substitute.For<ISettingsManager>(), new DemoPolicy(isDemo: false),
+                Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full),
                 new Core.Services.Trading.QuickTradeEquity());
 
             return (svc, tp, captured);

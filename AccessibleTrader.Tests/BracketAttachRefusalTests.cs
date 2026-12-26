@@ -39,7 +39,7 @@ namespace AccessibleTrader.Tests
             paper.AttachesProtectiveLegs(Arg.Any<TradeSignal>()).Returns(true);
             var svc = new GeneralOrderService(data, Substitute.For<IGlobalErrorCoordinator>(),
                 NullLogger<GeneralOrderService>.Instance, new EventBus(), paper, Substitute.For<ISettingsManager>(),
-                new DemoPolicy(isDemo: false), new QuickTradeEquity());
+                new DemoPolicy(HostMode.Full), new QuickTradeEquity());
             svc.ProtectionVerifyDelay = TimeSpan.FromHours(1);   // the after-the-fact check is not what is tested here
             return (svc, trading);
         }

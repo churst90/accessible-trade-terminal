@@ -40,7 +40,7 @@ public sealed class CircuitRevalidationTests : IDisposable
 {
     private readonly PluginBridgeScope _bridges = new();
     private readonly string _dataRoot = TestTemp.NewDir("att-revalidate-");
-    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostDemoMode> _factory;
+    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<WebHostEntryPoint> _factory;
 
     private const string Password = "Correct-h0rse-battery";
 

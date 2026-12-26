@@ -27,7 +27,7 @@ namespace AccessibleTrader.Tests
             public readonly Subject<WorkspaceState> StateSubject = new();
             public WorkspaceState State = WorkspaceState.Initial;
 
-            public SessionAutosaveService Build(bool demo = false, bool? settingValue = null, TimeSpan? interval = null)
+            public SessionAutosaveService Build(bool? settingValue = null, TimeSpan? interval = null)
             {
                 Store.State.Returns(_ => State);
                 Store.StateStream.Returns(StateSubject);
@@ -46,7 +46,7 @@ namespace AccessibleTrader.Tests
                 Settings.GetSetting(SettingsKeys.ResumeLastSession)
                     .Returns(settingValue.HasValue ? JToken.FromObject(settingValue.Value) : null);
                 return new SessionAutosaveService(Store, Library, Initializer, Settings,
-                    new DemoPolicy(demo), EventBus, NullLogger<SessionAutosaveService>.Instance, interval);
+                    new DemoPolicy(HostMode.Full), EventBus, NullLogger<SessionAutosaveService>.Instance, interval);
             }
 
             private readonly List<(string Name, DateTime LastWriteUtc)> _slots = new();
@@ -100,18 +100,6 @@ namespace AccessibleTrader.Tests
             using var svc = h.Build();
 
             svc.SaveNow(); // store is WorkspaceState.Initial — blank
-
-            AssertNothingWritten(h);
-        }
-
-        [Fact]
-        public void Demo_sessions_never_autosave()
-        {
-            var h = new Harness();
-            using var svc = h.Build(demo: true);
-            h.MakeMeaningful();
-
-            svc.SaveNow();
 
             AssertNothingWritten(h);
         }
@@ -319,7 +307,7 @@ namespace AccessibleTrader.Tests
         private static SessionAutosaveService RealAutosave(IWorkspaceStore store, IWorkspaceLibraryService lib,
                                                            IWorkspaceInitializer? init = null) =>
             new(store, lib, init ?? Substitute.For<IWorkspaceInitializer>(), Substitute.For<ISettingsManager>(),
-                new DemoPolicy(false), Substitute.For<IEventBus>(), NullLogger<SessionAutosaveService>.Instance,
+                new DemoPolicy(HostMode.Full), Substitute.For<IEventBus>(), NullLogger<SessionAutosaveService>.Instance,
                 TimeSpan.FromMilliseconds(40));
 
         [Fact]
