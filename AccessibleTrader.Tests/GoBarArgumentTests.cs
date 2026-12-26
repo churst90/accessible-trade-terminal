@@ -87,6 +87,7 @@ public class GoBarArgumentTests
         }
 
         public Task LoadChartAsync() => Task.CompletedTask;
+        public Task<bool> OpenFirstVisitChartAsync() => Task.FromResult(false);
 
         public Task<GoBarLoadOutcome> LoadOnActiveTabAsync(
             string? provider, string? symbol, string? timeframe,

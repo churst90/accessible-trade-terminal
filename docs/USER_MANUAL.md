@@ -6928,7 +6928,7 @@ or hold your keys on a shared server: API Keys, custom indicators and scripts, s
 analyst, plugins and updates.
 
 **As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
-tools, paper trading and spoken alerts as an account. On your first visit you hear that you are
+tools, paper trading and spoken alerts as an account. A first visit opens a chart for you: Bitcoin against USDT on Bitstamp, daily. On your first visit you hear that you are
 using the chart as a guest, and that F12 opens Settings, where you can sign in. Your setup is kept
 for that visit: a reload or a second tab keeps it. Closing your browser ends the visit, and the
 setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot

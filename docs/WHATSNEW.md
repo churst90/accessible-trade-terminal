@@ -10,6 +10,9 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **A first visit opens Bitcoin.** With no saved session, the chart opens on Bitcoin against USDT
+  at Bitstamp, daily, loaded, on the desktop app and on the website. If you have a saved session it
+  comes back as before. The website's old demo mode is gone.
 - **One chart on the website, no sign-up needed.** The website's chart is now at one address,
   `accessibletrader.com/chart/`, for everyone; the old `/terminal/` and `/app/` addresses lead
   there. Without an account you are a guest with the same markets, timeframes, indicators, drawing

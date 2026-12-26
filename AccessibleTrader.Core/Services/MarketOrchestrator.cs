@@ -58,6 +58,15 @@ namespace AccessibleTrader.Core.Services
         Task LoadRestoredActiveTabAsync();
 
         /// <summary>
+        /// A first visit (no saved session): selects <see cref="FirstVisitDefaults"/> (Crypto,
+        /// Bitstamp, BTC/USDT, 1d) and loads that chart. Returns true when it loaded. Does
+        /// nothing, and returns false, when a chart is already open, or when Bitstamp or the
+        /// symbol is not on offer: it never falls back to some other first item, so the Welcome
+        /// screen stays.
+        /// </summary>
+        Task<bool> OpenFirstVisitChartAsync();
+
+        /// <summary>
         /// Peeks at the currently-selected provider's declared <see cref="Sdk.Plugins.ProviderDataShape"/>
         /// without triggering a data fetch. Used by the toolbar to pre-flight whether
         /// clicking Load Chart would cause a shape-change strip, so the user can be
@@ -94,6 +103,9 @@ namespace AccessibleTrader.Core.Services
         private string _selectedSymbol = "";
         private string _selectedTimeframe = "1h";
 
+        // True only while OpenFirstVisitChartAsync runs: the symbol step of the cascade then
+        // prefers FirstVisitDefaults.Symbol over the provider's first listed symbol.
+        private bool _firstVisitSymbolWanted;
 
         private List<string> _availableMarkets = new();
         private List<string> _availableProviders = new();
@@ -288,7 +300,7 @@ namespace AccessibleTrader.Core.Services
                 // provider "Bitstamp", symbol "". So every boot ran the sync below on a background
                 // task that wrote "" over the symbol the Toolbar's own cascade had just chosen,
                 // and the first-visit auto-load (gated on a symbol) never fired.
-                
+                // See FirstVisitChartTests.
                 if (string.IsNullOrEmpty(id.Symbol)) return;
 
                 AdoptIdentityIntoToolbar(id);
@@ -698,7 +710,10 @@ namespace AccessibleTrader.Core.Services
                 || _selectedSymbol == ApiKeyRequiredSentinel
                 || !_availableSymbols.Contains(_selectedSymbol))
             {
-                _selectedSymbol = _availableSymbols.FirstOrDefault() ?? "";
+                _selectedSymbol = (_firstVisitSymbolWanted
+                                      ? FirstVisitDefaults.SymbolIn(_selectedProvider, _availableSymbols)
+                                      : null)
+                               ?? _availableSymbols.FirstOrDefault() ?? "";
             }
 
             // A timeframe the venue does not list is still kept when it can be BUILT from one it
@@ -783,6 +798,44 @@ namespace AccessibleTrader.Core.Services
                 System.Diagnostics.Debug.WriteLine($"Provider context for {identity.Symbol} failed: {ex.Message}");
                 _store.Dispatch(new SetProviderContextAction(
                     Sdk.Plugins.ProviderDataShape.Ohlcv, identity.Symbol));
+            }
+        }
+
+        public async Task<bool> OpenFirstVisitChartAsync()
+        {
+            // Never over a chart that is already open (a resumed session, a workspace).
+            if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return false;
+
+            _firstVisitSymbolWanted = true;
+            try
+            {
+                // The ordinary cascade, started from the defaults instead of from nothing:
+                // market and provider are kept when on offer, the symbol is matched ignoring
+                // separators, and the timeframe is kept when the venue lists it.
+                _selectedMarket    = FirstVisitDefaults.Market;
+                _selectedProvider  = FirstVisitDefaults.Provider;
+                _selectedSymbol    = "";
+                _selectedTimeframe = FirstVisitDefaults.Timeframe;
+                await RefreshPipelineAsync().ConfigureAwait(false);
+
+                // Anything else means the default is not on offer here. Do not load some other
+                // first item in its place.
+                if (!string.Equals(EffectiveMarket, FirstVisitDefaults.Market, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(_selectedProvider, FirstVisitDefaults.Provider, StringComparison.OrdinalIgnoreCase)
+                    || FirstVisitDefaults.SymbolIn(_selectedProvider, _availableSymbols) is not { } symbol
+                    || !string.Equals(_selectedSymbol, symbol, StringComparison.Ordinal)
+                    || !string.Equals(_selectedTimeframe, FirstVisitDefaults.Timeframe, StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                // A restored or loaded chart may have arrived while the lists were loading.
+                if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return false;
+
+                await LoadChartAsync().ConfigureAwait(false);
+                return _store.State.MarketBars.Count > 0;
+            }
+            finally
+            {
+                _firstVisitSymbolWanted = false;
             }
         }
 

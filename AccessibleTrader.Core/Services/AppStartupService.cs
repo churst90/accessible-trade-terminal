@@ -396,6 +396,25 @@ namespace AccessibleTrader.Core.Services
                 }
             }
 
+            // 10b. A first visit: nothing was resumed and nothing is open, so open the default
+            //      chart (FirstVisitDefaults) rather than leave the Welcome screen. A user who
+            //      has turned session resume off asked for a fresh start and gets the Welcome
+            //      screen. If Bitstamp or the symbol is not on offer, nothing is loaded.
+            if (!resumed)
+            {
+                try
+                {
+                    bool resumeOn = _services.GetService<Workspace.ISessionAutosaveService>()?.IsEnabled ?? true;
+                    var orchestrator = _services.GetService<IMarketOrchestrator>();
+                    if (resumeOn && orchestrator != null)
+                        await orchestrator.OpenFirstVisitChartAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "Opening the first-visit chart failed; the chart can still be loaded manually.");
+                }
+            }
+
             // 11. Background workspace monitoring — resolve so its tab/settings
             //     subscriptions are live, then reconcile once for tabs restored
             //     from a saved workspace profile or the resumed session.
