@@ -70,7 +70,7 @@ public static class PineStrategyDeclaration
         RefuseTrue(args, "calc_on_every_tick", refusals);
         RefuseTrue(args, "calc_on_order_fills", refusals);
         RefuseTrue(args, "use_bar_magnifier", refusals);
-        RefuseAny(args, "close_entries_rule", refusals);
+        bool closeOldestFirst = ReadCloseOldestFirst(args, refusals);
         RefuseNonZero(args, "backtest_fill_limits_assumption", refusals);
         RefuseMargin(args, "margin_long", refusals);
         RefuseMargin(args, "margin_short", refusals);
@@ -94,6 +94,7 @@ public static class PineStrategyDeclaration
             MarginLong = Number(args, "margin_long", v6 ? 100 : 0, refusals),
             MarginShort = Number(args, "margin_short", v6 ? 100 : 0, refusals),
             Mintick = mintick > 0 && !double.IsNaN(mintick) && !double.IsInfinity(mintick) ? mintick : 0.0,
+            CloseOldestFirst = closeOldestFirst,
         };
 
         return new PineStrategyDeclarationResult(properties, refusals, true);
@@ -353,12 +354,14 @@ public static class PineStrategyDeclaration
             refusals.Add($"{name} is not available yet.");
     }
 
-    private static void RefuseAny(IReadOnlyDictionary<string, object?> args, string name,
-        List<string> refusals)
+    // close_entries_rule: "FIFO" (TradingView's default) closes the oldest trades first, "ANY" the named entry's.
+    private static bool ReadCloseOldestFirst(IReadOnlyDictionary<string, object?> args, List<string> refusals)
     {
-        if (args.TryGetValue(name, out var value) && value is string s &&
-            string.Equals(s, "ANY", StringComparison.OrdinalIgnoreCase))
-            refusals.Add($"{name} \"ANY\" is not available yet.");
+        if (!args.TryGetValue("close_entries_rule", out var value)) return true;
+        if (value is string s && string.Equals(s, "FIFO", StringComparison.OrdinalIgnoreCase)) return true;
+        if (value is string a && string.Equals(a, "ANY", StringComparison.OrdinalIgnoreCase)) return false;
+        refusals.Add("The close_entries_rule argument of strategy must be \"FIFO\" or \"ANY\".");
+        return true;
     }
 
     private static void RefuseNonZero(IReadOnlyDictionary<string, object?> args, string name,

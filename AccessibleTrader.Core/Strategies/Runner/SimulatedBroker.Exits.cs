@@ -117,7 +117,23 @@ internal sealed partial class SimulatedBroker
 
         // TradingView names the exit row by the exit's comment when it has one, else by its id.
         string label = _fill.Rules == FillRules.TradingView && leg.Spec.Comment != null ? leg.Spec.Comment : leg.Spec.Id;
-        BookExit(lot, index, bar, qty, price, reason, label, leg.Spec.Comment ?? reason, fills, stop, target);
+        if (_props.CloseOldestFirst)
+        {
+            // First in, first out: the leg's size, taken from the oldest open trades.
+            double want = qty;
+            foreach (var oldest in _lots.ToList())
+            {
+                if (want <= ManagedExitRules.QuantityEpsilon) break;
+                double take = Math.Min(oldest.Remaining, want);
+                BookExit(oldest, index, bar, take, price, reason, label, leg.Spec.Comment ?? reason, fills, stop, target,
+                    orderShare: take / qty);
+                want -= take;
+            }
+        }
+        else
+        {
+            BookExit(lot, index, bar, qty, price, reason, label, leg.Spec.Comment ?? reason, fills, stop, target);
+        }
         OcaAfterExit(leg);
         RiskAfterExit(index, bar, price, fills, _inOpenPass);
 

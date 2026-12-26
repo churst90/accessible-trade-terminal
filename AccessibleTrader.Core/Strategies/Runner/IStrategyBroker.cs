@@ -10,6 +10,14 @@ internal sealed record BrokerSnapshot(
     double OpenProfit = 0);
 
 /// <summary>
+/// The account's extremes so far, as Pine's strategy.max_drawdown, max_runup and max_contracts_held_*
+/// report them. Money for the drawdown and run-up, percent for their percents, contracts for the rest.
+/// </summary>
+internal sealed record StrategyStatistics(
+    double MaxDrawdown, double MaxDrawdownPercent, double MaxRunup, double MaxRunupPercent,
+    double MaxHeldAll, double MaxHeldLong, double MaxHeldShort);
+
+/// <summary>
 /// Where orders go. <see cref="SimulatedBroker"/> is pure and deterministic; the live broker
 /// (step 6) talks to the order service. Strategy authors never see this.
 /// </summary>
@@ -47,6 +55,7 @@ internal interface IStrategyBroker
     IReadOnlyList<FillInfo> EndOfData(int index, Ohlcv lastBar, Ohlcv? previous);
 
     BrokerSnapshot Snapshot { get; }
+    StrategyStatistics Statistics { get; }
     double MaxDrawdown { get; }
     IReadOnlyList<TradeRecord> Trades { get; }
     IReadOnlyList<EquityPoint> EquityCurve { get; }

@@ -155,7 +155,6 @@ public class PineStrategyDeclarationTests
     [InlineData("calc_on_every_tick=true", "calc_on_every_tick")]
     [InlineData("calc_on_order_fills=true", "calc_on_order_fills")]
     [InlineData("use_bar_magnifier=true", "use_bar_magnifier")]
-    [InlineData("close_entries_rule=\"ANY\"", "close_entries_rule")]
     [InlineData("backtest_fill_limits_assumption=2", "backtest_fill_limits_assumption")]
     [InlineData("margin_long=50", "margin_long")]
     [InlineData("margin_short=50", "margin_short")]
@@ -170,6 +169,7 @@ public class PineStrategyDeclarationTests
     [InlineData("calc_on_order_fills=false")]
     [InlineData("use_bar_magnifier=false")]
     [InlineData("close_entries_rule=\"FIFO\"")]
+    [InlineData("close_entries_rule=\"ANY\"")]
     [InlineData("backtest_fill_limits_assumption=0")]
     [InlineData("margin_long=0")]
     [InlineData("margin_long=100")]
@@ -179,6 +179,23 @@ public class PineStrategyDeclarationTests
     {
         var r = PineStrategyDeclaration.Read(Script(arg), 0.01);
         Assert.Empty(r.Refusals);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("close_entries_rule=\"FIFO\"", true)]
+    [InlineData("close_entries_rule=\"any\"", false)]
+    public void Close_entries_rule_sets_which_trades_close_first(string arg, bool oldestFirst)
+    {
+        var r = PineStrategyDeclaration.Read(arg.Length == 0 ? Minimal : Script(arg), 0.01);
+        Assert.Equal(oldestFirst, r.Properties.CloseOldestFirst);
+    }
+
+    [Fact]
+    public void An_unknown_close_entries_rule_is_refused()
+    {
+        var r = PineStrategyDeclaration.Read(Script("close_entries_rule=\"LIFO\""), 0.01);
+        Assert.Contains(r.Refusals, x => x.Contains("close_entries_rule"));
     }
 
     [Fact]

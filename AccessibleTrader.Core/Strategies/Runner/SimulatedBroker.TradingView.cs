@@ -189,7 +189,13 @@ internal sealed partial class SimulatedBroker
     /// </summary>
     private double TradingViewPercentQuantity(double signalClose) =>
         TradingViewSizing.PercentOfEquityQuantity(
-            _equity, _lots.Select(l => (l.Side, l.EntryPrice, l.Remaining)), signalClose, _props.SizeValue, _props);
+            _sizingBasis?.Equity ?? _equity, _sizingBasis?.Lots ?? _lots.Select(l => (l.Side, l.EntryPrice, l.Remaining)),
+            signalClose, _props.SizeValue, _props);
+
+    // The account as it stood when the bar's market orders were given: every order filling at one open
+    // is sized from it, not from what an earlier fill there left (probe s2: an "S" that reversed and an
+    // "L" given beside it both sized 0.442712).
+    private (double Equity, List<(OrderSide, double, double)> Lots)? _sizingBasis;
 
     /// <summary>
     /// TradingView at 100 percent margin fills an entry only if it can pay for it: the quantity

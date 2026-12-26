@@ -15,6 +15,12 @@ internal sealed record RunnerOptions(
     SameSideSignal SameSideSignal = SameSideSignal.CloseAndReopen,
     Func<int, IReadOnlyDictionary<string, double>?>? FeatureSnapshot = null);
 
+/// <summary>The account's extremes so far, for a strategy that reports them (Pine's strategy.max_drawdown and the rest).</summary>
+internal interface IStrategyStatisticsSource
+{
+    StrategyStatistics Statistics { get; }
+}
+
 /// <summary>What the adapter asks before it turns a signal into orders.</summary>
 internal interface IEntryGate
 {
@@ -144,7 +150,7 @@ internal sealed class StrategyRunner
             notes, _options.SameSideSignal);
     }
 
-    private sealed class Context : IStrategyContext, IEntryGate
+    private sealed class Context : IStrategyContext, IEntryGate, IStrategyStatisticsSource
     {
         private readonly StrategyRunner _r;
         public Context(StrategyRunner r) { _r = r; }
@@ -171,5 +177,6 @@ internal sealed class StrategyRunner
         public IReadOnlyList<TradeInfo> OpenTrades => _r._broker.Snapshot.OpenTrades;
         public IReadOnlyList<TradeInfo> ClosedTrades => _r._broker.Snapshot.ClosedTrades;
         public StrategyProperties Properties => _r._strategy.Properties;
+        public StrategyStatistics Statistics => _r._broker.Statistics;
     }
 }

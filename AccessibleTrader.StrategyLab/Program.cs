@@ -379,7 +379,7 @@ static int PrintUsage()
     Console.WriteLine("           [--node <path>] [--json <out file>] [--verbose]   # Pine conformance bank report");
     Console.WriteLine("  StrategyLab pine-parse <file or folder>... [--tsv <out>] [--compare <pyne-verdicts.tsv>] [--verbose]");
     Console.WriteLine("  StrategyLab pine-bind <file or folder>... [--tsv <out>] [--verbose]");
-    Console.WriteLine("  StrategyLab pine-strategy --script <file.pine> --snapshot <bars.json> [--rules terminal|tradingview] [--mintick <x>]");
+    Console.WriteLine("  StrategyLab pine-strategy --script <file.pine> --snapshot <bars.json> [--rules terminal|tradingview] [--mintick <x>] [--plots <out.json>]");
     Console.WriteLine("  StrategyLab pine-selfcheck --reference <folder> [--bars <case folder>]");
     Console.WriteLine("  StrategyLab pine-coverage [--out <file>] [--bank <cases>]   # generated catalogue coverage");
     Console.WriteLine("  StrategyLab edges list [--class crypto] [--evidence ControlTested]  # what we have MEASURED");

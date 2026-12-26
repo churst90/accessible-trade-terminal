@@ -31,6 +31,20 @@ public sealed class PineStrategy : IRunnableStrategy
         "strategy.closedtrades.exit_bar_index", "strategy.closedtrades.exit_comment",
         "strategy.closedtrades.profit", "strategy.closedtrades.size",
         "strategy.closedtrades.commission",
+        "strategy.opentrades.profit_percent", "strategy.opentrades.max_runup",
+        "strategy.opentrades.max_runup_percent", "strategy.opentrades.max_drawdown",
+        "strategy.opentrades.max_drawdown_percent", "strategy.opentrades.capital_held",
+        "strategy.closedtrades.profit_percent", "strategy.closedtrades.max_runup",
+        "strategy.closedtrades.max_runup_percent", "strategy.closedtrades.max_drawdown",
+        "strategy.closedtrades.max_drawdown_percent", "strategy.closedtrades.first_index",
+        "strategy.default_entry_qty",
+        "strategy.netprofit_percent", "strategy.grossprofit_percent", "strategy.grossloss_percent",
+        "strategy.openprofit_percent", "strategy.avg_trade", "strategy.avg_trade_percent",
+        "strategy.avg_winning_trade", "strategy.avg_winning_trade_percent",
+        "strategy.avg_losing_trade", "strategy.avg_losing_trade_percent",
+        "strategy.max_drawdown_percent", "strategy.max_runup_percent",
+        "strategy.max_contracts_held_all", "strategy.max_contracts_held_long", "strategy.max_contracts_held_short",
+        "strategy.account_currency", "strategy.margin_liquidation_price",
         "strategy.position_size", "strategy.position_avg_price", "strategy.position_entry_name",
         "strategy.equity", "strategy.netprofit", "strategy.openprofit",
         "strategy.initial_capital", "strategy.opentrades", "strategy.closedtrades",
@@ -64,6 +78,8 @@ public sealed class PineStrategy : IRunnableStrategy
 
     public StrategyProperties Properties { get; }
     public IReadOnlyList<string> Notes => _notes;
+    // What the script plotted, one value per bar run so far.
+    public IReadOnlyList<PinePlotSeries> Plots => _runner.Plots;
 
     public static CreationResult Create(
         string source, PineRuntimeOptions? options = null, FillRules fillRules = FillRules.Terminal,

@@ -5739,6 +5739,12 @@ bar that opens higher can be skipped for "not enough funds"; set `default_qty_ty
 file beside your indicators and libraries; an older version of the terminal keeps working but drops
 the list if it saves that file.
 
+A script can read its own results while it runs, as on TradingView: `strategy.max_drawdown`, the
+`strategy.avg_*` values, each trade's `max_runup`, `max_drawdown` and `profit_percent`, and the rest
+of `strategy.*`. Under TradingView's fill rules they are measured as TradingView measures them; the
+Results' **Max drawdown** is the terminal's own measure and can differ from `strategy.max_drawdown_percent`.
+`close_entries_rule` "FIFO" (the default) and "ANY" are both followed.
+
 **A running strategy belongs to the chart it was started on**: its venue, symbol and
 timeframe. A strategy started on a Kraken BTCUSDT 1h tab is never run on a Bitstamp BTCUSDT
 tab, or on a 15-minute BTCUSDT tab, and in Auto mode its orders go to Kraken even while another

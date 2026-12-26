@@ -4,6 +4,54 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script: the strategy statistics, and six more TradingView backtest rules** (2026-12-26, Pine
+  phase 12, not heard). The rest of `strategy.*`'s read-only values now run instead of being refused:
+  `strategy.max_drawdown_percent` and `max_runup_percent`, `max_contracts_held_all`, `_long` and
+  `_short`, `grossprofit_percent`, `grossloss_percent`, `netprofit_percent`, `openprofit_percent`, the
+  six `avg_*` values, `account_currency`, `margin_liquidation_price`, `default_entry_qty`,
+  `opentrades.capital_held`, `closedtrades.first_index`, and for open and closed trades
+  `profit_percent`, `max_runup`, `max_runup_percent`, `max_drawdown` and `max_drawdown_percent`. Two
+  TradingView probes written for this (s1: fixed size, percent commission, pyramiding 3; s2: 30% of
+  equity, pyramiding 2) plot 35 and 16 of these values; ours equal TradingView's on every one of the
+  6,544 bars (within 1e-6), and every closed trade agrees except one label in s2 (below). The rules,
+  found by comparing (STRATEGY_DESIGN 7.2, items 24 to 31): the account's drawdown and run-up are
+  measured at the end of each bar at the high and the low on the tick, against a peak and a
+  trough that move at each fill (the realised equity less any open loss, plus any open gain); a
+  trade's run-up and drawdown take whole bars before its exit bar and, on the exit bar, TradingView's
+  path up to the exit price, with the entry commission added to the drawdown and taken from the
+  run-up (`strategy.max_drawdown` and `max_runup`, which were measured only at each bar's close, now
+  follow this in a backtest; without the simulated broker the close-only measure stays); percents are of what the trade cost to open, commission included; `grossloss` counts the
+  open trades' entry commissions; the liquidation price rounds away from the position to the tick;
+  `default_entry_qty` sizes from the price on the tick.
+  The same probes, and p5 (`close_entries_rule`), found six backtest rules that were wrong under the
+  TradingView rules, now fixed: `close_entries_rule = "FIFO"` (the default) takes an exit's or a
+  close's contracts from the oldest open trades, and `"ANY"` (refused before) from the named entry's
+  (p5, both ways: every closed trade agrees; a Pine strategy keeps its rule under the Terminal rules
+  too, while C# and outline strategies still close from the named entry); open profit is marked at the close on the tick; percent
+  of equity sizing counts a percent commission (30% of 100,000 at 42,335 with 0.05% buys 0.708279,
+  not 0.708633) and sizes every order filling at one open from the account as it stood before the
+  first of them; an entry given again by id while waiting modifies it, and against a position on the
+  other side it only takes its own size off (oldest first), with no reversal; the pyramiding limit is
+  checked when the entry is given, so one on a full side is dropped even if another order reverses
+  first; a close given for an entry that has not filled yet does nothing, even once it fills (these
+  last five under the TradingView rules only). No
+  earlier probe changed: every closed trade of scripts 01 to 05 and the risk probes still agrees.
+  Caveats: s2's trade 395 is a reversal at one price where TradingView names the closed and opened
+  entries the other way round (same prices, quantity and profit); a modified entry larger than the
+  position opens the rest on its side (unverified, every probe case was smaller); a cash-per-contract
+  commission in percent sizing is unverified; the drawdown and run-up on a bar with an intrabar entry
+  or `process_orders_on_close` are not probed; margins other than 0 and 100 are refused by the
+  declaration, so the liquidation price and capital held for them are unverified;
+  `opentrades.profit_percent` includes the exit commission as TradingView's does, while
+  `opentrades.profit` is not compared; `strategy(currency=)` is not handled; `account_currency` comes
+  from the chart's symbol and is not compared from the command line (it has no symbol currency);
+  `closedtrades.first_index` is always 0, since the terminal keeps every trade; a trade that opens and
+  closes at the same open with slippage is not probed. Tests: new `PineStrategyStatisticsTests`
+  (18 tests), and four new conformance folders run on Bitstamp's bars
+  (`06-statistics` and `07-sizing` with every 50th bar's plotted values, `08-close-entries-any`,
+  `09-close-entries-fifo`) in `PineStrategyBitstampRegressionTests`; `pine-strategy --plots` writes
+  a strategy's plotted values. 18 sabotages, run in Debug and Release, all fail the tests. Two more survived and turned out to be equivalent, so their code went: a same-open shortcut in the per-trade measure (the path already stops at once there) and a separate mark at the close (it always lies between the high and the low).
+
 - **Pine Script: Check names the other symbols and currencies a script reads** (2026-12-26, item 1
   part 6, not heard). Check's trial run has no venues, so every request reads the chart's own bars, but
   it now notes what each one asked for: another symbol, as written and once each in the order first

@@ -87,11 +87,26 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
             _notes.Add($"Entry {order.Id} was skipped: its size is not above zero.");
             return;
         }
+        // TradingView checks the pyramiding limit when the entry is given: one on the side already
+        // full is not placed, even when another order reverses the position before it would fill
+        // (probe s2: a crossunder's "S" and a bar_index "L" on one bar while long at the limit).
+        if (_fill.Rules == FillRules.TradingView && _lots.Count >= _props.PyramidingLimit &&
+            _lots.Count > 0 && _lots[0].Side == order.Side)
+        {
+            _notes.Add($"Entry {order.Id} was skipped: pyramiding limit {_props.PyramidingLimit}");
+            return;
+        }
         // The same id replaces the order that is still waiting, together with the exits that were
         // attached to it: the next signal of the adapter replaces the last. An entry already open
         // under that id is not touched; the new one adds to it if the pyramiding limit allows.
-        foreach (var old in _pending.Where(p => p.Order.Id == order.Id).ToList()) RemovePending(old);
-        _pending.Add(new PendingEntry { Order = order, Snapshot = featureSnapshot, Seq = ++_seq });
+        var replaced = _pending.Where(p => p.Order.Id == order.Id).ToList();
+        foreach (var old in replaced) RemovePending(old);
+        // TradingView modifies the waiting order instead, and a modified market entry against an open
+        // position on the other side only takes its own size off it: no reversal (probe s2, nine bars
+        // where a crossover and a bar_index rule both called strategy.entry("L") while short).
+        bool modified = _fill.Rules == FillRules.TradingView && order.Kind == OrderKind.Market &&
+            replaced.Any(p => p.Order.Kind == OrderKind.Market);
+        _pending.Add(new PendingEntry { Order = order, Snapshot = featureSnapshot, Seq = ++_seq, Modified = modified });
     }
 
     public void Submit(ExitOrder order)
@@ -165,6 +180,11 @@ internal sealed partial class SimulatedBroker : IStrategyBroker
 
     public void Submit(CloseOrder order)
     {
+        // TradingView looks for the trades when the close is given: one for an entry that has not
+        // filled yet (given on the same bar, say) does nothing, even once the entry fills (probe s1).
+        if (_fill.Rules == FillRules.TradingView &&
+            !_lots.Any(l => string.IsNullOrEmpty(order.FromEntry) || l.Id == order.FromEntry))
+            return;
         _pendingCloses.RemoveAll(c => c.Id == order.Id);
         _pendingCloses.Add(order);
     }

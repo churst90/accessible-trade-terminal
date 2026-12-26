@@ -23,6 +23,7 @@ public static class PineStrategyCommand
         string? snapshotPath = null;
         string rules = "terminal";
         double mintick = double.NaN;
+        string? plotsPath = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -54,6 +55,10 @@ public static class PineStrategyCommand
                         error.WriteLine("pine-strategy: --mintick must be a positive number");
                         return 2;
                     }
+                    break;
+                case "--plots":
+                    if (!TryNext(args, ref i, arg, error)) return 2;
+                    plotsPath = args[i];
                     break;
                 default:
                     error.WriteLine($"pine-strategy: unknown argument '{arg}'");
@@ -142,6 +147,8 @@ public static class PineStrategyCommand
         foreach (string note in strategy.Notes)
             error.WriteLine("note: " + note);
 
+        if (plotsPath is not null) WritePlots(plotsPath, strategy);
+
         var result = runner.Result(props);
         output.WriteLine("entry id,side,entry time,entry price,exit id,exit time,exit price,quantity,profit,commission");
         foreach (var t in result.Trades)
@@ -159,6 +166,15 @@ public static class PineStrategyCommand
                 Number(t.Commission)));
         }
         return 0;
+    }
+
+    // The plots as {"plots": {title: [value or null per bar]}}, the form pine-bank/tools/compare.py reads.
+    private static void WritePlots(string path, PineStrategy strategy)
+    {
+        var plots = new Dictionary<string, List<double?>>(StringComparer.Ordinal);
+        foreach (var series in strategy.Plots)
+            plots[series.Title] = series.Values.Select(v => double.IsNaN(v) ? (double?)null : v).ToList();
+        File.WriteAllText(path, JsonConvert.SerializeObject(new { plots }));
     }
 
     private static void PrintProperties(TextWriter output, StrategyProperties p)

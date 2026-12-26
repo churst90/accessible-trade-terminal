@@ -1,0 +1,29 @@
+//@version=6
+strategy("ATT p5 fifo", overlay=true, initial_capital=1000000, default_qty_type=strategy.fixed, default_qty_value=1, pyramiding=3, margin_long=0, margin_short=0, close_entries_rule="FIFO")
+k = bar_index % 20
+b = math.floor(bar_index / 20) % 7
+if k == 1
+    strategy.entry("L1", strategy.long, qty=1)
+if k == 2
+    strategy.entry("L2", strategy.long, qty=2)
+if k == 3
+    strategy.entry("L3", strategy.long, qty=3)
+if k == 6
+    if b == 0
+        strategy.close("L2")
+    if b == 1
+        strategy.close("L3", qty=1.5)
+    if b == 2
+        strategy.close("L2", qty_percent=50)
+    if b == 3
+        strategy.exit("X2", "L2", limit=close * 0.5)
+    if b == 4
+        strategy.exit("X3", "L3", qty=1, limit=close * 0.5)
+    if b == 5
+        strategy.close("L3")
+    if b == 6
+        strategy.exit("XA", limit=close * 0.5, qty=2.5)
+if k == 12
+    strategy.close_all()
+plot(strategy.position_size, "pos")
+plot(strategy.opentrades, "nO")

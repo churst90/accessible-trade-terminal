@@ -14,10 +14,17 @@ internal sealed partial class SimulatedBroker
             double size = _lots.Sum(l => Buy(l) ? l.Remaining : -l.Remaining);
             double held = _lots.Sum(l => l.Remaining);
             double average = held > 0 ? _lots.Sum(l => l.EntryPrice * l.Remaining) / held : 0.0;
-            var open = _lots.Select(l => new TradeInfo(
-                l.Id, l.Side, l.Remaining, l.EntryPrice, l.Time,
-                Commission: l.InitialQty > 0 ? l.EntryCommission * l.Remaining / l.InitialQty : 0.0,
-                EntryBarIndex: l.BarIndex, EntryComment: l.Comment)).ToList();
+            var open = _lots.Select(l =>
+            {
+                double entryShare = l.InitialQty > 0 ? l.EntryCommission * l.Remaining / l.InitialQty : 0.0;
+                var (runup, drawdown) = l.Marked ? Extremes(l, l.Remaining, entryShare) : (0.0, 0.0);
+                return new TradeInfo(
+                    l.Id, l.Side, l.Remaining, l.EntryPrice, l.Time,
+                    Commission: entryShare, EntryBarIndex: l.BarIndex, EntryComment: l.Comment)
+                {
+                    EntryCommission = entryShare, MaxRunup = runup, MaxDrawdown = drawdown,
+                };
+            }).ToList();
             return new BrokerSnapshot(_equity, size, average, open, _closedInfo, _openProfit);
         }
     }
@@ -58,10 +65,15 @@ internal sealed partial class SimulatedBroker
             BarsInTrade: index - lot.BarIndex, FeatureSnapshot: lot.Snapshot));
 
         // One closed trade per exit fill: the part of the entry this fill closed, after its costs.
+        ExcursionsToExit(lot, bar, price);
+        var (runup, drawdown) = Extremes(lot, qty, entryShare);
         _closedInfo.Add(new TradeInfo(
             lot.Id, lot.Side, qty, lot.EntryPrice, lot.Time, price, bar.Date, pnl - entryShare,
             Commission: entryShare + commission, EntryBarIndex: lot.BarIndex, ExitBarIndex: index,
-            ExitId: exitId, EntryComment: lot.Comment, ExitComment: exitComment));
+            ExitId: exitId, EntryComment: lot.Comment, ExitComment: exitComment)
+        {
+            EntryCommission = entryShare, MaxRunup = runup, MaxDrawdown = drawdown,
+        });
 
         lot.Remaining -= qty;
         if (lot.Remaining <= ManagedExitRules.QuantityEpsilon)
@@ -69,6 +81,8 @@ internal sealed partial class SimulatedBroker
             _lots.Remove(lot);
             _legs.RemoveAll(l => l.Lot == lot);
         }
+
+        TrackFillExtremes(price);
 
         bool flat = _lots.Count == 0;
         double episode = _episodePnl;
@@ -99,12 +113,15 @@ internal sealed partial class SimulatedBroker
     {
         // Drawdown and the equity curve belong to the account, not just its closed trades. Marked
         // once at the bar close so an intrabar move that recovers before the close is not counted.
+        // TradingView marks at the close rounded to the tick, as it fills (probe s1: 77331.01 counts as 77331).
+        double close = _fill.Rules == FillRules.TradingView ? TradingViewFillModel.ToTick(bar.Close, _props.Mintick) : bar.Close;
         double unrealised = _lots.Sum(l => (Buy(l)
-            ? (bar.Close - l.EntryPrice) * l.Remaining
-            : (l.EntryPrice - bar.Close) * l.Remaining) - l.Carry);
+            ? (close - l.EntryPrice) * l.Remaining
+            : (l.EntryPrice - close) * l.Remaining) - l.Carry);
         double marked = _equity + unrealised;
         _openProfit = unrealised;
         SampleDrawdown(marked);
+        MarkExtremes(bar);
 
         var point = new EquityPoint(bar.Date, index == 0 ? _equity : marked);
         // A bar can be marked twice (fills at the close come after the first mark); the later one stands.

@@ -12,8 +12,9 @@ internal static class TradingViewSizing
 {
     /// <summary>
     /// Equity (realised result plus open profit with every open lot marked at the signal close on the
-    /// tick) times the percent, less a cash-per-order commission, divided by that close on the tick,
-    /// then rounded down to six decimals. The fill price plays no part.
+    /// tick) times the percent, less a cash-per-order commission, divided by that close on the tick
+    /// (grown by a percent commission, so the entry's commission fits in the cash too), then rounded
+    /// down to six decimals. The fill price plays no part.
     /// </summary>
     /// <param name="realisedEquity">Capital plus realised result, entry commissions paid.</param>
     /// <param name="percent">The share of equity to put in, 0 to 100.</param>
@@ -28,9 +29,22 @@ internal static class TradingViewSizing
         double equity = realisedEquity;
         foreach (var lot in openLots)
             equity += (lot.Side == OrderSide.Buy ? signalClose - lot.EntryPrice : lot.EntryPrice - signalClose) * lot.Remaining;
+        return QuantityFromEquity(equity, signalClose, percent, props);
+    }
+
+    /// <summary>
+    /// The quantity a percent of an equity buys at a price on the tick: also Pine's
+    /// strategy.default_entry_qty, which takes strategy.equity as it stands (probe s2, every bar, at
+    /// the open and at the close).
+    /// </summary>
+    public static double QuantityFromEquity(double equity, double price, double percent, StrategyProperties props)
+    {
+        if (!(price > 0)) return 0.0;
         double cash = equity * percent / 100.0;
         if (props.CommissionKind == CommissionKind.PerOrder) cash -= props.CommissionRate;
-        double q = cash / signalClose;
+        // 30% of 100000 at 42335 with 0.05% commission buys 0.708279, not 0.708633 (probe s2).
+        double unitCost = props.CommissionKind == CommissionKind.Percent ? price * (1.0 + props.CommissionRate) : price;
+        double q = cash / unitCost;
         return Math.Floor(q * 1e6 + 1e-7) / 1e6;
     }
 }

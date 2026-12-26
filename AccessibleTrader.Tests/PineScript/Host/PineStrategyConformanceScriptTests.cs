@@ -27,9 +27,9 @@ public class PineStrategyConformanceScriptTests
     }
 
     [Fact]
-    public void There_are_five_scripts()
+    public void There_are_nine_scripts()
     {
-        Assert.Equal(5, Directory.GetDirectories(Folder()).Length);
+        Assert.Equal(9, Directory.GetDirectories(Folder()).Length);
     }
 
     [Theory]

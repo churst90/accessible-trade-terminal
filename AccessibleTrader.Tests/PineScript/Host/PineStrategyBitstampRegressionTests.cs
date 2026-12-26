@@ -8,17 +8,21 @@ using Xunit;
 namespace AccessibleTrader.Tests;
 
 /// <summary>
-/// A regression guard for the Pine strategy runtime under TradingView fill rules: each of the five
-/// conformance scripts is run on a committed snapshot and its closed trades must equal the committed
-/// list (our own run's output, expected-closed-trades-bitstamp.csv in each script folder).
+/// A regression guard for the Pine strategy runtime under TradingView fill rules: each conformance
+/// script is run on a committed snapshot and its closed trades must equal the committed list (our own
+/// run's output, expected-closed-trades-bitstamp.csv in each script folder). Where a folder has
+/// expected-plots-bitstamp.csv (06 and 07, the strategy statistics), its plotted values at every 50th
+/// bar and the last must equal it too.
 ///
 /// The bars are BITSTAMP'S OWN public 4h BTC/USD candles (bitstamp-btcusd-4h.csv, fetched 2026-12-25,
 /// 2024-01-01 to 2026-12-25 04:00, the still-forming last bar dropped). They are not TradingView's bars:
 /// five bars differ from the ones TradingView showed (2024-01-14 00:00 low, 2024-03-09 00:00 low,
 /// 2025-02-21 00:00 close, 2025-02-21 04:00 open, and the forming 2026-12-25 08:00 bar, which is not in
-/// the snapshot). On these bars, every closed trade of all five scripts equals TradingView's own trade
+/// the snapshot). On these bars, every closed trade of scripts 01 to 05 equals TradingView's own trade
 /// list as checked on 2026-12-25 (script 03 trade 263, a same-bar trail exit once a tick apart, agrees
 /// since the float-tick trail rule). TradingView's numbers are not in the repository. Open end-of-data trades are left out because they move with the last bar.
+/// Scripts 06 to 09 were added 2026-12-26 and checked on TradingView's own bars; each folder's
+/// comparison.txt says what agreed, and where Bitstamp's bars make them differ.
 ///
 /// If a trade changes, the fill model, the sizing or the script runtime changed behaviour. Check it
 /// against TradingView before regenerating the lists.
@@ -74,19 +78,76 @@ public class PineStrategyBitstampRegressionTests
         Assert.Equal(6536, File.ReadLines(Path.Combine(Folder(), "bitstamp-btcusd-4h.csv")).Count() - 1);
     }
 
+    private static List<string> NamesWithPlots() =>
+        Directory.GetDirectories(Folder()).OrderBy(d => d, StringComparer.Ordinal)
+            .Where(dir => File.Exists(Path.Combine(dir, "expected-plots-bitstamp.csv")))
+            .Select(dir => Path.GetFileName(dir)).ToList();
+
+    public static TheoryData<string> ScriptsWithPlots()
+    {
+        var data = new TheoryData<string>();
+        foreach (string name in NamesWithPlots()) data.Add(name);
+        return data;
+    }
+
+    private static int Run(string name, StringWriter output, string? plotsPath = null)
+    {
+        var args = new List<string>
+        {
+            "--script", Path.Combine(Folder(), name, "script.pine"),
+            "--snapshot", WriteSnapshot(), "--rules", "tradingview", "--mintick", "1",
+        };
+        if (plotsPath is not null) args.AddRange(new[] { "--plots", plotsPath });
+        return PineStrategyCommand.Run(args.ToArray(), output, new StringWriter());
+    }
+
+    [Fact]
+    public void The_statistics_scripts_have_plots_to_check()
+    {
+        Assert.Equal(new[] { "06-statistics", "07-sizing" }, NamesWithPlots());
+    }
+
+    [Theory]
+    [MemberData(nameof(ScriptsWithPlots))]
+    public void Plotted_strategy_values_under_tradingview_rules_match_the_committed_samples(string name)
+    {
+        string plotsPath = Path.Combine(TestTemp.NewDir("att-bitstamp-plots-"), "plots.json");
+        Assert.Equal(0, Run(name, new StringWriter(), plotsPath));
+        var plots = JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, List<double?>>>>(
+            File.ReadAllText(plotsPath))!["plots"];
+
+        string[] lines = File.ReadAllLines(Path.Combine(Folder(), name, "expected-plots-bitstamp.csv"));
+        string[] titles = lines[0].Split(',');
+        Assert.True(lines.Length > 100, name + ": too few sampled bars");
+        int checkedValues = 0;
+        foreach (string line in lines.Skip(1).Where(l => l.Length > 0))
+        {
+            string[] cells = line.Split(',');
+            int bar = int.Parse(cells[0], CultureInfo.InvariantCulture);
+            for (int c = 1; c < titles.Length; c++)
+            {
+                Assert.True(plots.ContainsKey(titles[c]), $"{name}: no plot {titles[c]}");
+                double? actual = plots[titles[c]][bar];
+                string where = $"{name} {titles[c]} at bar {bar}: expected {cells[c]} but got {actual?.ToString("R", CultureInfo.InvariantCulture) ?? "na"}";
+                if (cells[c] == "na")
+                {
+                    Assert.True(actual is null, where);
+                    continue;
+                }
+                double expected = double.Parse(cells[c], CultureInfo.InvariantCulture);
+                Assert.True(actual is { } a && Math.Abs(a - expected) <= 1e-9 * Math.Max(1.0, Math.Abs(expected)), where);
+                checkedValues++;
+            }
+        }
+        Assert.True(checkedValues > 1000, $"{name}: only {checkedValues} values checked");
+    }
+
     [Theory]
     [MemberData(nameof(Scripts))]
     public void Closed_trades_under_tradingview_rules_match_the_committed_list(string name)
     {
-        string snapshot = WriteSnapshot();
         var output = new StringWriter();
-        var error = new StringWriter();
-
-        int code = PineStrategyCommand.Run(new[]
-        {
-            "--script", Path.Combine(Folder(), name, "script.pine"),
-            "--snapshot", snapshot, "--rules", "tradingview", "--mintick", "1",
-        }, output, error);
+        int code = Run(name, output);
 
         Assert.Equal(0, code);
         string[] lines = output.ToString().Replace("\r", "").Split('\n');

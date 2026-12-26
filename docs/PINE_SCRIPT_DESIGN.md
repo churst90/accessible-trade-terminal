@@ -707,6 +707,11 @@ one (1,390 trades in all); each folder's `comparison.txt` says how. Six rules we
 are fixed (strategy design section 7.2, items 14 to 19). `margin_long` and `margin_short` (0 or 100)
 are now read.
 
+**The statistics (2026-12-26).** Every read-only `strategy.*` value is built except
+`convert_to_account` and `convert_to_symbol`; probes s1 and s2 plot them and equal TradingView's on
+every bar, and p5 checks `close_entries_rule` both ways. Six more backtest rules came out of it
+(strategy design section 7.2, items 24 to 31).
+
 ## Verification
 
 ### The conformance bank (phase 0, grows every phase)

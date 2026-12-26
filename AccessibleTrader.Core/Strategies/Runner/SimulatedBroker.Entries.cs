@@ -16,6 +16,14 @@ internal sealed partial class SimulatedBroker
         var closes = _pendingCloses.ToList();
         _pendingCloses.Clear();
         var market = _pending.Where(p => p.Order.Kind == OrderKind.Market).OrderBy(p => p.Seq).ToList();
+        _sizingBasis = (_equity, _lots.Select(l => (l.Side, l.EntryPrice, l.Remaining)).ToList());
+        try { FillMarketEntries(index, bar, price, fills, signalClose, closes, market); }
+        finally { _sizingBasis = null; }
+    }
+
+    private void FillMarketEntries(int index, Ohlcv bar, double price, List<FillInfo> fills, double? signalClose,
+        List<CloseOrder> closes, List<PendingEntry> market)
+    {
 
         foreach (var entry in market)
         {
@@ -114,6 +122,30 @@ internal sealed partial class SimulatedBroker
                     return false;
                 }
             }
+            else if (entry.Modified)
+            {
+                // A modified entry is a plain order of its size: it takes that much off the position,
+                // oldest trades first. Larger than the position, the rest opens on the entry's side
+                // (unverified: every probe case was smaller).
+                double take = Math.Min(qty, _lots.Sum(l => l.Remaining));
+                double left = take;
+                foreach (var lot in _lots.ToList())
+                {
+                    if (left <= ManagedExitRules.QuantityEpsilon) break;
+                    double part = Math.Min(lot.Remaining, left);
+                    BookExit(lot, index, bar, part, fillPrice, $"Reduced by entry {entry.Order.Id}", entry.Order.Id,
+                        entry.Order.Comment, fills, stop: false, target: false, orderShare: part / qty);
+                    left -= part;
+                }
+                qty -= take;
+                if (qty <= ManagedExitRules.QuantityEpsilon)
+                {
+                    _legs.RemoveAll(l => l.Waiting == entry);
+                    RiskAfterExit(index, bar, fillPrice, fills, _inOpenPass);
+                    return true;
+                }
+                orderShare = qty / (qty + take);
+            }
             else
             {
                 // TradingView sends a reversal as ONE order (the closing quantity plus the new
@@ -158,6 +190,7 @@ internal sealed partial class SimulatedBroker
             NoExitBar = noExit ? index : -1,
         };
         _lots.Add(lot);
+        TrackFillExtremes(fillPrice);
 
         // The exits that waited for this entry now belong to the lot, priced from its own fill.
         foreach (var leg in _legs.Where(l => l.Waiting == entry).ToList())
@@ -184,14 +217,16 @@ internal sealed partial class SimulatedBroker
     /// <summary>A close given on an earlier bar, executed at <paramref name="price"/> (against the trader).</summary>
     private void ExecuteClose(CloseOrder close, int index, Ohlcv bar, double price, List<FillInfo> fills)
     {
-        var targets = (string.IsNullOrEmpty(close.FromEntry)
+        var named = (string.IsNullOrEmpty(close.FromEntry)
             ? _lots.ToList()
             : _lots.Where(l => l.Id == close.FromEntry).ToList());
-        double open = targets.Sum(l => l.Remaining);
+        double open = named.Sum(l => l.Remaining);
         if (open <= 0) return;
 
         double want = close.Quantity ?? (close.Portion >= 1.0 ? open : open * close.Portion);
         want = Math.Min(want, open);
+        // First in, first out: the size is the named entry's, the contracts the oldest trades'.
+        var targets = _props.CloseOldestFirst ? _lots.ToList() : named;
         double wantAtStart = want;
         string reason = close.Reason ?? "Closed by the strategy";
         double lastPx = price;

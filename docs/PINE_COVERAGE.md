@@ -583,13 +583,13 @@ str.tostring	matches a TradingView capture
 str.trim	matches a TradingView capture
 str.upper	matches a TradingView capture
 strategy	named in unit tests only
-strategy.account_currency	not yet (phase 12)
-strategy.avg_losing_trade	not yet (phase 12)
-strategy.avg_losing_trade_percent	not yet (phase 12)
-strategy.avg_trade	not yet (phase 12)
-strategy.avg_trade_percent	not yet (phase 12)
-strategy.avg_winning_trade	not yet (phase 12)
-strategy.avg_winning_trade_percent	not yet (phase 12)
+strategy.account_currency	named in unit tests only
+strategy.avg_losing_trade	named in unit tests only
+strategy.avg_losing_trade_percent	named in unit tests only
+strategy.avg_trade	named in unit tests only
+strategy.avg_trade_percent	named in unit tests only
+strategy.avg_winning_trade	named in unit tests only
+strategy.avg_winning_trade_percent	named in unit tests only
 strategy.cancel	named in unit tests only
 strategy.cancel_all	named in unit tests only
 strategy.cash	named in unit tests only
@@ -607,20 +607,20 @@ strategy.closedtrades.exit_comment	named in unit tests only
 strategy.closedtrades.exit_id	named in unit tests only
 strategy.closedtrades.exit_price	named in unit tests only
 strategy.closedtrades.exit_time	named in unit tests only
-strategy.closedtrades.first_index	not yet (phase 12)
-strategy.closedtrades.max_drawdown	not yet (phase 12)
-strategy.closedtrades.max_drawdown_percent	not yet (phase 12)
-strategy.closedtrades.max_runup	not yet (phase 12)
-strategy.closedtrades.max_runup_percent	not yet (phase 12)
+strategy.closedtrades.first_index	named in unit tests only
+strategy.closedtrades.max_drawdown	named in unit tests only
+strategy.closedtrades.max_drawdown_percent	named in unit tests only
+strategy.closedtrades.max_runup	named in unit tests only
+strategy.closedtrades.max_runup_percent	named in unit tests only
 strategy.closedtrades.profit	named in unit tests only
-strategy.closedtrades.profit_percent	not yet (phase 12)
+strategy.closedtrades.profit_percent	named in unit tests only
 strategy.closedtrades.size	named in unit tests only
 strategy.commission.cash_per_contract	named in unit tests only
 strategy.commission.cash_per_order	named in unit tests only
 strategy.commission.percent	named in unit tests only
 strategy.convert_to_account	not yet (phase 12)
 strategy.convert_to_symbol	not yet (phase 12)
-strategy.default_entry_qty	not yet (phase 12)
+strategy.default_entry_qty	named in unit tests only
 strategy.direction.all	built, not checked
 strategy.direction.long	named in unit tests only
 strategy.direction.short	built, not checked
@@ -630,41 +630,41 @@ strategy.eventrades	named in unit tests only
 strategy.exit	named in unit tests only
 strategy.fixed	named in unit tests only
 strategy.grossloss	named in unit tests only
-strategy.grossloss_percent	not yet (phase 12)
+strategy.grossloss_percent	named in unit tests only
 strategy.grossprofit	named in unit tests only
-strategy.grossprofit_percent	not yet (phase 12)
+strategy.grossprofit_percent	named in unit tests only
 strategy.initial_capital	named in unit tests only
 strategy.long	named in unit tests only
 strategy.losstrades	named in unit tests only
-strategy.margin_liquidation_price	not yet (phase 12)
-strategy.max_contracts_held_all	not yet (phase 12)
-strategy.max_contracts_held_long	not yet (phase 12)
-strategy.max_contracts_held_short	not yet (phase 12)
+strategy.margin_liquidation_price	named in unit tests only
+strategy.max_contracts_held_all	named in unit tests only
+strategy.max_contracts_held_long	named in unit tests only
+strategy.max_contracts_held_short	named in unit tests only
 strategy.max_drawdown	named in unit tests only
-strategy.max_drawdown_percent	not yet (phase 12)
+strategy.max_drawdown_percent	named in unit tests only
 strategy.max_runup	named in unit tests only
-strategy.max_runup_percent	not yet (phase 12)
+strategy.max_runup_percent	named in unit tests only
 strategy.netprofit	named in unit tests only
-strategy.netprofit_percent	not yet (phase 12)
+strategy.netprofit_percent	named in unit tests only
 strategy.oca.cancel	named in unit tests only
 strategy.oca.none	named in unit tests only
 strategy.oca.reduce	named in unit tests only
 strategy.openprofit	named in unit tests only
-strategy.openprofit_percent	not yet (phase 12)
+strategy.openprofit_percent	named in unit tests only
 strategy.opentrades	named in unit tests only
-strategy.opentrades.capital_held	not yet (phase 12)
+strategy.opentrades.capital_held	named in unit tests only
 strategy.opentrades.commission	named in unit tests only
 strategy.opentrades.entry_bar_index	named in unit tests only
 strategy.opentrades.entry_comment	named in unit tests only
 strategy.opentrades.entry_id	named in unit tests only
 strategy.opentrades.entry_price	named in unit tests only
 strategy.opentrades.entry_time	built, not checked
-strategy.opentrades.max_drawdown	not yet (phase 12)
-strategy.opentrades.max_drawdown_percent	not yet (phase 12)
-strategy.opentrades.max_runup	not yet (phase 12)
-strategy.opentrades.max_runup_percent	not yet (phase 12)
+strategy.opentrades.max_drawdown	built, not checked
+strategy.opentrades.max_drawdown_percent	built, not checked
+strategy.opentrades.max_runup	named in unit tests only
+strategy.opentrades.max_runup_percent	named in unit tests only
 strategy.opentrades.profit	named in unit tests only
-strategy.opentrades.profit_percent	not yet (phase 12)
+strategy.opentrades.profit_percent	named in unit tests only
 strategy.opentrades.size	named in unit tests only
 strategy.order	not yet (phase 12)
 strategy.percent_of_equity	named in unit tests only
@@ -928,7 +928,7 @@ shape: 12 entries, TradingView capture 4, unit tests only 3, built not checked 5
 size: 6 entries, TradingView capture 3, unit tests only 3, built not checked 0, not yet 0
 splits: 2 entries, TradingView capture 0, unit tests only 0, built not checked 0, not yet 2
 str: 18 entries, TradingView capture 17, unit tests only 1, built not checked 0, not yet 0
-strategy: 96 entries, TradingView capture 0, unit tests only 56, built not checked 3, not yet 37
+strategy: 96 entries, TradingView capture 0, unit tests only 84, built not checked 5, not yet 7
 syminfo: 40 entries, TradingView capture 0, unit tests only 40, built not checked 0, not yet 0
 ta: 67 entries, TradingView capture 47, unit tests only 20, built not checked 0, not yet 0
 table: 23 entries, TradingView capture 3, unit tests only 19, built not checked 0, not yet 1

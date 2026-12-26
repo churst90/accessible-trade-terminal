@@ -26,6 +26,12 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   symbol or converts a currency now says so, for example "reads 2 other symbols, converts to EUR,
   listed under Other symbols and rates. Ready to add.", and the Check result lists each symbol and
   each currency rate under that heading.
+- **Pine strategies can read their own statistics.** A Pine strategy can now use the rest of
+  TradingView's strategy values: its largest drawdown and run-up and their percents, average
+  trades, each trade's run-up, drawdown and profit percent, the liquidation price and the default
+  order size. Checked against TradingView on every bar of two test strategies. Backtests under
+  TradingView's rules also match it in six more places, such as which trades a close takes first
+  (`close_entries_rule`, now including "ANY") and how a percent of equity order counts commission.
 - **Backtest a Pine Script strategy in the Strategies window.** The Pine Script tab (Alt+S) now
   keeps a list of your Pine strategies: paste one, Save it, choose it again later, or Delete it. Run
   backtest runs the strategy in the box over the bars on the chart, with TradingView's fill rules or

@@ -62,4 +62,12 @@ public sealed record StrategyProperties(
     /// constructor keeps its shape.
     /// </summary>
     public double Mintick { get; init; }
+
+    /// <summary>
+    /// Which trades a close or an exit that names one entry takes its contracts from. False (the
+    /// default): from that entry. True, TradingView's <c>close_entries_rule="FIFO"</c> (its default):
+    /// the size is still worked out from the named entry, but the contracts come off the oldest open
+    /// trades first, whatever their names (TradingView probe p5, 2026-12-26).
+    /// </summary>
+    public bool CloseOldestFirst { get; init; }
 }

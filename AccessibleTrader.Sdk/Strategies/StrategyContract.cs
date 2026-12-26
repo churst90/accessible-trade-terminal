@@ -24,7 +24,23 @@ public sealed record TradeInfo(
     string EntryId, OrderSide Side, double Quantity, double EntryPrice, DateTime EntryTime,
     double? ExitPrice = null, DateTime? ExitTime = null, double? Pnl = null,
     double Commission = 0, int EntryBarIndex = -1, int? ExitBarIndex = null,
-    string? ExitId = null, string? EntryComment = null, string? ExitComment = null);
+    string? ExitId = null, string? EntryComment = null, string? ExitComment = null)
+{
+    // Init properties, not constructor parameters: a parameter added to the record would remove the
+    // constructor plugins built against an earlier SDK call (see ReleasedSignatures.cs).
+
+    /// <summary>The entry's commission for this trade's quantity (part of <see cref="Commission"/>).</summary>
+    public double EntryCommission { get; init; }
+
+    /// <summary>
+    /// The most the trade gained along the way, in money, after the entry's commission (never below zero).
+    /// Open trades: as of the last bar marked.
+    /// </summary>
+    public double MaxRunup { get; init; }
+
+    /// <summary>The most the trade lost along the way, in money, with the entry's commission.</summary>
+    public double MaxDrawdown { get; init; }
+}
 
 /// <summary>One fill. <see cref="IsEntry"/> is false for every exit, rung, stop and close.</summary>
 public sealed record FillInfo(

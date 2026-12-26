@@ -287,18 +287,32 @@ public class PineStrategyTests
     [Theory]
     [InlineData("strategy.order(\"x\", strategy.long)", "strategy.order")]
     [InlineData("strategy.risk.max_cons_loss_days(3, \"\")", "strategy.risk.max_cons_loss_days")]
-    [InlineData("strategy.default_entry_qty(100)", "strategy.default_entry_qty")]
     [InlineData("strategy.convert_to_account(100)", "strategy.convert_to_account")]
-    [InlineData("x = strategy.margin_liquidation_price", "strategy.margin_liquidation_price")]
-    [InlineData("x = strategy.opentrades.max_runup(0)", "strategy.opentrades.max_runup")]
-    [InlineData("x = strategy.closedtrades.max_drawdown(0)", "strategy.closedtrades.max_drawdown")]
-    [InlineData("x = strategy.avg_trade", "strategy.avg_trade")]
+    [InlineData("strategy.convert_to_symbol(100)", "strategy.convert_to_symbol")]
     public void Other_strategy_members_are_refused_by_name(string line, string name)
     {
         string script = "//@version=5\nstrategy(\"T\")\n" + line + "\n";
         var created = PineStrategy.Create(script, new PineRuntimeOptions { MinTick = 0.01 });
         Assert.Null(created.Strategy);
         Assert.Contains(created.Problems, p => p.Contains(name) && p.Contains("not available yet"));
+    }
+
+    [Theory]
+    [InlineData("x = strategy.default_entry_qty(100)")]
+    [InlineData("x = strategy.margin_liquidation_price")]
+    [InlineData("x = strategy.opentrades.max_runup(0)")]
+    [InlineData("x = strategy.closedtrades.max_drawdown_percent(0)")]
+    [InlineData("x = strategy.closedtrades.profit_percent(0)")]
+    [InlineData("x = strategy.opentrades.capital_held")]
+    [InlineData("x = strategy.closedtrades.first_index")]
+    [InlineData("x = strategy.avg_losing_trade_percent")]
+    [InlineData("x = strategy.max_contracts_held_short")]
+    [InlineData("x = strategy.account_currency")]
+    public void The_strategy_statistics_are_accepted(string line)
+    {
+        string script = "//@version=6\nstrategy(\"T\")\n" + line + "\n";
+        var created = PineStrategy.Create(script, new PineRuntimeOptions { MinTick = 0.01 });
+        Assert.True(created.Strategy is not null, string.Join(" | ", created.Problems));
     }
 
     [Fact]

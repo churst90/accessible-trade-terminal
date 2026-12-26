@@ -1,4 +1,5 @@
 using AccessibleTrader.Core.PineScript.Semantics;
+using AccessibleTrader.Core.Strategies;
 using AccessibleTrader.Sdk.Plugins;
 using AccessibleTrader.Sdk.Strategies;
 
@@ -12,7 +13,15 @@ internal static class PineStrategyRuntime
         or "strategy.initial_capital" or "strategy.opentrades" or "strategy.closedtrades"
         or "strategy.wintrades" or "strategy.losstrades" or "strategy.eventrades"
         or "strategy.grossprofit" or "strategy.grossloss"
-        or "strategy.max_drawdown" or "strategy.max_runup";
+        or "strategy.max_drawdown" or "strategy.max_runup"
+        or "strategy.netprofit_percent" or "strategy.grossprofit_percent" or "strategy.grossloss_percent"
+        or "strategy.openprofit_percent" or "strategy.avg_trade" or "strategy.avg_trade_percent"
+        or "strategy.avg_winning_trade" or "strategy.avg_winning_trade_percent"
+        or "strategy.avg_losing_trade" or "strategy.avg_losing_trade_percent"
+        or "strategy.max_drawdown_percent" or "strategy.max_runup_percent"
+        or "strategy.max_contracts_held_all" or "strategy.max_contracts_held_long" or "strategy.max_contracts_held_short"
+        or "strategy.closedtrades.first_index" or "strategy.opentrades.capital_held"
+        or "strategy.account_currency" or "strategy.margin_liquidation_price";
 
     // The calls that place, change or cancel orders, or set risk rules.
     public static bool IsCommand(string name) => name is
@@ -56,14 +65,156 @@ internal static class PineStrategyRuntime
             case "strategy.grossprofit":
                 return PineValue.NumberValue(ctx.ClosedTrades.Where(t => (t.Pnl ?? 0) > 0).Sum(t => t.Pnl!.Value));
             case "strategy.grossloss":
-                return PineValue.NumberValue(ctx.ClosedTrades.Where(t => (t.Pnl ?? 0) < 0).Sum(t => -(t.Pnl!.Value)));
+                return PineValue.NumberValue(GrossLoss(ctx));
             case "strategy.max_drawdown":
-                return PineValue.NumberValue(run.StrategyMaxDrawdown);
+                return PineValue.NumberValue(Stats(ctx)?.MaxDrawdown ?? run.StrategyMaxDrawdown);
             case "strategy.max_runup":
-                return PineValue.NumberValue(run.StrategyMaxRunup);
+                return PineValue.NumberValue(Stats(ctx)?.MaxRunup ?? run.StrategyMaxRunup);
+            case "strategy.max_drawdown_percent":
+                return Stats(ctx) is { } dd ? PineValue.NumberValue(dd.MaxDrawdownPercent) : PineValue.Na;
+            case "strategy.max_runup_percent":
+                return Stats(ctx) is { } ru ? PineValue.NumberValue(ru.MaxRunupPercent) : PineValue.Na;
+            case "strategy.max_contracts_held_all":
+                return Stats(ctx) is { } all ? PineValue.NumberValue(all.MaxHeldAll) : PineValue.Na;
+            case "strategy.max_contracts_held_long":
+                return Stats(ctx) is { } hl ? PineValue.NumberValue(hl.MaxHeldLong) : PineValue.Na;
+            case "strategy.max_contracts_held_short":
+                return Stats(ctx) is { } hs ? PineValue.NumberValue(hs.MaxHeldShort) : PineValue.Na;
+            case "strategy.netprofit_percent":
+                return PercentOfCapital(ctx, ctx.Equity - ctx.Properties.Capital);
+            case "strategy.grossprofit_percent":
+                return PercentOfCapital(ctx, GrossProfit(ctx));
+            case "strategy.grossloss_percent":
+                return PercentOfCapital(ctx, GrossLoss(ctx));
+            case "strategy.openprofit_percent":
+                // Of the realised equity: the capital and the net profit (probe s1, every bar).
+                return ctx.Equity != 0 ? PineValue.NumberValue(ctx.OpenProfit / ctx.Equity * 100.0) : PineValue.Na;
+            case "strategy.avg_trade":
+                return Average(ctx.ClosedTrades.Count, ctx.Equity - ctx.Properties.Capital);
+            case "strategy.avg_trade_percent":
+                return AveragePercent(ctx.ClosedTrades);
+            case "strategy.avg_winning_trade":
+                return Average(ctx.ClosedTrades.Count(t => (t.Pnl ?? 0) > 0), GrossProfit(ctx));
+            case "strategy.avg_winning_trade_percent":
+                return AveragePercent(ctx.ClosedTrades.Where(t => (t.Pnl ?? 0) > 0).ToList());
+            case "strategy.avg_losing_trade":
+                return Average(ctx.ClosedTrades.Count(t => (t.Pnl ?? 0) < 0), GrossLoss(ctx));
+            case "strategy.avg_losing_trade_percent":
+                return AveragePercent(ctx.ClosedTrades.Where(t => (t.Pnl ?? 0) < 0).ToList());
+            case "strategy.closedtrades.first_index":
+                // TradingView drops the oldest closed trades past its limit; the terminal keeps them all.
+                return PineValue.NumberValue(0);
+            case "strategy.opentrades.capital_held":
+                return CapitalHeld(ctx);
+            case "strategy.account_currency":
+                return run.Options.SymbolInfo?.Currency is { Length: > 0 } currency
+                    ? PineValue.StringValue(currency) : PineValue.Na;
+            case "strategy.margin_liquidation_price":
+                return LiquidationPrice(ctx);
             default:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError, $"{name} is not available yet.");
         }
+    }
+
+    private static StrategyStatistics? Stats(IStrategyContext ctx) => (ctx as IStrategyStatisticsSource)?.Statistics;
+
+    private static double GrossProfit(IStrategyContext ctx) =>
+        ctx.ClosedTrades.Where(t => (t.Pnl ?? 0) > 0).Sum(t => t.Pnl!.Value);
+
+    // TradingView's gross loss counts the entry commissions of the trades still open, so that the net
+    // profit (which has paid them) is the gross profit less the gross loss (probe s1, every bar).
+    private static double GrossLoss(IStrategyContext ctx) =>
+        ctx.ClosedTrades.Where(t => (t.Pnl ?? 0) < 0).Sum(t => -(t.Pnl!.Value)) + ctx.OpenTrades.Sum(t => t.Commission);
+
+    private static PineValue PercentOfCapital(IStrategyContext ctx, double money) =>
+        ctx.Properties.Capital != 0 ? PineValue.NumberValue(money / ctx.Properties.Capital * 100.0) : PineValue.Na;
+
+    private static PineValue Average(int count, double total) =>
+        count > 0 ? PineValue.NumberValue(total / count) : PineValue.Na;
+
+    private static PineValue AveragePercent(IReadOnlyList<TradeInfo> trades) =>
+        trades.Count > 0 ? PineValue.NumberValue(trades.Average(t => Percent(t, t.Pnl ?? 0))) : PineValue.Na;
+
+    // A trade's money as a percent of what it cost to open: its quantity at the entry price and the
+    // entry's commission (TradingView's trade list, probes s1 and s2).
+    internal static double Percent(TradeInfo t, double money)
+    {
+        double cost = t.Quantity * t.EntryPrice + t.EntryCommission;
+        return cost != 0 ? money / cost * 100.0 : 0.0;
+    }
+
+    // The close an open trade is marked at: on the tick under the TradingView rules.
+    internal static double MarkPrice(in PineCallContext ctx, IStrategyContext context)
+    {
+        double close = ctx.Run.CurrentBar.Close;
+        return context.Properties.FillRules == FillRules.TradingView
+            ? TradingViewFillModel.ToTick(close, context.Properties.Mintick)
+            : close;
+    }
+
+    // An open trade's result if it closed at the mark: the move, less the entry's commission and the
+    // exit's at the mark. TradingView's opentrades.profit_percent takes this (probes s1 and s2, every bar).
+    internal static double OpenResultAfterExit(TradeInfo t, double mark, StrategyProperties props)
+    {
+        double move = (t.Side == OrderSide.Buy ? mark - t.EntryPrice : t.EntryPrice - mark) * t.Quantity;
+        double exitCommission = props.CommissionKind switch
+        {
+            CommissionKind.Percent => t.Quantity * mark * props.CommissionRate,
+            CommissionKind.PerUnit => t.Quantity * props.CommissionRate,
+            _ => props.CommissionRate,
+        };
+        return move - t.EntryCommission - exitCommission;
+    }
+
+    // The money the open trades tie up: each one's quantity at its entry price times its side's margin.
+    // With no margin on either side (margin_long=0, margin_short=0) TradingView gives na (probe s1).
+    private static PineValue CapitalHeld(IStrategyContext ctx)
+    {
+        var props = ctx.Properties;
+        if (props.MarginLong <= 0 && props.MarginShort <= 0) return PineValue.Na;
+        return PineValue.NumberValue(ctx.OpenTrades.Sum(t =>
+            t.Quantity * t.EntryPrice * (t.Side == OrderSide.Buy ? props.MarginLong : props.MarginShort) / 100.0));
+    }
+
+    // The price at which the equity would no longer cover the margin of the open position: with the
+    // realised equity E, the open quantity Q, the sum of quantity times entry price C and the margin m,
+    // a short is called at (E + C) / (Q (1 + m)) and a long at (C - E) / (Q (1 - m)), on the tick away
+    // from the position. Probe s2 (a short at 100 percent margin) matches it, rounded up, on every bar;
+    // other margins are not compared. A long at 100 percent margin cannot be called: na.
+    private static PineValue LiquidationPrice(IStrategyContext ctx)
+    {
+        var props = ctx.Properties;
+        var open = ctx.OpenTrades;
+        if (open.Count == 0) return PineValue.Na;
+        bool longSide = open[0].Side == OrderSide.Buy;
+        double margin = (longSide ? props.MarginLong : props.MarginShort) / 100.0;
+        if (margin <= 0) return PineValue.Na;
+        double quantity = open.Sum(t => t.Quantity);
+        double cost = open.Sum(t => t.Quantity * t.EntryPrice);
+        if (!(quantity > 0)) return PineValue.Na;
+        double price;
+        if (longSide)
+        {
+            if (margin >= 1) return PineValue.Na;
+            price = (cost - ctx.Equity) / (quantity * (1 - margin));
+            if (!(price > 0)) return PineValue.Na;
+            price = OnTickAway(price, props.Mintick, up: false);
+        }
+        else
+        {
+            price = (ctx.Equity + cost) / (quantity * (1 + margin));
+            price = OnTickAway(price, props.Mintick, up: true);
+        }
+        return PineValue.NumberValue(price);
+    }
+
+    // A plain ceiling or floor to the tick. Not the fill rounding's float-tick snap: 208163.0001 is
+    // 208164 (probe s2, 18 bars), where the snap would make it 208163.
+    private static double OnTickAway(double price, double tick, bool up)
+    {
+        if (!(tick > 0)) return price;
+        double ticks = price / tick;
+        return (up ? Math.Ceiling(ticks - 1e-9) : Math.Floor(ticks + 1e-9)) * tick;
     }
 
     internal static PineRuntimeException MissingContext(string name) =>
@@ -98,6 +249,13 @@ public static partial class PineBuiltinRegistry
         Register("strategy.opentrades.profit", (ctx, args) => StrategyTradeValue(ctx, args, "opentrades", "profit"));
         Register("strategy.opentrades.size", (ctx, args) => StrategyTradeValue(ctx, args, "opentrades", "size"));
         Register("strategy.opentrades.commission", (ctx, args) => StrategyTradeValue(ctx, args, "opentrades", "commission"));
+        foreach (string kind in new[] { "opentrades", "closedtrades" })
+            foreach (string field in new[] { "profit_percent", "max_runup", "max_runup_percent", "max_drawdown", "max_drawdown_percent" })
+            {
+                string k = kind, f = field;
+                Register($"strategy.{k}.{f}", (ctx, args) => StrategyTradeValue(ctx, args, k, f));
+            }
+        Register("strategy.default_entry_qty", (ctx, args) => StrategyDefaultEntryQty(ctx, args));
 
         Register("strategy.closedtrades.entry_id", (ctx, args) => StrategyTradeValue(ctx, args, "closedtrades", "entry_id"));
         Register("strategy.closedtrades.entry_price", (ctx, args) => StrategyTradeValue(ctx, args, "closedtrades", "entry_price"));
@@ -291,16 +449,42 @@ public static partial class PineBuiltinRegistry
         return PineValue.Na;
     }
 
+    // The quantity a default-sized entry would get at a price. Percent of equity takes strategy.equity as
+    // it stands, under the TradingView rules as TradingView sizes (probe s2, every bar at the open and
+    // the close); a fixed size is itself; a risk-to-stop size has no stop to work from, so na.
+    private static PineValue StrategyDefaultEntryQty(in PineCallContext ctx, PineValue[] args)
+    {
+        var context = StrategyContextOrThrow(ctx, "strategy.default_entry_qty");
+        if (!Present(args, 0, out var priceValue) || !double.IsFinite(priceValue.Number) || priceValue.Number <= 0)
+            return PineValue.Na;
+        double price = priceValue.Number;
+        var props = context.Properties;
+        double equity = context.Equity + context.OpenProfit;
+        return props.SizeMode switch
+        {
+            SizeMode.FixedQuantity => PineValue.NumberValue(props.SizeValue),
+            SizeMode.FixedCash => PineValue.NumberValue(props.SizeValue / price),
+            SizeMode.PercentOfEquity when props.FillRules == FillRules.TradingView => PineValue.NumberValue(
+                TradingViewSizing.QuantityFromEquity(equity, TradingViewFillModel.ToTick(price, props.Mintick), props.SizeValue, props)),
+            SizeMode.PercentOfEquity => PineValue.NumberValue(equity * props.SizeValue / 100.0 / price),
+            _ => PineValue.Na,
+        };
+    }
+
     private static PineValue StrategyTradeValue(in PineCallContext ctx, PineValue[] args,
         string kind, string field)
     {
         string name = "strategy." + kind + "." + field;
         var context = StrategyContextOrThrow(ctx, name);
-        if (!Present(args, 0, out var indexValue)) return PineValue.Na;
-        if (double.IsNaN(indexValue.Number)) return PineValue.Na;
+        // TradingView gives 0, not na, for these at a trade that is not there (probes s1 and s2: the
+        // last closed trade before any has closed, the first open trade when flat).
+        var missing = field is "profit_percent" or "max_runup" or "max_runup_percent" or "max_drawdown" or "max_drawdown_percent"
+            ? PineValue.NumberValue(0) : PineValue.Na;
+        if (!Present(args, 0, out var indexValue)) return missing;
+        if (double.IsNaN(indexValue.Number)) return missing;
         int index = (int)Math.Truncate(indexValue.Number);
         var trades = kind == "opentrades" ? context.OpenTrades : context.ClosedTrades;
-        if (index < 0 || index >= trades.Count) return PineValue.Na;
+        if (index < 0 || index >= trades.Count) return missing;
         var t = trades[index];
         double signedSize = t.Side == OrderSide.Buy ? t.Quantity : -t.Quantity;
         switch (field)
@@ -326,6 +510,12 @@ public static partial class PineBuiltinRegistry
                 return PineValue.NumberValue(signedSize);
             case "commission":
                 return PineValue.NumberValue(t.Commission);
+            case "profit_percent":
+                return PineValue.NumberValue(PineStrategyRuntime.Percent(t, t.Pnl ?? PineStrategyRuntime.OpenResultAfterExit(t, PineStrategyRuntime.MarkPrice(ctx, context), context.Properties)));
+            case "max_runup": return PineValue.NumberValue(t.MaxRunup);
+            case "max_runup_percent": return PineValue.NumberValue(PineStrategyRuntime.Percent(t, t.MaxRunup));
+            case "max_drawdown": return PineValue.NumberValue(t.MaxDrawdown);
+            case "max_drawdown_percent": return PineValue.NumberValue(PineStrategyRuntime.Percent(t, t.MaxDrawdown));
             default:
                 throw new PineRuntimeException(PineErrorCodes.ScriptError, $"{name} is not available yet.");
         }

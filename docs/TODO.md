@@ -107,6 +107,14 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 - [ ] Not settled: whether the float closeness is relative or a fixed part of a tick (only tick 1 at BTC prices was probed); a `close_all` beside a same-side entry. A probe on a symbol with tick 0.01 would settle the first.
 - [x] A rerunnable conformance test (2026-12-25): the TradingView bars cannot be committed, so a Bitstamp snapshot (5 bars differ from TradingView's, listed in CHANGES) plus our own closed-trade lists guard the five scripts: `PineStrategyBitstampRegressionTests`. The lists are ours, so it catches change, not error.
 
+### Pine phase 12: strategy statistics (built 2026-12-26, local main, not pushed, not heard)
+
+- [x] The rest of `strategy.*`'s values (statistics, trade percents, run-up and drawdown, liquidation price, `default_entry_qty`) and six backtest rules found on the way (`close_entries_rule`, sizing with a percent commission, a modified entry, pyramiding when given, the mark on the tick, closes for entries not yet filled). Probes s1, s2 and p5 agree with TradingView on every bar and every closed trade but one label (CHANGES, STRATEGY_DESIGN 7.2 items 24 to 31).
+- [ ] To hear: a Pine strategy that plots `strategy.max_drawdown` and `strategy.closedtrades.max_runup(strategy.closedtrades - 1)`, backtested on the Pine Script tab. Nothing new is spoken; the plots are read like any other.
+- [ ] Decide with Cody: under TradingView's rules, should the backtest Results' "Max drawdown" show TradingView's figure (`strategy.max_drawdown_percent`, from the peak of equity with open loss) instead of the terminal's own (sampled equity)? They can differ.
+- [ ] Not probed: a modified entry larger than the position; a cash-per-contract commission in percent sizing; drawdown and run-up on a bar with an intrabar entry or `process_orders_on_close`; a trade opening and closing at one open with slippage; s2's trade 395 names its reversal's two entries the other way round from TradingView (same numbers).
+- [ ] Not built: `strategy(currency=)`; `strategy.convert_to_account` and `convert_to_symbol`; `strategy.order`; the other `strategy.risk.*` calls. `closedtrades.first_index` is always 0 (the terminal keeps every trade, TradingView drops the oldest past 9,000).
+
 ### Custom indicators and C# startup (built 2026-12-22, in 2.19.0)
 
 Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. The listening items here are ticked; the checks that are not by ear stay open.
