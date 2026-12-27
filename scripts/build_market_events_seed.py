@@ -15,7 +15,9 @@ Inputs (gitignored, copied into strategy-lab-data/events-seed-input/):
                    schedules, fetched 2026-12-19: BLS for CPI, jobs and PPI, BEA for
                    GDP. Each source has name, url, fetched and dates; each becomes its
                    own entry in the header's sources, id "<source>-schedule".
-  events_fomc.json Federal Reserve FOMC decision dates 2000-2027, fetched 2026-07-31
+  events_fomc.json Federal Reserve FOMC decision dates 2000-2027, fetched 2026-07-31;
+                   2027 re-checked 2026-12-27 (the Fed moved its last 2027 meeting from
+                   7-8 December to 16-17 November)
   alfred/{CPIAUCSL,CPILFESL,PAYEMS,UNRATE,GDPC1}_vintages.csv
                    ALFRED vintage histories, fetched 2026-12-19 (FRED API
                    series/observations over all real-time periods). Columns
@@ -406,7 +408,7 @@ def main() -> int:
         "id": "fomc",
         "name": "Federal Reserve FOMC decision calendar",
         "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
-        "fetched": "2026-07-31",
+        "fetched": "2026-12-27",
     })
 
     release_dates = {key: sorted(set(load_dates(spec["file"]))

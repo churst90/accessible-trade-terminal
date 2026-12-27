@@ -10,6 +10,8 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **The Fed's last 2027 meeting is on 17 November, not 8 December.** The Fed moved it; the release
+  calendar (Alt+E), the chart markers and the alerts now use the Fed's current list.
 - **Pine Script indicators on the website.** The website's chart now runs Pine Script v5 and v6
   indicators and libraries, the same as the desktop app. Press Alt+Comma, or the Indicators button
   on the toolbar, for the **Pine Script indicators** window: paste a script, check it, save it and

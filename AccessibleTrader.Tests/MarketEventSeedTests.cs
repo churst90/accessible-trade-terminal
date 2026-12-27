@@ -39,7 +39,7 @@ public class MarketEventSeedTests
         Assert.Contains(sources, s => s.Id == "nfp-schedule" && s.Url == "https://www.bls.gov/schedule/news_release/empsit.htm" && s.Fetched == "2026-12-19");
         Assert.Contains(sources, s => s.Id == "ppi-schedule" && s.Url == "https://www.bls.gov/schedule/news_release/ppi.htm" && s.Fetched == "2026-12-19");
         Assert.Contains(sources, s => s.Id == "gdp-schedule" && s.Url == "https://www.bea.gov/news/schedule/next-year" && s.Fetched == "2026-12-19");
-        Assert.Contains(sources, s => s.Id == "fomc" && s.Fetched == "2026-07-31");
+        Assert.Contains(sources, s => s.Id == "fomc" && s.Fetched == "2026-12-27");
         Assert.All(sources, s =>
         {
             Assert.False(string.IsNullOrWhiteSpace(s.Name));
@@ -105,7 +105,27 @@ public class MarketEventSeedTests
         Assert.Equal(new DateOnly(1947, 7, 20), events.Where(e => e.Id.StartsWith("gdp-", StringComparison.Ordinal)).Min(e => e.Date));
         Assert.Equal(new DateOnly(2027, 12, 22), events.Where(e => e.Id.StartsWith("gdp-", StringComparison.Ordinal)).Max(e => e.Date));
         Assert.Equal(new DateOnly(2000, 2, 2), events.Where(e => e.Id.StartsWith("fomc-", StringComparison.Ordinal)).Min(e => e.Date));
-        Assert.Equal(new DateOnly(2027, 12, 8), events.Where(e => e.Id.StartsWith("fomc-", StringComparison.Ordinal)).Max(e => e.Date));
+        Assert.Equal(new DateOnly(2027, 11, 17), events.Where(e => e.Id.StartsWith("fomc-", StringComparison.Ordinal)).Max(e => e.Date));
+    }
+
+    [Fact]
+    public void The2027FedDecisionsAreTheOnesTheFedPublished()
+    {
+        // federalreserve.gov/monetarypolicy/fomccalendars.htm, last updated 9 December 2026, read
+        // 2026-12-27: the decision is the second day of each meeting. The July 2026 copy had a
+        // December meeting (8 December); the Fed moved it to 16 and 17 November.
+        var fed2027 = Seed().Events
+            .Where(e => e.Id.StartsWith("fomc-", StringComparison.Ordinal) && e.Date.Year == 2027)
+            .Select(e => e.Date)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(new[]
+        {
+            new DateOnly(2027, 1, 27), new DateOnly(2027, 3, 17), new DateOnly(2027, 4, 28),
+            new DateOnly(2027, 6, 9), new DateOnly(2027, 7, 28), new DateOnly(2027, 9, 15),
+            new DateOnly(2027, 10, 27), new DateOnly(2027, 11, 17),
+        }, fed2027);
     }
 
     [Fact]

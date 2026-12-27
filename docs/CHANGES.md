@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Fed 2027 meetings corrected** (2026-12-27, found while collecting central bank dates for the
+  markets pages). The seed's Fed dates were read on 2026-07-31; the Fed's calendar (updated
+  2026-12-09) has since replaced the 7-8 December 2027 meeting with 16-17 November. The input in
+  `strategy-lab-data/events-seed-input/events_fomc.json` was corrected (backup kept beside it), the
+  seed regenerated (only that date and the Fed source's fetch date changed) and
+  `MarketEventSeedTests.The2027FedDecisionsAreTheOnesTheFedPublished` pins all eight 2027 decision
+  days; with 8 December put back it fails, with the existing first-and-last-dates test. The 2026 dates
+  match the Fed's page. Caveat: the Fed says each date is tentative until the meeting before it.
+
 - **Markets on the website: the plan** (2026-12-27, Cody: "write all of this down ... then begin
   building this as we just described"). `docs/MARKETS_SITE_DESIGN.md` records what is public (anything
   you can read) and what needs an account (anything that does something for you), what is shown
