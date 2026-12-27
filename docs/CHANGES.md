@@ -19,6 +19,13 @@ All notable changes to this project will be documented in this file.
   nowhere (consensus forecasts, licensed indexes and PMIs, signals), the big picture page, the five
   market pages, the calendar, the home page's "Today in the markets", the custom morning email, how it
   is built (Core readers, a hosted WebHost refresh, thin site pages) and the order of work.
+  The same day: each source's reuse terms were read on its own site (verdicts in the design doc;
+  the Chicago Fed, Swiss National Bank and Bank of Japan allow non-commercial use only, so they wait
+  for permission), the accessibility lead's decisions were recorded before any markup, and the Core
+  wording was built (`AccessibleTrader.Core/Services/MarketsBrief/`: numbers said in words with
+  "minus" and "percentage points", the big picture's three sentences, and the home page's "What
+  changed" in a fixed priority order; 22 tests, five sabotages red). Nothing reads live data yet and
+  no page uses it.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

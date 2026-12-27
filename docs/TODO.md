@@ -152,9 +152,16 @@ front and centre, five market pages, an accessible calendar with an .ics feed, a
 "Today in the markets" section on the home page; later a custom morning email. Branch `markets-site`.
 Site files prepared in `Github/att-website-prep/markets/`; they go live only at a release.
 
-- [ ] Check each data source's reuse terms and endpoint (central banks, Treasury, ECB, OECD, Chicago
-  Fed, EIA, Bitstamp, Kraken); drop any that do not allow display.
-- [ ] Core readers, snapshot and wording; tests on recorded samples; sabotage.
+- [x] Check each data source's reuse terms and endpoint (done 2026-12-27; verdicts in the design doc's
+  Sources section). Not shown until permission: Chicago Fed NFCI, SNB SARON, BoJ TONA, Bitstamp.
+  Never: S&P DJI, ICE, ISM, S&P Global PMIs, Conference Board LEI. Unclear: Kraken, OECD.
+- [x] Core wording (2026-12-27): `MarketsWords`, `BigPictureWording` (three sentences; the third is
+  the US curve's shape until the Chicago Fed agrees), `WhatChanged` (home page items by fixed
+  priority). 22 tests, five sabotages red.
+- [ ] Core readers (NY Fed, ECB, Bank of England, Bank of Canada, RBA, BIS, Treasury, Fed H.10) on
+  recorded samples; the snapshot file; central bank meeting dates for 2027 ("Coming up"); staleness.
+- [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
+  its data licence; register a free EIA key (oil). Nothing waits on these.
 - [ ] WebHost daily refresh (hosted only), saved snapshot, `/chart/api/markets`.
 - [ ] Site pages: home section, `/markets`, `/big-picture`, `/calendar` + `.ics`, `/sources`, nav row;
   accessibility lead before and after.

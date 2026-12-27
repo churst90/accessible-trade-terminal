@@ -1,0 +1,58 @@
+using System.Globalization;
+
+namespace AccessibleTrader.Core.Services.MarketsBrief
+{
+    /// <summary>
+    /// How every number and date on the markets pages is written, in one place (the accessibility
+    /// lead's review, 2026-12-27). Changes are words ("up 0.05 percentage points"), never a bare sign;
+    /// a level below zero says "minus"; a gap between two rates is in percentage points, never bare
+    /// "points", which index levels also use.
+    /// </summary>
+    public static class MarketsWords
+    {
+        /// <summary>"27 December 2026": unambiguous in every locale. Pages wrap it in a time element.</summary>
+        public static string Date(DateOnly day)
+            => day.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+
+        /// <summary>"26 December", inside a sentence about the last few days.</summary>
+        public static string ShortDate(DateOnly day)
+            => day.ToString("d MMMM", CultureInfo.InvariantCulture);
+
+        /// <summary>"4.21%" or "minus 0.10%", always two decimals, the way central banks and the
+        /// Treasury publish rates (a policy rate can be below zero).</summary>
+        public static string Percent(double value)
+            => Level(value, 2) + "%";
+
+        /// <summary>"0.25 percentage points", the size of a change or gap between two rates.</summary>
+        public static string Points(double size)
+        {
+            double a = Math.Abs(size);
+            return Number(a, 2) + (Math.Abs(a - 1) < 1e-9 ? " percentage point" : " percentage points");
+        }
+
+        /// <summary>"minus 0.52" or "0.52": a level that can be below zero, said in words.</summary>
+        public static string Level(double value, int decimals = 2)
+        {
+            // Rounded first, so a value that rounds to zero is "0.00", never "minus 0.00" or "-0.00".
+            double rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+            return rounded < 0 ? "minus " + Number(-rounded, decimals) : Number(rounded == 0 ? 0 : rounded, decimals);
+        }
+
+        /// <summary>"71.40 dollars".</summary>
+        public static string Dollars(double value) => Number(value, 2) + " dollars";
+
+        /// <summary>"up 0.05 percentage points", "down 0.25 percentage points" or "unchanged".</summary>
+        public static string RateChange(double size)
+            => Math.Round(size, 2) == 0 ? "unchanged" : (size > 0 ? "up " : "down ") + Points(size);
+
+        /// <summary>"up 5.2%" or "down 1.0%", a relative move of a price or index.</summary>
+        public static string PercentMove(double from, double to)
+        {
+            double pct = (to - from) / from * 100;
+            return Math.Round(pct, 1) == 0 ? "unchanged" : (pct > 0 ? "up " : "down ") + Number(Math.Abs(pct), 1) + "%";
+        }
+
+        private static string Number(double value, int decimals)
+            => value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+    }
+}

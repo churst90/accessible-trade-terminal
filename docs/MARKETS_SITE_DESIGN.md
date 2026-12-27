@@ -182,6 +182,84 @@ Also from the first discussion, for later: a research and learning section (Stra
 `SHARED_CHARTS_DESIGN.md`; a shared Pine library; a richer leaderboard), last, because they need
 moderation.
 
+## Sources (checked 2026-12-27)
+
+Each source's terms were read on its own site on 2026-12-27 (notes and endpoints kept outside the repo
+in the session's scratchpad; the decisions are here). "Credit" is the line printed under the figures.
+
+Shown, with a credit line:
+- **New York Fed:** SOFR and the effective federal funds rate (`markets.newyorkfed.org/api/rates/...`).
+  Credit: "Content from the New York Fed subject to the Terms of Use at newyorkfed.org", and a line
+  that we are not affiliated with it.
+- **ECB:** €STR, the deposit facility rate, the euro area AAA curve (2 and 10 years), the euro reference
+  rates (`data-api.ecb.europa.eu`). Credit: "Source: ECB".
+- **Bank of England:** SONIA and Bank Rate (its database, CSV). Open Government Licence v3.0; SONIA
+  needs its own wording: "SONIA data licensed under the Open Government Licence v3.0 and copyright the
+  Governor and Company of the Bank of England."
+- **Bank of Canada:** the policy rate and CORRA (Valet API). Credit: "Source: Bank of Canada".
+- **Reserve Bank of Australia:** the cash rate (table F1, CSV), CC BY 4.0. Its financial-data sections
+  were not all read; read them before release.
+- **BIS:** all eight policy rates in one file (`WS_CBPOL`), the fallback for the banks below. Credit:
+  "Source: BIS".
+- **US Treasury:** daily par yield curve (XML). Federal work, public domain; credit anyway.
+- **Federal Reserve Board:** the broad dollar index (H.10) and the FOMC calendar. Public domain.
+- **BLS** (unemployment, CPI), **Eurostat** (euro area inflation and unemployment). Credit lines as
+  each asks ("Source: Eurostat (dataset link), access date").
+
+Need permission first (Cody to ask; until then not shown):
+- **Chicago Fed (NFCI):** non-commercial use only. Until it agrees, the big picture's third sentence
+  is the US yield curve's shape.
+- **Swiss National Bank (SARON):** non-commercial only. The SNB's policy rate comes from BIS.
+- **Bank of Japan (TONA):** commercial use needs its permission. The BoJ's policy rate comes from BIS.
+- **Bitstamp:** prices look allowed, but get its market data licence in writing before showing any.
+
+Unclear, not shown: **Kraken** (terms bar third-party apps), **OECD** (its terms page refused us,
+403; second-hand it is CC BY 4.0), **People's Bank of China** directly (BIS instead), **St. Louis
+Fed stress index** outside FRED.
+
+Needs a key: **EIA** (oil prices) needs a free API key registered by Cody; **BEA** too (GDP from
+the calendar seed meanwhile).
+
+Never: S&P Dow Jones index levels, ICE (DXY, BofA spreads), ISM and S&P Global PMIs, the Conference
+Board's LEI. Their terms forbid it or require a licence.
+
+## Accessibility decisions (accessibility lead, before any markup, 2026-12-27)
+
+- Home: "Today in the markets" right after the "On this page" list, which gets "Markets today" as its
+  first entry; a section with an h2, the three sentences as a lead paragraph, h3 "What changed" and h3
+  "Coming up". No live region (rendered once). With no snapshot the section is left out; with one
+  older than two days the lead becomes "Figures last updated <date>" and nothing says "today".
+- Every changed item links its key phrase only ("The Bank of England cut its Bank Rate"), then the
+  rest of the sentence; "No big changes since 26 December" with the real date, never "yesterday".
+- Stable ids on every h2 (`central-bank-rates`, `overnight-lending`, `yield-curves`,
+  `inflation-jobs-growth`, `leading-indicators`, `dollar-and-oil`, and on market pages `what-it-is`,
+  `today`, `hours`, `what-moves-it`, `trading-it`, `learn-more`). Big picture section 5 has h3
+  Inflation, Jobs, Growth (one table each); the "how well do these lead" note is an h3 in section 6.
+- Tables: caption with what and as-of date; `th scope=col` and `th scope=row`; no spans; no empty
+  cells ("No change since 2024", "Not out yet"); units in the header when shared, in words in the
+  cell when not; an "As of" column where rows update on different days. The wrapper scrolls (not the
+  page) and is focusable (`tabindex=0`, `role=group`, labelled by the caption); headers may wrap; the
+  first column sticks with an opaque background. Never restyled into cards.
+- Numbers: words for changes ("up 0.05 percentage points"), "minus" for levels below zero, never a
+  bare U+2212 or "+"; "percentage points" for gaps between rates (basis points once, in brackets, at
+  first use); "thousand", "million" spelled out; dates "27 December 2026" in a time element; times
+  "8:30 a.m. US Eastern (13:30 UTC)". All in `MarketsWords`.
+- Abbreviations spelled out at first use per page ("the Secured Overnight Financing Rate (SOFR)"),
+  never relying on `abbr title`; row headers carry both. "euro short-term rate (€STR)" everywhere a
+  heading or row header names it.
+- Credits: a plain "Source: ... Figures as of ..." line ending each data section; one "Data sources
+  and credits" link per page.
+- Calendar: an h2 per week (this week and three ahead, with Earlier and Later links), an h3 per day
+  with releases, one small table per day labelled by that h3; columns Time (US Eastern, then UTC),
+  Release, What it measures (about 20 words), Previous, Actual ("Not out yet"). The .ics: copying its
+  address is the main route, no webcal link.
+- Follow this market: a real form and button ("Follow stocks" / "Stop following stocks"), a focused
+  confirmation after reload; signed-out visitors see "Create a free account to follow this market".
+- Email settings: fieldsets with legends, defaults always set, no fields that appear or disable on
+  change, hour and time zone as selects, an explicit Save, a focused error summary.
+- Before building more than one page: a throwaway page read with NVDA, JAWS, VoiceOver and Orca to
+  check how "minus 0.35", "€STR" and the table headers are spoken.
+
 ## How it is built
 
 - **Core** (`AccessibleTrader.Core/Services/MarketsBrief/`): one small reader per source, each
@@ -214,9 +292,16 @@ moderation.
 
 ## Open questions for Cody
 
-- None blocking. Stage 7 needs the Brevo key and a postal address from him.
+None blocking; the pages are built with the sources that need no permission. For him to do:
+- Ask the Chicago Fed (NFCI), the Swiss National Bank (SARON) and the Bank of Japan (TONA) for
+  permission to show their figures on accessibletrader.com, and Bitstamp for its market data licence.
+- Register a free EIA API key (oil prices); later a BEA key.
+- Stage 7: the Brevo key and a postal address.
 
 ## Progress
 
 - 2026-12-27: discussion recorded; site copied read-only to `att-website-prep/markets/` (without
-  `config.php`); source terms being checked.
+  `config.php`); source terms checked (above); accessibility lead's
+  decisions recorded (above). Core wording (`MarketsWords`, `BigPictureWording`, `WhatChanged`) with
+  22 tests, five sabotages red. Collecting the banks' 2027 dates found the app's Fed December 2027
+  meeting wrong (fixed, 8fe6f8e2).
