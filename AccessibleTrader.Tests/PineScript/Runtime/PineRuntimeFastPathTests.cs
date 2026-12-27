@@ -101,6 +101,7 @@ plot(close, title = "named title")
             // Wall-clock limits made the general path fail now and then on a busy machine (PINE3008).
             HistoryTimeBudget = PineRuntimeTestSupport.Untimed.HistoryTimeBudget,
             UpdateTimeBudget = PineRuntimeTestSupport.Untimed.UpdateTimeBudget,
+            BarTimeBudget = PineRuntimeTestSupport.Untimed.BarTimeBudget,
         });
         Assert.Empty(runner.Unsupported);
         var bars = Bars(260);

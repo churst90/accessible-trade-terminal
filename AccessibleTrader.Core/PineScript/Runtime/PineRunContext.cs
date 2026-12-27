@@ -20,8 +20,14 @@ internal enum PineBarSeriesKind
 internal sealed class PineRunContext
 {
     private readonly List<Action> _undo = new();
-    private Stopwatch? _clock;
+    // The run's limits, on the thread's processor time (PineThreadClock), with the wall clock as a backstop
+    // for a run that cannot get a core at all.
+    private bool _timing;
+    private TimeSpan _runStart;
+    private TimeSpan _barStart;
+    private long _wallStart;
     private TimeSpan _timeBudget;
+    private TimeSpan _wallLimit;
     private string _timeMessage = string.Empty;
 
     public required int Version { get; init; }
@@ -61,16 +67,28 @@ internal sealed class PineRunContext
     public int SourceColumn { get; set; }
     public int StepsThisBar { get; set; }
 
-    public void BeginTiming(Stopwatch clock, TimeSpan budget, bool history)
+    public void BeginTiming(TimeSpan budget, bool history)
     {
-        _clock = clock;
+        _timing = true;
+        _runStart = PineThreadClock.Now();
+        _barStart = _runStart;
+        _wallStart = Stopwatch.GetTimestamp();
         _timeBudget = budget;
+        _wallLimit = WallLimit(budget, Options.WallLimitOverride);
         _timeMessage = PineTimeWords.Describe(budget, history);
     }
+
+    /// <summary>
+    /// How long a run may take on the wall clock: four times its processor-time limit, and a second more.
+    /// Only a run starved of a core for that long reaches it; the processor-time limits stop every other.
+    /// </summary>
+    internal static TimeSpan WallLimit(TimeSpan budget, TimeSpan? overridden = null) =>
+        overridden ?? budget * 4 + TimeSpan.FromSeconds(1);
 
     public void ResetBarSteps()
     {
         StepsThisBar = 0;
+        if (_timing) _barStart = PineThreadClock.Now();
     }
 
     public void Step()
@@ -88,14 +106,22 @@ internal sealed class PineRunContext
 
     public void CheckTimeBudget()
     {
-        if (_clock is null) return;
-        if (_clock.Elapsed >= _timeBudget)
+        if (!_timing) return;
+        var now = PineThreadClock.Now();
+        if (now - _runStart >= _timeBudget)
             throw new PineRuntimeException(PineErrorCodes.TimeBudget, _timeMessage);
+        if (now - _barStart >= Options.BarTimeBudget)
+            throw new PineRuntimeException(PineErrorCodes.BarTimeBudget,
+                "One bar took more than " + PineTimeWords.Amount(Options.BarTimeBudget));
+        var wall = Stopwatch.GetElapsedTime(_wallStart);
+        if (wall >= _wallLimit)
+            throw new PineRuntimeException(PineErrorCodes.ServerBusy,
+                "The computer was too busy to finish the run in " + PineTimeWords.Amount(_wallLimit));
     }
 
     public void ResetTiming()
     {
-        _clock = null;
+        _timing = false;
     }
     public PineBar CurrentBar { get; set; }
     public int LastBarIndex { get; set; } = -1;

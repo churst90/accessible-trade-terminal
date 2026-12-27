@@ -88,6 +88,13 @@ public sealed record PineRuntimeOptions
     public int MaxHistory { get; init; } = 5_000;
     public TimeSpan HistoryTimeBudget { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan UpdateTimeBudget { get; init; } = TimeSpan.FromMilliseconds(100);
+    /// <summary>
+    /// The processor time one bar may take, TradingView's loop limit (500 ms). The run's limits above bound
+    /// the whole history and each live update; this stops one runaway bar early, as TradingView does.
+    /// </summary>
+    public TimeSpan BarTimeBudget { get; init; } = TimeSpan.FromMilliseconds(500);
+    // Tests only: the wall-clock backstop in place of four times the run's limit and a second.
+    internal TimeSpan? WallLimitOverride { get; init; }
     public long? Now { get; init; }
     // Tests only: lower every built-in through the registry, so the fast paths can be checked against it.
     internal bool DisableFastPaths { get; init; }
@@ -187,6 +194,8 @@ public static class PineErrorCodes
     public const string DrawingTooFarBack = "PINE3015";
     public const string LinePriceNeedsBarIndex = "PINE3016";
     public const string TableCellOutOfRange = "PINE3017";
+    public const string BarTimeBudget = "PINE3018";
+    public const string ServerBusy = "PINE3019";
 }
 
 public sealed class PineRuntimeException : Exception
@@ -441,8 +450,10 @@ internal static class PineTimeWords
     public static string Describe(TimeSpan span, bool history)
     {
         string what = history ? "The history run" : "The update";
-        if (span.TotalSeconds >= 1)
-            return $"{what} took more than {(long)Math.Round(span.TotalSeconds)} seconds";
-        return $"{what} took more than {(long)Math.Round(span.TotalMilliseconds)} milliseconds";
+        return $"{what} took more than {Amount(span)}";
     }
+
+    public static string Amount(TimeSpan span) => span.TotalSeconds >= 1
+        ? $"{(long)Math.Round(span.TotalSeconds)} seconds"
+        : $"{(long)Math.Round(span.TotalMilliseconds)} milliseconds";
 }

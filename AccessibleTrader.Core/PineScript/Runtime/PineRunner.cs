@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AccessibleTrader.Core.PineScript.Semantics;
 using AccessibleTrader.Sdk.Strategies;
 
@@ -146,8 +145,7 @@ public sealed class PineRunner
     {
         if (_program is null || _context is null || _globalFrame is null || _failed) return;
         ArgumentNullException.ThrowIfNull(bars);
-        var clock = Stopwatch.StartNew();
-        _context.BeginTiming(clock, _context.Options.HistoryTimeBudget, history: true);
+        _context.BeginTiming(_context.Options.HistoryTimeBudget, history: true);
         _context.LastBarIndex = bars.Count > 0 ? bars.Count - 1 : -1;
         _context.LastBarTime = bars.Count > 0 ? bars[^1].Time : 0;
         _context.HistoryBars = bars;
@@ -171,8 +169,7 @@ public sealed class PineRunner
     internal void RunRequestedHistoryBar(PineBar bar)
     {
         if (_program is null || _context is null || _globalFrame is null || _failed) return;
-        var clock = Stopwatch.StartNew();
-        _context.BeginTiming(clock, _context.Options.HistoryTimeBudget, history: true);
+        _context.BeginTiming(_context.Options.HistoryTimeBudget, history: true);
         _context.LastBarIndex = _committedBars.Count;
         _context.LastBarTime = bar.Time;
         if (RunHistoryBar(bar, last: false)) _context.ResetTiming();
@@ -222,8 +219,7 @@ public sealed class PineRunner
             return;
         }
         EnsureSnapshot();
-        var clock = Stopwatch.StartNew();
-        _context.BeginTiming(clock, _context.Options.UpdateTimeBudget, history: false);
+        _context.BeginTiming(_context.Options.UpdateTimeBudget, history: false);
         try
         {
             _context.BeginExecution();
@@ -270,8 +266,7 @@ public sealed class PineRunner
             return;
         }
         EnsureSnapshot();
-        var clock = Stopwatch.StartNew();
-        _context.BeginTiming(clock, _context.Options.UpdateTimeBudget, history: false);
+        _context.BeginTiming(_context.Options.UpdateTimeBudget, history: false);
         try
         {
             _context.BeginExecution();

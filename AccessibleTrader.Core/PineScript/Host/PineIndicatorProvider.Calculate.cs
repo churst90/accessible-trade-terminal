@@ -350,6 +350,8 @@ public sealed partial class PineIndicatorProvider
             MaxHistory = t?.MaxHistory ?? 5_000,
             HistoryTimeBudget = t?.HistoryTimeBudget ?? TimeSpan.FromSeconds(5),
             UpdateTimeBudget = t?.UpdateTimeBudget ?? TimeSpan.FromMilliseconds(100),
+            BarTimeBudget = t?.BarTimeBudget ?? TimeSpan.FromMilliseconds(500),
+            WallLimitOverride = t?.WallLimitOverride,
             Now = t?.Now,
             CancellationToken = t?.CancellationToken ?? CancellationToken.None,
             DisableFastPaths = t?.DisableFastPaths ?? false,
@@ -559,6 +561,8 @@ public sealed partial class PineIndicatorProvider
     {
         PineErrorCodes.StepBudget => "step limit",
         PineErrorCodes.TimeBudget => "time limit",
+        PineErrorCodes.BarTimeBudget => "time limit",
+        PineErrorCodes.ServerBusy => "computer busy",
         PineErrorCodes.Cancelled => "cancelled",
         _ => "runtime error",
     };
@@ -575,6 +579,19 @@ public sealed partial class PineIndicatorProvider
         {
             int limit = _optionTemplate?.MaxStepsPerBar ?? 2_000_000;
             text = $"{name} stopped on {DateAt(data, state.StopBarIndex)}: one bar used more than {StepsWords(limit)} steps, probably a loop (line {error.Line}).";
+        }
+        else if (error.Code == PineErrorCodes.BarTimeBudget)
+        {
+            var limit = _optionTemplate?.BarTimeBudget ?? TimeSpan.FromMilliseconds(500);
+            text = $"{name} stopped on {DateAt(data, state.StopBarIndex)}: one bar took more than {DurationWords(limit)}, probably a loop (line {error.Line}).";
+        }
+        else if (error.Code == PineErrorCodes.ServerBusy)
+        {
+            var budget = historyPhase
+                ? _optionTemplate?.HistoryTimeBudget ?? TimeSpan.FromSeconds(5)
+                : _optionTemplate?.UpdateTimeBudget ?? TimeSpan.FromMilliseconds(100);
+            text = $"{name} stopped: the computer was too busy to finish it in {DurationWords(PineRunContext.WallLimit(budget, _optionTemplate?.WallLimitOverride))}. " +
+                   "Press Recalculate to try again.";
         }
         else if (error.Code == PineErrorCodes.TimeBudget)
         {

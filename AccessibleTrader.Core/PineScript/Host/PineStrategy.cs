@@ -224,9 +224,13 @@ public sealed class PineStrategy : IRunnableStrategy
         string located = $", on bar {bar}.";
         if (error.BarIndex >= 0 && message.EndsWith(located, StringComparison.Ordinal)) message = message[..^located.Length];
         message = message.TrimEnd('.', ' ');
-        const string update = "The update took ", steps = "The script ran ";
+        const string update = "The update took ", steps = "The script ran ", oneBar = "One bar took ", busy = "The computer ";
         if (error.Code == PineErrorCodes.TimeBudget && message.StartsWith(update, StringComparison.Ordinal))
             message = "one bar took " + message[update.Length..];
+        else if (error.Code == PineErrorCodes.BarTimeBudget && message.StartsWith(oneBar, StringComparison.Ordinal))
+            message = "one bar took " + message[oneBar.Length..];
+        else if (error.Code == PineErrorCodes.ServerBusy && message.StartsWith(busy, StringComparison.Ordinal))
+            message = "the computer " + message[busy.Length..];
         else if (error.Code == PineErrorCodes.StepBudget && message.StartsWith(steps, StringComparison.Ordinal))
             message = "it ran " + message[steps.Length..];
         string end = message.EndsWith('!') || message.EndsWith('?') ? "" : ".";
