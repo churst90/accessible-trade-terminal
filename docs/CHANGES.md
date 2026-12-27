@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Markets site review fixes** (2026-12-27): the light theme's keyboard focus ring was the
+  gold accent, 2.12:1 to 2.44:1 on the pale page grounds, so the global `:focus-visible` outline is
+  `--brand-primary` in the light theme (13.08:1 or more on `--bg`, `--surface` and
+  `--surface-alt`), with gold kept where the background is navy (the header and footer, 6.18:1).
+  Form fields in the site's forms show a 2 px focus ring in the same colours; the old 25% gold
+  shadow was under 3:1. The "On this page" entries on the home page and the big picture page now
+  say their section's full heading ("A free account, in your browser", "The big picture in three
+  sentences", "Interbank and overnight lending"); when signed in, that home entry becomes "Your
+  account" with the section's heading. The home stat band and the `/markets` market
+  cards no longer widen the page at 400% text, and the `/markets` cards span the full container
+  (they had been capped at 46rem, leaving the right third empty on wide screens) with
+  `role="list"`. The morning email page's home link says "Back to Accessible Trade Terminal"
+  (it said "Accessible Trader"); a new assertion in `MarketsAccountEndpointTests` fails with the
+  old text. Prototype files are untracked; `DEPLOY.md` now lists the earlier `style.css` rules
+  the review changed (focus rings, form focus, stat band) so going live carries them.
+
 - **Fed 2027 meetings corrected** (2026-12-27, found while collecting central bank dates for the
   markets pages). The seed's Fed dates were read on 2026-07-31; the Fed's calendar (updated
   2026-12-09) has since replaced the 7-8 December 2027 meeting with 16-17 November. The input in

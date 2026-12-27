@@ -671,8 +671,8 @@ sentences are built in C# like every other sentence on the site, so the PHP only
 
 ## Accessibility decisions (accessibility lead, before any markup, 2026-12-27)
 
-- Home: "Today in the markets" right after the "On this page" list, which gets "Markets today" as its
-  first entry; a section with an h2, the three sentences as a lead paragraph, h3 "What changed" and h3
+- Home: "Today in the markets" right after the "On this page" list, which gets "Today in the
+  markets" as its first entry; a section with an h2, the three sentences as a lead paragraph, h3 "What changed" and h3
   "Coming up". No live region (rendered once). With no snapshot the section is left out; with one
   older than two days the lead becomes "Figures last updated <date>" and nothing says "today".
 - Every changed item links its key phrase only ("The Bank of England cut its Bank Rate"), then the
@@ -802,3 +802,17 @@ None blocking; the pages are built with the sources that need no permission. For
   weekly tables and Listen, after the accessibility lead's review (above); the market icons and
   accents (lead's before and after reviews: pass); the calendar page data first, with its columns
   lined up (lead's before and after reviews: pass).
+- 2026-12-27 (independent review): the site's keyboard focus ring is navy in the light theme
+  (`--brand-primary`, 13.08:1 or more on the light grounds; the gold was 2.12:1 to 2.44:1) and gold on navy
+  in the header, footer and CTA bands (6.18:1), with dark theme unchanged (gold, 8.78:1 or more);
+  form fields show a 2 px ring in those colours. "On this page" links now say their section's full
+  heading (home's "A free account, in your browser"; the big picture's "The big picture in three
+  sentences" and "Interbank and overnight lending"); when signed in, the home account entry
+  becomes "Your account" with the section heading. The home stat band and the `/markets` cards
+  keep the page from scrolling at 400% text (the columns may shrink and words break); the
+  `/markets` cards now span the full container (the 46rem list cap had left a third of the row
+  empty) and the list keeps its semantics (`role="list"`). The morning email page's home link now
+  says "Back to Accessible Trade Terminal" (it said "Accessible Trader"), with a test that fails
+  with the old text. Checks: `check-icons.php` "icons: ok"; the calendar check prints "spill:
+  none" and "aligned: true" on all five lines; no horizontal page scroll at 320 px, at 200% text
+  from 640 to 1440 px, or at 400% text on the home and `/markets` pages; the markets tests pass.
