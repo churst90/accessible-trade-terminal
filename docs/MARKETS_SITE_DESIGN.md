@@ -433,7 +433,7 @@ Board's LEI. Their terms forbid it or require a licence.
    keyboard; free and open source. One sentence on why: charts are pictures, and until now that kept
    blind people out. The two buttons stay. The screenshot stays, smaller.
 2. **Today in the markets** (as built): the big picture in three sentences, what changed, coming up.
-3. **At a glance** (new; after Today in the markets, so the three sentences give the figures their context). Six cards: US policy rate, US 10-year yield, US inflation, US
+3. **Markets at a glance** (new; after Today in the markets, so the three sentences give the figures their context). Six cards: US policy rate, US 10-year yield, US inflation, US
    unemployment, oil (Brent), the dollar (broad index). Each card is one list item, read as one line:
    "US inflation 2.7%, down from 2.9% a year ago. November figure." Big figure, then the change in
    words with an arrow (the arrow is decorative: the word carries it), then a one-year sparkline
@@ -524,6 +524,64 @@ All taken:
   stocks and bonds (light, red-green blindness), forex and bonds (dark), stocks and forex
   (blue-yellow blindness); acceptable only because the name and icon are always with the colour.
   Market colours never tell chart lines apart.
+
+### After review of the home page and the cards (2026-12-27, built)
+
+Accessibility lead, after markup (no blockers):
+
+- A heading inside `<summary>` is flattened to plain text by Firefox, Safari and VoiceOver, so "How
+  it started" and "For teachers and vocational rehabilitation counselors" are now headings *above*
+  their `<details>`, whose summaries say "Read how it started" and "Read the note for teachers and
+  vocational rehabilitation counselors".
+- About 16 regions on one page was too many: the six feature blocks are plain `<div>`s now (their
+  `<h3>`s stay). The regions left are Today in the markets, Markets at a glance, Why it exists, The
+  terminal, the account, the leaderboard, questions, the blog and the email list.
+- "At a glance" is "Markets at a glance", and every "On this page" link says its section's heading
+  (it said "Free account", "Questions", "Email list" before).
+- The glance section loses its focus outline when a link jumps to it, like the terminal's.
+- Nothing fails AA. The focus colours were checked on every background: 13.1:1 or more in light,
+  8.8:1 or more in dark.
+
+Data-visualization review of the sparklines:
+
+- The policy rate's change said "up from 3.50% to 3.75%", heard as a rise from one to the other. It
+  now says "up from the 3.50% to 3.75% range".
+- The height of a line was its own lowest to highest, so unemployment moving from 4.0% to 4.2%
+  filled the box like a big move. Each card now says the smallest range its height stands for
+  (`MinSpan`): half a point for the policy rate and the 10-year yield, one point for inflation and
+  unemployment, 15% of the price for oil and 4% of the level for the dollar. A smaller move sits in
+  the middle and looks small. A zero baseline was rejected: every line would be flat.
+- Points were spaced by count, so a month that was never published (October 2025) vanished. They
+  are spaced by date now, and the line breaks across a gap longer than one and a half usual steps.
+- The policy rate is set, not traded, so it is drawn as steps (`Shape` "step"): its points are its
+  first day, each day it changed and the latest, never a weekly sample that slants each change.
+- The dashed line level with the start looked like an average or a target. The start now has a
+  hollow dot and the latest a filled one, the dashes are heavier, and the lead says "In each small
+  line, the hollow dot is where the year began and the filled dot is the latest."
+- The line is sized in rem, so it grows with the text.
+- Colours (6.7:1 light, about 8:1 dark), no red and green, forced colours and print: no change.
+
+### Big picture charts: data-visualization review before markup (2026-12-27)
+
+- **Yield curves become the gap over the year** (changed from the approved plan; the reviewer agreed):
+  the euro area has no 3-month series, and the table already gives today's 2-year, 10-year and gap.
+  The chart shows what the table's Shape column says ("Inverted, since ..."): the 10-year minus the
+  2-year, a year of weekly points, US and euro area, both lines on dates both publishers have. The
+  scale always includes zero and spans at least one percentage point; the zero line has its own
+  label, "0: above, the 10-year pays more (normal); below, inverted", and is 1 px (in forced colours
+  every stroke is CanvasText, so a thick zero line would look like data). End labels, ordered by
+  value, since the lines can cross. The caption says it in steps, never "up from 0.10 below": "The
+  US 10-year pays 0.35 percentage points more than the 2-year; a year earlier it paid 0.10 less.
+  Over the year, between 0.20 less and 0.60 more." Listen plays a short note at zero before each
+  line, and its sentence says so.
+- **Oil**: Brent and WTI, weekly, one scale, at least 15% of the price high (as the sparkline), the
+  full range plus 5% inside it, 3 or 4 round gridlines with HTML labels, quarterly month labels in
+  HTML (start and end only when narrow). One order everywhere: the chart, caption and Listen name
+  the order, since the table beside it also holds the dollar.
+- **Central bank rates**: horizontal bars, each with its bank's name in HTML to its left, sorted by
+  the top of the range. The Fed's range is a solid bar to the bottom and an outlined box to the top
+  (3:1, never a pale fill); Listen plays the top and the words say both. A bank at 0% gets a tick on
+  the zero line; a bank with no figure has no bar and the caption says "no figure".
 
 ### One design system
 

@@ -22,7 +22,11 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   comes straight from its publisher, and the sources page credits each one. A page for each of
   stocks, crypto, forex, bonds and indices says what that market is, whether it is open now and when
   it next opens or closes for a holiday, the latest bond yields or euro exchange rates in words, what
-  moves it, and which venues the app can trade it with.
+  moves it, and which venues the app can trade it with. The home page now opens with what the site
+  is for, then today's markets in three sentences and **Markets at a glance**: six figures (the US
+  policy rate, the 10-year yield, inflation, unemployment, oil and the dollar), each with its change
+  over the year in words and a small line for those who can see it. The figures update themselves
+  once a day.
 - **Follow a market, and Today for you.** With a free account, the Follow button at the end of each
   market page adds that market to **Today for you**, a page with what changed, the markets you follow,
   and the releases coming up today and tomorrow (the whole week on Mondays). **Your morning email**

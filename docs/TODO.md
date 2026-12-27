@@ -194,6 +194,13 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   the markets" (reviewed). `/markets` built with the market pages (below); the nav row is a deploy step. `/sources` built 2026-12-27;
   `/calendar` built 2026-12-27 with its `.ics` at `/chart/api/markets/calendar.ics`; both await the
   lead's after review.
+- [x] Home page's **Markets at a glance** and the new home order (2026-12-27, Cody approved the look):
+  `MarketsGlance` (six cards, the change over the year in words, `Shape` and `MinSpan` for the
+  sparkline), 15 tests, 32 sabotages red in Debug and Release; site files `markets-glance.php`,
+  `markets-svg.php`, a new `home.php` and style.css sections 30 to 34 (`att-website-prep/markets/DEPLOY.md`
+  step 4). Accessibility lead and data-visualization after reviews done, every finding applied (design
+  doc, "After review of the home page and the cards").
+- [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
 - [ ] **Deploy (with the release):** the nav item "Markets" (to `/markets`) is set in the live
   `config.php`, not in the files prepared here.
 - [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed

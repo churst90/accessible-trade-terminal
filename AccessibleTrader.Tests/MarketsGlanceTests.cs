@@ -51,9 +51,52 @@ public class MarketsGlanceTests
             Daily(MacroIds.FedLower, d => d >= cut ? 3.50 : 4.25));
 
         Assert.Equal("3.50% to 3.75%", card.Figure);
-        Assert.Equal("down from 4.25% to 4.50% on 24 December 2025", card.Change);
+        // "the ... range": said as "down from 4.25% to 4.50%" it is heard as a move from one to the other.
+        Assert.Equal("down from the 4.25% to 4.50% range on 24 December 2025", card.Change);
         Assert.Equal("down", card.Direction);
         Assert.Equal("big-picture#central-bank-rates", card.Anchor);
+    }
+
+    [Fact]
+    public void The_policy_rate_is_drawn_as_steps_on_the_days_it_changed()
+    {
+        var cut = new DateOnly(2026, 9, 17);
+        var hike = new DateOnly(2026, 12, 10);
+        var card = Card("us-policy-rate",
+            Daily(MacroIds.FedUpper, d => d >= hike ? 4.00 : d >= cut ? 3.75 : 4.50),
+            Daily(MacroIds.FedLower, d => d >= hike ? 3.75 : d >= cut ? 3.50 : 4.25));
+
+        Assert.Equal("step", card.Shape);
+        Assert.Equal(new[] { "2025-12-24", "2026-09-17", "2026-12-10", "2026-12-24" }, card.Points.Select(p => p.Date));
+        Assert.Equal(new[] { 4.50, 3.75, 4.00, 4.00 }, card.Points.Select(p => p.Value));
+    }
+
+    [Fact]
+    public void Without_the_bottom_of_the_range_the_policy_rate_is_one_figure_and_no_range_is_named()
+    {
+        var card = Card("us-policy-rate", Daily(MacroIds.FedUpper, d => d == Latest ? 4.00 : 4.50));
+        Assert.Equal("4.00%", card.Figure);
+        Assert.Equal("down from 4.50% on 24 December 2025", card.Change);
+    }
+
+    [Fact]
+    public void Each_line_stands_for_at_least_its_measures_smallest_meaningful_move()
+    {
+        var series = new[]
+        {
+            Daily(MacroIds.FedUpper, _ => 4.0), Daily(MacroIds.Us10Y, _ => 4.1), Daily(MacroIds.Brent, _ => 80),
+            Daily(MacroIds.DollarBroad, _ => 120),
+            Monthly(MacroIds.UsUnemployment, new DateOnly(2026, 11, 1), 13, _ => 4.1),
+        };
+        var cards = MarketsGlance.Build(new MarketsSnapshot(Latest, series)).ToDictionary(c => c.Id);
+
+        Assert.Equal(0.5, cards["us-policy-rate"].MinSpan);
+        Assert.Equal(0.5, cards["us-10-year"].MinSpan);
+        Assert.Equal(12, cards["oil"].MinSpan, 6);
+        Assert.Equal(4.8, cards["dollar"].MinSpan, 6);
+        Assert.Equal(1.0, cards["us-unemployment"].MinSpan);
+        Assert.Equal(0, cards["us-inflation"].MinSpan);
+        Assert.All(cards.Values.Where(c => c.Id != "us-policy-rate"), c => Assert.Equal("line", c.Shape));
     }
 
     [Fact]

@@ -152,6 +152,20 @@ All notable changes to this project will be documented in this file.
   empty Origin past the length check and is equivalent: an empty Origin never equals this site's, and
   removing the whole check is red. A list in place of a set when following was equivalent too (the
   saved list removes repeats) and was dropped.
+  Then the home page's **Markets at a glance** (`MarketsGlance`, `atAGlance` in `/chart/api/markets`;
+  Cody approved the look 2026-12-27): six cards, the US policy rate, the 10-year yield, inflation,
+  unemployment, oil (Brent) and the dollar, each read as one line: its name (a link to its table on
+  the big picture page), the figure, the change over the year in words ("down from 3.2% in November
+  2025"; "up from the 3.50% to 3.75% range on 24 December 2025", never "up from 3.50% to 3.75%",
+  which is heard as a move), and the date. A change too small to show says "unchanged". A month that
+  was never published is left out, never filled from its neighbour. The decorative sparkline beside
+  it is spaced by date and breaks across a gap, draws the policy rate as steps on the days it
+  changed, and stands for at least a measure's smallest meaningful move (`MinSpan`), so a small move
+  looks small. The home page now leads with what the site is for (accessible economic and financial
+  analysis), then Today in the markets and the cards, then a shorter Why it exists (the story and
+  the note for teachers fold away under their headings), then the terminal with its audio tour. The
+  six feature blocks are no longer regions (too many landmarks), and every "On this page" link says
+  its section's heading. 15 tests, 32 sabotages red in Debug and Release.
   **Not built yet**: the email itself (stage 7, needs the Brevo key), the "major releases only"
   choice, the big picture's choice of countries, watchlist, paper account, filings and research
   sections, and the sign-up question.
