@@ -288,6 +288,12 @@ Board's LEI. Their terms forbid it or require a licence.
 3. WebHost: daily refresh, saved snapshot, `/chart/api/markets`. Tests.
 4. Site: home section, `/markets`, `/big-picture`, `/calendar` and `.ics`, `/sources`, nav row.
    Accessibility lead review before and after; checked on a local PHP server against a local WebHost.
+   From the lead's two reviews of `/big-picture` (2026-12-27): cells never repeat their column
+   header; the central bank table has an Economy column so row headers are bank names alone; notes
+   that explain a cell are normal paragraphs above the table, not in the credit line; credits are a
+   list named "Sources for <table>"; the "On this page" list is the site's `nav.page-toc`; section 7
+   is headed "The dollar" (id still `dollar-and-oil`) until oil prices are shown; the home band's
+   "On this page" entry is "Markets", right for the stale heading too.
 5. The five market pages.
 6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages).
 7. The email, once Cody adds the Brevo key and the postal address.

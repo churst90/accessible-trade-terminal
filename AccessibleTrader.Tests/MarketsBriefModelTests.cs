@@ -74,6 +74,26 @@ public class MarketsBriefModelTests
     }
 
     [Fact]
+    public void Each_table_credits_only_its_own_publishers_that_answered_in_a_fixed_order()
+    {
+        var sources = new[]
+        {
+            new MarketsSourceStatus("treasury-2026", "U.S. Treasury", MarketsSources.TreasuryCredit, true, null, new DateOnly(2026, 12, 24)),
+            new MarketsSourceStatus("ecb-estr", "ECB", MarketsSources.EcbCredit, true, null, new DateOnly(2026, 12, 24)),
+            new MarketsSourceStatus("ecb-2y", "ECB", MarketsSources.EcbCredit, true, null, new DateOnly(2026, 12, 23)),
+            new MarketsSourceStatus("nyfed-effr", "New York Fed", MarketsSources.NewYorkFedCredit, true, null, new DateOnly(2026, 12, 24)),
+            new MarketsSourceStatus("bis", "BIS", MarketsSources.BisCredit, false, "HTTP 503", null),
+            new MarketsSourceStatus("fed-h10", "Federal Reserve Board", MarketsSources.FedBoardCredit, true, null, new DateOnly(2026, 12, 19)),
+        };
+        var credits = MarketsBriefModel.Build(Fetch(new DateOnly(2026, 12, 27), sources), Utc(2026, 12, 27)).SectionCredits;
+
+        Assert.Equal(new[] { MarketsSources.NewYorkFedCredit, MarketsSources.EcbCredit }, credits.CentralBankRates);
+        Assert.Equal(new[] { MarketsSources.NewYorkFedCredit, MarketsSources.EcbCredit }, credits.OvernightLending);
+        Assert.Equal(new[] { MarketsSources.TreasuryCredit, MarketsSources.EcbCredit }, credits.YieldCurves);
+        Assert.Equal(new[] { MarketsSources.FedBoardCredit }, credits.DollarAndOil);
+    }
+
+    [Fact]
     public void The_model_lists_the_next_two_events_and_no_changes_without_figures()
     {
         var model = MarketsBriefModel.Build(Fetch(new DateOnly(2027, 1, 20), null), Utc(2027, 1, 20));

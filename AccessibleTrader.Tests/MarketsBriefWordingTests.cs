@@ -41,6 +41,16 @@ public class MarketsBriefWordingTests
         => Assert.Equal(expected, MarketsWords.RateChange(size));
 
     [Fact]
+    public void A_change_in_US_borrowing_conditions_links_with_words_that_stand_alone_in_a_links_list()
+    {
+        var s = Snapshot(Series(MacroIds.Nfci, ("2026-12-11", 0.05), ("2026-12-18", -0.12)));
+        var item = Assert.Single(WhatChanged.Since(s, new DateOnly(2026, 12, 17)));
+        Assert.Equal("US borrowing conditions", item.LinkText);
+        Assert.Equal(" became easier than average in the week ending 18 December, by the Chicago Fed's measure (minus 0.12).", item.Rest);
+        Assert.Equal("big-picture#leading-indicators", item.Anchor);
+    }
+
+    [Fact]
     public void A_step_series_knows_its_last_change_and_a_flat_one_has_none()
     {
         var boe = Series(MacroIds.Boe, ("2025-08-07", 4.0), ("2025-11-06", 4.0), ("2025-12-18", 3.75), ("2026-12-24", 3.75));

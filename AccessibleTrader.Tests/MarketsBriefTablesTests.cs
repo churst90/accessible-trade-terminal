@@ -41,7 +41,7 @@ public class MarketsBriefTablesTests
         Assert.Equal(MarketsTables.NotAvailable, boj.Rate);
         Assert.Null(boj.AsOf);
         Assert.Equal("Friday 22 January", boj.NextDecision);
-        Assert.Equal("Not published", rows.Single(r => r.Id == "pboc").NextDecision);
+        Assert.Equal("Not announced in advance", rows.Single(r => r.Id == "pboc").NextDecision);
 
         Assert.All(rows, r => Assert.All(new[] { r.Bank, r.Rate, r.AsOfText, r.LastChange, r.NextDecision },
             cell => Assert.False(string.IsNullOrWhiteSpace(cell))));
@@ -60,11 +60,30 @@ public class MarketsBriefTablesTests
 
         Assert.Equal(new[] { MacroIds.Sofr, MacroIds.Estr, MacroIds.Sonia }, rows.Select(r => r.Id));
         Assert.Equal("Secured Overnight Financing Rate (SOFR)", rows[0].Name);
-        Assert.Equal("Down 0.25 percentage points from a month ago", rows[0].MonthChange);
+        Assert.Equal("Down 0.25 percentage points", rows[0].MonthChange);
         Assert.Equal("Euro short-term rate (€STR)", rows[1].Name);
-        Assert.Equal("About the same as a month ago", rows[1].MonthChange);
+        Assert.Equal("About the same", rows[1].MonthChange);
         Assert.Equal(MarketsTables.NotAvailable, rows[2].MonthChange);
         Assert.Equal("19 January 2027", rows[2].AsOfText);
+    }
+
+    [Fact]
+    public void Dollar_and_oil_rows_say_the_level_and_the_move_over_a_day_and_a_month_in_words()
+    {
+        var s = Snapshot(
+            Series(MacroIds.DollarBroad, ("2026-12-10", 120.0), ("2027-01-14", 121.0), ("2027-01-15", 122.4)),
+            Series(MacroIds.Wti, ("2027-01-15", 71.4)));
+
+        var rows = MarketsTables.DollarAndOil(s);
+
+        Assert.Equal(new[] { MacroIds.DollarBroad, MacroIds.Wti }, rows.Select(r => r.Id));
+        Assert.Equal("122.40", rows[0].Latest);
+        Assert.Equal("Up 1.2%", rows[0].DayChange);
+        Assert.Equal("Up 2.0%", rows[0].MonthChange);
+        Assert.Equal("15 January 2027", rows[0].AsOfText);
+        Assert.Equal("71.40 dollars a barrel", rows[1].Latest);
+        Assert.Equal(MarketsTables.NotAvailable, rows[1].DayChange);
+        Assert.Equal(MarketsTables.NotAvailable, rows[1].MonthChange);
     }
 
     [Fact]
@@ -78,13 +97,14 @@ public class MarketsBriefTablesTests
 
         var rows = MarketsTables.YieldCurves(s);
 
-        Assert.Equal(new[] { "US", "Euro area" }, rows.Select(r => r.Economy));
+        Assert.Equal(new[] { "United States", "Euro area" }, rows.Select(r => r.Economy));
         Assert.Equal("3.95%", rows[0].TwoYear);
         Assert.Equal("4.21%", rows[0].TenYear);
-        Assert.Equal("10-year 0.26 percentage points above the 2-year", rows[0].Gap);
-        Assert.Equal("Normal since 18 January 2027", rows[0].Shape);
-        Assert.Equal("10-year 0.30 percentage points below the 2-year", rows[1].Gap);
-        Assert.Equal("Inverted since at least 19 January 2027", rows[1].Shape);
+        Assert.Equal("0.26 percentage points above", rows[0].Gap);
+        Assert.Equal("Normal, since 18 January 2027", rows[0].Shape);
+        Assert.Equal("0.30 percentage points below", rows[1].Gap);
+        Assert.Equal("Inverted, since at least 19 January 2027", rows[1].Shape);
+        Assert.StartsWith("The US yield curve is normal", rows[0].Sentence);
         Assert.StartsWith("The euro area yield curve is inverted", rows[1].Sentence);
     }
 }

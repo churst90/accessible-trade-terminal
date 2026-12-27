@@ -38,7 +38,14 @@ All notable changes to this project will be documented in this file.
   so the pages go on saying when they were last updated, and serves the words and the big picture's
   tables (central bank rates with the next decision day, overnight rates with a month's change, yield
   curves with their shape since when; no empty cell) at `/chart/api/markets`. Off unless
-  `Markets:Refresh` is set. 12 tests, 14 sabotages red. No page uses it yet. Caveat: the BIS
+  `Markets:Refresh` is set. 12 tests, 14 sabotages red (Debug and Release). Then, after the
+  accessibility lead read the first big picture page: table cells no longer repeat their column
+  header ("Up 0.27 percentage points", not "... from a month ago"), the People's Bank of China's next
+  decision says "Not announced in advance", the yield table says "United States", a dollar table (the
+  Fed's broad dollar index, its move over a day and a month; WTI and Brent join it once the EIA key is
+  set) and the credit lines for each table, listing only publishers that answered. The "What changed"
+  link for the Chicago Fed's measure says "US borrowing conditions", which makes sense alone in a links
+  list. 3 more tests, 5 more sabotages red. Caveat: the BIS
   API was down when checked, so its 4 MB bulk file is read instead (about 480 MB unzipped, streamed).
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody

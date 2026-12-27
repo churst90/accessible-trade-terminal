@@ -12,6 +12,16 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record MarketsCreditItem(string Publisher, string Credit, string? Newest, string? NewestText);
 
     /// <summary>
+    /// The credit lines printed under each big-picture table, in a fixed order: only publishers that
+    /// answered, so a table never credits figures it is not showing.
+    /// </summary>
+    public sealed record MarketsSectionCredits(
+        IReadOnlyList<string> CentralBankRates,
+        IReadOnlyList<string> OvernightLending,
+        IReadOnlyList<string> YieldCurves,
+        IReadOnlyList<string> DollarAndOil);
+
+    /// <summary>
     /// Everything the site's markets pages print, worked out once per request from the saved fetch:
     /// the site only places these words, so every sentence is tested here. Served as JSON at
     /// <c>/chart/api/markets</c>.
@@ -29,7 +39,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         IReadOnlyList<MarketsCreditItem> Credits,
         IReadOnlyList<CentralBankRow> CentralBankRates,
         IReadOnlyList<OvernightRow> OvernightLending,
-        IReadOnlyList<YieldCurveRow> YieldCurves)
+        IReadOnlyList<YieldCurveRow> YieldCurves,
+        IReadOnlyList<PriceRow> DollarAndOil,
+        MarketsSectionCredits SectionCredits)
     {
         /// <summary>
         /// The model for <paramref name="nowUtc"/>. "What changed" covers the newest day of figures:
@@ -78,7 +90,19 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 credits,
                 MarketsTables.CentralBanks(snapshot, nowUtc),
                 MarketsTables.Overnight(snapshot),
-                MarketsTables.YieldCurves(snapshot));
+                MarketsTables.YieldCurves(snapshot),
+                MarketsTables.DollarAndOil(snapshot),
+                new MarketsSectionCredits(
+                    CreditsOf(fetch, MarketsTables.CentralBankPublishers),
+                    CreditsOf(fetch, MarketsTables.OvernightPublishers),
+                    CreditsOf(fetch, MarketsTables.YieldCurvePublishers),
+                    CreditsOf(fetch, MarketsTables.DollarAndOilPublishers)));
+        }
+
+        private static IReadOnlyList<string> CreditsOf(MarketsFetchResult fetch, IReadOnlyList<string> publishers)
+        {
+            var answered = fetch.Sources.Where(s => s.Ok).ToLookup(s => s.Publisher);
+            return publishers.Where(p => answered.Contains(p)).Select(p => answered[p].First().Credit).ToList();
         }
 
         private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

@@ -188,7 +188,18 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] "What changed" for a US release (its actual figure) is not built: the site has no source for the
   actual figures yet (the terminal's come from Kalshi and FRED keys). Decide with the calendar page.
 - [ ] Site pages: home section, `/markets`, `/big-picture`, `/calendar` + `.ics`, `/sources`, nav row;
-  accessibility lead before and after.
+  accessibility lead before and after. In progress in `Github/att-website-prep/markets/prototype/`:
+  `/big-picture` (sections 1 to 4 and the dollar; reviewed twice, no must-fix left) and the home band
+  "Today in the markets" (reviewed). Not built: big picture sections 5 (inflation, jobs, growth) and 6
+  (leading indicators, which "What changed" links to as `#leading-indicators` once the Chicago Fed says
+  yes), `/markets`, `/calendar`, `/sources`, the nav row.
+- [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
+  "€STR", "4.00% to 4.25%", "19:00 UTC" and the table headers are said; whether the caption said twice
+  (the scroll wrapper and the table share it) grates; whether the yield sentences above the table feel
+  repetitive; whether the band sits better after the audio tour than before it.
+- [ ] **Cody: site-wide focus outline.** The site's `:focus-visible` outline is the gold accent,
+  about 2.4:1 on white (WCAG 2.4.13 / 1.4.11 want 3:1). The markets tables use the navy in the light
+  theme; the rest of the site needs the same, his call as it changes the look.
 - [ ] The five market pages.
 - [ ] Account pieces (Follow this market, Today for you, email settings), then the email.
 - [ ] **Cody:** the Brevo API key and a postal address, before the email stage.

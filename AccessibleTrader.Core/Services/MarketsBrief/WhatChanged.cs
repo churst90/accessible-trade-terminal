@@ -113,7 +113,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 || nfci.BeforeLatest is not { } before
                 || latest.Value < 0 == before.Value < 0) yield break;
             yield return new WhatChangedItem(PriorityConditions, latest.Date,
-                "Borrowing in the US",
+                "US borrowing conditions",
                 $" became {(latest.Value < 0 ? "easier" : "harder")} than average in the week ending {MarketsWords.ShortDate(latest.Date)}, "
                     + $"by the Chicago Fed's measure ({MarketsWords.Level(latest.Value)}).",
                 "big-picture#leading-indicators");
