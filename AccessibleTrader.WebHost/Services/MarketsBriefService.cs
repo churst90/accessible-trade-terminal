@@ -1,0 +1,129 @@
+using AccessibleTrader.Core.Services.MarketsBrief;
+
+namespace AccessibleTrader.WebHost.Services
+{
+    /// <summary>
+    /// The hosted site's markets figures (docs/MARKETS_SITE_DESIGN.md): the last good fetch, read from
+    /// <c>Markets/markets.json</c> in the data folder at start, so a restart shows the last figures
+    /// rather than nothing until the next refresh. One copy for every visitor.
+    /// </summary>
+    public sealed class MarketsBriefStore
+    {
+        private MarketsFetchResult? _current;
+
+        public MarketsBriefStore(string path)
+        {
+            Path = path;
+            _current = MarketsSnapshotFile.Load(path);
+        }
+
+        public string Path { get; }
+
+        public MarketsFetchResult? Current => Volatile.Read(ref _current);
+
+        /// <summary>When the saved fetch was written; null when there is none.</summary>
+        public DateTime? SavedUtc => File.Exists(Path) && Current is not null ? File.GetLastWriteTimeUtc(Path) : null;
+
+        public void Save(MarketsFetchResult result)
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+            MarketsSnapshotFile.Save(Path, result);
+            Volatile.Write(ref _current, result);
+        }
+    }
+
+    /// <summary>
+    /// Asks the publishers once a day (<see cref="MarketsRefreshSchedule"/>), and at start when the saved
+    /// fetch is older than the last refresh time. A fetch in which every request failed is not kept: the
+    /// figures and their day stay as they were, so the pages go on saying when they were last updated,
+    /// and it tries again in an hour. On only where <c>Markets:Refresh</c> is set (the hosted server),
+    /// so no test or desktop ever asks the publishers.
+    /// </summary>
+    public sealed class MarketsRefreshService : BackgroundService
+    {
+        public static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(1);
+        public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
+
+        /// <summary>A keyed HttpClient under this key replaces the real one (tests: never the publishers).</summary>
+        public const string HttpClientKey = "markets";
+
+        private readonly MarketsBriefStore _store;
+        private readonly HttpClient _http;
+        private readonly ILogger<MarketsRefreshService> _logger;
+        private readonly Func<DateTime> _utcNow;
+
+        public MarketsRefreshService(MarketsBriefStore store, HttpClient http, ILogger<MarketsRefreshService> logger, Func<DateTime>? utcNow = null)
+        {
+            _store = store;
+            _http = http;
+            _logger = logger;
+            _utcNow = utcNow ?? (() => DateTime.UtcNow);
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            // Said at start so the journal shows it is on (Markets:Refresh), not only when a fetch runs.
+            _logger.LogInformation("Markets: refreshing daily at {At} UTC; saved figures {Day}.",
+                MarketsRefreshSchedule.DailyAtUtc, _store.Current?.Snapshot.Day.ToString() ?? "none");
+            try
+            {
+                while (!stoppingToken.IsCancellationRequested)
+                {
+                    TimeSpan wait = MarketsRefreshSchedule.UntilNext(_utcNow());
+                    if (MarketsRefreshSchedule.Due(_store.SavedUtc, _utcNow()) && !await RefreshOnceAsync(stoppingToken).ConfigureAwait(false))
+                        wait = RetryAfterFailure;
+                    await Task.Delay(wait, stoppingToken).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+        }
+
+        /// <summary>One fetch over the saved one. True when at least one publisher answered and it was saved.</summary>
+        public async Task<bool> RefreshOnceAsync(CancellationToken ct, IReadOnlyList<MacroSource>? sources = null)
+        {
+            // Guarded: an exception out of a BackgroundService stops the whole host, and the site must
+            // never go down because a publisher sent something odd.
+            try
+            {
+                var now = _utcNow();
+                var result = await MarketsFetcher.FetchAsync(_http, DateOnly.FromDateTime(now), _store.Current?.Snapshot, ct, sources).ConfigureAwait(false);
+                foreach (var failed in result.Sources.Where(s => !s.Ok))
+                    _logger.LogWarning("Markets: {Source} ({Publisher}) failed: {Error}", failed.Id, failed.Publisher, failed.Error);
+                if (!result.Sources.Any(s => s.Ok))
+                {
+                    _logger.LogWarning("Markets: no publisher answered; keeping the figures of {Day}.", _store.Current?.Snapshot.Day);
+                    return false;
+                }
+                _store.Save(result);
+                _logger.LogInformation("Markets: {Ok} of {All} requests answered; figures as of {AsOf}.",
+                    result.Sources.Count(s => s.Ok), result.Sources.Count, result.Snapshot.AsOf);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Markets: the refresh failed; keeping the saved figures.");
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// <c>GET /api/markets</c> (under the site's <c>/chart</c> base): the words and figures the public
+    /// markets pages print, for the PHP site on the same machine. Anonymous: it holds nothing about any
+    /// visitor. 503 with <c>available: false</c> before the first fetch, so each page can say the
+    /// figures are not available right now and still show the rest.
+    /// </summary>
+    public static class MarketsEndpoint
+    {
+        public const string Path = "/api/markets";
+
+        public static IResult Handle(HttpContext ctx, MarketsBriefStore store, TimeProvider clock)
+        {
+            ctx.Response.Headers.CacheControl = "public, max-age=300";
+            if (store.Current is not { } current)
+                return Results.Json(new { available = false }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            var model = MarketsBriefModel.Build(current, clock.GetUtcNow().UtcDateTime);
+            return Results.Json(new { available = true, brief = model });
+        }
+    }
+}

@@ -33,7 +33,12 @@ All notable changes to this project will be documented in this file.
   bank's decision day for 2027, read from each bank's own page; a time is printed only where that page
   states it, so the ECB, Bank of England, Bank of Japan and RBA are listed by day) and the saved
   snapshot, which says "Figures last updated <date>" once it is more than two days old. 9 tests, seven
-  sabotages red. Nothing runs the fetch on a schedule yet and no page uses it. Caveat: the BIS
+  sabotages red. Then the server side: the hosted WebHost asks every publisher once a day at 22:30 UTC
+  (and at start when its saved figures are older), keeps the last figures when every publisher fails
+  so the pages go on saying when they were last updated, and serves the words and the big picture's
+  tables (central bank rates with the next decision day, overnight rates with a month's change, yield
+  curves with their shape since when; no empty cell) at `/chart/api/markets`. Off unless
+  `Markets:Refresh` is set. 12 tests, 14 sabotages red. No page uses it yet. Caveat: the BIS
   API was down when checked, so its 4 MB bulk file is read instead (about 480 MB unzipped, streamed).
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody

@@ -1,0 +1,108 @@
+using System.Globalization;
+
+namespace AccessibleTrader.Core.Services.MarketsBrief
+{
+    /// <summary>One "What changed" item as the site prints it: the link text, the rest, where it links.</summary>
+    public sealed record MarketsChangedItem(string Date, string LinkText, string Rest, string Anchor);
+
+    /// <summary>One "Coming up" item: the ISO day (for a time element) and the sentence.</summary>
+    public sealed record MarketsComingUpItem(string Date, string Sentence);
+
+    /// <summary>One publisher on the credits page: its credit line and the date of its newest figure.</summary>
+    public sealed record MarketsCreditItem(string Publisher, string Credit, string? Newest, string? NewestText);
+
+    /// <summary>
+    /// Everything the site's markets pages print, worked out once per request from the saved fetch:
+    /// the site only places these words, so every sentence is tested here. Served as JSON at
+    /// <c>/chart/api/markets</c>.
+    /// </summary>
+    public sealed record MarketsBriefModel(
+        string Day,
+        string? AsOf,
+        string? AsOfText,
+        bool Stale,
+        string? StaleNotice,
+        IReadOnlyList<string> BigPicture,
+        IReadOnlyList<MarketsChangedItem> WhatChanged,
+        string? NothingChanged,
+        IReadOnlyList<MarketsComingUpItem> ComingUp,
+        IReadOnlyList<MarketsCreditItem> Credits,
+        IReadOnlyList<CentralBankRow> CentralBankRates,
+        IReadOnlyList<OvernightRow> OvernightLending,
+        IReadOnlyList<YieldCurveRow> YieldCurves)
+    {
+        /// <summary>
+        /// The model for <paramref name="nowUtc"/>. "What changed" covers the newest day of figures:
+        /// changes dated after the day before the newest figure, so a Friday decision is still there on
+        /// Monday morning (no figures are published at the weekend) and gone once a newer day arrives.
+        /// </summary>
+        public static MarketsBriefModel Build(MarketsFetchResult fetch, DateTime nowUtc, int comingUpCount = MarketsBrief.ComingUp.HomeCount)
+        {
+            var snapshot = fetch.Snapshot;
+            var today = DateOnly.FromDateTime(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc));
+            bool stale = MarketsSnapshotFile.IsStale(snapshot, today);
+            var asOf = snapshot.AsOf;
+
+            IReadOnlyList<MarketsChangedItem> changed = Array.Empty<MarketsChangedItem>();
+            string? nothing = null;
+            if (asOf is { } newest)
+            {
+                var after = newest.AddDays(-1);
+                changed = MarketsBrief.WhatChanged.Since(snapshot, after)
+                    .Select(i => new MarketsChangedItem(Iso(i.Date), i.LinkText, i.Rest, i.Anchor))
+                    .ToList();
+                if (changed.Count == 0) nothing = MarketsBrief.WhatChanged.NothingSince(after);
+            }
+
+            var credits = fetch.Sources
+                .GroupBy(s => s.Publisher)
+                .Select(g =>
+                {
+                    var newestOfPublisher = g.Select(s => s.Newest).Where(d => d is not null).Max();
+                    return new MarketsCreditItem(g.Key, g.First().Credit,
+                        newestOfPublisher is { } d ? Iso(d) : null,
+                        newestOfPublisher is { } t ? MarketsWords.Date(t) : null);
+                })
+                .ToList();
+
+            return new MarketsBriefModel(
+                Iso(snapshot.Day),
+                asOf is { } a ? Iso(a) : null,
+                asOf is { } at ? MarketsWords.Date(at) : null,
+                stale,
+                stale ? MarketsWords.LastUpdated(snapshot.Day) : null,
+                BigPictureWording.ThreeSentences(snapshot),
+                changed,
+                nothing,
+                MarketsBrief.ComingUp.Next(nowUtc, comingUpCount).Select(i => new MarketsComingUpItem(Iso(i.Date), i.Sentence)).ToList(),
+                credits,
+                MarketsTables.CentralBanks(snapshot, nowUtc),
+                MarketsTables.Overnight(snapshot),
+                MarketsTables.YieldCurves(snapshot));
+        }
+
+        private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// When the server asks the publishers again: once a day at <see cref="DailyAtUtc"/>, after the
+    /// US Treasury's afternoon yields and the New York Fed's morning rates are out, and at start when
+    /// the saved fetch is older than the last such time.
+    /// </summary>
+    public static class MarketsRefreshSchedule
+    {
+        public static readonly TimeOnly DailyAtUtc = new(22, 30);
+
+        /// <summary>The newest refresh time at or before <paramref name="nowUtc"/>.</summary>
+        public static DateTime LastSlot(DateTime nowUtc)
+        {
+            var today = DateOnly.FromDateTime(nowUtc).ToDateTime(DailyAtUtc, DateTimeKind.Utc);
+            return nowUtc >= today ? today : today.AddDays(-1);
+        }
+
+        public static bool Due(DateTime? lastFetchUtc, DateTime nowUtc) => lastFetchUtc is not { } last || last < LastSlot(nowUtc);
+
+        /// <summary>How long to sleep before the next slot.</summary>
+        public static TimeSpan UntilNext(DateTime nowUtc) => LastSlot(nowUtc).AddDays(1) - nowUtc;
+    }
+}

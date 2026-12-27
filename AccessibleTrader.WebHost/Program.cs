@@ -5,6 +5,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.WebHost;
 using AccessibleTrader.WebHost.Account;
@@ -408,6 +409,19 @@ if (hostMode == HostMode.Hosted)
             maxRunning: pineConfig.GetValue<int?>("Pine:MaxRunning") ?? 5,
             keeps: () => visitor is not { IsGuest: true });
     });
+
+    // The public markets pages' figures (docs/MARKETS_SITE_DESIGN.md): one saved fetch for everyone, served
+    // at /api/markets. The daily fetch runs only where Markets:Refresh is set (the server), so no test asks
+    // the publishers; without it the endpoint serves whatever was saved.
+    builder.Services.TryAddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.MarketsBriefStore(Path.Combine(
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.InstancePaths>().Paths.AppDataDirectory, "Markets", "markets.json")));
+    if (builder.Configuration.GetValue<bool>("Markets:Refresh"))
+        builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.MarketsRefreshService(
+            sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsBriefStore>(),
+            sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
+                ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
+            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsRefreshService>>()));
 }
 
 var app = builder.Build();
@@ -815,6 +829,12 @@ if (accountsEnabled)
         return Results.Ok();
     }).RequireAuthorization();
 }
+
+// The public markets pages read their words and figures here; anonymous, nothing per visitor.
+// See MarketsEndpoint.
+if (hostMode == HostMode.Hosted)
+    app.MapGet(AccessibleTrader.WebHost.Services.MarketsEndpoint.Path,
+        AccessibleTrader.WebHost.Services.MarketsEndpoint.Handle).AllowAnonymous();
 
 // Diagnostic endpoint — returns the last N journal entries so we can see
 // what speech the server believes it produced. Useful for debugging the

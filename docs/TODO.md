@@ -176,7 +176,17 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   `Resources/MarketsBrief/central_bank_meetings.json` (and the Fed's into the US seed).
 - [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
   its data licence; register a free EIA key (oil). Nothing waits on these.
-- [ ] WebHost daily refresh (hosted only), saved snapshot, `/chart/api/markets`.
+- [x] WebHost daily refresh, saved snapshot and `/chart/api/markets` (2026-12-27): `MarketsBriefModel`
+  (every word and table row the pages print: the three sentences, "What changed" over the newest day
+  of figures, the next two events, the stale notice, one credit per publisher with its newest date,
+  and the central bank, overnight and yield curve tables with no empty cell), `MarketsRefreshSchedule`
+  (daily at 22:30 UTC, and at start when the saved fetch is older), `MarketsRefreshService` (a fetch
+  in which every publisher failed is not kept, so the day and the stale notice stay true; retries in
+  an hour) and `MarketsEndpoint` (hosted only, anonymous, 503 `available: false` before the first
+  fetch). 12 tests, 14 sabotages red. **Deploy:** the fetch runs only with `Markets:Refresh=true` in
+  the server's settings (so no test asks the publishers); add it at the release.
+- [ ] "What changed" for a US release (its actual figure) is not built: the site has no source for the
+  actual figures yet (the terminal's come from Kalshi and FRED keys). Decide with the calendar page.
 - [ ] Site pages: home section, `/markets`, `/big-picture`, `/calendar` + `.ics`, `/sources`, nav row;
   accessibility lead before and after.
 - [ ] The five market pages.

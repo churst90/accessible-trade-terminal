@@ -271,7 +271,10 @@ Board's LEI. Their terms forbid it or require a licence.
   after a scheduled release), keeps the last good value of each figure with its date when a source
   fails, saves the snapshot to its data folder so a restart shows the last figures, and serves it as
   JSON at `/chart/api/markets`. It never runs on the desktop or for a visitor; one fetch serves
-  everyone.
+  everyone. Built 2026-12-27: the fetch runs daily at 22:30 UTC (after the Treasury's afternoon
+  yields), only where `Markets:Refresh=true` is set; a fetch in which every publisher failed is not
+  kept (its day would hide the stale notice) and is retried in an hour. The JSON carries the words and
+  the table rows (`MarketsBriefModel`), so the PHP only places them.
 - **The site (PHP):** the pages ask the WebHost on the same machine for the snapshot (short timeout).
   If it does not answer, each page says the figures are not available right now and still shows
   everything else (explanations, hours, links).

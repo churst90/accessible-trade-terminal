@@ -8,8 +8,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// One scheduled event, as "Coming up" and the calendar list it. <see cref="MomentUtc"/> is null
     /// when the publisher gives the day but not the time, and then no time is printed.
     /// </summary>
-    public sealed record ComingUpItem(DateOnly Date, DateTime? MomentUtc, string What)
+    public sealed record ComingUpItem(DateOnly Date, DateTime? MomentUtc, string What, string? BankId = null)
     {
+        /// <summary>"Wednesday 27 January, 2:00 p.m. US Eastern (19:00 UTC)", or the day alone: a table's "Next decision" cell.</summary>
+        public string When => MomentUtc is { } at ? $"{MarketsWords.Day(Date)}, {MarketsWords.Time(at, Date)}" : MarketsWords.Day(Date);
+
         /// <summary>"Wednesday 27 January: the Federal Reserve's rate decision, 2:00 p.m. US Eastern (19:00 UTC)."</summary>
         public string Sentence => MomentUtc is { } at
             ? $"{MarketsWords.Day(Date)}: {What}, {MarketsWords.Time(at, Date)}."
@@ -55,7 +58,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                         time is { } at
                             ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.ToDateTime(at), DateTimeKind.Unspecified), zone)
                             : null,
-                        what))
+                        what, bank.Id))
                     .ToList();
                 lists.Add(new CentralBankMeetingList(bank, (string?)b["source"] ?? "",
                     DateOnly.ParseExact((string?)b["read"] ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture), decisions));
@@ -77,6 +80,17 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             DateTime nowUtc, int count,
             IEnumerable<MarketEvent>? usEvents = null,
             IEnumerable<CentralBankMeetingList>? meetings = null)
+            => Upcoming(nowUtc, usEvents, meetings).Take(count).ToList();
+
+        /// <summary>A bank's next rate decision ("fed" from the US seed, the others from the meetings file), or null.</summary>
+        public static ComingUpItem? NextDecision(
+            string bankId, DateTime nowUtc,
+            IEnumerable<MarketEvent>? usEvents = null,
+            IEnumerable<CentralBankMeetingList>? meetings = null)
+            => Upcoming(nowUtc, usEvents, meetings).FirstOrDefault(i => i.BankId == bankId);
+
+        private static IEnumerable<ComingUpItem> Upcoming(
+            DateTime nowUtc, IEnumerable<MarketEvent>? usEvents, IEnumerable<CentralBankMeetingList>? meetings)
         {
             nowUtc = DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc);
             var today = DateOnly.FromDateTime(nowUtc);
@@ -84,7 +98,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             foreach (var e in usEvents ?? MarketEventSeed.Load().Events)
             {
                 if (e.Importance != MarketEventImportance.High || UsName(e) is not { } what) continue;
-                items.Add(new ComingUpItem(e.Date, e.Precision == MarketEventPrecision.Exact ? e.MomentUtc : null, what));
+                items.Add(new ComingUpItem(e.Date, e.Precision == MarketEventPrecision.Exact ? e.MomentUtc : null, what,
+                    e.Id.StartsWith("fomc", StringComparison.Ordinal) ? "fed" : null));
             }
             foreach (var list in meetings ?? CentralBankMeetings.Load())
                 items.AddRange(list.Decisions);
@@ -93,9 +108,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 // A timed event has not happened until its moment; a day-only one stays listed all its day.
                 .Where(i => i.MomentUtc is { } at ? at > nowUtc : i.Date >= today)
                 .OrderBy(i => i.Date)
-                .ThenBy(i => i.MomentUtc ?? DateTime.MaxValue)
-                .Take(count)
-                .ToList();
+                .ThenBy(i => i.MomentUtc ?? DateTime.MaxValue);
         }
 
         /// <summary>The words for a seed event, by the source in its id ("cpi-2027-01-13").</summary>
