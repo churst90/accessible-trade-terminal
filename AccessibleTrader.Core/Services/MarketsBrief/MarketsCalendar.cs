@@ -14,8 +14,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// The economic calendar page (docs/MARKETS_SITE_DESIGN.md, "Calendar"): this week from its Monday
-    /// and the three after, the same events as "Coming up" (US inflation, jobs, growth and producer
-    /// prices, the Fed and the other central banks' decisions).
+    /// and the three after: US inflation, jobs, growth and producer prices, the Fed and the other
+    /// central banks' decisions. "Coming up" on the home page keeps to the major ones (the seed's High
+    /// importance), so growth and producer prices are on this page only.
     ///
     /// <para>
     /// Figures come from the shipped US events seed, which stops at the day it was generated: a past
@@ -76,7 +77,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             var entries = new List<Entry>();
 
             var us = (usEvents ?? MarketEventSeed.Load().Events)
-                .Where(e => e.Importance == MarketEventImportance.High && ComingUp.UsName(e) is not null)
+                .Where(e => ComingUp.UsName(e) is not null)   // every kind named, whatever its importance: GDP and PPI are Medium in the seed
                 .OrderBy(e => e.MomentUtc)
                 .ToList();
             foreach (var e in us.Where(e => e.Date >= from && e.Date < end))

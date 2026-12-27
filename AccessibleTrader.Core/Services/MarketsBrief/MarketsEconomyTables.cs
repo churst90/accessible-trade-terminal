@@ -284,7 +284,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         /// <summary>The seed's high-importance US releases the calendar shows, oldest first.</summary>
         internal static IReadOnlyList<MarketEvent> UsEvents(IEnumerable<MarketEvent>? usEvents)
             => (usEvents ?? MarketEventSeed.Load().Events)
-                .Where(e => e.Importance == MarketEventImportance.High && ComingUp.UsName(e) is not null)
+                .Where(e => ComingUp.UsName(e) is not null)   // every kind named, whatever its importance: GDP and PPI are Medium in the seed
                 .OrderBy(e => e.MomentUtc)
                 .ToList();
 

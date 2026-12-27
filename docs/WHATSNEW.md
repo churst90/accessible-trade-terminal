@@ -17,7 +17,7 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   eight central banks' rates and their next decision, overnight lending rates, two-year and ten-year
   government bond yields, inflation, jobs and growth in the US and the euro area with when the next
   figure comes out, two US leading indicators (the yield curve and the Sahm rule), and the dollar. The calendar page lists, week by week, when the US
-  inflation, jobs and growth figures come out and when the central banks decide, with the previous
+  inflation, producer price, jobs and growth figures come out and when the central banks decide, with the previous
   and the new figure in words; your own calendar app can follow it from one address. Every figure
   comes straight from its publisher, and the sources page credits each one.
 - **Pine Script indicators on the website.** The website's chart now runs Pine Script v5 and v6

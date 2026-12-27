@@ -347,6 +347,23 @@ public class MarketsBriefEconomyTests
         Assert.Equal("2026-12-10", item.Date);
     }
 
+    [Fact]
+    public void The_shipped_seed_fills_the_growth_row_and_the_calendar_lists_growth_and_producer_prices()
+    {
+        // The seed marks GDP and PPI Medium (Fed, CPI and jobs are High); the page lists them all the
+        // same. The tests above build their own events, so this one reads the real seed.
+        var (row, shown) = MarketsEconomyTables.UsGdp(Now, null);
+        Assert.Equal(MarketsEconomyTables.SeeBea, row.Latest);   // 23 December: the seed has no figure for it
+        Assert.Equal("Grew 4.3% at an annual rate in the third quarter of 2026 (second estimate)", row.Previous);
+        Assert.Equal("Thursday 28 January 2027", row.NextRelease);
+        Assert.Equal(D(2026, 7), shown);
+
+        var rows = MarketsCalendar.Build(Now, Array.Empty<CentralBankRow>())
+            .SelectMany(w => w.Days).SelectMany(d => d.Rows.Select(r => (d.Date, r.What))).ToList();
+        Assert.Contains(("2026-12-23", "US economic growth, gross domestic product (GDP)"), rows);
+        Assert.Contains(("2027-01-14", "US producer prices, the Producer Price Index (PPI)"), rows);
+    }
+
     // ---- Credits ----
 
     [Fact]

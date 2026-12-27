@@ -84,6 +84,11 @@ All notable changes to this project will be documented in this file.
   month already in), and the ranking test compared the priority with itself. **Caveat: the three Eurostat queries have never been answered with figures
   here**; the tests read hand-made answers in the shape of a real one (the BLS unemployment answer is
   a real recording), and the first live fetch is the check.
+  Then a fix found by rendering the sample: the US growth row said "Not available" and the calendar
+  left out growth and producer prices, because both kept only the shipped data's High-importance
+  releases and GDP and PPI are Medium there. Both now take every release they name; "Coming up" on
+  the home page still keeps to the major ones, as planned. Every earlier test built its own events,
+  so a new one reads the shipped data (red before the fix; 2 sabotages red, Debug and Release).
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

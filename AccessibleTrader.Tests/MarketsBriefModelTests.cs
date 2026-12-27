@@ -64,7 +64,9 @@ public class MarketsBriefModelTests
             new MarketsSourceStatus("ecb-dfr", "ECB", MarketsSources.EcbCredit, true, null, new DateOnly(2026, 12, 23)),
             new MarketsSourceStatus("ecb-estr", "ECB", MarketsSources.EcbCredit, true, null, new DateOnly(2026, 12, 24)),
         };
-        var model = MarketsBriefModel.Build(Fetch(new DateOnly(2026, 12, 27), sources), Utc(2026, 12, 27));
+        // No US events: the seed's growth figure would credit the Bureau of Economic Analysis too.
+        var model = MarketsBriefModel.Build(Fetch(new DateOnly(2026, 12, 27), sources), Utc(2026, 12, 27),
+            usEvents: Array.Empty<AccessibleTrader.Core.Services.MarketEvents.MarketEvent>());
 
         Assert.Equal(new[] { "ECB", "BIS" }, model.Credits.Select(c => c.Publisher));
         var ecb = model.Credits[0];
