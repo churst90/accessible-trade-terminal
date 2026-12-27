@@ -51,9 +51,10 @@ date. No charts that carry meaning without a table and words.
 
 ### Home page (decided: "Today in the markets", right after the hero)
 
-The home page stays about the product: the hero (what Accessible Trader is, Open the chart, Download)
-comes first. Straight after it, a short section **Today in the markets** with only what changes and
-catches attention, never tables:
+**Changed 2026-12-27 (Cody):** the home page moves from selling the product to showing it working.
+See "Look and feel" below for the new order; this section's "Today in the markets" stays as written.
+Originally: the hero (what Accessible Trader is, Open the chart, Download) came first. Straight after
+it, a short section **Today in the markets** with only what changes and catches attention, never tables:
 
 1. **The big picture in three sentences** (the same three as the big picture page).
 2. **What changed:** up to three one-sentence items, only things that changed in the last day, each
@@ -406,6 +407,178 @@ passed through `MarketsSources.HideKeys` before it is saved or logged. Reuse ter
 
 Never: S&P Dow Jones index levels, ICE (DXY, BofA spreads), ISM and S&P Global PMIs, the Conference
 Board's LEI. Their terms forbid it or require a licence.
+
+## Look and feel (Cody approved 2026-12-27)
+
+### Cody's decisions
+
+- **Direction.** The site moves from selling the terminal to showing it, and to what it was for in
+  the first place: accessible economic and financial analysis. It must say plainly that it is built
+  to be fully accessible, and why it exists. Less sales, more purpose. Every section on the home
+  page now stays ("Everything on there right now is good"), condensed to make room for the live
+  figures.
+- **Yes** to a Listen button on the website's charts, played only when pressed.
+- **Yes** to an icon and an accent colour for each market.
+- **Yes** to a sighted friend looking at the first finished page.
+- **It updates itself.** Once `Markets__Refresh=true` is set at the release, the server asks each
+  publisher once a day at 22:30 UTC; pages read the latest on every visit. What needs a person:
+  the calendar seed and other central banks' meeting dates once a year, US growth until a BEA key
+  exists, oil until `Markets__EiaKey` is set.
+
+### Home page, new order
+
+1. **Hero, shorter.** The heading stays. The paragraph under it says what the site is for: economic
+   and financial figures, and a charting and trading terminal, built from the first line to be used
+   without seeing the screen; every figure in words, every chart in sound, every control from the
+   keyboard; free and open source. One sentence on why: charts are pictures, and until now that kept
+   blind people out. The two buttons stay. The screenshot stays, smaller.
+2. **Today in the markets** (as built): the big picture in three sentences, what changed, coming up.
+3. **At a glance** (new; after Today in the markets, so the three sentences give the figures their context). Six cards: US policy rate, US 10-year yield, US inflation, US
+   unemployment, oil (Brent), the dollar (broad index). Each card is one list item, read as one line:
+   "US inflation 2.7%, down from 2.9% a year ago. November figure." Big figure, then the change in
+   words with an arrow (the arrow is decorative: the word carries it), then a one-year sparkline
+   (aria-hidden). The label is a link to its section on the big picture page; the card itself is not
+   one big link. A card with no figure says "Not available today".
+4. **Why it exists**, condensed: the lead paragraph and the four figures stay; "How it started" and
+   "For teachers" fold into `<details>` so they stay one keypress away.
+5. **The terminal**: the audio tour and "What it does" in one section; the six feature blocks keep
+   their headings with shorter text.
+6. Free account, leaderboard, questions, blog, email list: unchanged, in that order.
+
+### Accessibility lead's review of this plan (2026-12-27, before any markup)
+
+Musts, all taken:
+- **Order and contents.** "At a glance" comes after "Today in the markets", with its own h2
+  (`at-a-glance`) and "On this page" entry. The contents list follows the page order: Markets
+  today, At a glance, Why it exists, The terminal, Free account, Leaderboard, Questions, Blog,
+  Email list. One h1, in the hero; the contents list stays after the hero.
+- **Cards.** `<ul class="glance">` of six `<li>`, no heading per card. Each reads: the label as a
+  link (only the label), the figure in `<strong>`, the change sentence, then the date last in a
+  `<time>` ("November figure." / "As of 24 December 2026."). Arrow and sparkline `aria-hidden`,
+  sparkline `focusable="false"` with no title. A missing figure reads "US inflation: Not available
+  today." with the link kept, never an empty item or a dash. Grid layout keeps DOM order (no
+  `order:`). When the figures are old, the section carries the stale notice and its heading does
+  not say "today". Label links at least 44 px tall.
+- **`<details>`.** "How it started" and "For teachers" stay real h3 headings, inside `<summary>`
+  if the toggle still works, tested.
+- **Charts.** `<figure><svg aria-hidden="true" focusable="false">` then `<figcaption>` with the one
+  finding; the table straight after the figure, outside it. Not `role="img"` (the caption would be
+  read twice). Strokes at least 2 px; the second line dashed and labelled at its end; the table
+  names every series too.
+- **Listen.** Added by script, straight after the caption. One button whose text changes
+  ("Listen to this chart" / "Stop"), no `aria-pressed`; focus stays on it. A polite
+  `role="status"` says "Playing the US curve", "Finished", "Stopped". Sound starts about 400 ms
+  after the press, so it does not talk over the screen reader saying the new button name. The
+  AudioContext is made inside the press; playback stops on Escape, `pagehide`, the page being
+  hidden, and a second press (which stops the whole sequence). Low volume, top pitch about 1 kHz,
+  three seconds. Optional line: "Higher pitch means a higher value."
+- **Colour.** A market accent used for text needs 4.5:1 (a separate text token); the 3:1 ones are
+  for lines, icons and borders, checked against `--surface`, `--bg` and `--surface-alt` in both
+  themes. Icons use `currentColor` in forced colours and differ by shape.
+- **Forced colours**: fills `Canvas`, strokes `CanvasText`, bars outlined. **Reflow**: cards one
+  column at 320 px; table scroll wrappers keep a visible, unclipped focus ring and stay usable at
+  400%. **Targets** at least 24 px (44 px for Listen and card links). **Language**: `lang` on any
+  name not in English. **Print**: sparklines hidden, tables kept.
+
+### Data-visualization review (2026-12-27, before any markup)
+
+All taken:
+- **Captions**: one sentence: the finding, the end values or range with units, the period. "Brent
+  ended at 72 dollars, down from 80; between 65 and 88 over the year. Weekly, 27 December 2025 to
+  26 December 2026." The table's own caption says what and as of, not the finding again.
+- **Lines**: 2.5 px, `vector-effect: non-scaling-stroke`; the second line dashed `6 4`. End labels
+  nudged apart at least 4 px, ordered by value (Brent and WTI sit close). Yield curves: three
+  evenly spaced maturities with markers of two shapes (circle, square). Grid 1 px in `--border`;
+  the zero line 3:1 or more. `--chart-line` `#1D4ED8` light / `#56B4E9` dark (solid);
+  `--chart-line-2` `#80611D` / `#E0BE6B` (dashed): blue against gold, apart under all three
+  colour-blindness types.
+- **Text in charts** at least 14 px as rendered: SVG text shrinks with the viewBox and ignores
+  text-only zoom, so end labels and ticks are HTML beside the SVG, or the viewBox is narrow
+  (about 360) so it only ever scales up.
+- **Bars** (policy rates): horizontal, highest rate first, one colour, at least 16 px thick with
+  8 px gaps, the value ("4.50%") just past each bar end, a zero line, negative rates to its left.
+- **Sparklines**: about 120 by 32 px, 2 px, a dot of radius 3 on the latest point, a faint
+  dashed line at the year-ago value (the card's "from"), no axes, no min/max dots, no red/green.
+- **Listen**: a year plays as short notes, 3 to 4 seconds a series; the yield curves as three
+  notes a line and the bars as one note a bank, in the order shown. Pitch 220 to 880 Hz on a
+  musical (log) scale, one scale per chart so a higher series sounds higher. Series one after
+  another with 0.7 s between, never stereo; the second in a different timbre (sine, then
+  triangle), like solid and dashed. A soft click marks each start. Gain at most 0.25, 10 ms fades.
+  The mapping in visible text tied to the button by `aria-describedby`: "Higher value, higher
+  pitch. Brent then WTI, oldest first, about 3 seconds each." The status speaks only at each
+  series start ("Playing Brent, 1 of 2: 65 to 88 dollars.") and at the end ("Finished."), with
+  sound 500 ms after it. One chart plays at a time. **Each button is named for its chart**
+  ("Listen to oil prices"), never the same name twice on a page.
+- **Market accents** (icons, borders and rules only, never text: crypto is under 4.5:1):
+
+  | Market | Light | Dark |
+  |---|---|---|
+  | Stocks | `#1D4ED8` | `#56B4E9` |
+  | Crypto | `#D55E00` | `#E69F00` |
+  | Forex | `#008C66` | `#009E73` |
+  | Bonds | `#B8478A` | `#CC79A7` |
+  | Indices | `#6B6500` | `#F0E442` |
+
+  Dark is the Okabe-Ito set; light is the same hues darkened. Every value is at least 3:1 on the
+  page and card grounds (worked by hand; `theme-sync check` and a test confirm). Closest pairs:
+  stocks and bonds (light, red-green blindness), forex and bonds (dark), stocks and forex
+  (blue-yellow blindness); acceptable only because the name and icon are always with the colour.
+  Market colours never tell chart lines apart.
+
+### One design system
+
+- The PHP site's tokens stay in `theme/tokens.json` (theme-sync, contrast-checked by
+  `theme-sync check`). `auth.css` uses the same names and values for links, rings, surfaces and
+  buttons (checked by AuthCssContrastTests).
+- New tokens, both themes: `--chart-line`, `--chart-line-2`, `--chart-grid`, `--chart-fill`; and one
+  per market, `--mk-stocks`, `--mk-crypto`, `--mk-forex`, `--mk-bonds`, `--mk-indices`. Each at least
+  3:1 against `--surface` and `--bg` (1.4.11), and told apart under protanopia, deuteranopia and
+  tritanopia. Colour is never the only carrier: the market's name and icon are always there, and a
+  chart's second line is dashed and labelled at its end.
+- **Market icons**: five small line drawings of our own, inline SVG, `aria-hidden`: stocks (rising
+  bars), crypto (a coin), forex (two arrows swapping), bonds (a certificate), indices (a basket).
+- **Tables**: tabular figures (`font-variant-numeric: tabular-nums`), figures right-aligned, zebra
+  rows on `--surface-alt`, visible captions.
+- **Not used**: stock photos, carousels, scrolling tickers, colour-only signals, images of text,
+  animation (and `prefers-reduced-motion` is honoured anyway).
+- Dark theme, Windows high contrast (`forced-colors`: chart strokes become `CanvasText`), 200% text
+  and 320 px width all hold.
+
+### Charts
+
+Drawn on the server as SVG by one PHP helper, from points the chart server already holds (one year,
+thinned to weekly, about 52 points). Each chart is a `<figure>`: the SVG, a caption that says the
+point in words ("The US curve is inverted: the 2-year pays 4.1%, the 10-year 3.9%"), and the table
+beside it, which stays the full data. The SVG is decorative to a screen reader (the caption and table
+carry everything).
+
+- **Yield curves**: US and euro area, 3-month to 10-year, two lines.
+- **Central bank rates**: bars, each labelled with its rate.
+- **Oil**: one year of Brent and WTI.
+- **Sparklines** on the home page cards.
+
+### Listen
+
+A button under each chart, "Listen to this chart", added by script (no script, no button). Pressed,
+it plays the year as rising and falling pitch, about three seconds, low prices low; pressed again
+(it now says "Stop") it stops. Two lines play one after the other, and a status line names which is
+playing. Never plays on its own, never loops. Same idea as the terminal: higher means higher.
+
+### What the chart server adds
+
+`MarketsBriefModel` gains `AtAGlance` (the six cards: label, figure, change sentence, direction,
+date, link, sparkline points) and `Charts` (id, caption, unit, named series of dated points). The
+sentences are built in C# like every other sentence on the site, so the PHP only places them.
+
+### Order of work
+
+1. The model's `AtAGlance` and `Charts`, with tests and sabotages.
+2. Tokens, cards, the SVG helper, the new home page order. Screenshots in light, dark, 200% and
+   forced colours; accessibility lead and data-visualization review.
+3. Big picture charts and Listen; then the market pages (icons, colours), calendar, Today for you,
+   account pages.
+4. Cody's sighted friend looks at the home page.
+5. DeepSeek reviews the whole website work and builds on it.
 
 ## Accessibility decisions (accessibility lead, before any markup, 2026-12-27)
 

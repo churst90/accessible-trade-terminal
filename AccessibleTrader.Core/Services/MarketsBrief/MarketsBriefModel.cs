@@ -57,7 +57,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         IReadOnlyList<ReleaseRow> Jobs,
         IReadOnlyList<ReleaseRow> Growth,
         IReadOnlyList<LeadingRow> Leading,
-        IReadOnlyList<MarketsMarketPage> Markets)
+        IReadOnlyList<MarketsMarketPage> Markets,
+        IReadOnlyList<MarketsGlanceCard> AtAGlance)
     {
         /// <summary>
         /// The model for <paramref name="nowUtc"/>. "What changed" covers the newest day of figures:
@@ -147,7 +148,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 MarketsEconomyTables.Jobs(snapshot, nowUtc, usEvents),
                 new[] { usGdp.Row, MarketsEconomyTables.EuroGdp(snapshot) },
                 MarketsEconomyTables.Leading(snapshot),
-                MarketsMarketPages.Build(fetch, nowUtc, publishers => CreditsOf(fetch, publishers), usEvents));
+                MarketsMarketPages.Build(fetch, nowUtc, publishers => CreditsOf(fetch, publishers), usEvents),
+                MarketsGlance.Build(snapshot));
         }
 
         /// <summary>
