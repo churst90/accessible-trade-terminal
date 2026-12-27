@@ -6928,9 +6928,12 @@ or hold your keys on a shared server: API Keys, custom indicators and scripts, s
 analyst, plugins and updates.
 
 **As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
-tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against USDT on Bitstamp, daily, and says so. On your first visit you hear that you are
-using the chart as a guest, and that F12 opens Settings, where you can sign in. Your setup is kept
-for that visit: a reload or a second tab keeps it. Closing your browser ends the visit, and the
+tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against USDT on Bitstamp, daily, and puts focus on
+it. You hear one sentence: which chart opened, that Alt+G opens another, that you are a guest,
+how long your setup is kept, and that F12 opens Settings, where you can sign in. The Go bar names
+a venue that only the desktop app offers: "Coinbase is not on the website. Use the desktop app
+for it." Your setup is kept
+for that visit: a reload or a second tab keeps it, and a reload puts focus back on the chart. Closing your browser ends the visit, and the
 setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot
 import data files in My Data, and is not on the leaderboard. When the server is busy, a new
 guest is taken to the sign-in page and told the guest chart is full; signing in always works.

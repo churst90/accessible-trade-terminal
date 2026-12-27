@@ -197,9 +197,30 @@ namespace AccessibleTrader.Core.Services.GoBar
             }
 
             if (options.Count == 0)
-                return new GoBarSuggestion(options, $"Nothing matches {typed}.");
+            {
+                // "coinbase btc" on the website: "Nothing matches" sounds like a typo, so the
+                // user would keep trying. Name the limit when the first word is a provider the
+                // website leaves out.
+                // Three letters at least: a word half typed is not yet a provider's name.
+                string first = typed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries)[0];
+                return new GoBarSuggestion(options,
+                    first.Length >= 3 && NotOnTheWebsite(first) is { } left
+                        ? ProviderNotOffered(left) : $"Nothing matches {typed}.");
+            }
 
             return new GoBarSuggestion(options, SentenceFor(options));
+        }
+
+        /// <summary>
+        /// The provider the website leaves out that <paramref name="typed"/> names, in its own
+        /// spelling, matched as PROV matches; null when an offered provider matches (it wins),
+        /// when the match is not one provider, and always on the desktop.
+        /// </summary>
+        private string? NotOnTheWebsite(string typed)
+        {
+            if (_orchestrator == null || _demo is not { RestrictsData: true }) return null;
+            if (MatchNames(typed, _orchestrator.AvailableProviders).Count > 0) return null;
+            return MatchNames(typed, _orchestrator.ProvidersNotOffered) is [var only] ? only : null;
         }
 
         // ── Settings by name (stage 6c) ────────────────────────────────────────
@@ -647,7 +668,8 @@ namespace AccessibleTrader.Core.Services.GoBar
 
             var matches = MatchNames(argument, _orchestrator.AvailableProviders);
             if (matches.Count == 0)
-                return new GoBarSuggestion(Array.Empty<GoBarOption>(), $"No provider called {argument}.");
+                return new GoBarSuggestion(Array.Empty<GoBarOption>(),
+                    NotOnTheWebsite(argument) is { } left ? ProviderNotOffered(left) : $"No provider called {argument}.");
 
             var options = matches.Select(name => new GoBarOption(
                 $"Provider {name}",

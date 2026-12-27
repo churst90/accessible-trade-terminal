@@ -32,7 +32,23 @@ namespace AccessibleTrader.Core.Services
         /// </para>
         /// </summary>
         Exception? StartupFault { get; }
+
+        /// <summary>
+        /// What startup has to say to the user, handed over once: the first-visit sentence and
+        /// a guest's notice as ONE utterance, and whether to put focus on the chart first. The
+        /// layout takes it after its first render, when the chart exists to be focused; said
+        /// from here it came before the chart did and fell between "Ready." and the guest
+        /// notice, three assertive lines inside 23 ms (accessibility lead 2026-12-26).
+        /// </summary>
+        StartupGreeting? TakeGreeting() => null;
     }
+
+    /// <param name="Text">One utterance, or empty when there is nothing to say (a resumed session
+    /// says its own "Resumed ..." and "Ready." lines).</param>
+    /// <param name="FocusChart">True when a first visit opened the chart or a session was resumed:
+    /// focus goes to it, so the arrows and the keys the greeting names work straight away, unless
+    /// the user has focused something.</param>
+    public sealed record StartupGreeting(string Text, bool FocusChart);
 
     /// <summary>
     /// Centralizes application startup sequencing. All singletons that self-wire via
@@ -400,6 +416,7 @@ namespace AccessibleTrader.Core.Services
             //      chart (FirstVisitDefaults) rather than leave the Welcome screen. A user who
             //      has turned session resume off asked for a fresh start and gets the Welcome
             //      screen. If Bitstamp or the symbol is not on offer, nothing is loaded.
+            var firstVisit = FirstVisitOutcome.None;
             if (!resumed)
             {
                 try
@@ -407,7 +424,7 @@ namespace AccessibleTrader.Core.Services
                     bool resumeOn = _services.GetService<Workspace.ISessionAutosaveService>()?.IsEnabled ?? true;
                     var orchestrator = _services.GetService<IMarketOrchestrator>();
                     if (resumeOn && orchestrator != null)
-                        await orchestrator.OpenFirstVisitChartAsync().ConfigureAwait(false);
+                        firstVisit = await orchestrator.OpenFirstVisitChartAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -425,18 +442,25 @@ namespace AccessibleTrader.Core.Services
             //     covers tabs restored from a saved workspace profile.
             _services.GetService<Feeds.IBackgroundTabFeedService>()?.Reconcile();
 
-            // 13. A guest on the hosted chart hears once per browser session that their setup is
-            //     not kept, and where to sign in. Last, and without interrupting, so it follows
-            //     the chart's own startup speech instead of cutting across it.
-            AnnounceGuestSession();
+            // 13. The greeting: the first-visit sentence, then a guest's notice (once per browser
+            //     session: not on a reload, never for a signed-in user), composed into one
+            //     utterance for the layout to say after its first render.
+            ComposeGreeting(firstVisit, resumed);
         }
 
-        private void AnnounceGuestSession()
+        private StartupGreeting? _greeting;
+
+        public StartupGreeting? TakeGreeting() => Interlocked.Exchange(ref _greeting, null);
+
+        private void ComposeGreeting(FirstVisitOutcome firstVisit, bool resumed)
         {
-            if (_services.GetService<VisitorSession>() is not { AnnounceGuestSession: true }) return;
-            _services.GetService<IEventBus>()?.Publish(new FeedbackRequestEvent(
-                FeedbackType.Info, VisitorSession.GuestStartupNotice, Interrupt: false, IsUserInitiated: false,
-                Channel: SpeechChannel.Interface));
+            var parts = new List<string>(2);
+            if (FirstVisitDefaults.SentenceFor(firstVisit) is { } sentence) parts.Add(sentence);
+            if (_services.GetService<VisitorSession>() is { AnnounceGuestSession: true } guest)
+                parts.Add(guest.StartupNotice);
+            bool focusChart = firstVisit == FirstVisitOutcome.Opened || resumed;
+            if (parts.Count > 0 || focusChart)
+                _greeting = new StartupGreeting(string.Join(" ", parts), focusChart);
         }
 
         private void AnnounceQuarantinedFiles()

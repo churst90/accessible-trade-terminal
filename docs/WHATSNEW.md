@@ -12,8 +12,8 @@ Nothing here has been heard by Cody yet; each item passed its tests.
 
 - **A first visit opens Bitcoin.** With no saved session, the chart opens on Bitcoin against USDT
   at Bitstamp, daily, loaded, on the desktop app and on the website, and you hear which chart it
-  opened and that Alt+G opens another. If you have a saved session it
-  comes back as before. The website's old demo mode is gone.
+  opened and that Alt+G opens another, in one sentence, with the chart focused. If you have a saved
+  session it comes back as before, and the chart now has focus, so the arrows work at once. The website's old demo mode is gone.
 - **Charts on the website open faster and share the load.** When someone has opened a chart
   recently, the next visitor gets the same bars at once instead of waiting for the venue, and
   the most-viewed charts are refreshed in the background before anyone waits for them. Live
@@ -23,7 +23,9 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   `accessibletrader.com/chart/`, for everyone; the old `/terminal/` and `/app/` addresses lead
   there. Without an account you are a guest with the same markets, timeframes, indicators, drawing
   tools, paper trading and spoken alerts as an account, instead of the old demo's few symbols and
-  two timeframes. You hear that you are a guest once, when you arrive. A guest's setup lasts the
+  two timeframes. You hear that you are a guest once, when you arrive, in the same sentence as the chart that
+  opened. In the Go bar, a venue that only the desktop app offers is named: "Coinbase is not on the
+  website. Use the desktop app for it." A guest's setup lasts the
   visit: it survives a reload, closing your browser ends it, and the server deletes it about two
   hours after you close the chart. Settings (F12), General has an Account group: Sign in and Create a free
   account for a guest, Your account and Sign out when signed in, with the same links at the foot of

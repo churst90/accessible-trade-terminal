@@ -87,7 +87,8 @@ public class GoBarArgumentTests
         }
 
         public Task LoadChartAsync() => Task.CompletedTask;
-        public Task<bool> OpenFirstVisitChartAsync() => Task.FromResult(false);
+        public Task<FirstVisitOutcome> OpenFirstVisitChartAsync() => Task.FromResult(FirstVisitOutcome.None);
+        public IReadOnlyList<string> ProvidersNotOffered { get; set; } = Array.Empty<string>();
 
         public Task<GoBarLoadOutcome> LoadOnActiveTabAsync(
             string? provider, string? symbol, string? timeframe,
@@ -297,15 +298,85 @@ public class GoBarArgumentTests
     [Fact]
     public void ProviderRefusalIsSaid()
     {
+        // The orchestrator turning the provider down after it was offered (the website's
+        // policy has the last word); Coinbase is one the website leaves out.
         Use(State());
+        _orchestrator.AvailableProviders = new[] { "Bitstamp", "Coinbase" };
         _orchestrator.RefuseProviderChange = true;
         var service = Build();
 
-        var option = Only(service, "PROV Kraken");
+        var option = Only(service, "PROV Coinbase");
         service.Run(option);
 
-        Assert.Contains("Kraken is not on the website. Use the desktop app for it.", Spoken);
+        Assert.Contains("Coinbase is not on the website. Use the desktop app for it.", Spoken);
         Assert.Equal(0, _orchestrator.RefreshSymbolsCalls);
+    }
+
+    private GoBarService WebsiteWithDesktopOnlyProviders(HostMode mode)
+    {
+        Use(State());
+        _orchestrator.AvailableProviders = new[] { "Bitstamp", "Kraken" };
+        _orchestrator.ProvidersNotOffered = new[] { "Coinbase", "Interactive Brokers", "Polygon", "Qxv Markets", "Kraken Futures" };
+        return Build(demo: new DemoPolicy(mode));
+    }
+
+    [Theory]
+    [InlineData("PROV Coinbase", "Coinbase")]
+    [InlineData("PROV coin", "Coinbase")]
+    [InlineData("PROV interactive", "Interactive Brokers")]
+    [InlineData("PROV poly", "Polygon")]
+    [InlineData("coinbase btc", "Coinbase")]
+    public void On_the_website_a_provider_it_leaves_out_is_named_rather_than_missing(string typed, string provider)
+    {
+        // "No provider called coinbase" and "Nothing matches coinbase btc" both sound like a
+        // typo, so the user keeps retrying (accessibility lead 2026-12-26). The proper name is
+        // said, not what was typed.
+        var service = WebsiteWithDesktopOnlyProviders(HostMode.Hosted);
+
+        Assert.Equal($"{provider} is not on the website. Use the desktop app for it.", service.Suggest(typed).Sentence);
+    }
+
+    [Fact]
+    public void On_the_website_an_offered_provider_and_an_unknown_name_are_unchanged()
+    {
+        var service = WebsiteWithDesktopOnlyProviders(HostMode.Hosted);
+
+        Assert.Equal("Provider Kraken", Only(service, "PROV Kraken").Name);
+        Assert.Equal("No provider called Foobar.", service.Suggest("PROV Foobar").Sentence);
+        Assert.Equal("Nothing matches foobar btc.", service.Suggest("foobar btc").Sentence);
+        // An offered provider wins over a left-out one with the same start.
+        Assert.Equal("Nothing matches kraken zzz.", service.Suggest("kraken zzz").Sentence);
+        // A word half typed is not yet a provider's name; three letters are.
+        Assert.Equal("Nothing matches qx.", service.Suggest("qx").Sentence);
+        Assert.Equal("Qxv Markets is not on the website. Use the desktop app for it.", service.Suggest("qxv").Sentence);
+    }
+
+    [Fact]
+    public void The_desktop_never_says_not_on_the_website()
+    {
+        var service = WebsiteWithDesktopOnlyProviders(HostMode.Full);
+
+        Assert.Equal("No provider called Coinbase.", service.Suggest("PROV Coinbase").Sentence);
+        Assert.Equal("Nothing matches coinbase btc.", service.Suggest("coinbase btc").Sentence);
+    }
+
+    [Fact]
+    public async Task The_website_orchestrator_lists_what_it_leaves_out_from_every_market()
+    {
+        var (orch, _, data, _) = RealOrchestrator(demo: new DemoPolicy(HostMode.Hosted));
+        data.LoadProvidersAsync().Returns(new List<string> { "Kraken", "MEXC", "Coinbase", "Polygon" });
+
+        await orch.RefreshPipelineAsync();
+
+        Assert.Contains("Coinbase", orch.ProvidersNotOffered);   // dropped from this market
+        Assert.Contains("Polygon", orch.ProvidersNotOffered);    // another market's
+        Assert.DoesNotContain("Kraken", orch.ProvidersNotOffered);
+        Assert.DoesNotContain("MEXC", orch.ProvidersNotOffered);
+
+        var (desktop, _, desktopData, _) = RealOrchestrator(demo: new DemoPolicy(HostMode.Full));
+        desktopData.LoadProvidersAsync().Returns(new List<string> { "Kraken", "Coinbase", "Polygon" });
+        await desktop.RefreshPipelineAsync();
+        Assert.Empty(desktop.ProvidersNotOffered);
     }
 
     [Theory]

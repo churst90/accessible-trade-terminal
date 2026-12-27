@@ -1218,6 +1218,18 @@ window.accessibleTrader = {
         items.forEach(function (el, i) { el.tabIndex = i === 0 ? 0 : -1; });
     },
 
+    /**
+     * focusElement, but only when nothing has focus yet (the page itself). Used once, for the
+     * chart a first visit opened: a user who has already tabbed somewhere keeps their place.
+     * Returns whether focus was asked for.
+     */
+    focusElementIfIdle: function (elementId) {
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement) return false;
+        this.focusElement(elementId);
+        return true;
+    },
+
     focusElement: function (elementId) {
         const startedOn = document.activeElement;
         let framesLeft = 10;

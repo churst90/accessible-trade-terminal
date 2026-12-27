@@ -59,12 +59,19 @@ namespace AccessibleTrader.Core.Services
 
         /// <summary>
         /// A first visit (no saved session): selects <see cref="FirstVisitDefaults"/> (Crypto,
-        /// Bitstamp, BTC/USDT, 1d) and loads that chart. Returns true when it loaded. Does
-        /// nothing, and returns false, when a chart is already open, or when Bitstamp or the
-        /// symbol is not on offer: it never falls back to some other first item, so the Welcome
-        /// screen stays.
+        /// Bitstamp, BTC/USDT, 1d) and loads that chart, without its "Ready." (the startup
+        /// greeting names it). Says nothing: the outcome is for the greeting. Does nothing when a
+        /// chart is already open, and never falls back to some other first item when Bitstamp
+        /// or the symbol is not on offer, so the Welcome screen stays.
         /// </summary>
-        Task<bool> OpenFirstVisitChartAsync();
+        Task<FirstVisitOutcome> OpenFirstVisitChartAsync();
+
+        /// <summary>
+        /// On the website: providers the desktop app has that the website leaves out, in their
+        /// own spelling, so the Go bar can say "Coinbase is not on the website" instead of "No
+        /// provider called coinbase". Empty on the desktop, where nothing is left out.
+        /// </summary>
+        IReadOnlyList<string> ProvidersNotOffered => Array.Empty<string>();
 
         /// <summary>
         /// Peeks at the currently-selected provider's declared <see cref="Sdk.Plugins.ProviderDataShape"/>
@@ -515,6 +522,34 @@ namespace AccessibleTrader.Core.Services
         /// Reload providers for the currently selected market, then cascade to symbols.
         /// Throws on network failure so callers can surface the error to the user.
         /// </summary>
+        public IReadOnlyList<string> ProvidersNotOffered
+        {
+            get { lock (_providersNotOffered) return _providersNotOffered.ToList(); }
+        }
+
+        private readonly SortedSet<string> _providersNotOffered = new(StringComparer.OrdinalIgnoreCase);
+        private bool _allProvidersNoted;
+
+        /// <summary>
+        /// Remembers what the website left out: this market's discovered providers the policy
+        /// dropped, and once per session every provider the app knows (so a provider from
+        /// another market, "Polygon" while on Crypto, is named too).
+        /// </summary>
+        private async Task NoteProvidersNotOfferedAsync(IReadOnlyList<string> discovered)
+        {
+            IEnumerable<string> known = discovered;
+            if (!_allProvidersNoted)
+            {
+                _allProvidersNoted = true;
+                try { known = known.Concat(await _dataService.LoadProvidersAsync().ConfigureAwait(false) ?? new List<string>()); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Listing every provider failed: {ex.Message}"); }
+            }
+            lock (_providersNotOffered)
+                foreach (var name in known)
+                    if (!string.IsNullOrWhiteSpace(name) && !_demo.IsProviderAllowed(name))
+                        _providersNotOffered.Add(name);
+        }
+
         public async Task RefreshProvidersAsync()
         {
             if (string.IsNullOrEmpty(_selectedMarket))
@@ -572,7 +607,9 @@ namespace AccessibleTrader.Core.Services
             // offering them could only ever render as "API key required".
             if (_demo.RestrictsData)
             {
-                _availableProviders = _demo.FilterProviders(_availableProviders).ToList();
+                var discovered = _availableProviders;
+                _availableProviders = _demo.FilterProviders(discovered).ToList();
+                await NoteProvidersNotOfferedAsync(discovered).ConfigureAwait(false);
             }
 
             if (string.IsNullOrEmpty(_selectedProvider) || !_availableProviders.Contains(_selectedProvider))
@@ -801,10 +838,10 @@ namespace AccessibleTrader.Core.Services
             }
         }
 
-        public async Task<bool> OpenFirstVisitChartAsync()
+        public async Task<FirstVisitOutcome> OpenFirstVisitChartAsync()
         {
             // Never over a chart that is already open (a resumed session, a workspace).
-            if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return false;
+            if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return FirstVisitOutcome.None;
 
             _firstVisitSymbolWanted = true;
             try
@@ -826,31 +863,25 @@ namespace AccessibleTrader.Core.Services
                     || !string.Equals(_selectedSymbol, symbol, StringComparison.Ordinal)
                     || !string.Equals(_selectedTimeframe, FirstVisitDefaults.Timeframe, StringComparison.OrdinalIgnoreCase))
                 {
-                    // Otherwise this would be silent, and the Welcome screen gives no key.
-                    SayFirstVisit(FirstVisitDefaults.NotOpenedSentence);
-                    return false;
+                    // The greeting says so: otherwise this would be silent, and the Welcome
+                    // screen gives no key.
+                    return FirstVisitOutcome.NotOffered;
                 }
 
                 // A restored or loaded chart may have arrived while the lists were loading.
-                if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return false;
+                if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return FirstVisitOutcome.None;
 
-                await LoadChartAsync().ConfigureAwait(false);
-                // A failed load is reported by the data path itself; a chart nobody chose is
-                // named, so the user knows why it is there and how to change it.
-                bool opened = _store.State.MarketBars.Count > 0;
-                if (opened) SayFirstVisit(FirstVisitDefaults.OpenedSentence);
-                return opened;
+                // Quietly: the greeting names the chart, so its "Ready." would be a second line
+                // over the first. A failed load is reported by the data path itself.
+                using (FirstVisitDefaults.QuietLoad())
+                    await LoadChartAsync().ConfigureAwait(false);
+                return _store.State.MarketBars.Count > 0 ? FirstVisitOutcome.Opened : FirstVisitOutcome.None;
             }
             finally
             {
                 _firstVisitSymbolWanted = false;
             }
         }
-
-        private void SayFirstVisit(string text) =>
-            _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, text,
-                Interrupt: false, IsUserInitiated: false,
-                Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
 
         public async Task LoadRestoredActiveTabAsync()
         {

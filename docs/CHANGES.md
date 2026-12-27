@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 - **Demo mode removed; a first visit opens Bitcoin** (2026-12-26, Cody's decision; not deployed, not
   heard). Two commits. (A) `--demo`, `Demo:Enabled`, `HostMode.Demo`, `IsDemo`, the `/app/` path base,
   the demo content-security policy, the demo allow-lists and every demo branch are gone; `DemoPolicy`
-  stays (Full and Hosted rules live there), and the hosted refusal names the provider: "Kraken is
+  stays (Full and Hosted rules live there), and the hosted refusal names the provider: "Coinbase is
   not on the website. Use the desktop app for it." The switches are ignored, so an old service unit still starts (guard test
   `RetiredDemoSwitchIntegrationTests`). The demo tests are removed or moved to `HostedPolicyTests`;
   the `WebApplicationFactory` users take `WebHostEntryPoint`. (B) A first visit (no saved session) opens
@@ -28,6 +28,32 @@ All notable changes to this project will be documented in this file.
   framing allowed, path base kept, unnamed refusal, silent open, silent no-chart, timeframe unchecked
   (that one first survived; new test: a venue with no daily timeframe opens nothing, not some other
   timeframe).
+
+- **First visit: one greeting, focus on the chart; the website names desktop-only venues**
+  (2026-12-26, accessibility lead review round 2; not deployed, not heard). A first visit was a burst
+  of three polite utterances queued before the page existed ("Opened BTC USDT...", the guest
+  notice, then "BTCUSDT on Bitstamp, 1d. Ready."). Now `AppStartupService` composes ONE greeting
+  (the chart sentence, then the guest notice for a guest's first arrival) and `MainLayout` says it
+  after the first render, once startup has finished; the first-visit load runs inside
+  `FirstVisitDefaults.QuietLoad()`, so the coordinator skips its Ready for that load only (an
+  `AsyncLocal`; `WorkspaceState` is SDK surface and stays unchanged). Before the greeting, focus moves
+  to the chart (`focusElementIfIdle`), only when nothing else has focus. On the website, the Go bar
+  says "Coinbase is not on the website. Use the desktop app for it." for `PROV coin`,
+  `PROV interactive`, `coinbase btc` and the like, where it said "No provider called ..." or
+  "Nothing matches ..."; an offered provider still wins, and a free-text word needs 3 letters. The
+  guest footer and the spoken notice share one clause built from `Accounts:GuestIdleHours`
+  ("kept until you close the browser, or after 2 hours with no tab open"). Live check
+  (Chromium, local hosted server): one utterance about 1.3 s after load, focus on
+  `#chart-interact-zone`, a control the user is on keeps focus. A resumed session (a reload, or
+  the desktop app's next start) now also puts focus on the chart, with no words of its own: it
+  still says "Resumed your last session..." and "...Ready." as before, where focus used to stay on
+  the page and the arrows did nothing until the user tabbed (lead round 2). Found on the way: the first render comes before startup
+  finishes, so a greeting read at first render was always empty; it now waits for the startup task.
+  Sabotaged in Debug and Release, 18 of 18 red each (quiet Ready, quiet load, separate notice,
+  first part only, focus always, greeting kept, desktop too, no lookup, offered ignored, free text
+  off, no 3-letter rule, one market only, allowed kept, literal footer, fixed hours, "1 hours",
+  resume ignored, resume with nothing to say dropped). Caveat: not heard on a real screen reader; NVDA and
+  Orca switch to focus mode on the chart (role application).
 
 - **Website: one copy of each chart for every visitor, kept warm** (2026-12-26, Cody's idea the same
   day; not deployed, not measured under load). On the hosted head only, `SharedBarCache`

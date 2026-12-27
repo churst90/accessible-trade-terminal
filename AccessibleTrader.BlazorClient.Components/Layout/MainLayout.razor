@@ -207,9 +207,10 @@
     <footer role="contentinfo" data-background-region class="app-footer">
         @if (IsGuest)
         {
-            @* A guest's footer says the setup is not kept and offers the two ways to keep it.
-               "Trading carries risk." stays: it is the same notice everyone else gets. *@
-            <span>Guest session: your setup is kept for this visit only. Trading carries risk.</span>
+            @* A guest's footer says how long the setup is kept, in the spoken notice's words
+               (VisitorSession), and offers the two ways to keep it. "Trading carries risk."
+               stays: it is the same notice everyone else gets. *@
+            <span>@GuestFooterNotice</span>
             <ul class="app-footer-links" role="list">
                 <li><a href="account/login">Sign in</a></li>
                 <li><a href="account/register">Create a free account</a></li>
@@ -229,6 +230,10 @@
 @code {
     /// <summary>A visitor who is not signed in, on the hosted chart. See VisitorSession.</summary>
     private bool IsGuest => VisitorSession.IsGuestIn(Services);
+
+    private string GuestFooterNotice =>
+        (Services.GetService(typeof(VisitorSession)) as VisitorSession)?.FooterNotice
+        ?? VisitorSession.FooterNoticeFor(VisitorSession.DefaultIdleHours);
 
     /// <summary>The withdrawal release gate. Falls back to the shipped (closed) value when
     /// nothing is registered — see WithdrawalReleasePolicy.</summary>
@@ -509,7 +514,33 @@
             {
                 _layoutLogger.LogWarning(ex, "Sandbox advisory check failed.");
             }
+
+            await SayStartupGreetingAsync();
         }
+    }
+
+    /// <summary>
+    /// The startup greeting (AppStartupService.TakeGreeting): one utterance, said last. When a
+    /// first visit opened the chart or a session was resumed, focus goes to it first, so the arrows and Alt+G it names
+    /// work at once and the chart's own focus announcement comes before the greeting rather
+    /// than cutting across it. Focus the user has already put somewhere is left alone.
+    /// </summary>
+    private async Task SayStartupGreetingAsync()
+    {
+        // The first render comes while OnInitializedAsync is still awaiting startup (Blazor
+        // renders at its first await), so wait for the same startup task here; it runs once.
+        try { await _startup.InitializeAsync(); }
+        catch { /* logged by OnInitializedAsync; a greeting composed before the fault still stands */ }
+        if (_startup.TakeGreeting() is not { } greeting) return;
+        if (greeting.FocusChart)
+        {
+            try { await JSRuntime.InvokeAsync<bool>("accessibleTrader.focusElementIfIdle", "chart-interact-zone"); }
+            catch (Exception ex) { _layoutLogger.LogDebug(ex, "Startup chart focus failed (non-fatal)."); }
+        }
+        if (greeting.Text.Length == 0) return;
+        _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, greeting.Text,
+            Interrupt: false, IsUserInitiated: false,
+            Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
     }
 
     private string GetTitle()

@@ -194,7 +194,7 @@ namespace AccessibleTrader.WebHost.Services
                             guests.Opened(id);
                             _guestId = id;
                             _guests = guests;
-                            _scope.GetService<VisitorSession>()?.MarkGuest(announce: guests.FirstAnnouncement(id));
+                            _scope.GetService<VisitorSession>()?.MarkGuest(announce: guests.FirstAnnouncement(id), idleHours: guests.Options.IdleLimit.TotalHours);
                         }
                     }
                 }

@@ -15,7 +15,7 @@ namespace AccessibleTrader.WebHost.Account
     public sealed record GuestOptions(bool Enabled, int MaxGuests, TimeSpan IdleLimit)
     {
         public const int DefaultMaxGuests = 40;
-        public const double DefaultIdleHours = 2;
+        public const double DefaultIdleHours = AccessibleTrader.Core.Services.VisitorSession.DefaultIdleHours;
 
         public static GuestOptions From(IConfiguration config)
         {

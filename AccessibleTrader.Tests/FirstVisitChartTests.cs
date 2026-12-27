@@ -1,3 +1,4 @@
+using System.Reactive.Linq;
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Sdk.Enums;
@@ -197,17 +198,24 @@ public sealed class FirstVisitChartTests
     public async Task A_first_visit_opens_bitstamp_btc_usdt_one_day_and_loads_it(HostMode mode)
     {
         var rig = new Rig(mode);
+        bool? readyWasQuiet = null;
+        using var watch = rig.Store.StateStream
+            .Where(s => s.InitStatus == InitializationStatus.Ready)
+            .Subscribe(_ => readyWasQuiet ??= FirstVisitDefaults.LoadingQuietly);
 
-        bool opened = await rig.Orchestrator.OpenFirstVisitChartAsync();
+        var outcome = await rig.Orchestrator.OpenFirstVisitChartAsync();
 
-        Assert.True(opened);
+        Assert.Equal(FirstVisitOutcome.Opened, outcome);
         Assert.Equal("Crypto", rig.Identity.Market);
         Assert.Equal("Bitstamp", rig.Identity.Provider);
         Assert.Equal("BTCUSDT", rig.Identity.Symbol);
         Assert.Equal("1d", rig.Identity.Timeframe);
         Assert.NotEmpty(rig.Store.State.MarketBars);
-        // A chart nobody chose is named, with the way to change it.
-        Assert.Contains("Opened BTC USDT on Bitstamp, daily chart. Press Alt+G for the Go bar to open another.", rig.Said);
+        // Its "Ready." is not said: the startup greeting names the chart instead, in one
+        // utterance. Quiet for that load only.
+        Assert.True(readyWasQuiet);
+        Assert.False(FirstVisitDefaults.LoadingQuietly);
+        Assert.Empty(rig.Said);
     }
 
     [Theory]
@@ -221,15 +229,13 @@ public sealed class FirstVisitChartTests
             ? new List<string>()
             : new List<string> { "ETHUSDT", "XRPUSDT" });
 
-        bool opened = await rig.Orchestrator.OpenFirstVisitChartAsync();
+        var outcome = await rig.Orchestrator.OpenFirstVisitChartAsync();
 
-        Assert.False(opened);
+        // The greeting then says "No chart is open..." (GuestStartupNoticeTests).
+        Assert.Equal(FirstVisitOutcome.NotOffered, outcome);
         Assert.True(string.IsNullOrEmpty(rig.Identity.Symbol));
         Assert.Empty(rig.Store.State.MarketBars);
         await rig.DataManager.DidNotReceive().RefreshDataAsync();
-        // Not silent: the Welcome screen gives no key, so the way to open a chart is said.
-        Assert.Contains("No chart is open. Press Alt+G for the Go bar to open one.", rig.Said);
-        Assert.DoesNotContain(rig.Said, s => s.StartsWith("Opened "));
     }
 
     [Fact]
@@ -239,12 +245,11 @@ public sealed class FirstVisitChartTests
         // opens the default chart or nothing, never a look-alike.
         var rig = new Rig(HostMode.Full, timeframes: new List<string> { "1h", "4h" });
 
-        bool opened = await rig.Orchestrator.OpenFirstVisitChartAsync();
+        var outcome = await rig.Orchestrator.OpenFirstVisitChartAsync();
 
-        Assert.False(opened);
+        Assert.Equal(FirstVisitOutcome.NotOffered, outcome);
         Assert.True(string.IsNullOrEmpty(rig.Identity.Symbol));
         await rig.DataManager.DidNotReceive().RefreshDataAsync();
-        Assert.Contains("No chart is open. Press Alt+G for the Go bar to open one.", rig.Said);
     }
 
     [Fact]
@@ -254,9 +259,9 @@ public sealed class FirstVisitChartTests
         rig.Store.Dispatch(new SetIdentityAction(new ChartIdentity
             { Market = "Crypto", Provider = "Binance", Symbol = "ETHUSDT", Timeframe = "4h" }));
 
-        bool opened = await rig.Orchestrator.OpenFirstVisitChartAsync();
+        var outcome = await rig.Orchestrator.OpenFirstVisitChartAsync();
 
-        Assert.False(opened);
+        Assert.Equal(FirstVisitOutcome.None, outcome);
         Assert.Equal("Binance", rig.Identity.Provider);
         Assert.Equal("ETHUSDT", rig.Identity.Symbol);
         Assert.Equal("4h", rig.Identity.Timeframe);

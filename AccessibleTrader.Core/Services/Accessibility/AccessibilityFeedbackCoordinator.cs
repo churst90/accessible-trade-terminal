@@ -687,7 +687,9 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 _speechRouter.Speak("Loading history...", true);
             }
 
-            if (initStatusChanged && state.InitStatus == InitializationStatus.Ready)
+            // Not for the first-visit chart: the startup greeting names it, in one utterance.
+            if (initStatusChanged && state.InitStatus == InitializationStatus.Ready
+                && !FirstVisitDefaults.LoadingQuietly)
             {
                 var id = state.Identity;
                 string readyMsg = (!string.IsNullOrEmpty(id.Symbol) && !string.IsNullOrEmpty(id.Provider))

@@ -75,10 +75,14 @@ At the release (with Cody's go, together with the VPS):
 - [ ] Deploy by `DEPLOY.md`: chart proxy and the `/terminal/` and `/app/` redirects in both vhosts,
   `Accounts__Guests=true`, readiness on `/chart/healthz`, stop and disable `accessible-trader-demo`,
   site files, FAQ rows 9 and 12 and the nav, then `llms-full.txt` and docs, `latest.json` last.
-- [ ] Hear: the guest notice on arrival, F12 > General > Account as a guest and signed in, the
-  "guest chart is full" sign-in page.
+- [ ] Hear: the first-visit greeting (one sentence after load, focus on the chart; does the
+  chart's focus announcement cut it off?), a reload (focus on the chart, no double speech), F12 > General >
+  Account as a guest and signed in, the "guest chart is full" sign-in page, `PROV coinbase` in the Go
+  bar on the website.
 
 Not verified:
+- The status line cuts a long sentence off at 1280 wide (the first-visit greeting ends "Press F12
+  for Settings to"); speech has the whole sentence. Wrap it, or leave it? Low-vision readers only.
 - Load: 40 guests at once was not tried. Chart bars are now shared and warmed (`SharedBarCache`,
   `HostedBarWarmer`, 2026-12-26) and Twelve Data chart fetches hold to one server-wide budget, so
   many visitors on the same charts cost the venues little. Still open: memory per circuit (not

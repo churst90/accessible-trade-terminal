@@ -23,6 +23,35 @@ namespace AccessibleTrader.Core.Services
         /// <summary>Said when the first-visit chart is not on offer and the Welcome screen stays.</summary>
         public const string NotOpenedSentence = "No chart is open. Press Alt+G for the Go bar to open one.";
 
+        /// <summary>
+        /// True while the first-visit chart loads, so its "Ready." is not said: the startup
+        /// greeting names the chart instead, as one utterance (accessibility lead 2026-12-26;
+        /// three assertive lines inside 23 ms left only the last one heard). Async-local, so it
+        /// covers that load's own call chain and nothing another circuit is doing.
+        /// </summary>
+        public static bool LoadingQuietly => _quiet.Value;
+        private static readonly AsyncLocal<bool> _quiet = new();
+
+        /// <summary>Marks the current call chain as the first-visit load until disposed.</summary>
+        public static IDisposable QuietLoad()
+        {
+            _quiet.Value = true;
+            return new Unquiet();
+        }
+
+        private sealed class Unquiet : IDisposable
+        {
+            public void Dispose() => _quiet.Value = false;
+        }
+
+        /// <summary>The sentence the greeting opens with, or null when there is nothing to say.</summary>
+        public static string? SentenceFor(FirstVisitOutcome outcome) => outcome switch
+        {
+            FirstVisitOutcome.Opened     => OpenedSentence,
+            FirstVisitOutcome.NotOffered => NotOpenedSentence,
+            _ => null,
+        };
+
         private static string Norm(string? s) =>
             new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
 
@@ -35,5 +64,17 @@ namespace AccessibleTrader.Core.Services
             var n = Norm(Symbol);
             return symbols.FirstOrDefault(s => Norm(s) == n);
         }
+    }
+
+    /// <summary>What a first visit did. Said by the startup greeting, not by the orchestrator.</summary>
+    public enum FirstVisitOutcome
+    {
+        /// <summary>Nothing to say: a chart was already open, or the load failed (the data path
+        /// says that itself).</summary>
+        None,
+        /// <summary>The default chart opened and has bars.</summary>
+        Opened,
+        /// <summary>The default chart is not on offer here; the Welcome screen stays.</summary>
+        NotOffered,
     }
 }
