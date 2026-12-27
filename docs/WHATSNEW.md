@@ -10,8 +10,17 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
-- **A first visit opens Bitcoin.** With no saved session, the chart opens on Bitcoin against USDT
-  at Bitstamp, daily, loaded, on the desktop app and on the website, and you hear which chart it
+- **Backtest drawdown the way TradingView measures it.** A Pine strategy backtested under
+  TradingView's rules now shows and says TradingView's own maximum drawdown, as a percent and an
+  amount, so it matches the Strategy Tester. Under the terminal's rules, and for Builder and C#
+  strategies, the drawdown is the terminal's, measured at each bar's close, as before.
+- **Backtests say when they sized from notional equity.** When a Builder strategy risks a percent
+  per trade, the backtest sizes those trades from the strategy's notional equity, not the starting
+  capital. The Results now say so, for example "Sized from notional equity 10,000."
+- **The status line wraps.** A long message at the bottom of the screen now wraps onto a second line
+  instead of being cut off.
+- **A first visit opens Bitcoin.** With no saved session, the chart opens on Bitcoin against the
+  US dollar (BTC/USD) at Bitstamp, daily, loaded, on the desktop app and on the website, and you hear which chart it
   opened and that Alt+G opens another, in one sentence, with the chart focused. If you have a saved
   session it comes back as before, and the chart now has focus, so the arrows work at once. The website's old demo mode is gone.
 - **Charts on the website open faster and share the load.** When someone has opened a chart

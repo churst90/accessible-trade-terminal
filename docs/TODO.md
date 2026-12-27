@@ -81,8 +81,10 @@ At the release (with Cody's go, together with the VPS):
   bar on the website.
 
 Not verified:
-- The status line cuts a long sentence off at 1280 wide (the first-visit greeting ends "Press F12
-  for Settings to"); speech has the whole sentence. Wrap it, or leave it? Low-vision readers only.
+- [x] The status line wraps (Cody 2026-12-27, branch `small-220`): checked in Chromium at 1280x800
+  (two lines) and 390x844 (five lines, the chart gives up the room). Not seen by Cody. The website
+  screenshot of the first visit (`att-website-prep/2.20.0/screenshots/01`) shows the old BTCUSDT
+  chart and the cut-off line: retake it.
 - Load: 40 guests at once was not tried. Chart bars are now shared and warmed (`SharedBarCache`,
   `HostedBarWarmer`, 2026-12-26) and Twelve Data chart fetches hold to one server-wide budget, so
   many visitors on the same charts cost the venues little. Still open: memory per circuit (not
@@ -92,8 +94,8 @@ Not verified:
 - A guest who signs in starts on the account's setup; the guest's setup is not carried over (by
   design, not asked of Cody).
 - Done 2026-12-26 (not heard): the demo head is removed, and a first visit opens Crypto, Bitstamp,
-  BTC/USDT, 1d, loaded, in every mode (a saved session still wins). Ask Cody: Bitstamp's BTC/USDT is
-  the USD book (`BitstampProvider.ToBitstampPair` maps USDT to usd). Say so in the title, or change it?
+  1d, loaded, in every mode (a saved session still wins). Cody 2026-12-27: BTC/USD, named so
+  (branch `small-220`): "Opened BTC USD on Bitstamp, daily chart." Not heard.
 
 Pine Script on the website (Cody 2026-12-26: signed-in users only, later; "dangerous, be diligent").
 Nothing built. Before it is turned on it needs, each with a test that a runaway script is stopped:
@@ -153,7 +155,8 @@ Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two g
 
 - [x] The rest of `strategy.*`'s values (statistics, trade percents, run-up and drawdown, liquidation price, `default_entry_qty`) and six backtest rules found on the way (`close_entries_rule`, sizing with a percent commission, a modified entry, pyramiding when given, the mark on the tick, closes for entries not yet filled). Probes s1, s2 and p5 agree with TradingView on every bar and every closed trade but one label (CHANGES, STRATEGY_DESIGN 7.2 items 24 to 31).
 - [ ] To hear: a Pine strategy that plots `strategy.max_drawdown` and `strategy.closedtrades.max_runup(strategy.closedtrades - 1)`, backtested on the Pine Script tab. Nothing new is spoken; the plots are read like any other.
-- [ ] Decide with Cody: under TradingView's rules, should the backtest Results' "Max drawdown" show TradingView's figure (`strategy.max_drawdown_percent`, from the peak of equity with open loss) instead of the terminal's own (sampled equity)? They can differ.
+- [x] Decided by Cody 2026-12-27, built on branch `small-220`: under TradingView's rules the Results' "Max drawdown" is TradingView's (`strategy.max_drawdown_percent`, then the amount), said "as TradingView measures it"; terminal rules keep the terminal's. One number per run. To hear: any Pine strategy backtested under each fill rule. A Builder backtest sized from notional equity says "Sized from notional equity 10,000." under its Results (to hear too).
+- [ ] Accessibility lead review of the `small-220` wording (the drawdown label and sentence, the sizing line, the BTC/USD greeting, the wrapping status line): not run on the branch.
 - [x] Probed 2026-12-26 (p6, p7, p8a to p8e, fixtures 10 to 16): a modified entry larger than the position; a cash-per-contract commission in percent sizing; drawdown and run-up with an intrabar entry and `process_orders_on_close`. All agree now; seven rules fixed (CHANGES).
 - [ ] Open: TradingView's `max_runup_percent` once the equity is below zero (p7 from 2025-02-10 08:00: 75.83 where ours keeps 52.31). Brute-force search over run-up, equity, peak and trough found no formula. A probe that falls below zero sooner and climbs back might show it.
 - [ ] Not probed: a trade opening and closing at one open with slippage; whether exit limits round to their price or better as entry limits do; resting entries in a reversal sized when given; a flat position with an opposite entry waiting; s2's trade 395 names its reversal's two entries the other way round from TradingView (same numbers).

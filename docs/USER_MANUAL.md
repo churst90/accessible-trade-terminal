@@ -5680,9 +5680,15 @@ later half of the loaded data, and **Clear range** removes them. Press **Run Bac
 It runs with take-profit, stop and volume-profile replay on. A status line says how it went.
 The size of each trade comes from the strategy itself; Starting Capital is the account balance
 that percent-of-equity sizing, return and drawdown are measured from, and the field says so.
+A strategy that risks a percent of equity per trade is sized from its own notional equity
+(the outline's "Notional equity: 10,000"), not from Starting Capital, so a backtest sizes it the
+same way however much capital you enter; the Results then add a line saying so, for example
+"Sized from notional equity 10,000."
 The Results show Trades, Win Rate, Total P&L, "Max Drawdown, including open trades" (a loss
 still open at a bar's close counts), Sharpe Ratio and Bars used
-(warm-up, evaluated, and one close-out bar). If there are trades, a **Trade Log** you can
+(warm-up, evaluated, and one close-out bar). A drawdown limit in the outline ("close everything
+and take no more entries for good") counts closed equity only, as TradingView's
+`strategy.risk.max_drawdown` does: a loss on a trade still open does not trip it. If there are trades, a **Trade Log** you can
 expand is a table with the columns Entry (date and time), Side, Entry $, Exit $, P&L and
 Exit Reason. Because the whole feature is experimental, read those numbers as a study of
 the rules, not a promise.
@@ -5723,12 +5729,12 @@ hear "Saved {name}." or "Updated {name}." and focus stays on Save) and **Run bac
 the source in the box, saved or not, over every bar loaded on the chart; focus stays on the button,
 which reads "Running backtest..." until it finishes, and then you hear one sentence, for example
 "Backtest complete. 6 trades, 100.0 percent profitable, net profit 30.00, maximum drawdown 0.0
-percent including open trades." The capital, order size and costs come from the script's own
+percent, as TradingView measures it." The capital, order size and costs come from the script's own
 `strategy()` line, as on TradingView; the Builder's backtest settings do not apply. The **Results**
-show Trades, Percent profitable, Net profit, Max drawdown (including open trades), Profit factor, Bars
+show Trades, Percent profitable, Net profit, Max drawdown, Profit factor, Bars
 used, Tick size and the fill rules used, then any **Notes** (for example an entry skipped for "not
 enough funds") and the **Trade Log** table, or "No trades.". Notes are not spoken, so when a run has
-any, the sentence ends with how many: "... including open trades. 1 note." The note every run
+any, the sentence ends with how many: "... as TradingView measures it. 1 note." The note every run
 carries, that live stops and targets are sent as market orders, is not counted. The backtest knows
 the chart's symbol, so `syminfo.ticker`, `syminfo.currency` and `strategy.account_currency` read it, and
 a request that names the chart's own symbol (`request.security("BTCUSDT", "D", close)` on BTCUSDT)
@@ -5754,8 +5760,11 @@ the list if it saves that file.
 
 A script can read its own results while it runs, as on TradingView: `strategy.max_drawdown`, the
 `strategy.avg_*` values, each trade's `max_runup`, `max_drawdown` and `profit_percent`, and the rest
-of `strategy.*`. Under TradingView's fill rules they are measured as TradingView measures them; the
-Results' **Max drawdown** is the terminal's own measure and can differ from `strategy.max_drawdown_percent`.
+of `strategy.*`. Under TradingView's fill rules they are measured as TradingView measures them, and
+the Results' **Max drawdown** is TradingView's own, `strategy.max_drawdown_percent` and then the amount:
+"Max drawdown, as TradingView measures it: 5.00%, 50.00". TradingView counts a dip inside a bar
+while a trade is open. Under the terminal's fill rules it is the terminal's measure, taken at each
+bar's close: "Max drawdown, including open trades", and the sentence ends "including open trades".
 `close_entries_rule` "FIFO" (the default) and "ANY" are both followed.
 
 **A running strategy belongs to the chart it was started on**: its venue, symbol and
@@ -6928,7 +6937,7 @@ or hold your keys on a shared server: API Keys, custom indicators and scripts, s
 analyst, plugins and updates.
 
 **As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
-tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against USDT on Bitstamp, daily, and puts focus on
+tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against the US dollar (BTC/USD) on Bitstamp, daily, and puts focus on
 it. You hear one sentence: which chart opened, that Alt+G opens another, that you are a guest,
 how long your setup is kept, and that F12 opens Settings, where you can sign in. The Go bar names
 a venue that only the desktop app offers: "Coinbase is not on the website. Use the desktop app

@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Four small items Cody approved for 2.20** (2026-12-27; not deployed, not heard). One commit
+  on branch `small-220`. (1) **Drawdown under TradingView's rules.** A Pine backtest run under
+  TradingView's fill rules now shows and says TradingView's own max drawdown: the Results line reads
+  "Max drawdown, as TradingView measures it: 5.00%, 50.00" (percent, then the money amount) and the
+  spoken summary ends "maximum drawdown 5.0 percent, as TradingView measures it." The figure is
+  `strategy.max_drawdown_percent` from the simulated broker, which marks the account at every point
+  of each bar's path, so a dip inside a bar counts. Runs under the terminal's rules (and every
+  Builder and C# backtest) keep the terminal's measure, marked at each bar's close, and say
+  "including open trades" as before. One drawdown number per run. `PineBacktestReport` gained
+  `MaxDrawdownAmount` (NaN under terminal rules). (2) **Sized from notional equity.** A Builder
+  backtest whose risk-percent entries were sized from the strategy's notional equity (not the
+  backtest's starting capital) says so under its Results: "Sized from notional equity 10,000."
+  (`BacktestSizing`, set by the coordinator from the instance the backtest ran, so the SDK's released
+  `BacktestResult` is unchanged). Entries sized by fixed quantity, cash risk, or percent of equity
+  (which use the run's own equity) give no line. Caveat: a strategy run as a spec, not an outline,
+  still sizes from a connected account's balance once one has reported it (old behaviour, unchanged);
+  the line follows what it did. (3) **First visit opens BTC/USD.** `FirstVisitDefaults.Symbol` is
+  "BTC/USD", Bitstamp's busy book (its BTC/USDT book trades about 1 BTC a day, and the provider
+  already sent a "BTCUSDT" chart to the USD book), so the greeting is "Opened BTC USD on Bitstamp,
+  daily chart. Press Alt+G for the Go bar to open another." and the tab reads "BTCUSD 1d". A venue
+  listing only BTCUSDT is not a stand-in. (4) **The status line wraps.** A long sentence (the
+  first-visit greeting ended "Press F12 for Settings to" at 1280 wide) now wraps; the strip grows in
+  the page's flow, taking room from the chart rather than covering it. Checked in Chromium: at
+  1280x800 the guest greeting takes two lines (strip 44 px), at 390x844 five lines (99 px), no
+  sideways scroll. New guards: `PineStrategyDrawdownTests`, `BacktestSizingTests`,
+  `StatusBarWrapsTests`, a Builder Results test in `StrategiesPineTabTests`; the first-visit tests
+  now offer BTCUSDT first so a loose match would take it. Sabotaged in Debug and Release (see TODO).
+  Accessibility lead review: not yet run.
+
 - **Demo mode removed; a first visit opens Bitcoin** (2026-12-26, Cody's decision; not deployed, not
   heard). Two commits. (A) `--demo`, `Demo:Enabled`, `HostMode.Demo`, `IsDemo`, the `/app/` path base,
   the demo content-security policy, the demo allow-lists and every demo branch are gone; `DemoPolicy`
@@ -11,7 +40,7 @@ All notable changes to this project will be documented in this file.
   not on the website. Use the desktop app for it." The switches are ignored, so an old service unit still starts (guard test
   `RetiredDemoSwitchIntegrationTests`). The demo tests are removed or moved to `HostedPolicyTests`;
   the `WebApplicationFactory` users take `WebHostEntryPoint`. (B) A first visit (no saved session) opens
-  Crypto / Bitstamp / BTC/USDT / 1d, loaded, in every mode: `FirstVisitDefaults` is the one place, and
+  Crypto / Bitstamp / BTC/USDT / 1d (BTC/USD since 2026-12-27, see the entry above), loaded, in every mode: `FirstVisitDefaults` is the one place, and
   `AppStartupService` step 10b calls `OpenFirstVisitChartAsync` only when nothing was resumed. If the
   venue is missing or lists no BTCUSDT, the Welcome screen stays and nothing is loaded. A chart opened
   this way is said ("Opened BTC USDT on Bitstamp, daily chart. Press Alt+G for the Go bar to open
