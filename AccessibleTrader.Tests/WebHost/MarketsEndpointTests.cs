@@ -59,6 +59,7 @@ public sealed class MarketsEndpointTests : IDisposable
         // Nothing about a visitor or the fetch's errors goes out: only the page's words.
         Assert.False(brief.TryGetProperty("sources", out _));
         Assert.Equal(4, brief.GetProperty("calendar").GetArrayLength());
+        Assert.Equal(MarketsMarketPages.Ids, brief.GetProperty("markets").EnumerateArray().Select(m => m.GetProperty("id").GetString()!).ToArray());
     }
 
     [Fact]

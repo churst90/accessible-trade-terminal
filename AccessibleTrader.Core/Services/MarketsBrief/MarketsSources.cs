@@ -71,7 +71,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 "The Secured Overnight Financing Rate (SOFR), and the effective federal funds rate with the Federal Reserve's target range.",
                 "https://www.newyorkfed.org/privacy/termsofuse"),
             new("source-ecb", "ECB", "European Central Bank",
-                "The deposit facility rate, the euro short-term rate (€STR), and the 2-year and 10-year yields of the euro area's AAA-rated government bond curve.",
+                "The deposit facility rate, the euro short-term rate (€STR), and the 2-year and 10-year yields of the euro area's AAA-rated government bond curve, and the euro reference exchange rates for the US dollar, the pound, the yen and the Swiss franc.",
                 "https://www.ecb.europa.eu/services/disclaimer/html/index.en.html"),
             new("source-bank-of-england", "Bank of England", "Bank of England",
                 "Bank Rate and the Sterling Overnight Index Average (SONIA).",
@@ -127,6 +127,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 new("ecb-estr", "ECB", EcbCredit, new Uri(ecb("EST/B.EU000A2X2A25.WT")), s => MacroReaders.Ecb(Text(s), MacroIds.Estr)),
                 new("ecb-2y", "ECB", EcbCredit, new Uri(ecb("YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y")), s => MacroReaders.Ecb(Text(s), MacroIds.Ea2Y)),
                 new("ecb-10y", "ECB", EcbCredit, new Uri(ecb("YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y")), s => MacroReaders.Ecb(Text(s), MacroIds.Ea10Y)),
+                // One file for the four currencies the forex page names; the reader splits it by currency.
+                new("ecb-exr", "ECB", EcbCredit, new Uri(ecb("EXR/D.USD+GBP+JPY+CHF.EUR.SP00.A")), s => MacroReaders.EcbExchangeRates(Text(s))),
                 new("boe", "Bank of England", BankOfEnglandCredit,
                     new Uri("https://www.bankofengland.co.uk/boeapps/database/_iadb-FromShowColumns.asp?csv.x=yes&Datefrom="
                         + from.ToString("dd/MMM/yyyy", CultureInfo.InvariantCulture)

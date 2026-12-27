@@ -191,11 +191,11 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   accessibility lead before and after. In progress in `Github/att-website-prep/markets/prototype/`:
   `/big-picture` (sections 1 to 4 and the dollar reviewed twice, no must-fix left; sections 5 and 6
   built 2026-12-27, reviewed before and after: no must-fix; both should-fixes done) and the home band "Today in
-  the markets" (reviewed). Not built: `/markets` (waits for the market pages), the nav row. `/sources` built 2026-12-27;
+  the markets" (reviewed). `/markets` built with the market pages (below); the nav row is a deploy step. `/sources` built 2026-12-27;
   `/calendar` built 2026-12-27 with its `.ics` at `/chart/api/markets/calendar.ics`; both await the
   lead's after review.
-- [ ] **Deploy (with the release):** the nav item "Markets" (to `/big-picture` until `/markets`
-  exists) is set in the live `config.php`, not in the files prepared here.
+- [ ] **Deploy (with the release):** the nav item "Markets" (to `/markets`) is set in the live
+  `config.php`, not in the files prepared here.
 - [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed
   the site may show (FRED's website terms not checked) would fill it.
 - [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
@@ -210,7 +210,13 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the
   query needs fixing. Record each answer as a fixture in place of the hand-made one.
 - [ ] Big picture section 7's oil (EIA key), and the Chicago Fed's index in section 6 if it agrees.
-- [ ] The five market pages.
+- [ ] The five market pages and the `/markets` hub: Core (`MarketsMarketPages`, `ecb-exr`) and the
+  site files built 2026-12-27 in `att-website-prep/markets/prototype/` (`includes/market.php`, one
+  file per market, `includes/markets.php`, the shared `markets-coming-up.php`). To do: render at
+  320 px, the accessibility lead's after review, a screen reader pass on one page; on 2026-12-28 the
+  first live `ecb-exr` answer (record it as the fixture in place of the hand-made one).
+- [ ] Early closes (1:00 p.m. US Eastern) on the stocks and indices pages: not listed until a rule is
+  checked against the New York Stock Exchange's own list.
 - [ ] Account pieces (Follow this market, Today for you, email settings), then the email.
 - [ ] **Cody:** the Brevo API key and a postal address, before the email stage.
 

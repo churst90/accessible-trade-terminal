@@ -19,7 +19,10 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   figure comes out, two US leading indicators (the yield curve and the Sahm rule), and the dollar. The calendar page lists, week by week, when the US
   inflation, producer price, jobs and growth figures come out and when the central banks decide, with the previous
   and the new figure in words; your own calendar app can follow it from one address. Every figure
-  comes straight from its publisher, and the sources page credits each one.
+  comes straight from its publisher, and the sources page credits each one. A page for each of
+  stocks, crypto, forex, bonds and indices says what that market is, whether it is open now and when
+  it next opens or closes for a holiday, the latest bond yields or euro exchange rates in words, what
+  moves it, and which venues the app can trade it with.
 - **Pine Script indicators on the website.** The website's chart now runs Pine Script v5 and v6
   indicators and libraries, the same as the desktop app. Press Alt+Comma, or the Indicators button
   on the toolbar, for the **Pine Script indicators** window: paste a script, check it, save it and

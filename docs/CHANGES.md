@@ -89,6 +89,23 @@ All notable changes to this project will be documented in this file.
   releases and GDP and PPI are Medium there. Both now take every release they name; "Coming up" on
   the home page still keeps to the major ones, as planned. Every earlier test built its own events,
   so a new one reads the shipped data (red before the fix; 2 sabotages red, Debug and Release).
+  Then the five market pages and the `/markets` hub (site files in `att-website-prep`, not live).
+  `MarketsMarketPages` (`markets` in `/chart/api/markets`) gives each page its changing words:
+  whether US stock markets are open now or when they next open, skipping weekends and holidays, in
+  US Eastern and UTC, worked out per request from the clock; regular hours, with the UTC times after
+  a US clock change named from its first trading day; the next six days US stock markets are closed,
+  with the exchange's names and "(observed)" for a holiday kept on another day (a Saturday New Year's
+  Day closes no day); whether the currency market is open or when it opens again; for bonds the US
+  Treasury yields, their move in percentage points and the curve's shape, and the euro area's
+  10-year; for forex the ECB's euro reference rates for the dollar, pound, yen and Swiss franc (a new
+  `ecb-exr` request to the ECB) and the Fed's broad dollar index; the next two "Coming up" items; and
+  credits for only the publishers whose sentences are shown. The pages share one outline (What it
+  is, Today in words, Hours and holidays, What moves it, Trading it in Accessible Trade Terminal,
+  Words to know), as the accessibility lead decided before any markup. Early closes are not listed:
+  no rule has been checked against the exchange's own list, so the page says they exist and links
+  the New York Stock Exchange's calendar. 8 tests, 10 sabotages red (Debug and Release).
+  **Caveat: the `ecb-exr` reader is tested on a hand-made file only**; its first live answer is the
+  check.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

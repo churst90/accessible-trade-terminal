@@ -58,6 +58,36 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         }
 
         /// <summary>
+        /// The ECB's euro reference rates (the EXR flow, one file for several currencies): each row's
+        /// CURRENCY column says which series it is. Currencies not asked for are left out.
+        /// </summary>
+        public static IReadOnlyList<MacroSeries> EcbExchangeRates(string csv)
+        {
+            var ids = new Dictionary<string, string>
+            {
+                ["USD"] = MacroIds.EurUsd,
+                ["GBP"] = MacroIds.EurGbp,
+                ["JPY"] = MacroIds.EurJpy,
+                ["CHF"] = MacroIds.EurChf,
+            };
+            var points = new Dictionary<string, List<MacroPoint>>();
+            using var records = MacroCsv.Records(new StringReader(csv)).GetEnumerator();
+            if (!records.MoveNext()) return Array.Empty<MacroSeries>();
+            var header = records.Current;
+            int currencyCol = IndexOf(header, "CURRENCY"), dateCol = IndexOf(header, "TIME_PERIOD"), valueCol = IndexOf(header, "OBS_VALUE");
+            if (currencyCol < 0 || dateCol < 0 || valueCol < 0) return Array.Empty<MacroSeries>();
+            while (records.MoveNext())
+            {
+                var r = records.Current;
+                if (r.Count > Math.Max(currencyCol, Math.Max(dateCol, valueCol))
+                    && ids.TryGetValue(r[currencyCol], out var id)
+                    && TryDay(r[dateCol], "yyyy-MM-dd", out var day))
+                    Add(points, id, day, Number(r[valueCol]));
+            }
+            return Build(points);
+        }
+
+        /// <summary>
         /// Bank of England database CSV ("DATE,IUDSOIA,IUDBEDR", dates like "01 Dec 2026"). SONIA and
         /// Bank Rate. SONIA is published the next working day, so its newest row is often blank.
         /// </summary>

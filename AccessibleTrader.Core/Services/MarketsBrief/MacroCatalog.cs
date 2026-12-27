@@ -75,6 +75,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string EaGdp = "ea.gdp";
 
         public const string DollarBroad = "fx.dollar.broad";
+        /// <summary>The ECB's euro reference rates: how many of each currency one euro buys.</summary>
+        public const string EurUsd = "fx.eur.usd";
+        public const string EurGbp = "fx.eur.gbp";
+        public const string EurJpy = "fx.eur.jpy";
+        public const string EurChf = "fx.eur.chf";
         public const string Wti = "oil.wti";
         public const string Brent = "oil.brent";
     }

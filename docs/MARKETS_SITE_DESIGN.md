@@ -77,12 +77,12 @@ A short hub: the big picture's three sentences with a link to the full page; the
 list of links, each with one line saying what that market is; the next three calendar items with a
 link to the calendar. Added to the site's navigation as **Markets**, after Home.
 
-Decided 2026-12-27 (accessibility lead): the hub waits for the market pages. A hub of "coming soon"
-lines gives a screen reader user a page to land on and leave with nothing, and repeats the home
-band. Until a market page exists, the nav item **Markets** goes to `/big-picture`. When the hub is
-built it reuses the home band's include (no drift), links each market by its name alone with the
-one line after the link in the same list item, and keeps "See the big picture", "Full economic
-calendar" and "Data sources and credits" as the link texts.
+Decided 2026-12-27 (accessibility lead): the hub waited for the market pages, and is built with
+them (`includes/markets.php`): h1 **Markets** with no kicker and a lead; h2 **The five markets**, a
+list where each item is the market's name as the link and one line after it in the same item (a
+colon, never a dash); then the home band's include itself (no drift); then h2 **More on the
+markets** with "See the big picture", "Full economic calendar" and "Data sources and credits". No
+"On this page" list: the page is short. The nav item **Markets** goes to `/markets` once deployed.
 
 ### The big picture (`/big-picture`)
 
@@ -186,17 +186,10 @@ each one actually led markets, and that becomes a research page nobody else has.
 
 ### The five market pages (`/stocks`, `/crypto`, `/forex`, `/bonds`, `/indices`)
 
-Fixed headings on each:
-1. **What it is:** a short plain-language paragraph.
-2. **Today, in words:** one or two sentences, daily, from data we may show.
-3. **Hours and holidays:** when it trades, early closes, the next holiday ("crypto never closes").
-4. **What moves it:** the calendar releases and big picture sections that matter for this market,
-   linked (bonds: the yield curves; forex: the central bank rates; all: the Fed).
-5. **Trading it in Accessible Trader:** the venues the terminal supports for it, and "Open on the
-   chart".
-6. **Learn more:** the terms that matter for this market, and research write-ups about it.
-
-With an account, each page has **Follow this market** (it feeds the morning email).
+Fixed headings on each (names and ids final, see "How the five pages are built" below): **What it
+is**, **Today in words**, **Hours and holidays**, **What moves it**, **Trading it in Accessible Trade
+Terminal**, **Words to know**. With an account, a seventh, **Follow this market** (it feeds the
+morning email).
 
 What "Today" can say differs by market, and the pages do not pretend otherwise:
 - **Bonds:** the best one. US Treasury yields are public domain: "The 10-year yield is 4.21%, up
@@ -210,6 +203,84 @@ What "Today" can say differs by market, and the pages do not pretend otherwise:
 
 Pages for single things (Bitcoin, the euro, one company) wait until these five show whether people
 use them.
+
+#### How the five pages are built (decided 2026-12-27, before markup; built the same day)
+
+One include (`includes/market.php`) draws all five from one fixed outline, so a screen reader user
+who learns one page knows them all. Each page file (`includes/stocks.php` and so on) only sets
+`$market`. The outline, from the accessibility lead's before-markup review:
+
+- Kicker "Markets", h1 the market's name, a lead sentence; then the site's "On this page" list
+  (`nav.page-toc`), drawn from the same array as the h2s so the two cannot drift.
+- h2s with fixed ids, same order on every page: **What it is** (`what-it-is`), **Today in words**
+  (`today`), **Hours and holidays** (`hours`), **What moves it** (`what-moves-it`), **Trading it in
+  Accessible Trade Terminal** (`trading-it`), **Words to know** (`words-to-know`). "Terms" was the
+  first name; it clashes with the site's Terms of use page, so **Words to know**. When the figures
+  are more than two days old, the Today heading on forex and bonds says **Latest figures** (the id
+  stays `today`). An empty section keeps its heading and says why in a sentence.
+- h3s: **Coming up** inside Today (the home band's markup, from one shared partial
+  `includes/markets-coming-up.php`, left out when empty, at most two items); **In the desktop app**
+  and **On the website** inside Trading it.
+- The words that never change (what it is, what moves it, the venues, the words to know) live in
+  `market.php`; everything dated comes from the chart server in `/chart/api/markets` as `markets`
+  (`MarketsMarketPages` in Core), already in words. The clock sentences (open now, next open) are
+  worked out per request from the real clock, not from the 22:30 UTC snapshot.
+
+What each section holds:
+
+- **Today in words**, every figure dated (the snapshot is built at 22:30 UTC, after the US close, so
+  a sentence names its day rather than "today"):
+  - Bonds: the US 10-year Treasury yield on its newest day and its move from the day before in
+    percentage points; the 2-year and 3-month yields when dated the same day; the curve's shape
+    (`BigPictureWording.YieldCurve`); the euro area's AAA 10-year (ECB). With no figures, the page
+    says the figures are not available.
+  - Forex: whether the currency market is open now or when it opens again; the ECB's euro reference
+    rates for the US dollar, pound, yen and Swiss franc on their newest day (a rate missing that day
+    is left out, never shown from an older day), the euro's move against the dollar, and the Fed's
+    broad dollar index. `ecb-exr` is a new request to the ECB we already credit; **the reader is
+    tested on a hand-made file only; its first live answer (2026-12-28) is the check.**
+  - Stocks and indices: whether US stock markets are open now, or when they next open (skipping
+    weekends and holidays), in US Eastern with UTC. No prices or index levels (licensed), and the
+    page says so.
+  - Crypto: crypto markets trade every day, around the clock; no prices on this page until
+    Bitstamp's or Kraken's terms allow it.
+  - Coming up: stocks, crypto and indices the next two high-importance US releases; forex and bonds
+    the central banks' decisions too.
+  - Credits: only the publishers whose sentences are on the page, then one "Data sources and
+    credits" link, at the end of Today.
+- **Hours and holidays**: stocks and indices give regular hours in US Eastern and UTC, and when the
+  US clocks change within three weeks, the UTC times from the first trading day after the change.
+  Then a table, as the calendar's (scroll box named by its caption, Day as the row header with a
+  `time` element, then Holiday): the next six weekdays US stock markets are closed, with the
+  exchange's names and "(observed)" when a fixed-date holiday is kept on another day. A Saturday New
+  Year's Day closes no day (NYSE trades on 31 December). **Early closes are not listed**: no rule
+  has been checked against the exchange's published list, so the page says early closes exist (1:00
+  p.m. US Eastern) and links "New York Stock Exchange holidays and trading hours". Bonds: in words,
+  with the link "SIFMA holiday recommendations", no list of our own. Forex: 5 p.m. US Eastern Sunday
+  to 5 p.m. Friday with UTC, thin around Christmas and New Year. Crypto: never closes; a venue can
+  pause for maintenance.
+- **What moves it**: a short list; each link names its target ("Central bank rates", "Yield curves",
+  "Inflation, jobs and growth", "The dollar" to the big picture's sections; "full economic
+  calendar" to `/calendar`, lower case inside a sentence; "Full economic calendar" in link lists).
+- **Trading it in Accessible Trade Terminal**: In the desktop app, the venues from the plugins'
+  declared market types, data-only providers marked "charts and data only", and a restriction note
+  inline in brackets where a venue does not serve everyone (Hyperliquid: the United States and
+  Ontario, from its plugin; MEXC: not officially available in the United States, from its plugin;
+  Binance.com: not available in the United States). Kalshi is left out (prediction markets). On the
+  website, what the chart shows without an account: crypto live from Binance, Bitstamp, Kraken and
+  MEXC, history from Gemini and Kraken Futures; stocks and currencies from Twelve Data, history
+  only; then "Use the Go bar to pick a market." and the link "Open the chart, which starts on
+  Bitcoin" (the chart has no symbol in its address). Indices and bonds: "The chart on this website
+  does not show indices (bonds). The desktop app does." and the link "Download Accessible Trade
+  Terminal for the desktop" (`DemoPolicy` has no Index or Bonds market).
+- **Words to know**: an intro sentence, then a definition list (`dl.mk-source`), the full term with
+  any abbreviation after it ("Basis point (bp)"), in the order a reader meets them.
+- Wording: currencies in words ("Japanese yen"), never a pair code in running text ("written
+  EUR/USD" only inside a definition); "percentage points" for changes in rates. **"%" is kept**
+  (the lead suggested "percent"): every other markets page uses it and screen readers say
+  "percent", so one spelling across the site.
+- Titles "Stocks", "Crypto", "Forex", "Bonds", "Indices" and "Markets" (the layout adds the site
+  name); each has its own meta description and a sitemap entry.
 
 ### Calendar (`/calendar`, `/chart/api/markets/calendar.ics`)
 
@@ -409,7 +480,9 @@ Board's LEI. Their terms forbid it or require a licence.
    site needs no new route; each event has a fixed UID so an app following it updates the event
    instead of adding a copy. The nav item Markets is set in the live `config.php`, so adding it is
    a deploy step for Cody (or with his go).
-5. The five market pages.
+5. The five market pages and the `/markets` hub. Core and the site pages built 2026-12-27 (see "How
+   the five pages are built"); to do: render at 320 px, the lead's after review, a screen reader
+   pass on one page.
 6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages).
 7. The email, once Cody adds the Brevo key and the postal address.
 8. Strategy Lab: how much each leading indicator actually led markets; a research page.

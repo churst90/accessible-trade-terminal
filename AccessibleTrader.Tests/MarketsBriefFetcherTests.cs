@@ -36,6 +36,7 @@ public class MarketsBriefFetcherTests
         if (u.Contains("DFR")) return Ok(Fixture("ecb_dfr.csv"));
         if (u.Contains("EST/")) return Ok(Fixture("ecb_estr.csv"));
         if (u.Contains("SR_2Y")) return Ok(Fixture("ecb_yc_2y.csv"));
+        if (u.Contains("EXR/")) return Ok(Fixture("ecb_exr_handmade.csv"));
         if (u.Contains("bankofengland")) return Ok(Fixture("boe_sonia_bankrate.csv"));
         if (u.Contains("bankofcanada")) return Ok(Fixture("boc_policy.json"));
         if (u.Contains("rba.gov.au")) return Ok(Fixture("rba_f1.csv"));
@@ -62,6 +63,7 @@ public class MarketsBriefFetcherTests
         Assert.Equal(4.25, result.Snapshot.Get(MacroIds.FedUpper)!.Latest!.Value.Value);
         Assert.Equal(2.75, result.Snapshot.Get(MacroIds.Boc)!.Latest!.Value.Value);
         Assert.Equal(5.04, result.Snapshot.Get(MacroIds.Us10Y)!.Latest!.Value.Value);
+        Assert.Equal(1.1736, result.Snapshot.Get(MacroIds.EurUsd)!.Latest!.Value.Value);
         Assert.Equal(4.0, result.Snapshot.Get(MacroIds.UsUnemployment)!.Latest!.Value.Value);
         Assert.Equal(332.748, result.Snapshot.Get(MacroIds.UsCpi)!.Latest!.Value.Value);
         Assert.Equal(339.57, result.Snapshot.Get(MacroIds.UsCoreCpi)!.Latest!.Value.Value);
