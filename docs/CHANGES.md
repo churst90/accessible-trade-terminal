@@ -29,7 +29,11 @@ All notable changes to this project will be documented in this file.
   of Australia, the BIS policy rates file for Japan, Switzerland and China, the US Treasury and the
   Fed's dollar index) is read into dated series, a blank or "ND" is a missing day and never zero, and
   a publisher that is down keeps yesterday's figures with their own dates. 13 tests on recorded files,
-  eight sabotages red. Nothing runs the fetch on a schedule yet and no page uses it. Caveat: the BIS
+  eight sabotages red. Also "Coming up" (the next US inflation, jobs or Fed date, or another central
+  bank's decision day for 2027, read from each bank's own page; a time is printed only where that page
+  states it, so the ECB, Bank of England, Bank of Japan and RBA are listed by day) and the saved
+  snapshot, which says "Figures last updated <date>" once it is more than two days old. 9 tests, seven
+  sabotages red. Nothing runs the fetch on a schedule yet and no page uses it. Caveat: the BIS
   API was down when checked, so its 4 MB bulk file is read instead (about 480 MB unzipped, streamed).
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody

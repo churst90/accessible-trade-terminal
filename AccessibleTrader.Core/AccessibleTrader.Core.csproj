@@ -41,6 +41,9 @@
     <!-- Pine Script built-ins: names, parameters, qualifiers and types (no descriptions) read from
          TradingView's v5 and v6 reference manuals. Used by the Pine binder (docs/PINE_SCRIPT_DESIGN.md). -->
     <EmbeddedResource Include="Resources/PineScript/pine-builtins.json" />
+    <!-- Central banks' 2027 rate decision days for the website's "Coming up" (not the Fed's: those
+         are in the US events seed). Read from each bank's page; see the file's note. -->
+    <EmbeddedResource Include="Resources/MarketsBrief/central_bank_meetings.json" />
   </ItemGroup>
 
   <ItemGroup>

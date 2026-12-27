@@ -1,0 +1,109 @@
+{
+ "note": "Central bank rate decision days for 2027 (the day the decision is announced), read from each bank's own page on the date given. A time is kept only where the bank's page states it; otherwise the decision is listed by day only. The Fed's dates are not here: they come from the US events seed. The People's Bank of China publishes no list (its loan prime rate is set on the 20th, moved by Chinese holidays), so it is left out. Refresh before the last date passes.",
+ "banks": [
+  {
+   "id": "ecb",
+   "source": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "read": "2026-12-27",
+   "time": null,
+   "tz": "Europe/Berlin",
+   "time_source": null,
+   "dates": [
+    "2027-02-04",
+    "2027-03-18",
+    "2027-04-29",
+    "2027-06-10",
+    "2027-07-22",
+    "2027-09-09",
+    "2027-10-28",
+    "2027-12-16"
+   ]
+  },
+  {
+   "id": "boe",
+   "source": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates",
+   "read": "2026-12-27",
+   "time": null,
+   "tz": "Europe/London",
+   "time_source": null,
+   "dates": [
+    "2027-02-04",
+    "2027-03-18",
+    "2027-04-29",
+    "2027-06-17",
+    "2027-07-29",
+    "2027-09-16",
+    "2027-11-04",
+    "2027-12-16"
+   ]
+  },
+  {
+   "id": "boj",
+   "source": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "read": "2026-12-27",
+   "time": null,
+   "tz": "Asia/Tokyo",
+   "time_source": null,
+   "dates": [
+    "2027-01-22",
+    "2027-03-18",
+    "2027-04-28",
+    "2027-06-11",
+    "2027-07-22",
+    "2027-09-22",
+    "2027-10-29",
+    "2027-12-17"
+   ]
+  },
+  {
+   "id": "boc",
+   "source": "https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/",
+   "read": "2026-12-27",
+   "time": "09:45",
+   "tz": "America/Toronto",
+   "time_source": "09:45 confirmed on bankofcanada.ca/press/upcoming-events/",
+   "dates": [
+    "2027-01-27",
+    "2027-03-03",
+    "2027-04-28",
+    "2027-06-02",
+    "2027-07-21",
+    "2027-09-08",
+    "2027-10-27",
+    "2027-12-08"
+   ]
+  },
+  {
+   "id": "rba",
+   "source": "https://www.rba.gov.au/schedules-events/board-meeting-schedules.html",
+   "read": "2026-12-27",
+   "time": null,
+   "tz": "Australia/Sydney",
+   "time_source": null,
+   "dates": [
+    "2027-02-09",
+    "2027-03-23",
+    "2027-05-04",
+    "2027-06-22",
+    "2027-08-10",
+    "2027-09-28",
+    "2027-11-02",
+    "2027-12-14"
+   ]
+  },
+  {
+   "id": "snb",
+   "source": "https://www.snb.ch/en/services-events/digital-services/event-schedule",
+   "read": "2026-12-27",
+   "time": "09:30",
+   "tz": "Europe/Zurich",
+   "time_source": "09:30 press release, from the SNB time schedule",
+   "dates": [
+    "2027-03-18",
+    "2027-06-24",
+    "2027-09-23",
+    "2027-12-16"
+   ]
+  }
+ ]
+}

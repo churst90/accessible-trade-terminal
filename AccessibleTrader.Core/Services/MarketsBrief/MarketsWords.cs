@@ -18,6 +18,27 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public static string ShortDate(DateOnly day)
             => day.ToString("d MMMM", CultureInfo.InvariantCulture);
 
+        /// <summary>"Wednesday 27 January", a day in the calendar or "Coming up".</summary>
+        public static string Day(DateOnly day)
+            => day.ToString("dddd d MMMM", CultureInfo.InvariantCulture);
+
+        /// <summary>"Figures last updated 25 December 2026.", the lead when the snapshot is stale.</summary>
+        public static string LastUpdated(DateOnly day) => $"Figures last updated {Date(day)}.";
+
+        /// <summary>
+        /// "8:30 a.m. US Eastern (13:30 UTC)": every time on the pages, in the market's own clock and
+        /// UTC. When US Eastern falls on the day before <paramref name="localDay"/> (a decision in
+        /// Asia), it says so: "9:00 p.m. US Eastern the day before (02:00 UTC)".
+        /// </summary>
+        public static string Time(DateTime utc, DateOnly localDay)
+        {
+            utc = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+            var eastern = TimeZoneInfo.ConvertTimeFromUtc(utc, AccessibleTrader.Sdk.Models.ExchangeTime.UsEastern);
+            string clock = eastern.ToString("h:mm", CultureInfo.InvariantCulture) + (eastern.Hour < 12 ? " a.m." : " p.m.");
+            string before = DateOnly.FromDateTime(eastern) < localDay ? " the day before" : "";
+            return $"{clock} US Eastern{before} ({utc.ToString("HH:mm", CultureInfo.InvariantCulture)} UTC)";
+        }
+
         /// <summary>"4.21%" or "minus 0.10%", always two decimals, the way central banks and the
         /// Treasury publish rates (a policy rate can be below zero).</summary>
         public static string Percent(double value)

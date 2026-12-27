@@ -165,7 +165,15 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   request was made once by hand on 2026-12-27 and every full file read (the Bank of England's address
   moved; the ECB deposit rate asks for its last 20 changes because it has rows only on changes).
   Unverified: the RBA and BIS full files through `MarketsFetcher` (read by the reader tests, not live).
-- [ ] The snapshot file (save and load), central bank meeting dates for 2027 ("Coming up"), staleness.
+- [x] The snapshot file, "Coming up" and staleness (2026-12-27): `MarketsSnapshotFile` (saved by a
+  temporary file and a move; a damaged file reads as none; stale after two whole days, "Figures last
+  updated <date>"), `CentralBankMeetings` (2027 decision days for the ECB, Bank of England, Bank of
+  Japan, Bank of Canada, RBA and SNB from each bank's page; a time only where the page states it: the
+  Bank of Canada 9:45 and the SNB 9:30) and `ComingUp` (the US seed's inflation, jobs and Fed with the
+  other banks, soonest first). 9 tests, seven sabotages red. The People's Bank of China is left out
+  (no published list; its date moves with Chinese holidays).
+- [ ] **Before October 2027:** read the 2028 decision days into
+  `Resources/MarketsBrief/central_bank_meetings.json` (and the Fed's into the US seed).
 - [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
   its data licence; register a free EIA key (oil). Nothing waits on these.
 - [ ] WebHost daily refresh (hosted only), saved snapshot, `/chart/api/markets`.
