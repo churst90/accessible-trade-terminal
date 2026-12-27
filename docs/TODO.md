@@ -158,8 +158,14 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [x] Core wording (2026-12-27): `MarketsWords`, `BigPictureWording` (three sentences; the third is
   the US curve's shape until the Chicago Fed agrees), `WhatChanged` (home page items by fixed
   priority). 22 tests, five sabotages red.
-- [ ] Core readers (NY Fed, ECB, Bank of England, Bank of Canada, RBA, BIS, Treasury, Fed H.10) on
-  recorded samples; the snapshot file; central bank meeting dates for 2027 ("Coming up"); staleness.
+- [x] Core readers and the daily fetch (2026-12-27): `MacroReaders` (NY Fed, ECB, Bank of England,
+  Bank of Canada, RBA, BIS bulk file, Treasury, Fed H.10) on recorded files; `MarketsSources` (each
+  request, about 400 days back, with its credit line) and `MarketsFetcher` (one request at a time, a
+  32 MB cap, a failed publisher keeps its previous figures). 13 tests, eight sabotages red. Every
+  request was made once by hand on 2026-12-27 and every full file read (the Bank of England's address
+  moved; the ECB deposit rate asks for its last 20 changes because it has rows only on changes).
+  Unverified: the RBA and BIS full files through `MarketsFetcher` (read by the reader tests, not live).
+- [ ] The snapshot file (save and load), central bank meeting dates for 2027 ("Coming up"), staleness.
 - [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
   its data licence; register a free EIA key (oil). Nothing waits on these.
 - [ ] WebHost daily refresh (hosted only), saved snapshot, `/chart/api/markets`.

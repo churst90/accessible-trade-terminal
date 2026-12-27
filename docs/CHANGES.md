@@ -24,8 +24,13 @@ All notable changes to this project will be documented in this file.
   for permission), the accessibility lead's decisions were recorded before any markup, and the Core
   wording was built (`AccessibleTrader.Core/Services/MarketsBrief/`: numbers said in words with
   "minus" and "percentage points", the big picture's three sentences, and the home page's "What
-  changed" in a fixed priority order; 22 tests, five sabotages red). Nothing reads live data yet and
-  no page uses it.
+  changed" in a fixed priority order; 22 tests, five sabotages red). Then the readers and the daily
+  fetch: each publisher's own file (New York Fed, ECB, Bank of England, Bank of Canada, Reserve Bank
+  of Australia, the BIS policy rates file for Japan, Switzerland and China, the US Treasury and the
+  Fed's dollar index) is read into dated series, a blank or "ND" is a missing day and never zero, and
+  a publisher that is down keeps yesterday's figures with their own dates. 13 tests on recorded files,
+  eight sabotages red. Nothing runs the fetch on a schedule yet and no page uses it. Caveat: the BIS
+  API was down when checked, so its 4 MB bulk file is read instead (about 480 MB unzipped, streamed).
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

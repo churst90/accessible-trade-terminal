@@ -1,0 +1,105 @@
+using System.Net;
+using AccessibleTrader.Core.Services.MarketsBrief;
+
+namespace AccessibleTrader.Tests;
+
+/// <summary>
+/// The daily fetch with a fake network that serves the recorded files: every publisher asked once,
+/// one that fails keeps its previous figures, and nothing is read past the size cap.
+/// </summary>
+public class MarketsBriefFetcherTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 27);
+
+    private static byte[] Fixture(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "MarketsBrief", name));
+
+    private sealed class FakeNetwork : HttpMessageHandler
+    {
+        public readonly List<Uri> Asked = new();
+        public Func<Uri, HttpResponseMessage> Respond = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Asked.Add(request.RequestUri!);
+            Assert.StartsWith("AccessibleTrader-markets/", request.Headers.UserAgent.ToString());
+            return Task.FromResult(Respond(request.RequestUri!));
+        }
+    }
+
+    private static HttpResponseMessage Ok(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+
+    private static HttpResponseMessage Recorded(Uri url)
+    {
+        string u = url.ToString();
+        if (u.Contains("sofr")) return Ok(Fixture("nyfed_sofr.json"));
+        if (u.Contains("effr")) return Ok(Fixture("nyfed_effr.json"));
+        if (u.Contains("DFR")) return Ok(Fixture("ecb_dfr.csv"));
+        if (u.Contains("EST/")) return Ok(Fixture("ecb_estr.csv"));
+        if (u.Contains("SR_2Y")) return Ok(Fixture("ecb_yc_2y.csv"));
+        if (u.Contains("bankofengland")) return Ok(Fixture("boe_sonia_bankrate.csv"));
+        if (u.Contains("bankofcanada")) return Ok(Fixture("boc_policy.json"));
+        if (u.Contains("rba.gov.au")) return Ok(Fixture("rba_f1.csv"));
+        if (u.Contains("rel=H10")) return Ok(Fixture("fed_h10.csv"));
+        if (u.Contains("treasury.gov") && u.Contains("/2026/")) return Ok(Fixture("treasury_par_yields.csv"));
+        return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task Every_source_is_asked_once_and_the_snapshot_holds_what_came_back()
+    {
+        var net = new FakeNetwork { Respond = Recorded };
+        var result = await MarketsFetcher.FetchAsync(new HttpClient(net), Today, previous: null, CancellationToken.None);
+
+        Assert.Equal(MarketsSources.For(Today).Count, net.Asked.Count);
+        Assert.Equal(net.Asked.Count, net.Asked.Distinct().Count());
+        Assert.Equal(4.25, result.Snapshot.Get(MacroIds.FedUpper)!.Latest!.Value.Value);
+        Assert.Equal(2.75, result.Snapshot.Get(MacroIds.Boc)!.Latest!.Value.Value);
+        Assert.Equal(5.04, result.Snapshot.Get(MacroIds.Us10Y)!.Latest!.Value.Value);
+
+        var bis = result.Sources.Single(s => s.Id == "bis");
+        Assert.False(bis.Ok);
+        Assert.Equal("HTTP 503", bis.Error);
+        Assert.Equal(new DateOnly(2026, 12, 23), result.Sources.Single(s => s.Id == "boe").Newest);
+        // The ECB's 10-year file is not recorded: a 503 like BIS, and the rest still came through.
+        Assert.Equal(new[] { "bis", "ecb-10y", "treasury-2025" }, result.Sources.Where(s => !s.Ok).Select(s => s.Id).OrderBy(i => i));
+    }
+
+    [Fact]
+    public async Task A_publisher_that_fails_keeps_the_previous_figures_with_their_own_dates()
+    {
+        var oldBoj = new MacroSeries(MacroIds.Boj, new[] { new MacroPoint(new DateOnly(2026, 12, 19), 1.25) });
+        var oldBoc = new MacroSeries(MacroIds.Boc, new[] { new MacroPoint(new DateOnly(2026, 12, 18), 2.5) });
+        var previous = new MarketsSnapshot(new DateOnly(2026, 12, 26), new[] { oldBoj, oldBoc });
+
+        var result = await MarketsFetcher.FetchAsync(new HttpClient(new FakeNetwork { Respond = Recorded }), Today, previous, CancellationToken.None);
+
+        Assert.Equal(new MacroPoint(new DateOnly(2026, 12, 19), 1.25), result.Snapshot.Get(MacroIds.Boj)!.Latest);
+        Assert.Equal(new MacroPoint(new DateOnly(2026, 12, 23), 2.75), result.Snapshot.Get(MacroIds.Boc)!.Latest);
+        Assert.Equal(Today, result.Snapshot.Day);
+    }
+
+    [Fact]
+    public async Task A_response_over_the_cap_is_refused_not_read_whole()
+    {
+        var only = MarketsSources.For(Today).Where(s => s.Id == "rba").ToList();
+        var net = new FakeNetwork { Respond = _ => Ok(new byte[MarketsFetcher.MaxResponseBytes + 1]) };
+
+        var result = await MarketsFetcher.FetchAsync(new HttpClient(net), Today, null, CancellationToken.None, only);
+
+        var rba = Assert.Single(result.Sources);
+        Assert.False(rba.Ok);
+        Assert.Contains("larger than 32 MB", rba.Error);
+        Assert.Empty(result.Snapshot.AllSeries);
+    }
+
+    [Fact]
+    public void Requests_reach_back_far_enough_for_a_year_of_rate_moves()
+    {
+        var sources = MarketsSources.For(Today);
+        Assert.Contains(sources, s => s.Url.ToString().Contains("startPeriod=2025-11-22"));
+        Assert.Contains(sources, s => s.Url.ToString().Contains("Datefrom=22/Nov/2025"));
+        Assert.Contains("lastNObservations=", sources.Single(s => s.Id == "ecb-dfr").Url.ToString());
+        Assert.Equal(new[] { "treasury-2025", "treasury-2026" }, sources.Where(s => s.Id.StartsWith("treasury")).Select(s => s.Id));
+        Assert.All(sources, s => Assert.Equal("https", s.Url.Scheme));
+    }
+}
