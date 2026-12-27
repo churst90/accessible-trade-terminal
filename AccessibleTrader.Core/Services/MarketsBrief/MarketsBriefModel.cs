@@ -10,9 +10,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// One publisher on the credits page: its credit line, the date of its newest figure, and from
-    /// <see cref="MarketsSources.Publishers"/> its full name, what we take and its terms page.
+    /// <see cref="MarketsSources.Publishers"/> its anchor id, full name, what we take and its terms page.
     /// </summary>
-    public sealed record MarketsCreditItem(string Publisher, string Credit, string? Newest, string? NewestText,
+    public sealed record MarketsCreditItem(string Id, string Publisher, string Credit, string? Newest, string? NewestText,
         string FullName, string What, string? TermsUrl);
 
     /// <summary>
@@ -76,11 +76,14 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 {
                     var newestOfPublisher = g.Select(s => s.Newest).Where(d => d is not null).Max();
                     var about = MarketsSources.Publishers.FirstOrDefault(p => p.Publisher == g.Key);
-                    return new MarketsCreditItem(g.Key, g.First().Credit,
+                    return new MarketsCreditItem(about?.Id ?? "source-" + g.Key.ToLowerInvariant().Replace(' ', '-').Replace(".", ""),
+                        g.Key, g.First().Credit,
                         newestOfPublisher is { } d ? Iso(d) : null,
                         newestOfPublisher is { } t ? MarketsWords.Date(t) : null,
                         about?.FullName ?? g.Key, about?.What ?? "", about?.TermsUrl);
                 })
+                // The catalogue's order, not the order the publishers answered: the page's list stays put.
+                .OrderBy(c => MarketsSources.Publishers.Select(p => p.Publisher).ToList().IndexOf(c.Publisher) is var i and >= 0 ? i : int.MaxValue)
                 .ToList();
 
             return new MarketsBriefModel(

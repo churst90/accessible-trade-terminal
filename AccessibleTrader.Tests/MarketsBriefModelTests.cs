@@ -59,9 +59,10 @@ public class MarketsBriefModelTests
     {
         var sources = new[]
         {
+            // BIS first: the page lists publishers in the catalogue's order, not the order they answered.
+            new MarketsSourceStatus("bis", "BIS", MarketsSources.BisCredit, false, "HTTP 503", null),
             new MarketsSourceStatus("ecb-dfr", "ECB", MarketsSources.EcbCredit, true, null, new DateOnly(2026, 12, 23)),
             new MarketsSourceStatus("ecb-estr", "ECB", MarketsSources.EcbCredit, true, null, new DateOnly(2026, 12, 24)),
-            new MarketsSourceStatus("bis", "BIS", MarketsSources.BisCredit, false, "HTTP 503", null),
         };
         var model = MarketsBriefModel.Build(Fetch(new DateOnly(2026, 12, 27), sources), Utc(2026, 12, 27));
 
@@ -71,6 +72,7 @@ public class MarketsBriefModelTests
         Assert.Equal("2026-12-24", ecb.Newest);
         Assert.Equal("24 December 2026", ecb.NewestText);
         Assert.Null(model.Credits[1].Newest);
+        Assert.Equal("source-ecb", ecb.Id);
         Assert.Equal("European Central Bank", ecb.FullName);
         Assert.Contains("€STR", ecb.What);
         Assert.Equal("https://www.ecb.europa.eu/services/disclaimer/html/index.en.html", ecb.TermsUrl);
@@ -81,8 +83,10 @@ public class MarketsBriefModelTests
     {
         var asked = MarketsSources.For(new DateOnly(2027, 1, 5)).Select(s => s.Publisher).Distinct().ToList();
         Assert.Equal(asked.OrderBy(p => p), MarketsSources.Publishers.Select(p => p.Publisher).OrderBy(p => p));
+        Assert.Equal(MarketsSources.Publishers.Count, MarketsSources.Publishers.Select(p => p.Id).Distinct().Count());
         foreach (var p in MarketsSources.Publishers)
         {
+            Assert.Matches("^source-[a-z]+(-[a-z]+)*$", p.Id);
             Assert.False(string.IsNullOrWhiteSpace(p.What), p.Publisher);
             Assert.EndsWith(".", p.What);
             if (p.Publisher == "U.S. Treasury") Assert.Null(p.TermsUrl);
