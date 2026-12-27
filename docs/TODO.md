@@ -120,7 +120,14 @@ website.
   ("Waiting for the server: 2 scripts ahead of yours." with one slot), and a reload while paused (said
   nothing, and a guest's reload lost the script its chart named: both fixed, see CHANGES).
 - [x] Sabotage of the follow-ups (Debug): 7 of 7 red (the pause after a resume: never, on any chart, not
-  marked said, not appended; a guest's scripts, libraries and strategies not written). Release run next.
+  marked said, not appended; a guest's scripts, libraries and strategies not written). Release, all 85
+  website mutations: 78 red (one by hanging), 4 no longer apply (the code moved: `pool-turn-not-counted`
+  is covered by its newer spelling, and the three "a guest's scripts are written" mutations by their
+  inverses above), and 3 survived. Two are judged equivalent: `pool-jumps-own-queue` (a visitor has one
+  run at a time, so their own queue never has two to reorder) and `modal-close-id-follows-tab` (the
+  website can no longer be on the C# tab). The third, `ui-website-cs-request`, was real: opened by the Go
+  bar's C# request, the website window had no panel in charge, so Close lost typed edits without asking.
+  The code was right; a new test pins it (red in Debug and Release).
 
 Not verified:
 - The rate is per script per visitor (20 history runs a minute for each script), not 20 for the

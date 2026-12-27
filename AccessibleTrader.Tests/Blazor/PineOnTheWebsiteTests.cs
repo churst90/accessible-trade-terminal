@@ -95,6 +95,23 @@ public class PineOnTheWebsiteTests
     }
 
     [Fact]
+    public void Opened_by_the_C_sharp_request_the_website_dialog_still_asks_before_dropping_edits()
+    {
+        // With no C# tab on the website, a "cs" request must still leave the Pine panel in charge: else
+        // Close (and Escape) would skip it and lose what was typed without asking.
+        using var h = Head(HostMode.Hosted);
+        var cut = h.OpenModal<Cmp.CustomScriptsModal>(bus => bus.Publish(new OpenCustomScriptsEvent("cs")));
+
+        cut.Find("#pine-source").Input("//@version=5\nindicator(\"Mine\")");
+        cut.Find("#pine-close").Click();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#pine-unsaved-box")));
+        Assert.NotEmpty(cut.FindAll("[role='dialog']"));
+        cut.Find("#pine-unsaved-discard").Click();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[role='dialog']")));
+    }
+
+    [Fact]
     public void The_desktop_dialog_keeps_both_tabs_and_no_guest_note()
     {
         using var h = Head(HostMode.Full);
