@@ -72,8 +72,8 @@
 
     @* On the website the dialog is Pine only, so the button is named for what it opens. *@
     <ToolbarIconButton Icon="scripts" Label="Indicators" Variant="thought"
-                      Tooltip="@CustomScriptsName"
-                      AriaLabel="@CustomScriptsName"
+                      Tooltip="@(Demo.AllowCustomScripts ? "Custom indicators (Alt+Comma)" : "Pine Script indicators (Alt+Comma)")"
+                      AriaLabel="@(Demo.AllowCustomScripts ? "Custom indicators (Alt+Comma)" : "Pine Script indicators (Alt+Comma)")"
                       OnClick="() => EventBus.Publish(new OpenCustomScriptsEvent())" />
 
     @* Moved down from the top toolbar, 2026-09-06. Reading order is Add → Scripts →
@@ -140,8 +140,4 @@
         if (!string.IsNullOrEmpty(id))
             Store.Dispatch(new SelectSeriesAction(id));
     }
-
-    private string CustomScriptsName => Demo.AllowCustomScripts
-        ? "Custom indicators (Alt+Comma)"
-        : "Pine Script indicators (Alt+Comma)";
 }

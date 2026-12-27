@@ -108,6 +108,7 @@ running per visitor; `Pine:Enabled` and the memory watchdog (`Pine:PauseAboveMb`
 button; Strategies, API Keys and the AI analyst say they are not on the website. Requests from a
 script go through `DataService`, so on the website they use the shared bar cache. C# never runs on the
 website.
+Full Release run 2026-12-27 after the guard fixes: 16788 of 16789; the one failure, `ReconnectingWebSocketBehaviourTests.A_ping_that_gets_through_resets_the_count`, hit its 20 s limit under load, is untouched by this branch, and passed 5 of 5 alone in Release.
 - [ ] Deploy step 3a (live settings file) and 3b (swap file) in `DEPLOY.md`, at the release.
 - [ ] Hear: the Pine Script indicators window as a guest and signed in, the guest note and the
   one-time sentence on the first add, Alt+S on the website, and a "Waiting for the server" sentence.

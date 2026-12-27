@@ -178,6 +178,14 @@ until it is fixed.
 | `Accounts__MaxGuests` | hosted (optional) | most guests with a tab open at once; a new guest past it is sent to sign in. Default `40`. |
 | `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
 | `HostedData__TwelveDataPerMinute` | hosted (optional) | Twelve Data chart fetches a minute for the whole server, shared by every visitor (the hosted head shares one copy of each chart and refreshes the most-viewed ones itself). Default `8`, the basic plan; raise it with the plan. |
+| `Hosted__LiveSettingsFile` | hosted (optional) | a JSON file read again whenever it changes, for the `Pine` settings below without a restart, e.g. `/etc/accessible-trader-terminal.live.json` holding `{ "Pine": { "Enabled": true } }`. A broken file is skipped (every setting in it at its default) and the journal says so. |
+| `Pine__Enabled` | hosted (optional) | `false` pauses every visitor's Pine scripts at once (they hear so); `true` starts them again. The off switch. Default `true`. |
+| `Pine__PoolSlots` | hosted (optional) | Pine history runs at once for the whole server, one per visitor, given round in turn. Default `6`. |
+| `Pine__RunsPerMinute` | hosted (optional) | history runs a minute per script per visitor before it is slowed (adding or changing a script counts too). Default `20`. |
+| `Pine__MaxSaved` | hosted (optional) | saved Pine scripts and libraries per account. Default `50`. Applies to pages opened after a change. |
+| `Pine__MaxScriptKb` | hosted (optional) | largest Pine script in kilobytes. Default `200`. Applies to pages opened after a change. |
+| `Pine__MaxRunning` | hosted (optional) | Pine scripts on one visitor's charts at once. Default `5`. Applies to pages opened after a change. |
+| `Pine__PauseAboveMb` | hosted (optional) | the memory watchdog: while the server uses more than this many megabytes, Pine scripts pause, and they start again under 85% of it. `0` turns it off. Default `8192`. |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
 | `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
 | `Accounts__DataRoot` | hosted | where per-user data + `auth.db` + `dp-keys` live, e.g. `/var/lib/accessible-trader-terminal` |

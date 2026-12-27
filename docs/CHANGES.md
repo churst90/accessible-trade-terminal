@@ -52,7 +52,7 @@ All notable changes to this project will be documented in this file.
   server). New guards: `PineRunPoolTests`, `PineRunTurnsTests`, `PineAccountLimitsTests`,
   `PineMemoryWatchTests`, `PineOnTheWebsiteTests`, `DesktopOnlyWindowsOnTheWebsiteTests`, plus the
   limit tests in the Pine suite. Sabotage: (1) and (2) 20 of 20, (3) 46 of 46, red in Debug and Release;
-  (4) and (5) see TODO. Accessibility lead review done; its points are fixed. Load test on a local hosted
+  (4) and (5) see TODO. The full Release run found three guards the website dialog broke and one leak: `SERVER_SETUP.md` now lists the eight new settings; the dialog scan reads a `ModalName` made only of literal names (4 sabotages red in Debug and Release); the toolbar label is written out so the toolbar scan can read it (red in both); and `PastedScriptFitsTests` puts back the shared plugin bridges it changed, which had failed about 180 later provider tests. Accessibility lead review done; its points are fixed. Load test on a local hosted
   server: 10 visitors added 65 MB (88 MB after settling), about 9 MB each, so memory does not limit the
   visitor cap (`Accounts:MaxGuests` stays 40). Caveats: the rate is per script and visitor, so a
   visitor with five scripts can start up to 100 runs a minute; restoring a saved workspace is not held to

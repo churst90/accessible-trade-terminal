@@ -35,6 +35,9 @@ public sealed class PastedScriptFitsTests : IDisposable
     [InlineData(true)]
     public void The_largest_website_script_fits_in_one_message_on_both_heads(bool hosted)
     {
+        // Booting a host assigns the process-wide PluginHostServices bridges; put them back or
+        // every later provider test asks the real (empty) credential store.
+        using var bridges = new PluginBridgeScope();
         using var factory = hosted ? WebHostIntegration.HostedFactory(_dataRoot) : WebHostIntegration.FullFactory();
 
         long? limit = BlazorHubMessageLimit(factory.Services);

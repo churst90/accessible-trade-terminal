@@ -110,10 +110,26 @@ namespace AccessibleTrader.Tests
                 // subclass publishing a second, differently-named pair alongside it, and a
                 // close event under the wrong name leaks the modal stack exactly as it does on
                 // the self-implemented path.
+                // A dialog named differently on the website and the desktop (Custom indicators /
+                // Pine Script indicators, 2026-12-27) declares its names once, as a ModalName made of
+                // literals only, and uses ModalName everywhere else. Every name it publishes or wears
+                // must then be one of those literals.
+                var nameSet = Regex.Match(text, @"(?<!override\s+)\bstring\s+ModalName\s*=>\s*([^;]+);");
+                var nameSetValues = nameSet.Success
+                    ? Regex.Matches(nameSet.Groups[1].Value, @"""([^""]+)""").Select(m => m.Groups[1].Value).Distinct().ToList()
+                    : new List<string>();
+                if (nameSet.Success && nameSetValues.Count == 0)
+                    failures.Add($"{name}: ModalName must be made of literal names, not \"{nameSet.Groups[1].Value.Trim()}\".");
+                bool usesNameSet = nameSetValues.Count > 0;
+
                 var openNames = Regex.Matches(text, @"ModalStateChangedEvent\(\s*true\s*,\s*""([^""]+)""")
                     .Select(m => m.Groups[1].Value).Distinct().ToList();
                 var closeNames = Regex.Matches(text, @"ModalStateChangedEvent\(\s*false\s*,\s*""([^""]+)""")
                     .Select(m => m.Groups[1].Value).Distinct().ToList();
+                if (usesNameSet && Regex.IsMatch(text, @"ModalStateChangedEvent\(\s*true\s*,\s*ModalName\s*\)"))
+                    openNames.AddRange(nameSetValues);
+                if (usesNameSet && Regex.IsMatch(text, @"ModalStateChangedEvent\(\s*false\s*,\s*ModalName\s*\)"))
+                    closeNames.AddRange(nameSetValues);
                 var escapeNames = Regex.Matches(text, @"e\.ModalName\s*==\s*""([^""]+)""")
                     .Select(m => m.Groups[1].Value).Distinct().ToList();
                 // A ModalBase inheritor names itself through the override, not through a literal.
@@ -150,6 +166,8 @@ namespace AccessibleTrader.Tests
                     var m = Regex.Match(tag, @"data-modal-name\s*=\s*[""']([^""']*)[""']");
                     if (!m.Success)
                         failures.Add($"{name}: dialog element has no data-modal-name — the Tab trap cannot map the modal stack's top to this dialog.");
+                    else if (usesNameSet && m.Groups[1].Value == "@ModalName")
+                        attrNames.AddRange(nameSetValues);
                     else if (m.Groups[1].Value.Length == 0 || m.Groups[1].Value.StartsWith("@"))
                         failures.Add($"{name}: data-modal-name must be the literal published name, not \"{m.Groups[1].Value}\".");
                     else
@@ -158,7 +176,13 @@ namespace AccessibleTrader.Tests
 
                 var allNames = openNames.Concat(closeNames).Concat(escapeNames).Concat(declaredNames)
                     .Concat(attrNames).Distinct().ToList();
-                if (allNames.Count > 1)
+                if (usesNameSet)
+                {
+                    var stray = allNames.Except(nameSetValues).ToList();
+                    if (stray.Count > 0)
+                        failures.Add($"{name}: names {string.Join(", ", stray)} are not among its ModalName's {string.Join(", ", nameSetValues)}.");
+                }
+                else if (allNames.Count > 1)
                     failures.Add($"{name}: open/close/Escape/data-modal-name names disagree: {string.Join(", ", allNames)}.");
 
                 // A ModalBase inheritor with no literal anywhere publishes ModalBase's default —
