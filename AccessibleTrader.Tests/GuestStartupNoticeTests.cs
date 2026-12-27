@@ -54,6 +54,13 @@ public class GuestStartupNoticeTests
         return (bus, startup);
     }
 
+    // Everything startup said, less the settings-file warning: CorruptFileQuarantine's reports
+    // are process-wide, and a persistence test running alongside this class fills them, so
+    // AnnounceQuarantinedFiles could say it here too (a flake seen 2026-12-27, 3 runs in 4).
+    private static IEnumerable<FeedbackRequestEvent> SaidAtStartup(SpyEventBus bus) =>
+        bus.Log.OfType<FeedbackRequestEvent>().Where(e =>
+            !(e.Message is { } m && m.StartsWith("Warning: ") && m.EndsWith("Defaults are in use.")));
+
     private static VisitorSession Guest(bool announce, double idleHours = 2)
     {
         var visitor = new VisitorSession();
@@ -79,7 +86,7 @@ public class GuestStartupNoticeTests
         Assert.True(greeting.FocusChart);
         // Handed over once, and startup said none of it itself.
         Assert.Null(startup.TakeGreeting());
-        Assert.Empty(bus.Log.OfType<FeedbackRequestEvent>());
+        Assert.Empty(SaidAtStartup(bus));
     }
 
     [Fact]
@@ -90,7 +97,7 @@ public class GuestStartupNoticeTests
             var (bus, startup) = await Start(visitor, FirstVisitOutcome.Opened);
 
             Assert.Equal(new StartupGreeting(Opened, FocusChart: true), startup.TakeGreeting());
-            Assert.Empty(bus.Log.OfType<FeedbackRequestEvent>());
+            Assert.Empty(SaidAtStartup(bus));
         }
     }
 
