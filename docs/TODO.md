@@ -225,9 +225,14 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   "€STR", "4.00% to 4.25%", "19:00 UTC" and the table headers are said; whether the caption said twice
   (the scroll wrapper and the table share it) grates; whether the yield sentences above the table feel
   repetitive; whether the band sits better after the audio tour than before it.
-- [ ] **Cody: site-wide focus outline.** The site's `:focus-visible` outline is the gold accent,
-  about 2.4:1 on white (WCAG 2.4.13 / 1.4.11 want 3:1). The markets tables use the navy in the light
-  theme; the rest of the site needs the same, his call as it changes the look.
+- [x] **Site-wide focus outline** (2026-12-27, the DeepSeek review, merged): navy in the light
+  theme, gold on the navy header, footer, CTA bands and skip link; every ring 6.18:1 or more,
+  `check-focus-rings.mjs` beside the prototype (8 and 133 failures when sabotaged). Goes live with
+  the release (DEPLOY.md step 4). Tell Cody: the ring's look changed from gold to navy in light.
+- [ ] **Home page at 320 px with 200% text scrolls sideways** (454 px in a 305 px window, WCAG
+  1.4.10). Found 2026-12-27; it was so before the review. Fix before claiming full AA reflow.
+- [ ] **Cody: the account emails say "Accessible Trader"** (sender name, confirm, forgot password,
+  manage). The morning email page now says "Accessible Trade Terminal". Rename the rest?
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the

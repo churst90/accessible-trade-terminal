@@ -816,3 +816,10 @@ None blocking; the pages are built with the sources that need no permission. For
   with the old text. Checks: `check-icons.php` "icons: ok"; the calendar check prints "spill:
   none" and "aligned: true" on all five lines; no horizontal page scroll at 320 px, at 200% text
   from 640 to 1440 px, or at 400% text on the home and `/markets` pages; the markets tests pass.
+- 2026-12-27 (the review merged): every change above was kept. Claude's ring measure
+  (`check-focus-rings.mjs`, the colour just outside each side of the ring, not the parent's
+  background) found the skip link's ring navy on navy, 1:1, so `.skip-link:focus-visible` joined
+  the gold list. Worst ring now 6.18:1 light, 8.43:1 dark; the accessibility lead's after review
+  passed. Focus is not hidden: the header is not sticky, and no focusable in a table sits under a
+  sticky cell at 320 px. Still open: the home page at 320 px with 200% text is 454 px wide in a
+  305 px window (it was before the review too; WCAG 1.4.10).

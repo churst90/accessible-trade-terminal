@@ -20,6 +20,15 @@ All notable changes to this project will be documented in this file.
   old text. Prototype files are untracked; `DEPLOY.md` now lists the earlier `style.css` rules
   the review changed (focus rings, form focus, stat band) so going live carries them.
 
+  Claude's check of the review before merging it: a new measure, `check-focus-rings.mjs` beside
+  the prototype, focuses everything on eight pages in both themes and compares each ring with the
+  colour really behind it. It found one regression the review brought in: the skip link is navy
+  and shows over the navy header, so its new navy ring was 1:1 on every light page. The skip link
+  now has the gold ring (6.18:1). Every ring is now 6.18:1 or more in the light theme and 8.43:1
+  or more in the dark. The check is shown to fail: 8 failures without the skip link rule, 133
+  with the old gold ring. In forced colours a focused email field had no outline at all; it now
+  has a 2 px one. Not fixed: the home page still scrolls sideways at 320 px with 200% text.
+
 - **Fed 2027 meetings corrected** (2026-12-27, found while collecting central bank dates for the
   markets pages). The seed's Fed dates were read on 2026-07-31; the Fed's calendar (updated
   2026-12-09) has since replaced the 7-8 December 2027 meeting with 16-17 November. The input in
