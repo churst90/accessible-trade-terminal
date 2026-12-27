@@ -77,24 +77,16 @@ public class MarketsBriefComingUpTests
             new MarketsSourceStatus("nyfed-sofr", "New York Fed", MarketsSources.NewYorkFedCredit, true, null, new DateOnly(2026, 12, 23)),
             new MarketsSourceStatus("bis", "BIS", MarketsSources.BisCredit, false, "HTTP 503", null),
         };
-        string dir = Path.Combine(Path.GetTempPath(), "att-markets-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            string path = Path.Combine(dir, "markets.json");
-            MarketsSnapshotFile.Save(path, new MarketsFetchResult(snapshot, sources));
-            var back = MarketsSnapshotFile.Load(path)!;
+        string dir = TestTemp.NewDir("att-markets-");
+        string path = Path.Combine(dir, "markets.json");
+        MarketsSnapshotFile.Save(path, new MarketsFetchResult(snapshot, sources));
+        var back = MarketsSnapshotFile.Load(path)!;
 
-            Assert.Equal(new DateOnly(2026, 12, 27), back.Snapshot.Day);
-            Assert.Equal(snapshot.Get(MacroIds.Sofr)!.Points, back.Snapshot.Get(MacroIds.Sofr)!.Points);
-            Assert.Equal(-0.25, back.Snapshot.Get(MacroIds.Snb)!.Latest!.Value.Value);
-            Assert.Equal(sources, back.Sources);
-            Assert.False(File.Exists(path + ".tmp"));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
+        Assert.Equal(new DateOnly(2026, 12, 27), back.Snapshot.Day);
+        Assert.Equal(snapshot.Get(MacroIds.Sofr)!.Points, back.Snapshot.Get(MacroIds.Sofr)!.Points);
+        Assert.Equal(-0.25, back.Snapshot.Get(MacroIds.Snb)!.Latest!.Value.Value);
+        Assert.Equal(sources, back.Sources);
+        Assert.False(File.Exists(path + ".tmp"));
     }
 
     [Theory]
