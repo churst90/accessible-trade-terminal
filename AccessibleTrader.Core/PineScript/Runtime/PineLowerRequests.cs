@@ -12,6 +12,7 @@ internal sealed class PineLowerFeed
 {
     private readonly PineRunContext _chart;
     private readonly PineRunner _runner;
+    internal PineRunner Runner => _runner;
     private readonly string _timeframe;
     private readonly PineTimeBuckets _chartBars;
     private readonly PineHeikinAshi? _heikinAshi;

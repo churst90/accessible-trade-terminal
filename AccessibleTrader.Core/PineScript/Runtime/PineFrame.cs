@@ -6,6 +6,12 @@ internal static class PineLimits
 {
     public const int MaxHistory = 5000;
     public const int MaxCollectionElements = 100_000;
+    // TradingView's limits: maps hold 50,000 pairs, a polyline 10,000 points.
+    public const int MaxMapPairs = 50_000;
+    public const int MaxPolylinePoints = 10_000;
+    // Ours, far past any text a chart shows: one piece of text no longer than a million characters, so no
+    // one call can build gigabytes. What a script keeps in all is MaxMemoryBytes.
+    public const int MaxTextLength = 1_000_000;
 }
 
 internal sealed class PineSeriesBuffer
@@ -23,6 +29,9 @@ internal sealed class PineSeriesBuffer
         _values = new PineValue[Math.Max(1, capacity)];
         _dynamic = dynamic;
     }
+
+    // Every slot, filled or not, for PineMemory.
+    internal PineValue[] Slots => _values;
 
     public void Push(PineValue value)
     {
@@ -212,7 +221,7 @@ internal sealed class PineFrame
             if (buffer is null) continue;
             var value = Slots[i];
             if (value.Reference is PineArray array)
-                value = PineValue.ReferenceValue(new PineArray(new List<PineValue>(array.Items)));
+                value = PineValue.ReferenceValue(new PineArray(new List<PineValue>(array.Items), array.MaxElements));
             buffer.Push(value);
         }
         for (int i = 0; i < States.Length; i++)

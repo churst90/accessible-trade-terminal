@@ -74,6 +74,8 @@ public static partial class PineBuiltinRegistry
         {
             bool changed = false;
             for (int p = 0; p < n - 1; p++)
+            {
+                PineRunContext.CheckWork();
                 for (int q = p + 1; q < n; q++)
                 {
                     double alpha = 0, beta = 0, gamma = 0;
@@ -103,6 +105,7 @@ public static partial class PineBuiltinRegistry
                     }
                     changed = true;
                 }
+            }
             if (!changed) break;
         }
         var sigma = new double[n];
@@ -329,6 +332,7 @@ public static partial class PineBuiltinRegistry
         for (int i = 0; i < n; i++) qTotal[i, i] = 1;
         for (int iteration = 0; iteration < 200 * n; iteration++)
         {
+            PineRunContext.CheckWork();
             var (q, r) = QrDecompose(a, n);
             a = MultiplySquare(r, q, n);
             qTotal = MultiplySquare(qTotal, q, n);

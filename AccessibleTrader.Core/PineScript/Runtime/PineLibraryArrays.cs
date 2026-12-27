@@ -147,6 +147,7 @@ public static partial class PineBuiltinRegistry
                 if (kind == PineTypeKind.String) sb.Append(item.AsString ?? "NaN");
                 else if (double.IsNaN(item.Number)) sb.Append("NaN");
                 else sb.Append(PineNumberFormat.Default(item.Number, kind == PineTypeKind.Int));
+                PineText.Check(sb.Length);
             }
             return PineValue.StringValue(sb.ToString());
         });

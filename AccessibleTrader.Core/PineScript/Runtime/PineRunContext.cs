@@ -69,6 +69,12 @@ internal sealed class PineRunContext
 
     public void BeginTiming(TimeSpan budget, bool history)
     {
+        if (!_timing)
+        {
+            _outer = t_current;
+            t_current = this;
+            _allocatedAtStart = GC.GetAllocatedBytesForCurrentThread();
+        }
         _timing = true;
         _runStart = PineThreadClock.Now();
         _barStart = _runStart;
@@ -91,11 +97,12 @@ internal sealed class PineRunContext
         if (_timing) _barStart = PineThreadClock.Now();
     }
 
-    public void Step()
+    // Every 16 steps: memory (a cheap count of what the thread allocated, measured only now and then);
+    // every 1,024: the clock.
+    internal void CheckLimits(int steps)
     {
-        StepsThisBar++;
-        if (StepsThisBar > Options.MaxStepsPerBar) ThrowStepBudget(Options.MaxStepsPerBar);
-        if ((StepsThisBar & 1023) == 0) CheckTimeBudget();
+        CheckMemory();
+        if ((steps & 1023) == 0) CheckTimeBudget();
     }
 
     internal void ThrowStepBudget(int limit)
@@ -135,8 +142,57 @@ internal sealed class PineRunContext
 
     public void ResetTiming()
     {
+        if (!_timing) return;
         _timing = false;
+        _allocatedBefore += GC.GetAllocatedBytesForCurrentThread() - _allocatedAtStart;
+        if (ReferenceEquals(t_current, this)) t_current = _outer;
+        _outer = null;
     }
+
+    // The run on this thread, for long loops inside one call (matrix algebra): the interpreter's steps
+    // check the limits every so often, and one call can take far longer than that between them.
+    [ThreadStatic] private static PineRunContext? t_current;
+    private PineRunContext? _outer;
+
+    internal static void CheckWork()
+    {
+        var run = t_current;
+        if (run is null) return;
+        run.CheckTimeBudget();
+        run.CheckMemory();
+    }
+
+    // Memory. Measuring what the script keeps (PineMemory) walks all of it, so it is measured only once the
+    // thread has allocated half as much again as the last measure found (and at least MinMeasureEvery),
+    // counted across runs, as a live script grows a bar at a time; and always at the end of the history.
+    private const long MinMeasureEvery = 32L << 20;
+    private long _allocatedAtStart;
+    private long _allocatedBefore;
+    private long _measureEvery = MinMeasureEvery;
+
+    public void CheckMemory()
+    {
+        if (!_timing || Options.Request is not null) return;
+        long allocated = _allocatedBefore + GC.GetAllocatedBytesForCurrentThread() - _allocatedAtStart;
+        if (allocated < Math.Min(_measureEvery, Options.MaxMemoryBytes / 4)) return;
+        MeasureMemory();
+    }
+
+    // A runner answering a request is measured with the chart's runner, which holds it.
+    public void MeasureMemory()
+    {
+        if (Options.Request is not null) return;
+        long kept = PineMemory.Measure(Runner, Options.MaxMemoryBytes);
+        _allocatedBefore = 0;
+        _allocatedAtStart = GC.GetAllocatedBytesForCurrentThread();
+        _measureEvery = Math.Max(MinMeasureEvery, kept / 2);
+        if (kept > Options.MaxMemoryBytes)
+            throw new PineRuntimeException(PineErrorCodes.MemoryLimit,
+                "The script keeps more than " + PineMemory.Words(Options.MaxMemoryBytes) +
+                " of data from bar to bar");
+    }
+
+    internal int UndoCount => _undo.Count;
     public PineBar CurrentBar { get; set; }
     public int LastBarIndex { get; set; } = -1;
     public long LastBarTime { get; set; }

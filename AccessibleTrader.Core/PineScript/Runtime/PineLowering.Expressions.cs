@@ -565,7 +565,7 @@ public sealed partial class PineLowering
             var run = frame.Run;
             int steps = ++run.StepsThisBar;
             if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
-            else if ((steps & 1023) == 0) run.CheckTimeBudget();
+            else if ((steps & 15) == 0) run.CheckLimits(steps);
             var child = frame.GetChild(childSite, plan.Layout);
             for (int i = 0; i < argumentEvals.Length; i++)
                 child.Slots[plan.ParameterSlots[i]] = argumentEvals[i](frame);
@@ -880,7 +880,7 @@ public sealed partial class PineLowering
                 run.SourceColumn = span.Column;
                 int steps = ++run.StepsThisBar;
                 if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
-                else if ((steps & 1023) == 0) run.CheckTimeBudget();
+                else if ((steps & 15) == 0) run.CheckLimits(steps);
                 frame.Slots[iteratorSlot] = PineValue.NumberValue(current);
                 run.SourceLine = bodySpan.Line;
                 run.SourceColumn = bodySpan.Column;
@@ -951,7 +951,7 @@ public sealed partial class PineLowering
                 run.SourceColumn = span.Column;
                 int steps = ++run.StepsThisBar;
                 if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
-                else if ((steps & 1023) == 0) run.CheckTimeBudget();
+                else if ((steps & 15) == 0) run.CheckLimits(steps);
                 run.SourceLine = bodySpan.Line;
                 run.SourceColumn = bodySpan.Column;
                 if (slots.Length >= 2)
@@ -1019,7 +1019,7 @@ public sealed partial class PineLowering
                 run.SourceColumn = span.Column;
                 int steps = ++run.StepsThisBar;
                 if (steps > stepLimit) run.ThrowStepBudget(stepLimit);
-                else if ((steps & 1023) == 0) run.CheckTimeBudget();
+                else if ((steps & 15) == 0) run.CheckLimits(steps);
                 run.SourceLine = bodySpan.Line;
                 run.SourceColumn = bodySpan.Column;
                 var bodyValue = body(frame);

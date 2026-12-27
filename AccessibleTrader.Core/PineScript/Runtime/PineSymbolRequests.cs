@@ -16,6 +16,7 @@ internal sealed class PineSymbolFeed
 {
     private readonly PineRunContext _chart;
     private readonly PineRunner _runner;
+    internal PineRunner Runner => _runner;
     private readonly string _symbol;
     private readonly string _timeframe;
     private readonly PineTimeframeSpec _spec;

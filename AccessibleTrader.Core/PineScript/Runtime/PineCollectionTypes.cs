@@ -87,7 +87,7 @@ internal sealed class PineMap
         }
         if (_keys.Count >= _maxElements)
             throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
-                $"The map would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+                $"The map would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} pairs");
         int newIndex = _keys.Count;
         if (run is { JournalActive: true } && !IsVarip)
             run.RecordUndo(this, () => RemoveDirect(newIndex));
@@ -97,12 +97,13 @@ internal sealed class PineMap
         return PineValue.Na;
     }
 
+    // Only the pairs after the one removed or put back move; the others keep their places.
     private void RemoveDirect(int index)
     {
+        _index.Remove(new PineMapKey(_keys[index]));
         _keys.RemoveAt(index);
         _values.RemoveAt(index);
-        _index.Clear();
-        for (int i = 0; i < _keys.Count; i++)
+        for (int i = index; i < _keys.Count; i++)
             _index[new PineMapKey(_keys[i])] = i;
     }
 
@@ -110,8 +111,7 @@ internal sealed class PineMap
     {
         _keys.Insert(index, key);
         _values.Insert(index, value);
-        _index.Clear();
-        for (int i = 0; i < _keys.Count; i++)
+        for (int i = index; i < _keys.Count; i++)
             _index[new PineMapKey(_keys[i])] = i;
     }
 
@@ -194,9 +194,7 @@ internal sealed class PineMatrix
         if (rows < 0 || cols < 0)
             throw new PineRuntimeException(PineErrorCodes.MatrixSizeNegative,
                 "A matrix size cannot be negative");
-        if ((long)rows * cols > _maxElements)
-            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
-                $"The matrix would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        CheckSize(rows, cols, _maxElements);
         _cols = cols;
         for (int r = 0; r < rows; r++)
         {
@@ -209,6 +207,15 @@ internal sealed class PineMatrix
     public PineMatrix(int maxElements = PineLimits.MaxCollectionElements)
     {
         _maxElements = Math.Max(1, maxElements);
+    }
+
+    // Before a matrix is built: rows by columns within the limit, and rows or columns alone too, so a matrix
+    // of no columns cannot hold a billion empty rows.
+    internal static void CheckSize(long rows, long cols, int maxElements)
+    {
+        if (rows * cols > maxElements || rows > maxElements || cols > maxElements)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The matrix would hold more than {maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
     }
 
     internal List<List<PineValue>> RawRows => _rows;
@@ -268,9 +275,7 @@ internal sealed class PineMatrix
         var row = new List<PineValue>(_cols);
         for (int c = 0; c < _cols; c++)
             row.Add(values is not null && c < values.Count ? values[c] : PineValue.Na);
-        if ((long)(_rows.Count + 1) * _cols > _maxElements)
-            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
-                $"The matrix would hold more than {_maxElements.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        CheckSize(_rows.Count + 1L, _cols, _maxElements);
         int oldCols = _cols;
         if (run is { JournalActive: true } && !IsVarip)
             run.RecordUndo(this, () => { _rows.RemoveAt(index); _cols = oldCols; });

@@ -150,6 +150,7 @@ public sealed class PineRunner
         _context.LastBarTime = bars.Count > 0 ? bars[^1].Time : 0;
         _context.HistoryBars = bars;
         _context.HistoryOffset = _committedBars.Count;
+        bool ran = false;
         try
         {
             for (int i = 0; i < bars.Count; i++)
@@ -157,10 +158,22 @@ public sealed class PineRunner
                 if (_failed) break;
                 if (!RunHistoryBar(bars[i], i == bars.Count - 1)) return;
             }
+            ran = !_failed;
         }
         finally
         {
             _context.HistoryBars = null;
+            // The thread lets go of the run however it ends (PineRunContext.CheckWork).
+            if (!ran) _context.ResetTiming();
+        }
+        try
+        {
+            _context.MeasureMemory();
+        }
+        catch (PineRuntimeException ex)
+        {
+            Fail(ex);
+            return;
         }
         _context.ResetTiming();
     }
@@ -172,7 +185,14 @@ public sealed class PineRunner
         _context.BeginTiming(_context.Options.HistoryTimeBudget, history: true);
         _context.LastBarIndex = _committedBars.Count;
         _context.LastBarTime = bar.Time;
-        if (RunHistoryBar(bar, last: false)) _context.ResetTiming();
+        try
+        {
+            RunHistoryBar(bar, last: false);
+        }
+        finally
+        {
+            _context.ResetTiming();
+        }
     }
 
     private bool RunHistoryBar(PineBar bar, bool last)
@@ -250,6 +270,10 @@ public sealed class PineRunner
             Fail(ex);
             return;
         }
+        finally
+        {
+            _context.ResetTiming();
+        }
         _formingStarted = true;
         _formingBarIndex = _context.BarIndex;
     }
@@ -297,9 +321,12 @@ public sealed class PineRunner
             Fail(ex);
             return;
         }
+        finally
+        {
+            _context.ResetTiming();
+        }
         Commit(bar);
         _context.EndJournal();
-        _context.ResetTiming();
         _snapshot = null;
         _formingStarted = false;
         _formingBarIndex = -1;

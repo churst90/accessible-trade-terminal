@@ -90,6 +90,7 @@ public static partial class PineBuiltinRegistry
             if ((long)rowsCount * colsCount != m.ElementsCount)
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     "The new matrix shape needs the same number of elements as the old matrix");
+            PineMatrix.CheckSize(rowsCount, colsCount, m.MaxElements);
             var flat = new List<PineValue>(m.ElementsCount);
             for (int r = 0; r < m.Rows; r++)
                 for (int c = 0; c < m.Columns; c++) flat.Add(m.Get(r, c));

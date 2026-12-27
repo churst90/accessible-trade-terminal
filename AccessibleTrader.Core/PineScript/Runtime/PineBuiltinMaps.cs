@@ -4,7 +4,7 @@ public static partial class PineBuiltinRegistry
 {
     private static void RegisterMaps()
     {
-        Register("map.new", (ctx, args) => PineValue.ReferenceValue(new PineMap(ctx.Options.MaxCollectionElements)));
+        Register("map.new", (ctx, args) => PineValue.ReferenceValue(new PineMap(Math.Min(ctx.Options.MaxCollectionElements, PineLimits.MaxMapPairs))));
 
         Register("map.put", (ctx, args) =>
         {

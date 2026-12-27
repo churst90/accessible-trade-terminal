@@ -103,6 +103,12 @@ public sealed record PineRuntimeOptions
     /// counts.
     /// </summary>
     public int MaxPlotCount { get; init; } = 64;
+    /// <summary>
+    /// How much a script may keep from bar to bar: its variables, their history, its collections, text and
+    /// drawings, measured by <see cref="PineMemory"/>. TradingView stops a script that keeps too much too
+    /// ("Memory limits exceeded") but does not say at what size.
+    /// </summary>
+    public long MaxMemoryBytes { get; init; } = 128L << 20;
     // Tests only: the wall-clock backstop in place of four times the run's limit and a second.
     internal TimeSpan? WallLimitOverride { get; init; }
     public long? Now { get; init; }
@@ -208,6 +214,9 @@ public static class PineErrorCodes
     public const string ServerBusy = "PINE3019";
     public const string TooManyRequests = "PINE3020";
     public const string TooManyPlots = "PINE3021";
+    public const string MemoryLimit = "PINE3022";
+    public const string TextTooLong = "PINE3023";
+    public const string PatternTooSlow = "PINE3024";
 }
 
 public sealed class PineRuntimeException : Exception

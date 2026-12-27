@@ -64,6 +64,7 @@ public static partial class PineBuiltinRegistry
             if (first.Columns != second.Rows)
                 throw new PineRuntimeException(PineErrorCodes.ScriptError,
                     "The first matrix columns must equal the second matrix rows");
+            PineMatrix.CheckSize(first.Rows, second.Columns, ctx.Options.MaxCollectionElements);
             var rows = new List<List<PineValue>>(first.Rows);
             for (int r = 0; r < first.Rows; r++)
             {
@@ -132,6 +133,7 @@ public static partial class PineBuiltinRegistry
     {
         var a = MatrixAt(args, 0);
         var b = MatrixAt(args, 1);
+        PineMatrix.CheckSize((long)a.Rows * b.Rows, (long)a.Columns * b.Columns, ctx.Options.MaxCollectionElements);
         int rows = a.Rows * b.Rows, cols = a.Columns * b.Columns;
         var result = new List<List<PineValue>>(rows);
         for (int i = 0; i < a.Rows; i++)
@@ -189,6 +191,7 @@ public static partial class PineBuiltinRegistry
         var rows = new List<List<PineValue>>(a.Rows);
         for (int r = 0; r < a.Rows; r++)
         {
+            PineRunContext.CheckWork();
             var row = new List<PineValue>(b.Columns);
             for (int c = 0; c < b.Columns; c++)
             {

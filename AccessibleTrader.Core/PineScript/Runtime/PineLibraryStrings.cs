@@ -36,10 +36,18 @@ public static partial class PineBuiltinRegistry
                 !Present(args, 2, out var replacement)) return PineValue.Na;
             if (source.AsString is null || target.AsString is null || replacement.AsString is null)
                 return PineValue.Na;
-            return PineValue.StringValue(source.AsString.Replace(target.AsString, replacement.AsString,
-                StringComparison.Ordinal));
+            string text = source.AsString, needle = target.AsString, repl = replacement.AsString;
+            if (needle.Length == 0) return PineValue.StringValue(text);
+            if (repl.Length > needle.Length)
+            {
+                long found = 0;
+                for (int at = text.IndexOf(needle, StringComparison.Ordinal); at >= 0;
+                     at = text.IndexOf(needle, at + needle.Length, StringComparison.Ordinal)) found++;
+                PineText.Check(text.Length + found * (repl.Length - needle.Length));
+            }
+            return PineValue.StringValue(text.Replace(needle, repl, StringComparison.Ordinal));
         });
-        Register("str.split", (ctx, args) => StrSplit(args));
+        Register("str.split", (ctx, args) => StrSplit(ctx, args));
         Register("str.repeat", (ctx, args) => StrRepeat(args));
         Register("str.match", (ctx, args) =>
         {
@@ -47,8 +55,14 @@ public static partial class PineBuiltinRegistry
             if (source.AsString is null || pattern.AsString is null) return PineValue.Na;
             try
             {
-                var match = Regex.Match(source.AsString, pattern.AsString);
+                var match = Regex.Match(source.AsString, pattern.AsString, RegexOptions.None, PatternTimeLimit);
                 return PineValue.StringValue(match.Success ? match.Value : string.Empty);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                throw new PineRuntimeException(PineErrorCodes.PatternTooSlow,
+                    "str.match gave up after " + PineTimeWords.Amount(PatternTimeLimit) +
+                    " on this pattern, which tries too many ways to match");
             }
             catch (ArgumentException)
             {
@@ -147,7 +161,10 @@ public static partial class PineBuiltinRegistry
         }
     }
 
-    private static PineValue StrSplit(PineValue[] args)
+    // A pattern like (a+)+$ can try more ways to match than the bar has time for; one call gets this long.
+    private static readonly TimeSpan PatternTimeLimit = TimeSpan.FromMilliseconds(100);
+
+    private static PineValue StrSplit(in PineCallContext ctx, PineValue[] args)
     {
         if (!Present(args, 0, out var source) || !Present(args, 1, out var separator))
             return PineValue.Na;
@@ -173,7 +190,11 @@ public static partial class PineBuiltinRegistry
                 start = found + sep.Length;
             }
         }
-        return PineValue.ReferenceValue(new PineArray(items));
+        int max = ctx.Options.MaxCollectionElements;
+        if (items.Count > max)
+            throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                $"The array would hold more than {max.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} items");
+        return PineValue.ReferenceValue(new PineArray(items, max));
     }
 
     private static PineValue StrRepeat(PineValue[] args)
@@ -185,6 +206,7 @@ public static partial class PineBuiltinRegistry
         if (repeat <= 0) return PineValue.StringValue(string.Empty);
         string separator = Present(args, 2, out var sepValue)
             ? (sepValue.AsString ?? string.Empty) : string.Empty;
+        PineText.Check((long)repeat * source.AsString.Length + (long)(repeat - 1) * separator.Length);
         var sb = new StringBuilder();
         for (int i = 0; i < repeat; i++)
         {

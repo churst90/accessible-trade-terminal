@@ -346,6 +346,15 @@ internal sealed class PineRequestState
 
     public PineRequestState(PineRunContext chart) => _chart = chart;
 
+    // Every runner answering this chart's requests, for PineMemory.
+    public IEnumerable<PineRunner> Runners()
+    {
+        foreach (var feed in _feeds.Values) yield return feed.Runner;
+        foreach (var feed in _lowerFeeds.Values) yield return feed.Runner;
+        foreach (var feed in _symbolFeeds.Values) yield return feed.Runner;
+        foreach (var feed in _symbolLowerFeeds.Values) yield return feed.Runner;
+    }
+
     public PineRequestFeed FeedFor(string timeframe, PineTimeframeSpec spec, bool heikinAshi = false)
     {
         var key = (spec.Multiplier, spec.Unit, heikinAshi);

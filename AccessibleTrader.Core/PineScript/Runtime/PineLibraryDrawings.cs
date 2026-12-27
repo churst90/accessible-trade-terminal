@@ -483,6 +483,9 @@ public static partial class PineBuiltinRegistry
             var points = new List<PineChartPoint>();
             if (Arg(ctx, args, "points", 0, out var array) && array.Reference is PineArray items)
             {
+                if (items.Items.Count > PineLimits.MaxPolylinePoints)
+                    throw new PineRuntimeException(PineErrorCodes.CollectionTooLarge,
+                        $"polyline.new got {items.Items.Count.ToString("N0", CultureInfo.InvariantCulture)} points; a polyline holds at most {PineLimits.MaxPolylinePoints.ToString("N0", CultureInfo.InvariantCulture)}");
                 foreach (var item in items.Items)
                 {
                     if (PointOf(item) is not { } point) continue;

@@ -47,6 +47,7 @@ internal static class PineMessageFormat
                 string spec = format[(i + 1)..close];
                 i = close + 1;
                 sb.Append(FormatArgument(ctx, args, spec));
+                PineText.Check(sb.Length);
                 continue;
             }
             if (c == '}')
