@@ -45,7 +45,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         IReadOnlyList<OvernightRow> OvernightLending,
         IReadOnlyList<YieldCurveRow> YieldCurves,
         IReadOnlyList<PriceRow> DollarAndOil,
-        MarketsSectionCredits SectionCredits)
+        MarketsSectionCredits SectionCredits,
+        IReadOnlyList<MarketsCalendarWeek> Calendar)
     {
         /// <summary>
         /// The model for <paramref name="nowUtc"/>. "What changed" covers the newest day of figures:
@@ -87,6 +88,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 .OrderBy(c => MarketsSources.Publishers.Select(p => p.Publisher).ToList().IndexOf(c.Publisher) is var i and >= 0 ? i : int.MaxValue)
                 .ToList();
 
+            var rates = MarketsTables.CentralBanks(snapshot, nowUtc);
             return new MarketsBriefModel(
                 Iso(snapshot.Day),
                 asOf is { } a ? Iso(a) : null,
@@ -98,7 +100,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 nothing,
                 MarketsBrief.ComingUp.Next(nowUtc, comingUpCount).Select(i => new MarketsComingUpItem(Iso(i.Date), i.Sentence)).ToList(),
                 credits,
-                MarketsTables.CentralBanks(snapshot, nowUtc),
+                rates,
                 MarketsTables.Overnight(snapshot),
                 MarketsTables.YieldCurves(snapshot),
                 MarketsTables.DollarAndOil(snapshot),
@@ -106,7 +108,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     CreditsOf(fetch, MarketsTables.CentralBankPublishers),
                     CreditsOf(fetch, MarketsTables.OvernightPublishers),
                     CreditsOf(fetch, MarketsTables.YieldCurvePublishers),
-                    CreditsOf(fetch, MarketsTables.DollarAndOilPublishers)));
+                    CreditsOf(fetch, MarketsTables.DollarAndOilPublishers)),
+                MarketsCalendar.Build(nowUtc, rates));
         }
 
         private static IReadOnlyList<string> CreditsOf(MarketsFetchResult fetch, IReadOnlyList<string> publishers)

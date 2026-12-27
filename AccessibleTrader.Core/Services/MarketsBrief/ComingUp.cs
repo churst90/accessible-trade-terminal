@@ -112,7 +112,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         }
 
         /// <summary>The words for a seed event, by the source in its id ("cpi-2027-01-13").</summary>
-        private static string? UsName(MarketEvent e)
+        internal static string? UsName(MarketEvent e)
         {
             int dash = e.Id.IndexOf('-');
             return (dash < 0 ? e.Id : e.Id[..dash]) switch
