@@ -17,7 +17,7 @@ namespace AccessibleTrader.Tests;
 /// <b>A first visit opens on a chart, and a chart that is already open is never replaced.</b>
 ///
 /// <para>
-/// With no saved session the terminal opens Crypto / Bitstamp / BTC/USDT / 1d, loaded, in every
+/// With no saved session the terminal opens Crypto / Bitstamp / BTC/USD / 1d, loaded, in every
 /// mode (<see cref="FirstVisitDefaults"/>). If Bitstamp or that symbol is not on offer, the
 /// Welcome screen stays and nothing else is loaded. A saved session is restored, never replaced,
 /// even when the Toolbar's own cascade finished first.
@@ -170,7 +170,7 @@ public sealed class FirstVisitChartTests
                     ? cryptoProviders ?? new List<string> { "Binance", "Bitstamp" }
                     : new List<string> { "Twelve Data" },
                 provider => provider == "Bitstamp"
-                    ? bitstampSymbols ?? new List<string> { "ETHUSDT", "BTCUSDT" }   // the venue's own spelling
+                    ? bitstampSymbols ?? new List<string> { "BTCUSDT", "ETHUSDT", "BTCUSD" }   // the venue's own spelling; USDT first, so a loose match would take it
                     : new List<string> { "AAPL", "TSLA" },
                 timeframes: timeframes);
             DataManager.RefreshDataAsync().Returns(_ =>
@@ -195,7 +195,7 @@ public sealed class FirstVisitChartTests
     [Theory]
     [InlineData(HostMode.Full)]
     [InlineData(HostMode.Hosted)]
-    public async Task A_first_visit_opens_bitstamp_btc_usdt_one_day_and_loads_it(HostMode mode)
+    public async Task A_first_visit_opens_bitstamp_btc_usd_one_day_and_loads_it(HostMode mode)
     {
         var rig = new Rig(mode);
         bool? readyWasQuiet = null;
@@ -208,7 +208,7 @@ public sealed class FirstVisitChartTests
         Assert.Equal(FirstVisitOutcome.Opened, outcome);
         Assert.Equal("Crypto", rig.Identity.Market);
         Assert.Equal("Bitstamp", rig.Identity.Provider);
-        Assert.Equal("BTCUSDT", rig.Identity.Symbol);
+        Assert.Equal("BTCUSD", rig.Identity.Symbol);
         Assert.Equal("1d", rig.Identity.Timeframe);
         Assert.NotEmpty(rig.Store.State.MarketBars);
         // Its "Ready." is not said: the startup greeting names the chart instead, in one
@@ -219,7 +219,7 @@ public sealed class FirstVisitChartTests
     }
 
     [Theory]
-    [InlineData(false)]   // Bitstamp lists symbols, but not BTC/USDT
+    [InlineData(false)]   // Bitstamp lists symbols, but not BTC/USD (BTC/USDT is not a stand-in)
     [InlineData(true)]    // Bitstamp lists nothing at all (unreachable)
     public async Task When_the_default_is_not_on_offer_the_welcome_screen_stays_and_nothing_loads(bool venueEmpty)
     {
@@ -227,7 +227,7 @@ public sealed class FirstVisitChartTests
         // way the default goes missing in practice is the symbol: not listed, or no list at all.
         var rig = new Rig(HostMode.Full, bitstampSymbols: venueEmpty
             ? new List<string>()
-            : new List<string> { "ETHUSDT", "XRPUSDT" });
+            : new List<string> { "ETHUSDT", "XRPUSDT", "BTCUSDT" });
 
         var outcome = await rig.Orchestrator.OpenFirstVisitChartAsync();
 
@@ -309,7 +309,7 @@ public sealed class FirstVisitChartTests
         await StartAsync(rig, new FakeSession(() => false));
 
         Assert.Equal("Bitstamp", rig.Identity.Provider);
-        Assert.Equal("BTCUSDT", rig.Identity.Symbol);
+        Assert.Equal("BTCUSD", rig.Identity.Symbol);
         Assert.Equal("1d", rig.Identity.Timeframe);
         Assert.NotEmpty(rig.Store.State.MarketBars);
     }

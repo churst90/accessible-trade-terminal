@@ -72,7 +72,10 @@ public class StrategiesModalTests
         public Task<(BacktestResult? Result, StrategyCoordinatorResult Status)> RunBacktestAsync(
             string specId, IReadOnlyList<Ohlcv> data, BacktestConfig config, WorkspaceState state) =>
             Task.FromResult<(BacktestResult?, StrategyCoordinatorResult)>(
-                (BacktestResult, StrategyCoordinatorResult.Ok("")));
+                (BacktestResult, StrategyCoordinatorResult.Ok("") with { SizedFromNotional = SizedFromNotional }));
+
+        /// <summary>The notional equity a Builder backtest says it sized from; none unless a test sets one.</summary>
+        public double? SizedFromNotional { get; set; }
 
         /// <summary>What a Builder backtest returns; none unless a test sets one.</summary>
         public BacktestResult? BacktestResult { get; set; }

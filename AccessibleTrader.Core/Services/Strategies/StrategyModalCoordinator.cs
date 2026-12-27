@@ -67,6 +67,9 @@ namespace AccessibleTrader.Core.Services.Strategies
     /// library facade and the modal coordinator uniformly.</summary>
     public readonly record struct StrategyCoordinatorResult(bool IsSuccess, string Message)
     {
+        /// <summary>After a backtest: the notional equity its risk-percent trades were sized from, or null (<see cref="AccessibleTrader.Core.Strategies.BacktestSizing"/>).</summary>
+        public double? SizedFromNotional { get; init; }
+
         public static StrategyCoordinatorResult Ok(string message) => new(true, message);
         public static StrategyCoordinatorResult Error(string message) => new(false, message);
     }
@@ -231,7 +234,10 @@ namespace AccessibleTrader.Core.Services.Strategies
                 if (instance == null)
                     return (null, StrategyCoordinatorResult.Error(OutlineNotRunnable));
                 var result = await _backtester.RunAsync(instance, data, config, state);
-                return (result, StrategyCoordinatorResult.Ok($"Backtest complete. {result.SpeechSummary}"));
+                return (result, StrategyCoordinatorResult.Ok($"Backtest complete. {result.SpeechSummary}") with
+                {
+                    SizedFromNotional = AccessibleTrader.Core.Strategies.BacktestSizing.NotionalEquity(instance),
+                });
             }
             catch (Exception ex)
             {

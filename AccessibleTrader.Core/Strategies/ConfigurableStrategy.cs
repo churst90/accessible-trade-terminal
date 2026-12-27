@@ -134,6 +134,16 @@ public class ConfigurableStrategy : BaseStrategy, IReadsHeikinAshiSignals
     /// </summary>
     private readonly Func<double?>? _accountEquity;
 
+    /// <summary>The spec this strategy runs.</summary>
+    internal StrategySpec Spec => _spec;
+
+    /// <summary>
+    /// True when a trade opened now would risk a percent of the plan's notional equity: the sizing
+    /// risks a percent and no account has reported a balance (<see cref="BacktestSizing"/>).
+    /// </summary>
+    internal bool SizesFromNotional =>
+        _spec.Risk.Sizing.Mode == SizingMode.FixedRiskPercent && _accountEquity?.Invoke() is not > 0;
+
     public ConfigurableStrategy(
         StrategySpec spec,
         IConditionEvaluator evaluator,

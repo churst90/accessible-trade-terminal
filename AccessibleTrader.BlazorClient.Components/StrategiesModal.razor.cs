@@ -461,6 +461,7 @@ public partial class StrategiesModal
         if (Guard(RunBacktestAsync, "running the backtest")) return;
         _btRunning = true;
         _btResult = null;
+        _btNotional = null;
         _btMessage = null;
         _spokenBt = null;     // the same result twice in a row must be said twice
         Speak(FeedbackType.Info, "Running backtest.");
@@ -479,6 +480,7 @@ public partial class StrategiesModal
             var (result, status) = await Coordinator.RunBacktestAsync(
                 _selectedId, Store.State.MarketBars, config, Store.State);
             _btResult = result;
+            _btNotional = result != null ? status.SizedFromNotional : null;
             _btMessage = status.Message;
             _btError = !status.IsSuccess;
         }
@@ -917,6 +919,8 @@ public partial class StrategiesModal
     private DateTime? _btEndDate;
     private bool _btRunning;
     private BacktestResult? _btResult;
+    // The notional equity the last backtest's risk-percent trades were sized from, or null.
+    private double? _btNotional;
     private string? _btMessage;
     private bool _btError;
 

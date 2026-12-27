@@ -87,22 +87,39 @@
     }
 </section>
 
+@* The line WRAPS (Cody, 2026-12-27). It was one 28px line that cut a long sentence off: at 1280
+   wide the first-visit greeting ended "Press F12 for Settings to". It sits in the page's flow above
+   the footer, so a second line takes room from the chart rather than covering it, and the strip is
+   back to one line with the next short message. The badges and the button never break. Guarded by
+   StatusBarWrapsTests. *@
 <style>
     .status-bar {
-        height: 28px;
+        min-height: 28px;
+        flex-shrink: 0;
         background: #1e1e1e;
         color: #dcdcdc;
         border-top: 1px solid #333;
         display: flex;
         align-items: center;
-        padding: 0 12px;
+        padding: 3px 12px;
+        box-sizing: border-box;
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         font-size: 0.85rem;
-        overflow: hidden;
-        white-space: nowrap;
+        line-height: 1.35;
+    }
+    .status-content {
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .status-text {
         color: #4ec9b0;
+        overflow-wrap: anywhere;
+    }
+    .status-bar .status-action,
+    .status-bar .live-indicator,
+    .status-bar .paper-indicator {
+        flex-shrink: 0;
+        white-space: nowrap;
     }
     .live-indicator {
         margin-left: auto;

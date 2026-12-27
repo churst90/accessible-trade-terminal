@@ -17,13 +17,17 @@ public sealed record PineBacktestOutcome(string Message, IReadOnlyList<string> P
 }
 
 /// <summary>
-/// What a Pine backtest found. <see cref="Metrics"/> counts positions, as the Builder's backtest does;
-/// its drawdown is taken on equity marked at every bar close, so an open loss counts.
-/// <see cref="Mintick"/> is NaN when the chart's prices gave no step.
+/// What a Pine backtest found. <see cref="Metrics"/> counts positions, as the Builder's backtest does.
+/// Its drawdown is one number per run: under the terminal's rules, taken on equity marked at every bar
+/// close, so an open loss counts; under TradingView's rules, TradingView's own
+/// (<c>strategy.max_drawdown_percent</c>, from the peak with the open loss at every point of the bar's
+/// path), with <see cref="MaxDrawdownAmount"/> its money figure (<c>strategy.max_drawdown</c>; NaN under the
+/// terminal's rules). <see cref="Mintick"/> is NaN when the chart's prices gave no step.
 /// </summary>
 public sealed record PineBacktestReport(
     StrategyMetrics Metrics, IReadOnlyList<BacktestTrade> Trades, IReadOnlyList<string> Notes,
-    double ProfitFactor, int BarsUsed, double Mintick, FillRules RulesUsed, string Summary);
+    double ProfitFactor, int BarsUsed, double Mintick, FillRules RulesUsed, string Summary,
+    double MaxDrawdownAmount = double.NaN);
 
 /// <summary>
 /// Runs a Pine strategy over the chart's bars as the Strategy Lab's <c>pine-strategy</c> command does:
@@ -74,9 +78,17 @@ public static class PineStrategyBacktest
         var run = runner.Result(props);
 
         var m = run.Metrics;
+        // Under TradingView's rules the drawdown is TradingView's (Cody, 2026-12-27): one number per run.
+        double drawdownAmount = double.NaN;
+        if (run.RulesUsed == FillRules.TradingView)
+        {
+            var stats = broker.Statistics;
+            m = m with { MaxDrawdown = stats.MaxDrawdownPercent / 100.0 };
+            drawdownAmount = stats.MaxDrawdown;
+        }
         double profitFactor = m.GrossLoss > 0 ? m.GrossProfit / m.GrossLoss : double.NaN;
         var notes = run.Notes.Concat(strategy.Notes).Distinct().ToList();
-        string summary = Summary(m);
+        string summary = Summary(m, run.RulesUsed);
         // Notes are listed, not spoken: the count tells a listener there is something about this run to
         // read below. The note every run carries, about live orders, is not counted.
         int aboutRun = notes.Count(n => n != StrategyRunner.LiveOrdersNote);
@@ -88,10 +100,10 @@ public static class PineStrategyBacktest
             : "Backtest complete. ";
         return new PineBacktestOutcome(opening + summary + noted, Array.Empty<string>(),
             new PineBacktestReport(m, run.Trades.Select(RunnerMetrics.ToBacktestTrade).ToList(), notes,
-                profitFactor, bars.Count, mintick, run.RulesUsed, summary));
+                profitFactor, bars.Count, mintick, run.RulesUsed, summary, drawdownAmount));
     }
 
-    internal static string Summary(StrategyMetrics m)
+    internal static string Summary(StrategyMetrics m, FillRules rules = FillRules.Terminal)
     {
         var c = CultureInfo.InvariantCulture;
         string trades = m.TotalSignals == 1 ? "1 trade" : $"{m.TotalSignals.ToString(c)} trades";
@@ -99,7 +111,8 @@ public static class PineStrategyBacktest
         string net = m.TotalPnL < 0
             ? $"net loss {(-m.TotalPnL).ToString("F2", c)}"
             : $"net profit {m.TotalPnL.ToString("F2", c)}";
-        return $"{trades}{profitable}, {net}, maximum drawdown {(m.MaxDrawdown * 100).ToString("F1", c)} percent including open trades.";
+        string measure = rules == FillRules.TradingView ? ", as TradingView measures it" : " including open trades";
+        return $"{trades}{profitable}, {net}, maximum drawdown {(m.MaxDrawdown * 100).ToString("F1", c)} percent{measure}.";
     }
 
     /// <summary>

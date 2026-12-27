@@ -245,9 +245,11 @@ public class StrategiesPineTabTests
         On(r, () => r.Cut.Find("#strategies-pine-run-backtest").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains(r.Said, s => s.StartsWith("Backtest complete. ")));
         string said = r.Said.Last(s => s.StartsWith("Backtest complete. "));
-        Assert.EndsWith("including open trades.", said);
+        // Run under TradingView's rules, so the drawdown is TradingView's own, with its money figure.
+        Assert.EndsWith("as TradingView measures it.", said);
         Assert.Equal(said, r.Cut.Find("#strategies-pine-bt-status").TextContent.Trim());
-        Assert.Contains("Max drawdown, including open trades:", r.Cut.Markup);
+        Assert.Matches(@"Max drawdown, as TradingView measures it:</strong> \d+\.\d\d ?%, \d[\d,]*\.\d\d", r.Cut.Markup);
+        Assert.DoesNotContain("including open trades", r.Cut.Markup);
         Assert.Contains("0.01, estimated from the chart's prices", r.Cut.Markup);
         Assert.Contains("Fill rules used:</strong> TradingView's", r.Cut.Markup);
         Assert.Equal("Run backtest", r.Cut.Find("#strategies-pine-run-backtest").TextContent.Trim());
@@ -339,5 +341,26 @@ public class StrategiesPineTabTests
         cut.Find("[role=option]").Click();
         cut.Find("#strategies-run-backtest").Click();
         cut.WaitForAssertion(() => Assert.Contains("Max Drawdown, including open trades:</strong> 6.10%", cut.Markup.Replace(" %", "%")));
+    }
+
+    [Fact]
+    public void A_Builder_backtest_sized_from_notional_equity_says_so_and_one_that_was_not_does_not()
+    {
+        var bars = Enumerable.Range(0, 50).Select(i => new Ohlcv(new DateTime(2024, 1, 1).AddDays(i), 100, 101, 99, 100, 1000)).ToList();
+        var state = WorkspaceState.Initial with { Data = new TimeSeriesBuffer<Ohlcv>(bars) };
+        var (ctx, coord, _, _, bus) = StrategiesModalTests.BuildContext(new[] { StrategiesModalTests.PickSeed() }, state);
+        var stub = (StrategiesModalTests.StubCoordinator)coord;
+        stub.BacktestResult = new BacktestResult(
+            new StrategyMetrics(2, 1, 0.5, 0.061, 10, 0), Array.Empty<BacktestTrade>(), Array.Empty<(DateTime, double)>(), "");
+        stub.SizedFromNotional = 10000;
+        var cut = StrategiesModalTests.OpenModal(ctx, bus);
+
+        cut.Find("[role=option]").Click();
+        cut.Find("#strategies-run-backtest").Click();
+        cut.WaitForAssertion(() => Assert.Equal("Sized from notional equity 10,000.", cut.Find("#strategies-bt-sized-from").TextContent.Trim()));
+
+        stub.SizedFromNotional = null;
+        cut.Find("#strategies-run-backtest").Click();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#strategies-bt-sized-from")));
     }
 }

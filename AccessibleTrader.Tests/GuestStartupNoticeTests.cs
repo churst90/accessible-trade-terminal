@@ -62,7 +62,7 @@ public class GuestStartupNoticeTests
     }
 
     private const string Opened =
-        "Opened BTC USDT on Bitstamp, daily chart. Press Alt+G for the Go bar to open another.";
+        "Opened BTC USD on Bitstamp, daily chart. Press Alt+G for the Go bar to open another.";
 
     private const string GuestNotice =
         "Guest session. Your setup is kept until you close the browser, or after 2 hours with no tab open. Press F12 for Settings to sign in.";

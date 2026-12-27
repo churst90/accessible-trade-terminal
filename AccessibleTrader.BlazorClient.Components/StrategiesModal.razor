@@ -246,6 +246,10 @@
                             <p style="margin:2px 0;"><strong>Total P&amp;L:</strong> @PriceFormatter.FormatPnL(m.TotalPnL)</p>
                             <p style="margin:2px 0;"><strong>Max Drawdown, including open trades:</strong> @m.MaxDrawdown.ToString("P2")</p>
                             <p style="margin:2px 0;"><strong>Sharpe Ratio:</strong> @(double.IsNaN(m.SharpeRatio) ? "-" : m.SharpeRatio.ToString("F2"))</p>
+                            @if (_btNotional is { } notional)
+                            {
+                                <p id="strategies-bt-sized-from" style="margin:2px 0;">@AccessibleTrader.Core.Strategies.BacktestSizing.Line(notional)</p>
+                            }
                             @if (_btResult.EvaluatedBars > 0)
                             {
                                 <p style="margin:2px 0;"><strong>Bars used:</strong> @(_btResult.WarmupBars + _btResult.EvaluatedBars + 1) total (@_btResult.WarmupBars warmup + @_btResult.EvaluatedBars evaluated + 1 close-out)</p>
@@ -448,7 +452,14 @@
                         <p style="margin:2px 0;"><strong>Trades:</strong> @pm.TotalSignals</p>
                         <p style="margin:2px 0;"><strong>Percent profitable:</strong> @(pm.TotalSignals == 0 ? "-" : pm.WinRate.ToString("P1"))</p>
                         <p style="margin:2px 0;"><strong>Net profit:</strong> @PriceFormatter.FormatPnL(pm.TotalPnL)</p>
-                        <p style="margin:2px 0;"><strong>Max drawdown, including open trades:</strong> @pm.MaxDrawdown.ToString("P2")</p>
+                        @if (pr.RulesUsed == FillRules.TradingView)
+                        {
+                            <p style="margin:2px 0;"><strong>Max drawdown, as TradingView measures it:</strong> @pm.MaxDrawdown.ToString("P2")@(double.IsNaN(pr.MaxDrawdownAmount) ? "" : $", {pr.MaxDrawdownAmount:N2}")</p>
+                        }
+                        else
+                        {
+                            <p style="margin:2px 0;"><strong>Max drawdown, including open trades:</strong> @pm.MaxDrawdown.ToString("P2")</p>
+                        }
                         <p style="margin:2px 0;"><strong>Profit factor:</strong> @(double.IsNaN(pr.ProfitFactor) ? "-" : pr.ProfitFactor.ToString("F2"))</p>
                         <p style="margin:2px 0;"><strong>Bars used:</strong> @pr.BarsUsed</p>
                         <p style="margin:2px 0;"><strong>Tick size:</strong> @TickText(pr.Mintick)</p>

@@ -171,7 +171,7 @@ public class PineStrategyListTests
         Assert.Equal(60, r.BarsUsed);
         Assert.Equal(0.01, r.Mintick, 12);
         Assert.Equal(FillRules.TradingView, r.RulesUsed);
-        Assert.Equal("Backtest complete. 6 trades, 100.0 percent profitable, net profit 30.00, maximum drawdown 0.0 percent including open trades.",
+        Assert.Equal("Backtest complete. 6 trades, 100.0 percent profitable, net profit 30.00, maximum drawdown 0.0 percent, as TradingView measures it.",
             outcome.Message);
     }
 
