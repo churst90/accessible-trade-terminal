@@ -309,6 +309,11 @@ words on what it measures and why markets care, the previous figure, and the act
 No consensus forecasts. Fed expectations from Kalshi only where its terms allow display. The .ics
 file needs no account.
 
+Polished 2026-12-27 (accessibility lead): the weeks first, "What these releases mean" after them
+(every row names its release in full, so the meanings are a reference, not a prerequisite), how to
+read the tables in the page head with a link to the meanings. Column widths fixed on the header row
+(34/20/28/18%) so every day's columns line up; cells wrap long words.
+
 ### Credits (`/sources`)
 
 Every source, what we take from it, its terms page, and the credit wording it asks for. Each page's
@@ -795,4 +800,5 @@ None blocking; the pages are built with the sources that need no permission. For
   meeting wrong (fixed, 8fe6f8e2).
 - 2026-12-27: Markets at a glance and the new home order (fb897dca); the big picture charts, their
   weekly tables and Listen, after the accessibility lead's review (above); the market icons and
-  accents (lead's before and after reviews: pass).
+  accents (lead's before and after reviews: pass); the calendar page data first, with its columns
+  lined up (lead's before and after reviews: pass).

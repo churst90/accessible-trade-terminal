@@ -185,6 +185,14 @@ All notable changes to this project will be documented in this file.
   Windows High Contrast they take the system's text colour. A check (`check-icons.php` beside the
   prototype) keeps every icon hidden, unfocusable, out of the headings and on every page; 9 sabotages
   red.
+  **Calendar page, data first** (prototype site): the weeks now come straight after the page's
+  contents list and "What these releases mean" after them (each row already names its release in
+  full), with how to read the tables and a link to the meanings in the page head. Every day's columns
+  line up down the page (fixed widths), and a long word breaks inside its cell rather than spilling
+  into the next. An empty week says "None of the releases this page covers fall in this week" (it
+  said "No scheduled releases", untrue for weeks with other releases, such as jobless claims).
+  `check-calendar-cells.mjs` beside the prototype measures both at 320 to 1280 px and 100 to 400% text;
+  each measure was shown to fail with its rule taken out.
   **Not built yet**: the email itself (stage 7, needs the Brevo key), the "major releases only"
   choice, the big picture's choice of countries, watchlist, paper account, filings and research
   sections, and the sign-up question.

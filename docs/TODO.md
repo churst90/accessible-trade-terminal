@@ -209,6 +209,11 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   heads, the `/markets` cards and Today's followed markets, style.css section 36; `check-icons.php`
   beside the prototype, 9 sabotages red. Accessibility lead's before and after reviews: pass, both
   minor notes applied or recorded (design doc, "One design system").
+- [x] **Calendar page, data first** (2026-12-27): the weeks before "What these releases mean", the
+  columns lined up down the page, long words wrap in their cells, a truthful empty-week sentence;
+  `check-calendar-cells.mjs` beside the prototype (both measures shown to fail without their rule).
+  Accessibility lead's before and after reviews: pass. Today for you and the account pages were built
+  today with the shared look and their own reviews, so they need no separate pass.
 - [ ] **Cody: Windows High Contrast check** of the big picture charts and the market icons. Forced colours were only
   emulated in Chrome here.
 - [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
