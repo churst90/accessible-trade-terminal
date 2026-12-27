@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Markets on the website: the plan** (2026-12-27, Cody: "write all of this down ... then begin
+  building this as we just described"). `docs/MARKETS_SITE_DESIGN.md` records what is public (anything
+  you can read) and what needs an account (anything that does something for you), what is shown
+  nowhere (consensus forecasts, licensed indexes and PMIs, signals), the big picture page, the five
+  market pages, the calendar, the home page's "Today in the markets", the custom morning email, how it
+  is built (Core readers, a hosted WebHost refresh, thin site pages) and the order of work.
+
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.
   (1) **Processor time, not the clock.** The run limits (5 s history, 100 ms update) count the

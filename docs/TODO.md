@@ -145,6 +145,23 @@ Not verified:
 - While paused, only the chart in front of the visitor says so when it comes back; a background tab's
   script says it when that tab is opened, if a minute has passed.
 
+## Website markets section (Cody 2026-12-27: "write all of this down ... then begin building")
+
+The plan and every decision: `docs/MARKETS_SITE_DESIGN.md`. The big picture of global conditions
+front and centre, five market pages, an accessible calendar with an .ics feed, a credits page, and a
+"Today in the markets" section on the home page; later a custom morning email. Branch `markets-site`.
+Site files prepared in `Github/att-website-prep/markets/`; they go live only at a release.
+
+- [ ] Check each data source's reuse terms and endpoint (central banks, Treasury, ECB, OECD, Chicago
+  Fed, EIA, Bitstamp, Kraken); drop any that do not allow display.
+- [ ] Core readers, snapshot and wording; tests on recorded samples; sabotage.
+- [ ] WebHost daily refresh (hosted only), saved snapshot, `/chart/api/markets`.
+- [ ] Site pages: home section, `/markets`, `/big-picture`, `/calendar` + `.ics`, `/sources`, nav row;
+  accessibility lead before and after.
+- [ ] The five market pages.
+- [ ] Account pieces (Follow this market, Today for you, email settings), then the email.
+- [ ] **Cody:** the Brevo API key and a postal address, before the email stage.
+
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 
 - [x] Read `docs/USER_MANUAL.md` and `docs/QUICKSTART.md` against the code as it is now and fix what is out of date or missing (done 2026-12-24, see CHANGES). Original: the updater, every option in Settings, custom indicators (Pine Script and C#), strategies, and anything else that has changed. Cody: "make sure everything is current and accurate according to the current version of the codebase."
