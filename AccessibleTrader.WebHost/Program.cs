@@ -833,8 +833,12 @@ if (accountsEnabled)
 // The public markets pages read their words and figures here; anonymous, nothing per visitor.
 // See MarketsEndpoint.
 if (hostMode == HostMode.Hosted)
+{
     app.MapGet(AccessibleTrader.WebHost.Services.MarketsEndpoint.Path,
         AccessibleTrader.WebHost.Services.MarketsEndpoint.Handle).AllowAnonymous();
+    app.MapGet(AccessibleTrader.WebHost.Services.MarketsEndpoint.CalendarPath,
+        AccessibleTrader.WebHost.Services.MarketsEndpoint.HandleCalendar).AllowAnonymous();
+}
 
 // Diagnostic endpoint — returns the last N journal entries so we can see
 // what speech the server believes it produced. Useful for debugging the

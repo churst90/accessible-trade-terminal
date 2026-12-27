@@ -37,17 +37,49 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             IEnumerable<CentralBankMeetingList>? meetings = null)
         {
             nowUtc = DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc);
-            var today = DateOnly.FromDateTime(nowUtc);
-            var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            var monday = Monday(DateOnly.FromDateTime(nowUtc));
             var end = monday.AddDays(7 * Weeks);
+            var entries = Entries(nowUtc, rates, usEvents, meetings, monday, end);
 
-            var entries = new List<(DateOnly Date, DateTime? At, MarketsCalendarRow Row)>();
+            var weeks = new List<MarketsCalendarWeek>();
+            for (var w = monday; w < end; w = w.AddDays(7))
+            {
+                var days = entries
+                    .Where(x => x.Date >= w && x.Date < w.AddDays(7))
+                    .GroupBy(x => x.Date)
+                    .OrderBy(g => g.Key)
+                    .Select(g => new MarketsCalendarDay(Iso(g.Key), "day-" + Iso(g.Key), MarketsWords.Day(g.Key),
+                        g.OrderBy(x => x.At ?? DateTime.MaxValue).Select(x => x.Row).ToList()))
+                    .ToList();
+                weeks.Add(new MarketsCalendarWeek(Iso(w), "week-" + Iso(w), "Week of " + MarketsWords.Day(w), days));
+            }
+            return weeks;
+        }
+
+        /// <summary>The Monday of <paramref name="day"/>'s week.</summary>
+        internal static DateOnly Monday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
+        /// <summary>One release or decision with its day, its moment when announced, and a fixed id for the calendar file.</summary>
+        internal sealed record Entry(DateOnly Date, DateTime? At, string Uid, MarketsCalendarRow Row);
+
+        /// <summary>Every release and decision from <paramref name="from"/> up to, not including, <paramref name="end"/>.</summary>
+        internal static List<Entry> Entries(
+            DateTime nowUtc,
+            IReadOnlyList<CentralBankRow> rates,
+            IEnumerable<MarketEvent>? usEvents,
+            IEnumerable<CentralBankMeetingList>? meetings,
+            DateOnly from,
+            DateOnly end)
+        {
+            nowUtc = DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc);
+            var today = DateOnly.FromDateTime(nowUtc);
+            var entries = new List<Entry>();
 
             var us = (usEvents ?? MarketEventSeed.Load().Events)
                 .Where(e => e.Importance == MarketEventImportance.High && ComingUp.UsName(e) is not null)
                 .OrderBy(e => e.MomentUtc)
                 .ToList();
-            foreach (var e in us.Where(e => e.Date >= monday && e.Date < end))
+            foreach (var e in us.Where(e => e.Date >= from && e.Date < end))
             {
                 DateTime? at = e.Precision == MarketEventPrecision.Exact ? e.MomentUtc : null;
                 bool ahead = at is { } t ? t > nowUtc : e.Date >= today;
@@ -64,31 +96,18 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     string actual = Figure(e) ?? (ahead ? NotOutYet : "See the " + Publisher(e));
                     row = new MarketsCalendarRow(Capitalise(ComingUp.UsName(e)!), when, previous, actual);
                 }
-                entries.Add((e.Date, at, row));
+                entries.Add(new Entry(e.Date, at, e.Id, row));
             }
 
             foreach (var list in meetings ?? CentralBankMeetings.Load())
-                foreach (var d in list.Decisions.Where(d => d.Date >= monday && d.Date < end))
+                foreach (var d in list.Decisions.Where(d => d.Date >= from && d.Date < end))
                 {
                     bool ahead = d.MomentUtc is { } t ? t > nowUtc : d.Date >= today;
                     string when = d.MomentUtc is { } m ? MarketsWords.Time(m, d.Date) : NoTime;
-                    entries.Add((d.Date, d.MomentUtc,
+                    entries.Add(new Entry(d.Date, d.MomentUtc, $"{d.BankId}-{Iso(d.Date)}",
                         BankRow(d.What, when, ahead, d.Date, rates.FirstOrDefault(r => r.Id == d.BankId), list.Bank.Name)));
                 }
-
-            var weeks = new List<MarketsCalendarWeek>();
-            for (var w = monday; w < end; w = w.AddDays(7))
-            {
-                var days = entries
-                    .Where(x => x.Date >= w && x.Date < w.AddDays(7))
-                    .GroupBy(x => x.Date)
-                    .OrderBy(g => g.Key)
-                    .Select(g => new MarketsCalendarDay(Iso(g.Key), "day-" + Iso(g.Key), MarketsWords.Day(g.Key),
-                        g.OrderBy(x => x.At ?? DateTime.MaxValue).Select(x => x.Row).ToList()))
-                    .ToList();
-                weeks.Add(new MarketsCalendarWeek(Iso(w), "week-" + Iso(w), "Week of " + MarketsWords.Day(w), days));
-            }
-            return weeks;
+            return entries;
         }
 
         /// <summary>

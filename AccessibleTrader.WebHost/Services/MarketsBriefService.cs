@@ -125,5 +125,20 @@ namespace AccessibleTrader.WebHost.Services
             var model = MarketsBriefModel.Build(current, clock.GetUtcNow().UtcDateTime);
             return Results.Json(new { available = true, brief = model });
         }
+
+        /// <summary>
+        /// <c>GET /api/markets/calendar.ics</c>: the calendar as a file an app can follow, linked from
+        /// the site's calendar page. Served before the first fetch too, as its dates ship with the app;
+        /// only the central banks' current rates wait for a fetch ("Not available" until then).
+        /// </summary>
+        public const string CalendarPath = "/api/markets/calendar.ics";
+
+        public static IResult HandleCalendar(HttpContext ctx, MarketsBriefStore store, TimeProvider clock)
+        {
+            ctx.Response.Headers.CacheControl = "public, max-age=3600";
+            var now = clock.GetUtcNow().UtcDateTime;
+            var rates = store.Current is { } current ? MarketsTables.CentralBanks(current.Snapshot, now) : Array.Empty<CentralBankRow>();
+            return Results.Text(MarketsCalendarIcs.Write(now, rates), "text/calendar; charset=utf-8");
+        }
     }
 }

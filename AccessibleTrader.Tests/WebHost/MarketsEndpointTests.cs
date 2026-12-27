@@ -58,6 +58,22 @@ public sealed class MarketsEndpointTests : IDisposable
         Assert.Equal(ComingUp.HomeCount, brief.GetProperty("comingUp").GetArrayLength());
         // Nothing about a visitor or the fetch's errors goes out: only the page's words.
         Assert.False(brief.TryGetProperty("sources", out _));
+        Assert.Equal(4, brief.GetProperty("calendar").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task The_calendar_file_is_served_to_a_stranger_before_the_first_fetch_too()
+    {
+        using var bridges = new PluginBridgeScope();
+        using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
+        using var client = WebHostIntegration.NewClient(hosted);
+
+        var resp = await client.GetAsync(Url + "/calendar.ics");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("text/calendar", resp.Content.Headers.ContentType?.MediaType);
+        string ics = await resp.Content.ReadAsStringAsync();
+        Assert.StartsWith("BEGIN:VCALENDAR\r\n", ics);
+        Assert.Contains("BEGIN:VEVENT\r\n", ics);
     }
 
     [Fact]
@@ -95,6 +111,8 @@ public sealed class MarketsEndpointTests : IDisposable
         Assert.Null(full.Services.GetService<MarketsBriefStore>());
         var resp = await client.GetAsync("/api/markets");
         Assert.NotEqual("application/json", resp.Content.Headers.ContentType?.MediaType);
+        var ics = await client.GetAsync("/api/markets/calendar.ics");
+        Assert.NotEqual("text/calendar", ics.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

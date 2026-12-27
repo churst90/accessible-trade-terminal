@@ -145,7 +145,7 @@ What "Today" can say differs by market, and the pages do not pretend otherwise:
 Pages for single things (Bitcoin, the euro, one company) wait until these five show whether people
 use them.
 
-### Calendar (`/calendar`, `/calendar.ics`)
+### Calendar (`/calendar`, `/chart/api/markets/calendar.ics`)
 
 Built from the terminal's own release calendar (`MarketEventCalendar`, `us_events_seed.json`: CPI,
 jobs, GDP, PPI and Fed decisions through December 2027, with past figures), plus the other central
@@ -325,6 +325,15 @@ Board's LEI. Their terms forbid it or require a licence.
    figure in the data says "See the publisher" with the publisher named, never "Not out yet"; a
    Previous figure is shown only when the release just before it has one in the data, never an older
    one passed off as the latest.
+   `/calendar` built 2026-12-27 (`MarketsCalendar`, in `/chart/api/markets` as `calendar`): a
+   central bank decision still ahead shows the rate now as Previous; once past, Actual is the rate
+   only when the big picture's figure is dated on or after the decision day, else "See <the bank>".
+   GDP of 0.0% says "Flat". Each day's table has no scroll box (four columns of words reflow to
+   320 px), so it is named once, by its day heading. The calendar file is served by the chart
+   server at `/chart/api/markets/calendar.ics`, which the site already passes through, so the
+   site needs no new route; each event has a fixed UID so an app following it updates the event
+   instead of adding a copy. The nav item Markets is set in the live `config.php`, so adding it is
+   a deploy step for Cody (or with his go).
 5. The five market pages.
 6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages).
 7. The email, once Cody adds the Brevo key and the postal address.
