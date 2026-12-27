@@ -65,6 +65,17 @@ namespace AccessibleTrader.Core.Services.Input
         private readonly MarketPulse.MorningBriefService? _morningBrief;
         private readonly Feeds.FundingNowService? _fundingNow;
         private readonly DemoPolicy? _demo;
+
+        /// <summary>What a website visitor hears for a window only the desktop app has.</summary>
+        public static string NotOnTheWebsite(string window) => $"{window} is not on the website. Use the desktop app for it.";
+
+        private string? NotOnThisHost(SystemCommand command) => command switch
+        {
+            SystemCommand.OpenStrategies when _demo is { AllowStrategies: false } => "The Strategies window",
+            SystemCommand.OpenApiKeys when _demo is { AllowApiKeysModal: false } => "API Keys",
+            SystemCommand.OpenAIAnalyst when _demo is { AllowAiAnalyst: false } => "The AI analyst",
+            _ => null,
+        };
         private readonly Trading.IQuickTradeService? _quickTrade;
         private readonly IDisposable _focusSub;
         private readonly IDisposable _blurSub;
@@ -352,6 +363,14 @@ namespace AccessibleTrader.Core.Services.Input
                     return;
                 }
                 HandleIntraPaneNavigation(command == SystemCommand.NavComponentInPaneNext ? 1 : -1);
+                return;
+            }
+
+            // A window the website leaves out (DemoPolicy) would open nothing; say why, in the Go bar's
+            // words for a desktop-only venue.
+            if (NotOnThisHost(command) is { } window)
+            {
+                _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error, NotOnTheWebsite(window), true));
                 return;
             }
 

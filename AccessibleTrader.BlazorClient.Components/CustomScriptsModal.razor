@@ -1,7 +1,10 @@
 @using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.Services
 @using Microsoft.AspNetCore.Components.Web
 @inject IEventBus EventBus
 @inject IJSRuntime JSRuntime
+@inject DemoPolicy Demo
+@inject IServiceProvider ServiceProvider
 @implements IDisposable
 
 @if (_isVisible)
@@ -14,36 +17,52 @@
              style="max-width:820px; min-height:560px;"
              @onclick:stopPropagation="true">
 
-            <h2 id="scripts-title" tabindex="-1">Custom indicators</h2>
+            @if (Demo.AllowCustomScripts)
+            {
+                <h2 id="scripts-title" tabindex="-1">Custom indicators</h2>
 
-            <div role="tablist" aria-label="Indicator languages" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
-                 style="display:flex; border-bottom:1px solid var(--border-color); margin-bottom:12px;">
-                <button type="button" role="tab" id="pine-tab"
-                        tabindex="@(_activeTab == "pine" ? "0" : "-1")"
-                        class="@(_activeTab == "pine" ? "active" : "")"
-                        aria-selected="@(_activeTab == "pine" ? "true" : "false")"
-                        aria-controls="pine-tabpanel"
-                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "pine" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "pine" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
-                        @onclick='() => _activeTab = "pine"'>Pine Script</button>
-                <button type="button" role="tab" id="cs-tab"
-                        tabindex="@(_activeTab == "cs" ? "0" : "-1")"
-                        class="@(_activeTab == "cs" ? "active" : "")"
-                        aria-selected="@(_activeTab == "cs" ? "true" : "false")"
-                        aria-controls="cs-tabpanel"
-                        style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "cs" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "cs" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
-                        @onclick='() => _activeTab = "cs"'>C#</button>
-            </div>
+                <div role="tablist" aria-label="Indicator languages" aria-orientation="horizontal" @onkeydown="OnTabListKeyDown"
+                     style="display:flex; border-bottom:1px solid var(--border-color); margin-bottom:12px;">
+                    <button type="button" role="tab" id="pine-tab"
+                            tabindex="@(_activeTab == "pine" ? "0" : "-1")"
+                            class="@(_activeTab == "pine" ? "active" : "")"
+                            aria-selected="@(_activeTab == "pine" ? "true" : "false")"
+                            aria-controls="pine-tabpanel"
+                            style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "pine" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "pine" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
+                            @onclick='() => _activeTab = "pine"'>Pine Script</button>
+                    <button type="button" role="tab" id="cs-tab"
+                            tabindex="@(_activeTab == "cs" ? "0" : "-1")"
+                            class="@(_activeTab == "cs" ? "active" : "")"
+                            aria-selected="@(_activeTab == "cs" ? "true" : "false")"
+                            aria-controls="cs-tabpanel"
+                            style="flex:1; padding:8px; background:transparent; border:none; border-bottom:2px solid @(_activeTab == "cs" ? "var(--accent-color)" : "transparent"); color:@(_activeTab == "cs" ? "var(--accent-color)" : "var(--text-muted)"); cursor:pointer; font-weight:bold;"
+                            @onclick='() => _activeTab = "cs"'>C#</button>
+                </div>
 
-            @* Both panels stay rendered so a tab switch keeps unsaved edits; the hidden one is out of
-               the accessibility tree and the Tab order. *@
-            <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab" hidden="@(_activeTab != "pine")"
-                 style="overflow-y:auto;">
-                <IndicatorScriptsPanel @ref="_pinePanel" Language="pine" OnClose="PanelClosedAsync" />
-            </div>
-            <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab" hidden="@(_activeTab != "cs")"
-                 style="overflow-y:auto;">
-                <IndicatorScriptsPanel @ref="_csPanel" Language="cs" OnClose="PanelClosedAsync" />
-            </div>
+                @* Both panels stay rendered so a tab switch keeps unsaved edits; the hidden one is out of
+                   the accessibility tree and the Tab order. *@
+                <div role="tabpanel" id="pine-tabpanel" aria-labelledby="pine-tab" hidden="@(_activeTab != "pine")"
+                     style="overflow-y:auto;">
+                    <IndicatorScriptsPanel @ref="_pinePanel" Language="pine" OnClose="PanelClosedAsync" />
+                </div>
+                <div role="tabpanel" id="cs-tabpanel" aria-labelledby="cs-tab" hidden="@(_activeTab != "cs")"
+                     style="overflow-y:auto;">
+                    <IndicatorScriptsPanel @ref="_csPanel" Language="cs" OnClose="PanelClosedAsync" />
+                </div>
+            }
+            else
+            {
+                @* The website runs Pine only (C# would run on the server), so one panel and no tabs. A guest
+                   reads that nothing is kept before the list; the first add also says so once. *@
+                <h2 id="scripts-title" tabindex="-1">Pine Script indicators</h2>
+                @if (VisitorSession.IsGuestIn(ServiceProvider))
+                {
+                    <p id="pine-guest-note">@GuestNote</p>
+                }
+                <div style="overflow-y:auto;">
+                    <IndicatorScriptsPanel @ref="_pinePanel" Language="pine" OnClose="PanelClosedAsync" />
+                </div>
+            }
 
             <div style="margin-top:16px; display:flex; justify-content:flex-end;">
                 <button id="@($"{_activeTab}-close")" @onclick="RequestCloseAsync">Close</button>
@@ -60,6 +79,10 @@
     private string _activeTab = "pine";
     private IDisposable? _eventSub;
     private IDisposable? _closeSub;
+
+    /// <summary>Above a guest's list on the website: what they save goes with the visit.</summary>
+    public const string GuestNote = "You are not signed in, so scripts you save here are not kept. " +
+        "They are gone when you leave. To keep them, press F12, open the General tab, and choose Sign in under Account.";
 
     private string[] TabKeys => new[] { "pine", "cs" };
     private string[] TabIds => new[] { "pine-tab", "cs-tab" };
@@ -84,7 +107,7 @@
     {
         bool wasVisible = _isVisible;
         if (ev.Tab == "pine") _activeTab = "pine";
-        else if (ev.Tab == "cs") _activeTab = "cs";
+        else if (ev.Tab == "cs" && Demo.AllowCustomScripts) _activeTab = "cs";
         else if (!_hasOpenedBefore) _activeTab = "pine";
         _hasOpenedBefore = true;
         _isVisible = true;

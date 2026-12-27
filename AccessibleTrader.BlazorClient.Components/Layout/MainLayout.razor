@@ -148,7 +148,8 @@
                                      { <WithdrawModal /> }
     @if (Demo.AllowStrategies)       { <StrategiesModal /> }
     @if (Demo.AllowAlerts)           { <AlertsModal /> }
-    @if (Demo.AllowCustomScripts)    { <CustomScriptsModal /> }
+    @* Pine on every head; the C# tab inside it is desktop only. *@
+    <CustomScriptsModal />
     @if (Demo.AllowAiAnalyst)        { <AIAnalystModal /> }
     @if (Demo.AllowWorkspaceSaveLoad)
     {
