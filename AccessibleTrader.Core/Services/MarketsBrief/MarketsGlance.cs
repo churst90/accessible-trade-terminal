@@ -83,11 +83,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             }
             else
             {
-                for (var day = latest.Date; day >= start.Date; day = day.AddDays(-StepDays))
-                    if (series.OnOrBefore(day) is { } p && (points.Count == 0 || points[^1].Date != p.Date))
-                        points.Add(p);
-                if (points[^1].Date != start.Date) points.Add(start);
-                points.Reverse();
+                points.AddRange(MarketsCharts.Weekly(series));
             }
 
             string figure = pointWords(latest);

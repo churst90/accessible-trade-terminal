@@ -166,6 +166,25 @@ All notable changes to this project will be documented in this file.
   the note for teachers fold away under their headings), then the terminal with its audio tour. The
   six feature blocks are no longer regions (too many landmarks), and every "On this page" link says
   its section's heading. 15 tests, 32 sabotages red in Debug and Release.
+  Then the big picture's three **charts** (`MarketsCharts`, `charts` in `/chart/api/markets`): oil
+  (WTI then Brent), the gap between the 10-year and 2-year yields (the US and the euro area, on days
+  both yields were published, said in steps: "pays 0.35 percentage points more than the 2-year",
+  "it ranged from 0.10 less to 0.35 more", "no gap" at an end that rounds to zero) and central bank
+  rates (bars, highest first, the Fed as its range, a bank with no figure named). Each line keeps one
+  point a week over a year, but its caption's lowest and highest come from every day of the year. The
+  picture is hidden from screen readers; the caption says it, a folded **Weekly figures** table
+  under each line chart holds every point drawn, and a **Listen** button (only when pressed) plays
+  each line as pitch after its short status has been spoken, then says "Finished." The cards' weekly
+  points now come from the same code. On the prototype, the big picture tables' hidden "on the
+  calendar" words had widened the whole page at 320 px; each table's scroll box now holds them.
+  13 tests; 28 sabotages red in Debug and Release.
+  **Market icons and accents** (prototype site): each market has a line drawing of its own (rising
+  bars, a coin, two arrows swapping, a certificate with a seal, a basket), hidden from screen readers
+  since its name is always beside it, and an accent colour used only for lines and borders. They mark
+  each market page's name, the five cards on `/markets` and each followed market on Today for you; in
+  Windows High Contrast they take the system's text colour. A check (`check-icons.php` beside the
+  prototype) keeps every icon hidden, unfocusable, out of the headings and on every page; 9 sabotages
+  red.
   **Not built yet**: the email itself (stage 7, needs the Brevo key), the "major releases only"
   choice, the big picture's choice of countries, watchlist, paper account, filings and research
   sections, and the sign-up question.

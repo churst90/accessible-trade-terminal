@@ -200,6 +200,17 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   `markets-svg.php`, a new `home.php` and style.css sections 30 to 34 (`att-website-prep/markets/DEPLOY.md`
   step 4). Accessibility lead and data-visualization after reviews done, every finding applied (design
   doc, "After review of the home page and the cards").
+- [x] **Big picture charts and Listen** (2026-12-27): `MarketsCharts` (oil, the yield gap, central
+  bank rates), 13 tests, 28 sabotages red in Debug and Release; site files `markets-svg.php`
+  (`att_mk_chart`, `att_mk_chart_table`), `markets-listen.js` and style.css section 35
+  (`att-website-prep/markets/DEPLOY.md` step 4). Accessibility lead's after review: every major and
+  minor finding applied or recorded (design doc, "After review of the big picture charts").
+- [x] **Market icons and accents** (2026-12-27): `includes/markets-icons.php`, the market pages'
+  heads, the `/markets` cards and Today's followed markets, style.css section 36; `check-icons.php`
+  beside the prototype, 9 sabotages red. Accessibility lead's before and after reviews: pass, both
+  minor notes applied or recorded (design doc, "One design system").
+- [ ] **Cody: Windows High Contrast check** of the big picture charts and the market icons. Forced colours were only
+  emulated in Chrome here.
 - [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
 - [ ] **Deploy (with the release):** the nav item "Markets" (to `/markets`) is set in the live
   `config.php`, not in the files prepared here.

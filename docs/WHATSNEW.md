@@ -25,8 +25,11 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   moves it, and which venues the app can trade it with. The home page now opens with what the site
   is for, then today's markets in three sentences and **Markets at a glance**: six figures (the US
   policy rate, the 10-year yield, inflation, unemployment, oil and the dollar), each with its change
-  over the year in words and a small line for those who can see it. The figures update themselves
-  once a day.
+  over the year in words and a small line for those who can see it. The big picture page has three
+  charts (oil prices, the gap between 10-year and 2-year yields, and central bank rates), each said
+  in a sentence, with its weekly figures in a table you can open, and a Listen button that plays it
+  as rising and falling pitch when you press it. The figures update themselves once a day. For
+  those who can see them, each market has a small icon and colour of its own.
 - **Follow a market, and Today for you.** With a free account, the Follow button at the end of each
   market page adds that market to **Today for you**, a page with what changed, the markets you follow,
   and the releases coming up today and tomorrow (the whole week on Mondays). **Your morning email**

@@ -583,6 +583,26 @@ Data-visualization review of the sparklines:
   (3:1, never a pale fill); Listen plays the top and the words say both. A bank at 0% gets a tick on
   the zero line; a bank with no figure has no bar and the caption says "no figure".
 
+### After review of the big picture charts (2026-12-27, built)
+
+Accessibility lead, after markup (no blockers):
+
+- A line chart's figures were only in its sound and its caption's first and last: each line chart now
+  ends with a folded "Weekly figures for ..." table (a date row header, one column a line, "No
+  figure" where a line has none), scrolling in its own box.
+- Listen's status spoke over the sound: it now says only "Playing WTI, 1 of 2." (or "Playing central
+  bank rates, highest first."), the sound waits until it has been said (about 60 ms a character,
+  at most 2.5 s), the button says "Stop: oil prices" while playing, stopping fades in 30 ms, a
+  browser with no sound says "Sound could not start in this browser.", and "Finished." or
+  "Stopped." clears after 5 s. The series' spoken range is gone from the model (nothing reads it).
+- The yield gap's year is "it ranged from 0.10 less to 0.35 more", "no gap" at an end that rounds to
+  zero, and "All year it paid 0.20 less." when both ends read alike (oil: "All year at 80.00
+  dollars."). Each line chart's Listen sentence says "one note a week".
+- Not changed: the gridlines are about 1.3:1, but they carry nothing (the scale and end labels give
+  every value), so they stay light. The summary follows the caption rather than coming before the
+  chart, so the words come first. Forced colours were checked by emulation only; a real Windows High
+  Contrast check is in the TODO for Cody.
+
 ### One design system
 
 - The PHP site's tokens stay in `theme/tokens.json` (theme-sync, contrast-checked by
@@ -595,6 +615,12 @@ Data-visualization review of the sparklines:
   chart's second line is dashed and labelled at its end.
 - **Market icons**: five small line drawings of our own, inline SVG, `aria-hidden`: stocks (rising
   bars), crypto (a coin), forex (two arrows swapping), bonds (a certificate), indices (a basket).
+  Built 2026-12-27 (`includes/markets-icons.php`, style.css section 36): the icon sits beside the
+  heading, never inside it, so the heading says the name alone; the accent is a left border on the
+  market page's name, the `/markets` cards and nothing else, and falls back to `--border-strong` for
+  a market without one. The `/markets` card's name link is padded to at least 44 px tall (padding
+  on an inline link reaches into the line below, which is not a link: re-measure if a card ever gets
+  a second link). In forced colours the strokes and borders are `CanvasText`.
 - **Tables**: tabular figures (`font-variant-numeric: tabular-nums`), figures right-aligned, zebra
   rows on `--surface-alt`, visible captions.
 - **Not used**: stock photos, carousels, scrolling tickers, colour-only signals, images of text,
@@ -767,3 +793,6 @@ None blocking; the pages are built with the sources that need no permission. For
   decisions recorded (above). Core wording (`MarketsWords`, `BigPictureWording`, `WhatChanged`) with
   22 tests, five sabotages red. Collecting the banks' 2027 dates found the app's Fed December 2027
   meeting wrong (fixed, 8fe6f8e2).
+- 2026-12-27: Markets at a glance and the new home order (fb897dca); the big picture charts, their
+  weekly tables and Listen, after the accessibility lead's review (above); the market icons and
+  accents (lead's before and after reviews: pass).
