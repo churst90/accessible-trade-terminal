@@ -16,8 +16,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         string FullName, string What, string? TermsUrl);
 
     /// <summary>
-    /// The credit lines printed under each big-picture table, in a fixed order: only publishers that
-    /// answered, so a table never credits figures it is not showing.
+    /// The credit lines printed under each big-picture table, in a fixed order: only publishers whose
+    /// figures are shown (today's or kept from an earlier day), so a table never credits figures it is
+    /// not showing, nor shows figures uncredited.
     /// </summary>
     public sealed record MarketsSectionCredits(
         IReadOnlyList<string> CentralBankRates,
@@ -112,9 +113,13 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 MarketsCalendar.Build(nowUtc, rates));
         }
 
+        /// <summary>
+        /// Every listed publisher whose figures are shown: today's answer, or an earlier one kept because
+        /// today's request failed (its status still carries a newest date).
+        /// </summary>
         private static IReadOnlyList<string> CreditsOf(MarketsFetchResult fetch, IReadOnlyList<string> publishers)
         {
-            var answered = fetch.Sources.Where(s => s.Ok).ToLookup(s => s.Publisher);
+            var answered = fetch.Sources.Where(s => s.Newest is not null).OrderByDescending(s => s.Ok).ToLookup(s => s.Publisher);
             return publishers.Where(p => answered.Contains(p)).Select(p => answered[p].First().Credit).ToList();
         }
 

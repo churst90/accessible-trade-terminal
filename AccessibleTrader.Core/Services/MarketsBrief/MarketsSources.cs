@@ -115,7 +115,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         }
     }
 
-    /// <summary>How one request went: for the credits page's "as of" dates and the server log.</summary>
+    /// <summary>
+    /// How one request went: for the credits page's "as of" dates and the server log. A request that
+    /// failed but whose earlier figures are still shown keeps their <see cref="Newest"/> date and the
+    /// credit they were fetched under, so they are never shown uncredited.
+    /// </summary>
     public sealed record MarketsSourceStatus(string Id, string Publisher, string Credit, bool Ok, string? Error, DateOnly? Newest);
 
     /// <summary>A day's fetch: the merged snapshot and how each request went.</summary>
@@ -123,8 +127,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// Makes the day's requests one after another (each publisher is asked once a day, never in
-    /// parallel bursts) and merges what came back over the previous snapshot, so a publisher that is
-    /// down keeps yesterday's figures with their own dates rather than leaving a hole.
+    /// parallel bursts) and merges what came back over the previous fetch, so a publisher that is
+    /// down keeps yesterday's figures with their own dates, and their credit, rather than leaving a hole.
     /// </summary>
     public static class MarketsFetcher
     {
@@ -134,7 +138,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string UserAgent = "AccessibleTrader-markets/1.0 (+https://accessibletrader.com/sources)";
 
         public static async Task<MarketsFetchResult> FetchAsync(
-            HttpClient http, DateOnly today, MarketsSnapshot? previous, CancellationToken ct,
+            HttpClient http, DateOnly today, MarketsFetchResult? previous, CancellationToken ct,
             IReadOnlyList<MacroSource>? sources = null)
         {
             var fetched = new List<MacroSeries>();
@@ -148,7 +152,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
                     if (!response.IsSuccessStatusCode)
                     {
-                        statuses.Add(new(source.Id, source.Publisher, source.Credit, false, $"HTTP {(int)response.StatusCode}", null));
+                        statuses.Add(Failed(source, $"HTTP {(int)response.StatusCode}", previous));
                         continue;
                     }
                     using var body = new MemoryStream();
@@ -158,7 +162,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     var series = source.Read(body).Where(s => s.Points.Count > 0).ToList();
                     if (series.Count == 0)
                     {
-                        statuses.Add(new(source.Id, source.Publisher, source.Credit, false, "no figures in the response", null));
+                        statuses.Add(Failed(source, "no figures in the response", previous));
                         continue;
                     }
                     fetched.AddRange(series);
@@ -170,7 +174,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 }
                 catch (Exception ex)
                 {
-                    statuses.Add(new(source.Id, source.Publisher, source.Credit, false, ex.GetType().Name + ": " + ex.Message, null));
+                    statuses.Add(Failed(source, ex.GetType().Name + ": " + ex.Message, previous));
                 }
             }
 
@@ -180,10 +184,19 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 .Select(g => new MacroSeries(g.Key, g.SelectMany(s => s.Points)))
                 .ToDictionary(s => s.Id);
             if (previous is not null)
-                foreach (var old in previous.AllSeries)
+                foreach (var old in previous.Snapshot.AllSeries)
                     merged.TryAdd(old.Id, old);
             return new MarketsFetchResult(new MarketsSnapshot(today, merged.Values), statuses);
         }
+
+        /// <summary>
+        /// A failed request. When the previous fetch had figures from it (kept in the snapshot), its
+        /// newest date and credit come along, so the page still credits them and says how old they are.
+        /// </summary>
+        private static MarketsSourceStatus Failed(MacroSource source, string error, MarketsFetchResult? previous)
+            => previous?.Sources.FirstOrDefault(s => s.Id == source.Id && s.Newest is not null) is { } before
+                ? new(source.Id, source.Publisher, before.Credit, false, error, before.Newest)
+                : new(source.Id, source.Publisher, source.Credit, false, error, null);
 
         private static async Task CopyCappedAsync(Stream from, Stream to, CancellationToken ct)
         {

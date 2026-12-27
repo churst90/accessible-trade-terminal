@@ -69,13 +69,28 @@ public class MarketsBriefFetcherTests
     {
         var oldBoj = new MacroSeries(MacroIds.Boj, new[] { new MacroPoint(new DateOnly(2026, 12, 19), 1.25) });
         var oldBoc = new MacroSeries(MacroIds.Boc, new[] { new MacroPoint(new DateOnly(2026, 12, 18), 2.5) });
-        var previous = new MarketsSnapshot(new DateOnly(2026, 12, 26), new[] { oldBoj, oldBoc });
+        var previous = new MarketsFetchResult(new MarketsSnapshot(new DateOnly(2026, 12, 26), new[] { oldBoj, oldBoc }),
+            new[] { new MarketsSourceStatus("bis", "BIS", "BIS credit as fetched then", true, null, new DateOnly(2026, 12, 19)) });
 
         var result = await MarketsFetcher.FetchAsync(new HttpClient(new FakeNetwork { Respond = Recorded }), Today, previous, CancellationToken.None);
 
         Assert.Equal(new MacroPoint(new DateOnly(2026, 12, 19), 1.25), result.Snapshot.Get(MacroIds.Boj)!.Latest);
         Assert.Equal(new MacroPoint(new DateOnly(2026, 12, 23), 2.75), result.Snapshot.Get(MacroIds.Boc)!.Latest);
         Assert.Equal(Today, result.Snapshot.Day);
+
+        // BIS failed today (503), so the Bank of Japan's rate shown is the kept one: it keeps its date and
+        // the credit it was fetched under, and the table credits BIS. Before this, the kept rate showed
+        // with no credit at all (shown red on 2026-12-27 before the fix).
+        var bis = result.Sources.Single(s => s.Id == "bis");
+        Assert.False(bis.Ok);
+        Assert.Equal("HTTP 503", bis.Error);
+        Assert.Equal(new DateOnly(2026, 12, 19), bis.Newest);
+        Assert.Equal("BIS credit as fetched then", bis.Credit);
+        var model = MarketsBriefModel.Build(result, new DateTime(2026, 12, 27, 9, 0, 0, DateTimeKind.Utc));
+        Assert.Equal("1.25%", model.CentralBankRates.Single(r => r.Id == "boj").Rate);
+        Assert.Contains("BIS credit as fetched then", model.SectionCredits.CentralBankRates);
+        // A source that failed with nothing kept (the ECB's 10-year, never fetched before) is still uncredited.
+        Assert.Null(result.Sources.Single(s => s.Id == "ecb-10y").Newest);
     }
 
     [Fact]

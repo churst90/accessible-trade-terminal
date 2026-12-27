@@ -86,7 +86,7 @@ namespace AccessibleTrader.WebHost.Services
             try
             {
                 var now = _utcNow();
-                var result = await MarketsFetcher.FetchAsync(_http, DateOnly.FromDateTime(now), _store.Current?.Snapshot, ct, sources).ConfigureAwait(false);
+                var result = await MarketsFetcher.FetchAsync(_http, DateOnly.FromDateTime(now), _store.Current, ct, sources).ConfigureAwait(false);
                 foreach (var failed in result.Sources.Where(s => !s.Ok))
                     _logger.LogWarning("Markets: {Source} ({Publisher}) failed: {Error}", failed.Id, failed.Publisher, failed.Error);
                 if (!result.Sources.Any(s => s.Ok))
