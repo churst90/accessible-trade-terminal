@@ -114,6 +114,42 @@ Economic Index, ICE's US Dollar Index (DXY), the ICE BofA credit spreads on FRED
 index levels. Each figure comes straight from the agency that publishes it, not through FRED, since
 FRED passes on each source's own terms.
 
+Sections 5 and 6 as built (decided 2026-12-27, my call within Cody's "you decide"; no source here
+needs permission or a key):
+
+- **Section 5, Inflation, jobs and growth:** three tables (h3 Inflation, Jobs, Growth), one row per
+  figure with the economy in its row header ("US unemployment rate", "Euro area unemployment rate"),
+  columns Latest, Previous, Next release. Every cell names its month or quarter ("2.7% in the year to
+  November 2026"), so no As of column is needed and an old figure can never pass for a new one.
+  US: the Bureau of Labor Statistics' public API without a key (version 1: 25 requests a day, one
+  request per series, about three years back): consumer prices all items and core, not seasonally
+  adjusted (the usual year-on-year headline, worked out from the index 12 months apart), the
+  unemployment rate and nonfarm payrolls (the month's change, seasonally adjusted). A month BLS
+  marks "-" (October 2025, not collected in the shutdown) has no figure, so a change that needs it
+  says "Not available", never a figure from a different month. US growth (GDP) comes from the
+  shipped US events seed until a BEA key exists, with the same rule as the calendar: the latest
+  release past, its figure only if the seed has one, else "See the Bureau of Economic Analysis".
+  Euro area: Eurostat (no key): inflation (HICP, annual rate), unemployment, and growth (GDP, change on
+  the previous quarter, which is NOT annualised; the US figure is, and a paragraph above the table
+  says so). The Eurostat reader takes only a response holding exactly one series (every dimension
+  but time fixed); anything else reads as no figures, so a query that turns out wrong shows "Not
+  available", never someone else's figure. Next release: from the US events seed for the US (a link
+  to that day in the calendar when it is within the calendar's four weeks); "Not listed yet" for the
+  euro area (no Eurostat release calendar is read).
+- **Section 6, Leading indicators:** what is public domain and can be worked out here: the US yield
+  curve's 10-year minus 3-month gap (from the Treasury file already read; the gap most often watched
+  for recessions), and the Sahm rule (the 3-month average of US unemployment minus its lowest
+  3-month average in the previous 12 months; 0.50 percentage points or more has marked the start of
+  past US recessions). One table: Indicator, Latest, Reading, As of. Then a paragraph that the
+  Chicago Fed's National Financial Conditions Index will be added if the Chicago Fed allows it (the
+  OECD and St. Louis Fed indicators stay out while their terms are unclear), and the h3 "How well
+  do these lead" note.
+- **Home page:** what changes and catches attention, nothing else. A new US inflation or jobs figure
+  joins "What changed" on its release day (priority 2, after a central bank's rate): "US inflation was
+  2.7% in the year to November, down from 3.0%", linking to `big-picture#inflation-jobs-growth`.
+  Tables, the euro area figures and the leading indicators stay on the big picture page; market
+  detail stays on the market pages.
+
 An honest note on the page: how well these indicators lead is mixed (the US curve inverted in 2022
 and the expected recession did not come on that schedule). Later, the Strategy Lab tests how much
 each one actually led markets, and that becomes a research page nobody else has.
@@ -220,8 +256,16 @@ Shown, with a credit line:
   "Source: BIS".
 - **US Treasury:** daily par yield curve (XML). Federal work, public domain; credit anyway.
 - **Federal Reserve Board:** the broad dollar index (H.10) and the FOMC calendar. Public domain.
-- **BLS** (unemployment, CPI), **Eurostat** (euro area inflation and unemployment). Credit lines as
-  each asks ("Source: Eurostat (dataset link), access date").
+- **BLS** (unemployment, payrolls, CPI): public domain, "we do ask that you cite the Bureau of Labor
+  Statistics as the source". Credit: "Source: U.S. Bureau of Labor Statistics." No key: 25 requests a
+  day (we make four).
+- **Eurostat** (euro area inflation, unemployment, growth): reuse allowed "provided the source is
+  acknowledged". Credit as it asks: "Source: Eurostat (dataset codes), accessed <day>", the day being
+  the fetch's. geo `EA21` (the euro area with Bulgaria, from January 2026). The HICP and GDP queries
+  are unverified against a live response until the first fetch (only the unemployment dataset's
+  structure was seen); a wrong one reads as no figures (see section 5 above).
+- **BEA** (US growth): no key yet, so its figures come from the shipped US events seed; credited
+  "Source: U.S. Bureau of Economic Analysis." under the growth table when a US growth figure shows.
 
 Need permission first (Cody to ask; until then not shown):
 - **Chicago Fed (NFCI):** non-commercial use only. Until it agrees, the big picture's third sentence
@@ -328,8 +372,9 @@ Board's LEI. Their terms forbid it or require a licence.
    `/calendar` built 2026-12-27 (`MarketsCalendar`, in `/chart/api/markets` as `calendar`): a
    central bank decision still ahead shows the rate now as Previous; once past, Actual is the rate
    only when the big picture's figure is dated on or after the decision day, else "See <the bank>".
-   GDP of 0.0% says "Flat". Each day's table has no scroll box (four columns of words reflow to
-   320 px), so it is named once, by its day heading. The calendar file is served by the chart
+   GDP of 0.0% says "Flat". Each day's table sits in the big picture's scroll box, named by its day
+   heading (lead's after review: at 320 px the four columns broke words mid-word; with the box they
+   stay whole and only the box scrolls sideways). The file is saved as `economic-calendar.ics`. The calendar file is served by the chart
    server at `/chart/api/markets/calendar.ics`, which the site already passes through, so the
    site needs no new route; each event has a fixed UID so an app following it updates the event
    instead of adding a copy. The nav item Markets is set in the live `config.php`, so adding it is
