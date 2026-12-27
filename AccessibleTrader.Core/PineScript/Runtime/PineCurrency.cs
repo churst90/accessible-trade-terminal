@@ -97,8 +97,9 @@ public static partial class PineBuiltinRegistry
             string? to = StringArg(ctx, args, "to", 1);
             bool ignoreInvalid = BoolArg(ctx, args, "ignore_invalid_currency", 2);
             if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return PineValue.Na;
-            if (PineCurrency.Same(from, to)) return PineValue.NumberValue(1);
             var run = ctx.Run;
+            run.CountRequest("request.currency_rate", "request.currency_rate|" + from.Trim().ToUpperInvariant() + "|" + to.Trim().ToUpperInvariant());
+            if (PineCurrency.Same(from, to)) return PineValue.NumberValue(1);
             // The Check's trial run has no venues: it notes the rate and goes on, so later requests are seen.
             if (run.Options.RequestsInline && run.Options.Request is null)
             {

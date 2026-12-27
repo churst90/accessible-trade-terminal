@@ -95,10 +95,24 @@ public static partial class PineBuiltinRegistry
         return series;
     }
 
+    // Counts an output against TradingView's plot count on its first call: its own count, and 1 more for
+    // each colour argument given as a series (one that can change from bar to bar).
+    private static void CountPlots(in PineCallContext ctx, PineValue[] args, string name, int counts,
+        params (string Name, int Fallback)[] colours)
+    {
+        foreach (var (colour, fallback) in colours)
+            if (SeriesColour(ctx, args, colour, fallback)) counts++;
+        ctx.Run.Plots.CountPlots(counts, name, ctx.Options.MaxPlotCount);
+    }
+
+    private static bool SeriesColour(in PineCallContext ctx, PineValue[] args, string name, int fallback) =>
+        Given(ctx, args, name, fallback) && ArgType(ctx, ParameterIndex(ctx, name, fallback))?.Qualifier == PineQualifier.Series;
+
     private static PineValue RecordPlot(in PineCallContext ctx, PineValue[] args)
     {
         double value = Present(args, 0, out var input) ? input.Number : double.NaN;
         var series = Begin(ctx, args, value, PinePlotKind.Line, out bool first);
+        if (first) CountPlots(ctx, args, "plot", 1, ("color", 2));
         RecordColour(ctx, series, args, "color", 2, first);
         if (first)
         {
@@ -133,6 +147,8 @@ public static partial class PineBuiltinRegistry
         else
             value = double.IsNaN(input.Number) ? double.NaN : input.Number;
         var series = Begin(ctx, args, value, kind, out bool first);
+        if (first)
+            CountPlots(ctx, args, kind == PinePlotKind.Shape ? "plotshape" : "plotchar", 1, ("color", 4), ("textcolor", 7));
         RecordColour(ctx, series, args, "color", 4, first);
         if (first)
         {
@@ -165,6 +181,7 @@ public static partial class PineBuiltinRegistry
         var series = Begin(ctx, args, value, PinePlotKind.Arrow, out bool first);
         if (first)
         {
+            CountPlots(ctx, args, "plotarrow", 1, ("colorup", 2), ("colordown", 3));
             series.HasColour = Given(ctx, args, "colorup", 2) || Given(ctx, args, "colordown", 3);
             series.Style = new PineOutputStyle
             {
@@ -217,6 +234,7 @@ public static partial class PineBuiltinRegistry
         var series = Begin(ctx, args, value, PinePlotKind.AlertCondition, out bool first);
         if (first)
         {
+            CountPlots(ctx, args, "alertcondition", 1);
             series.AlertMessage = StringArg(ctx, args, "message", 2) ?? PineOutputDefaults.AlertMessage;
             series.Style = new PineOutputStyle { Line = ctx.Run.SourceLine, Display = PineDisplay.None };
         }
@@ -263,6 +281,11 @@ public static partial class PineBuiltinRegistry
             bool levels = fill.First?.Kind == PineOutputHandleKind.Level && fill.Second?.Kind == PineOutputHandleKind.Level;
             fill.Title = title ?? (levels ? PineOutputDefaults.LevelFillTitle : PineOutputDefaults.PlotFillTitle);
             fill.HasColour = isGradient || Given(ctx, args, "color", 2);
+            // A fill counts 1, and only when its colour changes from bar to bar.
+            bool seriesColour = isGradient
+                ? SeriesColour(ctx, args, "top_color", 4) || SeriesColour(ctx, args, "bottom_color", 5)
+                : SeriesColour(ctx, args, "color", 2);
+            if (seriesColour) ctx.Run.Plots.CountPlots(1, "fill", ctx.Options.MaxPlotCount);
             fill.Display = DisplayArg(ctx, args, isGradient ? 7 : 8);
             fill.FillGaps = BoolArg(ctx, args, "fillgaps", isGradient ? 8 : 7);
         }
@@ -285,6 +308,8 @@ public static partial class PineBuiltinRegistry
     private static PineValue RecordColourOnly(in PineCallContext ctx, PineValue[] args, PinePlotKind kind)
     {
         var series = Begin(ctx, args, double.NaN, kind, out bool first);
+        // The colour is the output itself here, so it adds nothing.
+        if (first) CountPlots(ctx, args, kind == PinePlotKind.Background ? "bgcolor" : "barcolor", 1);
         RecordColour(ctx, series, args, "color", 0, first);
         if (first)
         {
@@ -308,6 +333,13 @@ public static partial class PineBuiltinRegistry
         var series = ctx.Run.Plots.Record(ctx.PlotId, StringArg(ctx, args, "title", 4), bar, NumberOrNa(args, 3), kind);
         bool first = !series.StyleCaptured;
         series.StyleCaptured = true;
+        if (first)
+        {
+            if (kind == PinePlotKind.Candle)
+                CountPlots(ctx, args, "plotcandle", 4, ("color", 5), ("wickcolor", 6), ("bordercolor", 9));
+            else
+                CountPlots(ctx, args, "plotbar", 4, ("color", 5));
+        }
         PinePlotRecorder.Put(series.InternalOpen, bar, NumberOrNa(args, 0));
         PinePlotRecorder.Put(series.InternalHigh, bar, NumberOrNa(args, 1));
         PinePlotRecorder.Put(series.InternalLow, bar, NumberOrNa(args, 2));

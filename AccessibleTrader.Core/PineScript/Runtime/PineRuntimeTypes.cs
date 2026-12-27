@@ -93,6 +93,16 @@ public sealed record PineRuntimeOptions
     /// the whole history and each live update; this stops one runaway bar early, as TradingView does.
     /// </summary>
     public TimeSpan BarTimeBudget { get; init; } = TimeSpan.FromMilliseconds(500);
+    /// <summary>
+    /// TradingView's limit on different request.* calls a script makes (40; 64 on its top plan). A call made
+    /// again with the same arguments is the same request.
+    /// </summary>
+    public int MaxUniqueRequests { get; init; } = 40;
+    /// <summary>
+    /// TradingView's plot count limit (64). See <see cref="PinePlotRecorder.CountPlots"/> for what each output
+    /// counts.
+    /// </summary>
+    public int MaxPlotCount { get; init; } = 64;
     // Tests only: the wall-clock backstop in place of four times the run's limit and a second.
     internal TimeSpan? WallLimitOverride { get; init; }
     public long? Now { get; init; }
@@ -196,6 +206,8 @@ public static class PineErrorCodes
     public const string TableCellOutOfRange = "PINE3017";
     public const string BarTimeBudget = "PINE3018";
     public const string ServerBusy = "PINE3019";
+    public const string TooManyRequests = "PINE3020";
+    public const string TooManyPlots = "PINE3021";
 }
 
 public sealed class PineRuntimeException : Exception
@@ -321,6 +333,22 @@ public sealed class PinePlotRecorder
     public IReadOnlyList<PinePlotSeries> Series => _series;
     public IReadOnlyList<PineFill> Fills => _fills;
     public int PlotCount => _series.Count;
+
+    // TradingView's plot count (its limitations page, 2026-12-27), 64 a script: plot, plotshape, plotchar,
+    // plotarrow, bgcolor, barcolor and alertcondition count 1 each, and plotcandle and plotbar 4; each colour
+    // argument that changes from bar to bar (series) adds 1, and a fill counts 1 only through such a colour.
+    // hline and drawings do not count. Each output counts once, on its first call; outputs cannot sit inside
+    // a branch, so the first bar meets them all.
+    internal int PlotCounts { get; private set; }
+
+    internal void CountPlots(int counts, string name, int max)
+    {
+        PlotCounts += counts;
+        if (PlotCounts <= max) return;
+        throw new PineRuntimeException(PineErrorCodes.TooManyPlots,
+            $"{name} brings the script to {PlotCounts} plot counts, over TradingView's limit of {max}. " +
+            "A candle or bar counts 4, any other plot 1, and each colour that changes from bar to bar 1 more");
+    }
 
     internal PinePlotSeries Record(int plotId, string? title, int barIndex, double value,
         PinePlotKind kind = PinePlotKind.Line)

@@ -104,7 +104,9 @@ plot(ta.wvad, ""wvad"")";
         var all = WavyBars(140);
         var history = all.Take(120).ToList();
         var random = new Random(9191);
-        var live = PineRuntimeTestSupport.CreateRunner(Script);
+        // 66 plots, two over TradingView's limit: this checks the rollback, not the limit.
+        var options = PineRuntimeTestSupport.Untimed with { MaxPlotCount = 100 };
+        var live = PineRuntimeTestSupport.CreateRunner(Script, options);
         live.RunHistory(history);
         Assert.Null(live.Error);
         foreach (var confirmed in all.Skip(120))
@@ -120,7 +122,7 @@ plot(ta.wvad, ""wvad"")";
         }
         Assert.Null(live.Error);
 
-        var reference = PineRuntimeTestSupport.Run(Script, barList: all);
+        var reference = PineRuntimeTestSupport.Run(Script, options: options, barList: all);
         Assert.Null(reference.Error);
         Assert.Equal(66, reference.Plots.Count);
         var failures = new List<string>();

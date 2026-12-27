@@ -36,6 +36,10 @@ internal sealed class PineRequestSite
     {
         public required string Key { get; init; }
         public long EvaluatedFor { get; set; } = -1;
+        // The arguments last counted against the request limit, so a call is counted only when they change.
+        public bool Counted;
+        public string? Symbol, Timeframe, Currency;
+        public bool Gaps, Lookahead;
     }
 
     // TradingView works a request's expression out on every bar of the requested data, whatever the
@@ -77,6 +81,18 @@ internal sealed class PineRequestSite
         string? currency = Currency?.Invoke(frame).AsString;
         run.SourceLine = Line;
         run.SourceColumn = Column;
+        if (!siteState.Counted || siteState.Symbol != symbol || siteState.Timeframe != timeframe
+            || siteState.Gaps != gapsOn || siteState.Lookahead != lookaheadOn || siteState.Currency != currency)
+        {
+            run.CountRequest(Name, string.Join("|", Name, Id.ToString(CultureInfo.InvariantCulture), symbol,
+                timeframe, gapsOn ? "g" : "", lookaheadOn ? "l" : "", currency));
+            siteState.Counted = true;
+            siteState.Symbol = symbol;
+            siteState.Timeframe = timeframe;
+            siteState.Gaps = gapsOn;
+            siteState.Lookahead = lookaheadOn;
+            siteState.Currency = currency;
+        }
 
         var options = run.Options;
         var id = string.IsNullOrWhiteSpace(symbol) ? null : PineTickerId.Parse(symbol);

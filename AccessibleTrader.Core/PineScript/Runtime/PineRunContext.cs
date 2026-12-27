@@ -119,6 +119,20 @@ internal sealed class PineRunContext
                 "The computer was too busy to finish the run in " + PineTimeWords.Amount(_wallLimit));
     }
 
+    // The different request.* calls this script makes (TradingView's limit, PineRuntimeOptions.MaxUniqueRequests).
+    // The chart's own runner counts them; a runner answering one request meets the same calls and does not.
+    private HashSet<string>? _requests;
+
+    public void CountRequest(string name, string key)
+    {
+        if (Options.Request is not null) return;
+        var seen = _requests ??= new HashSet<string>(StringComparer.Ordinal);
+        if (!seen.Add(key) || seen.Count <= Options.MaxUniqueRequests) return;
+        seen.Remove(key);
+        throw new PineRuntimeException(PineErrorCodes.TooManyRequests,
+            $"{name} would be request number {seen.Count + 1}, over TradingView's limit of {Options.MaxUniqueRequests} different requests");
+    }
+
     public void ResetTiming()
     {
         _timing = false;
