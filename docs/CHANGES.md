@@ -47,6 +47,17 @@ All notable changes to this project will be documented in this file.
   link for the Chicago Fed's measure says "US borrowing conditions", which makes sense alone in a links
   list. 3 more tests, 5 more sabotages red. Caveat: the BIS
   API was down when checked, so its 4 MB bulk file is read instead (about 480 MB unzipped, streamed).
+  Then the credits page and the calendar (site files in `att-website-prep`, not live): each publisher
+  is listed once, in a fixed order with a fixed id (`MarketsSources.Publishers`), with what we take,
+  its newest figure, its own credit wording and its terms page, so `/sources` reads the same every
+  visit. The calendar (`MarketsCalendar`, `calendar` in `/chart/api/markets`) covers this week from
+  its Monday and the three after: US inflation, jobs, growth and producer prices, the Fed and the
+  other central banks, each cell in words. A past release with no figure in the shipped data says
+  "See the Bureau of Labor Statistics" (or the bank), never "Not out yet"; Previous is only the
+  release just before, never an older figure. `/chart/api/markets/calendar.ics` is the same calendar
+  for a year ahead as a file a calendar app can follow, with fixed event ids. 14 more tests, 17 more
+  sabotages red (Debug and Release); one test caught the `.ics` route mapped on the local head too,
+  before it was committed.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

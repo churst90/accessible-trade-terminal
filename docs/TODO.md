@@ -192,7 +192,13 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   `/big-picture` (sections 1 to 4 and the dollar; reviewed twice, no must-fix left) and the home band
   "Today in the markets" (reviewed). Not built: big picture sections 5 (inflation, jobs, growth) and 6
   (leading indicators, which "What changed" links to as `#leading-indicators` once the Chicago Fed says
-  yes), `/markets`, `/calendar`, `/sources`, the nav row.
+  yes), `/markets` (waits for the market pages), the nav row. `/sources` built 2026-12-27;
+  `/calendar` built 2026-12-27 with its `.ics` at `/chart/api/markets/calendar.ics`; both await the
+  lead's after review.
+- [ ] **Deploy (with the release):** the nav item "Markets" (to `/big-picture` until `/markets`
+  exists) is set in the live `config.php`, not in the files prepared here.
+- [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed
+  the site may show (FRED's website terms not checked) would fill it.
 - [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
   "€STR", "4.00% to 4.25%", "19:00 UTC" and the table headers are said; whether the caption said twice
   (the scroll wrapper and the table share it) grates; whether the yield sentences above the table feel
