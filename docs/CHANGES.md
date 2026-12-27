@@ -29,6 +29,31 @@ All notable changes to this project will be documented in this file.
   (that one first survived; new test: a venue with no daily timeframe opens nothing, not some other
   timeframe).
 
+- **Website: one copy of each chart for every visitor, kept warm** (2026-12-26, Cody's idea the same
+  day; not deployed, not measured under load). On the hosted head only, `SharedBarCache`
+  (a singleton handed to every visitor's `DataService`) keeps the bars each chart request
+  returned, keyed by provider, market, symbol, timeframe, bar count and window. A second visitor
+  asking for the same chart gets a copy without a provider call; visitors asking at the same
+  moment share one fetch (it runs on its own 2-minute timeout, so the first visitor leaving does
+  not cancel it for the others). A live chart's copy lasts a quarter of a bar, 5 to 30 seconds
+  for a streaming venue (the stream fills the rest) and 30 seconds to 5 minutes for a
+  history-only provider; a window that ended more than a bar ago lasts an hour. Empty answers and
+  failures are not kept; My Data is never shared; 400 charts at most, least recently asked go
+  first. Twelve Data, whose key is the server's, is held to one budget for the whole server,
+  `HostedData:TwelveDataPerMinute` (default 8, the basic plan), instead of 8 a minute per visitor.
+  `HostedBarWarmer` refetches, every 10 seconds, the live charts visitors opened in the last 30
+  minutes that are about to run out, most asked first, at most 2 Twelve Data fetches a minute; its
+  own refreshes do not count as visitors asking, so a chart nobody watches stops being warmed. Every
+  10 minutes the log says how many were kept, served from a copy, joined and fetched. The local
+  app and the desktop are unchanged. Caveats: Twelve Data symbol search and symbol lists still
+  use each visitor's own limit (lists are cached a day on disk); the daily 800-request cap is not
+  tracked; after a restart the first visitor to each chart waits as before; memory per visitor,
+  the other limit on how many guests the server holds, is not measured. Tests: 24 in
+  `SharedBarCacheTests`, 2 in `SharedBarCacheRegistrationTests`; 18 sabotages red in Debug and
+  Release (2 first survived and showed weak tests: the warmer-ask test never reached the lead
+  time, and the warming test's window had closed; both fixed). Gated tests time out after 10
+  seconds, so a broken join fails instead of hanging the run.
+
 - **Website: one chart at `/chart/` for everyone, guests without signing in** (2026-12-26, Cody's
   decision the same day; not deployed, not heard). The hosted head (`--accounts`) now serves
   visitors who are not signed in when `Accounts:Guests=true` (default false, so a self-hosted server

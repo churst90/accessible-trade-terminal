@@ -14,6 +14,11 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   at Bitstamp, daily, loaded, on the desktop app and on the website, and you hear which chart it
   opened and that Alt+G opens another. If you have a saved session it
   comes back as before. The website's old demo mode is gone.
+- **Charts on the website open faster and share the load.** When someone has opened a chart
+  recently, the next visitor gets the same bars at once instead of waiting for the venue, and
+  the most-viewed charts are refreshed in the background before anyone waits for them. Live
+  prices still come straight from the venue. Stock and forex charts share the website's data
+  allowance fairly, so a busy minute no longer stops them loading for everyone.
 - **One chart on the website, no sign-up needed.** The website's chart is now at one address,
   `accessibletrader.com/chart/`, for everyone; the old `/terminal/` and `/app/` addresses lead
   there. Without an account you are a guest with the same markets, timeframes, indicators, drawing

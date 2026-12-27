@@ -14,14 +14,18 @@ namespace AccessibleTrader.Core.Services
         private readonly ICacheService _cacheService;
         private readonly IApiKeyService _apiKeyService;
         private readonly ICredentialInUseRegistry _credentialsInUse;
+        private readonly SharedBarCache? _sharedBars;
         private bool _isInitialized;
 
-        public DataService(IPluginLoaderService pluginLoader, ILogger<DataService> logger, ICacheService cacheService, IApiKeyService apiKeyService, ICredentialInUseRegistry credentialsInUse)
+        /// <param name="sharedBars">The hosted head's one-copy-for-every-visitor bar cache; null
+        /// everywhere else (the desktop has nobody to share with). See <see cref="SharedBarCache"/>.</param>
+        public DataService(IPluginLoaderService pluginLoader, ILogger<DataService> logger, ICacheService cacheService, IApiKeyService apiKeyService, ICredentialInUseRegistry credentialsInUse, SharedBarCache? sharedBars = null)
         {
             _logger = logger;
             _cacheService = cacheService;
             _apiKeyService = apiKeyService;
             _credentialsInUse = credentialsInUse;
+            _sharedBars = sharedBars;
         }
 
         /// <inheritdoc />
@@ -494,8 +498,14 @@ namespace AccessibleTrader.Core.Services
             // interface implementation, which forwards to the uncancellable one — so this is
             // never worse than before, and is genuinely abortable wherever a provider threads
             // the token into its HttpClient calls.
+            //
+            // On the hosted head the fetch goes through the shared bar cache: one copy for every
+            // visitor, one request for visitors asking at the same moment, and one budget for a
+            // server-wide key. It lives a fraction of a bar on a live chart, so it never freezes one.
             ct.ThrowIfCancellationRequested();
-            var fetched = await provider.FetchOhlcvAsync(request, ct).ConfigureAwait(false);
+            var fetched = _sharedBars is { } shared
+                ? await shared.GetOrFetchAsync(provider.Name, request, token => provider.FetchOhlcvAsync(request, token), ct).ConfigureAwait(false)
+                : await provider.FetchOhlcvAsync(request, ct).ConfigureAwait(false);
 
             if (cacheKey != null && fetched.Ohlcv is { Count: > 0 })
             {
@@ -540,7 +550,7 @@ namespace AccessibleTrader.Core.Services
         /// </summary>
         // Internal (not private): the cache POLICY — which markets, and for how long — is the part
         // worth pinning in tests, and it is pure. See AnalyticsSeriesCacheTests.
-        internal static string? AnalyticsCacheKey(string providerName, MarketDataRequest request)
+        public static string? AnalyticsCacheKey(string providerName, MarketDataRequest request)
         {
             // "Economic|Standard" → "Economic".
             string category = (request.Market ?? "").Split('|')[0];

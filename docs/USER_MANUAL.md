@@ -6936,6 +6936,10 @@ import data files in My Data, and is not on the leaderboard. When the server is 
 guest is taken to the sign-in page and told the guest chart is full; signing in always works.
 Signing in starts with your account's own setup: a guest's setup is not carried over.
 
+Charts on the website are shared: when someone opened the same chart a moment ago, you get the
+same bars at once, and the most-viewed charts are refreshed before anyone asks. Live prices still
+come straight from the venue.
+
 **Settings (F12), General, Account** has **Sign in** and **Create a free account** for a guest,
 and **Your account** and **Sign out** when you are signed in. The same links are at the foot of
 the page.

@@ -79,9 +79,12 @@ At the release (with Cody's go, together with the VPS):
   "guest chart is full" sign-in page.
 
 Not verified:
-- Load: 40 guests at once was not tried; memory per circuit and the shared Twelve Data key's daily
-  quota are the real limits. A guest storm could use up the key for everyone. No per-visitor limit
-  on venue requests beyond nginx's 10 connections per IP and the app's 200 requests per 10 s.
+- Load: 40 guests at once was not tried. Chart bars are now shared and warmed (`SharedBarCache`,
+  `HostedBarWarmer`, 2026-12-26) and Twelve Data chart fetches hold to one server-wide budget, so
+  many visitors on the same charts cost the venues little. Still open: memory per circuit (not
+  measured); Twelve Data symbol search and lists still count per visitor; the daily 800 cap is not
+  tracked; no per-visitor limit on venue requests beyond nginx's 10 connections per IP and the
+  app's 200 requests per 10 s.
 - A guest who signs in starts on the account's setup; the guest's setup is not carried over (by
   design, not asked of Cody).
 - Done 2026-12-26 (not heard): the demo head is removed, and a first visit opens Crypto, Bitstamp,

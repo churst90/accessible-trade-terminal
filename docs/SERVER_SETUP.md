@@ -177,6 +177,7 @@ until it is fixed.
 | `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The three run modes*). Default `false`. |
 | `Accounts__MaxGuests` | hosted (optional) | most guests with a tab open at once; a new guest past it is sent to sign in. Default `40`. |
 | `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
+| `HostedData__TwelveDataPerMinute` | hosted (optional) | Twelve Data chart fetches a minute for the whole server, shared by every visitor (the hosted head shares one copy of each chart and refreshes the most-viewed ones itself). Default `8`, the basic plan; raise it with the plan. |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
 | `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
 | `Accounts__DataRoot` | hosted | where per-user data + `auth.db` + `dp-keys` live, e.g. `/var/lib/accessible-trader-terminal` |

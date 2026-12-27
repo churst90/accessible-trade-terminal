@@ -323,6 +323,30 @@ if (guestOptions.Enabled)
     builder.Services.AddScoped<VisitorSession>();
 }
 
+// Shared market data (hosted only): one copy of each chart's bars for every visitor, one request
+// for visitors asking at the same moment, and ONE budget for the server's Twelve Data key, which
+// the per-visitor provider objects used to treat as theirs alone (40 visitors x 8 a minute
+// against a key that answers 8). HostedBarWarmer keeps the most-viewed charts fresh. Nothing
+// per-user passes through: "My Data" is left out and the hosted head holds no user keys.
+// See SharedBarCache.
+if (hostMode == HostMode.Hosted)
+{
+    int twelveDataPerMinute = Math.Max(1, builder.Configuration.GetValue<int?>("HostedData:TwelveDataPerMinute") ?? 8);
+    builder.Services.AddSingleton(sp => new AccessibleTrader.Core.Services.SharedBarCache(
+        shares: p => demoPolicy.IsProviderAllowed(p) && !string.Equals(p, "My Data", StringComparison.OrdinalIgnoreCase),
+        streams: demoPolicy.AllowsLiveStream,
+        budgets: new Dictionary<string, AccessibleTrader.Sdk.Services.RateLimiter>
+        {
+            ["Twelve Data"] = new(twelveDataPerMinute, TimeSpan.FromMinutes(1)),
+        },
+        logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<AccessibleTrader.Core.Services.SharedBarCache>()));
+    builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.HostedBarWarmer(
+        sp.GetRequiredService<AccessibleTrader.Core.Services.SharedBarCache>(),
+        sp,
+        new HashSet<string>(new[] { "Twelve Data" }, StringComparer.OrdinalIgnoreCase),
+        sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.HostedBarWarmer>>()));
+}
+
 var app = builder.Build();
 
 // ONE LINE NAMING EVERY CAPABILITY THIS PROCESS HAS.
