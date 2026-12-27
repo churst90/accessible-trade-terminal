@@ -274,13 +274,30 @@ What each section holds:
   does not show indices (bonds). The desktop app does." and the link "Download Accessible Trade
   Terminal for the desktop" (`DemoPolicy` has no Index or Bonds market).
 - **Words to know**: an intro sentence, then a definition list (`dl.mk-source`), the full term with
-  any abbreviation after it ("Basis point (bp)"), in the order a reader meets them.
+  any abbreviation after it ("Basis point (bp)"). The intro says "Words you may meet on this page
+  and on the chart.": some terms (bid and ask, stablecoin) are for the chart, not this page.
 - Wording: currencies in words ("Japanese yen"), never a pair code in running text ("written
   EUR/USD" only inside a definition); "percentage points" for changes in rates. **"%" is kept**
   (the lead suggested "percent"): every other markets page uses it and screen readers say
   "percent", so one spelling across the site.
-- Titles "Stocks", "Crypto", "Forex", "Bonds", "Indices" and "Markets" (the layout adds the site
+- Titles say what the page holds, for tab and history lists: "Stocks: hours, holidays and what
+  moves them", "Crypto: what it is and what moves it", "Forex: euro rates, hours and what moves
+  currencies", "Bonds: yields, the yield curve and what moves them", "Indices: hours, holidays and
+  what moves them", "Markets: stocks, crypto, forex, bonds and indices" (the layout adds the site
   name); each has its own meta description and a sitemap entry.
+- After review (accessibility lead, 2026-12-27): no must items. Fixed: the Words to know intro
+  (above); "CFDs" written as "contracts that follow an index"; the indices hours sentence names
+  the US indices only ("Indices from other countries follow their own markets"); venue notes all
+  start lower case without repeating the name ("Binance (not available in the United States)");
+  "Financial Modeling Prep" without a second bracket; the hub says "The sentences about today are
+  updated once a day"; a missing `hours` key cannot warn. Kept: the hub's second "See the big
+  picture" and "Data sources and credits" (same text, same target; the band's sources link is
+  only there when the figures are current); the closed-days table named by both its wrapper and
+  its caption (the calendar does the same; change both together if ever); "Today in words" for
+  stocks at night. Site-wide fix found here: the gold kickers ("MARKETS") were 2.9:1, under the
+  4.5:1 small text needs; `--brand-accent-strong` is now `#80611d` in the light theme (5.0:1 on
+  the palest background), `#b48a30` kept for the dark theme (4.95:1). This changes every page's
+  kicker, so DEPLOY.md lists it. The toc pills get the site's 3 px focus outline.
 
 ### Calendar (`/calendar`, `/chart/api/markets/calendar.ics`)
 

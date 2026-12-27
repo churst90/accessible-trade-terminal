@@ -212,9 +212,10 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] Big picture section 7's oil (EIA key), and the Chicago Fed's index in section 6 if it agrees.
 - [ ] The five market pages and the `/markets` hub: Core (`MarketsMarketPages`, `ecb-exr`) and the
   site files built 2026-12-27 in `att-website-prep/markets/prototype/` (`includes/market.php`, one
-  file per market, `includes/markets.php`, the shared `markets-coming-up.php`). To do: render at
-  320 px, the accessibility lead's after review, a screen reader pass on one page; on 2026-12-28 the
-  first live `ecb-exr` answer (record it as the fixture in place of the hand-made one).
+  file per market, `includes/markets.php`, the shared `markets-coming-up.php`). Rendered at 320 and
+  1280 px and after-reviewed by the accessibility lead (fixes in the design doc, including the
+  site-wide kicker gold, now 5.0:1). To do: on 2026-12-28 the first live `ecb-exr` answer (record it
+  as the fixture in place of the hand-made one); Cody hears one page with his screen reader.
 - [ ] Early closes (1:00 p.m. US Eastern) on the stocks and indices pages: not listed until a rule is
   checked against the New York Stock Exchange's own list.
 - [ ] Account pieces (Follow this market, Today for you, email settings), then the email.

@@ -106,6 +106,11 @@ All notable changes to this project will be documented in this file.
   the New York Stock Exchange's calendar. 8 tests, 10 sabotages red (Debug and Release).
   **Caveat: the `ecb-exr` reader is tested on a hand-made file only**; its first live answer is the
   check.
+  The accessibility lead's after review found no must items; its fixes (plainer venue notes, the
+  indices hours scoped to US indices, titles that say what each page holds) are in the design doc.
+  It also found the site's gold kickers ("MARKETS" above a heading) at 2.9:1, under the 4.5:1
+  small text needs: the light theme's gold is now `#80611d` (5.0:1), which changes every page's
+  kicker when the site files are deployed.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.
