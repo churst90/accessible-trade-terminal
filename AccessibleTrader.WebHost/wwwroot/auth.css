@@ -5,7 +5,12 @@
 :root {
   --brand-primary:       #0f2744;  /* deep navy */
   --brand-primary-hover: #173a66;
-  --brand-accent:        #b48a30;  /* muted gold (text-contrast variant) */
+  --brand-accent:        #b48a30;  /* muted gold: edges and tints only, 3.2:1 on white */
+  /* Links and focus rings, as on the main site: navy in the light theme, gold in the dark. The gold
+     was used for both until 2026-12-27, 3.2:1 on white, under the 4.5:1 text needs
+     (AuthCssContrastTests). */
+  --link:                #0f2744;
+  --ring:                #0f2744;
   --bg:          #f6f6f4;
   --surface:     #ffffff;
   --surface-alt: #f0efea;
@@ -23,6 +28,8 @@
     --brand-primary:       #1d3a64;
     --brand-primary-hover: #27508a;
     --brand-accent:        #e0be6b;
+    --link:                #e7c774;
+    --ring:                #e0be6b;
     --bg:          #0b1220;
     --surface:     #121a2a;
     --surface-alt: #182339;
@@ -118,9 +125,9 @@ body {
   border-radius: var(--radius);
 }
 .auth-input:focus-visible {
-  outline: 3px solid var(--brand-accent);
+  outline: 3px solid var(--ring);
   outline-offset: 1px;
-  border-color: var(--brand-accent);
+  border-color: var(--ring);
 }
 .auth-hint { display: block; margin-top: 0.3rem; font-size: 0.85rem; color: var(--text-muted); }
 
@@ -132,6 +139,30 @@ body {
   color: var(--text-muted);
 }
 .auth-check input { width: 1.05rem; height: 1.05rem; accent-color: var(--brand-primary); }
+
+/* ── Groups of choices (the morning email page): a legend, a hint, one choice per line ── */
+.auth-fieldset {
+  margin: 0 0 1.4rem;
+  padding: 0.9rem 1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.auth-fieldset legend { padding: 0 0.3rem; font-weight: 700; }
+.auth-fieldset .auth-hint { margin: 0 0 0.6rem; }
+.auth-fieldset .field-error { margin: 0 0 0.6rem; }
+.auth-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+  color: var(--text);
+}
+.auth-choice input { flex: none; width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; accent-color: var(--brand-primary); }
+.auth-choice input:focus-visible,
+.auth-check input:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.auth-error-heading { margin: 0 0 0.2rem; font-size: 1.05rem; color: inherit; }
+.auth-links { list-style: none; padding: 0; margin: 0 0 1.25rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; }
+.auth-links a { font-weight: 600; }
 
 /* ── Button ── */
 .auth-btn {
@@ -147,7 +178,7 @@ body {
   cursor: pointer;
 }
 .auth-btn:hover { background: var(--brand-primary-hover); }
-.auth-btn:focus-visible { outline: 3px solid var(--brand-accent); outline-offset: 2px; }
+.auth-btn:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .auth-btn--ghost {
   color: var(--text);
   background: transparent;
@@ -183,7 +214,7 @@ body {
    a programmatically focused element is not reliably matched by the latter, and a
    focus ring that appears only for keyboard-initiated focus is no ring at all here. */
 .auth-error:focus,
-.auth-note:focus { outline: 3px solid var(--brand-accent); outline-offset: 2px; }
+.auth-note:focus { outline: 3px solid var(--ring); outline-offset: 2px; }
 
 /* Neutral status / confirmation banner (password updated, reset requested).
    Brand-accent framing keeps it distinct from the danger-red error banner. */
@@ -205,13 +236,13 @@ body {
   text-align: center;
   color: var(--text-muted);
 }
-.auth-alt a { color: var(--brand-accent); font-weight: 600; }
+.auth-alt a { color: var(--link); font-weight: 600; }
 
 /* "Try the guest chart again", under the guest-full notice: the auth-alt look without its rule. */
 .auth-guest-link { margin: -0.5rem 0 1.25rem; text-align: center; }
-.auth-guest-link a { color: var(--brand-accent); font-weight: 600; }
+.auth-guest-link a { color: var(--link); font-weight: 600; }
 
-a { color: var(--brand-accent); }
+a { color: var(--link); }
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px;
   margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

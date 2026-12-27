@@ -188,8 +188,8 @@ each one actually led markets, and that becomes a research page nobody else has.
 
 Fixed headings on each (names and ids final, see "How the five pages are built" below): **What it
 is**, **Today in words**, **Hours and holidays**, **What moves it**, **Trading it in Accessible Trade
-Terminal**, **Words to know**. With an account, a seventh, **Follow this market** (it feeds the
-morning email).
+Terminal**, **Words to know**, and a seventh, **Follow this market** (it feeds Today for you and the
+morning email). Signed out, it has links to sign in or create an account, which come back to it.
 
 What "Today" can say differs by market, and the pages do not pretend otherwise:
 - **Bonds:** the best one. US Treasury yields are public domain: "The 10-year yield is 4.21%, up
@@ -507,7 +507,17 @@ Board's LEI. Their terms forbid it or require a licence.
 5. The five market pages and the `/markets` hub. Core and the site pages built 2026-12-27 (see "How
    the five pages are built"); to do: render at 320 px, the lead's after review, a screen reader
    pass on one page.
-6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages).
+6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages). Built
+   2026-12-27. What was built: the sections What changed, one list per followed market, coming up
+   (today and tomorrow, the week on Mondays), the week ahead and the big picture; when, which days,
+   how long and quiet days. **The email defaults to off** (Cody's choice was "defaults so nobody starts
+   with an empty form": the sections are on, the sending is not, since nothing is sent yet). A time
+   zone not on the list falls back to New York. Not built: "major releases or everything", the big
+   picture's countries, watchlist, paper account, filings, research and the sign-up question.
+   The site asks the chart server on the same machine (`/chart/account/markets` and `/today`) with
+   the visitor's own sign-in cookie only; the Follow button posts to the chart server, which checks
+   the Origin and sends the browser back to `/{market}?followed=1#follow-done`. The page shows the
+   notice only when the saved state agrees, focuses it, and drops the query.
 7. The email, once Cody adds the Brevo key and the postal address.
 8. Strategy Lab: how much each leading indicator actually led markets; a research page.
 

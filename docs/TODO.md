@@ -224,7 +224,15 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   as the fixture in place of the hand-made one); Cody hears one page with his screen reader.
 - [ ] Early closes (1:00 p.m. US Eastern) on the stocks and indices pages: not listed until a rule is
   checked against the New York Stock Exchange's own list.
-- [ ] Account pieces (Follow this market, Today for you, email settings), then the email.
+- [x] Account pieces (Follow this market, Today for you, email settings): built 2026-12-27, see
+  CHANGES. Not deployed, not heard.
+- [ ] Cody hears the Follow button round trip (the focused notice) and /today with his screen reader.
+- [ ] At the release: the account pages' navy links (auth.css, fixes a live contrast defect) go out
+  with the WebHost; nothing to do on the PHP side.
+- [ ] The email itself (stage 7). Choices recorded but not built: "major releases only", the big
+  picture's countries, watchlist, paper account, filings, research, the sign-up question.
+  The sender must keep two promises the email page already makes: with no section chosen, no email is
+  sent ("If you choose none, no email is sent."); on a quiet day, "Send nothing" sends nothing.
 - [ ] **Cody:** the Brevo API key and a postal address, before the email stage.
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)

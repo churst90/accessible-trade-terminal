@@ -95,6 +95,16 @@ namespace AccessibleTrader.Tests.WebHost
         }
 
         [Fact]
+        public void The_migrations_describe_the_whole_model()
+        {
+            // The migrations here are written by hand. One that misses a property of AppUser
+            // builds a database without its column, and the first query for it fails.
+            using var db = NewContext("model.db");
+            Assert.False(db.Database.HasPendingModelChanges(),
+                "AppUser or AuthDbContext changed without a migration (or the snapshot was not updated)");
+        }
+
+        [Fact]
         public void A_brand_new_database_is_created_and_recorded_as_migrated()
         {
             using var db = NewContext("fresh.db");
@@ -167,6 +177,8 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Equal("profile@example.com", user.Email);
             Assert.Null(user.DisplayName);
             Assert.False(user.LeaderboardOptIn);
+            // The third (2026-12-27): no markets followed and no email until the person chooses.
+            Assert.Null(user.MarketsPreferences);
             // The password survived the schema change — the reason this test exists.
             Assert.Equal(
                 Microsoft.AspNetCore.Identity.PasswordVerificationResult.Success,

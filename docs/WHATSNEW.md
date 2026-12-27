@@ -23,6 +23,14 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   stocks, crypto, forex, bonds and indices says what that market is, whether it is open now and when
   it next opens or closes for a holiday, the latest bond yields or euro exchange rates in words, what
   moves it, and which venues the app can trade it with.
+- **Follow a market, and Today for you.** With a free account, the Follow button at the end of each
+  market page adds that market to **Today for you**, a page with what changed, the markets you follow,
+  and the releases coming up today and tomorrow (the whole week on Mondays). **Your morning email**
+  settings choose which of those show, when, and in which time zone. The email itself has not
+  started yet; it is off until you turn it on, and Today for you shows the same content now.
+- **Easier to read links on the account pages.** In the light theme, the links and the focus outline
+  on the sign-in, register and account pages were a pale gold that was hard to read on white. They
+  are now dark navy, as on the rest of the website.
 - **Pine Script indicators on the website.** The website's chart now runs Pine Script v5 and v6
   indicators and libraries, the same as the desktop app. Press Alt+Comma, or the Indicators button
   on the toolbar, for the **Pine Script indicators** window: paste a script, check it, save it and

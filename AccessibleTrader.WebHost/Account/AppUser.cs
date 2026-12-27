@@ -36,5 +36,12 @@ namespace AccessibleTrader.WebHost.Account
         /// requires a <see cref="DisplayName"/>; clearing the display name clears this.
         /// </summary>
         public bool LeaderboardOptIn { get; set; }
+
+        /// <summary>
+        /// The markets this account follows and its morning email choices, as JSON
+        /// (<see cref="AccessibleTrader.Core.Services.MarketsBrief.MarketsPreferences"/>). Null until
+        /// the first choice: read as the defaults, which send no email.
+        /// </summary>
+        public string? MarketsPreferences { get; set; }
     }
 }

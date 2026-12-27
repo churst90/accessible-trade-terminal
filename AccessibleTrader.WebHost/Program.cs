@@ -839,6 +839,19 @@ if (hostMode == HostMode.Hosted)
         AccessibleTrader.WebHost.Services.MarketsEndpoint.Handle).AllowAnonymous();
     app.MapGet(AccessibleTrader.WebHost.Services.MarketsEndpoint.CalendarPath,
         AccessibleTrader.WebHost.Services.MarketsEndpoint.HandleCalendar).AllowAnonymous();
+
+    // The signed-in pieces: what a visitor follows, "Today for you", and the market pages' Follow
+    // form (no antiforgery token from a PHP page; SameSite and an Origin check instead). See
+    // MarketsAccountEndpoints.
+    if (accountsEnabled)
+    {
+        app.MapGet(AccessibleTrader.WebHost.Account.MarketsAccountEndpoints.StatePath,
+            AccessibleTrader.WebHost.Account.MarketsAccountEndpoints.HandleStateAsync).AllowAnonymous();
+        app.MapGet(AccessibleTrader.WebHost.Account.MarketsAccountEndpoints.TodayPath,
+            AccessibleTrader.WebHost.Account.MarketsAccountEndpoints.HandleTodayAsync).AllowAnonymous();
+        app.MapPost(AccessibleTrader.WebHost.Account.MarketsAccountEndpoints.FollowPath,
+            AccessibleTrader.WebHost.Account.MarketsAccountEndpoints.HandleFollowAsync).AllowAnonymous().DisableAntiforgery();
+    }
 }
 
 // Diagnostic endpoint — returns the last N journal entries so we can see

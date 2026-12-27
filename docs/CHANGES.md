@@ -125,6 +125,44 @@ All notable changes to this project will be documented in this file.
   **Caveat: the EIA reader is tested on a hand-made answer in the documented shape**; no request
   has gone to the EIA yet (one publisher request a day; the first live check is 2026-12-28), and the
   EIA's reuse terms are to be re-read then.
+  Then the **account pieces** (stage 6). Each account has one saved value, `MarketsPreferences` (a
+  new nullable column on the user, hand-written migration `20261227000000_MarketsPreferences`): the
+  markets it follows and its morning email choices (`MarketsPreferences`, `MarketsEmailChoices`,
+  `MarketsTimeZones` in Core). Reading it never fails: unknown markets are dropped, an hour outside
+  0 to 23 becomes 7 a.m., and a time zone not on the list of 35 becomes New York. **The email is off
+  until the person turns it on.** `MarketsToday` builds "Today for you" from the day's brief and
+  those choices, in the account's own time zone (03:00 UTC on a Tuesday is still Monday in New York):
+  What changed, one list per followed market, today's and tomorrow's releases (the whole week on a
+  Monday when "the week ahead" is on), and the big picture, each section there only when its choice
+  is on. The chart server answers `/chart/account/markets` (signed in, follows, email on) and
+  `/chart/account/today` for the PHP site, which passes on only the visitor's own sign-in cookie; the
+  email address never leaves. `POST /chart/account/markets/follow` (the market pages' button) needs
+  this site's Origin, saves the follow, and sends the browser back to the market page's notice; signed
+  out, it goes to sign in and then back to the page. The new **Your morning email** page
+  (`/chart/account/email`, linked from Your account) is a plain form in labelled groups with an
+  explicit Save; a bad value lists every problem at the top, each a link to its field, and saves
+  nothing. Its markets are the same list the Follow buttons write. On the site, each market page ends
+  with **Follow this market** (a real button, or links to sign in or create an account; a notice after
+  the button shows only when the saved state agrees with it, and takes focus), and `/today` shows
+  "Today for you" (not indexed by search engines). 32 tests, including one that the email page and
+  the Follow button share one list, and one that the migrations describe the whole model. After the
+  accessibility lead's review: the focused problem box is named by its heading, each radio button in
+  a group with a problem carries the problem too, the links at the top are a list in a navigation
+  landmark, and three sentences are plainer. 26 of 27 sabotages red in Release. The 27th lets an
+  empty Origin past the length check and is equivalent: an empty Origin never equals this site's, and
+  removing the whole check is red. A list in place of a set when following was equivalent too (the
+  saved list removes repeats) and was dropped.
+  **Not built yet**: the email itself (stage 7, needs the Brevo key), the "major releases only"
+  choice, the big picture's choice of countries, watchlist, paper account, filings and research
+  sections, and the sign-up question.
+
+- **Account pages: links and focus rings readable in the light theme** (2026-12-27, a live defect on
+  the website since the account pages were added; found by the accessibility lead, confirmed by
+  calculation). Sign in, Register, Your account, Security and the rest used the gold `#b48a30` for
+  links and focus rings, 3.17:1 on the white card, under the 4.5:1 text needs and near the 3:1 a ring
+  needs. They now use the main site's navy (`#0f2744`, 15.1:1) in the light theme and stay gold in
+  the dark one; gold is kept for the note borders. `AuthCssContrastTests` works out every link and
+  ring colour in `auth.css` against the card and the page in both themes (4 sabotages red).
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

@@ -1,0 +1,170 @@
+@page "/account/email"
+@model AccessibleTrader.WebHost.Pages.Account.EmailModel
+@using AccessibleTrader.Core.Services.MarketsBrief
+@* Plain options: selected="@(bool)" is then left out when false, as on any element. *@
+@removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    Layout = null;
+    // Each group's hint, and its problem when there is one, read with the group's legend.
+    string Described(string hintId, string problemId) =>
+        Model.ProblemFor(problemId) is null ? hintId : hintId + " " + problemId + "-error";
+    // And on each radio of a group with a problem, since some screen readers skip a group's description.
+    string? RadioError(string problemId) => Model.ProblemFor(problemId) is null ? null : problemId + "-error";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title auth-error="@(Model.Problems.Count > 0)">Your morning email — Accessible Trade Terminal</title>
+    <link rel="stylesheet" href="~/auth.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" />
+</head>
+<body>
+    <header class="auth-header">
+        <a href="/" aria-label="Accessible Trade Terminal home">
+            <img class="mark" src="~/icons/icon-192.png" alt="" aria-hidden="true" />
+            <span>Accessible Trade Terminal</span>
+        </a>
+    </header>
+    <main class="auth-wrap">
+        <div class="auth-card auth-card--wide">
+            <h1>Your morning email</h1>
+
+            <nav aria-label="Account">
+                <ul class="auth-links">
+                    <li><a href="/today">Today for you</a></li>
+                    <li><a href="@Url.Content("~/account/manage")">Your account</a></li>
+                    <li><a href="/">Back to Accessible Trader</a></li>
+                </ul>
+            </nav>
+
+            @* The summary is first so AuthErrorBoxTagHelper gives it the page's opening focus; no
+               role="alert" as well, which would read it twice. A group named by its heading, so the
+               focused box has a name to read. Each link goes to its field. *@
+            @if (Model.Problems.Count > 0)
+            {
+                <div class="auth-error" auth-announce role="group" aria-labelledby="problem-heading">
+                    <h2 id="problem-heading" class="auth-error-heading">There is a problem</h2>
+                    <ul>
+                        @foreach (var p in Model.Problems)
+                        {
+                            <li><a href="#@p.FieldId">@p.Message</a></li>
+                        }
+                    </ul>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(Model.Status))
+            {
+                <div class="auth-note" auth-announce role="status" aria-live="polite">@Model.Status</div>
+            }
+
+            <p class="auth-note">The morning email has not started yet. Your choices are saved now and used
+                from its first day. Until then, <a href="/today">Today for you</a> shows the same content.</p>
+
+            <form method="post">
+                <fieldset class="auth-fieldset" aria-describedby="@Described("send-hint", "send-yes")">
+                    <legend>Send me the morning email</legend>
+                    <p id="send-hint" class="auth-hint">You can change this at any time.</p>
+                    @if (Model.ProblemFor("send-yes") is { } sendProblem)
+                    {
+                        <p id="send-yes-error" class="field-error">@sendProblem</p>
+                    }
+                    <label class="auth-choice"><input type="radio" id="send-yes" aria-describedby="@RadioError("send-yes")" name="Send" value="yes" checked="@(Model.Send == "yes")" /> Yes, send it</label>
+                    <label class="auth-choice"><input type="radio" id="send-no" aria-describedby="@RadioError("send-yes")" name="Send" value="no" checked="@(Model.Send == "no")" /> No, do not send it</label>
+                </fieldset>
+
+                <fieldset class="auth-fieldset" aria-describedby="markets-hint">
+                    <legend>Markets you follow</legend>
+                    <p id="markets-hint" class="auth-hint">The same list as the Follow this market section on each market page.</p>
+                    @foreach (var id in MarketsMarketPages.Ids)
+                    {
+                        <label class="auth-choice"><input type="checkbox" id="market-@id" name="Markets" value="@id" checked="@(Model.Markets.Contains(id))" /> @MarketsToday.Names[id]</label>
+                    }
+                </fieldset>
+
+                <fieldset class="auth-fieldset" aria-describedby="holds-hint">
+                    <legend>What the email holds</legend>
+                    <p id="holds-hint" class="auth-hint">Choose any you want. If you choose none, no email is sent.</p>
+                    <label class="auth-choice"><input type="checkbox" id="changes" name="Changes" value="true" checked="@(Model.Changes)" /> What changed in the figures</label>
+                    <label class="auth-choice"><input type="checkbox" id="market-lines" name="MarketLines" value="true" checked="@(Model.MarketLines)" /> One line per market you follow</label>
+                    <label class="auth-choice"><input type="checkbox" id="coming-up" name="ComingUp" value="true" checked="@(Model.ComingUp)" /> Today&rsquo;s and tomorrow&rsquo;s releases</label>
+                    <label class="auth-choice"><input type="checkbox" id="week-ahead" name="WeekAhead" value="true" checked="@(Model.WeekAhead)" /> The week ahead, sent on Mondays</label>
+                    <label class="auth-choice"><input type="checkbox" id="big-picture" name="BigPicture" value="true" checked="@(Model.BigPicture)" /> The big picture</label>
+                </fieldset>
+
+                <fieldset class="auth-fieldset">
+                    <legend>When it arrives</legend>
+                    <div class="auth-field">
+                        <label for="hour">Hour</label>
+                        <select class="auth-input" id="hour" name="Hour" aria-describedby="@(Model.ProblemFor("hour") is null ? "hour-hint" : "hour-hint hour-error")">
+                            @for (int h = 0; h < 24; h++)
+                            {
+                                string v = h.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                <option value="@v" selected="@(v == Model.Hour)">@MarketsTimeZones.Hour(h)</option>
+                            }
+                        </select>
+                        <span id="hour-hint" class="auth-hint">The email arrives at the start of this hour in the time zone you choose.</span>
+                        @if (Model.ProblemFor("hour") is { } hourProblem)
+                        {
+                            <span id="hour-error" class="field-error">@hourProblem</span>
+                        }
+                    </div>
+                    <div class="auth-field">
+                        <label for="time-zone">Time zone</label>
+                        <select class="auth-input" id="time-zone" name="TimeZone" aria-describedby="@(Model.ProblemFor("time-zone") is null ? "zone-hint" : "zone-hint time-zone-error")">
+                            @foreach (var z in MarketsTimeZones.All)
+                            {
+                                <option value="@z.Id" selected="@(z.Id == Model.TimeZone)">@z.Name</option>
+                            }
+                        </select>
+                        <span id="zone-hint" class="auth-hint">We do not guess your time zone. Check that this is right.</span>
+                        @if (Model.ProblemFor("time-zone") is { } zoneProblem)
+                        {
+                            <span id="time-zone-error" class="field-error">@zoneProblem</span>
+                        }
+                    </div>
+                </fieldset>
+
+                <fieldset class="auth-fieldset" aria-describedby="@Described("days-hint", "days-weekdays")">
+                    <legend>Which days</legend>
+                    <p id="days-hint" class="auth-hint">Crypto trades every day; the other markets on weekdays.</p>
+                    @if (Model.ProblemFor("days-weekdays") is { } daysProblem)
+                    {
+                        <p id="days-weekdays-error" class="field-error">@daysProblem</p>
+                    }
+                    <label class="auth-choice"><input type="radio" id="days-weekdays" aria-describedby="@RadioError("days-weekdays")" name="Days" value="weekdays" checked="@(Model.Days == "weekdays")" /> Weekdays, Monday to Friday</label>
+                    <label class="auth-choice"><input type="radio" id="days-every" aria-describedby="@RadioError("days-weekdays")" name="Days" value="every" checked="@(Model.Days == "every")" /> Every day, weekends too</label>
+                </fieldset>
+
+                <fieldset class="auth-fieldset" aria-describedby="@Described("length-hint", "length-short")">
+                    <legend>How long</legend>
+                    <p id="length-hint" class="auth-hint">Today for you always shows everything you chose, in full.</p>
+                    @if (Model.ProblemFor("length-short") is { } lengthProblem)
+                    {
+                        <p id="length-short-error" class="field-error">@lengthProblem</p>
+                    }
+                    <label class="auth-choice"><input type="radio" id="length-short" aria-describedby="@RadioError("length-short")" name="Length" value="short" checked="@(Model.Length == "short")" /> Short: a few lines</label>
+                    <label class="auth-choice"><input type="radio" id="length-full" aria-describedby="@RadioError("length-short")" name="Length" value="full" checked="@(Model.Length == "full")" /> Full: every section in full</label>
+                </fieldset>
+
+                <fieldset class="auth-fieldset" aria-describedby="@Described("quiet-hint", "quiet-nothing")">
+                    <legend>On a quiet day</legend>
+                    <p id="quiet-hint" class="auth-hint">A quiet day is one with nothing changed and no releases.</p>
+                    @if (Model.ProblemFor("quiet-nothing") is { } quietProblem)
+                    {
+                        <p id="quiet-nothing-error" class="field-error">@quietProblem</p>
+                    }
+                    <label class="auth-choice"><input type="radio" id="quiet-nothing" aria-describedby="@RadioError("quiet-nothing")" name="Quiet" value="nothing" checked="@(Model.Quiet == "nothing")" /> Send nothing</label>
+                    <label class="auth-choice"><input type="radio" id="quiet-line" aria-describedby="@RadioError("quiet-nothing")" name="Quiet" value="line" checked="@(Model.Quiet == "line")" /> Send one line saying there is nothing new</label>
+                </fieldset>
+
+                <button class="auth-btn" type="submit">Save email settings</button>
+            </form>
+
+            <p class="auth-alt"><a href="/today">Back to Today for you</a></p>
+        </div>
+    </main>
+</body>
+</html>
