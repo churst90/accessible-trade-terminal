@@ -9,6 +9,12 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// </summary>
     public sealed record MacroSource(string Id, string Publisher, string Credit, Uri Url, Func<Stream, IReadOnlyList<MacroSeries>> Read);
 
+    /// <summary>
+    /// What the credits page (<c>/sources</c>) says about one publisher: its full name, what we take from
+    /// it, and its terms page (null where none was found: the US Treasury's figures are federal work).
+    /// </summary>
+    public sealed record MarketsPublisher(string Publisher, string FullName, string What, string? TermsUrl);
+
     /// <summary>The requests made once a day, with history enough for a year's rate moves and a month's change.</summary>
     public static class MarketsSources
     {
@@ -25,6 +31,38 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string TreasuryCredit = "Source: U.S. Department of the Treasury.";
         public const string FedBoardCredit = "Source: Board of Governors of the Federal Reserve System.";
         public const string BisCredit = "Source: BIS (Bank for International Settlements), central bank policy rates.";
+
+        /// <summary>
+        /// Every publisher <see cref="For"/> asks, in the order the credits page lists them. Terms pages as
+        /// read on 2026-12-27 (docs/MARKETS_SITE_DESIGN.md, "Sources").
+        /// </summary>
+        public static readonly IReadOnlyList<MarketsPublisher> Publishers = new MarketsPublisher[]
+        {
+            new("New York Fed", "Federal Reserve Bank of New York",
+                "The Secured Overnight Financing Rate (SOFR), and the effective federal funds rate with the Federal Reserve's target range.",
+                "https://www.newyorkfed.org/privacy/termsofuse"),
+            new("ECB", "European Central Bank",
+                "The deposit facility rate, the euro short-term rate (€STR), and the 2-year and 10-year yields of the euro area's AAA-rated government bond curve.",
+                "https://www.ecb.europa.eu/services/disclaimer/html/index.en.html"),
+            new("Bank of England", "Bank of England",
+                "Bank Rate and the Sterling Overnight Index Average (SONIA).",
+                "https://www.bankofengland.co.uk/legal"),
+            new("Bank of Canada", "Bank of Canada",
+                "The overnight rate target and the Canadian Overnight Repo Rate Average (CORRA).",
+                "https://www.bankofcanada.ca/terms/"),
+            new("Reserve Bank of Australia", "Reserve Bank of Australia",
+                "The cash rate target.",
+                "https://www.rba.gov.au/copyright/"),
+            new("BIS", "Bank for International Settlements",
+                "The policy rates of the Bank of Japan, the Swiss National Bank and the People's Bank of China, from its central bank policy rate statistics.",
+                "https://data.bis.org/help/legal#terms-of-permitted-use-of-bis-statistics"),
+            new("U.S. Treasury", "U.S. Department of the Treasury",
+                "The 2-year and 10-year Treasury par yields.",
+                null),
+            new("Federal Reserve Board", "Board of Governors of the Federal Reserve System",
+                "The nominal broad dollar index (H.10).",
+                "https://www.federalreserve.gov/disclaimer.htm"),
+        };
 
         public static IReadOnlyList<MacroSource> For(DateOnly today)
         {

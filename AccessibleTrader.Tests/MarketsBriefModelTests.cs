@@ -71,6 +71,23 @@ public class MarketsBriefModelTests
         Assert.Equal("2026-12-24", ecb.Newest);
         Assert.Equal("24 December 2026", ecb.NewestText);
         Assert.Null(model.Credits[1].Newest);
+        Assert.Equal("European Central Bank", ecb.FullName);
+        Assert.Contains("€STR", ecb.What);
+        Assert.Equal("https://www.ecb.europa.eu/services/disclaimer/html/index.en.html", ecb.TermsUrl);
+    }
+
+    [Fact]
+    public void Every_publisher_asked_is_on_the_credits_page_with_what_we_take_and_terms_or_none_only_for_the_Treasury()
+    {
+        var asked = MarketsSources.For(new DateOnly(2027, 1, 5)).Select(s => s.Publisher).Distinct().ToList();
+        Assert.Equal(asked.OrderBy(p => p), MarketsSources.Publishers.Select(p => p.Publisher).OrderBy(p => p));
+        foreach (var p in MarketsSources.Publishers)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(p.What), p.Publisher);
+            Assert.EndsWith(".", p.What);
+            if (p.Publisher == "U.S. Treasury") Assert.Null(p.TermsUrl);
+            else Assert.StartsWith("https://", p.TermsUrl);
+        }
     }
 
     [Fact]

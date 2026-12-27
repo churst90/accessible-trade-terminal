@@ -8,8 +8,12 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// <summary>One "Coming up" item: the ISO day (for a time element) and the sentence.</summary>
     public sealed record MarketsComingUpItem(string Date, string Sentence);
 
-    /// <summary>One publisher on the credits page: its credit line and the date of its newest figure.</summary>
-    public sealed record MarketsCreditItem(string Publisher, string Credit, string? Newest, string? NewestText);
+    /// <summary>
+    /// One publisher on the credits page: its credit line, the date of its newest figure, and from
+    /// <see cref="MarketsSources.Publishers"/> its full name, what we take and its terms page.
+    /// </summary>
+    public sealed record MarketsCreditItem(string Publisher, string Credit, string? Newest, string? NewestText,
+        string FullName, string What, string? TermsUrl);
 
     /// <summary>
     /// The credit lines printed under each big-picture table, in a fixed order: only publishers that
@@ -71,9 +75,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 .Select(g =>
                 {
                     var newestOfPublisher = g.Select(s => s.Newest).Where(d => d is not null).Max();
+                    var about = MarketsSources.Publishers.FirstOrDefault(p => p.Publisher == g.Key);
                     return new MarketsCreditItem(g.Key, g.First().Credit,
                         newestOfPublisher is { } d ? Iso(d) : null,
-                        newestOfPublisher is { } t ? MarketsWords.Date(t) : null);
+                        newestOfPublisher is { } t ? MarketsWords.Date(t) : null,
+                        about?.FullName ?? g.Key, about?.What ?? "", about?.TermsUrl);
                 })
                 .ToList();
 
