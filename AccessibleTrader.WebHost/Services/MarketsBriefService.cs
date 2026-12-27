@@ -136,6 +136,8 @@ namespace AccessibleTrader.WebHost.Services
         public static IResult HandleCalendar(HttpContext ctx, MarketsBriefStore store, TimeProvider clock)
         {
             ctx.Response.Headers.CacheControl = "public, max-age=3600";
+            // Saved as a file when the address is opened in a browser; calendar apps that follow it ignore this.
+            ctx.Response.Headers.ContentDisposition = "attachment; filename=\"economic-calendar.ics\"";
             var now = clock.GetUtcNow().UtcDateTime;
             var rates = store.Current is { } current ? MarketsTables.CentralBanks(current.Snapshot, now) : Array.Empty<CentralBankRow>();
             return Results.Text(MarketsCalendarIcs.Write(now, rates), "text/calendar; charset=utf-8");

@@ -55,9 +55,13 @@ All notable changes to this project will be documented in this file.
   other central banks, each cell in words. A past release with no figure in the shipped data says
   "See the Bureau of Labor Statistics" (or the bank), never "Not out yet"; Previous is only the
   release just before, never an older figure. `/chart/api/markets/calendar.ics` is the same calendar
-  for a year ahead as a file a calendar app can follow, with fixed event ids. 14 more tests, 17 more
-  sabotages red (Debug and Release); one test caught the `.ics` route mapped on the local head too,
-  before it was committed.
+  for a year ahead as a file a calendar app can follow, with fixed event ids, saved as
+  `economic-calendar.ics` when opened in a browser. On the page, each day's table sits in the big
+  picture's scroll box, so at 320 px words stay whole and only the box scrolls sideways (checked by
+  screenshot); the calendar address stays on the page when the figures are not available, since it
+  does not depend on them. 14 more tests, 18 more sabotages red (Debug and Release: 3 for the
+  credits page, 15 for the calendar and its file); one test caught the `.ics` route mapped on the
+  local head too, before it was committed.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

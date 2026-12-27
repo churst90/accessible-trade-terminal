@@ -71,6 +71,8 @@ public sealed class MarketsEndpointTests : IDisposable
         var resp = await client.GetAsync(Url + "/calendar.ics");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("text/calendar", resp.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("attachment", resp.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal("economic-calendar.ics", resp.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
         string ics = await resp.Content.ReadAsStringAsync();
         Assert.StartsWith("BEGIN:VCALENDAR\r\n", ics);
         Assert.Contains("BEGIN:VEVENT\r\n", ics);
