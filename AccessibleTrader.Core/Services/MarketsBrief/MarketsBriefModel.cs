@@ -72,11 +72,12 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
             var credits = fetch.Sources
                 .GroupBy(s => s.Publisher)
-                .Select(g =>
+                .Select((g, n) =>
                 {
                     var newestOfPublisher = g.Select(s => s.Newest).Where(d => d is not null).Max();
                     var about = MarketsSources.Publishers.FirstOrDefault(p => p.Publisher == g.Key);
-                    return new MarketsCreditItem(about?.Id ?? "source-" + g.Key.ToLowerInvariant().Replace(' ', '-').Replace(".", ""),
+                    // A publisher missing from the catalogue (a test forbids it) still gets a unique id.
+                    return new MarketsCreditItem(about?.Id ?? $"source-unlisted-{n + 1}",
                         g.Key, g.First().Credit,
                         newestOfPublisher is { } d ? Iso(d) : null,
                         newestOfPublisher is { } t ? MarketsWords.Date(t) : null,

@@ -77,6 +77,13 @@ A short hub: the big picture's three sentences with a link to the full page; the
 list of links, each with one line saying what that market is; the next three calendar items with a
 link to the calendar. Added to the site's navigation as **Markets**, after Home.
 
+Decided 2026-12-27 (accessibility lead): the hub waits for the market pages. A hub of "coming soon"
+lines gives a screen reader user a page to land on and leave with nothing, and repeats the home
+band. Until a market page exists, the nav item **Markets** goes to `/big-picture`. When the hub is
+built it reuses the home band's include (no drift), links each market by its name alone with the
+one line after the link in the same list item, and keeps "See the big picture", "Full economic
+calendar" and "Data sources and credits" as the link texts.
+
 ### The big picture (`/big-picture`)
 
 Global economic conditions, the biggest leading indicators in Cody's view. Fixed headings:
@@ -151,6 +158,16 @@ file needs no account.
 
 Every source, what we take from it, its terms page, and the credit wording it asks for. Each page's
 "Figures as of" line links here.
+
+Built 2026-12-27 (accessibility lead, before markup): the publisher list, its order and each
+publisher's anchor id come from the server (`MarketsSources.Publishers`), fixed, so the "On this
+page" list is the same every visit and no id is made from a display name. One h2 per publisher (its
+full name), then one `dl`: What we take, Newest figure (a date in words, or "Not available today"),
+Credit (the publisher's exact wording, never quoted, edited or re-cased), Terms (a link named
+"<full name> terms of use", same tab; for the US Treasury "US government work in the public
+domain"). A last h2 "What is not shown, and why": a short list (S&P 500 and Dow levels, the DXY,
+PMIs, the Conference Board's leading index) and a link to the big picture's dollar section. With no
+figures: the head, "The list of sources is not available right now", and the last section.
 
 ### For signed-in people (later stages)
 
@@ -249,10 +266,16 @@ Board's LEI. Their terms forbid it or require a licence.
   heading or row header names it.
 - Credits: a plain "Source: ... Figures as of ..." line ending each data section; one "Data sources
   and credits" link per page.
-- Calendar: an h2 per week (this week and three ahead, with Earlier and Later links), an h3 per day
-  with releases, one small table per day labelled by that h3; columns Time (US Eastern, then UTC),
-  Release, What it measures (about 20 words), Previous, Actual ("Not out yet"). The .ics: copying its
-  address is the main route, no webcal link.
+- Calendar: an h2 per week (this week from Monday and three ahead), an h3 per day with releases
+  (days with none are left out, and the page says so once), one small table per day labelled by
+  that h3 with `aria-labelledby` (no caption repeating the day). Columns When (US Eastern, then UTC,
+  or "Time not announced"), What, Previous, Actual ("Not out yet"). What each release measures and
+  why markets care is said ONCE, in a "What these releases mean" list above the weeks, not in a
+  column read again on every row (lead, second review 2026-12-27). A week with nothing keeps its h2
+  and says "No scheduled releases this week". Past days of this week stay, with their actuals. The
+  "On this page" list names the weeks only. The .ics: an h2 "Add the calendar to your own app", the
+  address in a labelled read-only text field ("Calendar address"), then a link "Download calendar
+  file (.ics)"; no copy button, no webcal link.
 - Follow this market: a real form and button ("Follow stocks" / "Stop following stocks"), a focused
   confirmation after reload; signed-out visitors see "Create a free account to follow this market".
 - Email settings: fieldsets with legends, defaults always set, no fields that appear or disable on
@@ -294,6 +317,14 @@ Board's LEI. Their terms forbid it or require a licence.
    list named "Sources for <table>"; the "On this page" list is the site's `nav.page-toc`; section 7
    is headed "The dollar" (id still `dollar-and-oil`) until oil prices are shown; the home band's
    "On this page" entry is "Markets", right for the stale heading too.
+   `/sources` built 2026-12-27 (see Credits above). The `/markets` hub waits for the market pages
+   (see Markets above); until then the nav item Markets goes to `/big-picture`.
+   The calendar's Actual column has no source after the app ships: the US figures in
+   `us_events_seed.json` stop at the day it was generated, and the site has no figure feed yet
+   (FRED's terms for showing figures on a website are not checked). So a past release with no
+   figure in the data says "See the publisher" with the publisher named, never "Not out yet"; a
+   Previous figure is shown only when the release just before it has one in the data, never an older
+   one passed off as the latest.
 5. The five market pages.
 6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages).
 7. The email, once Cody adds the Brevo key and the postal address.
