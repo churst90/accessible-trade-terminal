@@ -111,6 +111,20 @@ All notable changes to this project will be documented in this file.
   It also found the site's gold kickers ("MARKETS" above a heading) at 2.9:1, under the 4.5:1
   small text needs: the light theme's gold is now `#80611d` (5.0:1), which changes every page's
   kicker when the site files are deployed.
+  Then **oil**: WTI (Cushing) and Brent spot prices from the US Energy Information Administration's
+  API version 2 (`eia-oil`, `MacroReaders.Eia`), asked for only when the server has
+  `Markets:EiaKey` (environment `Markets__EiaKey`), so without the key nothing changes. They join the
+  dollar table in words ("71.40 dollars a barrel", up or down over a day and a month), "What changed"
+  says a move of 5% or more in a day, and the EIA is credited only while its prices are shown. The
+  key travels in the request's address, so every error text is passed through
+  `MarketsSources.HideKeys` (`api_key=(hidden)`) before it is saved or logged, including the
+  refresh's catch-all, and the start-up log says only whether oil is on. On the site, section 7 is
+  headed "The dollar and oil" (contents list, heading, caption and credits) only while an oil row is
+  there, with a paragraph on the two benchmarks (accessibility lead before review: no must items;
+  its plainer wording is used, with the EIA named in full). 6 tests, 10 sabotages red.
+  **Caveat: the EIA reader is tested on a hand-made answer in the documented shape**; no request
+  has gone to the EIA yet (one publisher request a day; the first live check is 2026-12-28), and the
+  EIA's reuse terms are to be re-read then.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

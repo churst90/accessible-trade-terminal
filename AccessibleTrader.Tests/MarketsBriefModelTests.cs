@@ -83,7 +83,8 @@ public class MarketsBriefModelTests
     [Fact]
     public void Every_publisher_asked_is_on_the_credits_page_with_what_we_take_and_terms_or_none_only_for_the_Treasury()
     {
-        var asked = MarketsSources.For(new DateOnly(2027, 1, 5)).Select(s => s.Publisher).Distinct().ToList();
+        // With the EIA's key, so oil's publisher must be in the catalogue too.
+        var asked = MarketsSources.For(new DateOnly(2027, 1, 5), "key").Select(s => s.Publisher).Distinct().ToList();
         Assert.Equal(asked.OrderBy(p => p), MarketsSources.Publishers.Select(p => p.Publisher).OrderBy(p => p));
         Assert.Equal(MarketsSources.Publishers.Count, MarketsSources.Publishers.Select(p => p.Id).Distinct().Count());
         foreach (var p in MarketsSources.Publishers)

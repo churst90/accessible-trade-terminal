@@ -397,7 +397,12 @@ Unclear, not shown: **Kraken** (terms bar third-party apps), **OECD** (its terms
 Fed stress index** outside FRED.
 
 Needs a key: **EIA** (oil prices) needs a free API key registered by Cody; **BEA** too (GDP from
-the calendar seed meanwhile).
+the calendar seed meanwhile). Cody registered the EIA key on 2026-12-27; it is kept on his computer
+and reaches the server only as `Markets__EiaKey` at the release. Built the same day: the EIA's API
+version 2, `petroleum/pri/spt/data` with series `RWTC` (WTI, Cushing) and `RBRTE` (Brent), daily,
+from the same start as the other requests; the key is in the address (`api_key=`), so error text is
+passed through `MarketsSources.HideKeys` before it is saved or logged. Reuse terms
+(eia.gov/about/copyrights_reuse.php) to be re-read on the first live check.
 
 Never: S&P Dow Jones index levels, ICE (DXY, BofA spreads), ISM and S&P Global PMIs, the Conference
 Board's LEI. Their terms forbid it or require a licence.
@@ -477,7 +482,9 @@ Board's LEI. Their terms forbid it or require a licence.
    header; the central bank table has an Economy column so row headers are bank names alone; notes
    that explain a cell are normal paragraphs above the table, not in the credit line; credits are a
    list named "Sources for <table>"; the "On this page" list is the site's `nav.page-toc`; section 7
-   is headed "The dollar" (id still `dollar-and-oil`) until oil prices are shown; the home band's
+   is headed "The dollar" (id still `dollar-and-oil`) until oil prices are shown, then "The dollar
+   and oil" with a paragraph on WTI and Brent (lead's before review 2026-12-27: the EIA named in
+   full there, and "usually a few days after the day they are for"); the home band's
    "On this page" entry is "Markets", right for the stale heading too.
    `/sources` built 2026-12-27 (see Credits above). The `/markets` hub waits for the market pages
    (see Markets above); until then the nav item Markets goes to `/big-picture`.
@@ -509,7 +516,7 @@ Board's LEI. Their terms forbid it or require a licence.
 None blocking; the pages are built with the sources that need no permission. For him to do:
 - Ask the Chicago Fed (NFCI), the Swiss National Bank (SARON) and the Bank of Japan (TONA) for
   permission to show their figures on accessibletrader.com, and Bitstamp for its market data licence.
-- Register a free EIA API key (oil prices); later a BEA key.
+- Register a BEA key, later (the EIA key was registered 2026-12-27).
 - Stage 7: the Brevo key and a postal address.
 
 ## Progress

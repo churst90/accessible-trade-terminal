@@ -1,0 +1,21 @@
+{
+  "response": {
+    "total": "9",
+    "dateFormat": "YYYY-MM-DD",
+    "frequency": "daily",
+    "data": [
+      {"period": "2026-12-22", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCWTI", "product-name": "WTI Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RWTC", "series-description": "Cushing, OK WTI Spot Price FOB (Dollars per Barrel)", "value": "71.40", "units": "$/BBL"},
+      {"period": "2026-12-22", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCBRENT", "product-name": "UK Brent Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RBRTE", "series-description": "Europe Brent Spot Price FOB (Dollars per Barrel)", "value": "74.85", "units": "$/BBL"},
+      {"period": "2026-12-22", "duoarea": "Y35NY", "area-name": "NEW YORK CITY", "product": "EPD2F", "product-name": "No 2 Fuel Oil / Heating Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "EER_EPD2F_PF4_Y35NY_DPG", "series-description": "New York Harbor No. 2 Heating Oil Spot Price FOB (Dollars per Gallon)", "value": "2.31", "units": "$/GAL"},
+      {"period": "2026-12-19", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCWTI", "product-name": "WTI Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RWTC", "series-description": "Cushing, OK WTI Spot Price FOB (Dollars per Barrel)", "value": 68.00, "units": "$/BBL"},
+      {"period": "2026-12-19", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCBRENT", "product-name": "UK Brent Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RBRTE", "series-description": "Europe Brent Spot Price FOB (Dollars per Barrel)", "value": "74.10", "units": "$/BBL"},
+      {"period": "2026-12-18", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCBRENT", "product-name": "UK Brent Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RBRTE", "series-description": "Europe Brent Spot Price FOB (Dollars per Barrel)", "value": "", "units": "$/BBL"},
+      {"period": "2026-12-18", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCWTI", "product-name": "WTI Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RWTC", "series-description": "Cushing, OK WTI Spot Price FOB (Dollars per Barrel)", "value": null, "units": "$/BBL"},
+      {"period": "2026-11-20", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCWTI", "product-name": "WTI Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RWTC", "series-description": "Cushing, OK WTI Spot Price FOB (Dollars per Barrel)", "value": "65.00", "units": "$/BBL"},
+      {"period": "2026-11-20", "duoarea": "NUS-Z00", "area-name": "U.S.", "product": "EPCBRENT", "product-name": "UK Brent Crude Oil", "process": "PF4", "process-name": "Spot Price FOB", "series": "RBRTE", "series-description": "Europe Brent Spot Price FOB (Dollars per Barrel)", "value": "70.00", "units": "$/BBL"}
+    ],
+    "description": "Hand-made in the shape of the EIA API v2 petroleum/pri/spt answer (documented fields); not a recorded response. Replace with the first live answer."
+  },
+  "request": {"command": "/v2/petroleum/pri/spt/data/", "params": {"frequency": "daily", "data": ["value"], "facets": {"series": ["RWTC", "RBRTE"]}}},
+  "apiVersion": "2.1.0"
+}

@@ -175,7 +175,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Before October 2027:** read the 2028 decision days into
   `Resources/MarketsBrief/central_bank_meetings.json` (and the Fed's into the US seed).
 - [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
-  its data licence; register a free EIA key (oil). Nothing waits on these.
+  its data licence. Nothing waits on these. (The EIA key: registered 2026-12-27.)
 - [x] WebHost daily refresh, saved snapshot and `/chart/api/markets` (2026-12-27): `MarketsBriefModel`
   (every word and table row the pages print: the three sentences, "What changed" over the newest day
   of figures, the next two events, the stale notice, one credit per publisher with its newest date,
@@ -209,7 +209,13 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the
   query needs fixing. Record each answer as a fixture in place of the hand-made one.
-- [ ] Big picture section 7's oil (EIA key), and the Chicago Fed's index in section 6 if it agrees.
+- [x] Big picture section 7's oil (2026-12-27): `eia-oil`, WTI and Brent, only with `Markets:EiaKey`;
+  the key hidden in every error text; the site's heading becomes "The dollar and oil" with oil rows.
+- [ ] **2026-12-28:** the first live EIA answer (with Cody's key from his computer, never printed):
+  record it as `eia_spot.json` in place of the hand-made one, and re-read the EIA's reuse terms.
+- [ ] **Deploy (with the release):** `Markets__EiaKey` in the server's environment, next to
+  `Markets__Refresh=true`; without it the dollar table has no oil and nothing else changes.
+- [ ] The Chicago Fed's index in section 6 if it agrees.
 - [ ] The five market pages and the `/markets` hub: Core (`MarketsMarketPages`, `ecb-exr`) and the
   site files built 2026-12-27 in `att-website-prep/markets/prototype/` (`includes/market.php`, one
   file per market, `includes/markets.php`, the shared `markets-coming-up.php`). Rendered at 320 and

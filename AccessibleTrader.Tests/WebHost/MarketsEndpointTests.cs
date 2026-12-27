@@ -4,6 +4,7 @@ using AccessibleTrader.Core.Services.MarketsBrief;
 using AccessibleTrader.WebHost.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AccessibleTrader.Tests.WebHost;
@@ -97,11 +98,16 @@ public sealed class MarketsEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Url)).StatusCode);
         Assert.Equal(path, second.Services.GetRequiredService<MarketsBriefStore>().Path);
 
-        // Switched on, it runs; its requests go to a fake that refuses, never to the publishers.
+        // Switched on, it runs; its requests go to a fake that refuses, never to the publishers. The
+        // server's Markets:EiaKey reaches it, so oil prices are asked for.
+        var asked = new List<Uri>();
         using var on = WebHostIntegration.HostedFactory(_dataRoot, configureTestServices: s =>
-                s.AddKeyedSingleton(MarketsRefreshService.HttpClientKey, new HttpClient(new Answer(HttpStatusCode.ServiceUnavailable))))
-            .WithWebHostBuilder(b => b.UseSetting("Markets:Refresh", "true"));
-        Assert.Contains(on.Services.GetServices<IHostedService>(), s => s is MarketsRefreshService);
+                s.AddKeyedSingleton(MarketsRefreshService.HttpClientKey,
+                    new HttpClient(new Recording(asked, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)))))
+            .WithWebHostBuilder(b => b.UseSetting("Markets:Refresh", "true").UseSetting("Markets:EiaKey", "config-key"));
+        var refresh = Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsRefreshService>());
+        await refresh.RefreshOnceAsync(CancellationToken.None);
+        lock (asked) Assert.Contains(asked, u => u.Host == "api.eia.gov" && u.Query.Contains("api_key=config-key"));
     }
 
     [Fact]
@@ -144,6 +150,62 @@ public sealed class MarketsEndpointTests : IDisposable
             NullLogger<MarketsRefreshService>.Instance, () => now);
         Assert.True(await good.RefreshOnceAsync(CancellationToken.None, sources));
         Assert.Equal(new DateOnly(2026, 12, 27), MarketsSnapshotFile.Load(store.Path)!.Snapshot.Day);
+    }
+
+    [Fact]
+    public async Task The_servers_EIA_key_fetches_oil_and_never_reaches_the_log()
+    {
+        const string key = "SECRET-eia-key-123";
+        var store = new MarketsBriefStore(Path.Combine(_dataRoot, "Markets", "markets.json"));
+        var now = new DateTime(2026, 12, 27, 22, 30, 0, DateTimeKind.Utc);
+        var log = new ListLogger();
+        var asked = new List<Uri>();
+        string eia = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "MarketsBrief", "eia_spot_handmade.json"));
+        var service = new MarketsRefreshService(store, new HttpClient(new Recording(asked, u => u.Host == "api.eia.gov"
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(eia) }
+            : throw new HttpRequestException("Refused " + u.AbsoluteUri))), log, () => now, eiaKey: key);
+
+        Assert.True(await service.RefreshOnceAsync(CancellationToken.None));
+        Assert.Contains(asked, u => u.Host == "api.eia.gov" && u.Query.Contains("api_key=" + key));
+        Assert.Equal(71.40, store.Current!.Snapshot.Get(MacroIds.Wti)!.Latest!.Value.Value);
+        Assert.NotEmpty(log.Lines);
+        Assert.All(log.Lines, l => Assert.DoesNotContain(key, l));
+
+        // The EIA failing too: its error is logged, and the key is hidden in it.
+        log.Lines.Clear();
+        var failing = new MarketsRefreshService(store, new HttpClient(new Recording(asked, u => throw new HttpRequestException("Refused " + u.AbsoluteUri))),
+            log, () => now, eiaKey: key);
+        Assert.False(await failing.RefreshOnceAsync(CancellationToken.None));
+        Assert.Contains(log.Lines, l => l.Contains("eia-oil") && l.Contains("api_key=(hidden)"));
+        Assert.All(log.Lines, l => Assert.DoesNotContain(key, l));
+
+        // Without a key, the EIA is never asked.
+        asked.Clear();
+        var keyless = new MarketsRefreshService(store, new HttpClient(new Recording(asked, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))),
+            NullLogger<MarketsRefreshService>.Instance, () => now, eiaKey: " ");
+        await keyless.RefreshOnceAsync(CancellationToken.None);
+        Assert.NotEmpty(asked);
+        Assert.DoesNotContain(asked, u => u.Host == "api.eia.gov");
+    }
+
+    private sealed class Recording(List<Uri> asked, Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            lock (asked) asked.Add(request.RequestUri!);
+            return Task.FromResult(respond(request.RequestUri!));
+        }
+    }
+
+    private sealed class ListLogger : ILogger<MarketsRefreshService>
+    {
+        public readonly List<string> Lines = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (Lines) Lines.Add(formatter(state, exception) + (exception is null ? "" : " " + exception));
+        }
     }
 
     private sealed class Answer(HttpStatusCode code, string body = "") : HttpMessageHandler

@@ -33,7 +33,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             new[] { "New York Fed", "ECB", "Bank of England", "Bank of Canada", "Reserve Bank of Australia", "BIS" };
         public static readonly IReadOnlyList<string> OvernightPublishers = new[] { "New York Fed", "ECB", "Bank of England", "Bank of Canada" };
         public static readonly IReadOnlyList<string> YieldCurvePublishers = new[] { "U.S. Treasury", "ECB" };
-        public static readonly IReadOnlyList<string> DollarAndOilPublishers = new[] { "Federal Reserve Board" };
+        public static readonly IReadOnlyList<string> DollarAndOilPublishers = new[] { "Federal Reserve Board", "EIA" };
 
         /// <summary>How far back a month's change is measured for overnight rates, as in the three sentences.</summary>
         public const int MonthDays = 30;

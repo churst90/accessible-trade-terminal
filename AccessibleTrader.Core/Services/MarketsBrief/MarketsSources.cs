@@ -42,6 +42,18 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string BisCredit = "Source: BIS (Bank for International Settlements), central bank policy rates.";
         public const string BlsCredit = "Source: U.S. Bureau of Labor Statistics.";
         public const string BeaCredit = "Source: U.S. Bureau of Economic Analysis.";
+        public const string EiaCredit = "Source: U.S. Energy Information Administration (EIA).";
+
+        /// <summary>
+        /// The EIA's spot prices need a free API key (<c>Markets:EiaKey</c> on the server). It goes in the
+        /// request's address, so it is never logged or saved: <see cref="MarketsFetcher"/> blanks it out
+        /// of any error text (<see cref="HideKeys"/>).
+        /// </summary>
+        public const string EiaKeyParameter = "api_key";
+
+        /// <summary>Error text with any <c>api_key=</c> value replaced, so a key in an address never reaches a log or the saved file.</summary>
+        public static string HideKeys(string text)
+            => System.Text.RegularExpressions.Regex.Replace(text, EiaKeyParameter + "=[^&\\s\"']*", EiaKeyParameter + "=(hidden)");
 
         /// <summary>The Eurostat datasets read, named in its credit as its copyright notice asks.</summary>
         public const string EurostatDatasets = "prc_hicp_minr, une_rt_m, namq_10_gdp";
@@ -91,6 +103,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             new("source-federal-reserve-board", "Federal Reserve Board", "Board of Governors of the Federal Reserve System",
                 "The nominal broad dollar index (H.10).",
                 "https://www.federalreserve.gov/disclaimer.htm"),
+            new("source-eia", "EIA", "U.S. Energy Information Administration",
+                "The daily spot prices of WTI crude oil (Cushing, Oklahoma) and Brent crude oil.",
+                "https://www.eia.gov/about/copyrights_reuse.php"),
             new("source-bureau-of-labor-statistics", "Bureau of Labor Statistics", "U.S. Bureau of Labor Statistics",
                 "Consumer prices (all items, and less food and energy), the unemployment rate and nonfarm payrolls.",
                 "https://www.bls.gov/opub/copyright-information.htm"),
@@ -108,7 +123,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
              : sourceId.StartsWith("bls-", StringComparison.Ordinal) || sourceId.StartsWith("eurostat-", StringComparison.Ordinal) ? MacroPeriod.Month
              : MacroPeriod.Day;
 
-        public static IReadOnlyList<MacroSource> For(DateOnly today)
+        /// <summary>The day's requests. The EIA's oil prices are asked for only when <paramref name="eiaKey"/> is set.</summary>
+        public static IReadOnlyList<MacroSource> For(DateOnly today, string? eiaKey = null)
         {
             var from = today.AddDays(-HistoryDays);
             string iso = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -186,6 +202,14 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 list.Add(new MacroSource($"treasury-{year}", "U.S. Treasury", TreasuryCredit,
                     new Uri($"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv"),
                     s => MacroReaders.Treasury(Text(s))));
+
+            // EIA (API version 2): WTI and Brent spot prices since the history start, newest first.
+            if (!string.IsNullOrWhiteSpace(eiaKey))
+                list.Add(new MacroSource("eia-oil", "EIA", EiaCredit,
+                    new Uri("https://api.eia.gov/v2/petroleum/pri/spt/data/?" + EiaKeyParameter + "=" + Uri.EscapeDataString(eiaKey.Trim())
+                        + "&frequency=daily&data%5B0%5D=value&facets%5Bseries%5D%5B%5D=RWTC&facets%5Bseries%5D%5B%5D=RBRTE"
+                        + "&start=" + iso + "&sort%5B0%5D%5Bcolumn%5D=period&sort%5B0%5D%5Bdirection%5D=desc&offset=0&length=1000"),
+                    s => MacroReaders.Eia(Text(s))));
             return list;
         }
 
@@ -220,11 +244,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
         public static async Task<MarketsFetchResult> FetchAsync(
             HttpClient http, DateOnly today, MarketsFetchResult? previous, CancellationToken ct,
-            IReadOnlyList<MacroSource>? sources = null)
+            IReadOnlyList<MacroSource>? sources = null, string? eiaKey = null)
         {
             var fetched = new List<MacroSeries>();
             var statuses = new List<MarketsSourceStatus>();
-            foreach (var source in sources ?? MarketsSources.For(today))
+            foreach (var source in sources ?? MarketsSources.For(today, eiaKey))
             {
                 try
                 {
@@ -275,9 +299,12 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         /// newest date and credit come along, so the page still credits them and says how old they are.
         /// </summary>
         private static MarketsSourceStatus Failed(MacroSource source, string error, MarketsFetchResult? previous)
-            => previous?.Sources.FirstOrDefault(s => s.Id == source.Id && s.Newest is not null) is { } before
+        {
+            error = MarketsSources.HideKeys(error);
+            return previous?.Sources.FirstOrDefault(s => s.Id == source.Id && s.Newest is not null) is { } before
                 ? new(source.Id, source.Publisher, before.Credit, false, error, before.Newest)
                 : new(source.Id, source.Publisher, source.Credit, false, error, null);
+        }
 
         private static async Task CopyCappedAsync(Stream from, Stream to, CancellationToken ct)
         {

@@ -421,7 +421,8 @@ if (hostMode == HostMode.Hosted)
             sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsBriefStore>(),
             sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
                 ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
-            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsRefreshService>>()));
+            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsRefreshService>>(),
+            eiaKey: builder.Configuration["Markets:EiaKey"]));
 }
 
 var app = builder.Build();

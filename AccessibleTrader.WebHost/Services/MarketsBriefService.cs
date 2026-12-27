@@ -51,9 +51,13 @@ namespace AccessibleTrader.WebHost.Services
         private readonly HttpClient _http;
         private readonly ILogger<MarketsRefreshService> _logger;
         private readonly Func<DateTime> _utcNow;
+        private readonly string? _eiaKey;
 
-        public MarketsRefreshService(MarketsBriefStore store, HttpClient http, ILogger<MarketsRefreshService> logger, Func<DateTime>? utcNow = null)
+        /// <param name="eiaKey">The EIA's API key (<c>Markets:EiaKey</c>): oil prices are asked for only with one. Never logged.</param>
+        public MarketsRefreshService(MarketsBriefStore store, HttpClient http, ILogger<MarketsRefreshService> logger, Func<DateTime>? utcNow = null,
+            string? eiaKey = null)
         {
+            _eiaKey = string.IsNullOrWhiteSpace(eiaKey) ? null : eiaKey;
             _store = store;
             _http = http;
             _logger = logger;
@@ -63,8 +67,9 @@ namespace AccessibleTrader.WebHost.Services
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             // Said at start so the journal shows it is on (Markets:Refresh), not only when a fetch runs.
-            _logger.LogInformation("Markets: refreshing daily at {At} UTC; saved figures {Day}.",
-                MarketsRefreshSchedule.DailyAtUtc, _store.Current?.Snapshot.Day.ToString() ?? "none");
+            _logger.LogInformation("Markets: refreshing daily at {At} UTC; saved figures {Day}; oil prices {Oil}.",
+                MarketsRefreshSchedule.DailyAtUtc, _store.Current?.Snapshot.Day.ToString() ?? "none",
+                _eiaKey is null ? "off (no Markets:EiaKey)" : "on");
             try
             {
                 while (!stoppingToken.IsCancellationRequested)
@@ -86,7 +91,7 @@ namespace AccessibleTrader.WebHost.Services
             try
             {
                 var now = _utcNow();
-                var result = await MarketsFetcher.FetchAsync(_http, DateOnly.FromDateTime(now), _store.Current, ct, sources).ConfigureAwait(false);
+                var result = await MarketsFetcher.FetchAsync(_http, DateOnly.FromDateTime(now), _store.Current, ct, sources, _eiaKey).ConfigureAwait(false);
                 foreach (var failed in result.Sources.Where(s => !s.Ok))
                     _logger.LogWarning("Markets: {Source} ({Publisher}) failed: {Error}", failed.Id, failed.Publisher, failed.Error);
                 if (!result.Sources.Any(s => s.Ok))
@@ -101,7 +106,8 @@ namespace AccessibleTrader.WebHost.Services
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogWarning(ex, "Markets: the refresh failed; keeping the saved figures.");
+                // As text through HideKeys, not the exception itself: its message can carry a request's address, and the EIA's has the key.
+                _logger.LogWarning("Markets: the refresh failed; keeping the saved figures. {Error}", MarketsSources.HideKeys(ex.ToString()));
                 return false;
             }
         }

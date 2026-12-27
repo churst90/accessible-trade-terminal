@@ -212,6 +212,33 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         }
 
         /// <summary>
+        /// The US Energy Information Administration's daily crude oil spot prices (API version 2,
+        /// petroleum/pri/spt): rows of <c>period</c>, <c>series</c> and <c>value</c> in dollars a barrel.
+        /// RWTC is WTI at Cushing, Oklahoma; RBRTE is Brent (Europe). The value comes as text or as a
+        /// number; an empty or missing one is no figure. Any other series is ignored.
+        /// </summary>
+        public static IReadOnlyList<MacroSeries> Eia(string json)
+        {
+            var points = new Dictionary<string, List<MacroPoint>>();
+            foreach (var row in JObject.Parse(json)["response"]?["data"] as JArray ?? new JArray())
+            {
+                if (!DateOnly.TryParseExact((string?)row["period"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) continue;
+                string? id = (string?)row["series"] switch
+                {
+                    "RWTC" => MacroIds.Wti,
+                    "RBRTE" => MacroIds.Brent,
+                    _ => null,
+                };
+                if (id is null) continue;
+                double? value = row["value"] is JValue { Value: { } raw }
+                    ? Number(Convert.ToString(raw, CultureInfo.InvariantCulture))
+                    : null;
+                Add(points, id, day, value);
+            }
+            return Build(points);
+        }
+
+        /// <summary>
         /// One series from Eurostat's dissemination API (JSON-stat 2.0). The response must hold exactly one
         /// series: every dimension but time either has one category or is fixed by <paramref name="pick"/>.
         /// Anything else (a dimension with several categories and no pick, a picked dimension or code that

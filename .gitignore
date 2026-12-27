@@ -110,6 +110,8 @@ accessible trade terminal business plan/
 
 # Patch handoff inbox — applied patches live in git history, not here.
 patches/
+# Cody's inbox (patches/ renamed 2026-12-27): holds API keys, never committed.
+inbox/
 
 # Local release build output
 publish/
