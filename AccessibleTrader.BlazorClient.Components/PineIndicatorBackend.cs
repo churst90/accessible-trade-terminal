@@ -243,6 +243,12 @@ public sealed class PineIndicatorBackend : IIndicatorBackend
         {
             _seriesManager.RegisterSeriesFromMetadata(meta, parameters);
         }
+        catch (PineLimitException full)
+        {
+            // The website's limit: said as it is, not an error for the journal.
+            return new IndicatorAddOutcome(false, false, entry.Name, full.Message, null, null,
+                Array.Empty<IndicatorParameterMetadata>(), 0, addedNew);
+        }
         catch (Exception ex)
         {
             string fail = $"Could not add {entry.Name}: {ex.Message}";

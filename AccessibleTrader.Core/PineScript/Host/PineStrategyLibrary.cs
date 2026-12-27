@@ -22,8 +22,12 @@ public sealed class PineStrategyLibrary
     private readonly object _sync = new();
     private List<PineStrategyRecord>? _strategies;
 
-    public PineStrategyLibrary(PineScriptStore store, TimeProvider? time = null)
+    private readonly PineAccountLimits? _limits;
+
+    public PineStrategyLibrary(PineScriptStore store, TimeProvider? time = null, PineAccountLimits? limits = null)
     {
+        // What a website account keeps (null on the desktop); a guest's strategies are kept for the visit only.
+        _limits = limits;
         _store = store;
         _time = time ?? TimeProvider.System;
     }
@@ -49,6 +53,7 @@ public sealed class PineStrategyLibrary
     {
         static PineStrategySaveResult Fail(string error) => new(null, false, error);
         if (string.IsNullOrWhiteSpace(source)) return Fail("Paste a Pine strategy first.");
+        if (_limits?.RefuseSource(source) is { } tooLong) return Fail(tooLong);
         var tree = PineParser.Parse(source);
         if (tree.Diagnostics.Count > 0)
         {
@@ -61,6 +66,7 @@ public sealed class PineStrategyLibrary
         var list = Loaded();
         var now = _time.GetUtcNow().UtcDateTime;
         var old = id is null ? null : list.FirstOrDefault(s => s.Id == id);
+        if (old is null && _limits?.RefuseAnother(list.Count, "strategies") is { } full) return Fail(full);
         string name = string.IsNullOrWhiteSpace(title) ? UntitledName(list, old) : title.Trim();
         var record = old is null
             ? new PineStrategyRecord(NewId(list), name, source, now, now)
@@ -68,7 +74,7 @@ public sealed class PineStrategyLibrary
         var next = list.ToList();
         if (old is null) next.Add(record);
         else next[next.IndexOf(old)] = record;
-        if (!_store.SaveStrategies(next))
+        if (!SaveStrategies(next))
             return Fail(old is null
                 ? "The strategy could not be saved."
                 : "The strategy could not be saved. The saved copy is unchanged.");
@@ -85,7 +91,7 @@ public sealed class PineStrategyLibrary
             var old = list.FirstOrDefault(s => s.Id == id);
             if (old is null) return false;
             var next = list.Where(s => s.Id != id).ToList();
-            if (!_store.SaveStrategies(next)) return false;
+            if (!SaveStrategies(next)) return false;
             _strategies = next;
         }
         Changed?.Invoke();
@@ -134,6 +140,8 @@ public sealed class PineStrategyLibrary
     }
 
     // Callers hold _sync.
+    private bool SaveStrategies(List<PineStrategyRecord> next) => _limits is { Keeps: false } || _store.SaveStrategies(next);
+
     private List<PineStrategyRecord> Loaded() => _strategies ??= _store.LoadStrategies().ToList();
 
     private static string UntitledName(List<PineStrategyRecord> list, PineStrategyRecord? old)

@@ -42,6 +42,7 @@ public sealed partial class PineIndicatorProvider
             WriteOutputs(null, bars, buffer, bars);
             return;
         }
+        if (PausedLocked(bars, buffer)) return;
 
         state.FirstBarDate = data[0].Date;
         var runner = PineRunner.Create(_bound, BuildOptions(parameters));

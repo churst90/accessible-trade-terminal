@@ -25,6 +25,24 @@ CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Hosted:LiveSettingsFile names a JSON file read after everything else and again whenever it changes, for
+// the settings an operator changes on a running server (Pine:Enabled, the Pine limits). Missing is fine. A
+// file that does not parse is skipped, so its settings fall back to their defaults, rather than the reload
+// throwing on a background thread and stopping the server.
+if (builder.Configuration["Hosted:LiveSettingsFile"] is { Length: > 0 } liveSettings)
+    builder.Configuration.AddJsonFile(source =>
+    {
+        source.Path = Path.GetFullPath(liveSettings);
+        source.Optional = true;
+        source.ReloadOnChange = true;
+        source.ResolveFileProvider();
+        source.OnLoadException = failed =>
+        {
+            Console.Error.WriteLine($"Hosted:LiveSettingsFile {liveSettings} could not be read, so its settings are at their defaults: {failed.Exception.Message}");
+            failed.Ignore = true;
+        };
+    });
+
 // Multi-user web host: each Blazor circuit (browser connection) is its own DI scope,
 // so per-visitor state services are registered Scoped (see ServiceCollectionExtensions
 // + docs/archive/WEBHOST_MULTI_USER_SCOPING.md). Validate that nothing captures a Scoped service
@@ -345,6 +363,47 @@ if (hostMode == HostMode.Hosted)
         sp,
         new HashSet<string>(new[] { "Twelve Data" }, StringComparer.OrdinalIgnoreCase),
         sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.HostedBarWarmer>>()));
+
+    // Pine scripts share the server's cores fairly (Cody, 2026-12-27): Pine:PoolSlots history runs at once
+    // for the whole site, one per visitor, given round the visitors in turn, and Pine:RunsPerMinute runs a
+    // minute for each script. Both are read on every run, so a change in the settings takes effect at once.
+    var pineConfig = builder.Configuration;
+    (int, int) PineTurnSettings() => (
+        Math.Max(1, pineConfig.GetValue<int?>("Pine:PoolSlots") ?? 6),
+        Math.Max(1, pineConfig.GetValue<int?>("Pine:RunsPerMinute") ?? 20));
+    var (pineSlots, pineRuns) = PineTurnSettings();
+    builder.Services.AddSingleton(new AccessibleTrader.Core.PineScript.Host.PineRunPool(pineSlots, pineRuns));
+    // While this server uses more than Pine:PauseAboveMb (8 GB unless set; 0 turns it off), every visitor's
+    // Pine scripts pause, and they start again under 85% of it.
+    builder.Services.AddSingleton(sp => new AccessibleTrader.Core.PineScript.Host.PineMemoryWatch(
+        () => (pineConfig.GetValue<long?>("Pine:PauseAboveMb") ?? 8192) << 20,
+        logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<AccessibleTrader.Core.PineScript.Host.PineMemoryWatch>()));
+    builder.Services.AddScoped(sp =>
+    {
+        var user = sp.GetRequiredService<AccessibleTrader.WebHost.Account.ICurrentUser>();
+        // A visitor with no account or guest session still gets turns of their own, per page.
+        string page = "page-" + Guid.NewGuid().ToString("N");
+        var memory = sp.GetRequiredService<AccessibleTrader.Core.PineScript.Host.PineMemoryWatch>();
+        return new AccessibleTrader.Core.PineScript.Host.PineRunTurns(
+            sp.GetRequiredService<AccessibleTrader.Core.PineScript.Host.PineRunPool>(),
+            () => user.DataKey is { Length: > 0 } key && key != "anon" ? key : page,
+            PineTurnSettings,
+            // Pine:Enabled false pauses every visitor's scripts at once, without a restart.
+            enabled: () => (pineConfig.GetValue<bool?>("Pine:Enabled") ?? true) && !memory.Over);
+    });
+
+    // What each visitor keeps and runs (Cody, 2026-12-27): Pine:MaxSaved saved scripts and libraries (and as
+    // many strategies), each up to Pine:MaxScriptKb, and Pine:MaxRunning Pine scripts on their charts at once.
+    // A guest's are kept for the visit only. Read as each visitor's page opens.
+    builder.Services.AddScoped(sp =>
+    {
+        var visitor = sp.GetService<AccessibleTrader.Core.Services.VisitorSession>();
+        return new AccessibleTrader.Core.PineScript.Host.PineAccountLimits(
+            maxSaved: pineConfig.GetValue<int?>("Pine:MaxSaved") ?? 50,
+            maxSourceBytes: (pineConfig.GetValue<int?>("Pine:MaxScriptKb") ?? 200) * 1024,
+            maxRunning: pineConfig.GetValue<int?>("Pine:MaxRunning") ?? 5,
+            keeps: () => visitor is not { IsGuest: true });
+    });
 }
 
 var app = builder.Build();

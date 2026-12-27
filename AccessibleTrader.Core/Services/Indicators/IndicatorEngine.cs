@@ -67,6 +67,8 @@ namespace AccessibleTrader.Core.Services.Indicators
                 return (results, Array.Empty<ZoneBandConfig>());
             }
 
+            // On the website a Pine script waits for its turn on the shared server before it starts.
+            using var turn = await TakeTurnAsync(code, data, parameters, update: false, ct).ConfigureAwait(false);
             return await Task.Run(() =>
             {
                 var dict = new Dictionary<string, double[]>();
@@ -102,6 +104,12 @@ namespace AccessibleTrader.Core.Services.Indicators
             return result;
         }
 
+        private Task<IDisposable?> TakeTurnAsync(string code, IReadOnlyList<Ohlcv> data,
+            Dictionary<string, object> parameters, bool update, CancellationToken ct) =>
+            GetProvider(code) is ITurnTakingProvider taker
+                ? taker.TakeTurnAsync(code, data, parameters, update, ct)
+                : Task.FromResult<IDisposable?>(null);
+
         public async Task<Dictionary<string, double>> CalculateIncrementalAsync(string code, IReadOnlyList<Ohlcv> data, Dictionary<string, object> parameters, Dictionary<string, double[]> previousResults, CancellationToken ct)
         {
             // Custom indicators: recalculate last bar via full Calculate and take final values.
@@ -125,6 +133,7 @@ namespace AccessibleTrader.Core.Services.Indicators
                 }, ct).ConfigureAwait(false);
             }
 
+            using var turn = await TakeTurnAsync(code, data, parameters, update: true, ct).ConfigureAwait(false);
             return await Task.Run(() =>
             {
                 // We use a temp buffer for just the last value.

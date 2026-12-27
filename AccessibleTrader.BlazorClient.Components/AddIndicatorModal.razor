@@ -346,7 +346,16 @@
 
         // RegisterSeriesFromMetadata preserves CloudFills and component styling from metadata,
         // and now accepts mixed numeric/string parameter values through FormatParam.
-        SeriesManager.RegisterSeriesFromMetadata(meta, parameters);
+        try
+        {
+            SeriesManager.RegisterSeriesFromMetadata(meta, parameters);
+        }
+        catch (AccessibleTrader.Core.PineScript.Host.PineLimitException full)
+        {
+            // The website's limit on Pine scripts: said, and the dialog stays open to pick another.
+            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.Error, full.Message, Interrupt: true));
+            return;
+        }
         Close();
     }
 

@@ -62,6 +62,8 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     private readonly ILogger<PineScriptLibrary>? _logger;
     private readonly TimeProvider _time;
     private readonly PineLowerBarSource? _lowerBars;
+    private readonly PineRunTurns? _turns;
+    private readonly PineAccountLimits? _limits;
     private readonly object _sync = new();
     private readonly List<PineScriptEntry> _entries = new();
     private readonly List<PineLibraryRecord> _libraries = new();
@@ -71,8 +73,13 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     public PineScriptLibrary(PineScriptStore store, IRuntimeIndicatorRegistry registry,
         IEventBus? eventBus = null, IJournalService? journal = null,
         ILogger<PineScriptLibrary>? logger = null, TimeProvider? time = null,
-        IMultiTimeframeDataService? bars = null, IDataService? venues = null)
+        IMultiTimeframeDataService? bars = null, IDataService? venues = null, PineRunTurns? turns = null,
+        PineAccountLimits? limits = null)
     {
+        // What a website account keeps (null on the desktop).
+        _limits = limits;
+        // The website's shared turns (null on the desktop, where scripts run straight away).
+        _turns = turns;
         _store = store;
         _registry = registry;
         _eventBus = eventBus;
@@ -97,6 +104,47 @@ public sealed class PineScriptLibrary : IPineLibrarySource
         string id = StripPrefix(idOrCode);
         lock (_sync) return LogLocked(id);
     }
+
+    // A website account's limits (none on the desktop), then the runs a minute that a Check counts against:
+    // adding or changing a script runs it once on made-up bars to check it.
+    private string? RefuseLocked(string source, bool adding)
+    {
+        if (_limits is { } limits)
+        {
+            if (adding && limits.RefuseAnother(_entries.Count + _libraries.Count) is { } full) return full;
+            if (limits.RefuseSource(source) is { } tooLong) return tooLong;
+        }
+        if (_turns is { Enabled: false }) return PineRunTurns.PausedCheckSentence;
+        if (_turns is { } turns && !turns.TryCountRun(PineRunTurns.CheckKey, out var wait))
+            return PineRunTurns.CheckWaitSentence(wait);
+        return null;
+    }
+
+    /// <summary>Said once a visit, the first time a guest adds a script or library.</summary>
+    public const string GuestNotKeptSentence =
+        "You are not signed in, so this script is not saved. It is gone when you leave. Sign in to keep it.";
+
+    private bool _toldGuest;
+
+    // Before the panel says the script was added: both are queued, neither cuts the other off.
+    private void TellGuestOnce()
+    {
+        if (_limits is not { Keeps: false }) return;
+        lock (_sync)
+        {
+            if (_toldGuest) return;
+            _toldGuest = true;
+        }
+        _eventBus?.Publish(new FeedbackRequestEvent(FeedbackType.Info, GuestNotKeptSentence,
+            Interrupt: false, IsUserInitiated: false, Channel: SpeechChannel.Interface));
+    }
+
+    // A guest's scripts are kept for the visit only: nothing is written.
+    private bool SaveLocked(List<PineScriptEntry> next) =>
+        _limits is { Keeps: false } || _store.Save(next.Select(e => e.Record).ToList());
+
+    private bool SaveLibrariesLocked(List<PineLibraryRecord> next) =>
+        _limits is { Keeps: false } || _store.SaveLibraries(next);
 
     public PineScriptEntry? Find(string idOrCode)
     {
@@ -150,6 +198,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     public PineSaveResult Add(string source)
     {
         var result = AddLocked(source);
+        if (result.Ok) TellGuestOnce();
         if (result.Ok) Changed?.Invoke();
         return result;
     }
@@ -158,8 +207,9 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     {
         lock (_sync)
         {
+            if (RefuseLocked(source, adding: true) is { } refused) return new(null, refused);
             string id = ExportedId(source) is { } kept && !_entries.Any(e => e.Id == kept) ? kept : NewId();
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id), libraries: this, lowerBars: _lowerBars);
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: id, log: LogLocked(id), libraries: this, lowerBars: _lowerBars) { Turns = _turns };
             if (!provider.CanRun)
             {
                 _logs.Remove(id);
@@ -169,7 +219,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
             var record = new PineScriptRecord(id, provider.Name, source, now, now);
             var entry = new PineScriptEntry(record, provider, null);
             var next = _entries.Append(entry).ToList();
-            if (!_store.Save(next.Select(e => e.Record).ToList()))
+            if (!SaveLocked(next))
             {
                 _logs.Remove(id);
                 return new(null, "The script could not be saved, so it was not added.");
@@ -196,8 +246,9 @@ public sealed class PineScriptLibrary : IPineLibrarySource
         {
             int i = _entries.FindIndex(e => e.Id == StripPrefix(id));
             if (i < 0) return new(null, "That script is no longer in your imported scripts.");
+            if (RefuseLocked(source, adding: false) is { } refused) return new(null, refused);
             var old = _entries[i];
-            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id), libraries: this, lowerBars: _lowerBars);
+            var provider = new PineIndicatorProvider(source, _eventBus, _journal, scriptId: old.Id, log: LogLocked(old.Id), libraries: this, lowerBars: _lowerBars) { Turns = _turns };
             if (!provider.CanRun) return new(null, Why(provider));
             var record = old.Record with
             {
@@ -208,7 +259,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
             var entry = new PineScriptEntry(record, provider, null);
             var next = _entries.ToList();
             next[i] = entry;
-            if (!_store.Save(next.Select(e => e.Record).ToList()))
+            if (!SaveLocked(next))
                 return new(null, "The changes could not be saved. The old source is still running.");
             _entries[i] = entry;
             // Unregister first: Register alone would leave the old provider in the registry's
@@ -230,7 +281,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
             if (i < 0) return false;
             var next = _entries.ToList();
             next.RemoveAt(i);
-            if (!_store.Save(next.Select(e => e.Record).ToList())) return false;
+            if (!SaveLocked(next)) return false;
             var gone = _entries[i];
             _entries.RemoveAt(i);
             _registry.Unregister(gone.Code);
@@ -297,7 +348,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     {
         try
         {
-            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id), libraries: this, lowerBars: _lowerBars);
+            var provider = new PineIndicatorProvider(record.Source, _eventBus, _journal, scriptId: record.Id, log: LogLocked(record.Id), libraries: this, lowerBars: _lowerBars) { Turns = _turns };
             return provider.CanRun
                 ? new PineScriptEntry(record with { Name = provider.Name }, provider, null)
                 : new PineScriptEntry(record, null, Why(provider));
@@ -413,6 +464,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
     public PineLibraryResult AddLibrary(string importPath, string source)
     {
         var result = AddLibraryLocked(importPath, source);
+        if (result.Ok) TellGuestOnce();
         if (result.Ok) Changed?.Invoke();
         return result;
     }
@@ -423,6 +475,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
         if (!TryReadImportPath(importPath, out string user, out string name, out int version, out string? pathError))
             return Fail(pathError!);
         if (string.IsNullOrWhiteSpace(source)) return Fail("Paste the library's source first.");
+        if (_limits?.RefuseSource(source) is { } tooLong) return Fail(tooLong);
 
         var tree = PineParser.Parse(source);
         if (tree.Diagnostics.Count > 0)
@@ -447,13 +500,14 @@ public sealed class PineScriptLibrary : IPineLibrarySource
             string path = PineLibrarySourceMap.Key(user, name, version);
             var now = _time.GetUtcNow().UtcDateTime;
             var old = FindLibraryLocked(path);
+            if (RefuseLocked(source, adding: old is null) is { } refused) return Fail(refused);
             var record = old is null
                 ? new PineLibraryRecord(user, title ?? name, version, source, now, now)
                 : old with { Source = source, UpdatedUtc = now };
             var next = _libraries.ToList();
             if (old is null) next.Add(record);
             else next[next.IndexOf(old)] = record;
-            if (!_store.SaveLibraries(next))
+            if (!SaveLibrariesLocked(next))
                 return Fail(old is null
                     ? "The library could not be saved, so it was not added."
                     : "The library could not be saved. The old source is still in use.");
@@ -473,7 +527,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
                 FindLibraryLocked(PineLibrarySourceMap.Key(user, name, version)) is not { } old)
                 return new(null, "That library is no longer in your library list.", false, Array.Empty<string>());
             var next = _libraries.Where(l => !ReferenceEquals(l, old)).ToList();
-            if (!_store.SaveLibraries(next))
+            if (!SaveLibrariesLocked(next))
                 return new(old, "The library list could not be saved, so the library was not deleted.", false, Array.Empty<string>());
             _libraries.Remove(old);
             result = new(old, null, false, RebuildImportingLocked());

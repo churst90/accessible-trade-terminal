@@ -1218,7 +1218,15 @@ namespace AccessibleTrader.Core.Services.GoBar
                 return;
             }
 
-            _series.RegisterSeriesFromMetadata(meta, IndicatorCatalog.DefaultParameters(meta));
+            try
+            {
+                _series.RegisterSeriesFromMetadata(meta, IndicatorCatalog.DefaultParameters(meta));
+            }
+            catch (PineScript.Host.PineLimitException full)
+            {
+                Speak(full.Message, interrupt: true);
+                return;
+            }
             Speak($"{meta.Name} added, {IndicatorCatalog.PaneDescription(meta)}.", interrupt: true);
         }
 

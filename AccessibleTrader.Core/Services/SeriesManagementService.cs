@@ -16,6 +16,8 @@ namespace AccessibleTrader.Core.Services
         // symbol selections) for cross-series indicators. The implementation formats each
         // value via FormatParam below — doubles use invariant "G", ints use plain text,
         // strings pass through unchanged. Existing callers that pass null continue to work.
+        // On the website, a Pine script past the visitor's limit is refused with a PineLimitException
+        // whose message is the sentence to say.
         void RegisterSeriesFromMetadata(IndicatorMetadata meta, Dictionary<string, object>? parameters = null);
         /// <summary>
         /// Restores a series from a previously-saved <see cref="SeriesConfig"/> (e.g. loaded
@@ -82,6 +84,7 @@ namespace AccessibleTrader.Core.Services
         private readonly AccessibleTrader.Core.Services.Indicators.ICustomIndicatorRegistry _customRegistry;
         private readonly Indicators.IIndicatorEngine _indicatorEngine;
         private readonly IIndicatorPreferencesService _indicatorPrefs;
+        private readonly AccessibleTrader.Core.PineScript.Host.PineAccountLimits? _pineLimits;
 
         private const string DefaultProfileName = "default";
 
@@ -93,8 +96,11 @@ namespace AccessibleTrader.Core.Services
             IWorkspaceLibraryService library,
             AccessibleTrader.Core.Services.Indicators.ICustomIndicatorRegistry customRegistry,
             Indicators.IIndicatorEngine indicatorEngine,
-            IIndicatorPreferencesService indicatorPrefs)
+            IIndicatorPreferencesService indicatorPrefs,
+            AccessibleTrader.Core.PineScript.Host.PineAccountLimits? pineLimits = null)
         {
+            // How many Pine scripts a website visitor runs at once (null on the desktop).
+            _pineLimits = pineLimits;
             _store = store;
             _eventBus = eventBus;
             _modelFactory = modelFactory;
@@ -230,6 +236,9 @@ namespace AccessibleTrader.Core.Services
 
         public void RegisterSeriesFromMetadata(IndicatorMetadata meta, Dictionary<string, object>? parameters = null)
         {
+            if (_pineLimits is { } limits && IsPine(meta.Code)
+                && limits.RefuseRunning(PineOnCharts()) is { } full)
+                throw new AccessibleTrader.Core.PineScript.Host.PineLimitException(full);
             string indicatorCode = meta.Code;
             string codeUp = indicatorCode.ToUpperInvariant();
 
@@ -495,6 +504,18 @@ namespace AccessibleTrader.Core.Services
                 _eventBus.Publish(new IndicatorUpdatedEvent(
                     _store.State.ActiveSeries.First(s => IsInstance(s, indicatorCode)).Id));
             return charts;
+        }
+
+        private static bool IsPine(string? code) =>
+            code != null && code.StartsWith(AccessibleTrader.Core.PineScript.Host.PineIndicatorProvider.CodePrefix, StringComparison.OrdinalIgnoreCase);
+
+        // Every Pine script on the visitor's charts: the active tab's and each other tab's. Two of the same
+        // script are two runs.
+        private int PineOnCharts()
+        {
+            static int Count(ImmutableList<ChartSeries> list) => list.Count(s => !s.IsDrawing && IsPine(s.Config.IndicatorCode));
+            var state = _store.State;
+            return Count(state.ActiveSeries) + (state.TabSnapshots ?? ImmutableList<TabSnapshot>.Empty).Sum(t => Count(t.ActiveSeries));
         }
 
         private static bool IsInstance(ChartSeries s, string indicatorCode) =>
