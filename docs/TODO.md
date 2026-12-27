@@ -64,7 +64,7 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 >
 - [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
 - [x] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
 
-## Website: one chart for everyone (Cody 2026-12-26; built, local main, not pushed, not deployed)
+## Website: one chart for everyone, with Pine (Cody 2026-12-26/27; built, local main, not pushed, not deployed)
 
 Built: guests on the hosted head (`Accounts:Guests`, off by default; cap, sweeper, session cookie),
 the F12 Account group and footer links, the default path `/chart/`, emailed links to `/chart`. The
@@ -97,15 +97,45 @@ Not verified:
   1d, loaded, in every mode (a saved session still wins). Cody 2026-12-27: BTC/USD, named so
   (branch `small-220`): "Opened BTC USD on Bitstamp, daily chart." Not heard.
 
-Pine Script on the website (Cody 2026-12-26: signed-in users only, later; "dangerous, be diligent").
-Nothing built. Before it is turned on it needs, each with a test that a runaway script is stopped:
-- [ ] A cap on a whole run (all bars together), not only the 5 s per bar the desktop uses.
-- [ ] One run at a time per account, and a server-wide limit on runs at once.
-- [ ] Memory: caps on arrays, maps, drawings and history held per script, measured, not estimated.
-- [ ] `request.security` caps: how many requests and bars per script, served from the shared cache.
-- [ ] How many scripts an account keeps, and how large each may be.
-- [ ] An operator kill switch that turns Pine off on the server without a restart.
-- C# custom indicators never run on the website.
+Pine Script on the website (Cody 2026-12-27: in 2.20, guests too, with the limits he accepted; built on
+branch `pine-web`, not pushed, not deployed, not heard). See CHANGES. Done: TradingView's limits with
+spoken errors (500 ms of processor time a bar, 40 different requests, 64 plot counts, 1,000,000
+characters of text, 50,000 map pairs, 10,000 polyline points, too-big matrix products refused), 128 MB
+a script, counted, on the desktop too; the shared turns (6 history runs at once, one per visitor, round
+in turn, 20 history runs a minute per script, live updates never wait); 50 saved, 200 KB each, 5
+running per visitor; `Pine:Enabled` and the memory watchdog (`Pine:PauseAboveMb`), all live from
+`Hosted:LiveSettingsFile`; guests' scripts kept for the visit only; the Pine-only dialog and toolbar
+button; Strategies, API Keys and the AI analyst say they are not on the website. Requests from a
+script go through `DataService`, so on the website they use the shared bar cache. C# never runs on the
+website.
+- [ ] Deploy step 3a (live settings file) and 3b (swap file) in `DEPLOY.md`, at the release.
+- [ ] Hear: the Pine Script indicators window as a guest and signed in, the guest note and the
+  one-time sentence on the first add, Alt+S on the website, and a "Waiting for the server" sentence.
+- [x] Load test and memory per visitor: 10 visitors on a local hosted server added 65 MB (88 MB after
+  settling), about 9 MB each, so `Accounts:MaxGuests` stays 40; memory is not what limits it.
+- [x] A paste of 16 KB or more dropped the connection, desktop and website (SignalR's 32 KB default, the
+  text sent twice); the hub now takes 1 MB. 16, 40, 199 and 250 KB checked by hand.
+- [x] Checked by hand on a local hosted server: the window, a guest's first add, the off switch live
+  (adding refused while paused, back on without a restart, a timeframe change says the pause), turns
+  ("Waiting for the server: 2 scripts ahead of yours." with one slot), and a reload while paused (said
+  nothing, and a guest's reload lost the script its chart named: both fixed, see CHANGES).
+- [x] Sabotage of the follow-ups (Debug): 7 of 7 red (the pause after a resume: never, on any chart, not
+  marked said, not appended; a guest's scripts, libraries and strategies not written). Release run next.
+
+Not verified:
+- The rate is per script per visitor (20 history runs a minute for each script), not 20 for the
+  whole account as proposed, so a chart of five scripts can change timeframe as often as a chart of
+  one. Cody to confirm.
+- Restoring a saved layout is not held to 5 running Pine scripts; only adding one is.
+- 128 MB a script is my choice (TradingView does not publish its own); the watchdog's 8 GB is a
+  guess for a 23 GB server and should be set from the load test.
+- `MaxSaved`, `MaxScriptKb` and `MaxRunning` apply to pages opened after a change, not to open pages.
+- The Check button compiles a script of any size, with no rate (only adding and changing are limited).
+  Compiling is quick, but a visitor could send many large scripts; watch the journal.
+- The source field sends the whole script to the server on every keystroke (`oninput`), so typing in a
+  200 KB script on the website is heavy on the connection. Pasting is one message.
+- While paused, only the chart in front of the visitor says so when it comes back; a background tab's
+  script says it when that tab is opened, if a minute has passed.
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 

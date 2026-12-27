@@ -5785,7 +5785,7 @@ and never place orders; Ctrl+Alt+Shift+M reports the status of both.
 
 ### Custom indicators
 
-When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart: Pine scripts under the category **Pine Script**, C# indicators under **Custom**. You can also open the window with the toolbar's **Indicators** button, or from the Go bar: `SCR` opens the window and `PINE` opens it on the Pine Script tab. Custom indicators need the desktop app: the website does not offer them, because running your own code on a shared server is not safe.
+When the built-in indicator set does not have the one you want, you can write your own. Press Alt+Comma for the **Custom indicators** window. If you can write a little C#, or you have a Pine Script indicator from elsewhere, you can add an indicator that behaves, and *sounds*, like any of the built-ins. Every saved or imported custom indicator is also in the Add indicator dialog (Alt+A) from then on, and after a restart: Pine scripts under the category **Pine Script**, C# indicators under **Custom**. You can also open the window with the toolbar's **Indicators** button, or from the Go bar: `SCR` opens the window and `PINE` opens it on the Pine Script tab. On the website the window is called **Pine Script indicators** and has Pine Script only, with no tabs: C# would run your own code on a shared server, so it stays in the desktop app (see The chart on the website, with or without an account). Every Pine script, on the desktop and the website, is held to the limits in Pine Script: limits.
 
 **The two tabs.** The window has two tabs, **Pine Script** and **C#**, and both tabs are the same panel. The only differences are which saved indicators the list shows, the language the source is checked as, and a few words. Both panels stay in the window, so switching tabs keeps your unsaved edits; the one you are not on is hidden, so a screen reader does not see it, and the two never share element ids. The tabs are a tablist named "Indicator languages"; only the selected tab is a Tab stop, and Left, Right, Home and End move between them.
 
@@ -5952,6 +5952,46 @@ add its source once and every script that imports it runs.
   the terminal keeps working but drops the list if it saves that file. Two different import paths
   are two different libraries, even with the same source. A library's own demo plots never run in
   the importing script.
+
+### Pine Script: limits
+
+A script that does too much is stopped with a sentence that names the limit and the line, and it keeps
+its values up to the bar before. These are TradingView's limits, so a script that runs there runs here.
+They apply on the desktop and on the website.
+
+- **Time.** One bar may take 500 milliseconds of the computer's time: "RSI Bands stopped on 3 March: one
+  bar took more than 500 milliseconds, probably a loop (line 12)." The whole history may take 5 seconds
+  and a live update 100 milliseconds, as before. Only the script's own time is counted, so a busy
+  computer does not stop a script a quiet one finishes.
+- **Requests.** At most 40 different `request.*` calls (the same call with the same arguments is one
+  request; currency rates count).
+- **Plots.** At most 64 plot counts: candles and bars count 4, any other plot 1, and a colour that changes
+  from bar to bar 1 more. Horizontal lines and drawings count nothing.
+- **Memory.** A script may keep up to 128 MB from bar to bar: its variables and their history, arrays,
+  maps, matrices, text and drawings. Past that it stops: "... at line 8: The script keeps more than 128
+  MB of data from bar to bar." TradingView has a limit like this but does not say its size.
+- **Sizes.** Text up to 1,000,000 characters, a map up to 50,000 pairs, a polyline up to 10,000 points.
+  A matrix product too big to keep is refused before it is worked out.
+
+**On the website** the server is shared, so a few more limits keep it fair, the same for everyone:
+
+- Up to 50 saved scripts and libraries, each up to 200 kilobytes, and 5 Pine scripts on your charts at once.
+  Past each you hear what to do, for example "You have 5 Pine scripts on your charts, the most the
+  website runs at once. Remove one from a chart to add another."
+- Scripts take turns to work out their history: a few at once for the whole website, one of yours at a
+  time, each visitor in turn. When yours has to wait, the chart in front of you says "Waiting for the
+  server: 2 scripts ahead of yours." Live updates (a new price, a bar closing) never wait.
+- A script that works out its history more than 20 times in a minute (changing timeframe or inputs
+  quickly, say) is slowed: "RSI Bands is slowed for 30 seconds because it ran too often. No action
+  needed." Adding or changing scripts too often (each is checked first) says "You have checked scripts
+  too often. Try again in 10 seconds." The Check button is not counted.
+- When the server is very busy, every visitor's Pine scripts pause together. They draw nothing, and you
+  hear "Pine scripts are paused on the website for now. They start again by themselves when the pause
+  ends. You do not need to do anything." when one would have run, at most once a minute. When the
+  chart comes back with one on it, "Resumed your last session" ends with "Pine scripts are paused on
+  the website for now. They start again by themselves." While paused, adding or changing
+  a script says "Pine scripts are paused on the website for now, so you cannot add or change scripts.
+  Try again in a few minutes."
 
 ### The Strategy Lab
 
@@ -6934,8 +6974,17 @@ using, so it self-documents per platform.
 The website's chart is at `accessibletrader.com/chart/`, the same address whether you are
 signed in or not (the old `/terminal/` and `/app/` addresses lead there). It is the same
 terminal as the web host, paper trading only, without the parts that would run your own code
-or hold your keys on a shared server: API Keys, custom indicators and scripts, strategies, the AI
-analyst, plugins and updates.
+or hold your keys on a shared server: API Keys, C# indicators, strategies, the AI analyst, plugins and
+updates. Opening one of them says so, for example "The Strategies window is not on the website. Use the
+desktop app for it."
+
+**Pine Script indicators** work on the website. Press Alt+Comma, or the toolbar's **Indicators**
+button, for the Pine Script indicators window: paste a script, check it, save it and add it to the
+chart, as in Custom indicators. The website's limits are in Pine Script: limits. A guest's scripts
+work, and are kept only for the visit, with the rest of the guest's setup (a reload brings them back):
+the window says so above the list, and the first one you add says "You are not signed in, so this
+script is kept only for this visit, with the rest of your guest setup. To keep it, press F12 and sign
+in from Settings." Your scripts run only while the chart is open.
 
 **As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
 tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against the US dollar (BTC/USD) on Bitstamp, daily, and puts focus on

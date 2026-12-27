@@ -4,6 +4,61 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
+  accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.
+  (1) **Processor time, not the clock.** The run limits (5 s history, 100 ms update) count the
+  processor time of the thread running the script, so a busy server no longer stops a script a quiet
+  one finishes. One bar past 500 ms of processor time stops with "one bar took more than 500
+  milliseconds, probably a loop". A wall-clock backstop (four times the limit plus a second) still
+  stops a run starved of a core, saying the computer was too busy and to press Recalculate.
+  (2) **TradingView's 40 requests and 64 plot counts.** The 41st different `request.*` call (the same
+  arguments again are the same request; currency rates count) and the 65th plot count (candles and
+  bars 4, other plots 1, a colour that changes from bar to bar 1 more; hline and drawings nothing)
+  stop the script with clear words. (3) **Memory and sizes.** Each script may keep up to 128 MB
+  (`PineRunOptions.MaxMemoryBytes`, our choice: TradingView publishes no figure), counted by
+  `PineMemory` over frames, series history, arrays, maps, matrices, text, drawings, the live-update
+  undo list and request runners, after each bar and inside loops on a live update. Text is capped at
+  1,000,000 characters, maps at 50,000 pairs, polylines at 10,000 points, and a matrix or Kronecker
+  product too big to keep is refused before it is built. These three apply on the desktop too.
+  (4) **Fair turns and per-account limits on the website.** `PineRunPool` gives 6 history runs at once
+  to the whole site, one per visitor, round in turn, and holds each script to 20 history runs a minute
+  (adding or changing a script counts too, since each is checked on made-up bars; the Check button only
+  compiles and is not counted); live updates never wait. The visitor hears "Waiting for the server: 2 scripts
+  ahead of yours." or "RSI is slowed for 30 seconds because it ran too often. No action needed."
+  `PineAccountLimits`: 50 saved scripts and libraries per account, 200 KB each, 5 Pine scripts on a
+  visitor's charts at once, each refusal spoken. `Pine:Enabled` false pauses every visitor's scripts at
+  once (they draw nothing and say so once a minute); `PineMemoryWatch` pauses them while the process is
+  over `Pine:PauseAboveMb` (8192) and starts them again under 85% of it. All are read from
+  `Hosted:LiveSettingsFile`, reloaded when it changes (pool size and rate on the next run; the account
+  limits for pages opened after the change). A guest's scripts are written to their own guest folder
+  and kept for the visit with the rest of their setup, so a reload brings them back, and they hear so
+  once: "You are not signed in, so this script is kept only for this visit, with the rest of your guest
+  setup. To keep it, press F12 and sign in from Settings." (At first they lived in the page alone, and a
+  reload brought back a chart naming a script that was gone, drawing nothing; found by hand.) A page
+  that comes back while Pine is paused, with a script on its chart, ends "Resumed your last session"
+  with "Pine scripts are paused on the website for now. They start again by themselves." (one
+  announcement, shortened on the accessibility lead's advice; two would lose the first): the script's own sentence came before the page could speak, and the website keeps
+  only the last of those (found by hand). The desktop has none of (4). (5) **The window on the website.** The
+  custom indicators window and its toolbar button are on the website, Pine only, titled and spoken
+  "Pine Script indicators" with no tabs; a guest reads above the list that saved scripts are kept only
+  for this visit. The window is named so where it is spoken too ("Not while Pine Script indicators is
+  open"), and its Close button is `pine-close` whatever tab was asked for.
+  On the website, Strategies, API Keys and the AI analyst (keys and Go bar) say "The Strategies window
+  is not on the website. Use the desktop app for it." instead of doing nothing. Website scripts run only
+  while the chart is open. (6) **A long pasted script no longer drops the connection, on the desktop
+  too** (both are the same server). A paste reaches the server as one message carrying the text twice,
+  and SignalR's 32 KB default dropped the connection on a 16 KB script; the hub now takes 1 MB
+  (`PastedScriptFitsTests`; pastes of 16, 40, 199 and 250 KB stayed connected on a local hosted
+  server). New guards: `PineRunPoolTests`, `PineRunTurnsTests`, `PineAccountLimitsTests`,
+  `PineMemoryWatchTests`, `PineOnTheWebsiteTests`, `DesktopOnlyWindowsOnTheWebsiteTests`, plus the
+  limit tests in the Pine suite. Sabotage: (1) and (2) 20 of 20, (3) 46 of 46, red in Debug and Release;
+  (4) and (5) see TODO. Accessibility lead review done; its points are fixed. Load test on a local hosted
+  server: 10 visitors added 65 MB (88 MB after settling), about 9 MB each, so memory does not limit the
+  visitor cap (`Accounts:MaxGuests` stays 40). Caveats: the rate is per script and visitor, so a
+  visitor with five scripts can start up to 100 runs a minute; restoring a saved workspace is not held to
+  the running limit; 8 GB for the watchdog is a guess for a 23 GB server; the VPS needs a swap file
+  (DEPLOY step 3b).
+
 - **Four small items Cody approved for 2.20** (2026-12-27; not deployed, not heard). One commit
   on branch `small-220`. (1) **Drawdown under TradingView's rules.** A Pine backtest run under
   TradingView's fill rules now shows and says TradingView's own max drawdown: the Results line reads

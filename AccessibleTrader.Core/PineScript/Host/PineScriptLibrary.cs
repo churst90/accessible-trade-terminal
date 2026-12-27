@@ -122,7 +122,7 @@ public sealed class PineScriptLibrary : IPineLibrarySource
 
     /// <summary>Said once a visit, the first time a guest adds a script or library.</summary>
     public const string GuestNotKeptSentence =
-        "You are not signed in, so this script is not saved. It is gone when you leave. Sign in to keep it.";
+        "You are not signed in, so this script is kept only for this visit, with the rest of your guest setup. To keep it, press F12 and sign in from Settings.";
 
     private bool _toldGuest;
 
@@ -139,17 +139,33 @@ public sealed class PineScriptLibrary : IPineLibrarySource
             Interrupt: false, IsUserInitiated: false, Channel: SpeechChannel.Interface));
     }
 
-    // A guest's scripts are kept for the visit only: nothing is written.
-    private bool SaveLocked(List<PineScriptEntry> next) =>
-        _limits is { Keeps: false } || _store.Save(next.Select(e => e.Record).ToList());
+    // A guest's are written too, into their guest folder: kept for the visit with the rest of their setup,
+    // so a reload brings back the scripts its chart names, and deleted with it.
+    private bool SaveLocked(List<PineScriptEntry> next) => _store.Save(next.Select(e => e.Record).ToList());
 
-    private bool SaveLibrariesLocked(List<PineLibraryRecord> next) =>
-        _limits is { Keeps: false } || _store.SaveLibraries(next);
+    private bool SaveLibrariesLocked(List<PineLibraryRecord> next) => _store.SaveLibraries(next);
 
     public PineScriptEntry? Find(string idOrCode)
     {
         string id = StripPrefix(idOrCode);
         lock (_sync) return _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The pause sentence when the website has paused Pine scripts and one of <paramref name="codes"/> is a
+    /// script of this visitor's, else null. For the resume sentence: a restored script's run comes before the
+    /// page can speak, and the website keeps only the last sentence said before then, so its own was lost.
+    /// </summary>
+    public string? PausedNotice(IEnumerable<string?> codes)
+    {
+        if (_turns is not { Enabled: false } turns) return null;
+        lock (_sync)
+        {
+            if (!codes.Any(c => _entries.Any(e => e.IsRunning && string.Equals(e.Code, c, StringComparison.OrdinalIgnoreCase))))
+                return null;
+        }
+        turns.PausedWasSaid();
+        return PineRunTurns.PausedOnResumeSentence;
     }
 
     /// <summary>

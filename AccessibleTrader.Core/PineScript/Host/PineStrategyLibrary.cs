@@ -140,7 +140,7 @@ public sealed class PineStrategyLibrary
     }
 
     // Callers hold _sync.
-    private bool SaveStrategies(List<PineStrategyRecord> next) => _limits is { Keeps: false } || _store.SaveStrategies(next);
+    private bool SaveStrategies(List<PineStrategyRecord> next) => _store.SaveStrategies(next);
 
     private List<PineStrategyRecord> Loaded() => _strategies ??= _store.LoadStrategies().ToList();
 

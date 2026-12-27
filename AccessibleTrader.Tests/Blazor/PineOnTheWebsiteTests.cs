@@ -11,7 +11,7 @@ namespace AccessibleTrader.Tests.Blazor;
 /// <summary>
 /// Pine on the website (Cody, 2026-12-27, in 2.20): the custom indicators dialog and its toolbar button are
 /// on the website too, Pine only (C# would run on the server), with no tabs for a single language, and a
-/// guest reads that what they save is not kept. The desktop dialog keeps both tabs.
+/// guest reads that what they save is kept only for the visit. The desktop dialog keeps both tabs.
 /// </summary>
 public class PineOnTheWebsiteTests
 {
@@ -53,7 +53,7 @@ public class PineOnTheWebsiteTests
     }
 
     [Fact]
-    public void A_guest_reads_that_nothing_is_kept_before_the_list()
+    public void A_guest_reads_that_scripts_last_the_visit_before_the_list()
     {
         using var h = Head(HostMode.Hosted, guest: true);
 
@@ -64,6 +64,23 @@ public class PineOnTheWebsiteTests
         Assert.Null(note.GetAttribute("role")); // the first add says it once; no alert on top
         Assert.True(cut.Markup.IndexOf("pine-guest-note", StringComparison.Ordinal)
                     < cut.Markup.IndexOf("pine-list-h", StringComparison.Ordinal), "the note comes before the list");
+    }
+
+    [Theory]
+    [InlineData(HostMode.Hosted, "Pine Script indicators")]
+    [InlineData(HostMode.Full, "Custom indicators")]
+    public void The_window_is_named_as_its_heading_where_it_is_spoken(HostMode mode, string name)
+    {
+        using var h = Head(mode);
+        var changes = new List<ModalStateChangedEvent>();
+        h.EventBus.Subscribe<ModalStateChangedEvent>(changes.Add);
+
+        var cut = h.OpenModal<Cmp.CustomScriptsModal>(bus => bus.Publish(new OpenCustomScriptsEvent("cs")));
+
+        Assert.Equal(name, cut.Find("[role='dialog']").GetAttribute("data-modal-name"));
+        Assert.Equal(new ModalStateChangedEvent(true, name), changes.Last());
+        Assert.Equal("Not while " + name + " is open. Escape closes it.",
+            "Not while " + AccessibleTrader.Core.Services.Input.CommandDispatcher.SpokenModalName(name) + " is open. Escape closes it.");
     }
 
     [Fact]

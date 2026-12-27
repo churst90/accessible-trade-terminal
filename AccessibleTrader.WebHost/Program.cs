@@ -79,7 +79,11 @@ bool accountsEnabled = args.Contains("--accounts")
 string? accountsDataRoot = builder.Configuration["Accounts:DataRoot"];
 
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    // A paste arrives as one message, with the text in it twice (the event's value and the field's), so
+    // SignalR's 32 KB default dropped the connection on a 16 KB Pine script, desktop and website alike.
+    // 1 MB takes the website's 200 KB scripts, and any desktop script, with room to spare.
+    .AddHubOptions(o => o.MaximumReceiveMessageSize = 1024 * 1024);
 
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("AccessibleTrader.WebHost");

@@ -7,8 +7,9 @@ namespace AccessibleTrader.Core.PineScript.Host;
 /// What one website visitor keeps and runs (Cody, 2026-12-27): at most <see cref="MaxSaved"/> saved
 /// scripts, libraries and strategies of each kind, each at most <see cref="MaxSourceBytes"/> long, and at
 /// most <see cref="MaxRunning"/> Pine scripts on their charts at once, across every tab. A guest
-/// (<see cref="Keeps"/> false) can add and run scripts, but they are kept only for the visit: nothing is
-/// written, and keeping them needs an account. The desktop has none of these limits (no instance).
+/// (<see cref="Keeps"/> false) can add and run scripts, but they are kept only for the visit: they are written
+/// to the guest's own folder and deleted with the rest of their setup, and keeping them needs an account.
+/// The desktop has none of these limits (no instance).
 /// </summary>
 public sealed class PineAccountLimits
 {
@@ -28,7 +29,7 @@ public sealed class PineAccountLimits
     public int MaxSourceBytes { get; }
     public int MaxRunning { get; }
 
-    /// <summary>False for a guest: what they add is kept for the visit only.</summary>
+    /// <summary>False for a guest: what they add is kept for the visit only, and they are told so once.</summary>
     public bool Keeps => _keeps();
 
     /// <summary>Why another cannot be added when <paramref name="saved"/> are kept already, or null.</summary>
@@ -41,7 +42,7 @@ public sealed class PineAccountLimits
     {
         int bytes = Encoding.UTF8.GetByteCount(source);
         if (bytes <= MaxSourceBytes) return null;
-        return $"This script is {Kb(bytes)} KB. The website accepts scripts up to {Kb(MaxSourceBytes)} KB. Shorten it and try again.";
+        return $"This script is {Kb(bytes)} kilobytes. The website accepts scripts up to {Kb(MaxSourceBytes)} kilobytes. Shorten it and try again.";
     }
 
     /// <summary>Why another Pine script cannot go on a chart when <paramref name="running"/> are on the

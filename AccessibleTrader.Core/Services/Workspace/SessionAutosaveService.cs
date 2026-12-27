@@ -75,6 +75,7 @@ namespace AccessibleTrader.Core.Services.Workspace
         private readonly ISettingsManager _settings;
         private readonly DemoPolicy _demo;
         private readonly IEventBus _eventBus;
+        private readonly AccessibleTrader.Core.PineScript.Host.PineScriptLibrary? _pine;
         private readonly ILogger<SessionAutosaveService> _logger;
         private readonly IDisposable? _sampleSub;
 
@@ -86,8 +87,10 @@ namespace AccessibleTrader.Core.Services.Workspace
             DemoPolicy demo,
             IEventBus eventBus,
             ILogger<SessionAutosaveService> logger,
-            TimeSpan? sampleInterval = null)
+            TimeSpan? sampleInterval = null,
+            AccessibleTrader.Core.PineScript.Host.PineScriptLibrary? pine = null)
         {
+            _pine = pine;
             _store = store;
             _library = library;
             _initializer = initializer;
@@ -239,6 +242,11 @@ namespace AccessibleTrader.Core.Services.Workspace
                 string said = WithActiveChart(resumed);
                 if (!string.IsNullOrWhiteSpace(_initializer.LastRestoreNotice))
                     said += " " + _initializer.LastRestoreNotice;
+                // The website has paused Pine scripts and one is on this chart: said here, since the
+                // script's own sentence came before the page could speak.
+                if (_pine?.PausedNotice((_store.State.ActiveSeries ?? System.Collections.Immutable.ImmutableList<ChartSeries>.Empty)
+                        .Select(s => s.IndicatorCode)) is { } paused)
+                    said += " " + paused;
                 _eventBus.Publish(new AnnouncementEvent(said,
                     Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
                 _logger.LogInformation("Resumed last session ({Tabs} tab(s)).", tabs);

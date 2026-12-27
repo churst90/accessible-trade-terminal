@@ -32,7 +32,6 @@ public class PineAccountLimitsTests
         return (new PineScriptLibrary(new PineScriptStore(new Paths(root)), new RuntimeIndicatorRegistry(), limits: limits), root);
     }
 
-    private static string SavedFile(string root) => Path.Combine(root, PineScriptStore.FileName);
 
     [Fact]
     public void An_account_keeps_up_to_its_most_scripts_and_libraries_together()
@@ -62,7 +61,7 @@ public class PineAccountLimitsTests
     {
         var (library, _) = Scripts(new PineAccountLimits(maxSourceBytes: 2048));
         string longScript = Indicator(1) + "\n//" + new string('x', 2048);
-        string refusal = "This script is 3 KB. The website accepts scripts up to 2 KB. Shorten it and try again.";
+        string refusal = "This script is 3 kilobytes. The website accepts scripts up to 2 kilobytes. Shorten it and try again.";
         Assert.Equal(refusal, library.Add(longScript).Error);
 
         var kept = library.Add(Indicator(1)).Entry!;
@@ -91,8 +90,11 @@ public class PineAccountLimitsTests
     }
 
     [Fact]
-    public void A_guests_scripts_and_libraries_run_but_nothing_is_written()
+    public void A_guests_scripts_and_libraries_run_and_come_back_on_a_reload()
     {
+        // Written into the guest's own folder, which goes with the rest of their setup when the visit ends.
+        // Kept in the page alone (as at first), a reload brought back a chart naming a script that was gone,
+        // with nothing on it (found by hand 2026-12-27).
         bool guest = true;
         var (library, root) = Scripts(new PineAccountLimits(keeps: () => !guest));
         var added = library.Add(Indicator(1));
@@ -102,12 +104,15 @@ public class PineAccountLimitsTests
         Assert.True(library.UpdateSource(added.Entry.Id, Indicator(2)).Ok);
         Assert.Single(library.Scripts);
         Assert.Single(library.Libraries);
-        Assert.False(File.Exists(SavedFile(root)));
 
-        // Signed in: kept.
-        guest = false;
-        Assert.True(library.Add(Indicator(3)).Ok);
-        Assert.True(File.Exists(SavedFile(root)));
+        var reloaded = new PineScriptLibrary(new PineScriptStore(new Paths(root)), new RuntimeIndicatorRegistry(),
+            limits: new PineAccountLimits(keeps: () => !guest));
+        Assert.Empty(reloaded.LoadAtStartup()); // none failed to load
+        var back = Assert.Single(reloaded.Scripts);
+        Assert.Equal(added.Entry.Code, back.Code);
+        Assert.NotNull(back.Provider);
+        Assert.Contains("close + 2", back.Record.Source);
+        Assert.Single(reloaded.Libraries);
     }
 
     [Fact]
@@ -144,7 +149,7 @@ public class PineAccountLimitsTests
     }
 
     [Fact]
-    public void A_guest_can_delete_what_they_added_with_nothing_written()
+    public void A_guest_can_delete_what_they_added_and_it_stays_deleted()
     {
         var (library, root) = Scripts(new PineAccountLimits(keeps: () => false));
         var added = library.Add(Indicator(1)).Entry!;
@@ -152,11 +157,15 @@ public class PineAccountLimitsTests
         Assert.Null(library.AddLibrary("cody/MathLib/1", Library("MathLib")).Error);
         Assert.Null(library.DeleteLibrary("cody/MathLib/1").Error);
         Assert.Empty(library.Scripts);
-        Assert.False(File.Exists(SavedFile(root)));
+        var reloaded = new PineScriptLibrary(new PineScriptStore(new Paths(root)), new RuntimeIndicatorRegistry(),
+            limits: new PineAccountLimits(keeps: () => false));
+        Assert.Empty(reloaded.LoadAtStartup());
+        Assert.Empty(reloaded.Scripts);
+        Assert.Empty(reloaded.Libraries);
     }
 
     [Fact]
-    public void Strategies_are_counted_apart_and_a_guests_are_not_written()
+    public void Strategies_are_counted_apart_and_a_guests_are_kept_for_the_visit()
     {
         string root = TestTemp.NewDir("att-pine-limits-");
         var strategies = new PineStrategyLibrary(new PineScriptStore(new Paths(root)),
@@ -167,11 +176,12 @@ public class PineAccountLimitsTests
         Assert.Equal("You have 2 saved strategies, the most the website keeps. Delete one to add another.",
             strategies.Save(null, Strategy(3)).Error);
         Assert.True(strategies.Save(first.Record!.Id, Strategy(4)).Ok);
-        Assert.Equal("This script is 3 KB. The website accepts scripts up to 2 KB. Shorten it and try again.",
+        Assert.Equal("This script is 3 kilobytes. The website accepts scripts up to 2 kilobytes. Shorten it and try again.",
             strategies.Save(first.Record.Id, Strategy(1) + "\n//" + new string('x', 2048)).Error);
         Assert.True(strategies.Delete(first.Record.Id));
         Assert.Single(strategies.Strategies);
-        Assert.False(File.Exists(SavedFile(root)));
+        Assert.Single(new PineStrategyLibrary(new PineScriptStore(new Paths(root)),
+            limits: new PineAccountLimits(keeps: () => false)).Strategies);
     }
 
     [Fact]

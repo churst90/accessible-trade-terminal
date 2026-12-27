@@ -17,6 +17,11 @@ public sealed class PineRunTurns
     public const string PausedSentence =
         "Pine scripts are paused on the website for now. They start again by themselves when the pause ends. You do not need to do anything.";
 
+    /// <summary>The same, after "Resumed your last session" in one announcement: shorter, since it is the third
+    /// thing said.</summary>
+    public const string PausedOnResumeSentence =
+        "Pine scripts are paused on the website for now. They start again by themselves.";
+
     /// <summary>Why a script cannot be added or changed while Pine scripts are paused.</summary>
     public const string PausedCheckSentence =
         "Pine scripts are paused on the website for now, so you cannot add or change scripts. Try again in a few minutes.";
@@ -45,6 +50,12 @@ public sealed class PineRunTurns
 
     /// <summary>False while the website has paused Pine scripts; read on every ask, so the switch is live.</summary>
     public bool Enabled => _enabled?.Invoke() ?? true;
+
+    /// <summary>The pause was said some other way (the resume sentence): runs in the next minute stay quiet.</summary>
+    public void PausedWasSaid()
+    {
+        lock (_gate) _saidPaused = _time.GetUtcNow();
+    }
 
     /// <summary>True when the pause should be said now: at most once every <see cref="SayPausedEvery"/>.</summary>
     public bool SayPausedNow()

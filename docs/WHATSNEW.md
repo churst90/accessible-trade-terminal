@@ -10,6 +10,28 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **Pine Script indicators on the website.** The website's chart now runs Pine Script v5 and v6
+  indicators and libraries, the same as the desktop app. Press Alt+Comma, or the Indicators button
+  on the toolbar, for the **Pine Script indicators** window: paste a script, check it, save it and
+  add it to the chart, with its inputs, drawings and log. Scripts run while the chart is open. C#
+  indicators and strategies stay in the desktop app; on the website, Alt+S and the Go bar's STRAT say
+  "The Strategies window is not on the website. Use the desktop app for it." instead of doing nothing,
+  and so do API Keys and the AI analyst. As a guest, your scripts are kept only for this visit, with
+  the rest of your guest setup, so a reload brings them back: the window says so above the list, and
+  you hear it once, the first time you add one. Sign in to keep them.
+- **Fair limits for Pine scripts, the same for everyone.** Every script, on the desktop and the
+  website, can use up to 128 MB of memory, 40 different requests for other symbols and 64 plot counts,
+  and one bar may take up to 500 milliseconds of processor time, the way TradingView limits them.
+  Long text, maps, polylines and large matrix sums are limited too. Time limits now count only the
+  script's own work, so a busy computer no longer stops a script early. A script past a limit stops
+  with a spoken error that says which limit and on which line. On the website, each account keeps up
+  to 50 scripts and libraries, each up to 200 kilobytes, and runs up to 5 Pine scripts on its charts
+  at once. When many people load scripts at the same moment, each visitor's scripts take turns, and
+  you may hear "Waiting for the server: 2 scripts ahead of yours." Live updates are never held up. A
+  script that reloads its history more than 20 times a minute is slowed, and you hear for how long.
+- **A long pasted script no longer drops the connection.** Pasting a script of 16 kilobytes or more
+  into a source field lost the connection to the terminal, in the desktop app and on the website.
+  Scripts up to a megabyte now paste normally.
 - **Backtest drawdown the way TradingView measures it.** A Pine strategy backtested under
   TradingView's rules now shows and says TradingView's own maximum drawdown, as a percent and an
   amount, so it matches the Strategy Tester. Under the terminal's rules, and for Builder and C#

@@ -62,7 +62,8 @@ namespace AccessibleTrader.Tests
         /// Restores <paramref name="config"/> as the last session through the real initializer
         /// and returns the one announcement the resume published.
         /// </summary>
-        private static string Resume(WorkspaceConfiguration config)
+        private static string Resume(WorkspaceConfiguration config,
+            AccessibleTrader.Core.PineScript.Host.PineScriptLibrary? pine = null)
         {
             var storeBus = new EventBus();
             var store = new WorkspaceStore(storeBus, new MockViewportRangeCalculator(),
@@ -90,7 +91,7 @@ namespace AccessibleTrader.Tests
             var announcements = Substitute.For<IEventBus>();
             using var svc = new SessionAutosaveService(store, library, initializer,
                 Substitute.For<ISettingsManager>(), new DemoPolicy(HostMode.Full), announcements,
-                NullLogger<SessionAutosaveService>.Instance);
+                NullLogger<SessionAutosaveService>.Instance, pine: pine);
 
             Assert.True(svc.TryResumeAtStartup(), "the resume itself failed; nothing to announce");
 
@@ -165,6 +166,38 @@ namespace AccessibleTrader.Tests
             };
 
             Assert.Equal("Resumed your last session: 2 tabs. BTCUSDT 15 minutes, no indicators.", Resume(config));
+        }
+
+        /// <summary>
+        /// The website has paused Pine scripts (Pine:Enabled off) and the chart resumes with one: the restored
+        /// script's own sentence comes before the page can speak, and the website keeps only the last sentence
+        /// said before then, so on 2026-12-27 a visitor arriving while paused heard nothing about it. The
+        /// resume sentence says it instead, and the script's runs in the next minute stay quiet.
+        /// </summary>
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, false)]   // not paused
+        [InlineData(false, false, false)] // paused, but no Pine script on this chart
+        public void A_resumed_Pine_script_says_when_the_website_has_paused_them(bool enabled, bool onChart, bool said)
+        {
+            bool on = true;
+            var turns = new AccessibleTrader.Core.PineScript.Host.PineRunTurns(
+                new AccessibleTrader.Core.PineScript.Host.PineRunPool(6, 20), () => "me", enabled: () => on);
+            var pine = new AccessibleTrader.Core.PineScript.Host.PineScriptLibrary(
+                new AccessibleTrader.Core.PineScript.Host.PineScriptStore(new TempWorkspacePaths()),
+                new RuntimeIndicatorRegistry(), turns: turns);
+            var entry = pine.Add("//@version=6\nindicator(\"Pause check\")\nplot(close)").Entry!;
+            on = enabled;
+            var config = new WorkspaceConfiguration
+            {
+                Tabs = { onChart ? Tab("BTCUSD", "1d", Indicator(entry.Code, "Pause check")) : Tab("BTCUSD", "1d", Indicator("RSI", "RSI")) },
+            };
+
+            string chart = onChart ? "BTCUSD 1 day, with Pause check." : "BTCUSD 1 day, with RSI.";
+            Assert.Equal("Resumed your last session. " + chart
+                + (said ? " " + AccessibleTrader.Core.PineScript.Host.PineRunTurns.PausedOnResumeSentence : ""), Resume(config, pine));
+            // Said once: the script's own runs in the next minute do not say it again.
+            Assert.Equal(!said, turns.SayPausedNow());
         }
 
         [Fact]

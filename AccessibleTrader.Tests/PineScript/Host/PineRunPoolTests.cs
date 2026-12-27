@@ -135,6 +135,21 @@ public class PineRunPoolTests
     }
 
     [Fact]
+    public async Task Each_minute_the_script_has_its_runs_again_and_no_more()
+    {
+        var clock = new Clock();
+        var pool = new PineRunPool(6, 3, clock, (wait, _) => { clock.Now += wait; return Task.CompletedTask; });
+        TimeSpan? told = null;
+        for (int i = 0; i < 3; i++) (await pool.WaitTurnAsync("a", "RSI", overRate: w => told = w)).Dispose();
+        clock.Now += TimeSpan.FromSeconds(61);
+        // A new minute: three more at once, then the fourth waits for the first of those to age out.
+        for (int i = 0; i < 3; i++) (await pool.WaitTurnAsync("a", "RSI", overRate: w => told = w)).Dispose();
+        Assert.Null(told);
+        (await pool.WaitTurnAsync("a", "RSI", overRate: w => told = w)).Dispose();
+        Assert.Equal(PineRunPool.RateWindow, told);
+    }
+
+    [Fact]
     public async Task Runs_asked_for_together_are_counted_as_they_are_admitted()
     {
         var clock = new Clock();
