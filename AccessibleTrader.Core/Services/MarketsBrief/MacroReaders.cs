@@ -103,10 +103,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             return Build(points);
         }
 
-        /// <summary>US Treasury daily par yield curve CSV ("Date" as 12/24/2026, "2 Yr", "10 Yr").</summary>
+        /// <summary>US Treasury daily par yield curve CSV ("Date" as 12/24/2026, "3 Mo", "2 Yr", "10 Yr").</summary>
         public static IReadOnlyList<MacroSeries> Treasury(string csv)
             => DatedColumns(csv, "Date", "MM/dd/yyyy", new Dictionary<string, string>
             {
+                ["3 Mo"] = MacroIds.Us3M,
                 ["2 Yr"] = MacroIds.Us2Y,
                 ["10 Yr"] = MacroIds.Us10Y,
             });
@@ -150,6 +151,131 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     Add(points, id, day, Number(r[value]));
             }
             return Build(points);
+        }
+
+        /// <summary>
+        /// One series from the Bureau of Labor Statistics' public API, version 1 (JSON, newest first, about
+        /// three calendar years): monthly rows "M01" to "M12" become the first day of their month; the
+        /// annual average ("M13") is skipped. A month BLS did not publish has the value "-" ("Data
+        /// unavailable due to the 2025 lapse in appropriations"), which is no figure, never zero. A
+        /// response whose status is not REQUEST_SUCCEEDED has no figures.
+        /// </summary>
+        public static IReadOnlyList<MacroSeries> Bls(string json, string seriesId, string id)
+        {
+            var points = new Dictionary<string, List<MacroPoint>>();
+            var root = JObject.Parse(json);
+            if ((string?)root["status"] != "REQUEST_SUCCEEDED") return Array.Empty<MacroSeries>();
+            foreach (var series in root["Results"]?["series"] as JArray ?? new JArray())
+            {
+                if ((string?)series["seriesID"] != seriesId) continue;
+                foreach (var row in series["data"] as JArray ?? new JArray())
+                {
+                    string period = (string?)row["period"] ?? "";
+                    if (period.Length != 3 || period[0] != 'M'
+                        || !int.TryParse(period[1..], NumberStyles.None, CultureInfo.InvariantCulture, out int month) || month is < 1 or > 12
+                        || !int.TryParse((string?)row["year"], NumberStyles.None, CultureInfo.InvariantCulture, out int year) || year is < 1900 or > 9999)
+                        continue;
+                    Add(points, id, new DateOnly(year, month, 1), Number((string?)row["value"]));
+                }
+            }
+            return Build(points);
+        }
+
+        /// <summary>
+        /// One series from Eurostat's dissemination API (JSON-stat 2.0). The response must hold exactly one
+        /// series: every dimension but time either has one category or is fixed by <paramref name="pick"/>.
+        /// Anything else (a dimension with several categories and no pick, a picked dimension or code that
+        /// is not there, an empty dimension) reads as no figures, so a query that turns out wrong shows
+        /// "Not available", never a figure for something else. Times "2026-11" and "2026-Q3" become the
+        /// first day of their month or quarter.
+        /// </summary>
+        public static IReadOnlyList<MacroSeries> Eurostat(string json, string id, IReadOnlyList<EurostatPick> pick)
+        {
+            var none = Array.Empty<MacroSeries>();
+            var root = JObject.Parse(json);
+            if (root["id"] is not JArray idArray || root["size"] is not JArray sizeArray || idArray.Count != sizeArray.Count) return none;
+            var names = idArray.Select(t => (string?)t ?? "").ToList();
+            var sizes = sizeArray.Select(t => (int?)t ?? 0).ToList();
+            int timeAt = names.IndexOf("time");
+            if (timeAt < 0) return none;
+
+            var chosen = new int[names.Count];
+            foreach (var p in pick)
+            {
+                var present = p.Dimensions.Where(names.Contains).ToList();
+                if (present.Count != 1) return none;
+                var codes = Categories(root, present[0]);
+                var code = p.Codes.FirstOrDefault(c => codes.ContainsKey(c));
+                if (code is null) return none;
+                chosen[names.IndexOf(present[0])] = codes[code];
+            }
+            var picked = pick.SelectMany(p => p.Dimensions).ToHashSet();
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (i == timeAt || picked.Contains(names[i])) continue;
+                if (sizes[i] != 1) return none;
+                chosen[i] = 0;
+            }
+
+            // Row-major: the last dimension changes fastest.
+            var stride = new long[names.Count];
+            long step = 1;
+            for (int i = names.Count - 1; i >= 0; i--)
+            {
+                stride[i] = step;
+                step *= Math.Max(sizes[i], 1);
+            }
+            long fixedPart = 0;
+            for (int i = 0; i < names.Count; i++)
+                if (i != timeAt) fixedPart += chosen[i] * stride[i];
+
+            var points = new Dictionary<string, List<MacroPoint>>();
+            var values = root["value"];
+            foreach (var (time, index) in Categories(root, "time"))
+            {
+                if (!TryPeriod(time, out var day)) continue;
+                long flat = fixedPart + index * stride[timeAt];
+                JToken? v = values switch
+                {
+                    JObject o => o[flat.ToString(CultureInfo.InvariantCulture)],
+                    JArray a when flat < a.Count => a[(int)flat],
+                    _ => null,
+                };
+                if (v is { Type: JTokenType.Float or JTokenType.Integer })
+                    Add(points, id, day, (double)v);
+            }
+            return Build(points);
+        }
+
+        /// <summary>A dimension's category codes and their positions (JSON-stat allows an object or an array).</summary>
+        private static Dictionary<string, int> Categories(JObject root, string dimension)
+        {
+            var result = new Dictionary<string, int>(StringComparer.Ordinal);
+            switch (root["dimension"]?[dimension]?["category"]?["index"])
+            {
+                case JObject o:
+                    foreach (var prop in o.Properties())
+                        if (prop.Value.Type == JTokenType.Integer) result[prop.Name] = (int)prop.Value;
+                    break;
+                case JArray a:
+                    for (int i = 0; i < a.Count; i++)
+                        if ((string?)a[i] is { } code) result[code] = i;
+                    break;
+            }
+            return result;
+        }
+
+        /// <summary>"2026-11" as 1 November 2026, "2026-Q3" as 1 July 2026.</summary>
+        private static bool TryPeriod(string s, out DateOnly day)
+        {
+            day = default;
+            if (s.Length == 7 && s[4] == '-' && s[5] == 'Q'
+                && int.TryParse(s[..4], NumberStyles.None, CultureInfo.InvariantCulture, out int qy) && s[6] is >= '1' and <= '4')
+            {
+                day = new DateOnly(qy, (s[6] - '1') * 3 + 1, 1);
+                return true;
+            }
+            return DateOnly.TryParseExact(s, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
         }
 
         /// <summary>A CSV whose header row starts with <paramref name="dateHeader"/> and has one column per series.</summary>
@@ -204,6 +330,16 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
         private static IReadOnlyList<MacroSeries> Build(Dictionary<string, List<MacroPoint>> points)
             => points.Select(p => new MacroSeries(p.Key, p.Value)).ToList();
+    }
+
+    /// <summary>
+    /// One dimension an Eurostat response must be narrowed on: the first of <see cref="Dimensions"/> the
+    /// response has (exactly one must be there; a dataset's classification can be named either way) and
+    /// the first of <see cref="Codes"/> it lists.
+    /// </summary>
+    public sealed record EurostatPick(IReadOnlyList<string> Dimensions, IReadOnlyList<string> Codes)
+    {
+        public static EurostatPick Of(string dimension, string code) => new(new[] { dimension }, new[] { code });
     }
 
     /// <summary>

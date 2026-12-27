@@ -1,0 +1,102 @@
+{
+ "version": "2.0",
+ "class": "dataset",
+ "label": "hand-made",
+ "source": "ESTAT",
+ "id": [
+  "freq",
+  "unit",
+  "s_adj",
+  "na_item",
+  "geo",
+  "time"
+ ],
+ "size": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  4
+ ],
+ "dimension": {
+  "freq": {
+   "label": "x",
+   "category": {
+    "index": {
+     "Q": 0
+    },
+    "label": {
+     "Q": "Q"
+    }
+   }
+  },
+  "unit": {
+   "label": "x",
+   "category": {
+    "index": {
+     "CLV_PCH_PRE": 0
+    },
+    "label": {
+     "CLV_PCH_PRE": "CLV_PCH_PRE"
+    }
+   }
+  },
+  "s_adj": {
+   "label": "x",
+   "category": {
+    "index": {
+     "SCA": 0
+    },
+    "label": {
+     "SCA": "SCA"
+    }
+   }
+  },
+  "na_item": {
+   "label": "x",
+   "category": {
+    "index": {
+     "B1GQ": 0
+    },
+    "label": {
+     "B1GQ": "B1GQ"
+    }
+   }
+  },
+  "geo": {
+   "label": "x",
+   "category": {
+    "index": {
+     "EA21": 0
+    },
+    "label": {
+     "EA21": "EA21"
+    }
+   }
+  },
+  "time": {
+   "label": "x",
+   "category": {
+    "index": {
+     "2025-Q4": 0,
+     "2026-Q1": 1,
+     "2026-Q2": 2,
+     "2026-Q3": 3
+    },
+    "label": {
+     "2025-Q4": "2025-Q4",
+     "2026-Q1": "2026-Q1",
+     "2026-Q2": "2026-Q2",
+     "2026-Q3": "2026-Q3"
+    }
+   }
+  }
+ },
+ "value": [
+  0.3,
+  0.1,
+  0.1,
+  0.2
+ ]
+}

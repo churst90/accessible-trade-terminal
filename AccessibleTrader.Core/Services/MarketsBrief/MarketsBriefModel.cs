@@ -1,4 +1,5 @@
 using System.Globalization;
+using AccessibleTrader.Core.Services.MarketEvents;
 
 namespace AccessibleTrader.Core.Services.MarketsBrief
 {
@@ -24,7 +25,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         IReadOnlyList<string> CentralBankRates,
         IReadOnlyList<string> OvernightLending,
         IReadOnlyList<string> YieldCurves,
-        IReadOnlyList<string> DollarAndOil);
+        IReadOnlyList<string> DollarAndOil,
+        IReadOnlyList<string> Inflation,
+        IReadOnlyList<string> Jobs,
+        IReadOnlyList<string> Growth,
+        IReadOnlyList<string> Leading);
 
     /// <summary>
     /// Everything the site's markets pages print, worked out once per request from the saved fetch:
@@ -47,14 +52,20 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         IReadOnlyList<YieldCurveRow> YieldCurves,
         IReadOnlyList<PriceRow> DollarAndOil,
         MarketsSectionCredits SectionCredits,
-        IReadOnlyList<MarketsCalendarWeek> Calendar)
+        IReadOnlyList<MarketsCalendarWeek> Calendar,
+        IReadOnlyList<ReleaseRow> Inflation,
+        IReadOnlyList<ReleaseRow> Jobs,
+        IReadOnlyList<ReleaseRow> Growth,
+        IReadOnlyList<LeadingRow> Leading)
     {
         /// <summary>
         /// The model for <paramref name="nowUtc"/>. "What changed" covers the newest day of figures:
         /// changes dated after the day before the newest figure, so a Friday decision is still there on
         /// Monday morning (no figures are published at the weekend) and gone once a newer day arrives.
+        /// <paramref name="usEvents"/> replaces the shipped US events seed (tests).
         /// </summary>
-        public static MarketsBriefModel Build(MarketsFetchResult fetch, DateTime nowUtc, int comingUpCount = MarketsBrief.ComingUp.HomeCount)
+        public static MarketsBriefModel Build(MarketsFetchResult fetch, DateTime nowUtc, int comingUpCount = MarketsBrief.ComingUp.HomeCount,
+            IReadOnlyList<MarketEvent>? usEvents = null)
         {
             var snapshot = fetch.Snapshot;
             var today = DateOnly.FromDateTime(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc));
@@ -66,7 +77,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             if (asOf is { } newest)
             {
                 var after = newest.AddDays(-1);
-                changed = MarketsBrief.WhatChanged.Since(snapshot, after)
+                changed = MarketsBrief.WhatChanged.Since(snapshot, after, MarketsEconomyTables.Releases(snapshot, after, usEvents))
                     .Select(i => new MarketsChangedItem(Iso(i.Date), i.LinkText, i.Rest, i.Anchor))
                     .ToList();
                 if (changed.Count == 0) nothing = MarketsBrief.WhatChanged.NothingSince(after);
@@ -76,18 +87,34 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 .GroupBy(s => s.Publisher)
                 .Select((g, n) =>
                 {
-                    var newestOfPublisher = g.Select(s => s.Newest).Where(d => d is not null).Max();
+                    // Dated by its period: November's unemployment (filed under 1 November) is newer than the third quarter's growth.
+                    var newest = g.Where(s => s.Newest is not null)
+                        .Select(s => (Day: s.Newest!.Value, Period: MarketsSources.PeriodOf(s.Id)))
+                        .OrderByDescending(x => x.Day)
+                        .Select(x => ((DateOnly Day, MacroPeriod Period)?)x)
+                        .FirstOrDefault();
                     var about = MarketsSources.Publishers.FirstOrDefault(p => p.Publisher == g.Key);
                     // A publisher missing from the catalogue (a test forbids it) still gets a unique id.
                     return new MarketsCreditItem(about?.Id ?? $"source-unlisted-{n + 1}",
                         g.Key, g.First().Credit,
-                        newestOfPublisher is { } d ? Iso(d) : null,
-                        newestOfPublisher is { } t ? MarketsWords.Date(t) : null,
+                        newest is { } d ? PeriodIso(d.Day, d.Period) : null,
+                        newest is { } t ? PeriodText(t.Day, t.Period) : null,
                         about?.FullName ?? g.Key, about?.What ?? "", about?.TermsUrl);
                 })
                 // The catalogue's order, not the order the publishers answered: the page's list stays put.
                 .OrderBy(c => MarketsSources.Publishers.Select(p => p.Publisher).ToList().IndexOf(c.Publisher) is var i and >= 0 ? i : int.MaxValue)
                 .ToList();
+
+            // US growth comes from the seed: BEA is credited only while the row shows one of its figures.
+            var usGdp = MarketsEconomyTables.UsGdp(nowUtc, usEvents);
+            if (usGdp.Shown is { } quarter)
+            {
+                var bea = MarketsSources.Bea;
+                credits.Add(new MarketsCreditItem(bea.Id, bea.Publisher, MarketsSources.BeaCredit,
+                    PeriodIso(quarter, MacroPeriod.Quarter), PeriodText(quarter, MacroPeriod.Quarter), bea.FullName, bea.What, bea.TermsUrl));
+            }
+            var growthCredits = (usGdp.Shown is null ? Array.Empty<string>() : new[] { MarketsSources.BeaCredit })
+                .Concat(CreditsOf(fetch, MarketsEconomyTables.GrowthPublishers)).ToList();
 
             var rates = MarketsTables.CentralBanks(snapshot, nowUtc);
             return new MarketsBriefModel(
@@ -109,8 +136,16 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     CreditsOf(fetch, MarketsTables.CentralBankPublishers),
                     CreditsOf(fetch, MarketsTables.OvernightPublishers),
                     CreditsOf(fetch, MarketsTables.YieldCurvePublishers),
-                    CreditsOf(fetch, MarketsTables.DollarAndOilPublishers)),
-                MarketsCalendar.Build(nowUtc, rates));
+                    CreditsOf(fetch, MarketsTables.DollarAndOilPublishers),
+                    CreditsOf(fetch, MarketsEconomyTables.InflationPublishers),
+                    CreditsOf(fetch, MarketsEconomyTables.JobsPublishers),
+                    growthCredits,
+                    CreditsOf(fetch, MarketsEconomyTables.LeadingPublishers)),
+                MarketsCalendar.Build(nowUtc, rates, usEvents),
+                MarketsEconomyTables.Inflation(snapshot, nowUtc, usEvents),
+                MarketsEconomyTables.Jobs(snapshot, nowUtc, usEvents),
+                new[] { usGdp.Row, MarketsEconomyTables.EuroGdp(snapshot) },
+                MarketsEconomyTables.Leading(snapshot));
         }
 
         /// <summary>
@@ -122,6 +157,22 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             var answered = fetch.Sources.Where(s => s.Newest is not null).OrderByDescending(s => s.Ok).ToLookup(s => s.Publisher);
             return publishers.Where(p => answered.Contains(p)).Select(p => answered[p].First().Credit).ToList();
         }
+
+        /// <summary>A time element's value: "2026-12-24", "2026-11" for a month, the year for a quarter (HTML has no quarters).</summary>
+        private static string PeriodIso(DateOnly first, MacroPeriod period) => period switch
+        {
+            MacroPeriod.Month => first.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+            MacroPeriod.Quarter => first.Year.ToString(CultureInfo.InvariantCulture),
+            _ => Iso(first),
+        };
+
+        /// <summary>"24 December 2026", "November 2026", "Third quarter of 2026".</summary>
+        private static string PeriodText(DateOnly first, MacroPeriod period) => period switch
+        {
+            MacroPeriod.Month => MarketsWords.Month(first),
+            MacroPeriod.Quarter => MarketsCalendar.Capitalise(MarketsWords.Quarter(first)["the ".Length..]),
+            _ => MarketsWords.Date(first),
+        };
 
         private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }

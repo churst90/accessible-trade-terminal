@@ -52,12 +52,27 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string Corra = "on.corra";
         public const string Saron = "on.saron";
 
+        public const string Us3M = "yc.us.3m";
         public const string Us2Y = "yc.us.2y";
         public const string Us10Y = "yc.us.10y";
         public const string Ea2Y = "yc.ea.2y";
         public const string Ea10Y = "yc.ea.10y";
 
         public const string Nfci = "li.nfci";
+
+        // Monthly and quarterly figures are dated the first day of their month or quarter.
+        /// <summary>US consumer price index, all items, not seasonally adjusted (the index, not a rate).</summary>
+        public const string UsCpi = "us.cpi";
+        /// <summary>US consumer price index less food and energy, not seasonally adjusted (the index).</summary>
+        public const string UsCoreCpi = "us.cpi.core";
+        public const string UsUnemployment = "us.unemployment";
+        /// <summary>US nonfarm payrolls, seasonally adjusted, in thousands of jobs (the level, not the change).</summary>
+        public const string UsPayrolls = "us.payrolls";
+        /// <summary>Euro area inflation, the HICP's annual rate of change in percent.</summary>
+        public const string EaHicp = "ea.hicp";
+        public const string EaUnemployment = "ea.unemployment";
+        /// <summary>Euro area GDP, percent change on the previous quarter (not annualised).</summary>
+        public const string EaGdp = "ea.gdp";
 
         public const string DollarBroad = "fx.dollar.broad";
         public const string Wti = "oil.wti";

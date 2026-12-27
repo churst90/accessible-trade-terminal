@@ -41,6 +41,13 @@ public class MarketsBriefFetcherTests
         if (u.Contains("rba.gov.au")) return Ok(Fixture("rba_f1.csv"));
         if (u.Contains("rel=H10")) return Ok(Fixture("fed_h10.csv"));
         if (u.Contains("treasury.gov") && u.Contains("/2026/")) return Ok(Fixture("treasury_par_yields.csv"));
+        if (u.EndsWith("/CUUR0000SA0L1E")) return Ok(Fixture("bls_cpi_core_handmade.json"));
+        if (u.EndsWith("/CUUR0000SA0")) return Ok(Fixture("bls_cpi_handmade.json"));
+        if (u.EndsWith("/LNS14000000")) return Ok(Fixture("bls_unemployment.json"));
+        if (u.EndsWith("/CES0000000001")) return Ok(Fixture("bls_payrolls_handmade.json"));
+        if (u.Contains("/prc_hicp_minr?")) return Ok(Fixture("eurostat_hicp_handmade.json"));
+        if (u.Contains("/une_rt_m?")) return Ok(Fixture("eurostat_une_rt_m_handmade.json"));
+        if (u.Contains("/namq_10_gdp?")) return Ok(Fixture("eurostat_gdp_handmade.json"));
         return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
     }
 
@@ -55,6 +62,13 @@ public class MarketsBriefFetcherTests
         Assert.Equal(4.25, result.Snapshot.Get(MacroIds.FedUpper)!.Latest!.Value.Value);
         Assert.Equal(2.75, result.Snapshot.Get(MacroIds.Boc)!.Latest!.Value.Value);
         Assert.Equal(5.04, result.Snapshot.Get(MacroIds.Us10Y)!.Latest!.Value.Value);
+        Assert.Equal(4.0, result.Snapshot.Get(MacroIds.UsUnemployment)!.Latest!.Value.Value);
+        Assert.Equal(332.748, result.Snapshot.Get(MacroIds.UsCpi)!.Latest!.Value.Value);
+        Assert.Equal(339.57, result.Snapshot.Get(MacroIds.UsCoreCpi)!.Latest!.Value.Value);
+        Assert.Equal(159764, result.Snapshot.Get(MacroIds.UsPayrolls)!.Latest!.Value.Value);
+        Assert.Equal(6.4, result.Snapshot.Get(MacroIds.EaUnemployment)!.Latest!.Value.Value);
+        Assert.Equal(2.1, result.Snapshot.Get(MacroIds.EaHicp)!.Latest!.Value.Value);
+        Assert.Equal(new DateOnly(2026, 7, 1), result.Sources.Single(s => s.Id == "eurostat-gdp").Newest);
 
         var bis = result.Sources.Single(s => s.Id == "bis");
         Assert.False(bis.Ok);

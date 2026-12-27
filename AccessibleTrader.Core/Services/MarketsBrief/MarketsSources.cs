@@ -11,10 +11,18 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// What the credits page (<c>/sources</c>) says about one publisher: its full name, what we take from
-    /// it, and its terms page (null where none was found: the US Treasury's figures are federal work).
+    /// it, and its terms page (null where none was found: the US Treasury's and BEA's figures are federal work).
     /// <see cref="Id"/> is the page's anchor for it: fixed, never made from the display name.
     /// </summary>
     public sealed record MarketsPublisher(string Id, string Publisher, string FullName, string What, string? TermsUrl);
+
+    /// <summary>How often a source publishes, for how its newest date is written.</summary>
+    public enum MacroPeriod
+    {
+        Day,
+        Month,
+        Quarter,
+    }
 
     /// <summary>The requests made once a day, with history enough for a year's rate moves and a month's change.</summary>
     public static class MarketsSources
@@ -32,6 +40,26 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string TreasuryCredit = "Source: U.S. Department of the Treasury.";
         public const string FedBoardCredit = "Source: Board of Governors of the Federal Reserve System.";
         public const string BisCredit = "Source: BIS (Bank for International Settlements), central bank policy rates.";
+        public const string BlsCredit = "Source: U.S. Bureau of Labor Statistics.";
+        public const string BeaCredit = "Source: U.S. Bureau of Economic Analysis.";
+
+        /// <summary>The Eurostat datasets read, named in its credit as its copyright notice asks.</summary>
+        public const string EurostatDatasets = "prc_hicp_minr, une_rt_m, namq_10_gdp";
+
+        /// <summary>Eurostat asks for the datasets and the day they were accessed.</summary>
+        public static string EurostatCredit(DateOnly accessed) => $"Source: Eurostat ({EurostatDatasets}), accessed {MarketsWords.Date(accessed)}.";
+
+        /// <summary>The euro area as Eurostat codes it since Bulgaria joined in 2026 (EA20 stopped growing then).</summary>
+        public const string EuroArea = "EA21";
+
+        /// <summary>
+        /// The US growth figures come from the shipped US events seed, not a request, until a key for the
+        /// Bureau of Economic Analysis exists: the credits page lists it only when such a figure is shown.
+        /// </summary>
+        public static readonly MarketsPublisher Bea = new("source-bureau-of-economic-analysis", "Bureau of Economic Analysis",
+            "U.S. Bureau of Economic Analysis",
+            "US growth (gross domestic product, at an annual rate), as published on each release day.",
+            null);
 
         /// <summary>
         /// Every publisher <see cref="For"/> asks, in the order the credits page lists them. Terms pages as
@@ -58,12 +86,27 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 "The policy rates of the Bank of Japan, the Swiss National Bank and the People's Bank of China, from its central bank policy rate statistics.",
                 "https://data.bis.org/help/legal#terms-of-permitted-use-of-bis-statistics"),
             new("source-us-treasury", "U.S. Treasury", "U.S. Department of the Treasury",
-                "The 2-year and 10-year Treasury par yields.",
+                "The 3-month, 2-year and 10-year Treasury par yields.",
                 null),
             new("source-federal-reserve-board", "Federal Reserve Board", "Board of Governors of the Federal Reserve System",
                 "The nominal broad dollar index (H.10).",
                 "https://www.federalreserve.gov/disclaimer.htm"),
+            new("source-bureau-of-labor-statistics", "Bureau of Labor Statistics", "U.S. Bureau of Labor Statistics",
+                "Consumer prices (all items, and less food and energy), the unemployment rate and nonfarm payrolls.",
+                "https://www.bls.gov/opub/copyright-information.htm"),
+            new("source-eurostat", "Eurostat", "Eurostat",
+                "The euro area's inflation (HICP annual rate), unemployment rate and growth (GDP on the previous quarter).",
+                "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"),
         };
+
+        /// <summary>
+        /// Whether a source's figures are daily, monthly or quarterly, so the credits page says "November
+        /// 2026" for a monthly figure rather than the first of the month it is filed under.
+        /// </summary>
+        public static MacroPeriod PeriodOf(string sourceId)
+            => sourceId == "eurostat-gdp" ? MacroPeriod.Quarter
+             : sourceId.StartsWith("bls-", StringComparison.Ordinal) || sourceId.StartsWith("eurostat-", StringComparison.Ordinal) ? MacroPeriod.Month
+             : MacroPeriod.Day;
 
         public static IReadOnlyList<MacroSource> For(DateOnly today)
         {
@@ -100,6 +143,42 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 new("bis", "BIS", BisCredit,
                     new Uri("https://data.bis.org/static/bulk/WS_CBPOL_csv_flat.zip"), s => MacroReaders.BisPolicyRates(s, from)),
             };
+            // BLS version 1 (no key): one series a request, 25 requests a day; each answer holds about three years.
+            foreach (var (sourceId, series, id) in new[]
+            {
+                ("bls-cpi", "CUUR0000SA0", MacroIds.UsCpi),
+                ("bls-cpi-core", "CUUR0000SA0L1E", MacroIds.UsCoreCpi),
+                ("bls-unemployment", "LNS14000000", MacroIds.UsUnemployment),
+                ("bls-payrolls", "CES0000000001", MacroIds.UsPayrolls),
+            })
+                list.Add(new MacroSource(sourceId, "Bureau of Labor Statistics", BlsCredit,
+                    new Uri("https://api.bls.gov/publicAPI/v1/timeseries/data/" + series), s => MacroReaders.Bls(Text(s), series, id)));
+
+            // Eurostat: 14 months, for a year-on-year figure and the month before; two years of quarters.
+            // The HICP query fixes only the area: its unit and all-items category are picked from the answer,
+            // since the dataset's classification is named coicop or coicop18 (unverified until the first fetch).
+            string eurostat(string dataset, string filters, string since)
+                => $"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{dataset}?format=JSON&lang=EN&geo={EuroArea}{filters}&sinceTimePeriod={since}";
+            string sinceMonth = today.AddMonths(-14).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var quarterFrom = today.AddYears(-2);
+            string sinceQuarter = $"{quarterFrom.Year}-Q{(quarterFrom.Month - 1) / 3 + 1}";
+            string eurostatCredit = EurostatCredit(today);
+            var area = EurostatPick.Of("geo", EuroArea);
+            list.Add(new MacroSource("eurostat-hicp", "Eurostat", eurostatCredit,
+                new Uri(eurostat("prc_hicp_minr", "", sinceMonth)),
+                s => MacroReaders.Eurostat(Text(s), MacroIds.EaHicp, new[]
+                {
+                    area,
+                    EurostatPick.Of("unit", "RCH_A"),
+                    new EurostatPick(new[] { "coicop", "coicop18" }, new[] { "CP00", "TOTAL" }),
+                })));
+            list.Add(new MacroSource("eurostat-unemployment", "Eurostat", eurostatCredit,
+                new Uri(eurostat("une_rt_m", "&s_adj=SA&age=TOTAL&unit=PC_ACT&sex=T", sinceMonth)),
+                s => MacroReaders.Eurostat(Text(s), MacroIds.EaUnemployment, new[] { area })));
+            list.Add(new MacroSource("eurostat-gdp", "Eurostat", eurostatCredit,
+                new Uri(eurostat("namq_10_gdp", "&unit=CLV_PCH_PRE&s_adj=SCA&na_item=B1GQ", sinceQuarter)),
+                s => MacroReaders.Eurostat(Text(s), MacroIds.EaGdp, new[] { area })));
+
             // The Treasury publishes a file per year: last year's too, early in January.
             foreach (int year in new[] { from.Year, today.Year }.Distinct())
                 list.Add(new MacroSource($"treasury-{year}", "U.S. Treasury", TreasuryCredit,

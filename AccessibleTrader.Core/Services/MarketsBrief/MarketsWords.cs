@@ -39,10 +39,26 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             return $"{clock} US Eastern{before} ({utc.ToString("HH:mm", CultureInfo.InvariantCulture)} UTC)";
         }
 
-        /// <summary>"4.21%" or "minus 0.10%", always two decimals, the way central banks and the
-        /// Treasury publish rates (a policy rate can be below zero).</summary>
-        public static string Percent(double value)
-            => Level(value, 2) + "%";
+        /// <summary>"4.21%" or "minus 0.10%", two decimals by default, the way central banks and the
+        /// Treasury publish rates (a policy rate can be below zero); inflation and unemployment are
+        /// published to one decimal.</summary>
+        public static string Percent(double value, int decimals = 2)
+            => Level(value, decimals) + "%";
+
+        /// <summary>"November 2026", a monthly figure's month.</summary>
+        public static string Month(DateOnly firstOfMonth)
+            => firstOfMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+        /// <summary>"the third quarter of 2026", from the quarter's first day.</summary>
+        public static string Quarter(DateOnly firstDay)
+            => $"the {QuarterNames[(firstDay.Month - 1) / 3]} quarter of {firstDay.Year.ToString(CultureInfo.InvariantCulture)}";
+
+        private static readonly string[] QuarterNames = { "first", "second", "third", "fourth" };
+
+        /// <summary>"64 thousand", "1.2 million": a count of jobs given in thousands.</summary>
+        public static string Thousands(double k)
+            => k >= 1000 ? (k / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " million"
+                         : Math.Round(k).ToString("F0", CultureInfo.InvariantCulture) + " thousand";
 
         /// <summary>"0.25 percentage points", the size of a change or gap between two rates.</summary>
         public static string Points(double size)

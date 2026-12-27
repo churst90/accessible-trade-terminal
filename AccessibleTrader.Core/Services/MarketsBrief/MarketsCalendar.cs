@@ -136,7 +136,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                         ? $"Prices {Move(cpi)} in the month; core prices {Move(core)}"
                         : $"Prices {Move(cpi)} in the month";
                 case "nfp" when Find("payrolls")?.Actual is double jobs:
-                    string payrolls = Math.Round(jobs) == 0 ? "Payrolls unchanged" : $"Payrolls {(jobs > 0 ? "up" : "down")} {Thousands(Math.Abs(jobs))}";
+                    string payrolls = Math.Round(jobs) == 0 ? "Payrolls unchanged" : $"Payrolls {(jobs > 0 ? "up" : "down")} {MarketsWords.Thousands(Math.Abs(jobs))}";
                     return Find("unemployment")?.Actual is double rate
                         ? $"{payrolls}; unemployment {rate.ToString("F1", CultureInfo.InvariantCulture)}%"
                         : payrolls;
@@ -155,16 +155,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         private static string Move(double pct)
             => Math.Round(pct, 1) == 0 ? "unchanged" : (pct > 0 ? "up " : "down ") + Math.Abs(pct).ToString("F1", CultureInfo.InvariantCulture) + "%";
 
-        /// <summary>"64 thousand", "1.2 million".</summary>
-        private static string Thousands(double k)
-            => k >= 1000 ? (k / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " million"
-                         : Math.Round(k).ToString("F0", CultureInfo.InvariantCulture) + " thousand";
-
         private static string Publisher(MarketEvent e) => Source(e) == "gdp" ? "Bureau of Economic Analysis" : "Bureau of Labor Statistics";
 
-        private static string Source(MarketEvent e) => e.Id.IndexOf('-') is var dash and >= 0 ? e.Id[..dash] : e.Id;
+        internal static string Source(MarketEvent e) => e.Id.IndexOf('-') is var dash and >= 0 ? e.Id[..dash] : e.Id;
 
-        private static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+        internal static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
         private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }

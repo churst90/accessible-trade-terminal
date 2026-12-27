@@ -62,6 +62,28 @@ All notable changes to this project will be documented in this file.
   does not depend on them. 14 more tests, 18 more sabotages red (Debug and Release: 3 for the
   credits page, 15 for the calendar and its file); one test caught the `.ics` route mapped on the
   local head too, before it was committed.
+  Then a fix: a publisher whose request failed kept its earlier figures but lost their date and its
+  credit, so a table could show figures it did not credit. The kept figures now keep both (three
+  sabotages red). Then big picture sections 5 and 6 (`MarketsEconomyTables`, `inflation`, `jobs`,
+  `growth` and `leading` in `/chart/api/markets`). Section 5, Inflation, jobs and growth, is three
+  tables of Latest, Previous and Next release for the US (Bureau of Labor Statistics: consumer prices
+  and core prices on a year before, unemployment, payrolls; growth from the shipped US data) and the
+  euro area (Eurostat: inflation, unemployment, growth on the quarter before). Every cell names its
+  month or quarter, a month BLS did not collect (October 2025) makes the figures that need it "Not
+  available for ..." rather than a figure from another month, and the next US release links to its
+  day on the calendar page. Section 6, Leading indicators, is the US curve's 10-year minus 3-month
+  gap (normal or inverted, since when) and the Sahm rule (needs 9 of the 12 earlier three-month
+  averages; read against 0.50). On the home page a new US inflation or jobs figure joins "What
+  changed" on its release day ("US inflation was 2.7% in the year to November, down from 3.0% in
+  October."), only once the figure it reports has been fetched. The credits page dates a monthly
+  figure "November 2026" and a quarterly one "Third quarter of 2026", and credits the Bureau of
+  Economic Analysis only while the growth row shows its figure. 21 tests, 34 sabotages red
+  (Debug and Release); two survived the first Debug run and their tests were weak: the "before its
+  figure is fetched" test used October, the one month with no year-on-year figure, so it was empty for
+  another reason (it now has a full series, a control that November is news, and the case of a newer
+  month already in), and the ranking test compared the priority with itself. **Caveat: the three Eurostat queries have never been answered with figures
+  here**; the tests read hand-made answers in the shape of a real one (the BLS unemployment answer is
+  a real recording), and the first live fetch is the check.
 
 - **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
   accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.

@@ -150,6 +150,36 @@ needs permission or a key):
   Tables, the euro area figures and the leading indicators stay on the big picture page; market
   detail stays on the market pages.
 
+Details settled while building sections 5 and 6 (2026-12-27):
+
+- **Requests.** BLS version 1, one GET per series (CPI all items `CUUR0000SA0`, core `CUUR0000SA0L1E`,
+  unemployment `LNS14000000`, payrolls `CES0000000001`): 4 of its 25 a day. Eurostat: `prc_hicp_minr`
+  (only the area fixed in the query; the annual rate `RCH_A` and all items, `CP00` or `TOTAL` under
+  `coicop` or `coicop18`, are picked from the answer, since which name the dataset uses is not
+  confirmed), `une_rt_m` (seasonally adjusted, all ages, both sexes, percent of the labour force) and
+  `namq_10_gdp` (chain-linked volumes, change on the previous quarter, seasonally and calendar
+  adjusted). The area is `EA21`, the euro area since Bulgaria joined on 1 January 2026; a query for
+  `EA20` answered with an empty area on 2026-12-27. **The three Eurostat queries have never been
+  answered with figures here**: the tests read hand-made answers in the shape of the real one, and the
+  first live fetch is the check (once per publisher, 2026-12-28).
+- **Dates.** A monthly figure is filed under the first of its month and a quarterly one under the first
+  day of its quarter; the credits page says "November 2026" or "Third quarter of 2026" for them
+  (`MarketsSources.PeriodOf`), not the first of the month.
+- **Year on year** (US prices) is the index against the same month a year before, so October 2026 has
+  no figure (October 2025 was not collected) and its cell says "Not available for October 2026".
+  Payrolls are the month's change in the level, so November 2025 (needing October 2025) has none.
+- **The Sahm rule** uses only the three-month averages whose three months all exist, and needs at least
+  9 of the 12 earlier ones (a missing month takes out at most three). Without the newest three months,
+  or with fewer than 9 averages, the row says "Not available". It is rounded to two decimals and read
+  against 0.50.
+- **US growth** is credited to the Bureau of Economic Analysis only while the row shows a seed figure
+  (the row's latest or previous); otherwise BEA is not on the credits page.
+- **Home page.** A CPI or jobs release is "What changed" news on its day only once BLS's newest month is
+  the month it reports (November for a December release): fetched before the release, nothing is said
+  rather than last month's figure passed off as new.
+- **Credits for kept figures** (fixed the same day): a publisher whose request failed keeps its earlier
+  figures, and now keeps their date and credit too, so the table still credits what it shows.
+
 An honest note on the page: how well these indicators lead is mixed (the US curve inverted in 2022
 and the expected recession did not come on that schedule). Later, the Strategy Lab tests how much
 each one actually led markets, and that becomes a research page nobody else has.

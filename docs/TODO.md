@@ -189,10 +189,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   actual figures yet (the terminal's come from Kalshi and FRED keys). Decide with the calendar page.
 - [ ] Site pages: home section, `/markets`, `/big-picture`, `/calendar` + `.ics`, `/sources`, nav row;
   accessibility lead before and after. In progress in `Github/att-website-prep/markets/prototype/`:
-  `/big-picture` (sections 1 to 4 and the dollar; reviewed twice, no must-fix left) and the home band
-  "Today in the markets" (reviewed). Not built: big picture sections 5 (inflation, jobs, growth) and 6
-  (leading indicators, which "What changed" links to as `#leading-indicators` once the Chicago Fed says
-  yes), `/markets` (waits for the market pages), the nav row. `/sources` built 2026-12-27;
+  `/big-picture` (sections 1 to 4 and the dollar reviewed twice, no must-fix left; sections 5 and 6
+  built 2026-12-27, reviewed before and after: no must-fix; both should-fixes done) and the home band "Today in
+  the markets" (reviewed). Not built: `/markets` (waits for the market pages), the nav row. `/sources` built 2026-12-27;
   `/calendar` built 2026-12-27 with its `.ics` at `/chart/api/markets/calendar.ics`; both await the
   lead's after review.
 - [ ] **Deploy (with the release):** the nav item "Markets" (to `/big-picture` until `/markets`
@@ -206,6 +205,11 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Cody: site-wide focus outline.** The site's `:focus-visible` outline is the gold accent,
   about 2.4:1 on white (WCAG 2.4.13 / 1.4.11 want 3:1). The markets tables use the navy in the light
   theme; the rest of the site needs the same, his call as it changes the look.
+- [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
+  three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
+  figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the
+  query needs fixing. Record each answer as a fixture in place of the hand-made one.
+- [ ] Big picture section 7's oil (EIA key), and the Chicago Fed's index in section 6 if it agrees.
 - [ ] The five market pages.
 - [ ] Account pieces (Follow this market, Today for you, email settings), then the email.
 - [ ] **Cody:** the Brevo API key and a postal address, before the email stage.
