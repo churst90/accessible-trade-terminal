@@ -304,7 +304,7 @@ public class GoBarArgumentTests
         var option = Only(service, "PROV Kraken");
         service.Run(option);
 
-        Assert.Contains("Not available on the website.", Spoken);
+        Assert.Contains("Kraken is not on the website. Use the desktop app for it.", Spoken);
         Assert.Equal(0, _orchestrator.RefreshSymbolsCalls);
     }
 

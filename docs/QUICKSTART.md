@@ -79,7 +79,7 @@ device. See the manual's Tactile Display chapter; F4 turns it on.
 ## 2. Load your first chart
 
 On a first visit, with no saved session, the terminal opens a chart for you: Bitcoin against
-USDT on Bitstamp, daily. Open a different one with Alt+G or the toolbar, and the terminal
+USDT on Bitstamp, daily, and says which chart it opened. Open a different one with Alt+G or the toolbar, and the terminal
 remembers it from then on.
 
 **No key needed to start.** Bitstamp, Kraken, Kraken Futures, Gemini, MEXC, Binance and Hyperliquid serve

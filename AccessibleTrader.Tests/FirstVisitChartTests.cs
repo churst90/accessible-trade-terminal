@@ -35,7 +35,8 @@ public sealed class FirstVisitChartTests
         List<string> markets,
         Func<string, List<string>> providersFor,
         Func<string, List<string>> symbolsFor,
-        Task<List<MarketType>>? marketsForProvider = null)
+        Task<List<MarketType>>? marketsForProvider = null,
+        List<string>? timeframes = null)
     {
         var data = Substitute.For<IDataService>();
         data.LoadAvailableMarketsAsync().Returns(_ => Task.FromResult(new List<string>(markets)));
@@ -46,7 +47,7 @@ public sealed class FirstVisitChartTests
         data.LoadSymbolsAsync(Arg.Any<string>(), Arg.Any<string>())
             .Returns(ci => Task.FromResult(symbolsFor(ci.ArgAt<string>(1))));
         data.GetSupportedTimeframesAsync(Arg.Any<string>())
-            .Returns(_ => Task.FromResult(new List<string> { "1h", "4h", "1d" }));
+            .Returns(_ => Task.FromResult(new List<string>(timeframes ?? new List<string> { "1h", "4h", "1d" })));
         data.ProviderRequiresApiKeyAsync(Arg.Any<string>()).Returns(_ => Task.FromResult(false));
         data.IsProviderConfiguredAsync(Arg.Any<string>()).Returns(_ => Task.FromResult(true));
         data.GetSupportedMarketsForProviderAsync(Arg.Any<string>())
@@ -154,8 +155,10 @@ public sealed class FirstVisitChartTests
         public WorkspaceStore Store { get; }
         public IDataManager DataManager { get; } = Substitute.For<IDataManager>();
         public MarketOrchestrator Orchestrator { get; }
+        public List<string> Said { get; } = new();
 
-        public Rig(HostMode mode, List<string>? cryptoProviders = null, List<string>? bitstampSymbols = null)
+        public Rig(HostMode mode, List<string>? cryptoProviders = null, List<string>? bitstampSymbols = null,
+            List<string>? timeframes = null)
         {
             Store = new WorkspaceStore(
                 new EventBus(), new ViewportRangeCalculator(),
@@ -167,7 +170,8 @@ public sealed class FirstVisitChartTests
                     : new List<string> { "Twelve Data" },
                 provider => provider == "Bitstamp"
                     ? bitstampSymbols ?? new List<string> { "ETHUSDT", "BTCUSDT" }   // the venue's own spelling
-                    : new List<string> { "AAPL", "TSLA" });
+                    : new List<string> { "AAPL", "TSLA" },
+                timeframes: timeframes);
             DataManager.RefreshDataAsync().Returns(_ =>
             {
                 // A real refresh puts bars in the store; this one does the same.
@@ -177,9 +181,11 @@ public sealed class FirstVisitChartTests
                 Store.Dispatch(new UpdateDataAction(new TimeSeriesBuffer<Ohlcv>(bars), IsInitialLoad: true));
                 return Task.CompletedTask;
             });
+            var bus = new EventBus();
+            bus.Subscribe<FeedbackRequestEvent>(e => { lock (Said) Said.Add(e.Message ?? ""); });
             Orchestrator = new MarketOrchestrator(
                 data, DataManager, Store, Substitute.For<IWorkspaceInitializer>(),
-                new EventBus(), new DemoPolicy(mode));
+                bus, new DemoPolicy(mode));
         }
 
         public ChartIdentity Identity => Store.State.Identity;
@@ -200,6 +206,8 @@ public sealed class FirstVisitChartTests
         Assert.Equal("BTCUSDT", rig.Identity.Symbol);
         Assert.Equal("1d", rig.Identity.Timeframe);
         Assert.NotEmpty(rig.Store.State.MarketBars);
+        // A chart nobody chose is named, with the way to change it.
+        Assert.Contains("Opened BTC USDT on Bitstamp, daily chart. Press Alt+G for the Go bar to open another.", rig.Said);
     }
 
     [Theory]
@@ -219,6 +227,24 @@ public sealed class FirstVisitChartTests
         Assert.True(string.IsNullOrEmpty(rig.Identity.Symbol));
         Assert.Empty(rig.Store.State.MarketBars);
         await rig.DataManager.DidNotReceive().RefreshDataAsync();
+        // Not silent: the Welcome screen gives no key, so the way to open a chart is said.
+        Assert.Contains("No chart is open. Press Alt+G for the Go bar to open one.", rig.Said);
+        Assert.DoesNotContain(rig.Said, s => s.StartsWith("Opened "));
+    }
+
+    [Fact]
+    public async Task A_venue_without_a_daily_timeframe_does_not_get_some_other_timeframe()
+    {
+        // The cascade would put the venue's first timeframe in place of 1d; a first visit
+        // opens the default chart or nothing, never a look-alike.
+        var rig = new Rig(HostMode.Full, timeframes: new List<string> { "1h", "4h" });
+
+        bool opened = await rig.Orchestrator.OpenFirstVisitChartAsync();
+
+        Assert.False(opened);
+        Assert.True(string.IsNullOrEmpty(rig.Identity.Symbol));
+        await rig.DataManager.DidNotReceive().RefreshDataAsync();
+        Assert.Contains("No chart is open. Press Alt+G for the Go bar to open one.", rig.Said);
     }
 
     [Fact]

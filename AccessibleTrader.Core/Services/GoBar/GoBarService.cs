@@ -1125,8 +1125,12 @@ namespace AccessibleTrader.Core.Services.GoBar
         }
 
         /// <summary>Said when the hosted website refuses a provider (one that needs the user's own
-        /// key, or has no public data). The desktop app offers every provider.</summary>
-        internal const string ProviderNotOfferedSentence = "Not available on the website.";
+        /// key, or has no public data). The desktop app offers every provider. It names the
+        /// provider, since it is said with nothing around it, and says where to go instead.</summary>
+        internal static string ProviderNotOffered(string? provider) =>
+            string.IsNullOrWhiteSpace(provider)
+                ? "That provider is not on the website. Use the desktop app for it."
+                : $"{provider} is not on the website. Use the desktop app for it.";
 
         private async Task ExecuteProviderAsync(GoBarProviderAction action)
         {
@@ -1139,7 +1143,7 @@ namespace AccessibleTrader.Core.Services.GoBar
             _orchestrator.SelectedProvider = action.Provider;
             if (!string.Equals(_orchestrator.SelectedProvider, action.Provider, StringComparison.Ordinal))
             {
-                Speak(ProviderNotOfferedSentence, interrupt: true);
+                Speak(ProviderNotOffered(action.Provider), interrupt: true);
                 return;
             }
 
@@ -1157,7 +1161,7 @@ namespace AccessibleTrader.Core.Services.GoBar
 
             if (!string.Equals(_orchestrator.SelectedProvider, action.Provider, StringComparison.Ordinal))
             {
-                Speak(ProviderNotOfferedSentence, interrupt: true);
+                Speak(ProviderNotOffered(action.Provider), interrupt: true);
                 return;
             }
 
@@ -1462,7 +1466,7 @@ namespace AccessibleTrader.Core.Services.GoBar
             switch (outcome.Kind)
             {
                 case GoBarLoadOutcomeKind.ProviderNotOffered:
-                    Speak(ProviderNotOfferedSentence, interrupt: true);
+                    Speak(ProviderNotOffered(outcome.Provider), interrupt: true);
                     break;
                 case GoBarLoadOutcomeKind.ShapeChange:
                     Speak($"That is a different kind of chart and would remove your "

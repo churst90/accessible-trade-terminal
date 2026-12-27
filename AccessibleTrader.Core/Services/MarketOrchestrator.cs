@@ -825,19 +825,32 @@ namespace AccessibleTrader.Core.Services
                     || FirstVisitDefaults.SymbolIn(_selectedProvider, _availableSymbols) is not { } symbol
                     || !string.Equals(_selectedSymbol, symbol, StringComparison.Ordinal)
                     || !string.Equals(_selectedTimeframe, FirstVisitDefaults.Timeframe, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Otherwise this would be silent, and the Welcome screen gives no key.
+                    SayFirstVisit(FirstVisitDefaults.NotOpenedSentence);
                     return false;
+                }
 
                 // A restored or loaded chart may have arrived while the lists were loading.
                 if (!string.IsNullOrEmpty(_store.State.Identity.Symbol)) return false;
 
                 await LoadChartAsync().ConfigureAwait(false);
-                return _store.State.MarketBars.Count > 0;
+                // A failed load is reported by the data path itself; a chart nobody chose is
+                // named, so the user knows why it is there and how to change it.
+                bool opened = _store.State.MarketBars.Count > 0;
+                if (opened) SayFirstVisit(FirstVisitDefaults.OpenedSentence);
+                return opened;
             }
             finally
             {
                 _firstVisitSymbolWanted = false;
             }
         }
+
+        private void SayFirstVisit(string text) =>
+            _eventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, text,
+                Interrupt: false, IsUserInitiated: false,
+                Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
 
         public async Task LoadRestoredActiveTabAsync()
         {

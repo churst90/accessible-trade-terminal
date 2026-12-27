@@ -29,7 +29,7 @@ namespace AccessibleTrader.Core.Services
 
         /// <summary>The sentence said at startup for a guest. One line; the details are in F12.</summary>
         public const string GuestStartupNotice =
-            "Guest session. Your setup is kept for this visit. Press F12 for Settings to sign in.";
+            "Guest session. Your setup is kept until you close the browser. Press F12 for Settings to sign in.";
 
         /// <summary>
         /// True when <paramref name="services"/> holds a guest's session. False on every head that

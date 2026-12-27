@@ -7,19 +7,27 @@ All notable changes to this project will be documented in this file.
 - **Demo mode removed; a first visit opens Bitcoin** (2026-12-26, Cody's decision; not deployed, not
   heard). Two commits. (A) `--demo`, `Demo:Enabled`, `HostMode.Demo`, `IsDemo`, the `/app/` path base,
   the demo content-security policy, the demo allow-lists and every demo branch are gone; `DemoPolicy`
-  stays (Full and Hosted rules live there), and the hosted refusal now says "Not available on the
-  website." The switches are ignored, so an old service unit still starts (guard test
+  stays (Full and Hosted rules live there), and the hosted refusal names the provider: "Kraken is
+  not on the website. Use the desktop app for it." The switches are ignored, so an old service unit still starts (guard test
   `RetiredDemoSwitchIntegrationTests`). The demo tests are removed or moved to `HostedPolicyTests`;
   the `WebApplicationFactory` users take `WebHostEntryPoint`. (B) A first visit (no saved session) opens
   Crypto / Bitstamp / BTC/USDT / 1d, loaded, in every mode: `FirstVisitDefaults` is the one place, and
   `AppStartupService` step 10b calls `OpenFirstVisitChartAsync` only when nothing was resumed. If the
-  venue is missing or lists no BTCUSDT, the Welcome screen stays and nothing is loaded. Caveats: a user
+  venue is missing or lists no BTCUSDT, the Welcome screen stays and nothing is loaded. A chart opened
+  this way is said ("Opened BTC USDT on Bitstamp, daily chart. Press Alt+G for the Go bar to open
+  another."), and a first visit that cannot open it says "No chart is open. Press Alt+G for the Go
+  bar to open one." (accessibility lead review; the guest notice now says "kept until you close the
+  browser"). Caveats: a user
   who switched session resume off gets the Welcome screen, not the chart; Bitstamp always sits in the
   Crypto list, so in practice only the symbol check can fail; BitstampProvider maps USDT to the USD
   book (unchanged, asked of Cody). Tests that asserted the old defaults (TabKeepsItsMarketTests,
-  ToolbarFollowsTheChartTests) were changed on purpose. Sabotaged: no startup open, wrong default
+  ToolbarFollowsTheChartTests) got a one-line change each. Sabotaged: no startup open, wrong default
   timeframe, no symbol check, both already-open guards (each red); the first already-open guard and the
-  `!resumed` check are redundant with the later one, so alone they go unseen.
+  `!resumed` check are redundant with the later one, so alone they go unseen. Second round, Debug and
+  Release, 9 of 9 red: resume ignored, separators kept in the symbol match, load result dropped,
+  framing allowed, path base kept, unnamed refusal, silent open, silent no-chart, timeframe unchecked
+  (that one first survived; new test: a venue with no daily timeframe opens nothing, not some other
+  timeframe).
 
 - **Website: one chart at `/chart/` for everyone, guests without signing in** (2026-12-26, Cody's
   decision the same day; not deployed, not heard). The hosted head (`--accounts`) now serves
@@ -33,7 +41,7 @@ All notable changes to this project will be documented in this file.
   (start, then every 15 minutes) clears a folder with no tab open whose last write or last tab close
   is older than `Accounts:GuestIdleHours` (default 2), and evicts that guest's paper account and
   sizing cache. Guests get no email, Telegram or webhook delivery (Settings says why and links Sign
-  in) and no My Data import. The guest notice "Guest session. Your setup is kept for this visit. Press
+  in) and no My Data import. The guest notice "Guest session. Your setup is kept until you close the browser. Press
   F12 for Settings to sign in." is said once per guest, not on reloads. F12 > General has an Account group (Sign in
   and Create a free account for a guest; Your account and Sign out signed in), and the footer
   carries the same links. The sign-in page says when the guest chart is full and offers the chart
