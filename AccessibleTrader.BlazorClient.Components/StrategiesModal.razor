@@ -244,7 +244,7 @@
                             <p style="margin:2px 0;"><strong>Trades:</strong> @m.TotalSignals</p>
                             <p style="margin:2px 0;"><strong>Win Rate:</strong> @(m.TotalSignals == 0 ? "-" : m.WinRate.ToString("P1"))</p>
                             <p style="margin:2px 0;"><strong>Total P&amp;L:</strong> @PriceFormatter.FormatPnL(m.TotalPnL)</p>
-                            <p style="margin:2px 0;"><strong>Max Drawdown, including open trades:</strong> @m.MaxDrawdown.ToString("P2")</p>
+                            <p style="margin:2px 0;"><strong>Max drawdown, including open trades:</strong> @m.MaxDrawdown.ToString("P2")</p>
                             <p style="margin:2px 0;"><strong>Sharpe Ratio:</strong> @(double.IsNaN(m.SharpeRatio) ? "-" : m.SharpeRatio.ToString("F2"))</p>
                             @if (_btNotional is { } notional)
                             {
@@ -454,7 +454,7 @@
                         <p style="margin:2px 0;"><strong>Net profit:</strong> @PriceFormatter.FormatPnL(pm.TotalPnL)</p>
                         @if (pr.RulesUsed == FillRules.TradingView)
                         {
-                            <p style="margin:2px 0;"><strong>Max drawdown, as TradingView measures it:</strong> @pm.MaxDrawdown.ToString("P2")@(double.IsNaN(pr.MaxDrawdownAmount) ? "" : $", {pr.MaxDrawdownAmount:N2}")</p>
+                            <p style="margin:2px 0;"><strong>Max drawdown, as TradingView measures it:</strong> @((pm.MaxDrawdown * 100).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)) percent@(double.IsNaN(pr.MaxDrawdownAmount) ? "" : $", or {pr.MaxDrawdownAmount:N2} in money")</p>
                         }
                         else
                         {

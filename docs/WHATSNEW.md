@@ -16,7 +16,7 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   strategies, the drawdown is the terminal's, measured at each bar's close, as before.
 - **Backtests say when they sized from notional equity.** When a Builder strategy risks a percent
   per trade, the backtest sizes those trades from the strategy's notional equity, not the starting
-  capital. The Results now say so, for example "Sized from notional equity 10,000."
+  capital. The Results now say so, for example "Trades were sized from the strategy's own account size, 10,000, not from Starting Capital."
 - **The status line wraps.** A long message at the bottom of the screen now wraps onto a second line
   instead of being cut off.
 - **A first visit opens Bitcoin.** With no saved session, the chart opens on Bitcoin against the

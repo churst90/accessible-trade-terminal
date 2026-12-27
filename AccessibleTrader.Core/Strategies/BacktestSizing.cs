@@ -7,7 +7,7 @@ namespace AccessibleTrader.Core.Strategies;
 /// <summary>
 /// What a backtest sized its trades from. An entry that risks a percent of equity is sized from the
 /// strategy's notional equity in a backtest, not from the backtest's starting capital, so the Results
-/// say so: "Sized from notional equity 10,000." (Cody, 2026-12-27). A fixed size, a fixed cash risk and
+/// say so: "Trades were sized from the strategy's own account size, 10,000, not from Starting Capital." (Cody, 2026-12-27). A fixed size, a fixed cash risk and
 /// a percent-of-equity position (sized from the run's own equity) need no such line.
 /// </summary>
 public static class BacktestSizing
@@ -22,8 +22,8 @@ public static class BacktestSizing
         _ => null,
     };
 
-    /// <summary>The Results line: "Sized from notional equity 10,000.", the number as the outline writes it.</summary>
-    public static string Line(double equity) => $"Sized from notional equity {AlertDescriptions.FormatForSpeech(equity)}.";
+    /// <summary>The Results line: "Trades were sized from the strategy's own account size, 10,000, not from Starting Capital.", the number as the outline writes it.</summary>
+    public static string Line(double equity) => $"Trades were sized from the strategy's own account size, {AlertDescriptions.FormatForSpeech(equity)}, not from Starting Capital.";
 
     private static bool RisksPercent(StrategyOutline outline, OutlineEntry entry) =>
         entry.PercentOfEquity == null

@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 - **Four small items Cody approved for 2.20** (2026-12-27; not deployed, not heard). One commit
   on branch `small-220`. (1) **Drawdown under TradingView's rules.** A Pine backtest run under
   TradingView's fill rules now shows and says TradingView's own max drawdown: the Results line reads
-  "Max drawdown, as TradingView measures it: 5.00%, 50.00" (percent, then the money amount) and the
+  "Max drawdown, as TradingView measures it: 5.00 percent, or 50.00 in money" (percent, then the money amount) and the
   spoken summary ends "maximum drawdown 5.0 percent, as TradingView measures it." The figure is
   `strategy.max_drawdown_percent` from the simulated broker, which marks the account at every point
   of each bar's path, so a dip inside a bar counts. Runs under the terminal's rules (and every
@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
   "including open trades" as before. One drawdown number per run. `PineBacktestReport` gained
   `MaxDrawdownAmount` (NaN under terminal rules). (2) **Sized from notional equity.** A Builder
   backtest whose risk-percent entries were sized from the strategy's notional equity (not the
-  backtest's starting capital) says so under its Results: "Sized from notional equity 10,000."
+  backtest's starting capital) says so under its Results: "Trades were sized from the strategy's own account size, 10,000, not from Starting Capital."
   (`BacktestSizing`, set by the coordinator from the instance the backtest ran, so the SDK's released
   `BacktestResult` is unchanged). Entries sized by fixed quantity, cash risk, or percent of equity
   (which use the run's own equity) give no line. Caveat: a strategy run as a spec, not an outline,
@@ -43,7 +43,7 @@ All notable changes to this project will be documented in this file.
   Crypto / Bitstamp / BTC/USDT / 1d (BTC/USD since 2026-12-27, see the entry above), loaded, in every mode: `FirstVisitDefaults` is the one place, and
   `AppStartupService` step 10b calls `OpenFirstVisitChartAsync` only when nothing was resumed. If the
   venue is missing or lists no BTCUSDT, the Welcome screen stays and nothing is loaded. A chart opened
-  this way is said ("Opened BTC USDT on Bitstamp, daily chart. Press Alt+G for the Go bar to open
+  this way is said ("Opened BTC USD on Bitstamp, daily chart. Press Alt+G for the Go bar to open
   another."), and a first visit that cannot open it says "No chart is open. Press Alt+G for the Go
   bar to open one." (accessibility lead review; the guest notice now says "kept until you close the
   browser"). Caveats: a user

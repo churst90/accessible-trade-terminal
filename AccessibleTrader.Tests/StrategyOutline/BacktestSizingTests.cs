@@ -15,7 +15,7 @@ namespace AccessibleTrader.Tests.StrategyOutlineTests;
 
 /// <summary>
 /// A backtest sizes risk-percent trades from the strategy's notional equity, not the backtest's
-/// starting capital, so the Results say "Sized from notional equity 25,000." (Cody, 2026-12-27). The
+/// starting capital, so the Results say "Trades were sized from the strategy's own account size, 25,000, not from Starting Capital." (Cody, 2026-12-27). The
 /// coordinator says which strategies did, from the instance the backtest ran.
 /// </summary>
 public sealed class BacktestSizingTests : IDisposable
@@ -68,7 +68,7 @@ public sealed class BacktestSizingTests : IDisposable
     public async Task A_risk_percent_strategy_is_sized_from_its_notional_equity()
     {
         Assert.Equal(25000, await SizedFrom(Golden(RiskPercent)));
-        Assert.Equal("Sized from notional equity 25,000.", BacktestSizing.Line(25000));
+        Assert.Equal("Trades were sized from the strategy's own account size, 25,000, not from Starting Capital.", BacktestSizing.Line(25000));
     }
 
     [Fact]

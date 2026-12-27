@@ -60,4 +60,24 @@ public class StatusBarWrapsTests
         Assert.False(Has(text, "overflow", @"(hidden|clip)"));
         Assert.False(Has(text, "text-overflow", @"[^;]+"));
     }
+
+    [Fact]
+    public void The_shell_follows_the_visible_window_and_the_chart_is_the_flexible_child()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AccessibleTrader.slnx")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        foreach (var project in new[] { "AccessibleTrader.BlazorClient", "AccessibleTrader.WebHost" })
+        {
+            string css = File.ReadAllText(Path.Combine(dir!.FullName, project, "wwwroot", "app.css"));
+            string shell = Rule(css, ".app-container");
+            Assert.True(Has(shell, "height", "100vh"), project + ": keep 100vh as the fallback");
+            Assert.True(Has(shell, "height", "100dvh"), project + ": 100dvh keeps the page inside a phone's visible window");
+            Assert.True(shell.IndexOf("100vh", StringComparison.Ordinal) < shell.IndexOf("100dvh", StringComparison.Ordinal),
+                project + ": the fallback line must come before the dvh line");
+        }
+        string layout = File.ReadAllText(Path.Combine(dir!.FullName, "AccessibleTrader.BlazorClient.Components", "Layout", "MainLayout.razor"));
+        Assert.Matches(@"<main role=""main""[^>]*style=""flex: 1 1 0;", layout);
+    }
 }

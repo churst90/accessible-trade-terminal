@@ -77,6 +77,10 @@ html, body {
        chart's floor pushes the flex content past it and the container scrolls. Measured, not
        reasoned — the first attempt used min-height and the browser test caught the clipping. */
     height: 100vh;
+    /* dvh follows the visible window on a phone, where 100vh is taller than the screen once the
+       address bar shows; browsers without it keep the 100vh line above. The chart (main) is the
+       flexible child, so a status line that wraps takes its room from the chart. */
+    height: 100dvh;
     overflow-y: auto;
     display: flex;
     flex-direction: column;

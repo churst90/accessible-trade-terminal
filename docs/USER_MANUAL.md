@@ -5680,11 +5680,12 @@ later half of the loaded data, and **Clear range** removes them. Press **Run Bac
 It runs with take-profit, stop and volume-profile replay on. A status line says how it went.
 The size of each trade comes from the strategy itself; Starting Capital is the account balance
 that percent-of-equity sizing, return and drawdown are measured from, and the field says so.
-A strategy that risks a percent of equity per trade is sized from its own notional equity
-(the outline's "Notional equity: 10,000"), not from Starting Capital, so a backtest sizes it the
-same way however much capital you enter; the Results then add a line saying so, for example
-"Sized from notional equity 10,000."
-The Results show Trades, Win Rate, Total P&L, "Max Drawdown, including open trades" (a loss
+A strategy that risks a percent of equity per trade is sized from its own notional equity, which
+is the account size written in the strategy's own outline ("Notional equity: 10,000"), not from
+Starting Capital, so a backtest sizes it the same way however much capital you enter; the Results
+then add a line saying so, for example
+"Trades were sized from the strategy's own account size, 10,000, not from Starting Capital."
+The Results show Trades, Win Rate, Total P&L, "Max drawdown, including open trades" (a loss
 still open at a bar's close counts), Sharpe Ratio and Bars used
 (warm-up, evaluated, and one close-out bar). A drawdown limit in the outline ("close everything
 and take no more entries for good") counts closed equity only, as TradingView's
@@ -5762,7 +5763,7 @@ A script can read its own results while it runs, as on TradingView: `strategy.ma
 `strategy.avg_*` values, each trade's `max_runup`, `max_drawdown` and `profit_percent`, and the rest
 of `strategy.*`. Under TradingView's fill rules they are measured as TradingView measures them, and
 the Results' **Max drawdown** is TradingView's own, `strategy.max_drawdown_percent` and then the amount:
-"Max drawdown, as TradingView measures it: 5.00%, 50.00". TradingView counts a dip inside a bar
+"Max drawdown, as TradingView measures it: 5.00 percent, or 50.00 in money". TradingView counts a dip inside a bar
 while a trade is open. Under the terminal's fill rules it is the terminal's measure, taken at each
 bar's close: "Max drawdown, including open trades", and the sentence ends "including open trades".
 `close_entries_rule` "FIFO" (the default) and "ANY" are both followed.
@@ -6939,7 +6940,7 @@ analyst, plugins and updates.
 **As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
 tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against the US dollar (BTC/USD) on Bitstamp, daily, and puts focus on
 it. You hear one sentence: which chart opened, that Alt+G opens another, that you are a guest,
-how long your setup is kept, and that F12 opens Settings, where you can sign in. The Go bar names
+how long your setup is kept (until you close the browser, or after 2 hours with no tab open), and that F12 opens Settings, where you can sign in. The Go bar names
 a venue that only the desktop app offers: "Coinbase is not on the website. Use the desktop app
 for it." Your setup is kept
 for that visit: a reload or a second tab keeps it, and a reload puts focus back on the chart. Closing your browser ends the visit, and the

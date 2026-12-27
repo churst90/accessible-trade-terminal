@@ -248,7 +248,7 @@ public class StrategiesPineTabTests
         // Run under TradingView's rules, so the drawdown is TradingView's own, with its money figure.
         Assert.EndsWith("as TradingView measures it.", said);
         Assert.Equal(said, r.Cut.Find("#strategies-pine-bt-status").TextContent.Trim());
-        Assert.Matches(@"Max drawdown, as TradingView measures it:</strong> \d+\.\d\d ?%, \d[\d,]*\.\d\d", r.Cut.Markup);
+        Assert.Matches(@"Max drawdown, as TradingView measures it:</strong> \d+\.\d\d percent, or \d[\d,]*\.\d\d in money", r.Cut.Markup);
         Assert.DoesNotContain("including open trades", r.Cut.Markup);
         Assert.Contains("0.01, estimated from the chart's prices", r.Cut.Markup);
         Assert.Contains("Fill rules used:</strong> TradingView's", r.Cut.Markup);
@@ -340,7 +340,7 @@ public class StrategiesPineTabTests
 
         cut.Find("[role=option]").Click();
         cut.Find("#strategies-run-backtest").Click();
-        cut.WaitForAssertion(() => Assert.Contains("Max Drawdown, including open trades:</strong> 6.10%", cut.Markup.Replace(" %", "%")));
+        cut.WaitForAssertion(() => Assert.Contains("Max drawdown, including open trades:</strong> 6.10%", cut.Markup.Replace(" %", "%")));
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public class StrategiesPineTabTests
 
         cut.Find("[role=option]").Click();
         cut.Find("#strategies-run-backtest").Click();
-        cut.WaitForAssertion(() => Assert.Equal("Sized from notional equity 10,000.", cut.Find("#strategies-bt-sized-from").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("Trades were sized from the strategy's own account size, 10,000, not from Starting Capital.", cut.Find("#strategies-bt-sized-from").TextContent.Trim()));
 
         stub.SizedFromNotional = null;
         cut.Find("#strategies-run-backtest").Click();
