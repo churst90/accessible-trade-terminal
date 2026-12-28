@@ -37,10 +37,16 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   migration `MarketsPreferences` ran at start.
 - Settings added: `Accounts__Guests=true`, `Hosted__LiveSettingsFile` (the Pine limits Cody accepted, in
   `/etc/accessible-trader-terminal.live.json`), `Markets__EiaKey`. A 4 GB swap file, swappiness 10.
-  **`Markets__Refresh` is NOT on**: support@accessibletrader.com still refuses mail ("Relay access denied"
-  from all three NameSilo servers), and the SEC writes there before blocking, so every market figure on the
-  site says "not available right now" until it is. Until then the public `/terminal/api/markets` shows
-  nginx's "terminal unavailable" page, because the app answers 503 and nginx replaces every 503.
+  `Markets__Refresh` waited for support@accessibletrader.com to take mail (the SEC writes there before
+  blocking). NameSilo's three servers answered "Relay access denied" until 22:23 UTC and 250 from 22:33;
+  **`Markets__Refresh=true` went on at 22:33 UTC** (env backed up as `terminal.env.before-refresh`), 0
+  restarts, 0 error lines, healthz 200. First answers: the daily figures 22 of 22, the crypto summary,
+  106 headlines, 5 filings (Broadcom and Oracle and Costco reports, two Coca-Cola and Johnson & Johnson
+  leadership changes), and at 22:52 the Twelve Data prices at the 28 December close (12 companies, 4
+  index funds, 11 sector funds, 6 commodity funds, spot gold; 34 credits, one every 15 seconds, so a
+  round takes about 8.5 minutes). The live calendar check passed (no cell spills, columns aligned at
+  1280/640/320 px and 100/200/400% text). Not checked: opening the five filings and EDGAR's
+  `type=10-Q` list (one SEC request a day, already used).
 - The demo service is stopped and disabled. Both sites send `/chart/` and `/app/` to `/terminal/`.
 - The website: the 2.20.0 and markets pages (45 files), the FAQ and nav rows, the nav's Chart renamed
   Terminal, and the site and email-list name **Accessible Trader** (Cody: "change the name when you deploy

@@ -73,13 +73,11 @@ a step list (`att-website-prep/2.20.0/DEPLOY.md` next to this repository's folde
 
 At the release (with Cody's go, together with the VPS):
 - [x] Deployed 2026-12-28 21:51 UTC by `DEPLOY.md` (CHANGES 2.20.0, "Deployed"). Left from it:
-- [ ] **Turn the markets data on** (`Markets__Refresh=true` in `/etc/accessible-trader-terminal.env`, then
-  restart the terminal) once support@accessibletrader.com takes mail: at 22:00 UTC all three NameSilo
-  servers still answered "Relay access denied" (the DNS is right; the forward itself is set in NameSilo's
-  Email & Forwarding page, which Cody was pointed to). Until then every market figure says "not available
-  right now". After it: the filings' first hour, the stocks `headline`, the day's credits, and
-  `node check-calendar-cells.mjs 9333 https://accessibletrader.com/calendar <dir>` (its alignment check
-  needs the tables, so it could not run at the deploy).
+- [x] **Turn the markets data on**: support@ took mail from 22:33 UTC and `Markets__Refresh=true` went on
+  at 22:33 (CHANGES 2.20.0, "Deployed"). Every feed answered; the live calendar check passed.
+- [ ] Open the five live filings and check that EDGAR's `type=10-Q` list holds only 10-Qs (needs SEC
+  requests; not done on 2026-12-28, whose one request was used). Watch the first trading day's Twelve
+  Data credits (expected 230 to 270 of 800).
 - [ ] If a download row is ever pinned to an older version (`'ver'` in `includes/download.php`), add a
   sentence to its "What it is" cell saying it was not rebuilt for this release (accessibility lead,
   2026-12-28: the small "v2.19.0" tag is easy to miss).
@@ -265,8 +263,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     support@accessibletrader.com to his inbox at the domain's host BEFORE the release (send a test
     mail to it); the address stays as it is in the code. Set up at NameSilo 2026-12-28, but the domain
     had NO MX record when checked (20:23 UTC, Google and Cloudflare resolvers, authoritative dnsowl):
-    forwarding cannot work until NameSilo's forwarding MX records are in; re-check, then mail support@. Once it forwards, the statement can name it
-    again beside the contact form.
+    forwarding cannot work until NameSilo's forwarding MX records are in. **Works from 2026-12-28 22:33
+    UTC** (all three NameSilo servers accept support@; Cody to send a test from a non-Gmail address).
+    The statement can now name it again beside the contact form.
   - **The filings live**: never fetched for real (the day's one EDGAR request was the fixture).
     After the release's first hour, check five lines, each opening its filing, and that `type=10-Q`
     returns only 10-Qs (assumed, not seen).
@@ -372,7 +371,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   Brent 93.05). Saved outside the repo; still to do: record it as `eia_spot.json` in place of the
   hand-made fixture, and re-read the EIA's reuse terms.
 - [x] `Markets__EiaKey` is in the server's environment (2026-12-28); it does nothing until
-  `Markets__Refresh=true` (above, waiting on support@).
+  `Markets__Refresh=true`, which went on 2026-12-28 22:33 UTC.
 - [ ] The Chicago Fed's index in section 6 if it agrees.
 - [ ] The five market pages and the `/markets` hub: Core (`MarketsMarketPages`, `ecb-exr`) and the
   site files built 2026-12-27 in `att-website-prep/markets/prototype/` (`includes/market.php`, one
