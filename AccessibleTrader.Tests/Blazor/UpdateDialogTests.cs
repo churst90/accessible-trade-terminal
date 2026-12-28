@@ -64,6 +64,7 @@ public sealed class UpdateDialogTests : IDisposable
     public void Dispose()
     {
         UpdateDialog.KeyGuard = TimeSpan.FromMilliseconds(400);
+        UpdateDialog.ChartWaitLimit = TimeSpan.FromSeconds(15);
         _ctx.Dispose();
         _key.Dispose();
         try { Directory.Delete(_root, true); } catch (IOException) { }
@@ -150,6 +151,50 @@ public sealed class UpdateDialogTests : IDisposable
         Render();
         Thread.Sleep(200);
         Assert.Single(Said(), x => x == "Accessible Trader 2.18.0 is installed.");
+    }
+
+    /// <summary>A chart that is still loading when the window first renders, as a restarted session's is.</summary>
+    private System.Reactive.Subjects.BehaviorSubject<AccessibleTrader.Sdk.Models.WorkspaceState> LoadingChart()
+    {
+        var states = new System.Reactive.Subjects.BehaviorSubject<AccessibleTrader.Sdk.Models.WorkspaceState>(
+            AccessibleTrader.Sdk.Models.WorkspaceState.Initial with { InitStatus = AccessibleTrader.Sdk.Models.InitializationStatus.Loading });
+        var store = Substitute.For<IWorkspaceStore>();
+        store.StateStream.Returns(states);
+        _ctx.Services.AddSingleton(store);
+        return states;
+    }
+
+    [Fact]
+    public async Task The_installed_sentence_waits_for_the_reopened_chart_whose_Ready_interrupts()
+    {
+        // tools/update-e2e, 2026-12-28: "BTCUSD on Bitstamp, 1d. Ready." is said with interrupt
+        // and came after the sentence, which was cut off before it was heard.
+        await new UpdateStateStore(new Paths(P("data"))).MutateAsync(s => UpdateRules.HandingOver(s, Running));
+        await Known(check: false);
+        var chart = LoadingChart();
+
+        var cut = Render();
+        Thread.Sleep(300);
+        Assert.DoesNotContain("Accessible Trader 2.18.0 is installed.", Said());
+
+        chart.OnNext(chart.Value with { InitStatus = AccessibleTrader.Sdk.Models.InitializationStatus.Ready });
+        Assert.True(SpinWait.SpinUntil(() => Said().Contains("Accessible Trader 2.18.0 is installed."), TimeSpan.FromSeconds(5)));
+        chart.OnNext(chart.Value with { InitStatus = AccessibleTrader.Sdk.Models.InitializationStatus.Loading });
+        chart.OnNext(chart.Value with { InitStatus = AccessibleTrader.Sdk.Models.InitializationStatus.Ready });
+        Thread.Sleep(200);
+        Assert.Single(Said(), x => x == "Accessible Trader 2.18.0 is installed.");
+    }
+
+    [Fact]
+    public async Task The_installed_sentence_is_said_anyway_when_the_chart_never_finishes_loading()
+    {
+        UpdateDialog.ChartWaitLimit = TimeSpan.FromMilliseconds(300);
+        await new UpdateStateStore(new Paths(P("data"))).MutateAsync(s => UpdateRules.HandingOver(s, Running));
+        await Known(check: false);
+        LoadingChart();
+
+        Render();
+        Assert.True(SpinWait.SpinUntil(() => Said().Contains("Accessible Trader 2.18.0 is installed."), TimeSpan.FromSeconds(5)));
     }
 
     [Fact]

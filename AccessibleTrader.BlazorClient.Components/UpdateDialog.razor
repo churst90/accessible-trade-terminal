@@ -19,7 +19,9 @@
 @using AccessibleTrader.Core.Services.Accessibility
 @using AccessibleTrader.Core.Services.Input
 @using AccessibleTrader.Core.Services.Updates
+@using AccessibleTrader.Sdk.Models
 @using Microsoft.Extensions.DependencyInjection
+@using System.Reactive.Linq
 @inject IServiceProvider Services
 
 @if (_isVisible && _offer != null)
@@ -106,6 +108,7 @@
     private ModalStack? _modals;
     private IEarconService? _earcons;
     private IDisposable? _attached;
+    private IDisposable? _afterUpdate;
     private DotNetObjectReference<UpdateDialog>? _self;
 
     private UpdateOffer? _offer;        // the one shown
@@ -151,7 +154,7 @@
     {
         if (_startupOffered || _updates is not { IsLoaded: true }) return;
         _startupOffered = true;
-        if (await _updates.TakeAfterUpdateNoticeAsync() is { } said) Say(said);
+        if (await _updates.TakeAfterUpdateNoticeAsync() is { } said) SayOnceTheChartIsOpen(said);
         if (_updates.OfferAtStartup() is { } o) await TryOpenAsync(o);
     }
 
@@ -319,6 +322,26 @@
         catch { /* focus is best-effort */ }
     }
 
+    /// <summary>How long the after-update sentence waits for the chart. Settable for the tests.</summary>
+    internal static TimeSpan ChartWaitLimit = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// The after-update sentence, once the chart the session reopened has loaded or failed (at most
+    /// <see cref="ChartWaitLimit"/> later). The chart's "BTCUSD on Bitstamp, 1d. Ready." interrupts,
+    /// and since the first-visit work it comes after this window's first render, so the sentence
+    /// said at once was cut off before it was heard (tools/update-e2e, 2026-12-28).
+    /// </summary>
+    private void SayOnceTheChartIsOpen(string sentence)
+    {
+        if (Services.GetService<IWorkspaceStore>() is not { } store) { Say(sentence); return; }
+        _afterUpdate = store.StateStream
+            .Select(s => s.InitStatus)
+            .Where(s => s is InitializationStatus.Ready or InitializationStatus.Error)
+            .Take(1)
+            .Timeout(ChartWaitLimit, Observable.Return(InitializationStatus.Ready))
+            .Subscribe(_ => InvokeAsync(() => Say(sentence)));
+    }
+
     private void Say(string sentence) =>
         EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, sentence, Interrupt: false,
             Channel: SpeechChannel.Interface));
@@ -335,6 +358,7 @@
     public override void Dispose()
     {
         _attached?.Dispose();
+        _afterUpdate?.Dispose();
         if (_updates != null) _updates.Changed -= OnUpdatesChanged;
         if (_modals != null) _modals.Changed -= OnModalsChanged;
         try { _ = JSRuntime.InvokeVoidAsync("accessibleTrader.updateUnwatch").AsTask(); } catch { }
