@@ -456,8 +456,12 @@ Not used, and why:
 on it", from the key the terminal already caches, shared by the site and the terminal). Its pricing
 page calls the free plan "Internal non-display usage" and its terms (2.3(l)) rule out commercial use
 on it. Cody accepted the risk ("the site does not get enough traffic"); a paid plan is the way out if
-Twelve Data objects. What the server does (`MarketsStocks`, `MarketsStocksFetcher`,
-`MarketsStocksService`):
+Twelve Data objects. **The chart in the browser too** (Cody, 2026-12-28, now that guests open it:
+"until it gains traction it will be for personal use, so can we just use that 12 data data? the
+chart would be broken and useless otherwise"): the hosted terminal keeps the free key for its stock
+and forex charts, the same accepted risk. CoinGecko's free plan (non-commercial) is the same case and
+is taken as the same decision unless Cody says otherwise. What the server does (`MarketsStocks`,
+`MarketsStocksFetcher`, `MarketsStocksService`; 34 symbols since the commodity funds and spot gold):
 - 27 symbols, one `/quote` request each (the batch form is not documented): SPY, QQQ, DIA, IWM; the
   eleven SPDR sector funds; Apple, Microsoft, Nvidia, Amazon, Alphabet, Meta, Tesla, Broadcom, AMD,
   Netflix, Palantir and MicroStrategy (twelve companies since 2026-12-28, latest: Cody named Apple,
@@ -1010,10 +1014,14 @@ Forex and Bonds everywhere markets are listed (the Markets nav, the footer, the 
 for you, `MarketsMarketPages.Ids`, `MarketsNews.Markets`).
 - **Prices:** six funds from Twelve Data in the same hourly check as the stocks and indices
   (`MarketsStocks.Commodity`): GLD (gold), SLV (silver), USO (oil), UNG (natural gas), CPER (copper),
-  DBA (farm goods); 33 credits a check. The heading counts them ("4 of 6 commodity funds are up so
-  far on 28 December 2026"; one fund is named), then the strongest and weakest, the as-of time, and
-  a "Commodity funds" table. Gold and silver themselves are not shown: whether Twelve Data's free
-  plan gives XAU/USD is unchecked (no key here).
+  DBA (farm goods), and spot gold, `XAU/USD` (`MarketsStocks.Spot`, Cody 2026-12-28: "Yes to one
+  more 12 data check"); 34 credits a check. The heading counts the funds ("4 of 6 commodity funds are
+  up so far on 28 December 2026"; one fund is named); then the strongest and weakest, the as-of
+  time, gold at its own time last, so the sentence under the heading is about the funds it counts
+  ("Gold was $3,587.17 a troy ounce at 1:38 p.m. US Eastern (18:38 UTC), down 1.3% on the day.",
+  naming its day when it is ahead of the funds', left out when it is older), and a "Commodity funds"
+  table (gold is in no table). No spot
+  silver: the free plan refuses `XAG/USD` (live 2026-12-28; the Grow plan has it).
 - **Oil:** the EIA's daily WTI and Brent spot prices from the daily snapshot, each with its own day
   ("WTI crude oil rose to $81.20 a barrel on 24 December 2026, up 1.5% from the day before.";
   Brent on the same day says "on the same day"), then

@@ -402,7 +402,7 @@ namespace AccessibleTrader.WebHost.Services
     /// The stocks and indices pages' prices from Twelve Data (MarketsStocksFetcher): looks every five
     /// minutes and asks only when the pages were read in the last hour and the saved prices are due: none
     /// yet; older than <see cref="EveryOpen"/> while regular trading is on; or from before the last close
-    /// (20 minutes after it, for the closing prices to settle). About 33 credits a check, so a busy trading
+    /// (20 minutes after it, for the closing prices to settle). About 34 credits a check, so a busy trading
     /// day costs some 230 to 270 of the key's 800 and a quiet one none. Never logs a request: its address holds the key.
     /// </summary>
     public sealed class MarketsStocksService : MarketsPollingService

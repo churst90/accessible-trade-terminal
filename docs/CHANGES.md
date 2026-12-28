@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: spot gold on the Commodities page** (2026-12-28, Cody: "Yes to one more 12 data check").
+  The hourly Twelve Data check asks for `XAU/USD` too (`MarketsStocks.Spot`), so a check is 34 credits
+  (was 33). After the funds' sentences (the heading above them counts the funds, so the gold sentence
+  follows them; the accessibility lead) comes the gold price at its own time: "Gold was $3,587.17 a
+  troy ounce at 1:38 p.m. US Eastern (18:38 UTC), down 1.3% on the day." Gold trades nearly around the clock, so its quote can be
+  a day ahead of the funds' (Monday morning before the US open), and then the sentence names its day;
+  a gold quote from a day older than the funds' is left out. It is in no table (it is not a fund). The
+  page's lead starts "Today's gold price" (and is shorter, 155 characters, as the page's description), the credit says "Gold and fund prices from Twelve Data", and
+  `/sources` lists the gold price. No spot silver: the free plan refuses `XAG/USD` ("available starting
+  with the Grow or Venture plan", live 2026-12-28). 1 new test against the live answer's shape; 9
+  sabotages red in Debug and Release (one puts gold back first). NOT heard by Cody, NOT deployed.
+
+- **Website: the accessibility statement** (2026-12-28, Cody: "I test with NVDA, Orca, voiceover and
+  talkback"; "support@ isn't a real address"): the testing list names NVDA on Windows, Orca on Linux,
+  VoiceOver on Apple devices and TalkBack on Android; "Report a problem" points to the contact form
+  only (support@accessibletrader.com was never a mailbox).
+
 - **Website: a Commodities page** (2026-12-28, Cody: "I saw gold under the forex heading which I
   wasn't expecting"; "implement the commodities page"). `/commodities`, "Commodities: gold, silver,
   oil and gas prices and news", between Forex and Bonds in the Markets nav, the footer, the home
@@ -20,8 +37,8 @@ All notable changes to this project will be documented in this file.
   (`MarketsNewsSource.Split`, `MarketsNews.MarketOf`), five newest for each market. **Hours:** the
   funds keep US stock hours and closed days; futures nearly around the clock Sunday evening to Friday
   afternoon US Eastern, spot gold and silver nearly so on weekdays. A purple accent (7.1:1 light,
-  7.8:1 dark) and a stacked-bars icon. Gold and silver are funds only: whether Twelve Data's free plan
-  gives spot XAU/USD is unchecked (no key here). 3 new tests; 30 sabotages red in Debug and Release (gold, silver and oil words each pinned
+  7.8:1 dark) and a stacked-bars icon. Gold and silver are funds only (spot gold added the same day,
+  above). 3 new tests; 30 sabotages red in Debug and Release (gold, silver and oil words each pinned
   after "gold" alone stayed green).
   NOT heard by Cody, NOT deployed.
 

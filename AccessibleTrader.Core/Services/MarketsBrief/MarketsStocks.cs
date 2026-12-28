@@ -51,7 +51,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// </summary>
     public static class MarketsStocks
     {
-        public const string Fund = "fund", Sector = "sector", Company = "company", Commodity = "commodity";
+        public const string Fund = "fund", Sector = "sector", Company = "company", Commodity = "commodity", Spot = "spot";
 
         /// <summary>The S&amp;P 500 fund: it sets the day, and the indices page leads with it. Without its answer nothing is saved.</summary>
         public const string Lead = "SPY";
@@ -59,8 +59,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         /// <summary>
         /// What is asked for, in the order the pages show it: the four index funds, the eleven SPDR sector
         /// funds, twelve US companies people follow most (the biggest, and Cody's examples) and six commodity
-        /// funds (the commodities page: no spot gold or silver, which the free plan is not known to give).
-        /// 33 Twelve Data credits a check (one a symbol).
+        /// funds and spot gold (the commodities page; the free plan answers XAU/USD but not XAG/USD, checked
+        /// live 2026-12-28, so no spot silver). 34 Twelve Data credits a check (one a symbol).
         /// </summary>
         public static readonly IReadOnlyList<MarketsStockListing> Listings = new MarketsStockListing[]
         {
@@ -97,6 +97,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             new("UNG", "Natural gas fund", Commodity),
             new("CPER", "Copper fund", Commodity),
             new("DBA", "Farm goods fund", Commodity),
+            new("XAU/USD", "Gold", Spot),
         };
 
         /// <summary>
@@ -188,6 +189,16 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             var commoditiesSentences = new List<string>();
             if (commodities.Count > 1) commoditiesSentences.Add(Capital(Extremes(commodities, s => "the " + Lower(s.Listing.Name))) + ".");
             if (commodities.Count > 0) commoditiesSentences.Add(asOf);
+            // Spot gold after the funds (the heading above them counts the funds; the accessibility lead,
+            // 2026-12-28), at its own time and day: it trades nearly around the clock, so it can be a day
+            // ahead of the funds (Monday morning, before the US open) but is never left from an older day.
+            var gold = Listings.First(l => l.Group == Spot);
+            if (quotes.FirstOrDefault(q => q.Symbol == gold.Symbol && q.Day >= day) is { } spot)
+            {
+                string on = spot.Day == day ? "" : " on " + MarketsWords.Date(spot.Day);
+                commoditiesSentences.Add($"Gold was {Price(spot.Price)} a troy ounce at {MarketsWords.Time(spot.AsOfUtc, spot.Day)}{on},"
+                    + $" {MarketsCrypto.Move(spot.ChangePercent)} on the day.");
+            }
 
             return new MarketsStocksSummary(
                 lead.AsOfUtc,

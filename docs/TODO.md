@@ -75,7 +75,7 @@ At the release (with Cody's go, together with the VPS):
 - [ ] Deploy by `DEPLOY.md`: chart proxy and the `/terminal/` and `/app/` redirects in both vhosts,
   `Accounts__Guests=true`, readiness on `/chart/healthz`, stop and disable `accessible-trader-demo`,
   site files, FAQ rows 9 and 12 and the nav, then `llms-full.txt` and docs, `latest.json` last.
-- [ ] Hear: the first-visit greeting (one sentence after load, focus on the chart; does the
+- [x] Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the first-visit greeting (one sentence after load, focus on the chart; does the
   chart's focus announcement cut it off?), a reload (focus on the chart, no double speech), F12 > General >
   Account as a guest and signed in, the "guest chart is full" sign-in page, `PROV coinbase` in the Go
   bar on the website.
@@ -102,7 +102,7 @@ branch `pine-web`, not pushed, not deployed, not heard). See CHANGES. Done: Trad
 spoken errors (500 ms of processor time a bar, 40 different requests, 64 plot counts, 1,000,000
 characters of text, 50,000 map pairs, 10,000 polyline points, too-big matrix products refused), 128 MB
 a script, counted, on the desktop too; the shared turns (6 history runs at once, one per visitor, round
-in turn, 20 history runs a minute per script, live updates never wait); 50 saved, 200 KB each, 5
+in turn, 20 history runs a minute per script (Cody 2026-12-28: "Pine limit is fine"), live updates never wait); 50 saved, 200 KB each, 5
 running per visitor; `Pine:Enabled` and the memory watchdog (`Pine:PauseAboveMb`), all live from
 `Hosted:LiveSettingsFile`; guests' scripts kept for the visit only; the Pine-only dialog and toolbar
 button; Strategies, API Keys and the AI analyst say they are not on the website. Requests from a
@@ -110,7 +110,7 @@ script go through `DataService`, so on the website they use the shared bar cache
 website.
 Full Release run 2026-12-27 after the guard fixes: 16788 of 16789; the one failure, `ReconnectingWebSocketBehaviourTests.A_ping_that_gets_through_resets_the_count`, hit its 20 s limit under load, is untouched by this branch, and passed 5 of 5 alone in Release.
 - [ ] Deploy step 3a (live settings file) and 3b (swap file) in `DEPLOY.md`, at the release.
-- [ ] Hear: the Pine Script indicators window as a guest and signed in, the guest note and the
+- [x] Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the Pine Script indicators window as a guest and signed in, the guest note and the
   one-time sentence on the first add, Alt+S on the website, and a "Waiting for the server" sentence.
 - [x] Load test and memory per visitor: 10 visitors on a local hosted server added 65 MB (88 MB after
   settling), about 9 MB each, so `Accounts:MaxGuests` stays 40; memory is not what limits it.
@@ -243,15 +243,19 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   company filings, `/macro` (301 from `/big-picture`), `/accessibility`, five feature groups,
   titles, the Listen hint. Waiting on:
   - **Cody's review** on the local preview before any push.
-  - **support@accessibletrader.com**: the statement and EDGAR's User-Agent name it, but the site
-    only ever published noreply@. Cody confirms it is a real, read mailbox (the SEC writes there
-    before blocking) or names another.
+  - **support@accessibletrader.com is not a mailbox** (Cody 2026-12-28: "I don't have any email
+    boxes set up for accessibletrader.com"). The statement now points to the contact form only. Still
+    named in EDGAR's User-Agent (`MarketsFilings.UserAgent`; the SEC writes there before blocking) and
+    `Accounts:SupportEmail`'s default (account emails, the forgot-password page). DECIDED (Cody
+    2026-12-28: "email, use free forwarding"): **Cody sets up free forwarding** of
+    support@accessibletrader.com to his inbox at the domain's host BEFORE the release (send a test
+    mail to it); the address stays as it is in the code. Once it forwards, the statement can name it
+    again beside the contact form.
   - **The filings live**: never fetched for real (the day's one EDGAR request was the fixture).
     After the release's first hour, check five lines, each opening its filing, and that `type=10-Q`
     returns only 10-Qs (assumed, not seen).
-  - **Which screen readers to name** in the statement's testing list: it says Orca on Linux; if
-    Cody tests with NVDA, JAWS or Narrator on Windows, add them; if not, say so under gaps (the
-    FAQ says the terminal is built for them).
+  - Screen readers in the statement's testing list: DONE 2026-12-28 (Cody: "I test with NVDA, Orca,
+    voiceover and talkback"); JAWS and Narrator are not named.
   - `layout.php`'s `<main role="main" aria-label="...">`: the role is redundant and the label
     repeats the title (accessibility lead, minor, every page; not changed here).
   - The statement's "Last reviewed" date and gaps list are kept by hand: update them when a gap
@@ -260,15 +264,16 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   see CHANGES): the `/markets` board, crypto summary and top ten, Fear and Greed, `/news` and the
   home page's Latest headlines, the forex dollar table, stock trading sessions, Bonds on the web
   chart. Waiting on:
-  - **Cody's decision on the chart's providers** before the release: Twelve Data (stocks, forex)
-    does not allow public display on its free plan, and CoinGecko's free plan is non-commercial.
-    Options: a paid Twelve Data plan, another source, or those markets on the desktop app only.
-    Mempool and DefiLlama: terms unclear.
+  - The chart's providers: DECIDED by Cody 2026-12-28 ("until it gains traction it will be for
+    personal use, so can we just use that 12 data data? the chart would be broken and useless
+    otherwise"): the free Twelve Data key stays on the website chart, risk accepted. CoinGecko's free
+    plan (non-commercial) is taken as the same decision unless he says otherwise. Mempool and
+    DefiLlama: terms unclear.
   - **The first live answers** (one request each, 2026-12-29 at the earliest; today's were used
     for the samples): CoinLore and alternative.me (the summary every ten minutes, keeps the old one
     on failure), the Fed and ECB feeds (hourly), FRED's five Treasury series on the hosted chart.
-  - **Cody hears** the home snapshot, `/crypto` and a market page's Latest news with H and 1 to 6; Listen's second line is now
-    a sine (ask him if it is better).
+  - Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the home snapshot, `/crypto` and a market page's Latest news with H and 1 to 6.
+    Still to ask: is Listen's second line better as a sine?
   - "What changed in the figures": moved to `/macro` when `/news` was retired (2026-12-28).
   - **Preview only, not a defect:** the home page's broad dollar index (120.00) and `/forex`'s
     (125.88) differ in the local preview because the sample generator makes up the macro figure;
@@ -287,7 +292,11 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Market snapshot, prices on `/stocks` and `/indices`, "terminal"** (Cody agreed 2026-12-28;
   built, see CHANGES and the design doc's "Market snapshot and terminal"). Waiting on:
   - **Cody's review** on the local preview (8154 visitor, 8157 signed in).
-  - **Cody: the address.** It stays `/chart/`; offer `/terminal/` with a 301 from `/chart/`.
+  - **The address** (Cody 2026-12-28: "keep /chart for backwards compatibility, if the stats show no
+    use of that url we can get rid of it later"; then: "I want /terminal everywhere and yes you have
+    it correct"). DECIDED: the terminal moves to `/terminal/` everywhere (path base, links, the
+    site's pages, nginx, the 2.20.0 deploy guide) and `/chart/` keeps working by forwarding to it,
+    dropped later if the stats show no use. NEXT, before the release; not built.
   - Which headlines: DECIDED 2026-12-28 (Cody: "use whichever ones fill the requirement"); built,
     see the next item.
   - **The first live Twelve Data answer:** DONE locally 2026-12-28 18:30 to 18:37 UTC with Cody's key
@@ -295,7 +304,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     33 of 33 answered, SPY answered, every field the reader needs was there, and the summary read "2 of
     12 US companies are up", "0 of 4 US index funds are up", "All 6 commodity funds are down so far on
     28 December 2026" (the natural gas fund down 11.94%). Still to see on the server after the release:
-    `/chart/api/markets` has `stocks` with a `headline`, and the day's credits (33 a check).
+    `/chart/api/markets` has `stocks` with a `headline`, and the day's credits (34 a check).
   - **Twelve Data's terms:** the free plan is "internal non-display usage"; Cody accepted the risk.
     A paid plan if Twelve Data objects.
   - **Deploy:** `TWELVEDATA_APIKEY` in the terminal's env beside `Markets__Refresh=true`; delete
@@ -307,7 +316,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     snapshot's one headline per market.
   - **Ask Cody:** MarketWatch's and CNBC's stories are kept only when they have the market's words;
     bonds has no bond-only feed (Fed, ECB, CNBC Finance); Yahoo's feeds point half their stories to
-    other sites, which are dropped. Better feeds if he knows any.
+    other sites, which are dropped. Better feeds: Cody knows none (2026-12-28), closed.
   - **The terms risk** (accepted by Cody): CoinDesk, The Block, Decrypt, FXStreet, MarketWatch, CNBC
     and Yahoo do not clearly allow this on a commercial site; the excerpt goes beyond a headline. The
     `/sources` Twelve Data terms link (`twelvedata.com/terms`) was not opened here.
@@ -317,11 +326,10 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Commodities page** (Cody 2026-12-28: "implement the commodities page"; built, CHANGES and
   the design doc's "Commodities page"). Waiting on:
   - Cody's review: DONE 2026-12-28 ("everything looks great now on the site").
-  - **Gold and silver are shown as funds** (GLD, SLV), not their own prices. Checked live 2026-12-28
-    with Cody's key: the free plan answers spot gold (`XAU/USD`, 3,587.17, "Gold Spot / US Dollar")
-    but refuses spot silver (`XAG/USD`: code 404, "available starting with the Grow or Venture plan").
-    A spot gold line could lead the page for one more credit a check; ask Cody.
-  - **Twelve Data credits:** 33 a check (was 27); watch the day's total after the release.
+  - Spot gold: BUILT 2026-12-28 (Cody: "Yes to one more 12 data check"; CHANGES), not heard. Silver
+    stays a fund (SLV): the free plan refuses `XAG/USD` ("available starting with the Grow or Venture
+    plan"). Still to see on the server: the first gold sentence from a real check.
+  - **Twelve Data credits:** 34 a check (was 27); watch the day's total after the release.
   - The FXStreet split reads only the title, from one day's sample (2026-12-28): a gold story whose
     title says none of the words stays on `/forex`.
   - Not built: the EIA's weekly oil stocks report in Coming up; wheat, corn, soybeans and coffee each
@@ -363,7 +371,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   picture's countries, watchlist, paper account, filings, research, the sign-up question.
   The sender must keep two promises the email page already makes: with no section chosen, no email is
   sent ("If you choose none, no email is sent."); on a quiet day, "Send nothing" sends nothing.
-- [ ] **Cody:** the Brevo API key and a postal address, before the email stage.
+- [ ] **Cody:** the Brevo API key, before the email stage (the postal address is given, 2026-12-28).
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 
@@ -445,8 +453,9 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. The listening ite
      in nano (with `sudo` if it will not save), add `BREVO_API_KEY=` and the key, no quotes. No restart.
      Check with `php /home/debian/att-mail/newsletter.php status` ("sending set up: yes"; it never
      prints the key).
-  3. **A postal address** for the foot of list emails (US CAN-SPAM; a PO box is fine). Tell me and it
-     goes in `site_settings.mail_postal_address`; until then `send` refuses.
+  3. A postal address: GIVEN by Cody 2026-12-28, "P.O. Box 399, Sprague River, OR 97639". It goes in
+     `site_settings.mail_postal_address` on the VPS at the release (VPS writes only then); until then
+     `send` refuses.
   4. **The 10-minute confirmation timer** (my install needed sudo and was refused): run
      `sudo cp /home/debian/att-mail/systemd/att-mail-confirm.* /etc/systemd/system/`,
      `sudo systemctl daemon-reload`, `sudo systemctl enable --now att-mail-confirm.timer`, or tell me I

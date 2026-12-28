@@ -32,10 +32,10 @@ public class MarketsStocksTests
         ["SPY"] = "0.81", ["QQQ"] = "1.12", ["DIA"] = "0.40", ["IWM"] = "-0.24",
         ["XLK"] = "1.53", ["XLE"] = "-0.92", ["XLU"] = "-0.31", ["XLRE"] = "0.04",
         ["AAPL"] = "-0.16", ["NVDA"] = "2.3",
-        ["GLD"] = "-0.42", ["USO"] = "2.1", ["UNG"] = "-1.38",
+        ["GLD"] = "-0.42", ["USO"] = "2.1", ["UNG"] = "-1.38", ["XAU/USD"] = "-1.25878",
     };
 
-    private static string PriceOf(string symbol) => symbol == "SPY" ? "612.4" : symbol == "AAPL" ? "1234.567" : "100";
+    private static string PriceOf(string symbol) => symbol switch { "SPY" => "612.4", "AAPL" => "1234.567", "XAU/USD" => "3587.1736", _ => "100" };
 
     private static List<MarketsStockQuote> Quotes(DateOnly day, DateTime lastQuote, Func<string, bool>? only = null)
         => MarketsStocks.Listings.Where(l => only?.Invoke(l.Symbol) ?? true)
@@ -147,11 +147,13 @@ public class MarketsStocksTests
         {
             "The strongest is the oil fund (USO), up 2.1%, and the weakest the natural gas fund (UNG), down 1.4%.",
             "Prices as of 10:59 a.m. US Eastern (15:59 UTC) on 28 December 2026, from Twelve Data.",
+            "Gold was $3,587.17 a troy ounce at 10:59 a.m. US Eastern (15:59 UTC), down 1.3% on the day.",
         }, s.CommoditiesSentences);
         Assert.Equal(new[] { "GLD", "SLV", "USO", "UNG", "CPER", "DBA" }, s.Commodities.Select(r => r.Symbol));
         Assert.Equal(new MarketsStockRow("GLD", "Gold fund", "$100.00", "down 0.4%"), s.Commodities[0]);
-        // The commodity funds are on no other page.
+        // The commodity funds are on no other page, and spot gold is in no table (it is not a fund).
         Assert.DoesNotContain(s.Funds.Concat(s.Sectors).Concat(s.Companies), r => s.Commodities.Any(c => c.Symbol == r.Symbol));
+        Assert.DoesNotContain(s.Funds.Concat(s.Sectors).Concat(s.Companies).Concat(s.Commodities), r => r.Symbol == "XAU/USD");
 
         var closed = MarketsStocks.Build(Quotes(day, LastQuote), new DateTime(2026, 12, 28, 21, 30, 0, DateTimeKind.Utc))!;
         Assert.Equal("4 of 6 commodity funds closed up on 28 December 2026", closed.CommoditiesHeadline);
@@ -164,6 +166,35 @@ public class MarketsStocksTests
         Assert.Null(none.CommoditiesHeadline);
         Assert.Empty(none.CommoditiesSentences);
         Assert.Empty(none.Commodities);
+    }
+
+    /// <summary>Twelve Data's answer for spot gold on the free plan, live 2026-12-28 (prices cut to the fields read).</summary>
+    private const string LiveGold = """{"symbol":"XAU/USD","name":"Gold Spot / US Dollar","exchange":"Physical Currency","datetime":"2026-12-28","timestamp":1798401600,"last_quote_at":1798483080,"close":"3587.1736","percent_change":"-1.25878","is_market_open":true}""";
+
+    [Fact]
+    public void Spot_gold_follows_the_commodity_funds_at_its_own_time_and_day_and_never_from_an_older_day()
+    {
+        var day = new DateOnly(2026, 12, 28);
+        var live = MarketsStocks.Read(LiveGold, "XAU/USD", out _)!;
+        Assert.Equal((3587.1736, -1.25878, day), (live.Price, live.ChangePercent, live.Day));
+        var funds = Quotes(day, LastQuote, x => x != "XAU/USD");
+        var s = MarketsStocks.Build(funds.Append(live).ToList(), Open)!;
+        Assert.Equal("Gold was $3,587.17 a troy ounce at 1:38 p.m. US Eastern (18:38 UTC), down 1.3% on the day.", s.CommoditiesSentences[^1]);
+        Assert.Equal(3, s.CommoditiesSentences.Count);
+        // After the funds close it is still "was ... at" its own time, never "closed".
+        var after = MarketsStocks.Build(funds.Append(live).ToList(), new DateTime(2026, 12, 28, 21, 30, 0, DateTimeKind.Utc))!;
+        Assert.Equal(s.CommoditiesSentences[^1], after.CommoditiesSentences[^1]);
+
+        // Monday morning before the US open: the funds' day is Thursday's, gold's Monday's, and it says so.
+        var thursday = new DateOnly(2026, 12, 24);
+        var monday = MarketsStocks.Build(Quotes(thursday, AfterClose, x => x != "XAU/USD").Append(live).ToList(), new DateTime(2026, 12, 28, 13, 0, 0, DateTimeKind.Utc))!;
+        Assert.Equal("Gold was $3,587.17 a troy ounce at 1:38 p.m. US Eastern (18:38 UTC) on 28 December 2026, down 1.3% on the day.", monday.CommoditiesSentences[^1]);
+
+        // Gold kept from an older check than the funds' day is left out; with no answer at all there is no sentence.
+        var old = MarketsStocks.Build(funds.Append(live with { Day = day.AddDays(-4) }).ToList(), Open)!;
+        Assert.DoesNotContain(old.CommoditiesSentences, x => x.Contains("Gold was", StringComparison.Ordinal));
+        Assert.Equal(2, old.CommoditiesSentences.Count);
+        Assert.DoesNotContain(MarketsStocks.Build(funds, Open)!.CommoditiesSentences, x => x.Contains("Gold was", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -211,13 +242,13 @@ public class MarketsStocksTests
             CancellationToken.None, (t, _) => { pauses.Add(t); return Task.CompletedTask; });
 
         Assert.True(lead);
-        Assert.Equal(33, fresh);
+        Assert.Equal(34, fresh);
         Assert.Equal(MarketsStocks.Listings.Select(l => l.Symbol), quotes.Select(q => q.Symbol));
         Assert.Equal(MarketsStocks.Listings.Select(l => l.Symbol), answer.Asked.Select(u => System.Web.HttpUtility.ParseQueryString(u.Query)["symbol"]));
         Assert.All(answer.Asked, u => Assert.Equal("https://api.twelvedata.com/quote", u.GetLeftPart(UriPartial.Path)));
         Assert.All(answer.Asked, u => Assert.Equal("k&e y", System.Web.HttpUtility.ParseQueryString(u.Query)["apikey"]));
         // Four a minute at most: half of the free key's eight, the rest for the terminal's charts.
-        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(15), 32), pauses);
+        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(15), 33), pauses);
     }
 
     [Fact]
@@ -245,14 +276,14 @@ public class MarketsStocksTests
             Assert.Equal(3, answer.Asked.Count);                                         // SPY, QQQ, then DIA stopped it
             Assert.Equal(612.4, quotes.Single(q => q.Symbol == "SPY").Price);
             Assert.Equal(1, quotes.Single(q => q.Symbol == "DIA").Price);
-            Assert.Equal(33, quotes.Count);
+            Assert.Equal(34, quotes.Count);
         }
 
         // A symbol Twelve Data does not know is passed over, not a reason to stop.
         var unknown = new Answer(r => SymbolOf(r) == "XLB" ? """{"code":404,"message":"not found","status":"error"}""" : Today(r));
         var all = await MarketsStocksFetcher.FetchAsync(new HttpClient(unknown), "key", Array.Empty<MarketsStockQuote>(), null,
             CancellationToken.None, (_, _) => Task.CompletedTask);
-        Assert.Equal((32, 33), (all.Fresh, unknown.Asked.Count));
+        Assert.Equal((33, 34), (all.Fresh, unknown.Asked.Count));
 
         // Without the S&P 500 fund the caller saves nothing.
         var noLead = await MarketsStocksFetcher.FetchAsync(new HttpClient(new Answer(r => SymbolOf(r) == "SPY" ? OutOfCredits : Today(r))), "key",
