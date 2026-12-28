@@ -2,7 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.20.0] — 2026-12-28
+
+Cody, 2026-12-28: "yes, start the 2.20 release now so everything goes out together". Everything since
+2.19.0 below: Pine Script on the website, other symbols and currencies, drawings, alerts and statistics in
+Pine, the Strategies window's Pine tab, one `/terminal/` page open to guests with a first-visit chart (the
+demo is gone), and the markets pages (snapshot, macro data, release calendar, six markets, news, filings,
+Today for you). Most of it was not heard by Cody before the cut. Runtime stays **10.0.16** (still the newest
+10.0 patch on nuget.org on 2026-12-28). The SDK list is `AccessibleTrader.Tests/Fixtures/SdkSurface/2.20.0.txt`
+(23 lines added since 2.19.0, none removed). This is the first release the 2.19.0 updater can install.
+
+Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then passed with the fix):
+- **After an update, "Accessible Trader X is installed." was never heard.** The update window says it on its
+  first render; since the first-visit work the reopened chart finishes loading after that, and its
+  "BTCUSD on Bitstamp, 1d. Ready." interrupts, so the sentence was cut off. It now waits until the chart has
+  loaded or failed, at most 15 seconds (`UpdateDialog.SayOnceTheChartIsOpen`). Two bUnit tests, each red
+  with its part undone (said at once; no time limit), Release. Accessibility lead: no must-fix; it confirmed
+  the order (the chart's "Ready." first, then the update sentence) and asked whether the store could already
+  read Ready before the restore starts (it cannot: a new session starts at `Booting`). The e2e then passed:
+  2.19.0 updated itself to 2.19.1 on Linux and the tab said all three update sentences. Windows and Mac
+  update paths are still not run anywhere.
 
 - **Website: the email list sends** (2026-12-28, on the live server; Cody's go). The Brevo API key is in
   the site's env file (copied from Cody's file, never printed; the old file is kept as
