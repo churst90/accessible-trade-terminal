@@ -398,6 +398,26 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
         private static DateOnly EasternDay(DateTime utc) => DateOnly.FromDateTime(Eastern(utc));
 
+        /// <summary>The US Eastern day at <paramref name="utc"/>.</summary>
+        public static DateOnly EasternToday(DateTime utc) => EasternDay(utc);
+
+        /// <summary>Whether regular US trading (9:30 a.m. to 4:00 p.m. US Eastern on a trading day) is on at <paramref name="utc"/>.</summary>
+        public static bool StocksRegularOpen(DateTime utc)
+        {
+            var eastern = Eastern(utc);
+            var time = TimeOnly.FromDateTime(eastern);
+            return StocksTrade(DateOnly.FromDateTime(eastern)) && time >= StocksOpen && time < StocksClose;
+        }
+
+        /// <summary>The last regular close (4:00 p.m. US Eastern on a trading day) at or before <paramref name="utc"/>, in UTC.</summary>
+        public static DateTime LastRegularClose(DateTime utc)
+        {
+            utc = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+            var day = EasternDay(utc);
+            while (!StocksTrade(day) || Utc(day, StocksClose) > utc) day = day.AddDays(-1);
+            return Utc(day, StocksClose);
+        }
+
         /// <summary>A US Eastern time on a day, in UTC.</summary>
         private static DateTime Utc(DateOnly day, TimeOnly eastern)
             => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.ToDateTime(eastern), DateTimeKind.Unspecified), ExchangeTime.UsEastern);

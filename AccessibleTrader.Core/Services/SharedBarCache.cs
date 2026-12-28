@@ -96,6 +96,9 @@ namespace AccessibleTrader.Core.Services
             _logger = logger;
         }
 
+        /// <summary>The server-wide budget for <paramref name="provider"/>, if it has one (tests: the stocks pages share it).</summary>
+        internal RateLimiter? BudgetFor(string provider) => _budgets.GetValueOrDefault(provider);
+
         /// <summary>Answers served from a kept copy, answers that joined a fetch already
         /// running, and fetches actually sent. For the warmer's periodic log line.</summary>
         public (long Hits, long Joins, long Fetches, int Entries) Counts =>

@@ -94,7 +94,7 @@ public sealed class MarketsEndpointTests : IDisposable
             store.Save(Saved(DateOnly.FromDateTime(DateTime.UtcNow)));
             path = store.Path;
             Assert.DoesNotContain(first.Services.GetServices<IHostedService>(), s => s is MarketsRefreshService or MarketsFilingsService
-                or MarketsCryptoService or MarketsNewsService);
+                or MarketsCryptoService or MarketsNewsService or MarketsStocksService);
         }
 
         using var second = WebHostIntegration.HostedFactory(_dataRoot);
@@ -113,6 +113,10 @@ public sealed class MarketsEndpointTests : IDisposable
         Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsFilingsService>());
         Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsCryptoService>());
         Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsNewsService>());
+        Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsStocksService>());
+        // The stocks pages wait on the very budget the charts' Twelve Data requests wait on.
+        var budget = on.Services.GetRequiredKeyedService<AccessibleTrader.Sdk.Services.RateLimiter>(MarketsStocksService.BudgetKey);
+        Assert.Same(budget, on.Services.GetRequiredService<AccessibleTrader.Core.Services.SharedBarCache>().BudgetFor("Twelve Data"));
         await refresh.RefreshOnceAsync(CancellationToken.None);
         lock (asked) Assert.Contains(asked, u => u.Host == "api.eia.gov" && u.Query.Contains("api_key=config-key"));
     }
@@ -346,6 +350,90 @@ public sealed class MarketsEndpointTests : IDisposable
         {
             lock (Lines) Lines.Add(formatter(state, exception) + (exception is null ? "" : " " + exception));
         }
+    }
+
+    private static MarketsStocksSummary Stocks(string headline) => new(new DateTime(2026, 12, 28, 15, 59, 0, DateTimeKind.Utc), "2026-12-28", false,
+        headline, new[] { "Prices as of 10:59 a.m. US Eastern (15:59 UTC) on 28 December 2026, from Twelve Data." },
+        "3 of 4 US index funds are up so far on 28 December 2026", Array.Empty<string>(),
+        new[] { new MarketsStockRow("SPY", "S&P 500 fund", "$612.40", "up 0.8%") }, Array.Empty<MarketsStockRow>(), Array.Empty<MarketsStockRow>());
+
+    [Fact]
+    public async Task The_stocks_prices_go_out_beside_the_figures_and_each_read_counts_as_demand()
+    {
+        using var bridges = new PluginBridgeScope();
+        using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
+        using var client = WebHostIntegration.NewClient(hosted);
+        var stocks = hosted.Services.GetRequiredService<MarketsSavedStore<MarketsStocksSaved>>();
+        var demand = hosted.Services.GetRequiredService<MarketsDemand>();
+        Assert.StartsWith(Path.GetFullPath(_dataRoot), Path.GetFullPath(stocks.Path));
+        Assert.Null(demand.LastAskedUtc);
+
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync(Url)).Content.ReadAsStringAsync()))
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("stocks").ValueKind);
+        Assert.NotNull(demand.LastAskedUtc);
+
+        stocks.Save(new MarketsStocksSaved(DateTime.UtcNow, Array.Empty<MarketsStockQuote>(), Stocks("The S&P 500 fund (SPY) is up 0.8% so far on 28 December 2026")));
+        foreach (bool figures in new[] { false, true })
+        {
+            if (figures) hosted.Services.GetRequiredService<MarketsBriefStore>().Save(Saved(DateOnly.FromDateTime(DateTime.UtcNow)));
+            using var doc = JsonDocument.Parse(await (await client.GetAsync(Url)).Content.ReadAsStringAsync());
+            var s = doc.RootElement.GetProperty("stocks");
+            Assert.Equal("The S&P 500 fund (SPY) is up 0.8% so far on 28 December 2026", s.GetProperty("headline").GetString());
+            Assert.Equal("3 of 4 US index funds are up so far on 28 December 2026", s.GetProperty("indicesHeadline").GetString());
+            Assert.Equal("$612.40", s.GetProperty("funds")[0].GetProperty("price").GetString());
+            Assert.False(s.GetProperty("closed").GetBoolean());
+            // The quotes themselves (with their raw numbers) stay on the server.
+            Assert.False(s.TryGetProperty("quotes", out _));
+        }
+    }
+
+    [Fact]
+    public void Stocks_prices_are_due_only_while_someone_reads_the_pages_hourly_in_trading_and_once_after_the_close()
+    {
+        var hour = TimeSpan.FromHours(1);
+        var open = new DateTime(2026, 12, 28, 16, 0, 0, DateTimeKind.Utc);           // Monday 11:00 a.m. US Eastern
+        Assert.False(MarketsStocksService.Due(open, null, null, hour));                // nobody has read the pages
+        Assert.False(MarketsStocksService.Due(open, null, open.AddMinutes(-61), hour));
+        Assert.True(MarketsStocksService.Due(open, null, open.AddMinutes(-59), hour)); // nothing saved yet
+        Assert.False(MarketsStocksService.Due(open, open.AddMinutes(-59), open, hour));
+        Assert.True(MarketsStocksService.Due(open, open.AddMinutes(-60), open, hour));
+
+        // Closed at 4:00 p.m. (21:00 UTC): the closing prices are asked for once, 20 minutes after.
+        var close = new DateTime(2026, 12, 28, 21, 0, 0, DateTimeKind.Utc);
+        var savedInTrading = close.AddMinutes(-10);
+        Assert.False(MarketsStocksService.Due(close.AddMinutes(10), savedInTrading, close, hour));
+        Assert.True(MarketsStocksService.Due(close.AddMinutes(20), savedInTrading, close, hour));
+        Assert.False(MarketsStocksService.Due(close.AddHours(3), close.AddMinutes(21), close.AddHours(3), hour));
+        // Monday before the open: Thursday's closing prices stand (Friday was Christmas), unless they were saved before that close settled.
+        var monday = new DateTime(2026, 12, 28, 13, 0, 0, DateTimeKind.Utc);
+        var thursdayClose = new DateTime(2026, 12, 24, 21, 0, 0, DateTimeKind.Utc);
+        Assert.False(MarketsStocksService.Due(monday, thursdayClose.AddMinutes(25), monday, hour));
+        Assert.True(MarketsStocksService.Due(monday, thursdayClose.AddMinutes(-5), monday, hour));
+    }
+
+    [Fact]
+    public async Task A_stocks_check_needs_a_key_and_a_reader_and_one_without_the_SP_500_fund_keeps_what_was_saved()
+    {
+        var now = new DateTime(2026, 12, 28, 16, 0, 0, DateTimeKind.Utc);
+        var asked = new List<Uri>();
+        var refuse = new HttpClient(new Recording(asked, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var store = new MarketsSavedStore<MarketsStocksSaved>(Path.Combine(_dataRoot, "Markets", "stocks.json"));
+        var demand = new MarketsDemand();
+        MarketsStocksService Service(string? key) => new(store, demand, refuse, key, null, TimeSpan.FromHours(1),
+            NullLogger<MarketsStocksService>.Instance, () => now);
+
+        Assert.False(await Service("key").RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.Empty(asked);                                                          // nobody read the pages
+        demand.Asked(now);
+        Assert.False(await Service(null).RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.False(await Service(" ").RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.Empty(asked);                                                          // no key, no requests
+
+        var then = now.AddHours(-2);
+        store.Save(new MarketsStocksSaved(then, Array.Empty<MarketsStockQuote>(), Stocks("old")));
+        Assert.False(await Service("key").RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.Single(asked);                                                         // the first refusal stops the check
+        Assert.Equal((then, "old"), (store.Current!.CheckedUtc, store.Current.Summary.Headline));
     }
 
     private sealed class Answer(HttpStatusCode code, string body = "") : HttpMessageHandler

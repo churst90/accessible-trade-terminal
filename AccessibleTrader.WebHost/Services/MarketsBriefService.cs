@@ -382,6 +382,101 @@ namespace AccessibleTrader.WebHost.Services
     /// visitor. 503 with <c>available: false</c> before the first fetch, so each page can say the
     /// figures are not available right now and still show the rest.
     /// </summary>
+    /// <summary>The stocks pages' last prices: every quote (so a symbol that fails next time keeps its row) and the words.</summary>
+    public sealed record MarketsStocksSaved(DateTime CheckedUtc, IReadOnlyList<MarketsStockQuote> Quotes, MarketsStocksSummary Summary);
+
+    /// <summary>
+    /// When <c>/api/markets</c> was last read. The stocks prices cost Twelve Data credits that the hosted
+    /// terminal's charts share, so they are asked for only while someone is reading the pages.
+    /// </summary>
+    public sealed class MarketsDemand
+    {
+        private long _lastTicks;
+
+        public DateTime? LastAskedUtc => Interlocked.Read(ref _lastTicks) is var t && t > 0 ? new DateTime(t, DateTimeKind.Utc) : null;
+
+        public void Asked(DateTime utc) => Interlocked.Exchange(ref _lastTicks, DateTime.SpecifyKind(utc, DateTimeKind.Utc).Ticks);
+    }
+
+    /// <summary>
+    /// The stocks and indices pages' prices from Twelve Data (MarketsStocksFetcher): looks every five
+    /// minutes and asks only when the pages were read in the last hour and the saved prices are due: none
+    /// yet; older than <see cref="EveryOpen"/> while regular trading is on; or from before the last close
+    /// (20 minutes after it, for the closing prices to settle). About 23 credits a check, so a busy trading
+    /// day costs some 160 of the key's 800 and a quiet one none. Never logs a request: its address holds the key.
+    /// </summary>
+    public sealed class MarketsStocksService : MarketsPollingService
+    {
+        public const string BudgetKey = "Twelve Data";
+
+        /// <summary>How long after a read of the pages the prices stay worth asking for.</summary>
+        public static readonly TimeSpan Demand = TimeSpan.FromHours(1);
+
+        /// <summary>How long after the 4:00 p.m. close the closing prices are asked for.</summary>
+        public static readonly TimeSpan Settle = TimeSpan.FromMinutes(20);
+
+        private readonly MarketsSavedStore<MarketsStocksSaved> _store;
+        private readonly MarketsDemand _demand;
+        private readonly HttpClient _http;
+        private readonly string? _apiKey;
+        private readonly AccessibleTrader.Sdk.Services.RateLimiter? _budget;
+        private readonly ILogger<MarketsStocksService> _logger;
+        private DateTime? _looked;
+
+        public MarketsStocksService(MarketsSavedStore<MarketsStocksSaved> store, MarketsDemand demand, HttpClient http, string? apiKey,
+            AccessibleTrader.Sdk.Services.RateLimiter? budget, TimeSpan everyOpen, ILogger<MarketsStocksService> logger,
+            Func<DateTime>? utcNow = null) : base(logger, utcNow)
+        {
+            _store = store;
+            _demand = demand;
+            _http = http;
+            _apiKey = string.IsNullOrWhiteSpace(apiKey) ? null : apiKey.Trim();
+            _budget = budget;
+            EveryOpen = everyOpen;
+            _logger = logger;
+        }
+
+        public TimeSpan EveryOpen { get; }
+
+        public override TimeSpan Every => TimeSpan.FromMinutes(5);
+        protected override string What => "stocks prices";
+        protected override DateTime? LastChecked => _looked;
+
+        /// <summary>Whether the prices are worth asking for at <paramref name="now"/>.</summary>
+        public static bool Due(DateTime now, DateTime? savedUtc, DateTime? askedUtc, TimeSpan everyOpen)
+        {
+            if (askedUtc is not { } asked || now - asked > Demand) return false;
+            if (savedUtc is not { } saved) return true;
+            if (MarketsMarketPages.StocksRegularOpen(now)) return now - saved >= everyOpen;
+            var settled = MarketsMarketPages.LastRegularClose(now) + Settle;
+            if (now < settled) settled = MarketsMarketPages.LastRegularClose(MarketsMarketPages.LastRegularClose(now).AddMinutes(-1)) + Settle;
+            return saved < settled;
+        }
+
+        public override async Task<bool> RefreshOnceAsync(CancellationToken ct, Func<TimeSpan, CancellationToken, Task>? pause = null)
+        {
+            var now = UtcNow;
+            _looked = now;
+            if (_apiKey is null)
+            {
+                _logger.LogWarning("Markets: no TWELVEDATA_APIKEY, so the stocks and indices pages show their hours only.");
+                return false;
+            }
+            var saved = _store.Current;
+            if (!Due(now, saved?.CheckedUtc, _demand.LastAskedUtc, EveryOpen)) return false;
+            var (quotes, fresh, leadAnswered) = await MarketsStocksFetcher.FetchAsync(
+                _http, _apiKey, saved?.Quotes ?? Array.Empty<MarketsStockQuote>(), _budget, ct, pause).ConfigureAwait(false);
+            if (!leadAnswered || MarketsStocks.Build(quotes, UtcNow) is not { } summary)
+            {
+                _logger.LogWarning("Markets: Twelve Data gave no price for {Lead} ({Fresh} of {Count} answered); keeping the stocks prices.",
+                    MarketsStocks.Lead, fresh, MarketsStocks.Listings.Count);
+                return false;
+            }
+            _store.Save(new MarketsStocksSaved(now, quotes, summary));
+            return true;
+        }
+    }
+
     public static class MarketsEndpoint
     {
         public const string Path = "/api/markets";
@@ -389,16 +484,20 @@ namespace AccessibleTrader.WebHost.Services
         /// <remarks>The filings, the crypto summary and the news headlines are beside the brief, and sent before
         /// the first fetch too: they come from their own sources, not the daily figures.</remarks>
         public static IResult Handle(HttpContext ctx, MarketsBriefStore store, MarketsFilingsStore filings,
-            MarketsSavedStore<MarketsCryptoSaved> crypto, MarketsSavedStore<MarketsNewsSaved> news, TimeProvider clock)
+            MarketsSavedStore<MarketsCryptoSaved> crypto, MarketsSavedStore<MarketsNewsSaved> news,
+            MarketsSavedStore<MarketsStocksSaved> stocks, MarketsDemand demand, TimeProvider clock)
         {
             ctx.Response.Headers.CacheControl = "public, max-age=300";
+            var now = clock.GetUtcNow().UtcDateTime;
+            demand.Asked(now);
             var cryptoSummary = crypto.Current?.Summary;
             var headlines = news.Current?.Items ?? Array.Empty<MarketsNewsItem>();
+            var stocksSummary = stocks.Current?.Summary;
             if (store.Current is not { } current)
-                return Results.Json(new { available = false, filings = filings.Shown, crypto = cryptoSummary, news = headlines },
+                return Results.Json(new { available = false, filings = filings.Shown, crypto = cryptoSummary, news = headlines, stocks = stocksSummary },
                     statusCode: StatusCodes.Status503ServiceUnavailable);
-            var model = MarketsBriefModel.Build(current, clock.GetUtcNow().UtcDateTime);
-            return Results.Json(new { available = true, brief = model, filings = filings.Shown, crypto = cryptoSummary, news = headlines });
+            var model = MarketsBriefModel.Build(current, now);
+            return Results.Json(new { available = true, brief = model, filings = filings.Shown, crypto = cryptoSummary, news = headlines, stocks = stocksSummary });
         }
 
         /// <summary>

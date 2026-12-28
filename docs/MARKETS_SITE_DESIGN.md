@@ -446,8 +446,40 @@ Not used, and why:
   headlines to be reused. **Bank of England** and **Bank of Japan** news: non-commercial only.
 - **mempool.space** and **DefiLlama** for network figures (hash rate, the next difficulty
   adjustment): terms unclear, so no network figures until one is clear.
-- **Stock prices:** the exchanges license them; the stocks page gives hours, holidays and Treasury
-  yields instead.
+- **Stock prices from the exchanges:** licensed by them. Since 2026-12-28 (later) `/stocks` and
+  `/indices` show **Twelve Data** quotes for 23 symbols (below), with Cody's acceptance of its terms.
+
+**Twelve Data on the website** (Cody, 2026-12-28: "primarily I want the stocks page to have something
+on it", from the key the terminal already caches, shared by the site and the terminal). Its pricing
+page calls the free plan "Internal non-display usage" and its terms (2.3(l)) rule out commercial use
+on it. Cody accepted the risk ("the site does not get enough traffic"); a paid plan is the way out if
+Twelve Data objects. What the server does (`MarketsStocks`, `MarketsStocksFetcher`,
+`MarketsStocksService`):
+- 23 symbols, one `/quote` request each (the batch form is not documented): SPY, QQQ, DIA, IWM; the
+  eleven SPDR sector funds; Apple, Microsoft, Nvidia, Amazon, Alphabet, Meta, Tesla and Broadcom.
+- One request every 15 seconds, each waiting on the same per-minute budget as the terminal's Twelve
+  Data charts (`SharedBarCache.BudgetFor("Twelve Data")`, 8 a minute on the free plan), so the
+  site takes at most half and never starves a chart. A 429 (out of credits) or no answer stops the
+  check at once; a symbol with no answer keeps its old quote, and only quotes from SPY's day are
+  shown. Without SPY nothing is saved.
+- Only on demand: a check is due only if `/chart/api/markets` was read in the last hour, then while
+  the market is open once the prices are `Markets:StocksEveryMinutes` old (default 60, at least
+  15), and once 20 minutes after the close. 23 credits a check; about 160 to 190 of the 800 a day
+  when people read all day, none on a quiet day.
+- The quotes stay on the server (`stocks.json`); the endpoint sends only the summary in words. The
+  key never appears in a log (the feeds helper logs no URLs). The answer's shape is from Twelve
+  Data's documentation; the tests' fixtures are hand-made and marked unverified until the first
+  live answer.
+
+**Traditional headlines: terms checked 2026-12-28, waiting on Cody.** Free to show on a commercial
+site: BLS (`bls.gov/feed/bls_latest.rss`, public domain, cite BLS), SEC press releases
+(`sec.gov/news/pressreleases.rss`), BEA (`apps.bea.gov/rss/rss.xml`, its terms not yet read).
+Treasury has no feed. BBC News encourages its feeds on websites with "BBC News" credited, but
+commercial use is not stated: ask BBC. Yahoo Finance's feeds: no changes, credit, no ads beside
+them, revocable; ask in writing. Non-commercial or paid only: the Guardian, NPR, MarketWatch, Google
+News, GNews, NewsAPI, Finnhub, Marketaux, CNBC. No longer offered: AP, AFP, Reuters' feeds, Drudge
+(no feed), the crypto news sites. Suggested: the government feeds first; ask BBC and Yahoo; market
+headlines otherwise only with a paid licence.
 
 To settle before the release (Cody): the chart in the browser itself still uses **Twelve Data**
 for stocks and forex, whose free plan does not allow display on a public or commercial site, and
@@ -897,6 +929,32 @@ not the stock sentence again. The Fear and Greed Index is an h2. Home filings ar
 Sections whose heading is a long fact are not named regions. `/news` has news only. Left as they
 are: the home page's six macro figures stay cards under "Global macro metrics" (making each an h3 is
 Cody's call); "Coming up" repeats as an h3 label on each page.
+
+### Market snapshot and "terminal" (Cody, 2026-12-28, later)
+
+- **"Terminal" everywhere** on the site in place of "chart" (the menu item, buttons, "In your
+  browser"). The address stays `/chart/`; flipping it to `/terminal/` is offered, not done.
+- **Home page:** after the hero, h2 **Market snapshot for <date>** (US Eastern), then one h3 per
+  market in a fixed order (Stocks, Crypto, Forex, Bonds, Indices, Macro). The whole heading is the
+  link to that market's page and states its key fact ("Stocks: the S&P 500 fund (SPY) is up 0.8% so
+  far on 28 December 2026"); one sentence under it (under Stocks the sector funds, under Indices
+  the other index funds, so the two do not repeat) (Cody: "the heading itself should be the link to
+  the page, not a separate link tacked on. each page will be the fuller more detail version of that
+  market"). Macro's heading is US inflation and the policy rate, with no sentence under it (the six
+  macro cards follow and would repeat it; accessibility review). Then **Latest headlines**, then a short **The terminal**
+  (open it in the browser, or download). The home page's filings moved to `/stocks`; "What changed"
+  and "Coming up" are on `/macro` and the market pages.
+- **`/markets` is retired:** 301 to the home page, whose snapshot replaces it.
+- **A Markets nav** under the main one, in `header.php`: Stocks, Crypto, Forex, Bonds, Indices,
+  Macro, News, Calendar, the current page marked `aria-current="page"`.
+- **`/stocks`** leads with SPY's move, then QQQ, DIA and IWM, the sector funds' count and extremes,
+  and the time; tables of the index funds, the sector funds and the eight biggest companies (price
+  and the move on the day, the caption saying when); whether the market is open now after them; the
+  latest company filings as its own h2. **`/indices`** leads with the four index funds (their
+  count up or down, then each) and their table; index levels themselves stay licensed. With no
+  prices, both say "Prices are not available right now" and keep the hours.
+- **`/macro`** ends with **From the central banks**: the Fed's and the ECB's releases, each an h3
+  whose link is the title. `/news` keeps them until the traditional headlines' sources are chosen.
 
 ## Open questions for Cody
 

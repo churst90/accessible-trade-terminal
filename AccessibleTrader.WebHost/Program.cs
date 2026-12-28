@@ -355,12 +355,15 @@ if (guestOptions.Enabled)
 if (hostMode == HostMode.Hosted)
 {
     int twelveDataPerMinute = Math.Max(1, builder.Configuration.GetValue<int?>("HostedData:TwelveDataPerMinute") ?? 8);
+    // The one Twelve Data budget: the charts' shared bars and the stocks pages' prices (MarketsStocksService) both wait on it.
+    var twelveDataBudget = new AccessibleTrader.Sdk.Services.RateLimiter(twelveDataPerMinute, TimeSpan.FromMinutes(1));
+    builder.Services.AddKeyedSingleton(AccessibleTrader.WebHost.Services.MarketsStocksService.BudgetKey, twelveDataBudget);
     builder.Services.AddSingleton(sp => new AccessibleTrader.Core.Services.SharedBarCache(
         shares: p => demoPolicy.IsProviderAllowed(p) && !string.Equals(p, "My Data", StringComparison.OrdinalIgnoreCase),
         streams: demoPolicy.AllowsLiveStream,
         budgets: new Dictionary<string, AccessibleTrader.Sdk.Services.RateLimiter>
         {
-            ["Twelve Data"] = new(twelveDataPerMinute, TimeSpan.FromMinutes(1)),
+            ["Twelve Data"] = twelveDataBudget,
         },
         logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<AccessibleTrader.Core.Services.SharedBarCache>()));
     builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.HostedBarWarmer(
@@ -450,6 +453,21 @@ if (hostMode == HostMode.Hosted)
                 ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
             sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsNewsService>>()));
     }
+    // The stocks and indices pages' prices (Twelve Data, with the server's own key, through the one budget
+    // above), asked for only while someone has read /api/markets in the last hour (MarketsDemand).
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.MarketsDemand>();
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.MarketsSavedStore<AccessibleTrader.WebHost.Services.MarketsStocksSaved>(
+        Path.Combine(sp.GetRequiredService<AccessibleTrader.WebHost.Services.InstancePaths>().Paths.AppDataDirectory, "Markets", "stocks.json")));
+    if (builder.Configuration.GetValue<bool>("Markets:Refresh"))
+        builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.MarketsStocksService(
+            sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsSavedStore<AccessibleTrader.WebHost.Services.MarketsStocksSaved>>(),
+            sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsDemand>(),
+            sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
+                ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
+            Environment.GetEnvironmentVariable("TWELVEDATA_APIKEY"),
+            sp.GetKeyedService<AccessibleTrader.Sdk.Services.RateLimiter>(AccessibleTrader.WebHost.Services.MarketsStocksService.BudgetKey),
+            TimeSpan.FromMinutes(Math.Max(15, builder.Configuration.GetValue<int?>("Markets:StocksEveryMinutes") ?? 60)),
+            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsStocksService>>()));
 }
 
 var app = builder.Build();

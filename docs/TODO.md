@@ -217,9 +217,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Cody: Windows High Contrast check** of the big picture charts and the market icons. Forced colours were only
   emulated in Chrome here.
 - [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
-- [ ] **Deploy (with the release):** the nav rows Markets (`/markets`) and Macro data (`/macro`)
-  and the site name "Accessible Trader" are in the live DATABASE (`nav_items`, `site_settings`),
-  not `config.php`: `att-website-prep/markets/db/update_nav_and_name.php`, never run (no copy of
+- [ ] **Deploy (with the release):** the nav's Chart item renamed Terminal (the market pages are in
+  `header.php`'s own Markets nav) and the site name "Accessible Trader" are in the live DATABASE
+  (`nav_items`, `site_settings`), not `config.php`: `att-website-prep/markets/db/update_nav_and_name.php`, never run (no copy of
   the database here); run it without `--apply` first and read what it prints.
 - [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed
   the site may show (FRED's website terms not checked) would fill it.
@@ -269,9 +269,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     on failure), the Fed and ECB feeds (hourly), FRED's five Treasury series on the hosted chart.
   - **Cody hears** `/markets`, `/crypto` and `/news` with H and 1 to 6; Listen's second line is now
     a sine (ask him if it is better).
-  - **Cody decides:** whether the home page's six macro figures become h3s too (the accessibility
-    lead's one finding not applied; now they are cards under "Global macro metrics", so H passes
-    them); and whether the "What changed in the figures" line on `/news` should name the figure
+  - **Cody decides:** whether the "What changed in the figures" line on `/news` should name the figure
     in its heading (it does, as a link) or move to `/macro` only.
   - **Preview only, not a defect:** the home page's broad dollar index (120.00) and `/forex`'s
     (125.88) differ in the local preview because the sample generator makes up the macro figure;
@@ -286,8 +284,21 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     `Markets:Refresh=true`).
 - [ ] **Cody previews the markets site locally** before the release (asked 2026-12-27).
   - 2026-12-28 notes done (terminal wording, shorter Fear and Greed, credits to `/sources` + footer).
-    **Ask Cody:** should the home page and the menu's "Chart" / "Open the chart" say "terminal" too
-    (his 11-22 call was one "Chart" link)?
+    "Terminal" everywhere: DONE 2026-12-28 (below).
+- [ ] **Market snapshot, prices on `/stocks` and `/indices`, "terminal"** (Cody agreed 2026-12-28;
+  built, see CHANGES and the design doc's "Market snapshot and terminal"). Waiting on:
+  - **Cody's review** on the local preview (8154 visitor, 8157 signed in).
+  - **Cody: the address.** It stays `/chart/`; offer `/terminal/` with a 301 from `/chart/`.
+  - **Cody: which traditional headlines** (design doc, "Traditional headlines"): the BLS, SEC and
+    BEA feeds are free to show; BBC and Yahoo need asking in writing; the rest are paid or gone.
+  - **The first live Twelve Data answer** (after the release, with the server's key): check
+    `/chart/api/markets` has `stocks` with a `headline` naming SPY; the hand-made fixtures in
+    `MarketsStocksTests` follow the documentation only. Watch the day's credits (about 23 a check).
+  - **Twelve Data's terms:** the free plan is "internal non-display usage"; Cody accepted the risk.
+    A paid plan if Twelve Data objects.
+  - **Deploy:** `TWELVEDATA_APIKEY` in the terminal's env beside `Markets__Refresh=true`; delete
+    `includes/markets.php`, `home-macro.php`, `home-filings.php` on the server; the nav script now
+    only renames Chart to Terminal (DEPLOY.md steps 2, 4 and 5).
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the

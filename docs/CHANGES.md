@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: a market snapshot on the home page, prices on `/stocks` and `/indices`, "terminal"
+  everywhere** (2026-12-28, Cody: "the heading itself should be the link to the page ... each page will
+  be the fuller more detail version of that market"). The home page's "Market snapshot for <date>" has
+  one h3 per market (Stocks, Crypto, Forex, Bonds, Indices, Macro), the whole heading a link to that
+  market's page stating its key fact, one sentence under it, then the six macro cards; then Latest
+  headlines and a short "The terminal". `/markets` answers 301 to the home page. A Markets nav under
+  the main one links the market pages, Macro, News and the calendar. The site says "terminal" where
+  it said "chart" (the address stays `/chart/`). `/macro` ends with "From the central banks" (the
+  Fed's and the ECB's releases); `/stocks` gains the latest company filings.
+  **Stock and index fund prices** (`MarketsStocks`, `MarketsStocksService`): 23 Twelve Data quotes
+  (SPY, QQQ, DIA, IWM, the eleven sector funds, eight large companies), one every 15 seconds on the
+  same per-minute budget as the terminal's Twelve Data charts, only while someone has read the pages
+  in the last hour: hourly while the market is open (`Markets:StocksEveryMinutes`) and once after
+  the close. Needs `TWELVEDATA_APIKEY` and `Markets:Refresh`. `/stocks` leads with SPY's move ("The
+  S&P 500 fund (SPY) is up 0.8% so far on 28 December 2026"), the other index funds, how many
+  sector funds are up and the strongest and weakest, with tables of the funds and companies;
+  `/indices` leads with the four index funds. `/api/markets` gains `stocks`. Twelve Data's free plan
+  is for "internal non-display usage"; Cody accepted that risk. 12 new tests; 26 sabotages red in
+  Debug and Release. The quote answer is read from Twelve Data's documentation, NOT seen live (no
+  key here); NOT heard by Cody.
+
 - **Markets pages: the heading is the news** (2026-12-28, Cody: "the key headlines ... should be
   the heading itself so as a screen reader user presses H ... they hear what is important"). Website
   pages in `att-website-prep/markets/prototype/site`, figures from the chart server's
