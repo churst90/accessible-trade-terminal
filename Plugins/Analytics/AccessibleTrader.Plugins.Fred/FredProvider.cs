@@ -27,9 +27,34 @@ namespace AccessibleTrader.Plugins.Fred
             "INDPRO", "RSAFS", "PCE", "PCEPI", "HOUST", "PERMIT"
         };
 
+        /// <summary>
+        /// The Bonds market: US Treasury constant-maturity yields, daily, from the Federal
+        /// Reserve Board's H.15 release (public domain, republished by FRED). The symbol a
+        /// visitor picks and hears is the plain-words name; <see cref="ResolveSeriesId"/> turns
+        /// it back into the FRED series id for the request. The raw id still works, so a saved
+        /// workspace or alert that holds "DGS10" keeps loading.
+        /// </summary>
+        internal static readonly (string Name, string SeriesId)[] TreasuryYields =
+        {
+            ("US 3-month Treasury yield",  "DGS3MO"),
+            ("US 2-year Treasury yield",   "DGS2"),
+            ("US 5-year Treasury yield",   "DGS5"),
+            ("US 10-year Treasury yield",  "DGS10"),
+            ("US 30-year Treasury yield",  "DGS30"),
+        };
+
+        /// <summary>The FRED series id for a symbol: the plain-words Treasury name maps to its
+        /// id, anything else passes through unchanged.</summary>
+        internal static string ResolveSeriesId(string? symbol)
+        {
+            foreach (var (name, id) in TreasuryYields)
+                if (string.Equals(name, symbol, StringComparison.OrdinalIgnoreCase)) return id;
+            return symbol ?? "";
+        }
+
         public override string Name => "FRED";
         public override string Description => "Federal Reserve Economic Data";
-        public override List<MarketType> SupportedMarkets => new List<MarketType> { MarketType.Economic };
+        public override List<MarketType> SupportedMarkets => new List<MarketType> { MarketType.Economic, MarketType.Bonds };
         public override bool SupportsSymbolSearch => true;
         public override bool RequiresApiKey => true;
         public override bool IsConfigured => !string.IsNullOrEmpty(_apiKey) && _apiKey != "demo";
@@ -42,8 +67,11 @@ namespace AccessibleTrader.Plugins.Fred
         // "M2 Money Supply" instead of "M2SL" in speech/UI. Unknown ids pass through.
         public override string GetSymbolDisplayName(string symbol) => symbol switch
         {
-            "DGS10"         => "10-Year Treasury Rate",
-            "DGS2"          => "2-Year Treasury Rate",
+            "DGS3MO"        => TreasuryYields[0].Name,
+            "DGS2"          => TreasuryYields[1].Name,
+            "DGS5"          => TreasuryYields[2].Name,
+            "DGS10"         => TreasuryYields[3].Name,
+            "DGS30"         => TreasuryYields[4].Name,
             "DFF"           => "Federal Funds Rate",
             "CPIAUCSL"      => "Consumer Price Index",
             "UNRATE"        => "Unemployment Rate",
@@ -192,7 +220,7 @@ namespace AccessibleTrader.Plugins.Fred
         {
             // Escape the user-supplied symbol so it cannot inject extra query params
             // (e.g. "GDP&api_key=attackerKey") into the FRED request URL.
-            string seriesId = Uri.EscapeDataString(request.Symbol ?? "");
+            string seriesId = Uri.EscapeDataString(ResolveSeriesId(request.Symbol));
             string keyParam = Uri.EscapeDataString(apiKey ?? "");
 
             string url = $"{BaseUrl}/series/observations?series_id={seriesId}&api_key={keyParam}&file_type=json";
@@ -272,6 +300,8 @@ namespace AccessibleTrader.Plugins.Fred
 
         public override async Task<List<string>> GetAvailableSymbolsAsync(MarketType market, string subType = "Spot")
         {
+            // Bonds is a short fixed list of Treasury yields, not the Economic catalogue.
+            if (market == MarketType.Bonds) return TreasuryYields.Select(t => t.Name).ToList();
             if (!IsConfigured) return PopularSeries;
             try
             {

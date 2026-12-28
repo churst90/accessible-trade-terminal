@@ -10,6 +10,10 @@
 
 Nothing here has been heard by Cody yet; each item passed its tests.
 
+- **Bonds on the web chart.** Pick **Bonds** to chart US Treasury yields, daily: the 3-month,
+  2-year, 5-year, 10-year and 30-year. Data from the Federal Reserve Board via FRED. Not yet checked
+  against the live FRED.
+
 - **The Fed's last 2027 meeting is on 17 November, not 8 December.** The Fed moved it; the release
   calendar (Alt+E), the chart markers and the alerts now use the Fed's current list.
 - **Markets pages on the website, free and without an account.** The **Macro data** page

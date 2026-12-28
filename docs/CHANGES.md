@@ -57,6 +57,20 @@ All notable changes to this project will be documented in this file.
   12 new crypto and news tests, 7 new market-page and endpoint tests; 34 sabotages, each red in
   Debug and in Release, the files restored byte for byte. NOT tried against the live publishers beyond one saved answer each on
   2026-12-28; NOT heard by Cody. The 23/5 overnight session on holiday evenings is unverified.
+- **Bonds market on the web chart** (2026-12-28, Cody's request): the hosted chart now offers
+  **Bonds**, with five US Treasury yields from the Federal Reserve Board's H.15 release, published by
+  FRED: 3-month, 2-year, 5-year, 10-year and 30-year, as daily bars, named in plain words ("US
+  10-year Treasury yield"). FRED now also declares the Bonds market; the symbol list for it is that
+  fixed set, and the plain name is turned back into the FRED series id (DGS3MO, DGS2, DGS5, DGS10,
+  DGS30) for the request, so a saved "DGS10" still loads. The data service lets a Bonds provider
+  be either a candle or a single-value line provider (the desktop Bonds list now shows FRED beside
+  Interactive Brokers), and Bonds is in the hosted market whitelist. Tests: `BondsMarketTests`
+  (five guards, each proven red by reintroducing its bug). Not yet checked against the live FRED:
+  no request was made, so the five series ids returning daily values is from FRED's documentation.
+  Bars are stamped by release date like every FRED series (a yield lands the day after the close).
+  The FRED notice ("This product uses the FRED API but is not endorsed or certified by the Federal
+  Reserve Bank of St. Louis.") is in the chart's Help, under "Data sources and credits" (guarded by
+  rendering the dialog), and on the website's bonds page and `/sources`.
 
 - **Website rework, product first** (2026-12-28, Cody's choices): the site, its titles and emails
   are "Accessible Trader" (the domain's name); the software stays "Accessible Trade Terminal". Every
