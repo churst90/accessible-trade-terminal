@@ -69,6 +69,13 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 ["GBP"] = MacroIds.EurGbp,
                 ["JPY"] = MacroIds.EurJpy,
                 ["CHF"] = MacroIds.EurChf,
+                ["CNY"] = MacroIds.EurCny,
+                ["CAD"] = MacroIds.EurCad,
+                ["AUD"] = MacroIds.EurAud,
+                ["INR"] = MacroIds.EurInr,
+                ["BRL"] = MacroIds.EurBrl,
+                ["MXN"] = MacroIds.EurMxn,
+                ["ZAR"] = MacroIds.EurZar,
             };
             var points = new Dictionary<string, List<MacroPoint>>();
             using var records = MacroCsv.Records(new StringReader(csv)).GetEnumerator();

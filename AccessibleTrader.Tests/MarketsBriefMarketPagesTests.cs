@@ -49,31 +49,104 @@ public class MarketsBriefMarketPagesTests
     }
 
     [Fact]
-    public void Stocks_say_whether_they_are_open_and_when_they_next_open_skipping_holidays()
+    public void Stocks_say_which_trading_is_open_first_and_when_regular_trading_next_opens_skipping_holidays()
     {
-        Assert.Equal("US stock markets are closed. They next open on Monday 28 December 2026 at 9:30 a.m. US Eastern (14:30 UTC).",
-            MarketsMarketPages.StocksNow(Utc(2026, 12, 27, 9)));
-        Assert.Equal("US stock markets are closed. They next open later today at 9:30 a.m. US Eastern (14:30 UTC).",
-            MarketsMarketPages.StocksNow(Utc(2026, 12, 28, 12)));
-        Assert.Equal("US stock markets are open now, until 4:00 p.m. US Eastern (21:00 UTC).",
+        // Sunday morning: closed, overnight trading starts that evening.
+        Assert.Equal(new[]
+        {
+            "US stock markets are closed.",
+            "Regular trading next opens on Monday 28 December 2026 at 9:30 a.m. US Eastern (14:30 UTC).",
+            "Nasdaq and NYSE Arca open again for overnight trading later today at 9:00 p.m. US Eastern (02:00 UTC).",
+        }, MarketsMarketPages.StocksNow(Utc(2026, 12, 27, 9)));
+        // 7:00 a.m. on a trading day: still the overnight session.
+        Assert.Equal(new[]
+        {
+            "Nasdaq and NYSE Arca are open now for overnight trading.",
+            "Regular trading next opens later today at 9:30 a.m. US Eastern (14:30 UTC).",
+        }, MarketsMarketPages.StocksNow(Utc(2026, 12, 28, 12)));
+        Assert.Equal(new[] { "US stock markets are open now for regular trading.", "Regular trading ends today at 4:00 p.m. US Eastern (21:00 UTC)." },
             MarketsMarketPages.StocksNow(Utc(2026, 12, 28, 15)));
-        // Thursday evening before New Year's Day: Friday is a holiday, so Monday.
-        Assert.Equal("US stock markets are closed. They next open on Monday 4 January 2027 at 9:30 a.m. US Eastern (14:30 UTC).",
-            MarketsMarketPages.StocksNow(Utc(2026, 12, 31, 22)));
-        // Summer time: 9:30 a.m. US Eastern is 13:30 UTC.
-        Assert.Equal("US stock markets are closed. They next open on Monday 7 June 2027 at 9:30 a.m. US Eastern (13:30 UTC).",
-            MarketsMarketPages.StocksNow(Utc(2027, 6, 5, 12)));
+        // 5:00 p.m.: the extended session to 8:00 p.m.
+        Assert.Equal(new[]
+        {
+            "Nasdaq and NYSE Arca are open now for extended trading.",
+            "Extended trading ends today at 8:00 p.m. US Eastern (01:00 UTC); regular trading next opens on Tuesday 29 December 2026 at 9:30 a.m. US Eastern (14:30 UTC).",
+        }, MarketsMarketPages.StocksNow(Utc(2026, 12, 28, 22)));
+        // 8:30 p.m.: the hour's stop between 8:00 and 9:00 p.m.
+        Assert.Equal(new[]
+        {
+            "US stock markets are closed.",
+            "Regular trading next opens on Tuesday 29 December 2026 at 9:30 a.m. US Eastern (14:30 UTC).",
+            "Nasdaq and NYSE Arca open again for overnight trading later today at 9:00 p.m. US Eastern (02:00 UTC).",
+        }, MarketsMarketPages.StocksNow(Utc(2026, 12, 29, 1, 30)));
+        // Thursday 10:00 p.m. before New Year's Day: Friday is a holiday, so nothing until Sunday evening and Monday.
+        Assert.Equal(new[]
+        {
+            "US stock markets are closed.",
+            "Regular trading next opens on Monday 4 January 2027 at 9:30 a.m. US Eastern (14:30 UTC).",
+            "Nasdaq and NYSE Arca open again for overnight trading on Sunday 3 January 2027 at 9:00 p.m. US Eastern (02:00 UTC).",
+        }, MarketsMarketPages.StocksNow(Utc(2027, 1, 1, 3)));
+        // Summer time: 9:30 a.m. US Eastern is 13:30 UTC, 9:00 p.m. is 01:00 UTC.
+        Assert.Equal(new[]
+        {
+            "US stock markets are closed.",
+            "Regular trading next opens on Monday 7 June 2027 at 9:30 a.m. US Eastern (13:30 UTC).",
+            "Nasdaq and NYSE Arca open again for overnight trading on Sunday 6 June 2027 at 9:00 p.m. US Eastern (01:00 UTC).",
+        }, MarketsMarketPages.StocksNow(Utc(2027, 6, 5, 12)));
     }
 
     [Fact]
-    public void Stock_hours_give_UTC_and_warn_of_a_clock_change_on_its_first_trading_day()
+    public void The_stocks_page_heading_is_its_first_sentence_whole()
     {
-        Assert.Equal("Regular trading runs from 9:30 a.m. to 4:00 p.m. US Eastern, Monday to Friday: 14:30 to 21:00 UTC.",
+        var stocks = Pages(Fetch(), Utc(2026, 12, 28, 22)).Single(p => p.Id == "stocks");
+        Assert.Equal("Nasdaq and NYSE Arca are open now for extended trading", stocks.Headline);
+        Assert.Null(Pages(Fetch(), Utc(2026, 12, 27, 9)).Single(p => p.Id == "bonds").Headline);
+    }
+
+    [Fact]
+    public void Indices_lead_with_the_index_funds_and_do_not_repeat_the_stocks_heading()
+    {
+        // Each heading is short, the times follow it (accessibility lead, 2026-12-28), and the indices
+        // heading is about indices, so /markets does not say the same sentence twice.
+        var open = Pages(Fetch(), Utc(2026, 12, 28, 15));
+        Assert.Equal("US stock markets are open now for regular trading", open.Single(p => p.Id == "stocks").Headline);
+        Assert.Equal(new[] { "US index funds are open now for regular trading.", "Regular trading ends today at 4:00 p.m. US Eastern (21:00 UTC)." },
+            open.Single(p => p.Id == "indices").Today);
+        Assert.Equal(new[]
+        {
+            "US index funds are closed for regular trading.",
+            "Regular trading next opens on Tuesday 29 December 2026 at 9:30 a.m. US Eastern (14:30 UTC).",
+            "Nasdaq and NYSE Arca open again for overnight trading later today at 9:00 p.m. US Eastern (02:00 UTC).",
+        }, Pages(Fetch(), Utc(2026, 12, 29, 1, 30)).Single(p => p.Id == "indices").Today);
+        // Overnight: the funds' regular session is shut; the stock sentence says what is open.
+        Assert.Equal(new[]
+        {
+            "US index funds are closed for regular trading.",
+            "Nasdaq and NYSE Arca are open now for overnight trading.",
+            "Regular trading next opens later today at 9:30 a.m. US Eastern (14:30 UTC).",
+        }, Pages(Fetch(), Utc(2026, 12, 28, 12)).Single(p => p.Id == "indices").Today);
+        Assert.All(new[] { Utc(2026, 12, 27, 9), Utc(2026, 12, 28, 12), Utc(2026, 12, 28, 15), Utc(2026, 12, 28, 22), Utc(2027, 1, 1, 3) }, t =>
+        {
+            var pages = Pages(Fetch(), t);
+            Assert.NotEqual(pages.Single(p => p.Id == "stocks").Headline, pages.Single(p => p.Id == "indices").Headline);
+        });
+    }
+
+    [Fact]
+    public void Stock_hours_give_UTC_with_the_days_and_warn_of_a_clock_change_on_its_first_trading_day()
+    {
+        const string Extended = " Since Sunday 6 December 2026, Nasdaq and NYSE Arca also trade US stocks 23 hours a day on weekdays,"
+            + " from 9:00 p.m. US Eastern on Sunday to 8:00 p.m. on Friday ({0} UTC on Monday to {1} UTC on Saturday),"
+            + " stopping for an hour from 8:00 to 9:00 p.m. on the other evenings. The New York Stock Exchange itself keeps regular hours.";
+        Assert.Equal("Regular trading runs from 9:30 a.m. to 4:00 p.m. US Eastern, Monday to Friday: 14:30 to 21:00 UTC."
+            + string.Format(Extended, "02:00", "01:00"),
             MarketsMarketPages.StocksHours(Utc(2026, 12, 27, 9)));
         // The clocks change on Sunday 14 March 2027.
         Assert.Equal("Regular trading runs from 9:30 a.m. to 4:00 p.m. US Eastern, Monday to Friday: 14:30 to 21:00 UTC."
-            + " From Monday 15 March 2027, after the US clocks change, that is 13:30 to 20:00 UTC.",
+            + string.Format(Extended, "02:00", "01:00")
+            + " From Monday 15 March 2027, after the US clocks change, regular trading is 13:30 to 20:00 UTC.",
             MarketsMarketPages.StocksHours(Utc(2027, 3, 1, 12)));
+        Assert.Contains("(01:00 UTC on Monday to 00:00 UTC on Saturday)", MarketsMarketPages.StocksHours(Utc(2027, 6, 5, 12)));
     }
 
     [Fact]
@@ -90,31 +163,77 @@ public class MarketsBriefMarketPagesTests
     }
 
     [Fact]
-    public void Forex_reads_the_ECB_reference_rates_and_the_dollar_index_and_credits_only_what_it_shows()
+    public void Forex_reads_the_ECB_reference_rates_for_every_currency_in_the_table()
     {
         var rates = MacroReaders.EcbExchangeRates(Fixture("ecb_exr_handmade.csv"));
         Assert.Equal(new[] { MacroIds.EurChf, MacroIds.EurGbp, MacroIds.EurJpy, MacroIds.EurUsd }, rates.Select(s => s.Id).OrderBy(i => i));
 
+        string csv = "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE\n"
+            + string.Concat(new[] { "CNY", "CAD", "AUD", "INR", "BRL", "MXN", "ZAR" }
+                .Select(c => $"EXR.D.{c}.EUR.SP00.A,D,{c},EUR,SP00,A,2026-12-24,2.5,A,x\n"));
+        Assert.Equal(new[] { MacroIds.EurAud, MacroIds.EurBrl, MacroIds.EurCad, MacroIds.EurCny, MacroIds.EurInr, MacroIds.EurMxn, MacroIds.EurZar }.OrderBy(i => i),
+            MacroReaders.EcbExchangeRates(csv).Select(s => s.Id).OrderBy(i => i));
+        // Every currency in the table is asked of the ECB.
+        string ecb = MarketsSources.For(new DateOnly(2026, 12, 28)).Single(s => s.Id == "ecb-exr").Url.ToString();
+        Assert.All(MarketsMarketPages.Currencies.Where(c => c.Code != "EUR"), c => Assert.Contains("+" + c.Code + "+", ecb.Replace("EXR/D.", "EXR/D.+").Replace(".EUR.", "+.EUR.")));
+    }
+
+    [Fact]
+    public void Forex_gives_what_a_dollar_bought_its_moves_and_leads_with_how_the_dollar_did()
+    {
+        var rates = MacroReaders.EcbExchangeRates(Fixture("ecb_exr_handmade.csv"))
+            .Append(Series(MacroIds.EurCny, (23, 8.26), (24, 8.25)))
+            // No rate on the newest day: left out of the table.
+            .Append(Series(MacroIds.EurMxn, (23, 21.0)));
         var forex = Pages(Fetch(rates.Append(Series(MacroIds.DollarBroad, (17, 120.00), (18, 120.36))).ToArray()), Utc(2026, 12, 27, 9))
             .Single(p => p.Id == "forex");
+        // A dollar's worth = the currency's euro rate / the dollar's euro rate; 1/1.1736 for the euro itself.
         Assert.Equal(new[]
         {
+            ("EUR", "0.8521", (string?)"unchanged"),   // 0.8517 to 0.8521 is under 0.05%
+            ("JPY", "156.03", "up 0.1%"),
+            ("CNY", "7.0297", "down 0.1%"),
+            ("GBP", "0.7435", "up 0.2%"),
+            ("CHF", "0.7934", "up 0.1%"),
+        }, forex.Rates.Select(r => (r.Code, r.PerDollar, r.Move)));
+        Assert.Equal("2026-12-24", forex.RatesDate);
+        Assert.Equal(new[]
+        {
+            "The US dollar rose against 3 of 5 major currencies on 24 December 2026.",
             "The currency market is closed for the weekend. It opens again later today at 5:00 p.m. US Eastern (22:00 UTC).",
-            "On 24 December 2026 one euro bought 1.1736 US dollars, 0.8726 British pounds, 183.12 Japanese yen and 0.9311 Swiss francs, at the European Central Bank's reference rates.",
-            // 1.1741 to 1.1736 is less than 0.05%.
             "The euro was unchanged against the US dollar from the day before.",
-            "On 18 December 2026 the Federal Reserve's broad dollar index, which measures the US dollar against the currencies of the main US trading partners, was 120.36, up 0.3% from the day before.",
+            "The Federal Reserve's broad dollar index, which measures the US dollar against the currencies of the main US trading partners, was 120.36 on 18 December 2026, up 0.3% from the day before.",
         }, forex.Today);
+        Assert.Equal("The US dollar rose against 3 of 5 major currencies on 24 December 2026", forex.Headline);
         Assert.Equal(new[] { "ECB", "Federal Reserve Board" }, forex.Credits);
 
-        // Only the dollar index: the ECB is not credited, and a rate missing on the newest day is left out.
-        var dollarOnly = Pages(Fetch(Series(MacroIds.DollarBroad, (18, 120.30)), Series(MacroIds.EurUsd, (22, 1.15), (23, 1.17)),
-            Series(MacroIds.EurJpy, (22, 180.5))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "forex");
-        Assert.Equal("On 23 December 2026 one euro bought 1.1700 US dollars, at the European Central Bank's reference rates.", dollarOnly.Today[1]);
-        Assert.Equal("The euro was up 1.7% against the US dollar from the day before.", dollarOnly.Today[2]);
+        // Only one day of rates: the table has no moves, and the heading says what it is.
+        var oneDay = Pages(Fetch(Series(MacroIds.EurUsd, (23, 1.25)), Series(MacroIds.EurJpy, (23, 180.0))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "forex");
+        Assert.Equal(new[] { ("EUR", "0.8000", (string?)null), ("JPY", "144.00", null) }, oneDay.Rates.Select(r => (r.Code, r.PerDollar, r.Move)));
+        Assert.Equal("What one US dollar bought on 23 December 2026, at the European Central Bank's rates.", oneDay.Today[0]);
+        var allDown = Pages(Fetch(Series(MacroIds.EurUsd, (22, 1.15), (23, 1.17)), Series(MacroIds.EurJpy, (22, 180.0), (23, 180.0))), Utc(2026, 12, 27, 9))
+            .Single(p => p.Id == "forex");
+        Assert.Equal("The US dollar fell against all 2 major currencies on 23 December 2026.", allDown.Today[0]);
+        Assert.Equal("The euro was up 1.7% against the US dollar from the day before.", allDown.Today[2]);
+
+        // Only the dollar index: no table, the ECB is not credited, and the clock leads.
         var noEuro = Pages(Fetch(Series(MacroIds.DollarBroad, (18, 120.30))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "forex");
+        Assert.Empty(noEuro.Rates);
+        Assert.Null(noEuro.RatesDate);
         Assert.Equal(new[] { "Federal Reserve Board" }, noEuro.Credits);
+        Assert.StartsWith("The currency market is closed", noEuro.Today[0]);
         Assert.Equal(2, noEuro.Today.Count);
+    }
+
+    [Fact]
+    public void Crypto_coming_up_has_only_the_Fed_inflation_and_jobs()
+    {
+        Assert.Equal(new[] { "cpi", "fomc", "nfp" }, MarketsMarketPages.CryptoEvents.OrderBy(e => e));
+        var pages = MarketsMarketPages.Build(Fetch(), Utc(2026, 12, 27, 9), publishers => publishers, null, Array.Empty<CentralBankMeetingList>());
+        var crypto = pages.Single(p => p.Id == "crypto").ComingUp;
+        Assert.NotEmpty(crypto);
+        Assert.All(crypto, c => Assert.Matches("rate decision|US inflation|jobs report", c.Sentence));
+        Assert.True(pages.Single(p => p.Id == "stocks").ComingUp.Count >= crypto.Count);
     }
 
     [Fact]
@@ -126,10 +245,18 @@ public class MarketsBriefMarketPagesTests
                 Series(MacroIds.Us3M, (24, 3.61)),
                 Series(MacroIds.Ea10Y, (23, 2.87))),
             Utc(2026, 12, 27, 9)).Single(p => p.Id == "bonds");
-        Assert.Equal("On 24 December 2026 the US 10-year Treasury yield was 4.15%, up 0.03 percentage points from the day before.", bonds.Today[0]);
-        Assert.Equal("The 2-year yield was 3.52% and the 3-month yield was 3.61%.", bonds.Today[1]);
-        Assert.StartsWith("The US yield curve is normal", bonds.Today[2]);
-        Assert.Equal("On 23 December 2026 the 10-year yield on the euro area's AAA-rated government bonds was 2.87%.", bonds.Today[3]);
+        // The figure first, its direction in the heading, the size of the move after it.
+        Assert.Equal("The US 10-year Treasury yield rose to 4.15% on 24 December 2026", bonds.Headline);
+        Assert.Equal("That is up 0.03 percentage points from the day before.", bonds.Today[1]);
+        Assert.Equal("The 2-year yield was 3.52% and the 3-month yield was 3.61%.", bonds.Today[2]);
+        Assert.StartsWith("The US yield curve is normal", bonds.Today[3]);
+        Assert.Equal("The 10-year yield on the euro area's AAA-rated government bonds was 2.87% on 23 December 2026.", bonds.Today[4]);
+        Assert.Equal("The US 10-year Treasury yield fell to 4.10% on 24 December 2026",
+            Pages(Fetch(Series(MacroIds.Us10Y, (23, 4.12), (24, 4.10))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "bonds").Headline);
+        Assert.Equal(new[] { "The US 10-year Treasury yield was 4.12% on 24 December 2026.", "It was unchanged from the day before." },
+            Pages(Fetch(Series(MacroIds.Us10Y, (23, 4.121), (24, 4.122))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "bonds").Today);
+        Assert.Equal(new[] { "The US 10-year Treasury yield was 4.15% on 24 December 2026." },
+            Pages(Fetch(Series(MacroIds.Us10Y, (24, 4.15))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "bonds").Today);
         Assert.Equal(new[] { "U.S. Treasury", "ECB" }, bonds.Credits);
 
         var euroOnly = Pages(Fetch(Series(MacroIds.Ea10Y, (23, 2.87))), Utc(2026, 12, 27, 9)).Single(p => p.Id == "bonds");

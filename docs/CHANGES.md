@@ -4,6 +4,60 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Markets pages: the heading is the news** (2026-12-28, Cody: "the key headlines ... should be
+  the heading itself so as a screen reader user presses H ... they hear what is important"). Website
+  pages in `att-website-prep/markets/prototype/site`, figures from the chart server's
+  `/api/markets`, which gains two top-level fields, `crypto` and `news` (also in the 503 answer).
+  `/markets` is a board: five h2s, each a market's key fact ("Crypto: Bitcoin is down 3.0% over 24
+  hours, at $48,321"), one sentence and a link under each, then News, Macro data, the calendar and
+  the sources; no macro data there any more. Every market page's first h2 is its own key fact, and
+  its title matches its h1.
+
+  **Crypto** (`MarketsCrypto`, `MarketsCryptoService`, every ten minutes): from CoinLore (free,
+  commercial use allowed with its "Data provided by CoinLore" link), Bitcoin's 24-hour move and
+  price, the altcoins' move (the ten biggest coins after Bitcoin, weighted by market value, not
+  counting dollar coins or wrapped bitcoin), Bitcoin dominance with Ethereum's share, the total
+  market value and Bitcoin's supply; a table of the ten biggest coins; and the Crypto Fear and
+  Greed Index from alternative.me as its own heading with its date. A check that gets no usable
+  answer keeps the old summary and its time; prices over an hour old say so.
+  **News** (`MarketsNews`, `MarketsNewsService`, every hour): the Federal Reserve Board's monetary
+  policy press releases and the ECB's press releases, five each, titles as published, links only
+  to the publisher's own https host (a DTD or a non-RSS feed gives nothing; a failed feed keeps its
+  old items). A new `/news` page (each story an h3 whose link is the title) and **Latest headlines**
+  on the home page (five, at most three from one bank).
+  **Forex**: a table of what one US dollar bought in eleven currencies, worked out from the ECB's
+  euro reference rates, with the dollar's move from the day before; the headline says how many
+  currencies the dollar rose against. **Stocks**: which trading is open now (overnight, pre-market,
+  regular, after hours) first, then when regular trading next opens, skipping holidays, with UTC
+  times and a clock-change warning. **Crypto's Coming up** has only the Fed, CPI and jobs.
+  "Words to know" is now "Key <market> terms"; venues sit under "Supported crypto exchanges",
+  "Supported forex brokers" and so on, followed by **In your browser** (what the chart on this
+  website has); the developer line about Twelve Data is gone. `/sources` lists CoinLore,
+  alternative.me, both press-release feeds and FRED, and says what is not shown and why (stock
+  prices, news sites, Bank of England and Bank of Japan news, network figures).
+
+  **Short headings** (the accessibility lead's review, 2026-12-28): each heading is the fact alone, the
+  times and the size of a move in the sentence after it ("US stock markets are open now for regular
+  trading", then "Regular trading ends today at 4:00 p.m. US Eastern (21:00 UTC)."; "The US 10-year
+  Treasury yield rose to 5.04% on 24 December 2026", then "That is up 0.01 percentage points from the
+  day before."). Indices has its own heading, about the funds that track them ("US index funds are
+  open now for regular trading"), so `/markets` no longer says the stocks sentence twice. The Fear
+  and Greed Index is an h2 on `/crypto` (2 reaches it); the home page's filings are h3s like `/news`,
+  with the year; a story that opens a PDF says "(PDF)"; the sections headed by a long fact are no
+  longer named regions (a landmarks list would repeat the sentence); `/news` keeps to news (the
+  crypto summary stays on `/crypto` and `/markets`). In the chart's Help, the sources link opens in
+  the browser.
+
+  **Licensing** (docs/MARKETS_SITE_DESIGN.md, "Sources and their terms"): CoinGecko's and
+  CoinPaprika's free plans are non-commercial, so neither is used; no crypto news site allows its
+  headlines to be reused. NOT settled: the chart in the browser still uses Twelve Data (its free
+  plan does not allow public display) and CoinGecko, Mempool and DefiLlama; Cody to decide before
+  the release.
+
+  12 new crypto and news tests, 7 new market-page and endpoint tests; 34 sabotages, each red in
+  Debug and in Release, the files restored byte for byte. NOT tried against the live publishers beyond one saved answer each on
+  2026-12-28; NOT heard by Cody. The 23/5 overnight session on holiday evenings is unverified.
+
 - **Website rework, product first** (2026-12-28, Cody's choices): the site, its titles and emails
   are "Accessible Trader" (the domain's name); the software stays "Accessible Trade Terminal". Every
   page title now ends "- Accessible Trader". The home page opens with "Serious market tools,

@@ -144,7 +144,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 new("ecb-2y", "ECB", EcbCredit, new Uri(ecb("YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y")), s => MacroReaders.Ecb(Text(s), MacroIds.Ea2Y)),
                 new("ecb-10y", "ECB", EcbCredit, new Uri(ecb("YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y")), s => MacroReaders.Ecb(Text(s), MacroIds.Ea10Y)),
                 // One file for the four currencies the forex page names; the reader splits it by currency.
-                new("ecb-exr", "ECB", EcbCredit, new Uri(ecb("EXR/D.USD+GBP+JPY+CHF.EUR.SP00.A")), s => MacroReaders.EcbExchangeRates(Text(s))),
+                new("ecb-exr", "ECB", EcbCredit, new Uri(ecb("EXR/D.USD+GBP+JPY+CHF+CNY+CAD+AUD+INR+BRL+MXN+ZAR.EUR.SP00.A")), s => MacroReaders.EcbExchangeRates(Text(s))),
                 new("boe", "Bank of England", BankOfEnglandCredit,
                     new Uri("https://www.bankofengland.co.uk/boeapps/database/_iadb-FromShowColumns.asp?csv.x=yes&Datefrom="
                         + from.ToString("dd/MMM/yyyy", CultureInfo.InvariantCulture)

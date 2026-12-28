@@ -219,6 +219,164 @@ namespace AccessibleTrader.WebHost.Services
     }
 
     /// <summary>
+    /// A saved answer kept in one JSON file under <c>Markets/</c> (the crypto summary, the news
+    /// headlines), so a restart shows the last one at once; null before the first save or when the file
+    /// cannot be read.
+    /// </summary>
+    public sealed class MarketsSavedStore<T> where T : class
+    {
+        private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+        private T? _current;
+
+        public MarketsSavedStore(string path)
+        {
+            Path = path;
+            try { _current = File.Exists(path) ? System.Text.Json.JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null; }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or NotSupportedException) { _current = null; }
+        }
+
+        public string Path { get; }
+
+        public T? Current => Volatile.Read(ref _current);
+
+        public void Save(T saved)
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+            string temp = Path + ".tmp";
+            File.WriteAllText(temp, System.Text.Json.JsonSerializer.Serialize(saved, Json));
+            File.Move(temp, Path, overwrite: true);
+            Volatile.Write(ref _current, saved);
+        }
+    }
+
+    /// <summary>The crypto page's summary and when CoinLore was last asked.</summary>
+    public sealed record MarketsCryptoSaved(DateTime CheckedUtc, MarketsCryptoSummary Summary);
+
+    /// <summary>The news page's headlines and when the feeds were last asked.</summary>
+    public sealed record MarketsNewsSaved(DateTime CheckedUtc, IReadOnlyList<MarketsNewsItem> Items);
+
+    /// <summary>
+    /// A check every <see cref="Every"/>, on the <c>Markets:Refresh</c> switch: waits out the rest of the
+    /// period after a saved check (so a restart does not ask again at once), then checks, then waits a
+    /// full period whether or not the check saved anything.
+    /// </summary>
+    public abstract class MarketsPollingService : BackgroundService
+    {
+        private readonly ILogger _logger;
+        private readonly Func<DateTime> _utcNow;
+
+        protected MarketsPollingService(ILogger logger, Func<DateTime>? utcNow)
+        {
+            _logger = logger;
+            _utcNow = utcNow ?? (() => DateTime.UtcNow);
+        }
+
+        public abstract TimeSpan Every { get; }
+
+        protected abstract string What { get; }
+
+        protected abstract DateTime? LastChecked { get; }
+
+        protected DateTime UtcNow => _utcNow();
+
+        /// <summary>One check. True when something was saved.</summary>
+        public abstract Task<bool> RefreshOnceAsync(CancellationToken ct, Func<TimeSpan, CancellationToken, Task>? pause = null);
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            _logger.LogInformation("Markets: {What} checked every {Minutes} minutes; last checked {At}.",
+                What, Every.TotalMinutes, LastChecked?.ToString("u") ?? "never");
+            try
+            {
+                while (!stoppingToken.IsCancellationRequested)
+                {
+                    var since = LastChecked is { } at ? _utcNow() - at : Every;
+                    if (since < Every)
+                    {
+                        await Task.Delay(Every - since, stoppingToken).ConfigureAwait(false);
+                        continue;
+                    }
+                    try { await RefreshOnceAsync(stoppingToken).ConfigureAwait(false); }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogWarning("Markets: the {What} check failed; keeping what was saved. {Error}", What, ex.Message);
+                    }
+                    await Task.Delay(Every, stoppingToken).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+        }
+    }
+
+    /// <summary>
+    /// The crypto summary from CoinLore and alternative.me every 10 minutes: three requests a check.
+    /// CoinLore updates prices every few minutes and asks for no more than about one request a second.
+    /// </summary>
+    public sealed class MarketsCryptoService : MarketsPollingService
+    {
+        private readonly MarketsSavedStore<MarketsCryptoSaved> _store;
+        private readonly HttpClient _http;
+        private readonly ILogger<MarketsCryptoService> _logger;
+
+        public MarketsCryptoService(MarketsSavedStore<MarketsCryptoSaved> store, HttpClient http, ILogger<MarketsCryptoService> logger,
+            Func<DateTime>? utcNow = null) : base(logger, utcNow)
+        {
+            _store = store;
+            _http = http;
+            _logger = logger;
+        }
+
+        public override TimeSpan Every => TimeSpan.FromMinutes(10);
+        protected override string What => "crypto summary";
+        protected override DateTime? LastChecked => _store.Current?.CheckedUtc;
+
+        public override async Task<bool> RefreshOnceAsync(CancellationToken ct, Func<TimeSpan, CancellationToken, Task>? pause = null)
+        {
+            var now = UtcNow;
+            if (await MarketsCryptoFetcher.FetchAsync(_http, now, ct, pause).ConfigureAwait(false) is not { } summary)
+            {
+                _logger.LogWarning("Markets: CoinLore gave no usable answer; keeping the crypto summary.");
+                return false;
+            }
+            _store.Save(new MarketsCryptoSaved(now, summary));
+            return true;
+        }
+    }
+
+    /// <summary>The official headlines (<see cref="MarketsNews.Sources"/>) every hour; a check no feed answered is not saved.</summary>
+    public sealed class MarketsNewsService : MarketsPollingService
+    {
+        private readonly MarketsSavedStore<MarketsNewsSaved> _store;
+        private readonly HttpClient _http;
+        private readonly ILogger<MarketsNewsService> _logger;
+
+        public MarketsNewsService(MarketsSavedStore<MarketsNewsSaved> store, HttpClient http, ILogger<MarketsNewsService> logger,
+            Func<DateTime>? utcNow = null) : base(logger, utcNow)
+        {
+            _store = store;
+            _http = http;
+            _logger = logger;
+        }
+
+        public override TimeSpan Every => TimeSpan.FromHours(1);
+        protected override string What => "news headlines";
+        protected override DateTime? LastChecked => _store.Current?.CheckedUtc;
+
+        public override async Task<bool> RefreshOnceAsync(CancellationToken ct, Func<TimeSpan, CancellationToken, Task>? pause = null)
+        {
+            var previous = _store.Current?.Items ?? Array.Empty<MarketsNewsItem>();
+            var result = await MarketsNewsFetcher.FetchAsync(_http, previous, ct, pause: pause).ConfigureAwait(false);
+            if (result.Answered == 0)
+            {
+                _logger.LogWarning("Markets: none of {Asked} news feeds answered; keeping the headlines.", result.Asked);
+                return false;
+            }
+            _store.Save(new MarketsNewsSaved(UtcNow, result.Items));
+            return true;
+        }
+    }
+
+    /// <summary>
     /// <c>GET /api/markets</c> (under the site's <c>/chart</c> base): the words and figures the public
     /// markets pages print, for the PHP site on the same machine. Anonymous: it holds nothing about any
     /// visitor. 503 with <c>available: false</c> before the first fetch, so each page can say the
@@ -228,15 +386,19 @@ namespace AccessibleTrader.WebHost.Services
     {
         public const string Path = "/api/markets";
 
-        /// <remarks>The filings are beside the brief, and sent before the first fetch too: they come from EDGAR,
-        /// not the daily figures.</remarks>
-        public static IResult Handle(HttpContext ctx, MarketsBriefStore store, MarketsFilingsStore filings, TimeProvider clock)
+        /// <remarks>The filings, the crypto summary and the news headlines are beside the brief, and sent before
+        /// the first fetch too: they come from their own sources, not the daily figures.</remarks>
+        public static IResult Handle(HttpContext ctx, MarketsBriefStore store, MarketsFilingsStore filings,
+            MarketsSavedStore<MarketsCryptoSaved> crypto, MarketsSavedStore<MarketsNewsSaved> news, TimeProvider clock)
         {
             ctx.Response.Headers.CacheControl = "public, max-age=300";
+            var cryptoSummary = crypto.Current?.Summary;
+            var headlines = news.Current?.Items ?? Array.Empty<MarketsNewsItem>();
             if (store.Current is not { } current)
-                return Results.Json(new { available = false, filings = filings.Shown }, statusCode: StatusCodes.Status503ServiceUnavailable);
+                return Results.Json(new { available = false, filings = filings.Shown, crypto = cryptoSummary, news = headlines },
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
             var model = MarketsBriefModel.Build(current, clock.GetUtcNow().UtcDateTime);
-            return Results.Json(new { available = true, brief = model, filings = filings.Shown });
+            return Results.Json(new { available = true, brief = model, filings = filings.Shown, crypto = cryptoSummary, news = headlines });
         }
 
         /// <summary>

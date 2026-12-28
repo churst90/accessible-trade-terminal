@@ -432,6 +432,24 @@ if (hostMode == HostMode.Hosted)
             sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
                 ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
             sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsFilingsService>>()));
+    // The crypto page's summary (CoinLore, every 10 minutes) and the news page's official headlines (every hour), on the same switch.
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.MarketsSavedStore<AccessibleTrader.WebHost.Services.MarketsCryptoSaved>(
+        Path.Combine(sp.GetRequiredService<AccessibleTrader.WebHost.Services.InstancePaths>().Paths.AppDataDirectory, "Markets", "crypto.json")));
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.MarketsSavedStore<AccessibleTrader.WebHost.Services.MarketsNewsSaved>(
+        Path.Combine(sp.GetRequiredService<AccessibleTrader.WebHost.Services.InstancePaths>().Paths.AppDataDirectory, "Markets", "news.json")));
+    if (builder.Configuration.GetValue<bool>("Markets:Refresh"))
+    {
+        builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.MarketsCryptoService(
+            sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsSavedStore<AccessibleTrader.WebHost.Services.MarketsCryptoSaved>>(),
+            sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
+                ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
+            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsCryptoService>>()));
+        builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.MarketsNewsService(
+            sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsSavedStore<AccessibleTrader.WebHost.Services.MarketsNewsSaved>>(),
+            sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
+                ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
+            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsNewsService>>()));
+    }
 }
 
 var app = builder.Build();

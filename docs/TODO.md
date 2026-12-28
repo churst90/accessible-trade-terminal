@@ -256,6 +256,27 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     repeats the title (accessibility lead, minor, every page; not changed here).
   - The statement's "Last reviewed" date and gaps list are kept by hand: update them when a gap
     closes (Windows High Contrast, the Canute and Dot Pad Linux drivers on a device).
+- [ ] **Markets pages, the heading is the news** (Cody approved 2026-12-28; built in the prototype,
+  see CHANGES): the `/markets` board, crypto summary and top ten, Fear and Greed, `/news` and the
+  home page's Latest headlines, the forex dollar table, stock trading sessions, Bonds on the web
+  chart. Waiting on:
+  - **Cody's decision on the chart's providers** before the release: Twelve Data (stocks, forex)
+    does not allow public display on its free plan, and CoinGecko's free plan is non-commercial.
+    Options: a paid Twelve Data plan, another source, or those markets on the desktop app only.
+    Mempool and DefiLlama: terms unclear.
+  - **The first live answers** (one request each, 2026-12-29 at the earliest; today's were used
+    for the samples): CoinLore and alternative.me (the summary every ten minutes, keeps the old one
+    on failure), the Fed and ECB feeds (hourly), FRED's five Treasury series on the hosted chart.
+  - **Cody hears** `/markets`, `/crypto` and `/news` with H and 1 to 6; Listen's second line is now
+    a sine (ask him if it is better).
+  - **Unverified:** the 23/5 overnight session on holiday evenings (Nasdaq and NYSE Arca's own
+    holiday lists not read); Treasury auctions in the bonds Coming up (not built).
+  - **Later:** chart deep links (`/chart/?market=&symbol=`) so each page's link opens that market;
+    trading-style profiles; network figures if a publisher's terms allow them.
+  - **Deploy:** `includes/news.php` and `includes/home-headlines.php` are new;
+    `includes/markets-today.php` is gone; the server makes requests to `api.coinlore.net`,
+    `api.alternative.me`, `www.federalreserve.gov` and `www.ecb.europa.eu` (only with
+    `Markets:Refresh=true`).
 - [ ] **Cody previews the markets site locally** before the release (asked 2026-12-27).
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with

@@ -95,10 +95,24 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 string.Join(" ", sentences) + " " + Period(lines.Select(l => l.Points)),
                 "dollars a barrel", 0.15 * highest, false,
                 "Listen to oil prices",
-                $"Higher price, higher pitch. {Order(lines.Select(l => l.Name))}, one note a week, oldest first, about 3 seconds each.",
+                $"Higher price, higher pitch. {Order(lines.Select(l => l.Name))}, one note a week, oldest first, {Played(lines.Select(l => l.Points.Count))}",
                 lines.Select(l => new MarketsChartSeries(l.Name,
                     l.Points.Select(p => new MarketsChartValue(Iso(p.Date), p.Value, Price(p.Value))).ToList())).ToList());
         }
+
+        /// <summary>
+        /// The Listen button plays a note every 100 ms and pans each line from left to right, as the
+        /// app does at its default speed (markets-listen.js copies AudioSequencer's 100 ms a bar and
+        /// AudioConstants.CalculatePan): "moving from left to right, about 5 seconds each."
+        /// </summary>
+        internal static string Played(IEnumerable<int> notes)
+        {
+            int seconds = Math.Max(1, (int)Math.Round(notes.Max() * ListenSecondsPerNote, MidpointRounding.AwayFromZero));
+            return $"moving from left to right, about {seconds} second{(seconds == 1 ? "" : "s")} each.";
+        }
+
+        /// <summary>markets-listen.js's NOTE_SECONDS.</summary>
+        internal const double ListenSecondsPerNote = 0.1;
 
         /// <summary>
         /// The 10-year yield minus the 2-year over the year, the US then the euro area, on the days both
@@ -135,7 +149,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 "percentage points", 1.0, true,
                 "Listen to the gap between 10-year and 2-year yields",
                 "Higher gap, higher pitch. Before each line a short note plays at zero: above it the 10-year pays more "
-                + $"(normal), below it the curve is inverted. {Order(lines.Select(l => l.Name))}, one note a week, oldest first, about 3 seconds each.",
+                + $"(normal), below it the curve is inverted. {Order(lines.Select(l => l.Name))}, one note a week, oldest first, {Played(lines.Select(l => l.Points.Count))}",
                 lines.Select(l => new MarketsChartSeries(l.Name,
                     l.Points.Select(p => new MarketsChartValue(Iso(p.Date), p.Value, Gap(p.Value, short_: true))).ToList())).ToList());
         }

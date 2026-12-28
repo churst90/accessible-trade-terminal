@@ -80,6 +80,13 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public const string EurGbp = "fx.eur.gbp";
         public const string EurJpy = "fx.eur.jpy";
         public const string EurChf = "fx.eur.chf";
+        public const string EurCny = "fx.eur.cny";
+        public const string EurCad = "fx.eur.cad";
+        public const string EurAud = "fx.eur.aud";
+        public const string EurInr = "fx.eur.inr";
+        public const string EurBrl = "fx.eur.brl";
+        public const string EurMxn = "fx.eur.mxn";
+        public const string EurZar = "fx.eur.zar";
         public const string Wti = "oil.wti";
         public const string Brent = "oil.brent";
     }

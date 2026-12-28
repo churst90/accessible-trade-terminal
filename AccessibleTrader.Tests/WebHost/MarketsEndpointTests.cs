@@ -93,7 +93,8 @@ public sealed class MarketsEndpointTests : IDisposable
             var store = first.Services.GetRequiredService<MarketsBriefStore>();
             store.Save(Saved(DateOnly.FromDateTime(DateTime.UtcNow)));
             path = store.Path;
-            Assert.DoesNotContain(first.Services.GetServices<IHostedService>(), s => s is MarketsRefreshService);
+            Assert.DoesNotContain(first.Services.GetServices<IHostedService>(), s => s is MarketsRefreshService or MarketsFilingsService
+                or MarketsCryptoService or MarketsNewsService);
         }
 
         using var second = WebHostIntegration.HostedFactory(_dataRoot);
@@ -110,6 +111,8 @@ public sealed class MarketsEndpointTests : IDisposable
             .WithWebHostBuilder(b => b.UseSetting("Markets:Refresh", "true").UseSetting("Markets:EiaKey", "config-key"));
         var refresh = Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsRefreshService>());
         Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsFilingsService>());
+        Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsCryptoService>());
+        Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsNewsService>());
         await refresh.RefreshOnceAsync(CancellationToken.None);
         lock (asked) Assert.Contains(asked, u => u.Host == "api.eia.gov" && u.Query.Contains("api_key=config-key"));
     }
@@ -247,6 +250,82 @@ public sealed class MarketsEndpointTests : IDisposable
         Assert.True(await up.RefreshOnceAsync(CancellationToken.None, apple, (_, _) => Task.CompletedTask));
         Assert.Equal(now, new MarketsFilingsStore(store.Path).Current!.CheckedUtc);
         Assert.Equal("AAPL's quarterly report", Assert.Single(store.Current!.Filings).Link);
+    }
+
+    private static MarketsCryptoSummary Crypto(string headline) => new(new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc), headline,
+        new[] { "Bitcoin dominance is 54.9%: bitcoin's share of the value of all crypto." },
+        new[] { new MarketsCryptoCoin("Bitcoin", "BTC", "$48,321", "down 3.0%", "$965.0 billion") },
+        "The Crypto Fear and Greed Index is 13 out of 100: extreme fear.", "2026-12-28");
+
+    private static MarketsNewsItem News(string title) => new("fed", title, "https://www.federalreserve.gov/x.htm",
+        new DateTime(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc), "9 December 2026");
+
+    [Fact]
+    public async Task The_crypto_summary_and_the_news_go_out_beside_the_figures_and_before_the_first_fetch_too()
+    {
+        using var bridges = new PluginBridgeScope();
+        using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
+        using var client = WebHostIntegration.NewClient(hosted);
+        var crypto = hosted.Services.GetRequiredService<MarketsSavedStore<MarketsCryptoSaved>>();
+        var news = hosted.Services.GetRequiredService<MarketsSavedStore<MarketsNewsSaved>>();
+        Assert.StartsWith(Path.GetFullPath(_dataRoot), Path.GetFullPath(crypto.Path));
+        Assert.StartsWith(Path.GetFullPath(_dataRoot), Path.GetFullPath(news.Path));
+
+        using (var doc = JsonDocument.Parse(await (await client.GetAsync(Url)).Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("crypto").ValueKind);
+            Assert.Equal(0, doc.RootElement.GetProperty("news").GetArrayLength());
+        }
+        crypto.Save(new MarketsCryptoSaved(DateTime.UtcNow, Crypto("Bitcoin is down 3.0% over 24 hours, at $48,321")));
+        news.Save(new MarketsNewsSaved(DateTime.UtcNow, new[] { News("Federal Reserve issues FOMC statement") }));
+
+        foreach (bool figures in new[] { false, true })
+        {
+            if (figures) hosted.Services.GetRequiredService<MarketsBriefStore>().Save(Saved(DateOnly.FromDateTime(DateTime.UtcNow)));
+            using var doc = JsonDocument.Parse(await (await client.GetAsync(Url)).Content.ReadAsStringAsync());
+            Assert.Equal(figures, doc.RootElement.GetProperty("available").GetBoolean());
+            var summary = doc.RootElement.GetProperty("crypto");
+            Assert.Equal("Bitcoin is down 3.0% over 24 hours, at $48,321", summary.GetProperty("headline").GetString());
+            Assert.Equal("$48,321", summary.GetProperty("top")[0].GetProperty("price").GetString());
+            Assert.Equal("2026-12-28", summary.GetProperty("fearGreedDate").GetString());
+            var item = Assert.Single(doc.RootElement.GetProperty("news").EnumerateArray());
+            Assert.Equal("Federal Reserve issues FOMC statement", item.GetProperty("title").GetString());
+            Assert.Equal("fed", item.GetProperty("source").GetString());
+            Assert.Equal("9 December 2026", item.GetProperty("published").GetString());
+        }
+
+        // A restart reads both back; a damaged file is nothing, not a crash.
+        Assert.Equal("Bitcoin is down 3.0% over 24 hours, at $48,321", new MarketsSavedStore<MarketsCryptoSaved>(crypto.Path).Current!.Summary.Headline);
+        Assert.Single(new MarketsSavedStore<MarketsNewsSaved>(news.Path).Current!.Items);
+        File.WriteAllText(crypto.Path, "{ not json");
+        Assert.Null(new MarketsSavedStore<MarketsCryptoSaved>(crypto.Path).Current);
+    }
+
+    [Fact]
+    public async Task A_crypto_or_news_check_nobody_answered_keeps_what_was_saved_and_its_time()
+    {
+        var then = new DateTime(2026, 12, 28, 10, 0, 0, DateTimeKind.Utc);
+        var now = then.AddHours(2);
+        var down = new HttpClient(new Answer(HttpStatusCode.ServiceUnavailable));
+
+        var crypto = new MarketsSavedStore<MarketsCryptoSaved>(Path.Combine(_dataRoot, "Markets", "crypto.json"));
+        crypto.Save(new MarketsCryptoSaved(then, Crypto("old")));
+        Assert.False(await new MarketsCryptoService(crypto, down, NullLogger<MarketsCryptoService>.Instance, () => now)
+            .RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.Equal((then, "old"), (crypto.Current!.CheckedUtc, crypto.Current.Summary.Headline));
+
+        var news = new MarketsSavedStore<MarketsNewsSaved>(Path.Combine(_dataRoot, "Markets", "news.json"));
+        news.Save(new MarketsNewsSaved(then, new[] { News("old") }));
+        Assert.False(await new MarketsNewsService(news, down, NullLogger<MarketsNewsService>.Instance, () => now)
+            .RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.Equal(then, news.Current!.CheckedUtc);
+        Assert.Equal("old", Assert.Single(news.Current.Items).Title);
+
+        // An empty but real feed answers: the time moves on and the list is what the feeds now say.
+        var empty = new HttpClient(new Answer(HttpStatusCode.OK, "<rss version=\"2.0\"><channel></channel></rss>"));
+        Assert.True(await new MarketsNewsService(news, empty, NullLogger<MarketsNewsService>.Instance, () => now)
+            .RefreshOnceAsync(CancellationToken.None, (_, _) => Task.CompletedTask));
+        Assert.Equal(now, new MarketsSavedStore<MarketsNewsSaved>(news.Path).Current!.CheckedUtc);
     }
 
     private sealed class Recording(List<Uri> asked, Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler

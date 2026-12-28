@@ -415,6 +415,42 @@ passed through `MarketsSources.HideKeys` before it is saved or logged. Reuse ter
 Never: S&P Dow Jones index levels, ICE (DXY, BofA spreads), ISM and S&P Global PMIs, the Conference
 Board's LEI. Their terms forbid it or require a licence.
 
+## Sources and their terms (checked 2026-12-28)
+
+Cody, 2026-12-28: "figure out the best path forward around the licensing issue", and no copy of
+CoinGecko's table: the crypto page should say what happened (Bitcoin up or down, the altcoins up or
+down, dominance, the price) with the top coins under it. Each publisher's terms were read on its own
+site on 2026-12-28; the decisions:
+
+Shown, with the credit next to the figures and a row on `/sources`:
+- **CoinLore** (`api.coinlore.net`, global and tickers, no key): free, commercial use allowed with
+  a visible "Data provided by CoinLore" link to coinlore.com. Checked every ten minutes, one request
+  a second, a contact User-Agent. The crypto summary and the ten biggest coins come from it.
+- **alternative.me** Crypto Fear and Greed Index (`api.alternative.me/fng/`): free, commercial use
+  allowed with the attribution right next to the figure. Read once with each crypto check.
+- **Federal Reserve Board** press releases (`federalreserve.gov/feeds/press_monetary.xml`): public
+  domain; cite the Board. Titles, dates and links only, newest five, every hour.
+- **European Central Bank** press releases (`ecb.europa.eu/rss/press.html`): free use with the
+  ECB cited and nothing changed. Titles, dates and links only, newest five, every hour.
+- **FRED** (St. Louis Fed), for the Bonds market on the chart in the browser: its terms ask every
+  app that uses the API to carry "This product uses the FRED® API but is not endorsed or certified
+  by the Federal Reserve Bank of St. Louis." It is on the market pages that use it, in the chart's
+  Help (Data sources and credits) and on `/sources`.
+
+Not used, and why:
+- **CoinGecko** (free Demo plan) and **CoinPaprika** (free plan): non-commercial only.
+- **Crypto news sites** (CoinDesk, The Block, Cointelegraph and the like): none allows its
+  headlines to be reused. **Bank of England** and **Bank of Japan** news: non-commercial only.
+- **mempool.space** and **DefiLlama** for network figures (hash rate, the next difficulty
+  adjustment): terms unclear, so no network figures until one is clear.
+- **Stock prices:** the exchanges license them; the stocks page gives hours, holidays and Treasury
+  yields instead.
+
+To settle before the release (Cody): the chart in the browser itself still uses **Twelve Data**
+for stocks and forex, whose free plan does not allow display on a public or commercial site, and
+**CoinGecko**, **Mempool** and **DefiLlama** (`DemoPolicy.HostedProviders`). The markets pages use
+none of them.
+
 ## Look and feel (Cody approved 2026-12-27)
 
 ### Cody's decisions
@@ -829,6 +865,35 @@ guidelines AND we can STILL make our shit look good too"; less text; no "big pic
   press Listen." The market pages stay as they are.
 - **Reflow.** 320 px with 200% text must not scroll sideways, fixed without `overflow-x: hidden`,
   and kept by `check-reflow.mjs`.
+
+### Markets board and news as headings (Cody, 2026-12-28)
+
+- **The heading is the news.** A screen reader user pressing H, or 1 to 6, hears what happened,
+  not a label: `/markets` is five h2s that are each market's key fact ("Crypto: Bitcoin is down 1.2%
+  over 24 hours, at $87,512"), one sentence and a link under each; every market page's first h2 is
+  its own key fact; every story on `/news` and the home page's Latest headlines is an h3 whose link
+  is the publisher's title, with its date in the paragraph under it. No ticker, no live region: the
+  pages are rebuilt on the server.
+- **`/markets`** carries no macro data (that is `/macro`); it ends with links to News, Macro data,
+  the calendar and the sources.
+- **`/crypto`** leads with the summary (Bitcoin's move and price, the altcoins' move, dominance,
+  the total market value, Bitcoin's supply), then the ten biggest coins in a table (not counting the
+  dollar coins or wrapped bitcoin), then the Fear and Greed Index as its own heading. "What it is" is
+  two sentences after the data. "Altcoins" means the ten biggest coins after Bitcoin, not counting
+  the dollar coins or wrapped bitcoin, their move weighted by market value (the sentence says so).
+- **`/forex`** has a table of what one US dollar bought in eleven currencies, worked out from the
+  ECB's euro reference rates, with the dollar's move from the day before.
+- **`/news`**: the Fed, the ECB, the latest company filings, and the crypto summary as the last h2.
+- **Every market page**: "Coming up" for its market (the Fed, CPI and jobs for crypto; the central
+  banks for forex); "Key <market> terms"; the venues under "Supported crypto exchanges", "Supported
+  forex brokers" and so on, then "In your browser" for what the chart on this website has.
+
+After the accessibility lead's review (2026-12-28): a heading is the fact alone and short; the time,
+the date's detail and the size of a move go in the next sentence. Indices leads with the index funds,
+not the stock sentence again. The Fear and Greed Index is an h2. Home filings are h3s as on `/news`.
+Sections whose heading is a long fact are not named regions. `/news` has news only. Left as they
+are: the home page's six macro figures stay cards under "Global macro metrics" (making each an h3 is
+Cody's call); "Coming up" repeats as an h3 label on each page.
 
 ## Open questions for Cody
 

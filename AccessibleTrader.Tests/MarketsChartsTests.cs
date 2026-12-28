@@ -33,7 +33,7 @@ public class MarketsChartsTests
             + "Brent ended at 74.85 dollars a barrel, down from 89.78 dollars on 24 December 2025. Over the year, between 65.10 dollars and 91.20 dollars. "
             + "Weekly, 24 December 2025 to 24 December 2026.", chart.Caption);
         Assert.Equal("Listen to oil prices", chart.ListenName);
-        Assert.Equal("Higher price, higher pitch. WTI then Brent, one note a week, oldest first, about 3 seconds each.", chart.ListenHow);
+        Assert.Equal("Higher price, higher pitch. WTI then Brent, one note a week, oldest first, moving from left to right, about 5 seconds each.", chart.ListenHow);
         Assert.Equal(0.15 * 74.85, chart.MinSpan, 6);
         Assert.False(chart.IncludeZero);
 
@@ -68,7 +68,7 @@ public class MarketsChartsTests
         var chart = Chart("oil", Daily(MacroIds.Brent, _ => 80));
         Assert.Equal(new[] { "Brent" }, chart.Series.Select(s => s.Name));
         Assert.StartsWith("Brent ended at 80.00 dollars a barrel, unchanged from 80.00 dollars on", chart.Caption);
-        Assert.Equal("Higher price, higher pitch. Brent, one note a week, oldest first, about 3 seconds each.", chart.ListenHow);
+        Assert.Equal("Higher price, higher pitch. Brent, one note a week, oldest first, moving from left to right, about 5 seconds each.", chart.ListenHow);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class MarketsChartsTests
         Assert.Equal(0.35, chart.Series[0].Values[^1].Value, 6);
         Assert.Equal("0.35 more", chart.Series[0].Values[^1].Text);
         Assert.Contains("a short note plays at zero", chart.ListenHow);
-        Assert.EndsWith("United States then Euro area, one note a week, oldest first, about 3 seconds each.", chart.ListenHow);
+        Assert.EndsWith("United States then Euro area, one note a week, oldest first, moving from left to right, about 5 seconds each.", chart.ListenHow);
     }
 
     [Fact]
@@ -180,5 +180,14 @@ public class MarketsChartsTests
         var brief = MarketsBriefModel.Build(new MarketsFetchResult(
             new MarketsSnapshot(Latest, new[] { Daily(MacroIds.Brent, _ => 80) }), Array.Empty<MarketsSourceStatus>()), now);
         Assert.Equal("oil", brief.Charts.Single().Id);
+    }
+
+    [Fact]
+    public void Listen_says_how_long_the_longest_line_plays_at_the_terminals_tenth_of_a_second_a_note()
+    {
+        Assert.Equal(0.1, MarketsCharts.ListenSecondsPerNote);
+        Assert.Equal("moving from left to right, about 5 seconds each.", MarketsCharts.Played(new[] { 53, 40 }));
+        Assert.Equal("moving from left to right, about 1 second each.", MarketsCharts.Played(new[] { 10 }));
+        Assert.Equal("moving from left to right, about 1 second each.", MarketsCharts.Played(new[] { 2 }));
     }
 }

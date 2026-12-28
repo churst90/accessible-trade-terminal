@@ -36,6 +36,15 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   in a sentence, with its weekly figures in a table you can open, and a Listen button that plays it
   as rising and falling pitch when you press it. The figures update themselves once a day. For
   those who can see them, each market has a small icon and colour of its own.
+- **The markets pages lead with the news, as headings.** Press H, or 2, on the **Markets** page to
+  hear each market's key fact: "Crypto: Bitcoin is down 3.0% over 24 hours", the dollar against the
+  other currencies, the 10-year Treasury yield, whether US stocks are open. Each market page starts
+  with its own. The crypto page says how Bitcoin and the altcoins moved, Bitcoin's dominance and the
+  whole market's value, with the ten biggest coins in a table and the Crypto Fear and Greed Index,
+  checked every ten minutes. The forex page has what one US dollar bought in eleven currencies. A
+  new **News** page, and **Latest headlines** on the home page, give the Federal Reserve's and the
+  European Central Bank's latest press releases, each one a heading you can jump to, in their own
+  words, with the latest company filings. No moving ticker: the news is there when you arrive.
 - **Follow a market, and Today for you.** With a free account, the Follow button at the end of each
   market page adds that market to **Today for you**, a page with what changed, the markets you follow,
   and the releases coming up today and tomorrow (the whole week on Mondays). **Your morning email**
