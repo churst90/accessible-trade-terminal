@@ -375,7 +375,14 @@ internal sealed class TerminalPage : IAsyncDisposable
             return Array.from(d.querySelectorAll(
                 'button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex=""-1""])'))
                 .filter(el => el.getClientRects().length > 0 && !el.hasAttribute('disabled')
-                           && el.getAttribute('tabindex') !== '-1').length;
+                           && el.getAttribute('tabindex') !== '-1' && !inClosedDetails(el)).length;
+            // Inside a closed <details> only its own <summary> is a Tab stop; Chromium still
+            // gives the hidden content client rects, so a link there was counted (CI, 2026-12-28).
+            function inClosedDetails(el) {
+                for (let d = el.parentElement?.closest('details'); d; d = d.parentElement?.closest('details'))
+                    if (!d.open && !(el.tagName === 'SUMMARY' && el.parentElement === d)) return true;
+                return false;
+            }
         }");
 
     /// <summary>

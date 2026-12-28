@@ -22,6 +22,12 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   read Ready before the restore starts (it cannot: a new session starts at `Booting`). The e2e then passed:
   2.19.0 updated itself to 2.19.1 on Linux and the tab said all three update sentences. Windows and Mac
   update paths are still not run anywhere.
+- **CI's browser harness went red on the first push** (`The_help_headings_did_not_add_tab_stops`, 21 not 19;
+  the browser tests run only in CI, so the 103 commits since 2.19.0 had not run them). Help gained one
+  section on purpose (Data sources and credits), so 20 is right; the 21st was the section's link, counted
+  while its section is closed. The harness's tab-stop counter now skips anything inside a closed `<details>`
+  except that section's own `<summary>` (red with that filter removed: 21). Whole browser suite run locally
+  against Chromium: 294 passed, 1 skipped.
 
 - **Website: the email list sends** (2026-12-28, on the live server; Cody's go). The Brevo API key is in
   the site's env file (copied from Cody's file, never printed; the old file is kept as

@@ -157,8 +157,9 @@ public sealed class LandmarkAndHeadingBrowserTests
         await t.PressAsync("F1");
         Assert.True(await t.WaitForDialogAsync());
 
-        // 18 <summary> + the Close button. The <h2> is deliberately tabindex="-1".
-        Assert.Equal(19, await t.TabStopCountInTopDialogAsync());
+        // 19 <summary> + the Close button. The <h2> is deliberately tabindex="-1"; the Data
+        // sources link is inside a closed section, so it is not a stop until that section opens.
+        Assert.Equal(20, await t.TabStopCountInTopDialogAsync());
     }
 
     // ── reading the browser's own tree ────────────────────────────────────────
