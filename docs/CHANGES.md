@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: a Commodities page** (2026-12-28, Cody: "I saw gold under the forex heading which I
+  wasn't expecting"; "implement the commodities page"). `/commodities`, "Commodities: gold, silver,
+  oil and gas prices and news", between Forex and Bonds in the Markets nav, the footer, the home
+  snapshot, Today for you and the follow choices. **Prices:** six commodity funds in the hourly Twelve
+  Data check (`MarketsStocks.Commodity`): GLD, SLV, USO, UNG, CPER and DBA, so a check is 33 credits
+  (was 27). The heading counts them ("4 of 6 commodity funds are up so far on 28 December 2026"),
+  then the strongest and weakest, the as-of time and a Commodity funds table, with a sentence before
+  it that a fund's price is not the commodity's own number. `/api/markets` `stocks` gains
+  `commoditiesHeadline`, `commoditiesSentences` and `commodities`. **Oil:** the EIA's daily WTI and
+  Brent from the daily snapshot, each with its own day ("WTI crude oil rose to $81.20 a barrel on 24
+  December 2026, up 1.5% from the day before."), then whether the funds are open
+  (`MarketsMarketPages.Oil`). **News:** FXStreet's stories whose titles name gold, silver, oil,
+  natural gas, copper, OPEC and the like (whole words) move from `/forex` to `/commodities`
+  (`MarketsNewsSource.Split`, `MarketsNews.MarketOf`), five newest for each market. **Hours:** the
+  funds keep US stock hours and closed days; futures nearly around the clock Sunday evening to Friday
+  afternoon US Eastern, spot gold and silver nearly so on weekdays. A purple accent (7.1:1 light,
+  7.8:1 dark) and a stacked-bars icon. Gold and silver are funds only: whether Twelve Data's free plan
+  gives spot XAU/USD is unchecked (no key here). 3 new tests; 30 sabotages red in Debug and Release (gold, silver and oil words each pinned
+  after "gold" alone stayed green).
+  NOT heard by Cody, NOT deployed.
+
 - **Website: news summaries read cleanly** (2026-12-28, Cody: "make those small fixes"). Yahoo Finance
   stops its summaries at about 100 or 500 characters, sometimes inside a word ("spending on artificial
   intelli"); for Yahoo only (`MarketsNewsSource.CutsSummaries`), a summary that does not end a sentence

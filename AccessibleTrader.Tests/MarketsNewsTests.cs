@@ -110,11 +110,60 @@ public class MarketsNewsTests
     }
 
     [Fact]
+    public async Task FXStreets_gold_silver_and_oil_stories_go_to_commodities_by_whole_words_in_the_title_five_for_each_market()
+    {
+        var fx = MarketsNews.Sources.Single(s => s.Id == "fxstreet-news");
+        string Link(int i) => $"https://www.fxstreet.com/news/story-{i}";
+        string Day(int hour) => $"Mon, 28 Dec 2026 {hour:00}:00:00 +0000";
+        // Titles as FXStreet wrote them on 2026-12-28, and ones the words must not catch.
+        var items = MarketsNews.Parse(fx, Rss(
+            ("Gold Price Forecast: XAU/USD holds near record high", Link(1), Day(20)),
+            ("Silver Price Forecast: XAG/USD slips", Link(2), Day(19)),
+            ("WTI rallies as crude stocks fall", Link(3), Day(18)),
+            ("Natural gas jumps on cold weather", Link(4), Day(17)),
+            ("OPEC+ keeps output steady", Link(5), Day(16)),
+            ("Copper climbs", Link(6), Day(15)),
+            ("Goldman Sachs sees EUR/USD higher", Link(7), Day(14)),
+            ("USD/JPY: markets boil over yen", Link(8), Day(13)),
+            ("EUR/USD steady ahead of US data", Link(9), Day(12))))!;
+        Assert.Equal(new[] { "Gold Price Forecast: XAU/USD holds near record high", "Silver Price Forecast: XAG/USD slips", "WTI rallies as crude stocks fall",
+                "Natural gas jumps on cold weather", "OPEC+ keeps output steady" },
+            items.Where(i => i.Market == "commodities").Select(i => i.Title));
+        Assert.Equal(new[] { "Goldman Sachs sees EUR/USD higher", "USD/JPY: markets boil over yen", "EUR/USD steady ahead of US data" },
+            items.Where(i => i.Market == "forex").Select(i => i.Title));
+        Assert.All(items, i => Assert.Equal("FXStreet", i.SourceName));
+        // Five for each market: the sixth commodities story (copper, the oldest) is left out, not a forex one.
+        Assert.DoesNotContain(items, i => i.Title == "Copper climbs");
+        // Only the title decides: a currency story whose summary names oil stays on forex.
+        Assert.Equal("forex", MarketsNews.Parse(fx, Described("USD/CAD edges lower", "Oil prices weigh on the Canadian dollar.", Link(12)))!.Single().Market);
+        // Each word on its own is enough: gold, silver and oil with no symbol beside them.
+        Assert.Equal("commodities", MarketsNews.MarketOf(fx, "Gold slips as the dollar firms"));
+        Assert.Equal("commodities", MarketsNews.MarketOf(fx, "Silver lags"));
+        Assert.Equal("commodities", MarketsNews.MarketOf(fx, "Oil steadies"));
+        // A source with no split keeps its own market.
+        Assert.Equal("crypto", MarketsNews.MarketOf(CoinDesk, "Gold-backed tokens grow"));
+
+        // A failed FXStreet feed keeps its old items, each in the market its title puts it in.
+        var old = new[]
+        {
+            Item("fxstreet-news", "forex", "Gold Price Forecast: XAU/USD falls", Link(10), 9),
+            Item("fxstreet-news", "forex", "EUR/USD falls", Link(11), 8),
+        };
+        var http = new HttpClient(new MarketsCryptoTests.Answer(_ => null));
+        var kept = (await MarketsNewsFetcher.FetchAsync(http, old, CancellationToken.None, pause: (_, _) => Task.CompletedTask)).Items;
+        Assert.Equal(new[] { ("Gold Price Forecast: XAU/USD falls", "commodities"), ("EUR/USD falls", "forex") }, kept.Select(i => (i.Title, i.Market)));
+        Assert.Equal(new[] { "Gold Price Forecast: XAU/USD falls" }, MarketsNews.ByMarket(kept)["commodities"].Select(i => i.Title));
+    }
+
+    [Fact]
     public void Every_market_page_has_feeds_and_stocks_reads_one_for_each_company_it_prices()
     {
-        Assert.Equal(new[] { "stocks", "crypto", "forex", "bonds", "indices", "macro" }, MarketsNews.Markets);
-        Assert.All(MarketsNews.Markets, m => Assert.Contains(MarketsNews.Sources, s => s.Market == m));
+        Assert.Equal(new[] { "stocks", "crypto", "forex", "commodities", "bonds", "indices", "macro" }, MarketsNews.Markets);
+        Assert.All(MarketsNews.Markets, m => Assert.Contains(MarketsNews.Sources, s => s.Market == m || s.Split?.Market == m));
         Assert.All(MarketsNews.Sources, s => Assert.Contains(s.Market, MarketsNews.Markets));
+        Assert.All(MarketsNews.Sources.Where(s => s.Split is not null), s => Assert.Contains(s.Split!.Value.Market, MarketsNews.Markets));
+        // Commodities are FXStreet's gold, silver and oil stories.
+        Assert.Equal(new[] { "fxstreet-news", "fxstreet-analysis" }, MarketsNews.Sources.Where(s => s.Split?.Market == "commodities").Select(s => s.Id));
         Assert.Equal(MarketsNews.Sources.Count, MarketsNews.Sources.Select(s => s.Id).Distinct().Count());
         Assert.All(MarketsNews.Sources, s => Assert.All(s.Hosts, h => Assert.Equal(h, new Uri("https://" + h).Host)));
         var yahoo = MarketsNews.Sources.Where(s => s.Market == "stocks").ToList();

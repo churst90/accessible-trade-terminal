@@ -42,7 +42,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record MarketsFxRow(string Code, string Name, string PerDollar, string? Move);
 
     /// <summary>
-    /// The five market pages: stocks, crypto, forex, bonds and indices. Every sentence with a figure
+    /// The six market pages: stocks, crypto, forex, commodities (Cody, 2026-12-28), bonds and indices. Every sentence with a figure
     /// names its day, because the figures are fetched once a day after the US close; the clock
     /// sentences (open now, next open) are worked out when the page is asked for. No prices or index
     /// levels: those are licensed.
@@ -55,7 +55,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// </summary>
     public static class MarketsMarketPages
     {
-        public static readonly IReadOnlyList<string> Ids = new[] { "stocks", "crypto", "forex", "bonds", "indices" };
+        public static readonly IReadOnlyList<string> Ids = new[] { "stocks", "crypto", "forex", "commodities", "bonds", "indices" };
 
         public const int ClosedDays = 6;
         public const int ComingUpCount = 2;
@@ -94,6 +94,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             var (bonds, bondPublishers) = Bonds(snapshot);
             var (forex, forexPublishers) = Forex(snapshot);
             var (rates, ratesDate) = DollarRates(snapshot);
+            var (oil, oilPublishers) = Oil(snapshot);
+            var commodities = oil.Concat(IndicesNow(stocksNow, "US commodity funds")).ToList();
             // The clock is the key fact only when there are no rates to sum up.
             if (forex.Count > 0 && rates.Count > 0) forex.Insert(1, ForexNow(nowUtc));
             else forex.Insert(0, ForexNow(nowUtc));
@@ -106,6 +108,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     crypto, null, Array.Empty<MarketsClosedDay>(), Array.Empty<string>()),
                 new MarketsMarketPage("forex", forex, withBanks, ForexHours(nowUtc), Array.Empty<MarketsClosedDay>(), creditsFor(forexPublishers))
                     { Rates = rates, RatesDate = ratesDate },
+                new MarketsMarketPage("commodities", commodities, usOnly, stocksHours, closed, creditsFor(oilPublishers)),
                 new MarketsMarketPage("bonds", bonds, withBanks, null, Array.Empty<MarketsClosedDay>(), creditsFor(bondPublishers)),
                 new MarketsMarketPage("indices", IndicesNow(stocksNow), usOnly, stocksHours, closed, Array.Empty<string>()),
             };
@@ -196,12 +199,13 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         /// <summary>
         /// The indices page's sentences: its heading is about the funds that track the indices (no index
         /// levels are shown: their owners do not allow it), from the regular session alone, since every US
-        /// index fund trades then; the stock sentences follow, less the one the heading already says.
+        /// index fund trades then; the stock sentences follow, less the one the heading already says. The
+        /// commodities page's clock is the same, about its commodity funds.
         /// </summary>
-        internal static IReadOnlyList<string> IndicesNow(IReadOnlyList<string> stocksNow)
+        internal static IReadOnlyList<string> IndicesNow(IReadOnlyList<string> stocksNow, string funds = "US index funds")
         {
             bool regular = stocksNow[0] == "US stock markets are open now for regular trading.";
-            string heading = regular ? "US index funds are open now for regular trading." : "US index funds are closed for regular trading.";
+            string heading = regular ? $"{funds} are open now for regular trading." : $"{funds} are closed for regular trading.";
             bool same = regular || stocksNow[0] == "US stock markets are closed.";
             return new[] { heading }.Concat(stocksNow.Skip(same ? 1 : 0)).ToList();
         }
@@ -297,6 +301,28 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 publishers.Add("ECB");
             }
             return (sentences, publishers);
+        }
+
+        /// <summary>
+        /// WTI and Brent crude oil from the EIA's daily spot prices, each with its own day (the EIA
+        /// publishes a few days late, so these are older than the funds' prices) and its move from the day
+        /// before; Brent's day is said again only when it differs from WTI's. Nothing without the EIA key.
+        /// </summary>
+        internal static (List<string> Sentences, IReadOnlyList<string> Publishers) Oil(MarketsSnapshot snapshot)
+        {
+            var sentences = new List<string>();
+            DateOnly? said = null;
+            foreach (var (id, name) in new[] { (MacroIds.Wti, "WTI crude oil"), (MacroIds.Brent, "Brent crude oil") })
+            {
+                if (snapshot.Get(id) is not { Latest: { } last } series || last.Value <= 0) continue;
+                string? move = series.BeforeLatest is { } before && before.Value > 0 ? MarketsWords.PercentMove(before.Value, last.Value) : null;
+                string verb = move is null || move == "unchanged" ? "was" : move.StartsWith("up", StringComparison.Ordinal) ? "rose to" : "fell to";
+                string day = said == last.Date ? "the same day" : MarketsWords.Date(last.Date);
+                string change = move is null ? "" : move == "unchanged" ? ", unchanged from the day before" : $", {move} from the day before";
+                sentences.Add($"{name} {verb} {MarketsStocks.Price(last.Value)} a barrel on {day}{change}.");
+                said ??= last.Date;
+            }
+            return (sentences, sentences.Count > 0 ? new[] { "EIA" } : Array.Empty<string>());
         }
 
         /// <summary>

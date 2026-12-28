@@ -111,6 +111,11 @@ public class MarketsAccountChoicesTests
         Assert.Null(today.NoMarkets);
         Assert.Equal("Tuesday 29 December 2026", today.Day);
         Assert.Equal("2026-12-29", today.DayIso);
+
+        // Every market page can be followed and is named on the Today page, commodities included.
+        var all = MarketsMarketPages.Ids.Aggregate(MarketsPreferences.Default, (p, id) => p.WithFollow(id, true));
+        Assert.Equal(MarketsMarketPages.Ids, MarketsToday.Build(Full(now), all, now).Markets!.Select(m => m.Id));
+        Assert.Equal("Commodities", MarketsToday.Build(Full(now), MarketsPreferences.Default.WithFollow("commodities", true), now).Markets!.Single().Name);
     }
 
     [Fact]

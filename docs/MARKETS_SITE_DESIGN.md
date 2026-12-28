@@ -21,7 +21,7 @@ search engines.
 
 Public (no account):
 - the big picture of global economic conditions, front and centre;
-- the five market pages (stocks, crypto, forex, bonds, indices);
+- the market pages (stocks, crypto, forex, bonds, indices; commodities added 2026-12-28);
 - the economic calendar, with a subscribable calendar file (.ics);
 - Fed and other central bank meeting dates, market hours and holidays;
 - SEC filings (public domain);
@@ -187,9 +187,9 @@ An honest note on the page: how well these indicators lead is mixed (the US curv
 and the expected recession did not come on that schedule). Later, the Strategy Lab tests how much
 each one actually led markets, and that becomes a research page nobody else has.
 
-### The five market pages (`/stocks`, `/crypto`, `/forex`, `/bonds`, `/indices`)
+### The market pages (`/stocks`, `/crypto`, `/forex`, `/bonds`, `/indices`; `/commodities` from 2026-12-28)
 
-Fixed headings on each (names and ids final, see "How the five pages are built" below): **What it
+Fixed headings on each (names and ids final, see "How the market pages are built" below): **What it
 is**, **Today in words**, **Hours and holidays**, **What moves it**, **Trading it in Accessible Trade
 Terminal**, **Words to know**, and a seventh, **Follow this market** (it feeds Today for you and the
 morning email). Signed out, it has links to sign in or create an account, which come back to it.
@@ -207,7 +207,7 @@ What "Today" can say differs by market, and the pages do not pretend otherwise:
 Pages for single things (Bitcoin, the euro, one company) wait until these five show whether people
 use them.
 
-#### How the five pages are built (decided 2026-12-27, before markup; built the same day)
+#### How the market pages are built (decided 2026-12-27, before markup; built the same day)
 
 One include (`includes/market.php`) draws all five from one fixed outline, so a screen reader user
 who learns one page knows them all. Each page file (`includes/stocks.php` and so on) only sets
@@ -850,7 +850,7 @@ sentences are built in C# like every other sentence on the site, so the PHP only
    instead of adding a copy. The nav item Markets is set in the live `config.php`, so adding it is
    a deploy step for Cody (or with his go).
 5. The five market pages and the `/markets` hub. Core and the site pages built 2026-12-27 (see "How
-   the five pages are built"); to do: render at 320 px, the lead's after review, a screen reader
+   the market pages are built"); to do: render at 320 px, the lead's after review, a screen reader
    pass on one page.
 6. Account pieces: Follow this market, Today for you, email settings (WebHost account pages). Built
    2026-12-27. What was built: the sections What changed, one list per followed market, coming up
@@ -1001,6 +1001,36 @@ the news page since I think the headlines should be part of the separate market 
   gone. `/api/markets` gains `newsByMarket` (`stocks`, `crypto`, `forex`, `bonds`, `indices`, `macro`).
 - **`/sources`** gains a News headlines section and a Twelve Data row; "What is not shown" no
   longer lists news-site headlines or stock prices.
+
+### Commodities page (Cody, 2026-12-28, latest)
+
+Cody: "we may want to add a 'commodities' link and page since I saw gold under the forex heading
+which I wasn't expecting"; then "implement the commodities page". The sixth market page, between
+Forex and Bonds everywhere markets are listed (the Markets nav, the footer, the home snapshot, Today
+for you, `MarketsMarketPages.Ids`, `MarketsNews.Markets`).
+- **Prices:** six funds from Twelve Data in the same hourly check as the stocks and indices
+  (`MarketsStocks.Commodity`): GLD (gold), SLV (silver), USO (oil), UNG (natural gas), CPER (copper),
+  DBA (farm goods); 33 credits a check. The heading counts them ("4 of 6 commodity funds are up so
+  far on 28 December 2026"; one fund is named), then the strongest and weakest, the as-of time, and
+  a "Commodity funds" table. Gold and silver themselves are not shown: whether Twelve Data's free
+  plan gives XAU/USD is unchecked (no key here).
+- **Oil:** the EIA's daily WTI and Brent spot prices from the daily snapshot, each with its own day
+  ("WTI crude oil rose to $81.20 a barrel on 24 December 2026, up 1.5% from the day before.";
+  Brent on the same day says "on the same day"), then
+  whether the funds are open. With no funds and no oil, the heading is the funds' clock.
+- **The funds paragraph** goes before the table (the accessibility lead): these funds trade like
+  stocks and follow futures or the metal, and their prices are not the commodity's own number.
+- **Hours:** the US stock market's hours and closed days (the funds trade there), then a sentence
+  that futures trade nearly around the clock from Sunday evening to Friday afternoon US Eastern with
+  a short daily break, and spot gold and silver nearly around the clock on weekdays. The lead says "funds that follow"
+  and the EIA credit shows even with no fund prices (the accessibility lead's after review: no
+  must-fix).
+- **News:** FXStreet's news and analysis are split by the title (`MarketsNewsSource.Split`, whole
+  words): gold, XAU, silver, XAG, oil, WTI, Brent, crude, natural gas, copper, platinum, palladium,
+  OPEC, commodity, commodities go to `/commodities`, the rest stay on `/forex`. Five newest per
+  market per feed. "Goldman" and "boil" stay on forex.
+- **Look:** a purple accent (#6a3d9a light, 7.1:1 on --bg; #b39ddb dark, 7.8:1) and an icon of
+  three stacked bars, decorative, beside the name.
 
 ## Open questions for Cody
 

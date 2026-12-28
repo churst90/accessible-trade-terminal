@@ -9,9 +9,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// its feed and the only hosts its links may point to. A broad feed has Topic words: only an item
     /// whose title or summary has one of them is kept. CutsSummaries: the publisher cuts its summaries
     /// short, sometimes in the middle of a word, so one that does not end a sentence is cut again here.
+    /// Split: an item whose title has one of its words goes to its market instead (FXStreet's gold, silver
+    /// and oil stories are on the commodities page, not forex).
     /// </summary>
     public sealed record MarketsNewsSource(string Id, string Name, string Market, string FeedUrl, IReadOnlyList<string> Hosts,
-        IReadOnlyList<string>? Topic = null, bool CutsSummaries = false);
+        IReadOnlyList<string>? Topic = null, bool CutsSummaries = false, (string Market, IReadOnlyList<string> Words)? Split = null);
 
     /// <summary>
     /// One headline, word for word from its publisher: the title is the link text, Published the day in
@@ -47,6 +49,10 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             "central bank", "ECB", "rate", "rates", "inflation", "debt", "credit", "fixed income" };
         private static readonly string[] IndexWords = { "stocks", "stock market", "S&P", "S&P 500", "Dow", "Nasdaq", "Russell", "Wall Street",
             "index", "indexes", "indices", "futures", "ETF", "ETFs", "investors", "Fed" };
+        // FXStreet's two feeds are currencies and commodities together ("Gold Price Forecast: XAU/USD ...",
+        // "WTI rallies ...", 2026-12-28): a title with one of these words is a commodities story.
+        private static readonly string[] CommodityWords = { "gold", "XAU", "silver", "XAG", "oil", "WTI", "Brent", "crude", "natural gas",
+            "copper", "platinum", "palladium", "OPEC", "commodity", "commodities" };
         private static readonly string[] EconomyWords = { "economy", "economic", "economist", "economists", "GDP", "inflation", "prices",
             "jobs", "payrolls", "unemployment", "jobless", "wages", "recession", "growth", "Fed", "Federal Reserve", "central bank", "ECB",
             "rate", "rates", "tariff", "tariffs", "consumer", "spending", "manufacturing", "housing", "deficit", "debt", "bond", "bonds", "yield", "yields" };
@@ -60,8 +66,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             Source("coindesk", "CoinDesk", "crypto", "https://www.coindesk.com/arc/outboundfeeds/rss", "www.coindesk.com"),
             Source("theblock", "The Block", "crypto", "https://www.theblock.co/rss.xml", "www.theblock.co"),
             Source("decrypt", "Decrypt", "crypto", "https://decrypt.co/feed", "decrypt.co"),
-            Source("fxstreet-news", "FXStreet", "forex", "https://www.fxstreet.com/rss/news", "www.fxstreet.com"),
-            Source("fxstreet-analysis", "FXStreet", "forex", "https://www.fxstreet.com/rss/analysis", "www.fxstreet.com"),
+            Source("fxstreet-news", "FXStreet", "forex", "https://www.fxstreet.com/rss/news", "www.fxstreet.com") with { Split = ("commodities", CommodityWords) },
+            Source("fxstreet-analysis", "FXStreet", "forex", "https://www.fxstreet.com/rss/analysis", "www.fxstreet.com") with { Split = ("commodities", CommodityWords) },
             Source("marketwatch", "MarketWatch", "indices", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "www.marketwatch.com") with { Topic = IndexWords },
             Source("cnbc-investing", "CNBC", "indices", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=15839069", "www.cnbc.com") with { Topic = IndexWords },
             Source("bea", "Bureau of Economic Analysis", "macro", "https://apps.bea.gov/rss/rss.xml", "www.bea.gov", "apps.bea.gov"),
@@ -75,12 +81,12 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         .ToList();
 
         /// <summary>The markets with headlines, in the home page's order.</summary>
-        public static readonly IReadOnlyList<string> Markets = new[] { "stocks", "crypto", "forex", "bonds", "indices", "macro" };
+        public static readonly IReadOnlyList<string> Markets = new[] { "stocks", "crypto", "forex", "commodities", "bonds", "indices", "macro" };
 
         /// <summary>
-        /// A feed's items, newest first, at most <see cref="PerSource"/>: those with a title, a date and an
-        /// https link on one of the source's own hosts (any other link is dropped, never shown). Null when
-        /// the feed is not RSS, so the old items are kept.
+        /// A feed's items, newest first, at most <see cref="PerSource"/> for each market it feeds: those with
+        /// a title, a date and an https link on one of the source's own hosts (any other link is dropped,
+        /// never shown). Null when the feed is not RSS, so the old items are kept.
         /// </summary>
         public static IReadOnlyList<MarketsNewsItem>? Parse(MarketsNewsSource source, string xml)
         {
@@ -103,10 +109,15 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 string summary = Summary((string?)item.Element("description"), title, source.CutsSummaries);
                 if (source.Topic is { } topic && !OnTopic(title + " " + summary, topic)) continue;
                 items.Add(new MarketsNewsItem(source.Id, title, url, utc, MarketsWords.Date(DateOnly.FromDateTime(utc)),
-                    summary, source.Market, source.Name));
+                    summary, MarketOf(source, title), source.Name));
             }
-            return items.OrderByDescending(i => i.PublishedUtc).Take(PerSource).ToList();
+            return items.OrderByDescending(i => i.PublishedUtc).GroupBy(i => i.Market)
+                .SelectMany(g => g.Take(PerSource)).OrderByDescending(i => i.PublishedUtc).ToList();
         }
+
+        /// <summary>The market a story from <paramref name="source"/> belongs to: its split's when the title has one of the split's words.</summary>
+        public static string MarketOf(MarketsNewsSource source, string title)
+            => source.Split is { } split && OnTopic(title, split.Words) ? split.Market : source.Market;
 
         /// <summary>
         /// One market page's headlines: newest first, at most <paramref name="count"/>, each story once
@@ -220,7 +231,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 }
                 // Kept items take the source's market and name as they are now, so an item saved before a
                 // source moved still shows on the right page.
-                else items.AddRange(previous.Where(p => p.Source == source.Id).Select(p => p with { Market = source.Market, SourceName = source.Name }));
+                else items.AddRange(previous.Where(p => p.Source == source.Id).Select(p => p with { Market = MarketsNews.MarketOf(source, p.Title), SourceName = source.Name }));
             }
             return new Result(items, answered, asked);
         }

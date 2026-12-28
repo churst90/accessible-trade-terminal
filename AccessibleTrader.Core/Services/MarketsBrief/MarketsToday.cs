@@ -35,7 +35,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
         public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
         {
-            ["stocks"] = "Stocks", ["crypto"] = "Crypto", ["forex"] = "Forex", ["bonds"] = "Bonds", ["indices"] = "Indices",
+            ["stocks"] = "Stocks", ["crypto"] = "Crypto", ["forex"] = "Forex", ["commodities"] = "Commodities", ["bonds"] = "Bonds", ["indices"] = "Indices",
         };
 
         public static MarketsTodayView Build(MarketsBriefModel brief, MarketsPreferences preferences, DateTime nowUtc)

@@ -364,7 +364,8 @@ public sealed class MarketsEndpointTests : IDisposable
     private static MarketsStocksSummary Stocks(string headline) => new(new DateTime(2026, 12, 28, 15, 59, 0, DateTimeKind.Utc), "2026-12-28", false,
         headline, new[] { "Prices as of 10:59 a.m. US Eastern (15:59 UTC) on 28 December 2026, from Twelve Data." },
         "3 of 4 US index funds are up so far on 28 December 2026", Array.Empty<string>(),
-        new[] { new MarketsStockRow("SPY", "S&P 500 fund", "$612.40", "up 0.8%") }, Array.Empty<MarketsStockRow>(), Array.Empty<MarketsStockRow>());
+        new[] { new MarketsStockRow("SPY", "S&P 500 fund", "$612.40", "up 0.8%") }, Array.Empty<MarketsStockRow>(), Array.Empty<MarketsStockRow>(),
+        null, Array.Empty<string>(), Array.Empty<MarketsStockRow>());
 
     [Fact]
     public async Task The_stocks_prices_go_out_beside_the_figures_and_each_read_counts_as_demand()

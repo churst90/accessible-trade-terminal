@@ -311,6 +311,24 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   - **The first live hourly check** after the release: `/chart/api/markets` `newsByMarket` has six
     stories a market; 24 feeds a second apart. Each feed was read from ONE sample on 2026-12-28.
   - **Deploy:** delete `includes/news.php` and `includes/home-headlines.php` on the server.
+- [ ] **Commodities page** (Cody 2026-12-28: "implement the commodities page"; built, CHANGES and
+  the design doc's "Commodities page"). Waiting on:
+  - **Cody's review** on the local preview (8154, 8157): `/commodities`, the snapshot's Commodities
+    line, and `/forex` without the gold, silver and oil stories.
+  - **Gold and silver are shown as funds** (GLD, SLV), not their own prices: whether Twelve Data's free
+    plan answers XAU/USD and XAG/USD is unchecked (no key here). If it does, a metals line could lead.
+  - **Twelve Data credits:** 33 a check (was 27); watch the day's total after the release.
+  - The FXStreet split reads only the title, from one day's sample (2026-12-28): a gold story whose
+    title says none of the words stays on `/forex`.
+  - Not built: the EIA's weekly oil stocks report in Coming up; wheat, corn, soybeans and coffee each
+    on their own (DBA is farm goods as one fund).
+  - **Deploy:** `includes/commodities.php` and the edited prototype files (DEPLOY.md).
+- [ ] **Members area: FILED by Cody 2026-12-28** ("file the members area away for now"). Talked over,
+  nothing decided: accounts stay free; maybe a paid "Supporter" tier that never puts accessibility
+  behind a paywall; ideas for members: Strategy Lab reports, an audio morning briefing, risk views of
+  what you hold, shared models and workspaces, the AssetFeed sentiment, a community space, courses,
+  early access to builds. Needs payments, tax and terms work first. Do not start until Cody brings it
+  back.
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the

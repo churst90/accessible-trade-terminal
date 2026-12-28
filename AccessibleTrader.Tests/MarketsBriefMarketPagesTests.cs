@@ -266,13 +266,46 @@ public class MarketsBriefMarketPagesTests
     }
 
     [Fact]
-    public void Every_page_is_there_in_order_and_only_stocks_and_indices_list_closed_days()
+    public void Every_page_is_there_in_order_and_only_the_pages_on_US_stock_hours_list_closed_days()
     {
         var pages = Pages(Fetch(), Utc(2026, 12, 27, 9));
         Assert.Equal(MarketsMarketPages.Ids, pages.Select(p => p.Id));
-        Assert.Equal(new[] { "stocks", "indices" }, pages.Where(p => p.Closed.Count > 0).Select(p => p.Id));
+        Assert.Equal(new[] { "stocks", "crypto", "forex", "commodities", "bonds", "indices" }, MarketsMarketPages.Ids);
+        Assert.Equal(new[] { "stocks", "commodities", "indices" }, pages.Where(p => p.Closed.Count > 0).Select(p => p.Id));
         // With no figures, bonds have nothing to say (the page says the figures are not available); the rest still have their clocks.
         Assert.Equal(new[] { "bonds" }, pages.Where(p => p.Today.Count == 0).Select(p => p.Id));
-        Assert.All(pages.Where(p => p.Id is "stocks" or "crypto" or "indices"), p => Assert.Empty(p.Credits));
+        Assert.All(pages.Where(p => p.Id is "stocks" or "crypto" or "commodities" or "indices"), p => Assert.Empty(p.Credits));
+    }
+
+    [Fact]
+    public void Commodities_lead_with_the_EIA_oil_prices_each_with_its_day_then_the_funds_clock()
+    {
+        var page = Pages(Fetch(Series(MacroIds.Wti, (23, 80.00), (24, 81.20)), Series(MacroIds.Brent, (23, 85.00), (24, 84.90))),
+            Utc(2026, 12, 28, 15)).Single(p => p.Id == "commodities");
+        Assert.Equal(new[]
+        {
+            "WTI crude oil rose to $81.20 a barrel on 24 December 2026, up 1.5% from the day before.",
+            "Brent crude oil fell to $84.90 a barrel on the same day, down 0.1% from the day before.",
+            "US commodity funds are open now for regular trading.",
+            "Regular trading ends today at 4:00 p.m. US Eastern (21:00 UTC).",
+        }, page.Today);
+        Assert.Equal("WTI crude oil rose to $81.20 a barrel on 24 December 2026, up 1.5% from the day before", page.Headline);
+        Assert.Equal(new[] { "EIA" }, page.Credits);
+        Assert.Equal(MarketsMarketPages.StocksHours(Utc(2026, 12, 28, 15)), page.Hours);
+
+        // Brent a day behind says its own day; one point has no move; an unchanged price says so.
+        var apart = Pages(Fetch(Series(MacroIds.Wti, (23, 80.00), (24, 80.00)), Series(MacroIds.Brent, (23, 84.90))),
+            Utc(2026, 12, 27, 9)).Single(p => p.Id == "commodities");
+        Assert.Equal(new[]
+        {
+            "WTI crude oil was $80.00 a barrel on 24 December 2026, unchanged from the day before.",
+            "Brent crude oil was $84.90 a barrel on 23 December 2026.",
+            "US commodity funds are closed for regular trading.",
+        }, apart.Today.Take(3));
+
+        // No EIA key: the funds' clock is the heading, and nothing is credited.
+        var none = Pages(Fetch(), Utc(2026, 12, 27, 9)).Single(p => p.Id == "commodities");
+        Assert.Equal("US commodity funds are closed for regular trading", none.Headline);
+        Assert.Empty(none.Credits);
     }
 }

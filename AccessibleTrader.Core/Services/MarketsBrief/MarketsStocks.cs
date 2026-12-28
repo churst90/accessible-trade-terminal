@@ -19,7 +19,8 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// stocks page has the companies, the indices page the index funds and the sector funds. Each page's
     /// key fact is a heading with the sentences under it. Every heading names its day; "so far" while
     /// regular trading was on when the prices were asked for, "closed" after. Headline is null when no
-    /// company answered (the stocks page then says its hours instead).
+    /// company answered (the stocks page then says its hours instead). The commodities page (Cody,
+    /// 2026-12-28) has the commodity funds; its headline is null when none answered.
     /// </summary>
     public sealed record MarketsStocksSummary(
         DateTime AsOfUtc,
@@ -31,7 +32,10 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         IReadOnlyList<string> IndicesSentences,
         IReadOnlyList<MarketsStockRow> Funds,
         IReadOnlyList<MarketsStockRow> Sectors,
-        IReadOnlyList<MarketsStockRow> Companies);
+        IReadOnlyList<MarketsStockRow> Companies,
+        string? CommoditiesHeadline,
+        IReadOnlyList<string> CommoditiesSentences,
+        IReadOnlyList<MarketsStockRow> Commodities);
 
     /// <summary>
     /// Words the stocks summary from Twelve Data's <c>/quote</c>, with the server's own Twelve Data key
@@ -47,15 +51,16 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// </summary>
     public static class MarketsStocks
     {
-        public const string Fund = "fund", Sector = "sector", Company = "company";
+        public const string Fund = "fund", Sector = "sector", Company = "company", Commodity = "commodity";
 
         /// <summary>The S&amp;P 500 fund: it sets the day, and the indices page leads with it. Without its answer nothing is saved.</summary>
         public const string Lead = "SPY";
 
         /// <summary>
         /// What is asked for, in the order the pages show it: the four index funds, the eleven SPDR sector
-        /// funds and twelve US companies people follow most (the biggest, and Cody's examples). 27 Twelve
-        /// Data credits a check (one a symbol).
+        /// funds, twelve US companies people follow most (the biggest, and Cody's examples) and six commodity
+        /// funds (the commodities page: no spot gold or silver, which the free plan is not known to give).
+        /// 33 Twelve Data credits a check (one a symbol).
         /// </summary>
         public static readonly IReadOnlyList<MarketsStockListing> Listings = new MarketsStockListing[]
         {
@@ -86,6 +91,12 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             new("NFLX", "Netflix", Company),
             new("PLTR", "Palantir", Company),
             new("MSTR", "MicroStrategy", Company),
+            new("GLD", "Gold fund", Commodity),
+            new("SLV", "Silver fund", Commodity),
+            new("USO", "Oil fund", Commodity),
+            new("UNG", "Natural gas fund", Commodity),
+            new("CPER", "Copper fund", Commodity),
+            new("DBA", "Farm goods fund", Commodity),
         };
 
         /// <summary>
@@ -166,6 +177,18 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             }
             indicesSentences.Add(asOf);
 
+            // The commodities page: how many of the commodity funds are up, then the strongest and the weakest.
+            var commodities = shown.Where(s => s.Listing.Group == Commodity).ToList();
+            string? commoditiesHeadline = commodities.Count switch
+            {
+                0 => null,
+                1 => $"The {Lower(commodities[0].Listing.Name)} ({commodities[0].Listing.Symbol}) {isUp} {Move(commodities[0])} {soFar} {date}",
+                _ => Count(commodities, "commodity fund", "commodity funds", closed, soFar, date),
+            };
+            var commoditiesSentences = new List<string>();
+            if (commodities.Count > 1) commoditiesSentences.Add(Capital(Extremes(commodities, s => "the " + Lower(s.Listing.Name))) + ".");
+            if (commodities.Count > 0) commoditiesSentences.Add(asOf);
+
             return new MarketsStocksSummary(
                 lead.AsOfUtc,
                 day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -174,7 +197,10 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 sentences,
                 indicesHeadline,
                 indicesSentences,
-                Rows(shown, Fund), Rows(shown, Sector), Rows(shown, Company));
+                Rows(shown, Fund), Rows(shown, Sector), Rows(shown, Company),
+                commoditiesHeadline,
+                commoditiesSentences,
+                Rows(shown, Commodity));
         }
 
         /// <summary>"7 of 12 US companies are up so far on 28 December 2026", "All 4 US index funds closed down on ...".</summary>
