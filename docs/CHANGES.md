@@ -48,6 +48,17 @@ All notable changes to this project will be documented in this file.
   crypto summary stays on `/crypto` and `/markets`). In the chart's Help, the sources link opens in
   the browser.
 
+  **Fewer words** (Cody, 2026-12-28, after reading the preview): the Fear and Greed heading carries
+  its day ("The Fear and Greed Index for 28 December 2026 is 13/100, extreme fear", his wording) and
+  one sentence explains it. The credits sprinkled through the pages ("felt like a research paper")
+  are gone: `/sources` is the credit for every figure, linked as "Data sources" in every page's
+  footer, with "Data provided by CoinLore" in the footer (CoinLore's terms ask for a visible
+  link). The one credit left on a page is "From alternative.me" under Fear and Greed, which
+  alternative.me's terms ask for next to the figure. The market pages' "In your browser" says the
+  terminal also runs in the browser, free, as a guest or with an account, and what it has there for
+  that market, instead of "The chart on this website, with nothing to install, has:". Three more
+  sabotages red in Debug and Release.
+
   **Licensing** (docs/MARKETS_SITE_DESIGN.md, "Sources and their terms"): CoinGecko's and
   CoinPaprika's free plans are non-commercial, so neither is used; no crypto news site allows its
   headlines to be reused. NOT settled: the chart in the browser still uses Twelve Data (its free

@@ -255,7 +255,7 @@ public sealed class MarketsEndpointTests : IDisposable
     private static MarketsCryptoSummary Crypto(string headline) => new(new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc), headline,
         new[] { "Bitcoin dominance is 54.9%: bitcoin's share of the value of all crypto." },
         new[] { new MarketsCryptoCoin("Bitcoin", "BTC", "$48,321", "down 3.0%", "$965.0 billion") },
-        "The Crypto Fear and Greed Index is 13 out of 100: extreme fear.", "2026-12-28");
+        "The Fear and Greed Index for 28 December 2026 is 13/100, extreme fear.", "2026-12-28");
 
     private static MarketsNewsItem News(string title) => new("fed", title, "https://www.federalreserve.gov/x.htm",
         new DateTime(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc), "9 December 2026");

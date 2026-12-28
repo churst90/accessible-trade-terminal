@@ -285,6 +285,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     `api.alternative.me`, `www.federalreserve.gov` and `www.ecb.europa.eu` (only with
     `Markets:Refresh=true`).
 - [ ] **Cody previews the markets site locally** before the release (asked 2026-12-27).
+  - 2026-12-28 notes done (terminal wording, shorter Fear and Greed, credits to `/sources` + footer).
+    **Ask Cody:** should the home page and the menu's "Chart" / "Open the chart" say "terminal" too
+    (his 11-22 call was one "Chart" link)?
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the

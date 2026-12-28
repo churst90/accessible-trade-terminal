@@ -318,8 +318,8 @@ read the tables in the page head with a link to the meanings. Column widths fixe
 
 ### Credits (`/sources`)
 
-Every source, what we take from it, its terms page, and the credit wording it asks for. Each page's
-"Figures as of" line links here.
+Every source, what we take from it, its terms page, and the credit wording it asks for. Linked as
+"Data sources" in every page's footer (2026-12-28; the per-page credit lines and links are gone).
 
 Built 2026-12-27 (accessibility lead, before markup): the publisher list, its order and each
 publisher's anchor id come from the server (`MarketsSources.Publishers`), fixed, so the "On this
@@ -422,7 +422,10 @@ CoinGecko's table: the crypto page should say what happened (Bitcoin up or down,
 down, dominance, the price) with the top coins under it. Each publisher's terms were read on its own
 site on 2026-12-28; the decisions:
 
-Shown, with the credit next to the figures and a row on `/sources`:
+Shown, each with a row on `/sources`, which is the credit for every figure (Cody, 2026-12-28: credits
+through the pages "feel a bit like a research paper"; one "Data sources" link in the footer). The
+exceptions the terms force: CoinLore's visible link is one footer line on every page; alternative.me's
+credit stays next to the index as "From alternative.me". Before this change:
 - **CoinLore** (`api.coinlore.net`, global and tickers, no key): free, commercial use allowed with
   a visible "Data provided by CoinLore" link to coinlore.com. Checked every ten minutes, one request
   a second, a contact User-Agent. The crypto summary and the ten biggest coins come from it.
@@ -435,7 +438,7 @@ Shown, with the credit next to the figures and a row on `/sources`:
 - **FRED** (St. Louis Fed), for the Bonds market on the chart in the browser: its terms ask every
   app that uses the API to carry "This product uses the FRED® API but is not endorsed or certified
   by the Federal Reserve Bank of St. Louis." It is on the market pages that use it, in the chart's
-  Help (Data sources and credits) and on `/sources`.
+  Help (Data sources and credits) and on `/sources` (no longer on the market pages).
 
 Not used, and why:
 - **CoinGecko** (free Demo plan) and **CoinPaprika** (free plan): non-commercial only.

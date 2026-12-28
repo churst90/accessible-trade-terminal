@@ -96,7 +96,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             return new MarketsCryptoSummary(asOf, headline, sentences, top, fearGreed, fearGreedDate);
         }
 
-        /// <summary>"The Crypto Fear and Greed Index is 13 out of 100: extreme fear." and its day, or nulls.</summary>
+        /// <summary>"The Fear and Greed Index for 28 December 2026 is 13/100, extreme fear." and its day, or nulls.
+        /// The day is in the sentence because the sentence is the page's heading (Cody, 2026-12-28: "Fear and
+        /// Greed Index for [date] is 13/100, extreme fear").</summary>
         internal static (string? Sentence, string? Date) FearGreed(string? json)
         {
             if (json is null) return (null, null);
@@ -105,11 +107,13 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 if (JObject.Parse(json)["data"] is not JArray { Count: > 0 } data || data[0] is not JObject today) return (null, null);
                 if (Num(today["value"]) is not { } value || value < 0 || value > 100) return (null, null);
                 string reading = ((string?)today["value_classification"] ?? "").Trim().ToLowerInvariant();
-                string day = (long?)Num(today["timestamp"]) is { } unix and > 0
-                    ? DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                    : "";
-                return ($"The Crypto Fear and Greed Index is {value.ToString("F0", CultureInfo.InvariantCulture)} out of 100"
-                    + (reading.Length > 0 ? $": {reading}." : "."), day.Length > 0 ? day : null);
+                DateOnly? day = (long?)Num(today["timestamp"]) is { } unix and > 0
+                    ? DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime)
+                    : null;
+                string forDay = day is { } d ? $" for {MarketsWords.Date(d)}" : "";
+                return ($"The Fear and Greed Index{forDay} is {value.ToString("F0", CultureInfo.InvariantCulture)}/100"
+                    + (reading.Length > 0 ? $", {reading}." : "."),
+                    day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             }
             catch (Newtonsoft.Json.JsonException) { return (null, null); }
         }

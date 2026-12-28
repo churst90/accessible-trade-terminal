@@ -73,11 +73,14 @@ public class MarketsCryptoTests
     public void The_Fear_and_Greed_Index_is_a_sentence_with_its_own_day_and_is_left_out_when_missing_or_odd()
     {
         var summary = MarketsCrypto.Build(Global, Tickers(Coins), FearGreed, Fetched)!;
-        Assert.Equal("The Crypto Fear and Greed Index is 13 out of 100: extreme fear.", summary.FearGreed);
+        Assert.Equal("The Fear and Greed Index for 28 December 2026 is 13/100, extreme fear.", summary.FearGreed);
         Assert.Equal("2026-12-28", summary.FearGreedDate);
         Assert.Equal((null, null), MarketsCrypto.FearGreed(null));
         Assert.Equal((null, null), MarketsCrypto.FearGreed("""{"data":[{"value":"130","value_classification":"Greed","timestamp":"1798416000"}]}"""));
         Assert.Equal((null, null), MarketsCrypto.FearGreed("not json"));
+        // No day from the publisher: the reading still stands, without one.
+        Assert.Equal(("The Fear and Greed Index is 55/100, greed.", null),
+            MarketsCrypto.FearGreed("""{"data":[{"value":"55","value_classification":"Greed"}]}"""));
         var noIndex = MarketsCrypto.Build(Global, Tickers(Coins), "<html>", Fetched)!;
         Assert.Null(noIndex.FearGreed);
         Assert.Equal(summary.Headline, noIndex.Headline);
