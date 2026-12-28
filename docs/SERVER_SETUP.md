@@ -188,6 +188,7 @@ until it is fixed.
 | `Pine__PauseAboveMb` | hosted (optional) | the memory watchdog: while the server uses more than this many megabytes, Pine scripts pause, and they start again under 85% of it. `0` turns it off. Default `8192`. |
 | `Markets__Refresh` | hosted (optional) | `true` fetches the website's markets figures (big picture, calendar, market pages) from their publishers once a day at 22:30 UTC and serves them at `/terminal/api/markets`. Default off; set it on the one public server only, since every publisher is asked once a day per server. |
 | `Markets__EiaKey` | hosted (optional) | the US Energy Information Administration's API key, for the oil prices on the big picture. Without it oil is left out and the rest is fetched as usual. Never logged. |
+| `Markets__StocksEveryMinutes` | hosted (optional) | how often the stocks and indices pages' prices are fetched from Twelve Data (with `TWELVEDATA_APIKEY`), only while someone has read `/terminal/api/markets` in the last hour. Default `60`, never under `15`. Needs `Markets__Refresh`. |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
 | `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
 | `Accounts__DataRoot` | hosted | where per-user data + `auth.db` + `dp-keys` live, e.g. `/var/lib/accessible-trader-terminal` |

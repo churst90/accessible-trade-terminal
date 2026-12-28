@@ -18,6 +18,7 @@ namespace AccessibleTrader.Tests;
 /// empty), and the plain-words symbol has to reach FRED as its series id (else the chart is
 /// blank).
 /// </summary>
+[Collection("ProviderCredentialBridge")]
 public class BondsMarketTests
 {
     // InitializeAsync scans for plugins and creates the real app-data directory (process-wide
