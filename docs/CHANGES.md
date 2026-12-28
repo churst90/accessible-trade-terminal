@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: news summaries read cleanly** (2026-12-28, Cody: "make those small fixes"). Yahoo Finance
+  stops its summaries at about 100 or 500 characters, sometimes inside a word ("spending on artificial
+  intelli"); for Yahoo only (`MarketsNewsSource.CutsSummaries`), a summary that does not end a sentence
+  now ends at its last whole sentence when that keeps at least half of it, else at its last whole word
+  with "…". Other publishers end some summaries without a full stop on purpose ("October 27-28,
+  2026") and are left whole. For every feed: a credit in front ("Investing.com -- ", a newswire dateline
+  ending "/PRNewswire/ --") and a leading "Key Takeaways" are dropped, as is the BEA's trailing "Full
+  Text" link; a trailing "..." or "[…]" reads as one "…". 1 new test from the 2026-12-28 wording; 12
+  sabotages red in Debug and Release. NOT heard by Cody.
+
 - **Website: Latest news on every market page; `/stocks` is companies, `/indices` the funds; `/news`
   retired** (2026-12-28, Cody: "the headline is the link to their site and maybe a 3 line excerpt";
   "the stocks page should give stocks like apple, tsla, amzn, mstr"; "the headlines should be part

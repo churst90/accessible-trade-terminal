@@ -158,6 +158,40 @@ public class MarketsNewsTests
     }
 
     [Fact]
+    public void A_publishers_credits_and_links_are_dropped_and_a_summary_it_cut_short_says_so()
+    {
+        // Wording from the 2026-12-28 feeds.
+        Assert.Equal("Personal income increased 0.3 percent in November.", MarketsNews.Summary("<p>Personal income increased 0.3 percent in November.</p> <a href=\"https://www.bea.gov/x\">Full Text</a>", "Personal Income"));
+        Assert.Equal("Strategy Inc. ended an eight-week streak of Bitcoin purchases on Monday.",
+            MarketsNews.Summary("Investing.com -- Strategy Inc. ended an eight-week streak of Bitcoin purchases on Monday.", "Strategy pauses"));
+        Assert.Equal("Defiance ETFs today announced a new fund.",
+            MarketsNews.Summary("CHICAGO, MILWAUKEE and NEW YORK, Dec. 28, 2026 /PRNewswire/ -- Defiance ETFs today announced a new fund.", "Defiance"));
+        Assert.Equal("Strategy sold shares last week.", MarketsNews.Summary("<p>Key Takeaways</p>Strategy sold shares last week.", "Strategy"));
+        Assert.Equal("How could the new capital mix reshape the…", MarketsNews.Summary("How could the new capital mix reshape the...", "Strategy"));
+        Assert.Equal("Strategy is one of the stocks hit by what the markets…", MarketsNews.Summary("Strategy is one of the stocks hit by what the markets [&#8230;]", "Strategy"));
+        // A credit is only a domain or a newswire: an ordinary dash stays.
+        Assert.Equal("Apple rose -- and Tesla fell.", MarketsNews.Summary("Apple rose -- and Tesla fell.", "Stocks"));
+
+        // Yahoo stops its summaries part way: back to the last whole word, or sentence if that keeps half.
+        var yahoo = MarketsNews.Sources.Single(s => s.Id == "yahoo-avgo");
+        Assert.True(yahoo.CutsSummaries);
+        string Parsed(MarketsNewsSource source, string summary) => MarketsNews.Parse(source,
+            Described("Broadcom growth potential", summary, "https://finance.yahoo.com/a", "Mon, 28 Dec 2026 15:51:16 +0000"))!.Single().Summary;
+        Assert.Equal("Broadcom (AVGO) has \"transformational\" growth potential as increasing spending on artificial…",
+            Parsed(yahoo, "Broadcom (AVGO) has \"transformational\" growth potential as increasing spending on artificial intelli"));
+        Assert.Equal("Most people who own Apple stock see the price every day and little else. The record since 2000 tells more.",
+            Parsed(yahoo, "Most people who own Apple stock see the price every day and little else. The record since 2000 tells more. Apple's record since 2000"));
+        Assert.Equal("Shares fell. Broadcom has growth potential as increasing spending on artificial…",
+            Parsed(yahoo, "Shares fell. Broadcom has growth potential as increasing spending on artificial intelli"));
+        Assert.Equal("Time to think more about geopolitical risks to the stock.", Parsed(yahoo,"Time to think more about geopolitical risks to the stock."));
+        // Other publishers end some summaries without a full stop on purpose: left whole.
+        var fed = MarketsNews.Sources.Single(s => s.Id == "fed");
+        Assert.False(fed.CutsSummaries);
+        Assert.Equal("Minutes of the Federal Open Market Committee, October 27-28, 2026",
+            MarketsNews.Summary("Minutes of the Federal Open Market Committee, October 27-28, 2026", "Minutes", fed.CutsSummaries));
+    }
+
+    [Fact]
     public void A_broad_feed_keeps_only_the_stories_about_its_market()
     {
         var marketWatch = MarketsNews.Sources.Single(s => s.Id == "marketwatch");

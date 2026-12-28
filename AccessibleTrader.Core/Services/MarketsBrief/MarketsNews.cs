@@ -7,10 +7,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// <summary>
     /// A feed one market page reads: its id, the publisher's name in words, the market page it belongs to,
     /// its feed and the only hosts its links may point to. A broad feed has Topic words: only an item
-    /// whose title or summary has one of them is kept.
+    /// whose title or summary has one of them is kept. CutsSummaries: the publisher cuts its summaries
+    /// short, sometimes in the middle of a word, so one that does not end a sentence is cut again here.
     /// </summary>
     public sealed record MarketsNewsSource(string Id, string Name, string Market, string FeedUrl, IReadOnlyList<string> Hosts,
-        IReadOnlyList<string>? Topic = null);
+        IReadOnlyList<string>? Topic = null, bool CutsSummaries = false);
 
     /// <summary>
     /// One headline, word for word from its publisher: the title is the link text, Published the day in
@@ -67,9 +68,10 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             Source("cnbc-economy", "CNBC", "macro", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", "www.cnbc.com") with { Topic = EconomyWords },
         }.Concat(
             // Stocks: Yahoo Finance's feed for each company the stocks page prices. Half its links go to
-            // other sites; only Yahoo's own are kept, so each headline's link and name agree.
+            // other sites; only Yahoo's own are kept, so each headline's link and name agree. Its summaries
+            // stop at about 100 or 500 characters wherever that falls ("spending on artificial intelli").
             MarketsStocks.Listings.Where(l => l.Group == MarketsStocks.Company).Select(l => Source("yahoo-" + l.Symbol.ToLowerInvariant(), "Yahoo Finance", "stocks",
-                "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + l.Symbol + "&region=US&lang=en-US", "finance.yahoo.com")))
+                "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + l.Symbol + "&region=US&lang=en-US", "finance.yahoo.com") with { CutsSummaries = true }))
         .ToList();
 
         /// <summary>The markets with headlines, in the home page's order.</summary>
@@ -98,7 +100,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 string title = Words(System.Net.WebUtility.HtmlDecode((string?)item.Element("title") ?? ""));
                 if (title.Length == 0 || Link((string?)item.Element("link"), source.Hosts) is not { } url) continue;
                 if (Date((string?)item.Element("pubDate")) is not { } utc) continue;
-                string summary = Summary((string?)item.Element("description"), title);
+                string summary = Summary((string?)item.Element("description"), title, source.CutsSummaries);
                 if (source.Topic is { } topic && !OnTopic(title + " " + summary, topic)) continue;
                 items.Add(new MarketsNewsItem(source.Id, title, url, utc, MarketsWords.Date(DateOnly.FromDateTime(utc)),
                     summary, source.Market, source.Name));
@@ -152,17 +154,33 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
         /// <summary>
         /// The publisher's summary as plain text: tags removed, entities read, spaces made single, a
-        /// "The post ... appeared first on ..." footer dropped; past <see cref="SummaryLength"/>, cut after
-        /// its last whole sentence, else at a word with an ellipsis. "" when there is none or it only repeats the title.
+        /// "The post ... appeared first on ..." footer and the BEA's "Full Text" link dropped, as are a credit
+        /// in front ("Investing.com -- ", a newswire dateline, "Key Takeaways"); the publisher's own "..." or
+        /// "[...]" read as one ellipsis. When <paramref name="publisherCuts"/> and it does not end a sentence, the publisher
+        /// stopped it part way: it ends at its last whole sentence if that keeps half, else at its last whole
+        /// word with an ellipsis. Past <see cref="SummaryLength"/>, cut after its last whole sentence, else at
+        /// a word with an ellipsis. "" when there is none or it only repeats the title.
         /// </summary>
-        internal static string Summary(string? html, string title)
+        internal static string Summary(string? html, string title, bool publisherCuts = false)
         {
             string text = System.Text.RegularExpressions.Regex.Replace(html ?? "", @"<(script|style)\b[^>]*>.*?</\1\s*>", " ",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
             text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]*>", " ");
             text = Words(System.Net.WebUtility.HtmlDecode(text));
             text = System.Text.RegularExpressions.Regex.Replace(text, @"\s*The post .{1,400}? appeared first on .{1,200}$", "");
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\s*\bFull Text$", "");
+            text = System.Text.RegularExpressions.Regex.Replace(text,
+                @"^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|net|org)|[^/]{1,160}?/\s*[A-Za-z][A-Za-z .-]{0,30}/)\s*(?:--|\u2014|\u2013)\s+", "");
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"^Key Takeaways\s*", "");
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\s*(?:\[(?:\u2026|\.\.\.)\]|\.\.\.)$", "\u2026");
             if (text.Length == 0 || string.Equals(text.TrimEnd('.'), title.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)) return "";
+            if (publisherCuts && !".!?\u2026\"\u201D\u2019')]".Contains(text[^1]))
+            {
+                int end = text.LastIndexOf(". ", StringComparison.Ordinal);
+                int word = text.LastIndexOf(' ');
+                text = end >= text.Length / 2 ? text[..(end + 1)]
+                    : (word > 0 ? text[..word] : text).TrimEnd(' ', ',', ';', ':', '-', '.', '&') + "\u2026";
+            }
             if (text.Length <= SummaryLength) return text;
             // A whole sentence reads better than a cut one: end at the last full stop past halfway, if any.
             int stop = text.LastIndexOf(". ", SummaryLength - 1, StringComparison.Ordinal);

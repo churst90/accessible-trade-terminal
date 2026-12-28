@@ -978,7 +978,9 @@ the news page since I think the headlines should be part of the separate market 
   says each link opens the article on the publisher's site; then each story is an h3 whose link is
   the headline (same tab, "(PDF)" when it is one), a line "Publisher, date.", and the publisher's own
   summary as plain text, at most about 300 characters, ending at its last whole sentence or else at a
-  word with an ellipsis. No second "Read the full article" link (the accessibility lead: the
+  word with an ellipsis. Credits in front ("Investing.com -- ", a newswire dateline, "Key Takeaways")
+  and the BEA's "Full Text" link are dropped; Yahoo's summaries, which stop part way, end at a whole
+  sentence or a whole word with an ellipsis (`CutsSummaries`). No second "Read the full article" link (the accessibility lead: the
   headline is the link). With none: "No headlines to show right now. Please try again later."
   `/macro` has its own Latest news after From the central banks.
 - **Home snapshot:** under each market's h3 and sentence, "Latest news: <headline link> (Publisher,
