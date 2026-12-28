@@ -29,6 +29,30 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   except that section's own `<summary>` (red with that filter removed: 21). Whole browser suite run locally
   against Chromium: 294 passed, 1 skipped.
 
+**Deployed 2026-12-28, 21:51 UTC** (tag v2.20.0 = 7a9c1014; server and website together, `latest.json` last):
+- The hosted terminal: publish `/opt/at-publish-20261228` (ServerPublish + PinShippedRuntime, 35 plugin
+  hashes, runtime 10.0.16), rollback `/opt/accessible-trader-terminal.rollback-1228-215101`, backups in
+  the server's `~/backups/220-20261228-2151/` and `~/backups/trade-site-20261228-2151.tgz`. 0 errors,
+  0 restarts. The Capabilities line differs from 2.19.0 only by `IsDemo=off` being gone. The database
+  migration `MarketsPreferences` ran at start.
+- Settings added: `Accounts__Guests=true`, `Hosted__LiveSettingsFile` (the Pine limits Cody accepted, in
+  `/etc/accessible-trader-terminal.live.json`), `Markets__EiaKey`. A 4 GB swap file, swappiness 10.
+  **`Markets__Refresh` is NOT on**: support@accessibletrader.com still refuses mail ("Relay access denied"
+  from all three NameSilo servers), and the SEC writes there before blocking, so every market figure on the
+  site says "not available right now" until it is. Until then the public `/terminal/api/markets` shows
+  nginx's "terminal unavailable" page, because the app answers 503 and nginx replaces every 503.
+- The demo service is stopped and disabled. Both sites send `/chart/` and `/app/` to `/terminal/`.
+- The website: the 2.20.0 and markets pages (45 files), the FAQ and nav rows, the nav's Chart renamed
+  Terminal, and the site and email-list name **Accessible Trader** (Cody: "change the name when you deploy
+  the site"), the list's newsletter footer too. Docs and `llms-full.txt` are from the tag. `theme-sync apply`
+  only reformatted the token block (all 78 values unchanged).
+- **Found by the live checks and fixed the same hour: every page scrolled sideways at 320 px with the text
+  doubled.** The footer's "Part of the codyhurst.com network" heading (uppercase, one unbreakable word)
+  widened the footer's grid; the prototype had no network links, so its own check never saw it. The footer's
+  grid children may now shrink and that heading, its links, the footer's extra text and the copyright line
+  break inside long words. Reflow 48 page views ok, focus rings ok (worst 6.18:1). Accessibility lead: no
+  must-fix. The calendar's alignment check cannot run until the markets data is on (no tables yet).
+
 - **Website: the email list sends** (2026-12-28, on the live server; Cody's go). The Brevo API key is in
   the site's env file (copied from Cody's file, never printed; the old file is kept as
   `.bak-20261228-brevo`), the postal address is in `site_settings.mail_postal_address`, and Cody added

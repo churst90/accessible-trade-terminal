@@ -64,7 +64,7 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 >
 - [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
 - [x] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
 
-## Website: one chart for everyone, with Pine (Cody 2026-12-26/27; built, local main, not pushed, not deployed)
+## Website: one chart for everyone, with Pine (Cody 2026-12-26/27; shipped in 2.20.0, deployed 2026-12-28)
 
 Built: guests on the hosted head (`Accounts:Guests`, off by default; cap, sweeper, session cookie),
 the F12 Account group and footer links, the default path `/terminal/` (it was `/chart/` from 2026-12-26 to 12-28), emailed links to `/terminal`. The
@@ -72,9 +72,18 @@ website files, nginx snippets, readiness drop-in and FAQ/nav script are prepared
 a step list (`att-website-prep/2.20.0/DEPLOY.md` next to this repository's folder). See CHANGES.
 
 At the release (with Cody's go, together with the VPS):
-- [ ] Deploy by `DEPLOY.md`: terminal proxy and the `/chart/` and `/app/` redirects to `/terminal/` in both vhosts,
-  `Accounts__Guests=true`, readiness on `/terminal/healthz`, stop and disable `accessible-trader-demo`,
-  site files, FAQ rows 9 and 12 and the nav, then `llms-full.txt` and docs, `latest.json` last.
+- [x] Deployed 2026-12-28 21:51 UTC by `DEPLOY.md` (CHANGES 2.20.0, "Deployed"). Left from it:
+- [ ] **Turn the markets data on** (`Markets__Refresh=true` in `/etc/accessible-trader-terminal.env`, then
+  restart the terminal) once support@accessibletrader.com takes mail: at 22:00 UTC all three NameSilo
+  servers still answered "Relay access denied" (the DNS is right; the forward itself is set in NameSilo's
+  Email & Forwarding page, which Cody was pointed to). Until then every market figure says "not available
+  right now". After it: the filings' first hour, the stocks `headline`, the day's credits, and
+  `node check-calendar-cells.mjs 9333 https://accessibletrader.com/calendar <dir>` (its alignment check
+  needs the tables, so it could not run at the deploy).
+- [ ] Delete the demo leftovers after 2.20.0 has run a day: `/opt/accessible-trader-demo*`,
+  `/etc/accessible-trader-demo.env` and `-demo-staging.env`, `/etc/nginx/snippets/demo-app-proxy.conf`.
+- [ ] Cody, signed in before the deploy: still signed in at `/terminal/`; a private window opens Bitcoin
+  with the greeting (DEPLOY.md step 11's browser checks, not run by me: no screen reader here).
 - [x] Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the first-visit greeting (one sentence after load, focus on the chart; does the
   chart's focus announcement cut it off?), a reload (focus on the chart, no double speech), F12 > General >
   Account as a guest and signed in, the "guest chart is full" sign-in page, `PROV coinbase` in the Go
@@ -217,10 +226,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Cody: Windows High Contrast check** of the big picture charts and the market icons. Forced colours were only
   emulated in Chrome here.
 - [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
-- [ ] **Deploy (with the release):** the nav's Chart item renamed Terminal (the market pages are in
-  `header.php`'s own Markets nav) and the site name "Accessible Trader" are in the live DATABASE
-  (`nav_items`, `site_settings`), not `config.php`: `att-website-prep/markets/db/update_nav_and_name.php`, never run (no copy of
-  the database here); run it without `--apply` first and read what it prints.
+- [x] Deployed 2026-12-28: the nav reads Home, Features, Terminal, Download, Docs, FAQ, Create account,
+  Sign in, and `site_name` is "Accessible Trader" (`site_settings` is key/value rows, so the script's column
+  check skipped it; set by a guarded UPDATE).
 - [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed
   the site may show (FRED's website terms not checked) would fill it.
 - [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
@@ -357,8 +365,8 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   echo it): `MacroReaders.Eia` read 273 WTI and 274 Brent days, latest 22 December 2026 (WTI 86.64,
   Brent 93.05). Saved outside the repo; still to do: record it as `eia_spot.json` in place of the
   hand-made fixture, and re-read the EIA's reuse terms.
-- [ ] **Deploy (with the release):** `Markets__EiaKey` in the server's environment, next to
-  `Markets__Refresh=true`; without it the dollar table has no oil and nothing else changes.
+- [x] `Markets__EiaKey` is in the server's environment (2026-12-28); it does nothing until
+  `Markets__Refresh=true` (above, waiting on support@).
 - [ ] The Chicago Fed's index in section 6 if it agrees.
 - [ ] The five market pages and the `/markets` hub: Core (`MarketsMarketPages`, `ecb-exr`) and the
   site files built 2026-12-27 in `att-website-prep/markets/prototype/` (`includes/market.php`, one
