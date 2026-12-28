@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: the email list sends** (2026-12-28, on the live server; Cody's go). The Brevo API key is in
+  the site's env file (copied from Cody's file, never printed; the old file is kept as
+  `.bak-20261228-brevo`), the postal address is in `site_settings.mail_postal_address`, and Cody added
+  the server's addresses to Brevo's authorised IPs (the first send was refused: "unrecognised IP
+  address"). Tried end to end with support@accessibletrader.com through the live form: Brevo accepted it,
+  the link's page asks before confirming, Confirm, the link again ("already"), Unsubscribe and a bad link
+  each show the right page and change the row as they should; the test row was then deleted. The three
+  people waiting since 2026-11-22, 12-19 and 12-28 got their confirmation emails. Fixed on the way:
+  `newsletter.php confirm-pending` deleted pending signups 30 days after SIGNING UP, before sending, so
+  the 2026-11-22 one would have been deleted unasked instead of emailed; the 30 days now run from the
+  confirmation email (`.bak-20261228-clock`). Domain mail records: Brevo's DKIM and DMARC are in.
+  Caveats: none of the three has confirmed yet; whether the emails reached inboxes is not known here.
+
 - **Website: the terminal's address is `/terminal/` everywhere** (2026-12-28, Cody: "I want /terminal
   everywhere"; not deployed). The hosted path base and the emailed links' default are back to
   2.19.0's `/terminal` (they were `/chart` since 2026-12-26, never released), so for the server

@@ -249,7 +249,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     `Accounts:SupportEmail`'s default (account emails, the forgot-password page). DECIDED (Cody
     2026-12-28: "email, use free forwarding"): **Cody sets up free forwarding** of
     support@accessibletrader.com to his inbox at the domain's host BEFORE the release (send a test
-    mail to it); the address stays as it is in the code. Once it forwards, the statement can name it
+    mail to it); the address stays as it is in the code. Set up at NameSilo 2026-12-28, but the domain
+    had NO MX record when checked (20:23 UTC, Google and Cloudflare resolvers, authoritative dnsowl):
+    forwarding cannot work until NameSilo's forwarding MX records are in; re-check, then mail support@. Once it forwards, the statement can name it
     again beside the contact form.
   - **The filings live**: never fetched for real (the day's one EDGAR request was the fixture).
     After the release's first hour, check five lines, each opening its filing, and that `type=10-Q`
@@ -375,7 +377,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   picture's countries, watchlist, paper account, filings, research, the sign-up question.
   The sender must keep two promises the email page already makes: with no section chosen, no email is
   sent ("If you choose none, no email is sent."); on a quiet day, "Send nothing" sends nothing.
-- [ ] **Cody:** the Brevo API key, before the email stage (the postal address is given, 2026-12-28).
+- [x] **Cody:** the Brevo API key (added 2026-12-28; the postal address is set on the server).
 
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 
@@ -446,28 +448,19 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. The listening ite
 - [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong). Done 2026-12-25: first-letter type-ahead in the saved list; Escape in Set inputs was already tested to cancel only that dialog.
 - [x] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
 
-- **Turn on the website's email list.** It is live (the "Get the news by email" box) and saves signups,
-  but sends nothing until the steps below are done. **One person is waiting** (checked 2026-11-28): they
-  signed up on 2026-11-22 from an Android phone and have had no confirmation email, because none can
-  be sent yet. The steps:
-  1. **A Brevo API key**: app.brevo.com, the menu under your name, **SMTP & API**, **API keys**,
-     **Generate a new API key**, named `accessibletrader-site`. Copy it at once (shown once; starts
-     `xkeysib-`). Not the SMTP key the terminal's password emails use.
-  2. **On the server**: `ssh debian@codyhurst.com`, open `/home/cody/site_env/.env_trade_codyhurst_com`
-     in nano (with `sudo` if it will not save), add `BREVO_API_KEY=` and the key, no quotes. No restart.
-     Check with `php /home/debian/att-mail/newsletter.php status` ("sending set up: yes"; it never
-     prints the key).
-  3. A postal address: GIVEN by Cody 2026-12-28, "P.O. Box 399, Sprague River, OR 97639". It goes in
-     `site_settings.mail_postal_address` on the VPS at the release (VPS writes only then); until then
-     `send` refuses.
-  4. **The 10-minute confirmation timer** (my install needed sudo and was refused): run
-     `sudo cp /home/debian/att-mail/systemd/att-mail-confirm.* /etc/systemd/system/`,
-     `sudo systemctl daemon-reload`, `sudo systemctl enable --now att-mail-confirm.timer`, or tell me I
-     may. Without it, I run `newsletter.php confirm-pending` by hand.
-  5. Optional: Brevo's open and click tracking for transactional mail (on or off is your choice); the
-     sender domain is likely authenticated (the password emails arrived 11-20) but unchecked.
-  6. Tell me: I run `confirm-pending`, send you a test issue, and after you have read it, the first
-     real issue goes out with `send ISSUE.md --confirm` (Markdown, starting with a `Subject: ...` line).
+- **The website's email list SENDS** (2026-12-28, see CHANGES): key, postal address and Brevo's
+  authorised IPs are in; the 3 waiting signups got their confirmation emails; new signups get theirs at
+  once. Left:
+  1. Watch the 3 confirm (`php /home/debian/att-mail/newsletter.php status`); nobody else can press
+     Confirm for them.
+  2. Optional: the 10-minute retry timer (needs sudo, my install was refused): `sudo cp
+     /home/debian/att-mail/systemd/att-mail-confirm.* /etc/systemd/system/`, `sudo systemctl
+     daemon-reload`, `sudo systemctl enable --now att-mail-confirm.timer`. Only matters when a send fails
+     (Brevo's cap, an outage); without it I run `confirm-pending` by hand.
+  3. First issue: Cody writes it (Markdown, first line `Subject: ...`); I send a `test` to him, then
+     `send ISSUE.md --confirm`.
+  4. The sender name is still "Accessible Trade Terminal" (mailer default, `MAIL_FROM_NAME` in the site
+     env overrides it); change it to "Accessible Trader" with the markets release's rename.
 - **Screen-reader pass of the Windows setup** (NVDA or JAWS). The runner installs, upgrades and
   uninstalls it silently and checks every file; nobody has gone through its screens.
 
