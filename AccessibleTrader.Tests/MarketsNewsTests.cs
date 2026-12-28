@@ -3,19 +3,32 @@ using AccessibleTrader.Core.Services.MarketsBrief;
 namespace AccessibleTrader.Tests;
 
 /// <summary>
-/// The news page's official headlines (MarketsNews): RSS read safely, titles kept as published, links
-/// only on the publisher's own host, newest first, and a failed feed keeping its old items. The feeds
-/// here are hand-made in the shape the Fed's and the ECB's feeds had on 2026-12-28.
+/// Each market page's headlines (MarketsNews): RSS read safely, titles kept as published, links only on
+/// the publisher's own hosts, summaries as short plain text, newest first, each story once per page, and
+/// a failed feed keeping its old items. The feeds here are hand-made in the shape each publisher's feed
+/// had on 2026-12-28 (the samples themselves are the publishers' and are not committed).
 /// </summary>
 public class MarketsNewsTests
 {
     private static MarketsNewsSource Fed => MarketsNews.Sources.Single(s => s.Id == "fed");
     private static MarketsNewsSource Ecb => MarketsNews.Sources.Single(s => s.Id == "ecb");
 
+    private static MarketsNewsSource Bea => MarketsNews.Sources.Single(s => s.Id == "bea");
+    private static MarketsNewsSource CoinDesk => MarketsNews.Sources.Single(s => s.Id == "coindesk");
+
     private static string Rss(params (string Title, string Link, string Date)[] items)
         => "<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\"><channel><title>Press</title>"
             + string.Concat(items.Select(i => $"<item><title>{i.Title}</title><link><![CDATA[{i.Link}]]></link><pubDate>{i.Date}</pubDate></item>"))
             + "</channel></rss>";
+
+    /// <summary>One item with a description, as CDATA the way BEA and Cointelegraph send HTML.</summary>
+    private static string Described(string title, string description, string link = "https://www.coindesk.com/markets/2026/12/28/a", string date = "Mon, 28 Dec 2026 10:20:49 +0000")
+        => "<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\"><channel><title>News</title>"
+            + $"<item><title>{title}</title><link>{link}</link><description><![CDATA[{description}]]></description><pubDate>{date}</pubDate></item>"
+            + "</channel></rss>";
+
+    private static MarketsNewsItem Item(string source, string market, string title, string url, int hour)
+        => new(source, title, url, new DateTime(2026, 12, 28, hour, 0, 0, DateTimeKind.Utc), "28 December 2026", "", market, source);
 
     [Fact]
     public void Headlines_are_newest_first_trimmed_dated_and_capped()
@@ -32,7 +45,7 @@ public class MarketsNewsTests
         Assert.Equal(MarketsNews.PerSource, items.Count);
         Assert.Equal(new MarketsNewsItem("fed", "Federal Reserve issues FOMC statement",
             "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
-            new DateTime(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc), "9 December 2026"), items[1]);
+            new DateTime(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc), "9 December 2026", "", "bonds", "Federal Reserve Board"), items[1]);
     }
 
     [Fact]
@@ -54,7 +67,7 @@ public class MarketsNewsTests
     [InlineData("/press.html")]
     public void A_link_off_the_publishers_own_host_is_never_shown(string link)
     {
-        Assert.Null(MarketsNews.Link(link, Fed.Host));
+        Assert.Null(MarketsNews.Link(link, Fed.Hosts));
         Assert.Empty(MarketsNews.Parse(Fed, Rss(("Title", link, "Wed, 9 Dec 2026 19:00:00 GMT")))!);
     }
 
@@ -87,9 +100,117 @@ public class MarketsNewsTests
                 : null;
         }));
         var result = await MarketsNewsFetcher.FetchAsync(http, old, CancellationToken.None, pause: (t, _) => { pauses.Add(t); return Task.CompletedTask; });
+        int count = MarketsNews.Sources.Count;
         Assert.Equal(MarketsNews.Sources.Select(s => s.FeedUrl), asked);
-        Assert.Equal(new[] { TimeSpan.FromSeconds(1) }, pauses);
-        Assert.Equal((1, 2), (result.Answered, result.Asked));
+        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(1), count - 1), pauses);
+        Assert.Equal((1, count), (result.Answered, result.Asked));
         Assert.Equal(new[] { "New Fed", "Old ECB" }, result.Items.Select(i => i.Title));
+        // An item saved before its source had a market takes the source's market and name.
+        Assert.Equal(("bonds", "European Central Bank"), (result.Items[1].Market, result.Items[1].SourceName));
+    }
+
+    [Fact]
+    public void Every_market_page_has_feeds_and_stocks_reads_one_for_each_company_it_prices()
+    {
+        Assert.Equal(new[] { "stocks", "crypto", "forex", "bonds", "indices", "macro" }, MarketsNews.Markets);
+        Assert.All(MarketsNews.Markets, m => Assert.Contains(MarketsNews.Sources, s => s.Market == m));
+        Assert.All(MarketsNews.Sources, s => Assert.Contains(s.Market, MarketsNews.Markets));
+        Assert.Equal(MarketsNews.Sources.Count, MarketsNews.Sources.Select(s => s.Id).Distinct().Count());
+        Assert.All(MarketsNews.Sources, s => Assert.All(s.Hosts, h => Assert.Equal(h, new Uri("https://" + h).Host)));
+        var yahoo = MarketsNews.Sources.Where(s => s.Market == "stocks").ToList();
+        Assert.Equal(MarketsStocks.Listings.Where(l => l.Group == MarketsStocks.Company).Select(l => l.Symbol),
+            yahoo.Select(s => System.Web.HttpUtility.ParseQueryString(new Uri(s.FeedUrl).Query)["s"]));
+        Assert.All(yahoo, s => Assert.Equal(new[] { "finance.yahoo.com" }, s.Hosts));
+    }
+
+    [Fact]
+    public void A_summary_is_plain_text_without_the_footer_and_never_just_the_title()
+    {
+        var item = MarketsNews.Parse(CoinDesk, Described("Bitcoin &amp; ether fall",
+            "<p>Bitcoin fell <strong>3%</strong> &amp; ether 5%.</p><script>alert(1)</script>\n  <img src=\"x.png\"/>"
+            + "<p>The post <a href=\"https://www.coindesk.com/a\">Bitcoin falls</a> appeared first on CoinDesk.</p>"))!.Single();
+        Assert.Equal("Bitcoin & ether fall", item.Title);
+        Assert.Equal("Bitcoin fell 3% & ether 5%.", item.Summary);
+        Assert.Equal(("crypto", "CoinDesk"), (item.Market, item.SourceName));
+
+        Assert.Equal("", MarketsNews.Parse(CoinDesk, Described("Bitcoin falls", " Bitcoin falls. "))!.Single().Summary);
+        Assert.Equal("", MarketsNews.Parse(CoinDesk, Described("Bitcoin falls", "<p> </p>"))!.Single().Summary);
+        Assert.Equal("", MarketsNews.Parse(CoinDesk, Rss(("Bitcoin falls", "https://www.coindesk.com/a", "Mon, 28 Dec 2026 10:20:49 +0000")))!.Single().Summary);
+    }
+
+    [Fact]
+    public void A_long_summary_ends_at_its_last_whole_sentence_or_else_at_a_word_with_an_ellipsis()
+    {
+        string first = "Personal income increased $94.3 billion (0.3 percent at a monthly rate) in November, according to estimates released today by the U.S. Bureau of Economic Analysis.";
+        string second = "Disposable personal income increased $80.1 billion and personal consumption expenditures increased $110.2 billion, the bureau said in its release on Wednesday morning in Washington.";
+        Assert.True(first.Length > MarketsNews.SummaryLength / 2 && first.Length + 1 + second.Length > MarketsNews.SummaryLength);
+        Assert.Equal(first, MarketsNews.Summary($"<p>{first} {second}</p>", "Personal Income and Outlays, November 2026"));
+
+        // No full stop to end at: cut at a word, a comma before it dropped.
+        string words = string.Join(" ", Enumerable.Repeat("bitcoin rallied, then", 30));
+        string cut = MarketsNews.Summary(words, "Bitcoin");
+        Assert.Matches(@"(bitcoin|rallied|then)\u2026$", cut);
+        Assert.InRange(cut.Length, MarketsNews.SummaryLength / 2, MarketsNews.SummaryLength + 1);
+        Assert.StartsWith(cut[..^1], words);
+
+        string shortOne = "Short and whole.";
+        Assert.Equal(shortOne, MarketsNews.Summary(shortOne, "Title"));
+    }
+
+    [Fact]
+    public void A_broad_feed_keeps_only_the_stories_about_its_market()
+    {
+        var marketWatch = MarketsNews.Sources.Single(s => s.Id == "marketwatch");
+        string Feed(string title, string summary) => Described(title, summary, "https://www.marketwatch.com/story/a", "Mon, 28 Dec 2026 15:39:00 GMT");
+        Assert.Single(MarketsNews.Parse(marketWatch, Feed("Markets face two new threats as a wild year draws to a close", "New export controls on chips rattled investors on Monday."))!);
+        Assert.Single(MarketsNews.Parse(marketWatch, Feed("The S&amp;P 500 ends lower", ""))!);
+        Assert.Empty(MarketsNews.Parse(marketWatch, Feed("These are the affordable places with strong job markets", "Go West? Maybe."))!);
+        Assert.Empty(MarketsNews.Parse(marketWatch, Feed("Should I retire to become a babysitting grandma?", "One woman's daughter asked her to leave her job."))!);
+
+        // Whole words only: "corporate" is not "rate", "Federal" is not "Fed".
+        var bonds = MarketsNews.Sources.Single(s => s.Id == "cnbc-finance").Topic!;
+        Assert.False(MarketsNews.OnTopic("Corporate cybersecurity budgets and Federal Express", bonds));
+        Assert.True(MarketsNews.OnTopic("Treasury yields climb as the Fed signals a rate hike", bonds));
+        Assert.Null(MarketsNews.Sources.Single(s => s.Id == "coindesk").Topic);
+        var economy = MarketsNews.Sources.Single(s => s.Id == "cnbc-economy").Topic!;
+        Assert.True(MarketsNews.OnTopic("Core inflation accelerated to a three-year high", economy));
+        Assert.False(MarketsNews.OnTopic("From a Kospi boom to K-pop AI: How the technology reshaped South Korea", economy));
+    }
+
+    [Fact]
+    public void The_BEAs_US_zone_dates_are_read_and_both_its_hosts_allowed()
+    {
+        var items = MarketsNews.Parse(Bea, Described("Personal Income and Outlays, November 2026", "<p>Personal income increased.</p>",
+            "https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026", "Wed, 23 Dec 2026 08:30:00 EST")
+            .Replace("</channel>", "<item><title>GDP by State</title><link>https://apps.bea.gov/regional/a.htm</link><pubDate>Thu, 2 Jul 2026 10:00:00 EDT</pubDate></item>"
+                + "<item><title>Elsewhere</title><link>https://bea.gov.example/a</link><pubDate>Thu, 2 Jul 2026 10:00:00 EDT</pubDate></item></channel>"))!;
+        Assert.Equal(new[] { "Personal Income and Outlays, November 2026", "GDP by State" }, items.Select(i => i.Title));
+        Assert.Equal(new DateTime(2026, 12, 23, 13, 30, 0, DateTimeKind.Utc), items[0].PublishedUtc);
+        Assert.Equal(new DateTime(2026, 7, 2, 14, 0, 0, DateTimeKind.Utc), items[1].PublishedUtc);
+        Assert.Equal("Personal income increased.", items[0].Summary);
+        Assert.Equal(new DateTime(2026, 12, 28, 15, 58, 0, DateTimeKind.Utc), MarketsNews.Date("Mon, 28 Dec 2026 15:58:00 GMT"));
+        Assert.Null(MarketsNews.Date("Mon, 28 Dec 2026 15:58:00 XYZ"));
+    }
+
+    [Fact]
+    public void A_market_page_shows_its_own_newest_stories_once_each_up_to_six()
+    {
+        var items = new List<MarketsNewsItem>
+        {
+            Item("yahoo-aapl", "stocks", "Apple rises", "https://finance.yahoo.com/a", 9),
+            // Yahoo lists one story under each company it names: the same link, or the same title, once.
+            Item("yahoo-msft", "stocks", "Apple rises", "https://finance.yahoo.com/a", 9),
+            Item("yahoo-msft", "stocks", "apple rises", "https://finance.yahoo.com/a2", 8),
+            Item("yahoo-amzn", "stocks", "Apple shares rise", "https://finance.yahoo.com/a", 9),
+            Item("coindesk", "crypto", "Bitcoin falls", "https://www.coindesk.com/b", 12),
+        };
+        for (int h = 1; h <= 7; h++) items.Add(Item("yahoo-tsla", "stocks", $"Tesla {h}", $"https://finance.yahoo.com/t{h}", h));
+        var stocks = MarketsNews.ForMarket(items, "stocks");
+        Assert.Equal(new[] { "Apple rises", "Tesla 7", "Tesla 6", "Tesla 5", "Tesla 4", "Tesla 3" }, stocks.Select(i => i.Title));
+        Assert.Equal(MarketsNews.Shown, stocks.Count);
+        Assert.Equal("Bitcoin falls", Assert.Single(MarketsNews.ForMarket(items, "crypto")).Title);
+        var all = MarketsNews.ByMarket(items);
+        Assert.Equal(MarketsNews.Markets, all.Keys);
+        Assert.Empty(all["macro"]);
     }
 }

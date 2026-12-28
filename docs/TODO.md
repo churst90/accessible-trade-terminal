@@ -267,10 +267,9 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   - **The first live answers** (one request each, 2026-12-29 at the earliest; today's were used
     for the samples): CoinLore and alternative.me (the summary every ten minutes, keeps the old one
     on failure), the Fed and ECB feeds (hourly), FRED's five Treasury series on the hosted chart.
-  - **Cody hears** `/markets`, `/crypto` and `/news` with H and 1 to 6; Listen's second line is now
+  - **Cody hears** the home snapshot, `/crypto` and a market page's Latest news with H and 1 to 6; Listen's second line is now
     a sine (ask him if it is better).
-  - **Cody decides:** whether the "What changed in the figures" line on `/news` should name the figure
-    in its heading (it does, as a link) or move to `/macro` only.
+  - "What changed in the figures": moved to `/macro` when `/news` was retired (2026-12-28).
   - **Preview only, not a defect:** the home page's broad dollar index (120.00) and `/forex`'s
     (125.88) differ in the local preview because the sample generator makes up the macro figure;
     both read the same series in production.
@@ -278,8 +277,8 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     holiday lists not read); Treasury auctions in the bonds Coming up (not built).
   - **Later:** chart deep links (`/chart/?market=&symbol=`) so each page's link opens that market;
     trading-style profiles; network figures if a publisher's terms allow them.
-  - **Deploy:** `includes/news.php` and `includes/home-headlines.php` are new;
-    `includes/markets-today.php` is gone; the server makes requests to `api.coinlore.net`,
+  - **Deploy:** `includes/news.php` and `includes/home-headlines.php` were retired the same day
+    (below); `includes/markets-today.php` is gone; the server makes requests to `api.coinlore.net`,
     `api.alternative.me`, `www.federalreserve.gov` and `www.ecb.europa.eu` (only with
     `Markets:Refresh=true`).
 - [ ] **Cody previews the markets site locally** before the release (asked 2026-12-27).
@@ -289,16 +288,29 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   built, see CHANGES and the design doc's "Market snapshot and terminal"). Waiting on:
   - **Cody's review** on the local preview (8154 visitor, 8157 signed in).
   - **Cody: the address.** It stays `/chart/`; offer `/terminal/` with a 301 from `/chart/`.
-  - **Cody: which traditional headlines** (design doc, "Traditional headlines"): the BLS, SEC and
-    BEA feeds are free to show; BBC and Yahoo need asking in writing; the rest are paid or gone.
+  - Which headlines: DECIDED 2026-12-28 (Cody: "use whichever ones fill the requirement"); built,
+    see the next item.
   - **The first live Twelve Data answer** (after the release, with the server's key): check
     `/chart/api/markets` has `stocks` with a `headline` naming SPY; the hand-made fixtures in
-    `MarketsStocksTests` follow the documentation only. Watch the day's credits (about 23 a check).
+    `MarketsStocksTests` follow the documentation only. Watch the day's credits (about 27 a check).
   - **Twelve Data's terms:** the free plan is "internal non-display usage"; Cody accepted the risk.
     A paid plan if Twelve Data objects.
   - **Deploy:** `TWELVEDATA_APIKEY` in the terminal's env beside `Markets__Refresh=true`; delete
     `includes/markets.php`, `home-macro.php`, `home-filings.php` on the server; the nav script now
     only renames Chart to Terminal (DEPLOY.md steps 2, 4 and 5).
+- [ ] **Latest news on every market page, `/stocks` companies, `/news` retired** (Cody 2026-12-28,
+  built; CHANGES, design doc "Latest news on every market page"). Waiting on:
+  - **Cody's review** on the local preview (8154, 8157): every market page's Latest news and the
+    snapshot's one headline per market.
+  - **Ask Cody:** MarketWatch's and CNBC's stories are kept only when they have the market's words;
+    bonds has no bond-only feed (Fed, ECB, CNBC Finance); Yahoo's feeds point half their stories to
+    other sites, which are dropped. Better feeds if he knows any.
+  - **The terms risk** (accepted by Cody): CoinDesk, The Block, Decrypt, FXStreet, MarketWatch, CNBC
+    and Yahoo do not clearly allow this on a commercial site; the excerpt goes beyond a headline. The
+    `/sources` Twelve Data terms link (`twelvedata.com/terms`) was not opened here.
+  - **The first live hourly check** after the release: `/chart/api/markets` `newsByMarket` has six
+    stories a market; 24 feeds a second apart. Each feed was read from ONE sample on 2026-12-28.
+  - **Deploy:** delete `includes/news.php` and `includes/home-headlines.php` on the server.
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
   figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the

@@ -4,34 +4,81 @@ using System.Xml.Linq;
 
 namespace AccessibleTrader.Core.Services.MarketsBrief
 {
-    /// <summary>An official source the news page reads: its id, its name in words, its feed and the only host its links may point to.</summary>
-    public sealed record MarketsNewsSource(string Id, string Name, string FeedUrl, string Host);
-
-    /// <summary>One headline, word for word from its publisher: the title is the link text, Published the day in words.</summary>
-    public sealed record MarketsNewsItem(string Source, string Title, string Url, DateTime PublishedUtc, string Published);
+    /// <summary>
+    /// A feed one market page reads: its id, the publisher's name in words, the market page it belongs to,
+    /// its feed and the only hosts its links may point to. A broad feed has Topic words: only an item
+    /// whose title or summary has one of them is kept.
+    /// </summary>
+    public sealed record MarketsNewsSource(string Id, string Name, string Market, string FeedUrl, IReadOnlyList<string> Hosts,
+        IReadOnlyList<string>? Topic = null);
 
     /// <summary>
-    /// The news page's official headlines (Cody, 2026-12-28: official sources only, no moving ticker).
-    /// Only publishers whose terms allow it on a commercial site, read 2026-12-28: the Federal Reserve
-    /// Board ("in the public domain ... may be copied and distributed without permission", cite the
-    /// Board) and the European Central Bank (free use with the ECB cited and nothing changed). The Bank of
-    /// England and the Bank of Japan allow non-commercial use only, and no crypto news site allows its
-    /// headlines to be reused, so none of them is read. Titles are kept as published, trimmed of spaces.
+    /// One headline, word for word from its publisher: the title is the link text, Published the day in
+    /// words, Summary the publisher's own summary as plain text, cut to <see cref="MarketsNews.SummaryLength"/>
+    /// ("" when there is none). Market and SourceName come from the source, so the pages need no list of their own.
+    /// </summary>
+    public sealed record MarketsNewsItem(string Source, string Title, string Url, DateTime PublishedUtc, string Published,
+        string Summary = "", string Market = "", string SourceName = "");
+
+    /// <summary>
+    /// Each market page's headlines (Cody, 2026-12-28: "one headline ... under each market"; "use whichever
+    /// ones fill the requirement for each market page. We aren't hosting the articles, we're just posting
+    /// the headline and the headline is the link to their site and maybe a 3 line excerpt"). Read
+    /// 2026-12-28 from samples of each feed. Only the Federal Reserve Board and the European Central Bank
+    /// say in writing that their releases may be reused; the other publishers' terms say nothing about
+    /// their feeds, a risk Cody accepted: the page shows the headline as the publisher's link, the
+    /// publisher's own short summary and its name, never the article. Titles are kept as published.
     /// </summary>
     public static class MarketsNews
     {
-        public const int PerSource = 5;
+        /// <summary>Items kept from one feed, and items shown on one market page.</summary>
+        public const int PerSource = 5, Shown = 6;
+
+        /// <summary>A summary longer than this is cut at a word, about three lines on a page.</summary>
+        public const int SummaryLength = 300;
+
+        private static MarketsNewsSource Source(string id, string name, string market, string url, params string[] hosts) => new(id, name, market, url, hosts);
+
+        // The feeds for bonds, indices and the economy carry personal finance, stock tips and features as well (MarketWatch's top
+        // stories, 2026-12-28: a retirement question, tax moves, places to live): these words keep the
+        // stories about that market.
+        private static readonly string[] BondWords = { "bond", "bonds", "yield", "yields", "Treasury", "Treasuries", "Fed", "Federal Reserve",
+            "central bank", "ECB", "rate", "rates", "inflation", "debt", "credit", "fixed income" };
+        private static readonly string[] IndexWords = { "stocks", "stock market", "S&P", "S&P 500", "Dow", "Nasdaq", "Russell", "Wall Street",
+            "index", "indexes", "indices", "futures", "ETF", "ETFs", "investors", "Fed" };
+        private static readonly string[] EconomyWords = { "economy", "economic", "economist", "economists", "GDP", "inflation", "prices",
+            "jobs", "payrolls", "unemployment", "jobless", "wages", "recession", "growth", "Fed", "Federal Reserve", "central bank", "ECB",
+            "rate", "rates", "tariff", "tariffs", "consumer", "spending", "manufacturing", "housing", "deficit", "debt", "bond", "bonds", "yield", "yields" };
 
         public static readonly IReadOnlyList<MarketsNewsSource> Sources = new[]
         {
-            new MarketsNewsSource("fed", "Federal Reserve Board", "https://www.federalreserve.gov/feeds/press_monetary.xml", "www.federalreserve.gov"),
-            new MarketsNewsSource("ecb", "European Central Bank", "https://www.ecb.europa.eu/rss/press.html", "www.ecb.europa.eu"),
-        };
+            // Bonds: the central banks set the rates bonds follow; CNBC's finance feed carries the rest.
+            Source("fed", "Federal Reserve Board", "bonds", "https://www.federalreserve.gov/feeds/press_monetary.xml", "www.federalreserve.gov"),
+            Source("ecb", "European Central Bank", "bonds", "https://www.ecb.europa.eu/rss/press.html", "www.ecb.europa.eu"),
+            Source("cnbc-finance", "CNBC", "bonds", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "www.cnbc.com") with { Topic = BondWords },
+            Source("coindesk", "CoinDesk", "crypto", "https://www.coindesk.com/arc/outboundfeeds/rss", "www.coindesk.com"),
+            Source("theblock", "The Block", "crypto", "https://www.theblock.co/rss.xml", "www.theblock.co"),
+            Source("decrypt", "Decrypt", "crypto", "https://decrypt.co/feed", "decrypt.co"),
+            Source("fxstreet-news", "FXStreet", "forex", "https://www.fxstreet.com/rss/news", "www.fxstreet.com"),
+            Source("fxstreet-analysis", "FXStreet", "forex", "https://www.fxstreet.com/rss/analysis", "www.fxstreet.com"),
+            Source("marketwatch", "MarketWatch", "indices", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "www.marketwatch.com") with { Topic = IndexWords },
+            Source("cnbc-investing", "CNBC", "indices", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=15839069", "www.cnbc.com") with { Topic = IndexWords },
+            Source("bea", "Bureau of Economic Analysis", "macro", "https://apps.bea.gov/rss/rss.xml", "www.bea.gov", "apps.bea.gov"),
+            Source("cnbc-economy", "CNBC", "macro", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", "www.cnbc.com") with { Topic = EconomyWords },
+        }.Concat(
+            // Stocks: Yahoo Finance's feed for each company the stocks page prices. Half its links go to
+            // other sites; only Yahoo's own are kept, so each headline's link and name agree.
+            MarketsStocks.Listings.Where(l => l.Group == MarketsStocks.Company).Select(l => Source("yahoo-" + l.Symbol.ToLowerInvariant(), "Yahoo Finance", "stocks",
+                "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + l.Symbol + "&region=US&lang=en-US", "finance.yahoo.com")))
+        .ToList();
+
+        /// <summary>The markets with headlines, in the home page's order.</summary>
+        public static readonly IReadOnlyList<string> Markets = new[] { "stocks", "crypto", "forex", "bonds", "indices", "macro" };
 
         /// <summary>
         /// A feed's items, newest first, at most <see cref="PerSource"/>: those with a title, a date and an
-        /// https link on the source's own host (any other link is dropped, never shown). Null when the feed
-        /// is not RSS, so the old items are kept.
+        /// https link on one of the source's own hosts (any other link is dropped, never shown). Null when
+        /// the feed is not RSS, so the old items are kept.
         /// </summary>
         public static IReadOnlyList<MarketsNewsItem>? Parse(MarketsNewsSource source, string xml)
         {
@@ -48,25 +95,88 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             var items = new List<MarketsNewsItem>();
             foreach (var item in channel.Elements("item"))
             {
-                string title = string.Join(" ", ((string?)item.Element("title") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-                if (title.Length == 0 || Link((string?)item.Element("link"), source.Host) is not { } url) continue;
-                if (!DateTimeOffset.TryParse(((string?)item.Element("pubDate") ?? "").Trim(), CultureInfo.InvariantCulture,
-                        DateTimeStyles.AssumeUniversal, out var published)) continue;
-                var utc = published.UtcDateTime;
-                items.Add(new MarketsNewsItem(source.Id, title, url, utc, MarketsWords.Date(DateOnly.FromDateTime(utc))));
+                string title = Words(System.Net.WebUtility.HtmlDecode((string?)item.Element("title") ?? ""));
+                if (title.Length == 0 || Link((string?)item.Element("link"), source.Hosts) is not { } url) continue;
+                if (Date((string?)item.Element("pubDate")) is not { } utc) continue;
+                string summary = Summary((string?)item.Element("description"), title);
+                if (source.Topic is { } topic && !OnTopic(title + " " + summary, topic)) continue;
+                items.Add(new MarketsNewsItem(source.Id, title, url, utc, MarketsWords.Date(DateOnly.FromDateTime(utc)),
+                    summary, source.Market, source.Name));
             }
             return items.OrderByDescending(i => i.PublishedUtc).Take(PerSource).ToList();
         }
 
-        /// <summary>An absolute https link on <paramref name="host"/>, with doubled slashes in its path made single (the ECB's feed has "//press"), or null.</summary>
-        internal static string? Link(string? text, string host)
+        /// <summary>
+        /// One market page's headlines: newest first, at most <paramref name="count"/>, each story once
+        /// (Yahoo lists one story under every company it names, so a link or a title seen already is skipped).
+        /// </summary>
+        public static IReadOnlyList<MarketsNewsItem> ForMarket(IEnumerable<MarketsNewsItem> items, string market, int count = Shown)
+        {
+            var urls = new HashSet<string>(StringComparer.Ordinal);
+            var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return items.Where(i => i.Market == market).OrderByDescending(i => i.PublishedUtc)
+                .Where(i => urls.Add(i.Url) & titles.Add(i.Title)).Take(count).ToList();
+        }
+
+        /// <summary>Every market's headlines, by its id.</summary>
+        public static IReadOnlyDictionary<string, IReadOnlyList<MarketsNewsItem>> ByMarket(IReadOnlyList<MarketsNewsItem> items)
+            => Markets.ToDictionary(m => m, m => ForMarket(items, m));
+
+        /// <summary>An absolute https link on one of <paramref name="hosts"/>, with doubled slashes in its path made single (the ECB's feed has "//press"), or null.</summary>
+        internal static string? Link(string? text, IReadOnlyList<string> hosts)
         {
             if (!Uri.TryCreate((text ?? "").Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-                || !string.Equals(uri.Host, host, StringComparison.OrdinalIgnoreCase) || !uri.IsDefaultPort || uri.UserInfo.Length > 0) return null;
+                || !hosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase) || !uri.IsDefaultPort || uri.UserInfo.Length > 0) return null;
             string path = uri.AbsolutePath;
             while (path.Contains("//", StringComparison.Ordinal)) path = path.Replace("//", "/", StringComparison.Ordinal);
-            return $"https://{uri.Host}{path}{uri.Query}";
+            return $"https://{uri.Host.ToLowerInvariant()}{path}{uri.Query}";
         }
+
+        // RSS dates end in an offset or a zone name; .NET reads GMT but not the US zones the BEA uses ("08:30:00 EST").
+        private static readonly Dictionary<string, string> Zones = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["UT"] = "+0000", ["UTC"] = "+0000", ["GMT"] = "+0000", ["Z"] = "+0000",
+            ["EST"] = "-0500", ["EDT"] = "-0400", ["CST"] = "-0600", ["CDT"] = "-0500",
+            ["MST"] = "-0700", ["MDT"] = "-0600", ["PST"] = "-0800", ["PDT"] = "-0700",
+        };
+
+        /// <summary>An RSS date in UTC, or null when it cannot be read.</summary>
+        internal static DateTime? Date(string? text)
+        {
+            string date = (text ?? "").Trim();
+            int space = date.LastIndexOf(' ');
+            if (space > 0 && Zones.TryGetValue(date[(space + 1)..], out var offset)) date = date[..space] + " " + offset;
+            return DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var published)
+                ? published.UtcDateTime : null;
+        }
+
+        /// <summary>
+        /// The publisher's summary as plain text: tags removed, entities read, spaces made single, a
+        /// "The post ... appeared first on ..." footer dropped; past <see cref="SummaryLength"/>, cut after
+        /// its last whole sentence, else at a word with an ellipsis. "" when there is none or it only repeats the title.
+        /// </summary>
+        internal static string Summary(string? html, string title)
+        {
+            string text = System.Text.RegularExpressions.Regex.Replace(html ?? "", @"<(script|style)\b[^>]*>.*?</\1\s*>", " ",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]*>", " ");
+            text = Words(System.Net.WebUtility.HtmlDecode(text));
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\s*The post .{1,400}? appeared first on .{1,200}$", "");
+            if (text.Length == 0 || string.Equals(text.TrimEnd('.'), title.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)) return "";
+            if (text.Length <= SummaryLength) return text;
+            // A whole sentence reads better than a cut one: end at the last full stop past halfway, if any.
+            int stop = text.LastIndexOf(". ", SummaryLength - 1, StringComparison.Ordinal);
+            if (stop > SummaryLength / 2) return text[..(stop + 1)];
+            int cut = text.LastIndexOf(' ', SummaryLength);
+            return text[..(cut > SummaryLength / 2 ? cut : SummaryLength)].TrimEnd(' ', ',', ';', ':', '-', '.') + "\u2026";
+        }
+
+        /// <summary>Whether <paramref name="text"/> has one of the words, whole and in any case ("rate" is not "corporate").</summary>
+        internal static bool OnTopic(string text, IReadOnlyList<string> words)
+            => words.Any(w => System.Text.RegularExpressions.Regex.IsMatch(text, @"(?<![\p{L}\p{N}])" + System.Text.RegularExpressions.Regex.Escape(w) + @"(?![\p{L}\p{N}])",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+
+        private static string Words(string text) => string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>Asks each news source's feed, a second apart. A source that fails keeps its old items.</summary>
@@ -90,7 +200,9 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     answered++;
                     items.AddRange(fresh);
                 }
-                else items.AddRange(previous.Where(p => p.Source == source.Id));
+                // Kept items take the source's market and name as they are now, so an item saved before a
+                // source moved still shows on the right page.
+                else items.AddRange(previous.Where(p => p.Source == source.Id).Select(p => p with { Market = source.Market, SourceName = source.Name }));
             }
             return new Result(items, answered, asked);
         }

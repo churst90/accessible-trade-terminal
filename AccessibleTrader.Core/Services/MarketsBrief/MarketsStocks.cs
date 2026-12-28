@@ -15,15 +15,17 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// The stocks and indices pages' figures (Cody, 2026-12-28: "primarily I want the stocks page to have
-    /// something on it"): each page's key fact as a heading, the sentences under it, and the tables of
-    /// index funds, sector funds and the biggest companies. Every heading names its day; "so far" while
-    /// regular trading was on when the prices were asked for, "closed" after.
+    /// something on it"; later "the stocks page should give stocks like apple, tsla, amzn, mstr"): the
+    /// stocks page has the companies, the indices page the index funds and the sector funds. Each page's
+    /// key fact is a heading with the sentences under it. Every heading names its day; "so far" while
+    /// regular trading was on when the prices were asked for, "closed" after. Headline is null when no
+    /// company answered (the stocks page then says its hours instead).
     /// </summary>
     public sealed record MarketsStocksSummary(
         DateTime AsOfUtc,
         string Day,
         bool Closed,
-        string Headline,
+        string? Headline,
         IReadOnlyList<string> Sentences,
         string IndicesHeadline,
         IReadOnlyList<string> IndicesSentences,
@@ -47,12 +49,13 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     {
         public const string Fund = "fund", Sector = "sector", Company = "company";
 
-        /// <summary>The S&amp;P 500 fund: the stocks page's key fact. Without its answer nothing is saved.</summary>
+        /// <summary>The S&amp;P 500 fund: it sets the day, and the indices page leads with it. Without its answer nothing is saved.</summary>
         public const string Lead = "SPY";
 
         /// <summary>
         /// What is asked for, in the order the pages show it: the four index funds, the eleven SPDR sector
-        /// funds and the eight biggest US companies. 23 Twelve Data credits a check (one a symbol).
+        /// funds and twelve US companies people follow most (the biggest, and Cody's examples). 27 Twelve
+        /// Data credits a check (one a symbol).
         /// </summary>
         public static readonly IReadOnlyList<MarketsStockListing> Listings = new MarketsStockListing[]
         {
@@ -79,6 +82,10 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             new("META", "Meta Platforms", Company),
             new("TSLA", "Tesla", Company),
             new("AVGO", "Broadcom", Company),
+            new("AMD", "AMD", Company),
+            new("NFLX", "Netflix", Company),
+            new("PLTR", "Palantir", Company),
+            new("MSTR", "MicroStrategy", Company),
         };
 
         /// <summary>
@@ -124,46 +131,38 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
             var shown = Listings.Where(l => bySymbol.ContainsKey(l.Symbol)).Select(l => (Listing: l, Quote: bySymbol[l.Symbol])).ToList();
             var funds = shown.Where(s => s.Listing.Group == Fund).ToList();
             var sectors = shown.Where(s => s.Listing.Group == Sector).ToList();
-            string isUp = closed ? "closed" : "is";
 
-            var sentences = new List<string>();
-            // "The Nasdaq 100 fund (QQQ) is up 1.1%, the Dow Jones fund (DIA) up 0.4% and ..."
-            var others = funds.Skip(1).Select(f => $"the {Named(f)} {Move(f)}").ToList();
-            if (others.Count > 0)
-                sentences.Add(Capital(Insert(others[0], isUp)) + (others.Count == 1 ? "." : $", {List(others.Skip(1).ToList())}."));
-            if (sectors.Count > 0)
-            {
-                int up = sectors.Count(s => Round(s.Quote.ChangePercent) > 0);
-                var best = sectors.OrderByDescending(s => s.Quote.ChangePercent).First();
-                var worst = sectors.OrderBy(s => s.Quote.ChangePercent).First();
-                string count = up == sectors.Count ? $"All {sectors.Count} sector funds" : $"{up} of {sectors.Count} sector funds";
-                string verb = closed ? "closed up" : (up == 1 ? "is up" : "are up");
-                sentences.Add(sectors.Count == 1
-                    ? $"{best.Listing.Name} ({best.Listing.Symbol}) {isUp} {Move(best)}."
-                    : $"{count} {verb}; the strongest is {Lower(best.Listing.Name)} ({best.Listing.Symbol}), {Move(best)}, and the weakest {Lower(worst.Listing.Name)} ({worst.Listing.Symbol}), {Move(worst)}.");
-            }
+            var companies = shown.Where(s => s.Listing.Group == Company).ToList();
+            string isUp = closed ? "closed" : "is";
+            string soFar = closed ? "on" : "so far on";
             string asOf = closed
                 ? $"Prices at the close on {date}, from Twelve Data."
                 : $"Prices as of {MarketsWords.Time(lead.AsOfUtc, day)} on {date}, from Twelve Data.";
+
+            // The stocks page: how many of the companies are up, then the strongest and the weakest.
+            string? headline = companies.Count == 0 ? null : Count(companies, "US company", "US companies", closed, soFar, date);
+            var sentences = new List<string>();
+            if (companies.Count > 1) sentences.Add(Capital(Extremes(companies, s => s.Listing.Name)) + ".");
             sentences.Add(asOf);
 
-            // The indices page: how many of the index funds are up, then each one.
-            int fundsUp = funds.Count(f => Round(f.Quote.ChangePercent) > 0);
-            int fundsDown = funds.Count(f => Round(f.Quote.ChangePercent) < 0);
-            string soFar = closed ? "on" : "so far on";
-            string fundsWord = funds.Count == 1 ? "US index fund" : "US index funds";
-            string indicesHeadline = (closed, fundsUp, fundsDown) switch
-            {
-                _ when funds.Count == 1 => $"The {Named(funds[0])} {isUp} {Move(funds[0])} {soFar} {date}",
-                _ when fundsUp == funds.Count => $"All {funds.Count} {fundsWord} {(closed ? "closed up" : "are up")} {soFar} {date}",
-                _ when fundsDown == funds.Count => $"All {funds.Count} {fundsWord} {(closed ? "closed down" : "are down")} {soFar} {date}",
-                _ => $"{fundsUp} of {funds.Count} {fundsWord} {(closed ? "closed up" : (fundsUp == 1 ? "is up" : "are up"))} {soFar} {date}",
-            };
+            // The indices page: how many of the index funds are up, each one, then the sector funds.
+            string indicesHeadline = funds.Count == 1
+                ? $"The {Named(funds[0])} {isUp} {Move(funds[0])} {soFar} {date}"
+                : Count(funds, "US index fund", "US index funds", closed, soFar, date);
             var indicesSentences = new List<string>();
             if (funds.Count > 1)
             {
                 var each = funds.Select(f => $"the {Named(f)} {Move(f)}").ToList();
                 indicesSentences.Add($"{Capital(Insert(each[0], isUp))}, {List(each.Skip(1).ToList())}.");
+            }
+            if (sectors.Count > 0)
+            {
+                int up = sectors.Count(s => Round(s.Quote.ChangePercent) > 0);
+                string count = up == sectors.Count ? $"All {sectors.Count} sector funds" : $"{up} of {sectors.Count} sector funds";
+                string verb = closed ? "closed up" : (up == 1 ? "is up" : "are up");
+                indicesSentences.Add(sectors.Count == 1
+                    ? $"{sectors[0].Listing.Name} ({sectors[0].Listing.Symbol}) {isUp} {Move(sectors[0])}."
+                    : $"{count} {verb}; {Extremes(sectors, s => Lower(s.Listing.Name))}.");
             }
             indicesSentences.Add(asOf);
 
@@ -171,11 +170,32 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 lead.AsOfUtc,
                 day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 closed,
-                $"The {Named(funds[0])} {isUp} {Move(funds[0])} {soFar} {date}",
+                headline,
                 sentences,
                 indicesHeadline,
                 indicesSentences,
                 Rows(shown, Fund), Rows(shown, Sector), Rows(shown, Company));
+        }
+
+        /// <summary>"7 of 12 US companies are up so far on 28 December 2026", "All 4 US index funds closed down on ...".</summary>
+        private static string Count(List<(MarketsStockListing Listing, MarketsStockQuote Quote)> group, string one, string many,
+            bool closed, string soFar, string date)
+        {
+            int up = group.Count(g => Round(g.Quote.ChangePercent) > 0);
+            int down = group.Count(g => Round(g.Quote.ChangePercent) < 0);
+            string noun = group.Count == 1 ? one : many;
+            if (up == group.Count) return $"All {group.Count} {noun} {(closed ? "closed up" : "are up")} {soFar} {date}";
+            if (down == group.Count) return $"All {group.Count} {noun} {(closed ? "closed down" : "are down")} {soFar} {date}";
+            return $"{up} of {group.Count} {noun} {(closed ? "closed up" : (up == 1 ? "is up" : "are up"))} {soFar} {date}";
+        }
+
+        /// <summary>"the strongest is Tesla (TSLA), up 3.1%, and the weakest Nvidia (NVDA), down 1.2%".</summary>
+        private static string Extremes(List<(MarketsStockListing Listing, MarketsStockQuote Quote)> group,
+            Func<(MarketsStockListing Listing, MarketsStockQuote Quote), string> name)
+        {
+            var best = group.OrderByDescending(g => g.Quote.ChangePercent).First();
+            var worst = group.OrderBy(g => g.Quote.ChangePercent).First();
+            return $"the strongest is {name(best)} ({best.Listing.Symbol}), {Move(best)}, and the weakest {name(worst)} ({worst.Listing.Symbol}), {Move(worst)}";
         }
 
         private static IReadOnlyList<MarketsStockRow> Rows(List<(MarketsStockListing Listing, MarketsStockQuote Quote)> shown, string group)

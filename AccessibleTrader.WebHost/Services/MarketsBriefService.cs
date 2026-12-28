@@ -252,7 +252,7 @@ namespace AccessibleTrader.WebHost.Services
     /// <summary>The crypto page's summary and when CoinLore was last asked.</summary>
     public sealed record MarketsCryptoSaved(DateTime CheckedUtc, MarketsCryptoSummary Summary);
 
-    /// <summary>The news page's headlines and when the feeds were last asked.</summary>
+    /// <summary>The market pages' headlines and when the feeds were last asked.</summary>
     public sealed record MarketsNewsSaved(DateTime CheckedUtc, IReadOnlyList<MarketsNewsItem> Items);
 
     /// <summary>
@@ -343,7 +343,7 @@ namespace AccessibleTrader.WebHost.Services
         }
     }
 
-    /// <summary>The official headlines (<see cref="MarketsNews.Sources"/>) every hour; a check no feed answered is not saved.</summary>
+    /// <summary>Each market page's headlines (<see cref="MarketsNews.Sources"/>) every hour; a check no feed answered is not saved.</summary>
     public sealed class MarketsNewsService : MarketsPollingService
     {
         private readonly MarketsSavedStore<MarketsNewsSaved> _store;
@@ -402,8 +402,8 @@ namespace AccessibleTrader.WebHost.Services
     /// The stocks and indices pages' prices from Twelve Data (MarketsStocksFetcher): looks every five
     /// minutes and asks only when the pages were read in the last hour and the saved prices are due: none
     /// yet; older than <see cref="EveryOpen"/> while regular trading is on; or from before the last close
-    /// (20 minutes after it, for the closing prices to settle). About 23 credits a check, so a busy trading
-    /// day costs some 160 of the key's 800 and a quiet one none. Never logs a request: its address holds the key.
+    /// (20 minutes after it, for the closing prices to settle). About 27 credits a check, so a busy trading
+    /// day costs some 190 to 220 of the key's 800 and a quiet one none. Never logs a request: its address holds the key.
     /// </summary>
     public sealed class MarketsStocksService : MarketsPollingService
     {
@@ -492,12 +492,14 @@ namespace AccessibleTrader.WebHost.Services
             demand.Asked(now);
             var cryptoSummary = crypto.Current?.Summary;
             var headlines = news.Current?.Items ?? Array.Empty<MarketsNewsItem>();
+            // Each market page's own headlines, picked here so the pages only print them.
+            var newsByMarket = MarketsNews.ByMarket(headlines);
             var stocksSummary = stocks.Current?.Summary;
             if (store.Current is not { } current)
-                return Results.Json(new { available = false, filings = filings.Shown, crypto = cryptoSummary, news = headlines, stocks = stocksSummary },
+                return Results.Json(new { available = false, filings = filings.Shown, crypto = cryptoSummary, news = headlines, newsByMarket, stocks = stocksSummary },
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             var model = MarketsBriefModel.Build(current, now);
-            return Results.Json(new { available = true, brief = model, filings = filings.Shown, crypto = cryptoSummary, news = headlines, stocks = stocksSummary });
+            return Results.Json(new { available = true, brief = model, filings = filings.Shown, crypto = cryptoSummary, news = headlines, newsByMarket, stocks = stocksSummary });
         }
 
         /// <summary>

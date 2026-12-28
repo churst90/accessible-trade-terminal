@@ -443,11 +443,14 @@ credit stays next to the index as "From alternative.me". Before this change:
 Not used, and why:
 - **CoinGecko** (free Demo plan) and **CoinPaprika** (free plan): non-commercial only.
 - **Crypto news sites** (CoinDesk, The Block, Cointelegraph and the like): none allows its
-  headlines to be reused. **Bank of England** and **Bank of Japan** news: non-commercial only.
+  headlines to be reused. Since 2026-12-28 (latest) the market pages show headlines from CoinDesk, The
+  Block, Decrypt and other publishers anyway, with Cody's acceptance of that risk ("use whichever ones
+  fill the requirement for each market page"; below, "Latest news on every market page").
+  **Bank of England** and **Bank of Japan** news: non-commercial only.
 - **mempool.space** and **DefiLlama** for network figures (hash rate, the next difficulty
   adjustment): terms unclear, so no network figures until one is clear.
 - **Stock prices from the exchanges:** licensed by them. Since 2026-12-28 (later) `/stocks` and
-  `/indices` show **Twelve Data** quotes for 23 symbols (below), with Cody's acceptance of its terms.
+  `/indices` show **Twelve Data** quotes for 27 symbols (below), with Cody's acceptance of its terms.
 
 **Twelve Data on the website** (Cody, 2026-12-28: "primarily I want the stocks page to have something
 on it", from the key the terminal already caches, shared by the site and the terminal). Its pricing
@@ -455,8 +458,10 @@ page calls the free plan "Internal non-display usage" and its terms (2.3(l)) rul
 on it. Cody accepted the risk ("the site does not get enough traffic"); a paid plan is the way out if
 Twelve Data objects. What the server does (`MarketsStocks`, `MarketsStocksFetcher`,
 `MarketsStocksService`):
-- 23 symbols, one `/quote` request each (the batch form is not documented): SPY, QQQ, DIA, IWM; the
-  eleven SPDR sector funds; Apple, Microsoft, Nvidia, Amazon, Alphabet, Meta, Tesla and Broadcom.
+- 27 symbols, one `/quote` request each (the batch form is not documented): SPY, QQQ, DIA, IWM; the
+  eleven SPDR sector funds; Apple, Microsoft, Nvidia, Amazon, Alphabet, Meta, Tesla, Broadcom, AMD,
+  Netflix, Palantir and MicroStrategy (twelve companies since 2026-12-28, latest: Cody named Apple,
+  Tesla, Amazon and MSTR). The companies are `/stocks`; the funds and sectors are `/indices`.
 - One request every 15 seconds, each waiting on the same per-minute budget as the terminal's Twelve
   Data charts (`SharedBarCache.BudgetFor("Twelve Data")`, 8 a minute on the free plan), so the
   site takes at most half and never starves a chart. A 429 (out of credits) or no answer stops the
@@ -464,14 +469,16 @@ Twelve Data objects. What the server does (`MarketsStocks`, `MarketsStocksFetche
   shown. Without SPY nothing is saved.
 - Only on demand: a check is due only if `/chart/api/markets` was read in the last hour, then while
   the market is open once the prices are `Markets:StocksEveryMinutes` old (default 60, at least
-  15), and once 20 minutes after the close. 23 credits a check; about 160 to 190 of the 800 a day
+  15), and once 20 minutes after the close. 27 credits a check; about 190 to 220 of the 800 a day
   when people read all day, none on a quiet day.
 - The quotes stay on the server (`stocks.json`); the endpoint sends only the summary in words. The
   key never appears in a log (the feeds helper logs no URLs). The answer's shape is from Twelve
   Data's documentation; the tests' fixtures are hand-made and marked unverified until the first
   live answer.
 
-**Traditional headlines: terms checked 2026-12-28, waiting on Cody.** Free to show on a commercial
+**Traditional headlines: terms checked 2026-12-28; Cody chose 2026-12-28 (latest) to use whichever
+feeds fill each market page, accepting the terms risk (the feeds are in "Latest news on every market
+page" below).** What the check found: Free to show on a commercial
 site: BLS (`bls.gov/feed/bls_latest.rss`, public domain, cite BLS), SEC press releases
 (`sec.gov/news/pressreleases.rss`), BEA (`apps.bea.gov/rss/rss.xml`, its terms not yet read).
 Treasury has no feed. BBC News encourages its feeds on websites with "BBC News" credited, but
@@ -941,12 +948,12 @@ Cody's call); "Coming up" repeats as an h3 label on each page.
   the other index funds, so the two do not repeat) (Cody: "the heading itself should be the link to
   the page, not a separate link tacked on. each page will be the fuller more detail version of that
   market"). Macro's heading is US inflation and the policy rate, with no sentence under it (the six
-  macro cards follow and would repeat it; accessibility review). Then **Latest headlines**, then a short **The terminal**
+  macro cards follow and would repeat it; accessibility review). Then a short **The terminal**
   (open it in the browser, or download). The home page's filings moved to `/stocks`; "What changed"
   and "Coming up" are on `/macro` and the market pages.
 - **`/markets` is retired:** 301 to the home page, whose snapshot replaces it.
 - **A Markets nav** under the main one, in `header.php`: Stocks, Crypto, Forex, Bonds, Indices,
-  Macro, News, Calendar, the current page marked `aria-current="page"`.
+  Macro, Calendar, the current page marked `aria-current="page"` (News until 2026-12-28, latest).
 - **`/stocks`** leads with SPY's move, then QQQ, DIA and IWM, the sector funds' count and extremes,
   and the time; tables of the index funds, the sector funds and the eight biggest companies (price
   and the move on the day, the caption saying when); whether the market is open now after them; the
@@ -954,7 +961,44 @@ Cody's call); "Coming up" repeats as an h3 label on each page.
   count up or down, then each) and their table; index levels themselves stay licensed. With no
   prices, both say "Prices are not available right now" and keep the hours.
 - **`/macro`** ends with **From the central banks**: the Fed's and the ECB's releases, each an h3
-  whose link is the title. `/news` keeps them until the traditional headlines' sources are chosen.
+  whose link is the title.
+
+### Latest news on every market page (Cody, 2026-12-28, latest)
+
+Cody: "one headline should be included under each market heading like crypto ... for the headline
+providers, use whichever ones fill the requirement for each market page. We aren't hosting the
+articles, we're just posting the headline and the headline is the link to their site and maybe a 3
+line excerpt"; "the stocks page should give stocks like apple, tsla, amzn, mstr"; "I also don't like
+the news page since I think the headlines should be part of the separate market pages."
+- **`/news` is retired** (301 to the home page), and so is the home page's Latest headlines. The
+  Fed's and the ECB's releases stay on `/macro` ("From the central banks"); "What changed in the
+  figures" moved under `/macro`'s "In three sentences".
+- **Each market page has an h2 Latest news** after Today (after the Fear and Greed Index on
+  `/crypto`, before the filings on `/stocks`), in "On this page". A sentence names the publishers and
+  says each link opens the article on the publisher's site; then each story is an h3 whose link is
+  the headline (same tab, "(PDF)" when it is one), a line "Publisher, date.", and the publisher's own
+  summary as plain text, at most about 300 characters, ending at its last whole sentence or else at a
+  word with an ellipsis. No second "Read the full article" link (the accessibility lead: the
+  headline is the link). With none: "No headlines to show right now. Please try again later."
+  `/macro` has its own Latest news after From the central banks.
+- **Home snapshot:** under each market's h3 and sentence, "Latest news: <headline link> (Publisher,
+  date)", a paragraph, so H still stops once per market. A story shown under one market is not
+  repeated under the next (the accessibility lead): that market's next story is taken.
+- **The feeds** (`MarketsNews.Sources`; samples read 2026-12-28, one fetch each):
+  stocks: Yahoo Finance's headline feed for each of the twelve companies (`finance.yahoo.com` links
+  only, about half of them; the rest point to other sites); crypto: CoinDesk, The Block, Decrypt;
+  forex: FXStreet news and analysis; bonds: the Fed, the ECB and CNBC Finance (no bond-only feed was
+  found); indices: MarketWatch top stories and CNBC Investing; macro: the BEA's releases and CNBC
+  Economy. MarketWatch's and CNBC's feeds carry personal finance and features too, so for those a
+  story is kept only if its title or summary has one of the market's words (`Topic`, whole words:
+  "rate" is not "corporate"). Five newest per feed, then each page shows its six newest, no URL or
+  title twice. 24 feeds a check, a second apart, every hour; a feed that fails keeps its old items.
+- **Stocks and indices:** `/stocks` is the companies now (title "Stocks: company prices, filings,
+  market hours and latest news"); the index and sector funds moved to `/indices` ("Indices: futures,
+  funds, ETFs and news"), whose confusing "There are no index levels on this page" paragraph is
+  gone. `/api/markets` gains `newsByMarket` (`stocks`, `crypto`, `forex`, `bonds`, `indices`, `macro`).
+- **`/sources`** gains a News headlines section and a Twelve Data row; "What is not shown" no
+  longer lists news-site headlines or stock prices.
 
 ## Open questions for Cody
 

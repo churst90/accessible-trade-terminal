@@ -262,7 +262,7 @@ public sealed class MarketsEndpointTests : IDisposable
         "The Fear and Greed Index for 28 December 2026 is 13/100, extreme fear.", "2026-12-28");
 
     private static MarketsNewsItem News(string title) => new("fed", title, "https://www.federalreserve.gov/x.htm",
-        new DateTime(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc), "9 December 2026");
+        new DateTime(2026, 12, 9, 19, 0, 0, DateTimeKind.Utc), "9 December 2026", "The Committee decided to lower the target range.", "bonds", "Federal Reserve Board");
 
     [Fact]
     public async Task The_crypto_summary_and_the_news_go_out_beside_the_figures_and_before_the_first_fetch_too()
@@ -279,6 +279,7 @@ public sealed class MarketsEndpointTests : IDisposable
         {
             Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("crypto").ValueKind);
             Assert.Equal(0, doc.RootElement.GetProperty("news").GetArrayLength());
+            Assert.All(doc.RootElement.GetProperty("newsByMarket").EnumerateObject(), m => Assert.Equal(0, m.Value.GetArrayLength()));
         }
         crypto.Save(new MarketsCryptoSaved(DateTime.UtcNow, Crypto("Bitcoin is down 3.0% over 24 hours, at $48,321")));
         news.Save(new MarketsNewsSaved(DateTime.UtcNow, new[] { News("Federal Reserve issues FOMC statement") }));
@@ -296,6 +297,14 @@ public sealed class MarketsEndpointTests : IDisposable
             Assert.Equal("Federal Reserve issues FOMC statement", item.GetProperty("title").GetString());
             Assert.Equal("fed", item.GetProperty("source").GetString());
             Assert.Equal("9 December 2026", item.GetProperty("published").GetString());
+            // Each market page's headlines go out picked, under the market's id.
+            var byMarket = doc.RootElement.GetProperty("newsByMarket");
+            Assert.Equal(MarketsNews.Markets, byMarket.EnumerateObject().Select(p => p.Name));
+            var bonds = Assert.Single(byMarket.GetProperty("bonds").EnumerateArray());
+            Assert.Equal("Federal Reserve issues FOMC statement", bonds.GetProperty("title").GetString());
+            Assert.Equal("The Committee decided to lower the target range.", bonds.GetProperty("summary").GetString());
+            Assert.Equal("Federal Reserve Board", bonds.GetProperty("sourceName").GetString());
+            Assert.Equal(0, byMarket.GetProperty("crypto").GetArrayLength());
         }
 
         // A restart reads both back; a damaged file is nothing, not a crash.

@@ -63,27 +63,32 @@ public class MarketsStocksTests
     }
 
     [Fact]
-    public void While_trading_is_on_the_heading_is_the_SP_500_fund_so_far_and_the_sentences_name_the_time()
+    public void While_trading_is_on_stocks_count_the_companies_and_indices_the_funds_so_far_with_the_time()
     {
         var day = new DateOnly(2026, 12, 28);
         var s = MarketsStocks.Build(Quotes(day, LastQuote), Open)!;
 
         Assert.False(s.Closed);
         Assert.Equal("2026-12-28", s.Day);
-        Assert.Equal("The S&P 500 fund (SPY) is up 0.8% so far on 28 December 2026", s.Headline);
+        // The stocks page is the companies (Cody: "stocks like apple, tsla, amzn, mstr"), the indices page the funds.
+        Assert.Equal("11 of 12 US companies are up so far on 28 December 2026", s.Headline);
         Assert.Equal(new[]
         {
-            "The Nasdaq 100 fund (QQQ) is up 1.1%, the Dow Jones fund (DIA) up 0.4% and the Russell 2000 fund (IWM) down 0.2%.",
-            "8 of 11 sector funds are up; the strongest is technology (XLK), up 1.5%, and the weakest energy (XLE), down 0.9%.",
+            "The strongest is Nvidia (NVDA), up 2.3%, and the weakest Apple (AAPL), down 0.2%.",
             "Prices as of 10:59 a.m. US Eastern (15:59 UTC) on 28 December 2026, from Twelve Data.",
         }, s.Sentences);
         Assert.Equal("3 of 4 US index funds are up so far on 28 December 2026", s.IndicesHeadline);
-        Assert.Equal("The S&P 500 fund (SPY) is up 0.8%, the Nasdaq 100 fund (QQQ) up 1.1%, the Dow Jones fund (DIA) up 0.4% and the Russell 2000 fund (IWM) down 0.2%.",
-            s.IndicesSentences[0]);
+        Assert.Equal(new[]
+        {
+            "The S&P 500 fund (SPY) is up 0.8%, the Nasdaq 100 fund (QQQ) up 1.1%, the Dow Jones fund (DIA) up 0.4% and the Russell 2000 fund (IWM) down 0.2%.",
+            "8 of 11 sector funds are up; the strongest is technology (XLK), up 1.5%, and the weakest energy (XLE), down 0.9%.",
+            "Prices as of 10:59 a.m. US Eastern (15:59 UTC) on 28 December 2026, from Twelve Data.",
+        }, s.IndicesSentences);
 
         Assert.Equal(new[] { "SPY", "QQQ", "DIA", "IWM" }, s.Funds.Select(r => r.Symbol));
         Assert.Equal(11, s.Sectors.Count);
-        Assert.Equal(8, s.Companies.Count);
+        Assert.Equal(12, s.Companies.Count);
+        Assert.Contains(s.Companies, r => r.Symbol == "MSTR");
         Assert.Equal(new MarketsStockRow("SPY", "S&P 500 fund", "$612.40", "up 0.8%"), s.Funds[0]);
         Assert.Equal(new MarketsStockRow("AAPL", "Apple", "$1,234.57", "down 0.2%"), s.Companies[0]);
         // A move that rounds to nothing is unchanged, and is not counted as up.
@@ -97,16 +102,17 @@ public class MarketsStocksTests
         var s = MarketsStocks.Build(Quotes(day, new DateTime(2026, 12, 24, 21, 0, 0, DateTimeKind.Utc)), AfterClose)!;
 
         Assert.True(s.Closed);
-        Assert.Equal("The S&P 500 fund (SPY) closed up 0.8% on 24 December 2026", s.Headline);
-        Assert.Equal("The Nasdaq 100 fund (QQQ) closed up 1.1%, the Dow Jones fund (DIA) up 0.4% and the Russell 2000 fund (IWM) down 0.2%.", s.Sentences[0]);
-        Assert.StartsWith("8 of 11 sector funds closed up;", s.Sentences[1]);
+        Assert.Equal("11 of 12 US companies closed up on 24 December 2026", s.Headline);
         Assert.Equal("Prices at the close on 24 December 2026, from Twelve Data.", s.Sentences[^1]);
         Assert.Equal("3 of 4 US index funds closed up on 24 December 2026", s.IndicesHeadline);
+        Assert.Equal("The S&P 500 fund (SPY) closed up 0.8%, the Nasdaq 100 fund (QQQ) up 1.1%, the Dow Jones fund (DIA) up 0.4% and the Russell 2000 fund (IWM) down 0.2%.", s.IndicesSentences[0]);
+        Assert.StartsWith("8 of 11 sector funds closed up;", s.IndicesSentences[1]);
+        Assert.Equal("Prices at the close on 24 December 2026, from Twelve Data.", s.IndicesSentences[^1]);
 
         // Asked for during trading but for an earlier day (Twelve Data's day ahead of the open): closed too.
         var early = MarketsStocks.Build(Quotes(day, AfterClose), Open)!;
         Assert.True(early.Closed);
-        Assert.Equal("The S&P 500 fund (SPY) closed up 0.8% on 24 December 2026", early.Headline);
+        Assert.Equal("11 of 12 US companies closed up on 24 December 2026", early.Headline);
     }
 
     [Fact]
@@ -115,14 +121,19 @@ public class MarketsStocksTests
         var day = new DateOnly(2026, 12, 28);
         var up = Quotes(day, LastQuote).Select(q => q with { ChangePercent = Math.Abs(q.ChangePercent) + 0.1 }).ToList();
         Assert.Equal("All 4 US index funds are up so far on 28 December 2026", MarketsStocks.Build(up, Open)!.IndicesHeadline);
-        Assert.StartsWith("All 11 sector funds are up;", MarketsStocks.Build(up, Open)!.Sentences[1]);
+        Assert.StartsWith("All 11 sector funds are up;", MarketsStocks.Build(up, Open)!.IndicesSentences[1]);
+        Assert.Equal("All 12 US companies are up so far on 28 December 2026", MarketsStocks.Build(up, Open)!.Headline);
         var down = up.Select(q => q with { ChangePercent = -q.ChangePercent }).ToList();
-        Assert.Equal("All 4 US index funds closed down on 28 December 2026",
-            MarketsStocks.Build(down, new DateTime(2026, 12, 28, 21, 30, 0, DateTimeKind.Utc))!.IndicesHeadline);
+        var downClosed = MarketsStocks.Build(down, new DateTime(2026, 12, 28, 21, 30, 0, DateTimeKind.Utc))!;
+        Assert.Equal("All 4 US index funds closed down on 28 December 2026", downClosed.IndicesHeadline);
+        Assert.Equal("All 12 US companies closed down on 28 December 2026", downClosed.Headline);
 
         var alone = MarketsStocks.Build(Quotes(day, LastQuote, s => s == "SPY"), Open)!;
         Assert.Equal("The S&P 500 fund (SPY) is up 0.8% so far on 28 December 2026", alone.IndicesHeadline);
+        // No company answered: the stocks page has no heading of its own (it says its hours instead).
+        Assert.Null(alone.Headline);
         Assert.Equal(new[] { "Prices as of 10:59 a.m. US Eastern (15:59 UTC) on 28 December 2026, from Twelve Data." }, alone.Sentences);
+        Assert.Equal(alone.Sentences, alone.IndicesSentences);
     }
 
     [Fact]
@@ -134,7 +145,7 @@ public class MarketsStocksTests
         var mixed = Quotes(day, LastQuote, s => s != "NVDA").Concat(Quotes(day.AddDays(-4), AfterClose, s => s == "NVDA")).ToList();
         var s = MarketsStocks.Build(mixed, Open)!;
         Assert.DoesNotContain(s.Companies, r => r.Symbol == "NVDA");
-        Assert.Equal(7, s.Companies.Count);
+        Assert.Equal(11, s.Companies.Count);
     }
 
     // ---- The fetch ----
@@ -170,13 +181,13 @@ public class MarketsStocksTests
             CancellationToken.None, (t, _) => { pauses.Add(t); return Task.CompletedTask; });
 
         Assert.True(lead);
-        Assert.Equal(23, fresh);
+        Assert.Equal(27, fresh);
         Assert.Equal(MarketsStocks.Listings.Select(l => l.Symbol), quotes.Select(q => q.Symbol));
         Assert.Equal(MarketsStocks.Listings.Select(l => l.Symbol), answer.Asked.Select(u => System.Web.HttpUtility.ParseQueryString(u.Query)["symbol"]));
         Assert.All(answer.Asked, u => Assert.Equal("https://api.twelvedata.com/quote", u.GetLeftPart(UriPartial.Path)));
         Assert.All(answer.Asked, u => Assert.Equal("k&e y", System.Web.HttpUtility.ParseQueryString(u.Query)["apikey"]));
         // Four a minute at most: half of the free key's eight, the rest for the terminal's charts.
-        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(15), 22), pauses);
+        Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(15), 26), pauses);
     }
 
     [Fact]
@@ -204,14 +215,14 @@ public class MarketsStocksTests
             Assert.Equal(3, answer.Asked.Count);                                         // SPY, QQQ, then DIA stopped it
             Assert.Equal(612.4, quotes.Single(q => q.Symbol == "SPY").Price);
             Assert.Equal(1, quotes.Single(q => q.Symbol == "DIA").Price);
-            Assert.Equal(23, quotes.Count);
+            Assert.Equal(27, quotes.Count);
         }
 
         // A symbol Twelve Data does not know is passed over, not a reason to stop.
         var unknown = new Answer(r => SymbolOf(r) == "XLB" ? """{"code":404,"message":"not found","status":"error"}""" : Today(r));
         var all = await MarketsStocksFetcher.FetchAsync(new HttpClient(unknown), "key", Array.Empty<MarketsStockQuote>(), null,
             CancellationToken.None, (_, _) => Task.CompletedTask);
-        Assert.Equal((22, 23), (all.Fresh, unknown.Asked.Count));
+        Assert.Equal((26, 27), (all.Fresh, unknown.Asked.Count));
 
         // Without the S&P 500 fund the caller saves nothing.
         var noLead = await MarketsStocksFetcher.FetchAsync(new HttpClient(new Answer(r => SymbolOf(r) == "SPY" ? OutOfCredits : Today(r))), "key",

@@ -4,12 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: Latest news on every market page; `/stocks` is companies, `/indices` the funds; `/news`
+  retired** (2026-12-28, Cody: "the headline is the link to their site and maybe a 3 line excerpt";
+  "the stocks page should give stocks like apple, tsla, amzn, mstr"; "the headlines should be part
+  of the separate market pages"). Each market page and `/macro` has an h2 Latest news: each story an
+  h3 whose link is the headline and opens the publisher's site, the publisher and date, and the
+  publisher's own summary (plain text, about 300 characters at most, cut at a whole sentence or a
+  word). The home snapshot has one "Latest news:" line under each market, never the same story
+  twice. The home page's Latest headlines is gone (the Fed and ECB stay on `/macro`), and `/news`
+  answers 301 to the home page; its "What changed in the figures" is on `/macro`. **Feeds**
+  (`MarketsNews.Sources`, 24 a check, hourly): Yahoo Finance per company (stocks), CoinDesk, The
+  Block and Decrypt (crypto), FXStreet (forex), the Fed, the ECB and CNBC Finance (bonds),
+  MarketWatch and CNBC Investing (indices), the BEA and CNBC Economy (macro); MarketWatch's and
+  CNBC's are kept to stories with the market's own words (`Topic`, whole words). `/api/markets` gains
+  `newsByMarket`. **Stocks:** twelve companies (AMD, Netflix, Palantir and MicroStrategy added), 27
+  Twelve Data symbols in all; `/stocks` leads with how many companies are up and the strongest and
+  weakest; the index and sector funds and their sentences moved to `/indices`, whose "There are no
+  index levels on this page" paragraph is gone. New titles: "Stocks: company prices, filings, market
+  hours and latest news", "Indices: futures, funds, ETFs and news". `/sources` gains News headlines
+  and Twelve Data. Most news sites' terms do not allow this; Cody accepted that risk. 6 new tests;
+  sabotages red in Debug and Release. Feeds read from one sample each, 2026-12-28; NOT heard by Cody.
+
 - **Website: a market snapshot on the home page, prices on `/stocks` and `/indices`, "terminal"
   everywhere** (2026-12-28, Cody: "the heading itself should be the link to the page ... each page will
   be the fuller more detail version of that market"). The home page's "Market snapshot for <date>" has
   one h3 per market (Stocks, Crypto, Forex, Bonds, Indices, Macro), the whole heading a link to that
   market's page stating its key fact, one sentence under it, then the six macro cards; then Latest
-  headlines and a short "The terminal". `/markets` answers 301 to the home page. A Markets nav under
+  headlines (retired the same day, above) and a short "The terminal". `/markets` answers 301 to the home page. A Markets nav under
   the main one links the market pages, Macro, News and the calendar. The site says "terminal" where
   it said "chart" (the address stays `/chart/`). `/macro` ends with "From the central banks" (the
   Fed's and the ECB's releases); `/stocks` gains the latest company filings.
