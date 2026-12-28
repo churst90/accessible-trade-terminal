@@ -3,7 +3,7 @@ using AccessibleTrader.Core.Services.MarketsBrief;
 namespace AccessibleTrader.Tests;
 
 /// <summary>
-/// What <c>/chart/api/markets</c> hands the site: "What changed" over the newest day of figures, the
+/// What <c>/terminal/api/markets</c> hands the site: "What changed" over the newest day of figures, the
 /// stale notice, one credit per publisher with its newest date, and when the server asks again.
 /// </summary>
 public class MarketsBriefModelTests

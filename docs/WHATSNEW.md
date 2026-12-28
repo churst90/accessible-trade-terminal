@@ -98,7 +98,7 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   prices still come straight from the venue. Stock and forex charts share the website's data
   allowance fairly, so a busy minute no longer stops them loading for everyone.
 - **One chart on the website, no sign-up needed.** The website's chart is now at one address,
-  `accessibletrader.com/chart/`, for everyone; the old `/terminal/` and `/app/` addresses lead
+  `accessibletrader.com/terminal/`, for everyone; the old `/chart/` and `/app/` addresses lead
   there. Without an account you are a guest with the same markets, timeframes, indicators, drawing
   tools, paper trading and spoken alerts as an account, instead of the old demo's few symbols and
   two timeframes. You hear that you are a guest once, when you arrive, in the same sentence as the chart that

@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
-/// <c>/chart/account/status</c> is how the public website knows a visitor is signed in, so
+/// <c>/terminal/account/status</c> is how the public website knows a visitor is signed in, so
 /// it can offer "My account" and "Sign out" instead of "Create your free account" (Cody,
 /// 2026-11-20: signed in, set a display name, and the front page still treated him as a
 /// stranger). See <see cref="AccountStatusEndpoint"/>.
@@ -15,7 +15,7 @@ namespace AccessibleTrader.Tests.WebHost;
 [Collection("ProviderCredentialBridge")]
 public sealed class AccountStatusEndpointTests : IClassFixture<HostedWebHostFixture>
 {
-    private const string Url = "/chart/account/status";
+    private const string Url = "/terminal/account/status";
     private readonly HostedWebHostFixture _host;
 
     public AccountStatusEndpointTests(HostedWebHostFixture host) => _host = host;
@@ -88,8 +88,8 @@ public sealed class AccountStatusEndpointTests : IClassFixture<HostedWebHostFixt
             _host.Factory, "status-logout@example.test");
         Assert.True((await ReadAsync(await client.GetAsync(Url))).SignedIn);
 
-        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/logout");
-        var logout = await client.PostAsync("/chart/account/logout", WebHostIntegration.Form(
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/logout");
+        var logout = await client.PostAsync("/terminal/account/logout", WebHostIntegration.Form(
             ("__RequestVerificationToken", token)));
         Assert.Equal(HttpStatusCode.Found, logout.StatusCode);
 

@@ -6971,8 +6971,8 @@ using, so it self-documents per platform.
 
 ### The chart on the website, with or without an account
 
-The website's chart is at `accessibletrader.com/chart/`, the same address whether you are
-signed in or not (the old `/terminal/` and `/app/` addresses lead there). It is the same
+The website's chart is at `accessibletrader.com/terminal/`, the same address whether you are
+signed in or not (the old `/chart/` and `/app/` addresses lead there). It is the same
 terminal as the web host, paper trading only, without the parts that would run your own code
 or hold your keys on a shared server: API Keys, C# indicators, strategies, the AI analyst, plugins and
 updates. Opening one of them says so, for example "The Strategies window is not on the website. Use the

@@ -16,7 +16,7 @@ public sealed class AccountConfirmEmailTests : IClassFixture<HostedEmailWebHostF
     private static string ConfirmPathFrom(string body)
     {
         var m = Regex.Match(body,
-            @"https://accessibletrader\.com/chart(/account/confirmemail\?[^\s]+)");
+            @"https://accessibletrader\.com/terminal(/account/confirmemail\?[^\s]+)");
         Assert.True(m.Success, "the confirmation email contained no change-email link");
         return WebUtility.HtmlDecode(m.Groups[1].Value);
     }
@@ -60,7 +60,7 @@ public sealed class AccountConfirmEmailTests : IClassFixture<HostedEmailWebHostF
         // The invalid-link page deliberately has no form; any antiforgery token from
         // this host is valid for the POST a stale form might still send.
         var antiforgery = await WebHostIntegration.GetAntiforgeryTokenAsync(
-            client, "/chart/account/login");
+            client, "/terminal/account/login");
         var post = await client.PostAsync(path, WebHostIntegration.Form(
             ("__RequestVerificationToken", antiforgery),
             ("UserId", WebHostIntegration.ExtractHiddenValue(html, "UserId")),
@@ -88,7 +88,7 @@ public sealed class AccountConfirmEmailTests : IClassFixture<HostedEmailWebHostF
 
         // The session survived the rename.
         Assert.Equal(HttpStatusCode.OK,
-            (await client.GetAsync("/chart/account/manage")).StatusCode);
+            (await client.GetAsync("/terminal/account/manage")).StatusCode);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class AccountConfirmEmailTests : IClassFixture<HostedEmailWebHostF
             user = await FindUserAsync(users, "confirm-stale@example.test");
         }
 
-        var path = $"/chart/account/confirmemail?userId={user.Id}"
+        var path = $"/terminal/account/confirmemail?userId={user.Id}"
                  + "&email=confirm-stale-new%40example.test&code=not-a-real-token";
 
         using var client = WebHostIntegration.NewClient(_host.Factory);
@@ -116,7 +116,7 @@ public sealed class AccountConfirmEmailTests : IClassFixture<HostedEmailWebHostF
         // The invalid-link page deliberately has no form; any antiforgery token from
         // this host is valid for the POST a stale form might still send.
         var antiforgery = await WebHostIntegration.GetAntiforgeryTokenAsync(
-            client, "/chart/account/login");
+            client, "/terminal/account/login");
         var post = await client.PostAsync(path, WebHostIntegration.Form(
             ("__RequestVerificationToken", antiforgery),
             ("UserId", user.Id),

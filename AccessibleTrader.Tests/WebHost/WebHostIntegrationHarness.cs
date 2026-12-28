@@ -37,7 +37,7 @@ namespace AccessibleTrader.Tests.WebHost;
 /// </summary>
 internal static class WebHostIntegration
 {
-    /// <summary>Hosted multi-user mode (--accounts equivalent). Requests must use the /chart path base.</summary>
+    /// <summary>Hosted multi-user mode (--accounts equivalent). Requests must use the /terminal path base.</summary>
     public static WebApplicationFactory<WebHostEntryPoint> HostedFactory(
         string dataRoot,
         string environment = "Production",
@@ -142,7 +142,7 @@ internal static class WebHostIntegration
         string honeypot = "",
         TestTimeProvider? clock = null)
     {
-        var resp = await client.GetAsync("/chart/account/register");
+        var resp = await client.GetAsync("/terminal/account/register");
         Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
         var html = await resp.Content.ReadAsStringAsync();
         var token = ExtractAntiforgeryToken(html);
@@ -154,7 +154,7 @@ internal static class WebHostIntegration
         if (clock != null) clock.Advance(TimeSpan.FromSeconds(3.1));
         else await Task.Delay(TimeSpan.FromSeconds(3.1));
 
-        return await client.PostAsync("/chart/account/register", Form(
+        return await client.PostAsync("/terminal/account/register", Form(
             ("__RequestVerificationToken", token),
             ("Input.Email", email),
             ("Input.Password", password),
@@ -166,8 +166,8 @@ internal static class WebHostIntegration
     public static async Task<HttpResponseMessage> LoginAsync(
         HttpClient client, string email, string password)
     {
-        var token = await GetAntiforgeryTokenAsync(client, "/chart/account/login");
-        return await client.PostAsync("/chart/account/login", Form(
+        var token = await GetAntiforgeryTokenAsync(client, "/terminal/account/login");
+        return await client.PostAsync("/terminal/account/login", Form(
             ("__RequestVerificationToken", token),
             ("Input.Email", email),
             ("Input.Password", password)));

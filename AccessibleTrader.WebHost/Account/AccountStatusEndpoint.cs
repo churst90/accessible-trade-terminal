@@ -5,7 +5,7 @@ namespace AccessibleTrader.WebHost.Account
     /// <summary>
     /// <c>GET /account/status</c> — whether this browser is signed in, for the public website.
     /// The site (accessibletrader.com) is PHP on the same host as the terminal, which nginx
-    /// serves under <c>/chart/</c>, so a same-origin fetch from the front page carries the
+    /// serves under <c>/terminal/</c>, so a same-origin fetch from the front page carries the
     /// terminal's <c>__Host-</c> cookie. Before this, the site could not tell a signed-in
     /// visitor from a stranger and kept offering "Create your free account" to someone who
     /// already had one (Cody, 2026-11-20: "that was confusing to me").

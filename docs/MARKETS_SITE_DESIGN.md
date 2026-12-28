@@ -225,7 +225,7 @@ who learns one page knows them all. Each page file (`includes/stocks.php` and so
   `includes/markets-coming-up.php`, left out when empty, at most two items); **In the desktop app**
   and **On the website** inside Trading it.
 - The words that never change (what it is, what moves it, the venues, the words to know) live in
-  `market.php`; everything dated comes from the chart server in `/chart/api/markets` as `markets`
+  `market.php`; everything dated comes from the chart server in `/terminal/api/markets` as `markets`
   (`MarketsMarketPages` in Core), already in words. The clock sentences (open now, next open) are
   worked out per request from the real clock, not from the 22:30 UTC snapshot.
 
@@ -302,7 +302,7 @@ What each section holds:
   the palest background), `#b48a30` kept for the dark theme (4.95:1). This changes every page's
   kicker, so DEPLOY.md lists it. The toc pills get the site's 3 px focus outline.
 
-### Calendar (`/calendar`, `/chart/api/markets/calendar.ics`)
+### Calendar (`/calendar`, `/terminal/api/markets/calendar.ics`)
 
 Built from the terminal's own release calendar (`MarketEventCalendar`, `us_events_seed.json`: CPI,
 jobs, GDP, PPI and Fed decisions through December 2027, with past figures), plus the other central
@@ -471,7 +471,7 @@ is taken as the same decision unless Cody says otherwise. What the server does (
   site takes at most half and never starves a chart. A 429 (out of credits) or no answer stops the
   check at once; a symbol with no answer keeps its old quote, and only quotes from SPY's day are
   shown. Without SPY nothing is saved.
-- Only on demand: a check is due only if `/chart/api/markets` was read in the last hour, then while
+- Only on demand: a check is due only if `/terminal/api/markets` was read in the last hour, then while
   the market is open once the prices are `Markets:StocksEveryMinutes` old (default 60, at least
   15), and once 20 minutes after the close. 27 credits a check; about 190 to 220 of the 800 a day
   when people read all day, none on a quiet day.
@@ -809,7 +809,7 @@ sentences are built in C# like every other sentence on the site, so the PHP only
 - **WebHost, hosted mode only:** a background service fetches each source once a day (and again
   after a scheduled release), keeps the last good value of each figure with its date when a source
   fails, saves the snapshot to its data folder so a restart shows the last figures, and serves it as
-  JSON at `/chart/api/markets`. It never runs on the desktop or for a visitor; one fetch serves
+  JSON at `/terminal/api/markets`. It never runs on the desktop or for a visitor; one fetch serves
   everyone. Built 2026-12-27: the fetch runs daily at 22:30 UTC (after the Treasury's afternoon
   yields), only where `Markets:Refresh=true` is set; a fetch in which every publisher failed is not
   kept (its day would hide the stale notice) and is retried in an hour. The JSON carries the words and
@@ -824,7 +824,7 @@ sentences are built in C# like every other sentence on the site, so the PHP only
 
 1. Write this down (done 2026-12-27) and check each source's reuse terms and endpoint.
 2. Core: readers, snapshot, big picture wording, what changed, coming up. Tests, sabotage.
-3. WebHost: daily refresh, saved snapshot, `/chart/api/markets`. Tests.
+3. WebHost: daily refresh, saved snapshot, `/terminal/api/markets`. Tests.
 4. Site: home section, `/markets`, `/big-picture`, `/calendar` and `.ics`, `/sources`, nav row.
    Accessibility lead review before and after; checked on a local PHP server against a local WebHost.
    From the lead's two reviews of `/big-picture` (2026-12-27): cells never repeat their column
@@ -843,13 +843,13 @@ sentences are built in C# like every other sentence on the site, so the PHP only
    figure in the data says "See the publisher" with the publisher named, never "Not out yet"; a
    Previous figure is shown only when the release just before it has one in the data, never an older
    one passed off as the latest.
-   `/calendar` built 2026-12-27 (`MarketsCalendar`, in `/chart/api/markets` as `calendar`): a
+   `/calendar` built 2026-12-27 (`MarketsCalendar`, in `/terminal/api/markets` as `calendar`): a
    central bank decision still ahead shows the rate now as Previous; once past, Actual is the rate
    only when the big picture's figure is dated on or after the decision day, else "See <the bank>".
    GDP of 0.0% says "Flat". Each day's table sits in the big picture's scroll box, named by its day
    heading (lead's after review: at 320 px the four columns broke words mid-word; with the box they
    stay whole and only the box scrolls sideways). The file is saved as `economic-calendar.ics`. The calendar file is served by the chart
-   server at `/chart/api/markets/calendar.ics`, which the site already passes through, so the
+   server at `/terminal/api/markets/calendar.ics`, which the site already passes through, so the
    site needs no new route; each event has a fixed UID so an app following it updates the event
    instead of adding a copy. The nav item Markets is set in the live `config.php`, so adding it is
    a deploy step for Cody (or with his go).
@@ -863,7 +863,7 @@ sentences are built in C# like every other sentence on the site, so the PHP only
    with an empty form": the sections are on, the sending is not, since nothing is sent yet). A time
    zone not on the list falls back to New York. Not built: "major releases or everything", the big
    picture's countries, watchlist, paper account, filings, research and the sign-up question.
-   The site asks the chart server on the same machine (`/chart/account/markets` and `/today`) with
+   The site asks the chart server on the same machine (`/terminal/account/markets` and `/today`) with
    the visitor's own sign-in cookie only; the Follow button posts to the chart server, which checks
    the Origin and sends the browser back to `/{market}?followed=1#follow-done`. The page shows the
    notice only when the saved state agrees, focuses it, and drops the query.
@@ -944,7 +944,8 @@ Cody's call); "Coming up" repeats as an h3 label on each page.
 ### Market snapshot and "terminal" (Cody, 2026-12-28, later)
 
 - **"Terminal" everywhere** on the site in place of "chart" (the menu item, buttons, "In your
-  browser"). The address stays `/chart/`; flipping it to `/terminal/` is offered, not done.
+  browser"). The address is `/terminal/` too (Cody 2026-12-28: "I want /terminal everywhere"); `/chart/`
+  forwards there (nginx, 301), to be dropped if the stats show no use.
 - **Home page:** after the hero, h2 **Market snapshot for <date>** (US Eastern), then one h3 per
   market in a fixed order (Stocks, Crypto, Forex, Bonds, Indices, Macro). The whole heading is the
   link to that market's page and states its key fact ("Stocks: the S&P 500 fund (SPY) is up 0.8% so

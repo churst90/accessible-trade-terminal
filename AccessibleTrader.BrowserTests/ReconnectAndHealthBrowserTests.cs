@@ -7,7 +7,7 @@ namespace AccessibleTrader.BrowserTests;
 ///
 /// <para>
 /// Both asked for by the server on 2026-09-21 after a log review. Between 7 and 20 September,
-/// <b>100 of 141</b> requests to <c>/chart/_blazor/negotiate</c> returned 502 — bursts of
+/// <b>100 of 141</b> requests to <c>/terminal/_blazor/negotiate</c> returned 502 — bursts of
 /// ten-plus within the same second, from one browser sitting on an open page while the app
 /// restarted. From the user's side that is silence: no speech, no message, nothing to act on.
 /// </para>

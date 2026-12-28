@@ -34,7 +34,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// <summary>
     /// Everything the site's markets pages print, worked out once per request from the saved fetch:
     /// the site only places these words, so every sentence is tested here. Served as JSON at
-    /// <c>/chart/api/markets</c>.
+    /// <c>/terminal/api/markets</c>.
     /// </summary>
     public sealed record MarketsBriefModel(
         string Day,

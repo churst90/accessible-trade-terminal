@@ -46,18 +46,18 @@ public sealed class WebHostRateLimitIntegrationTests : IDisposable
         // the limiter must shed load BEFORE any auth work happens.
         for (int attempt = 1; attempt <= AccessibleTrader.WebHost.Services.AuthRateLimitPolicy.AuthPermitLimit; attempt++)
         {
-            var resp = await client.PostAsync("/chart/account/login",
+            var resp = await client.PostAsync("/terminal/account/login",
                 WebHostIntegration.Form(("Input.Email", $"x{attempt}@example.test"), ("Input.Password", "nope")));
             Assert.NotEqual(HttpStatusCode.TooManyRequests, resp.StatusCode);
         }
 
-        var over = await client.PostAsync("/chart/account/login",
+        var over = await client.PostAsync("/terminal/account/login",
             WebHostIntegration.Form(("Input.Email", "x@example.test"), ("Input.Password", "nope")));
         Assert.Equal(HttpStatusCode.TooManyRequests, over.StatusCode);
 
         // Register shares the same strict tier and the same per-IP partition
         // budget — a blocked brute-forcer can't just switch pages.
-        var register = await client.PostAsync("/chart/account/register",
+        var register = await client.PostAsync("/terminal/account/register",
             WebHostIntegration.Form(("Input.Email", "x@example.test"), ("Input.Password", "nope")));
         Assert.Equal(HttpStatusCode.TooManyRequests, register.StatusCode);
     }
@@ -72,7 +72,7 @@ public sealed class WebHostRateLimitIntegrationTests : IDisposable
         // locked out of merely SEEING it.)
         for (int i = 0; i < 15; i++)
         {
-            var resp = await client.GetAsync("/chart/account/login");
+            var resp = await client.GetAsync("/terminal/account/login");
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         }
     }

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
-/// The real hosted head with <c>Accounts:Guests</c> on: anyone opens /chart and gets a guest
+/// The real hosted head with <c>Accounts:Guests</c> on: anyone opens /terminal and gets a guest
 /// cookie, the account pages tell a guest their setup is not carried over, and what was
 /// sign-in-only stays so. With guests off (the default) the head is unchanged, which
 /// <see cref="WebHostHostedAccountsIntegrationTests"/> covers: an anonymous visitor goes to sign in.
@@ -38,7 +38,7 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     public async Task An_anonymous_visitor_gets_the_chart_and_a_browser_session_guest_cookie()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/chart/");
+        var resp = await client.GetAsync("/terminal/");
 
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         var cookie = Assert.Single(resp.Headers.GetValues("Set-Cookie"), c => c.StartsWith("att.guest=", StringComparison.Ordinal));
@@ -47,10 +47,24 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     }
 
     [Fact]
+    public async Task Reached_without_its_prefix_the_page_still_names_the_terminal_address()
+    {
+        // nginx only sends /terminal/... here, but a direct or misrouted request at the root still
+        // gets a page whose <base href> is the address the terminal is served at, so its scripts
+        // and circuit resolve there rather than at the site's root.
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var resp = await client.GetAsync("/");
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        string html = await resp.Content.ReadAsStringAsync();
+        Assert.Contains("<base href=\"/terminal/\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_sign_in_and_register_pages_say_a_guest_setup_is_not_carried_over()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        foreach (var page in new[] { "/chart/account/login", "/chart/account/register" })
+        foreach (var page in new[] { "/terminal/account/login", "/terminal/account/register" })
         {
             var html = await (await client.GetAsync(page)).Content.ReadAsStringAsync();
             Assert.Contains("id=\"guest-carry-over\"", html);
@@ -62,7 +76,7 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     public async Task Sent_here_because_the_guest_places_are_full_the_page_says_so_and_offers_a_way_back()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var html = await (await client.GetAsync("/chart/account/login?full=1")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/terminal/account/login?full=1")).Content.ReadAsStringAsync();
 
         Assert.Contains("The guest chart is full right now.", html);
         Assert.Contains(">Try the guest chart again</a>", html);
@@ -85,8 +99,8 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
         // The form posts back to the same address, ?full=1 and all. The error is what the
         // visitor needs to hear, so the full notice must not render and take the focus first.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/login?full=1");
-        var resp = await client.PostAsync("/chart/account/login?full=1", WebHostIntegration.Form(
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/login?full=1");
+        var resp = await client.PostAsync("/terminal/account/login?full=1", WebHostIntegration.Form(
             ("__RequestVerificationToken", token),
             ("Input.Email", "nobody@example.com"),
             ("Input.Password", "not-the-password-1")));
@@ -102,8 +116,8 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     public async Task Push_stays_for_signed_in_users_when_guests_are_on()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var key = await client.GetAsync("/chart/push/vapid-public-key");
+        var key = await client.GetAsync("/terminal/push/vapid-public-key");
         Assert.Equal(HttpStatusCode.Found, key.StatusCode);
-        Assert.StartsWith("/chart/account/login", key.Headers.Location!.AbsolutePath);
+        Assert.StartsWith("/terminal/account/login", key.Headers.Location!.AbsolutePath);
     }
 }

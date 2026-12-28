@@ -6,7 +6,7 @@ namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
 /// The demo head (<c>--demo</c>, <c>Demo:Enabled</c>, served under <c>/app/</c>) was removed on
-/// 2026-12-26; one chart at <c>/chart/</c> serves everyone. A copy of an old service unit or a
+/// 2026-12-26; one chart at <c>/terminal/</c> serves everyone. A copy of an old service unit or a
 /// habit may still pass the switch, so it must change NOTHING: the host starts as it would
 /// without it (Full, or Hosted with accounts), is served at the root, and has no <c>/app/</c>.
 /// </summary>

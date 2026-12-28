@@ -48,11 +48,11 @@ public sealed class WebHostPushEndpointsIntegrationTests : IClassFixture<HostedW
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
 
-        var key = await client.GetAsync("/chart/push/vapid-public-key");
+        var key = await client.GetAsync("/terminal/push/vapid-public-key");
         Assert.Equal(HttpStatusCode.Found, key.StatusCode);
-        Assert.StartsWith("/chart/account/login", key.Headers.Location!.AbsolutePath);
+        Assert.StartsWith("/terminal/account/login", key.Headers.Location!.AbsolutePath);
 
-        var subscribe = await client.PostAsJsonAsync("/chart/push/subscribe",
+        var subscribe = await client.PostAsJsonAsync("/terminal/push/subscribe",
             Subscription("https://push.example/anon"));
         Assert.NotEqual(HttpStatusCode.OK, subscribe.StatusCode);
     }
@@ -64,7 +64,7 @@ public sealed class WebHostPushEndpointsIntegrationTests : IClassFixture<HostedW
         using (client)
         {
             // http:// endpoint → the store refuses it.
-            var insecure = await client.PostAsJsonAsync("/chart/push/subscribe",
+            var insecure = await client.PostAsJsonAsync("/terminal/push/subscribe",
                 Subscription("http://push.example/insecure"));
             Assert.Equal(HttpStatusCode.BadRequest, insecure.StatusCode);
             Assert.False(File.Exists(SubscriptionFileFor(userId)),
@@ -82,7 +82,7 @@ public sealed class WebHostPushEndpointsIntegrationTests : IClassFixture<HostedW
         {
             const string aliceEndpoint = "https://push.example/alice-device";
 
-            var subscribed = await alice.PostAsJsonAsync("/chart/push/subscribe",
+            var subscribed = await alice.PostAsJsonAsync("/terminal/push/subscribe",
                 Subscription(aliceEndpoint));
             Assert.Equal(HttpStatusCode.OK, subscribed.StatusCode);
 
@@ -93,14 +93,14 @@ public sealed class WebHostPushEndpointsIntegrationTests : IClassFixture<HostedW
             // Bob "unsubscribes" Alice's endpoint. The endpoint answers 200
             // (it keys the removal off Bob's own identity and stays quiet
             // about other users), but Alice's subscription must survive.
-            var crossUser = await bob.PostAsJsonAsync("/chart/push/unsubscribe",
+            var crossUser = await bob.PostAsJsonAsync("/terminal/push/unsubscribe",
                 Subscription(aliceEndpoint));
             Assert.Equal(HttpStatusCode.OK, crossUser.StatusCode);
             Assert.Contains(aliceEndpoint, await File.ReadAllTextAsync(aliceFile));
             Assert.False(File.Exists(SubscriptionFileFor(bobId)));
 
             // Alice unsubscribing herself is what actually removes it.
-            var selfRemove = await alice.PostAsJsonAsync("/chart/push/unsubscribe",
+            var selfRemove = await alice.PostAsJsonAsync("/terminal/push/unsubscribe",
                 Subscription(aliceEndpoint));
             Assert.Equal(HttpStatusCode.OK, selfRemove.StatusCode);
             Assert.DoesNotContain(aliceEndpoint, await File.ReadAllTextAsync(aliceFile));
@@ -113,8 +113,8 @@ public sealed class WebHostPushEndpointsIntegrationTests : IClassFixture<HostedW
         var (client, _) = await SignedInClientAsync("push-vapid@example.test");
         using (client)
         {
-            string first = await client.GetStringAsync("/chart/push/vapid-public-key");
-            string second = await client.GetStringAsync("/chart/push/vapid-public-key");
+            string first = await client.GetStringAsync("/terminal/push/vapid-public-key");
+            string second = await client.GetStringAsync("/terminal/push/vapid-public-key");
             Assert.False(string.IsNullOrWhiteSpace(first));
             Assert.Equal(first, second); // persisted instance key, not re-minted per request
             Assert.True(File.Exists(Path.Combine(_host.DataRoot, "vapid-keys.json")));

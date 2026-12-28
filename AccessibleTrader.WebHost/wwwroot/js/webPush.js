@@ -1,5 +1,5 @@
 // Web Push enrolment for the hosted terminal. All URLs are RELATIVE so they
-// resolve under the app's base href (/chart/ on hosted). Invoked from the
+// resolve under the app's base href (/terminal/ on hosted). Invoked from the
 // Settings modal via JS interop; every function returns a short status string
 // the caller speaks, and never throws across the interop boundary.
 (function () {

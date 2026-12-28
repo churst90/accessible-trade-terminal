@@ -14,10 +14,10 @@ namespace AccessibleTrader.Tests.WebHost;
 [Collection("ProviderCredentialBridge")]
 public sealed class MarketsAccountEndpointTests : IClassFixture<HostedWebHostFixture>
 {
-    private const string StateUrl = "/chart/account/markets";
-    private const string TodayUrl = "/chart/account/today";
-    private const string FollowUrl = "/chart/account/markets/follow";
-    private const string EmailUrl = "/chart/account/email";
+    private const string StateUrl = "/terminal/account/markets";
+    private const string TodayUrl = "/terminal/account/today";
+    private const string FollowUrl = "/terminal/account/markets/follow";
+    private const string EmailUrl = "/terminal/account/email";
     private const string SiteOrigin = "https://localhost";
 
     private readonly HostedWebHostFixture _host;
@@ -126,7 +126,7 @@ public sealed class MarketsAccountEndpointTests : IClassFixture<HostedWebHostFix
         var resp = await FollowAsync(client, "forex", "yes");
 
         Assert.Equal(HttpStatusCode.SeeOther, resp.StatusCode);
-        Assert.Equal("/chart/account/login?returnUrl=%2Fforex%23follow", resp.Headers.Location?.OriginalString);
+        Assert.Equal("/terminal/account/login?returnUrl=%2Fforex%23follow", resp.Headers.Location?.OriginalString);
     }
 
     [Fact]

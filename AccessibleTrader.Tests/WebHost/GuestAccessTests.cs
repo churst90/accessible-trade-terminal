@@ -43,7 +43,7 @@ public class GuestAccessTests
     {
         var ctx = new DefaultHttpContext();
         ctx.Request.Method = "GET";
-        ctx.Request.PathBase = "/chart";
+        ctx.Request.PathBase = "/terminal";
         ctx.Request.Path = path;
         if (cookie != null) ctx.Request.Headers.Cookie = $"{GuestCookie.Name}={cookie}";
         if (signedIn)
@@ -90,7 +90,7 @@ public class GuestAccessTests
         var ctx = Get("/");
         Assert.False(await Run(guests, ctx));
         Assert.Equal(StatusCodes.Status302Found, ctx.Response.StatusCode);
-        Assert.Equal("/chart/account/login?full=1", ctx.Response.Headers.Location.ToString());
+        Assert.Equal("/terminal/account/login?full=1", ctx.Response.Headers.Location.ToString());
     }
 
     [Fact]

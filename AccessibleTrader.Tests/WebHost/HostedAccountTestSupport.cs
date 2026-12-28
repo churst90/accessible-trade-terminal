@@ -25,8 +25,8 @@ internal static class HostedAccountTestSupport
     public static async Task<HttpResponseMessage> PostManageAsync(
         HttpClient client, string handler, params (string Key, string Value)[] fields)
     {
-        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/manage");
-        return await client.PostAsync($"/chart/account/manage?handler={handler}",
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/manage");
+        return await client.PostAsync($"/terminal/account/manage?handler={handler}",
             WebHostIntegration.Form(new[] { ("__RequestVerificationToken", token) }
                 .Concat(fields).ToArray()));
     }

@@ -68,7 +68,7 @@ builder.WebHost.UseStaticWebAssets();
 //               but not command-line args.
 // The old public demo head (--demo, Demo:Enabled) was removed on 2026-12-26. The flag is not
 // read: passing it changes nothing. The website serves everyone from the hosted head
-// (--accounts) at /chart/, with guests who need no account.
+// (--accounts) at /terminal/, with guests who need no account.
 bool autoLaunch = !args.Contains("--no-launch")
     && !builder.Configuration.GetValue<bool>("Launch:Disabled");
 
@@ -623,10 +623,10 @@ if (accountsEnabled)
         }
 
         var resetToken = await resetUsers.GeneratePasswordResetTokenAsync(resetUser);
-        // Public HTTPS base, including the /chart PathBase. Configurable so a
+        // Public HTTPS base, including the /terminal PathBase. Configurable so a
         // differently-mounted host can still print a correct link.
         var resetBase = (builder.Configuration["Accounts:ResetLinkBaseUrl"]
-                         ?? "https://trade.codyhurst.com/chart").TrimEnd('/');
+                         ?? "https://trade.codyhurst.com/terminal").TrimEnd('/');
         var resetUrl = $"{resetBase}/account/resetpassword" +
                        $"?email={Uri.EscapeDataString(resetEmail)}" +
                        $"&token={Uri.EscapeDataString(resetToken)}";
@@ -693,7 +693,7 @@ if (accountsEnabled)
 }
 
 // The public build is reverse-proxied behind nginx under a subpath on the marketing
-// site: hosted accounts under /chart/. UsePathBase aligns every
+// site: hosted accounts under /terminal/. UsePathBase aligns every
 // route, static asset, and the /_blazor SignalR endpoint with the base href App.razor
 // derives from Request.PathBase. Must run first in the pipeline.
 //
@@ -704,7 +704,7 @@ if (accountsEnabled)
 // had no automated coverage at the circuit level.
 string? pathBase = app.Configuration["PathBase"];
 if (string.IsNullOrWhiteSpace(pathBase))
-    pathBase = accountsEnabled ? "/chart" : null;
+    pathBase = accountsEnabled ? "/terminal" : null;
 if (pathBase != null)
 {
     app.UsePathBase(pathBase);
@@ -732,7 +732,7 @@ app.UseMiddleware<RefuseWhileStopping>();
 
 // Route AFTER UsePathBase, explicitly. Without this, WebApplication auto-inserts
 // endpoint routing at the very START of the pipeline, which matches against the
-// still-prefixed path (/chart/..., /app/...). GETs survive that by accident —
+// still-prefixed path (/terminal/..., /app/...). GETs survive that by accident —
 // the first pass finds nothing and the post-PathBase re-route matches — but a
 // POST whose prefixed path grazes the static-assets fallback ({**path:file},
 // GET/HEAD-only, present whenever the dev asset manifest is loaded) gets a
@@ -750,7 +750,7 @@ app.MapStaticAssets();
 
 // ── Liveness, and it is deliberately the cheapest endpoint in the application ───────
 //
-// Mapped HERE: after UsePathBase (so it lands at /chart/healthz and /app/healthz rather
+// Mapped HERE: after UsePathBase (so it lands at /terminal/healthz and /app/healthz rather
 // than at the origin root) and BEFORE the auth middleware (so it answers without a session).
 //
 // Asked for by the server on 2026-09-21, and the reason is a real outage rather than tidiness.

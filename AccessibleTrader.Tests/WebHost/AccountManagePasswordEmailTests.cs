@@ -35,7 +35,7 @@ public sealed class AccountManagePasswordTests : IClassFixture<HostedEmailWebHos
 
         // Still signed in on this client.
         Assert.Equal(HttpStatusCode.OK,
-            (await client.GetAsync("/chart/account/manage")).StatusCode);
+            (await client.GetAsync("/terminal/account/manage")).StatusCode);
 
         var mail = Assert.Single(_host.Email.Snapshot(),
             m => m.To == "pw-change@example.test"
@@ -109,7 +109,7 @@ public sealed class AccountManageEmailTests : IClassFixture<HostedEmailWebHostFi
         using var client = await HostedAccountTestSupport.SeedAndSignInAsync(
             host.Factory, "email-off@example.test");
 
-        var page = await client.GetAsync("/chart/account/manage");
+        var page = await client.GetAsync("/terminal/account/manage");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         var html = await page.Content.ReadAsStringAsync();
 

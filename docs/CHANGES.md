@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website: the terminal's address is `/terminal/` everywhere** (2026-12-28, Cody: "I want /terminal
+  everywhere"; not deployed). The hosted path base and the emailed links' default are back to
+  2.19.0's `/terminal` (they were `/chart` since 2026-12-26, never released), so for the server
+  nothing moves: the readiness check and the proxy rules stay as they are. `/chart/` (the old Chart
+  page) and `/app/` (the old demo) forward to `/terminal/` with a 301, kept until the stats show
+  nobody uses them. Both cookies are `Path=/`, so a signed-in visitor stays signed in. The website's
+  links, the restart page (which now says "terminal"), robots, llms and the FAQ/nav script move with
+  it, by one more step in the website's prepared changes (`att-website-prep/2.20.0/terminal_address.py`).
+  Two new guards: the forgot-password email's link is checked whole against the default
+  (`https://accessibletrader.com/terminal/...`; before, only its path was), and a hosted head
+  reached without its prefix still serves `<base href="/terminal/">`. Four sabotages (the path
+  base, both emailed-link defaults, that fallback) each go red in Debug and Release. The
+  accessibility lead's review caught llms.txt saying "the old addresses /terminal/ ... redirect
+  here" (left from the `/chart` draft); the script now writes `/chart/` there and stops if any
+  "old address" sentence names `/terminal/` (red with that line removed). FAQ 9 and 12 now say
+  "terminal", as the markets pages do; the two website releases ship together. Caveats: the
+  forwarding was checked by reading the nginx rules, not run; it is run in the deploy's checks.
+
 - **Website: spot gold on the Commodities page** (2026-12-28, Cody: "Yes to one more 12 data check").
   The hourly Twelve Data check asks for `XAU/USD` too (`MarketsStocks.Spot`), so a check is 34 credits
   (was 33). After the funds' sentences (the heading above them counts the funds, so the gold sentence
@@ -80,7 +98,7 @@ All notable changes to this project will be documented in this file.
   market's page stating its key fact, one sentence under it, then the six macro cards; then Latest
   headlines (retired the same day, above) and a short "The terminal". `/markets` answers 301 to the home page. A Markets nav under
   the main one links the market pages, Macro, News and the calendar. The site says "terminal" where
-  it said "chart" (the address stays `/chart/`). `/macro` ends with "From the central banks" (the
+  it said "chart" (the address became `/terminal/` the same day, see the address entry). `/macro` ends with "From the central banks" (the
   Fed's and the ECB's releases); `/stocks` gains the latest company filings.
   **Stock and index fund prices** (`MarketsStocks`, `MarketsStocksService`): 23 Twelve Data quotes
   (SPY, QQQ, DIA, IWM, the eleven sector funds, eight large companies), one every 15 seconds on the
@@ -272,7 +290,7 @@ All notable changes to this project will be documented in this file.
   (and at start when its saved figures are older), keeps the last figures when every publisher fails
   so the pages go on saying when they were last updated, and serves the words and the big picture's
   tables (central bank rates with the next decision day, overnight rates with a month's change, yield
-  curves with their shape since when; no empty cell) at `/chart/api/markets`. Off unless
+  curves with their shape since when; no empty cell) at `/terminal/api/markets`. Off unless
   `Markets:Refresh` is set. 12 tests, 14 sabotages red (Debug and Release). Then, after the
   accessibility lead read the first big picture page: table cells no longer repeat their column
   header ("Up 0.27 percentage points", not "... from a month ago"), the People's Bank of China's next
@@ -285,11 +303,11 @@ All notable changes to this project will be documented in this file.
   Then the credits page and the calendar (site files in `att-website-prep`, not live): each publisher
   is listed once, in a fixed order with a fixed id (`MarketsSources.Publishers`), with what we take,
   its newest figure, its own credit wording and its terms page, so `/sources` reads the same every
-  visit. The calendar (`MarketsCalendar`, `calendar` in `/chart/api/markets`) covers this week from
+  visit. The calendar (`MarketsCalendar`, `calendar` in `/terminal/api/markets`) covers this week from
   its Monday and the three after: US inflation, jobs, growth and producer prices, the Fed and the
   other central banks, each cell in words. A past release with no figure in the shipped data says
   "See the Bureau of Labor Statistics" (or the bank), never "Not out yet"; Previous is only the
-  release just before, never an older figure. `/chart/api/markets/calendar.ics` is the same calendar
+  release just before, never an older figure. `/terminal/api/markets/calendar.ics` is the same calendar
   for a year ahead as a file a calendar app can follow, with fixed event ids, saved as
   `economic-calendar.ics` when opened in a browser. On the page, each day's table sits in the big
   picture's scroll box, so at 320 px words stay whole and only the box scrolls sideways (checked by
@@ -300,7 +318,7 @@ All notable changes to this project will be documented in this file.
   Then a fix: a publisher whose request failed kept its earlier figures but lost their date and its
   credit, so a table could show figures it did not credit. The kept figures now keep both (three
   sabotages red). Then big picture sections 5 and 6 (`MarketsEconomyTables`, `inflation`, `jobs`,
-  `growth` and `leading` in `/chart/api/markets`). Section 5, Inflation, jobs and growth, is three
+  `growth` and `leading` in `/terminal/api/markets`). Section 5, Inflation, jobs and growth, is three
   tables of Latest, Previous and Next release for the US (Bureau of Labor Statistics: consumer prices
   and core prices on a year before, unemployment, payrolls; growth from the shipped US data) and the
   euro area (Eurostat: inflation, unemployment, growth on the quarter before). Every cell names its
@@ -325,7 +343,7 @@ All notable changes to this project will be documented in this file.
   the home page still keeps to the major ones, as planned. Every earlier test built its own events,
   so a new one reads the shipped data (red before the fix; 2 sabotages red, Debug and Release).
   Then the five market pages and the `/markets` hub (site files in `att-website-prep`, not live).
-  `MarketsMarketPages` (`markets` in `/chart/api/markets`) gives each page its changing words:
+  `MarketsMarketPages` (`markets` in `/terminal/api/markets`) gives each page its changing words:
   whether US stock markets are open now or when they next open, skipping weekends and holidays, in
   US Eastern and UTC, worked out per request from the clock; regular hours, with the UTC times after
   a US clock change named from its first trading day; the next six days US stock markets are closed,
@@ -369,12 +387,12 @@ All notable changes to this project will be documented in this file.
   those choices, in the account's own time zone (03:00 UTC on a Tuesday is still Monday in New York):
   What changed, one list per followed market, today's and tomorrow's releases (the whole week on a
   Monday when "the week ahead" is on), and the big picture, each section there only when its choice
-  is on. The chart server answers `/chart/account/markets` (signed in, follows, email on) and
-  `/chart/account/today` for the PHP site, which passes on only the visitor's own sign-in cookie; the
-  email address never leaves. `POST /chart/account/markets/follow` (the market pages' button) needs
+  is on. The chart server answers `/terminal/account/markets` (signed in, follows, email on) and
+  `/terminal/account/today` for the PHP site, which passes on only the visitor's own sign-in cookie; the
+  email address never leaves. `POST /terminal/account/markets/follow` (the market pages' button) needs
   this site's Origin, saves the follow, and sends the browser back to the market page's notice; signed
   out, it goes to sign in and then back to the page. The new **Your morning email** page
-  (`/chart/account/email`, linked from Your account) is a plain form in labelled groups with an
+  (`/terminal/account/email`, linked from Your account) is a plain form in labelled groups with an
   explicit Save; a bad value lists every problem at the top, each a link to its field, and saves
   nothing. Its markets are the same list the Follow buttons write. On the site, each market page ends
   with **Follow this market** (a real button, or links to sign in or create an account; a notice after
@@ -387,7 +405,7 @@ All notable changes to this project will be documented in this file.
   empty Origin past the length check and is equivalent: an empty Origin never equals this site's, and
   removing the whole check is red. A list in place of a set when following was equivalent too (the
   saved list removes repeats) and was dropped.
-  Then the home page's **Markets at a glance** (`MarketsGlance`, `atAGlance` in `/chart/api/markets`;
+  Then the home page's **Markets at a glance** (`MarketsGlance`, `atAGlance` in `/terminal/api/markets`;
   Cody approved the look 2026-12-27): six cards, the US policy rate, the 10-year yield, inflation,
   unemployment, oil (Brent) and the dollar, each read as one line: its name (a link to its table on
   the big picture page), the figure, the change over the year in words ("down from 3.2% in November
@@ -401,7 +419,7 @@ All notable changes to this project will be documented in this file.
   the note for teachers fold away under their headings), then the terminal with its audio tour. The
   six feature blocks are no longer regions (too many landmarks), and every "On this page" link says
   its section's heading. 15 tests, 32 sabotages red in Debug and Release.
-  Then the big picture's three **charts** (`MarketsCharts`, `charts` in `/chart/api/markets`): oil
+  Then the big picture's three **charts** (`MarketsCharts`, `charts` in `/terminal/api/markets`): oil
   (WTI then Brent), the gap between the 10-year and 2-year yields (the US and the euro area, on days
   both yields were published, said in steps: "pays 0.35 percentage points more than the 2-year",
   "it ranged from 0.10 less to 0.35 more", "no gap" at an end that rounds to zero) and central bank
@@ -600,7 +618,7 @@ All notable changes to this project will be documented in this file.
   time, and the warming test's window had closed; both fixed). Gated tests time out after 10
   seconds, so a broken join fails instead of hanging the run.
 
-- **Website: one chart at `/chart/` for everyone, guests without signing in** (2026-12-26, Cody's
+- **Website: one chart at `/terminal/` for everyone, guests without signing in** (2026-12-26, Cody's
   decision the same day; not deployed, not heard). The hosted head (`--accounts`) now serves
   visitors who are not signed in when `Accounts:Guests=true` (default false, so a self-hosted server
   that turned accounts on stays private after an upgrade). A guest is keyed by a browser-session
@@ -616,9 +634,9 @@ All notable changes to this project will be documented in this file.
   F12 for Settings to sign in." is said once per guest, not on reloads. F12 > General has an Account group (Sign in
   and Create a free account for a guest; Your account and Sign out signed in), and the footer
   carries the same links. The sign-in page says when the guest chart is full and offers the chart
-  as a guest; Create account names the guest option. The hosted default path is `/chart` (was
-  `/terminal`), and emailed links default to `https://accessibletrader.com/chart`. The website,
-  nginx redirects (`/terminal/` and `/app/` to `/chart/`), readiness check and FAQ changes are
+  as a guest; Create account names the guest option. The hosted default path stays `/terminal` (it was `/chart` from
+  2026-12-26 to 12-28, never released), and emailed links stay on `https://accessibletrader.com/terminal`. The website,
+  nginx redirects (`/chart/` and `/app/` to `/terminal/`), readiness check and FAQ changes are
   prepared outside the repo for the release. Manual, SERVER_SETUP and WHATSNEW updated; the
   manual's wrong lines fixed: hosted users cannot add a Finnhub key (no API Keys dialog there), the
   demo's order-log sentence and "Not in the public demo" refusal are gone. Caveats: load with many

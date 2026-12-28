@@ -67,13 +67,13 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 >
 ## Website: one chart for everyone, with Pine (Cody 2026-12-26/27; built, local main, not pushed, not deployed)
 
 Built: guests on the hosted head (`Accounts:Guests`, off by default; cap, sweeper, session cookie),
-the F12 Account group and footer links, the default path `/chart/`, emailed links to `/chart`. The
+the F12 Account group and footer links, the default path `/terminal/` (it was `/chart/` from 2026-12-26 to 12-28), emailed links to `/terminal`. The
 website files, nginx snippets, readiness drop-in and FAQ/nav script are prepared outside the repo with
 a step list (`att-website-prep/2.20.0/DEPLOY.md` next to this repository's folder). See CHANGES.
 
 At the release (with Cody's go, together with the VPS):
-- [ ] Deploy by `DEPLOY.md`: chart proxy and the `/terminal/` and `/app/` redirects in both vhosts,
-  `Accounts__Guests=true`, readiness on `/chart/healthz`, stop and disable `accessible-trader-demo`,
+- [ ] Deploy by `DEPLOY.md`: terminal proxy and the `/chart/` and `/app/` redirects to `/terminal/` in both vhosts,
+  `Accounts__Guests=true`, readiness on `/terminal/healthz`, stop and disable `accessible-trader-demo`,
   site files, FAQ rows 9 and 12 and the nav, then `llms-full.txt` and docs, `latest.json` last.
 - [x] Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the first-visit greeting (one sentence after load, focus on the chart; does the
   chart's focus announcement cut it off?), a reload (focus on the chart, no double speech), F12 > General >
@@ -176,7 +176,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   `Resources/MarketsBrief/central_bank_meetings.json` (and the Fed's into the US seed).
 - [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
   its data licence. Nothing waits on these. (The EIA key: registered 2026-12-27.)
-- [x] WebHost daily refresh, saved snapshot and `/chart/api/markets` (2026-12-27): `MarketsBriefModel`
+- [x] WebHost daily refresh, saved snapshot and `/terminal/api/markets` (2026-12-27): `MarketsBriefModel`
   (every word and table row the pages print: the three sentences, "What changed" over the newest day
   of figures, the next two events, the stale notice, one credit per publisher with its newest date,
   and the central bank, overnight and yield curve tables with no empty cell), `MarketsRefreshSchedule`
@@ -192,7 +192,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   `/big-picture` (sections 1 to 4 and the dollar reviewed twice, no must-fix left; sections 5 and 6
   built 2026-12-27, reviewed before and after: no must-fix; both should-fixes done) and the home band "Today in
   the markets" (reviewed). `/markets` built with the market pages (below); the nav row is a deploy step. `/sources` built 2026-12-27;
-  `/calendar` built 2026-12-27 with its `.ics` at `/chart/api/markets/calendar.ics`; both await the
+  `/calendar` built 2026-12-27 with its `.ics` at `/terminal/api/markets/calendar.ics`; both await the
   lead's after review.
 - [x] Home page's **Markets at a glance** and the new home order (2026-12-27, Cody approved the look):
   `MarketsGlance` (six cards, the change over the year in words, `Shape` and `MinSpan` for the
@@ -266,7 +266,8 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   chart. Waiting on:
   - The chart's providers: DECIDED by Cody 2026-12-28 ("until it gains traction it will be for
     personal use, so can we just use that 12 data data? the chart would be broken and useless
-    otherwise"): the free Twelve Data key stays on the website chart, risk accepted. CoinGecko's free
+    otherwise"): the free Twelve Data key stays on the website chart, risk accepted. Accounts use the same key
+    (Cody 2026-12-28: "just leave the accounts open to use that same 12 data. I think it is low risk."). CoinGecko's free
     plan (non-commercial) is taken as the same decision unless he says otherwise. Mempool and
     DefiLlama: terms unclear.
   - **The first live answers** (one request each, 2026-12-29 at the earliest; today's were used
@@ -280,7 +281,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     both read the same series in production.
   - **Unverified:** the 23/5 overnight session on holiday evenings (Nasdaq and NYSE Arca's own
     holiday lists not read); Treasury auctions in the bonds Coming up (not built).
-  - **Later:** chart deep links (`/chart/?market=&symbol=`) so each page's link opens that market;
+  - **Later:** chart deep links (`/terminal/?market=&symbol=`) so each page's link opens that market;
     trading-style profiles; network figures if a publisher's terms allow them.
   - **Deploy:** `includes/news.php` and `includes/home-headlines.php` were retired the same day
     (below); `includes/markets-today.php` is gone; the server makes requests to `api.coinlore.net`,
@@ -296,7 +297,10 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     use of that url we can get rid of it later"; then: "I want /terminal everywhere and yes you have
     it correct"). DECIDED: the terminal moves to `/terminal/` everywhere (path base, links, the
     site's pages, nginx, the 2.20.0 deploy guide) and `/chart/` keeps working by forwarding to it,
-    dropped later if the stats show no use. NEXT, before the release; not built.
+    dropped later if the stats show no use. BUILT 2026-12-28 (local main): the path base and emailed
+    links are back to 2.19.0's `/terminal`; the site, nginx snippets, readiness and deploy guide in
+    `att-website-prep` say `/terminal/`. Signed-in visitors stay signed in (both cookies are `Path=/`).
+    After the release: watch the stats for `/chart/` and drop the forward when nobody uses it.
   - Which headlines: DECIDED 2026-12-28 (Cody: "use whichever ones fill the requirement"); built,
     see the next item.
   - **The first live Twelve Data answer:** DONE locally 2026-12-28 18:30 to 18:37 UTC with Cody's key
@@ -304,7 +308,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     33 of 33 answered, SPY answered, every field the reader needs was there, and the summary read "2 of
     12 US companies are up", "0 of 4 US index funds are up", "All 6 commodity funds are down so far on
     28 December 2026" (the natural gas fund down 11.94%). Still to see on the server after the release:
-    `/chart/api/markets` has `stocks` with a `headline`, and the day's credits (34 a check).
+    `/terminal/api/markets` has `stocks` with a `headline`, and the day's credits (34 a check).
   - **Twelve Data's terms:** the free plan is "internal non-display usage"; Cody accepted the risk.
     A paid plan if Twelve Data objects.
   - **Deploy:** `TWELVEDATA_APIKEY` in the terminal's env beside `Markets__Refresh=true`; delete
@@ -320,7 +324,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   - **The terms risk** (accepted by Cody): CoinDesk, The Block, Decrypt, FXStreet, MarketWatch, CNBC
     and Yahoo do not clearly allow this on a commercial site; the excerpt goes beyond a headline. The
     `/sources` Twelve Data terms link (`twelvedata.com/terms`) was not opened here.
-  - **The first live hourly check** after the release: `/chart/api/markets` `newsByMarket` has six
+  - **The first live hourly check** after the release: `/terminal/api/markets` `newsByMarket` has six
     stories a market; 24 feeds a second apart. Each feed was read from ONE sample on 2026-12-28.
   - **Deploy:** delete `includes/news.php` and `includes/home-headlines.php` on the server.
 - [ ] **Commodities page** (Cody 2026-12-28: "implement the commodities page"; built, CHANGES and

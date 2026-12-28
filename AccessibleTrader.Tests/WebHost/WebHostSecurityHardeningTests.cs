@@ -93,11 +93,11 @@ public class WebHostSecurityHardeningTests
     [Fact]
     public void The_error_page_announces_and_offers_a_way_back()
     {
-        string body = ErrorPage.Render("00-abc-123", "/chart/");
+        string body = ErrorPage.Render("00-abc-123", "/terminal/");
 
         Assert.Contains("role=\"alert\"", body, StringComparison.Ordinal);
         Assert.Contains("00-abc-123", body, StringComparison.Ordinal);
-        Assert.Contains("href=\"/chart/\"", body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/terminal/\"", body, StringComparison.Ordinal);
         Assert.StartsWith("<!doctype html>", body, StringComparison.Ordinal);
     }
 

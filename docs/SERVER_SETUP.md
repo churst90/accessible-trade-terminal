@@ -10,10 +10,10 @@ The same binary serves two modes, selected by flags/config:
 | Mode | Flag | Who | Path base | Auth | Persistence |
 |---|---|---|---|---|---|
 | **Local** | (none) | one user on their own machine | `/` | none | local single dir |
-| **Hosted** | `--accounts` | signed-in users, and guests when `Accounts__Guests=true` | `/chart/` | Identity login | per-user (and per-guest) under the data root |
+| **Hosted** | `--accounts` | signed-in users, and guests when `Accounts__Guests=true` | `/terminal/` | Identity login | per-user (and per-guest) under the data root |
 
 Without `--accounts` it is the plain single-user local app. The public website runs only the
-hosted head, with guests on, at `/chart/`; `/terminal/` and `/app/` are 301 redirects to `/chart/`
+hosted head, with guests on, at `/terminal/`; `/chart/` and `/app/` are 301 redirects to `/terminal/`
 in nginx. The old `--demo` mode was removed on 2026-12-26: `--demo` and `Demo__Enabled` are ignored
 (they change nothing), so an old service unit still starts, as Local or Hosted. A first visit in
 either mode opens Crypto, Bitstamp, BTC/USDT, 1d, loaded.
@@ -79,7 +79,7 @@ dotnet publish AccessibleTrader.WebHost/AccessibleTrader.WebHost.csproj \
 
 Smoke test after publish:
 ```bash
-curl -sf http://127.0.0.1:5150/chart/_framework/blazor.web.js   # must be 200 (hosted)
+curl -sf http://127.0.0.1:5150/terminal/_framework/blazor.web.js   # must be 200 (hosted)
 ```
 
 ## Deploy acceptance criteria
@@ -92,12 +92,12 @@ rather than only the deployment box knowing them.
 
 ```
 endpoints.json size                  ~107,800   (~93,700 = a WinExe build, will not boot)
-/chart/_framework/blazor.web.js      200, ~200,500 bytes
-/chart/                          →   200 and a Set-Cookie att.guest (guests on)
-/chart/_blazor/negotiate    POST →   JSON containing connectionToken
-/chart/Account/Login         GET →   200
-/chart/Account/Login        POST →   400, never 405
-/terminal/x and /app/            →   301 to /chart/x and /chart/
+/terminal/_framework/blazor.web.js      200, ~200,500 bytes
+/terminal/                       →   200 and a Set-Cookie att.guest (guests on)
+/terminal/_blazor/negotiate    POST →   JSON containing connectionToken
+/terminal/Account/Login         GET →   200
+/terminal/Account/Login        POST →   400, never 405
+/chart/x and /app/               →   301 to /terminal/x and /terminal/
 manifest identical across dirs       md5sum matches on terminal + publish
 systemctl NRestarts                  0
 journalctl -p err since deploy       empty
@@ -136,7 +136,7 @@ one configuration among several — it is the only one.
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   -d 'Input.Email=x@y.z&Input.Password=nope' \
-  https://<host>/chart/Account/Login
+  https://<host>/terminal/Account/Login
 ```
 
 **Plugin trust lines differ by head, and that is normal.** The terminal loads plugins at boot
@@ -186,7 +186,7 @@ until it is fixed.
 | `Pine__MaxScriptKb` | hosted (optional) | largest Pine script in kilobytes. Default `200`. Applies to pages opened after a change. |
 | `Pine__MaxRunning` | hosted (optional) | Pine scripts on one visitor's charts at once. Default `5`. Applies to pages opened after a change. |
 | `Pine__PauseAboveMb` | hosted (optional) | the memory watchdog: while the server uses more than this many megabytes, Pine scripts pause, and they start again under 85% of it. `0` turns it off. Default `8192`. |
-| `Markets__Refresh` | hosted (optional) | `true` fetches the website's markets figures (big picture, calendar, market pages) from their publishers once a day at 22:30 UTC and serves them at `/chart/api/markets`. Default off; set it on the one public server only, since every publisher is asked once a day per server. |
+| `Markets__Refresh` | hosted (optional) | `true` fetches the website's markets figures (big picture, calendar, market pages) from their publishers once a day at 22:30 UTC and serves them at `/terminal/api/markets`. Default off; set it on the one public server only, since every publisher is asked once a day per server. |
 | `Markets__EiaKey` | hosted (optional) | the US Energy Information Administration's API key, for the oil prices on the big picture. Without it oil is left out and the rest is fetched as usual. Never logged. |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
 | `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
@@ -196,7 +196,7 @@ until it is fixed.
 | `FRED_APIKEY` | hosted | server-side FRED key — unlocks the Economic market (CPI, NFP, GDP, unemployment, fed funds, yields). Read-only public research data. Falls back to `FRED_API_KEY`. |
 | `ACCOUNTS_SEED_EMAIL` / `ACCOUNTS_SEED_PASSWORD` | hosted (optional) | provision one owner/admin account at startup, bypassing the public password policy. Idempotent. |
 | `Accounts__OwnerEmail` | hosted (optional) | the account whose Web Push subscriptions receive operator notices (today: password-reset requests when no email service is configured). Defaults to `ACCOUNTS_SEED_EMAIL`. |
-| `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default `https://accessibletrader.com/chart`. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
+| `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default `https://accessibletrader.com/terminal`. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
 | `AccountEmail__Host` | hosted (optional) | SMTP relay host. Default `smtp-relay.brevo.com`. |
 | `AccountEmail__Port` | hosted (optional) | SMTP submission port. Default `587` with STARTTLS. |
 | `AccountEmail__User` | hosted (optional) | SMTP username. With no user/password the email service is off and account mail is not sent. |
@@ -246,7 +246,7 @@ opting in and setting a display name; emails and user ids are never written.
 `{"signedIn": true|false, "displayName": "..."|null}` with `Cache-Control: no-store`. The
 public website uses it to show "My account" and "Sign out" instead of "Create your free
 account". It only works when the website and the chart share a host (accessibletrader.com
-serves the chart under `/chart/` through `snippets/chart-proxy.conf`), because the
+serves the chart under `/terminal/` through `snippets/terminal-proxy.conf`), because the
 session cookie is `__Host-` and goes only to the host that set it; the endpoint sends no CORS
 headers, so another site cannot read it. The user is looked up on every ask, so a deleted
 account reads as signed out. The display name is the only thing it reveals, never the email.
@@ -447,7 +447,7 @@ TWELVEDATA_APIKEY=xxxxxxxx
 # AccountEmail__User=your-brevo-smtp-login
 # AccountEmail__Password=your-brevo-smtp-key
 # AccountEmail__From=noreply@accessibletrader.com
-# Accounts__PublicBaseUrl=https://accessibletrader.com/chart
+# Accounts__PublicBaseUrl=https://accessibletrader.com/terminal
 # Guests (the public website turns them on)
 # Accounts__Guests=true
 # Accounts__MaxGuests=40
@@ -464,8 +464,8 @@ the WebSocket upgrade for the `/_blazor` SignalR circuit:
 
 ```nginx
 # in the trade.codyhurst.com server { } block
-location = /chart { return 301 /chart/; }
-location ^~ /chart/ {
+location = /terminal { return 301 /terminal/; }
+location ^~ /terminal/ {
     proxy_pass http://127.0.0.1:5150;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
@@ -479,10 +479,10 @@ location ^~ /chart/ {
 The old addresses are permanent redirects, so bookmarks and emailed links keep working:
 
 ```nginx
-location = /terminal { return 301 /chart/; }
-location ^~ /terminal/ { rewrite ^/terminal/(.*)$ /chart/$1 permanent; }
-location = /app { return 301 /chart/; }
-location ^~ /app/ { return 301 /chart/; }
+location = /chart { return 301 /terminal/; }
+location ^~ /chart/ { rewrite ^/chart/(.*)$ /terminal/$1 permanent; }
+location = /app { return 301 /terminal/; }
+location ^~ /app/ { return 301 /terminal/; }
 ```
 
 The app *also* runs an

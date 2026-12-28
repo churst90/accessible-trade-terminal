@@ -377,7 +377,7 @@ namespace AccessibleTrader.WebHost.Services
     }
 
     /// <summary>
-    /// <c>GET /api/markets</c> (under the site's <c>/chart</c> base): the words and figures the public
+    /// <c>GET /api/markets</c> (under the site's <c>/terminal</c> base): the words and figures the public
     /// markets pages print, for the PHP site on the same machine. Anonymous: it holds nothing about any
     /// visitor. 503 with <c>available: false</c> before the first fetch, so each page can say the
     /// figures are not available right now and still show the rest.

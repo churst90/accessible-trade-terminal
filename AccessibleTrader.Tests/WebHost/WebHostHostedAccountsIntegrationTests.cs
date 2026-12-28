@@ -36,10 +36,10 @@ public sealed class WebHostHostedAccountsIntegrationTests
     public async Task Anonymous_visitor_is_redirected_to_the_login_page()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/chart/");
+        var resp = await client.GetAsync("/terminal/");
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.StartsWith("/chart/account/login", resp.Headers.Location!.AbsolutePath);
+        Assert.StartsWith("/terminal/account/login", resp.Headers.Location!.AbsolutePath);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class WebHostHostedAccountsIntegrationTests
         // Accounts:Guests is off by default: a private server's sign-in page must not talk
         // about a guest chart it does not have, even when ?full=1 is typed in.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        foreach (var page in new[] { "/chart/account/login?full=1", "/chart/account/register" })
+        foreach (var page in new[] { "/terminal/account/login?full=1", "/terminal/account/register" })
         {
             var html = await (await client.GetAsync(page)).Content.ReadAsStringAsync();
             Assert.Contains("<form", html);
@@ -60,7 +60,7 @@ public sealed class WebHostHostedAccountsIntegrationTests
     public async Task Login_page_serves_a_form_with_antiforgery_and_security_headers()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/chart/account/login");
+        var resp = await client.GetAsync("/terminal/account/login");
 
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         var html = await resp.Content.ReadAsStringAsync();
@@ -81,12 +81,12 @@ public sealed class WebHostHostedAccountsIntegrationTests
         var resp = await WebHostIntegration.RegisterAsync(client, "reg-happy@example.test", Password, clock: _host.Clock);
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.Equal("/chart/", resp.Headers.Location!.OriginalString);
+        Assert.Equal("/terminal/", resp.Headers.Location!.OriginalString);
         Assert.True(WebHostIntegration.SetsAuthCookie(resp),
             "successful registration must issue the __Host-att.auth session cookie");
 
         // The cookie actually authorizes: an endpoint behind RequireAuthorization serves.
-        var vapid = await client.GetAsync("/chart/push/vapid-public-key");
+        var vapid = await client.GetAsync("/terminal/push/vapid-public-key");
         Assert.Equal(HttpStatusCode.OK, vapid.StatusCode);
         Assert.False(string.IsNullOrWhiteSpace(await vapid.Content.ReadAsStringAsync()));
     }
@@ -145,10 +145,10 @@ public sealed class WebHostHostedAccountsIntegrationTests
         var resp = await WebHostIntegration.LoginAsync(client, "login-happy@example.test", Password);
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.Equal("/chart/", resp.Headers.Location!.OriginalString);
+        Assert.Equal("/terminal/", resp.Headers.Location!.OriginalString);
         Assert.True(WebHostIntegration.SetsAuthCookie(resp));
 
-        var vapid = await client.GetAsync("/chart/push/vapid-public-key");
+        var vapid = await client.GetAsync("/terminal/push/vapid-public-key");
         Assert.Equal(HttpStatusCode.OK, vapid.StatusCode);
     }
 
@@ -156,7 +156,7 @@ public sealed class WebHostHostedAccountsIntegrationTests
     public async Task Login_post_without_an_antiforgery_token_is_rejected()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.PostAsync("/chart/account/login", WebHostIntegration.Form(
+        var resp = await client.PostAsync("/terminal/account/login", WebHostIntegration.Form(
             ("Input.Email", "whoever@example.test"),
             ("Input.Password", Password)));
 
@@ -172,16 +172,16 @@ public sealed class WebHostHostedAccountsIntegrationTests
         var login = await WebHostIntegration.LoginAsync(client, "logout@example.test", Password);
         Assert.Equal(HttpStatusCode.Found, login.StatusCode);
 
-        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/chart/account/logout");
-        var logout = await client.PostAsync("/chart/account/logout", WebHostIntegration.Form(
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/logout");
+        var logout = await client.PostAsync("/terminal/account/logout", WebHostIntegration.Form(
             ("__RequestVerificationToken", token)));
         Assert.Equal(HttpStatusCode.Found, logout.StatusCode);
-        Assert.Equal("/chart/account/login", logout.Headers.Location!.OriginalString);
+        Assert.Equal("/terminal/account/login", logout.Headers.Location!.OriginalString);
 
         // The session is really gone, not just redirected once.
-        var after = await client.GetAsync("/chart/push/vapid-public-key");
+        var after = await client.GetAsync("/terminal/push/vapid-public-key");
         Assert.Equal(HttpStatusCode.Found, after.StatusCode);
-        Assert.StartsWith("/chart/account/login", after.Headers.Location!.AbsolutePath);
+        Assert.StartsWith("/terminal/account/login", after.Headers.Location!.AbsolutePath);
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class WebHostHostedAccountsIntegrationTests
         // not be mapped: no endpoint exists there at all, so an anonymous GET
         // gets a 404 — never the alerts page.
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/chart/alerts/recent");
+        var resp = await client.GetAsync("/terminal/alerts/recent");
 
         Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
         Assert.DoesNotContain("Recent alerts", await resp.Content.ReadAsStringAsync());
@@ -205,7 +205,7 @@ public sealed class WebHostHostedAccountsIntegrationTests
         // so the diagnostics endpoint must not exist (anonymous callers just get
         // the login redirect from the Blazor catch-all, never journal JSON).
         using var client = WebHostIntegration.NewClient(_host.Factory);
-        var resp = await client.GetAsync("/chart/diag/journal");
+        var resp = await client.GetAsync("/terminal/diag/journal");
 
         Assert.NotEqual(HttpStatusCode.OK, resp.StatusCode);
     }
@@ -227,12 +227,12 @@ public sealed class WebHostHostedAccountsIntegrationTests
             using var factory = WebHostIntegration.HostedFactory(root, environment: "Development");
             using var client = WebHostIntegration.NewClient(factory);
 
-            var resp = await client.GetAsync("/chart/diag/journal");
+            var resp = await client.GetAsync("/terminal/diag/journal");
 
             Assert.NotEqual(HttpStatusCode.OK, resp.StatusCode);
             // Cookie auth answers an unauthenticated GET with the login redirect.
             Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-            Assert.StartsWith("/chart/account/login", resp.Headers.Location!.AbsolutePath);
+            Assert.StartsWith("/terminal/account/login", resp.Headers.Location!.AbsolutePath);
         }
         finally
         {

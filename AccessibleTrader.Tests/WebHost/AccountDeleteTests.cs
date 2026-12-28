@@ -67,7 +67,7 @@ public sealed class AccountDeleteTests : IClassFixture<HostedEmailWebHostFixture
             ("DeleteInput.Understands", "true"));
 
         Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
-        Assert.Equal("/chart/account/login", resp.Headers.Location!.OriginalString);
+        Assert.Equal("/terminal/account/login", resp.Headers.Location!.OriginalString);
 
         Assert.Null(await FindByEmailOrNullAsync("delete-me@example.test"));
         Assert.False(Directory.Exists(folder));
@@ -78,7 +78,7 @@ public sealed class AccountDeleteTests : IClassFixture<HostedEmailWebHostFixture
         await Task.Delay(300);
         Assert.False(Directory.Exists(folder));
 
-        var login = await client.GetAsync("/chart/account/login");
+        var login = await client.GetAsync("/terminal/account/login");
         Assert.Contains("Your account has been deleted.",
             await login.Content.ReadAsStringAsync());
 

@@ -55,7 +55,7 @@ public class AccountEmailSenderTests
         var ok = await sender.SendAsync(
             "reader@gmail.com",
             "Reset your Accessible Trader password",
-            "Open https://accessibletrader.com/chart/account/resetpassword?token=" + token);
+            "Open https://accessibletrader.com/terminal/account/resetpassword?token=" + token);
 
         Assert.True(ok);
         Assert.NotNull(delivered);
@@ -118,8 +118,8 @@ public sealed class ForgotPasswordEmailTests : IClassFixture<HostedEmailWebHostF
     private static async Task<HttpResponseMessage> RequestResetAsync(HttpClient client, string email)
     {
         var token = await WebHostIntegration.GetAntiforgeryTokenAsync(
-            client, "/chart/account/forgotpassword");
-        return await client.PostAsync("/chart/account/forgotpassword",
+            client, "/terminal/account/forgotpassword");
+        return await client.PostAsync("/terminal/account/forgotpassword",
             WebHostIntegration.Form(("__RequestVerificationToken", token), ("Input.Email", email)));
     }
 
@@ -139,7 +139,9 @@ public sealed class ForgotPasswordEmailTests : IClassFixture<HostedEmailWebHostF
         var sent = Assert.Single(_host.Email.Snapshot(),
             m => m.To == "mail-real@example.test"
               && m.Subject == "Reset your Accessible Trader password");
-        Assert.Contains("/account/resetpassword?email=mail-real%40example.test&token=", sent.Body);
+        // The fixture sets no Accounts:PublicBaseUrl, as the server does not: the link is the default,
+        // which must be the address the terminal is served at (2.20.0: /terminal, Cody 2026-12-28).
+        Assert.Contains("https://accessibletrader.com/terminal/account/resetpassword?email=mail-real%40example.test&token=", sent.Body);
     }
 
     [Fact]

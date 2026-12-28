@@ -32,7 +32,7 @@ Cody's second round of questions (2026-11-22, the same day) is answered under **
   for the leaderboard; a shared chart shows it as the author.
 - `/terminal/account/status` (`AccountStatusEndpoint`) is the precedent for an anonymous route in the
   terminal service.
-- Guests at `/chart/` (2026-12-26) prove a chart can be used with no account. (The old demo at `/app/` is gone.)
+- Guests at `/terminal/` (2026-12-26) prove a chart can be used with no account. (The old demo at `/app/` is gone.)
 - `DemoPolicy.HostedProviders` lists the data sources the server can fetch for anyone with no
   user key. A shared chart can only use these (see Data).
 

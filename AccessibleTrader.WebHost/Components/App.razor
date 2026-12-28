@@ -18,7 +18,7 @@
     <meta name="terminal-version" content="@AccessibleTrader.WebHost.Services.TerminalVersion.Text" />
     @* The public builds are reverse-proxied under a subpath on the marketing site, so the
        base href (and therefore every relative asset + the /_blazor SignalR endpoint) must
-       live under that prefix: hosted accounts under /chart/. Root
+       live under that prefix: hosted accounts under /terminal/. Root
        otherwise (desktop / local web). Read from the REQUEST's PathBase — the value
        UsePathBase in Program.cs stripped — rather than re-deriving it from the mode, so the
        two cannot disagree and a configured `PathBase` override reaches here too. *@
@@ -131,7 +131,7 @@
             // No HttpContext (never the case for the SSR root document) or no prefix on the
             // request: fall back to the mode's default so a hosted head reached without its
             // prefix still names the prefix it is served under.
-            return Demo.IsHosted ? "/chart/" : "/";
+            return Demo.IsHosted ? "/terminal/" : "/";
         }
     }
 }

@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
-/// <c>/chart/api/markets</c>, which the public markets pages read (docs/MARKETS_SITE_DESIGN.md): hosted
+/// <c>/terminal/api/markets</c>, which the public markets pages read (docs/MARKETS_SITE_DESIGN.md): hosted
 /// only, anonymous, 503 before the first fetch, the saved fetch's words after; and the daily refresh,
 /// which is off unless <c>Markets:Refresh</c> is set and never replaces good figures with a fetch in
 /// which every publisher failed.
@@ -18,7 +18,7 @@ namespace AccessibleTrader.Tests.WebHost;
 [Collection("ProviderCredentialBridge")]
 public sealed class MarketsEndpointTests : IDisposable
 {
-    private const string Url = "/chart/api/markets";
+    private const string Url = "/terminal/api/markets";
     private readonly string _dataRoot = TestTemp.NewDir("att-markets-");
 
     public void Dispose()
