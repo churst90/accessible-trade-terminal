@@ -4,6 +4,7 @@ using AccessibleTrader.Sdk.Enums;
 using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Plugins;
+using Bunit;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -102,5 +103,18 @@ public class BondsMarketTests
         var url = FredProvider.BuildObservationsUrl(
             new MarketDataRequest("Bonds", symbol, "1d"), "k", "d");
         Assert.Contains($"series_id={seriesId}&", url);
+    }
+
+    // FRED's terms of use ask every app that uses its API to carry this exact notice. The Help
+    // dialog is where both the web chart and the desktop app show it; rendered, not read from the
+    // source file, so a notice that is commented out or left unrendered still fails.
+    [Fact]
+    public void Help_CarriesTheNoticeFredsTermsAskFor()
+    {
+        using var h = new Blazor.BlazorTestHarness();
+        var cut = Blazor.ModalCatalog.OpenDialog(h, Blazor.ModalCatalog.Dialog("HelpModal"));
+        var notice = cut.Find("#help-fred-notice").TextContent.Trim();
+        Assert.Equal("This product uses the FRED® API but is not endorsed or certified by the "
+            + "Federal Reserve Bank of St. Louis.", notice);
     }
 }

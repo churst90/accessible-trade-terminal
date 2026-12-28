@@ -484,6 +484,15 @@
                 </table>
             </details>
 
+            @* ── Data sources (FRED's terms ask every app that uses its API to carry this notice;
+               docs/MARKETS_SITE_DESIGN.md, "Sources and their terms") ─── *@
+            <details style="margin-bottom:12px;">
+                <summary style="cursor:pointer; font-weight:700; padding:4px 0;"><h3 style="display:inline; font-size:inherit; font-weight:inherit; margin:0;">Data sources and credits</h3></summary>
+                <p>Each chart's data comes from the provider named with its market and symbol.</p>
+                <p id="help-fred-notice">This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p>
+                <p>Every publisher and its credit is listed on the website's <a href="https://accessibletrader.com/sources">Data sources and credits page</a>.</p>
+            </details>
+
             <div class="modal-footer">
                 <button id="help-close" @onclick="Close" aria-label="Close help dialog">Close</button>
             </div>
