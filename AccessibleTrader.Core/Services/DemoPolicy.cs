@@ -64,7 +64,7 @@ namespace AccessibleTrader.Core.Services
             "Kalshi",
             // Stocks / forex / indices — server-seeded key.
             "Twelve Data",
-            // Economic — server-seeded FRED key.
+            // Economic and Bonds (Treasury yields) — server-seeded FRED key.
             "FRED", "SEC EDGAR",
             // On-chain / derivatives / sentiment — keyless public APIs.
             "CoinGecko", "CoinMetrics", "DefiLlama", "Mempool", "BGeometrics",
@@ -84,7 +84,7 @@ namespace AccessibleTrader.Core.Services
         /// under their per-user directory — the one market that needs no provider at all.
         /// </summary>
         public IReadOnlyList<string> HostedMarkets { get; } =
-            new[] { "Crypto", "Stock", "Forex", "Economic", "OnChain", "Derivatives", "Sentiment", "MyData" };
+            new[] { "Crypto", "Stock", "Forex", "Bonds", "Economic", "OnChain", "Derivatives", "Sentiment", "MyData" };
 
         /// <summary>Whether a live WebSocket stream may be started for the provider. Hosted
         /// allows only the providers with a public stream: asking any other to stream just loops

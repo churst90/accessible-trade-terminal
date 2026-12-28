@@ -360,9 +360,13 @@ namespace AccessibleTrader.Core.Services
                 // plugin mis-declaring SupportedMarkets; MyData has nothing to guard against.
                 bool shapeIsPerSymbol = type == MarketType.MyData;
 
+                // Bonds takes either shape: Interactive Brokers sells bond OHLCV, and FRED
+                // serves the Treasury yield curve as daily single-value lines.
+                bool acceptsBothShapes = type == MarketType.Bonds;
+
                 return Task.FromResult(_providers
                     .Where(p => p.SupportedMarkets.Contains(type))
-                    .Where(p => shapeIsPerSymbol
+                    .Where(p => shapeIsPerSymbol || acceptsBothShapes
                         || (isAnalyticsMarket
                             ? p.DataShape == ProviderDataShape.SingleValueLine
                             : p.DataShape == ProviderDataShape.Ohlcv))
