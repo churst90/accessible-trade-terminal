@@ -269,6 +269,13 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
     on failure), the Fed and ECB feeds (hourly), FRED's five Treasury series on the hosted chart.
   - **Cody hears** `/markets`, `/crypto` and `/news` with H and 1 to 6; Listen's second line is now
     a sine (ask him if it is better).
+  - **Cody decides:** whether the home page's six macro figures become h3s too (the accessibility
+    lead's one finding not applied; now they are cards under "Global macro metrics", so H passes
+    them); and whether the "What changed in the figures" line on `/news` should name the figure
+    in its heading (it does, as a link) or move to `/macro` only.
+  - **Preview only, not a defect:** the home page's broad dollar index (120.00) and `/forex`'s
+    (125.88) differ in the local preview because the sample generator makes up the macro figure;
+    both read the same series in production.
   - **Unverified:** the 23/5 overnight session on holiday evenings (Nasdaq and NYSE Arca's own
     holiday lists not read); Treasury auctions in the bonds Coming up (not built).
   - **Later:** chart deep links (`/chart/?market=&symbol=`) so each page's link opens that market;
