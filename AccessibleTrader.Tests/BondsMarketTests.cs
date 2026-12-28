@@ -116,5 +116,10 @@ public class BondsMarketTests
         var notice = cut.Find("#help-fred-notice").TextContent.Trim();
         Assert.Equal("This product uses the FRED® API but is not endorsed or certified by the "
             + "Federal Reserve Bank of St. Louis.", notice);
+        // The link to every publisher's credit leaves the app, so it says so, as the app's other
+        // browser links do.
+        var sources = cut.Find("a[href='https://accessibletrader.com/sources']");
+        Assert.Equal("Data sources and credits page (opens in browser)", sources.TextContent);
+        Assert.Equal("_blank", sources.GetAttribute("target"));
     }
 }
