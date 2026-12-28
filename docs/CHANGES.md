@@ -52,6 +52,21 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   grid children may now shrink and that heading, its links, the footer's extra text and the copyright line
   break inside long words. Reflow 48 page views ok, focus rings ok (worst 6.18:1). Accessibility lead: no
   must-fix. The calendar's alignment check cannot run until the markets data is on (no tables yet).
+- **The Mac app built on the third try.** GitHub had no Mac runner free for 15 minutes twice ("The job was
+  not acquired by Runner of type hosted"; no GitHub incident posted); the release published the six other
+  downloads each time, and the third re-run built it at 22:21 UTC and re-signed the update manifest with all
+  seven. Checked by hand: the manifest's hashes = SHA256SUMS (7), `openssl` verifies its signature with
+  `ReleaseKey2026` and fails on a one-character change, and the release audit has the same payloads as
+  2.19.0 (35 plugins in each download; no worker in the Mac app, as Apple's rules require).
+- The website's download page went to 2.20.0 (sizes from the release API; all 8 links answer) only once
+  all seven were on the tag, then `latest.json` at 22:30 UTC, last. `llms.txt` has a 2.20.0 paragraph
+  ("ordering with real money is untested in 2.20.0"), and the sitemap's dates for the 8 changed pages.
+- **The download page's pin was broken, found while deciding whether to pin the Mac app to 2.19.0:** a
+  pinned row linked to `...download/v2.19.0/AccessibleTrader-macOS-2.20.0-universal.zip` (the file name
+  kept the page's version; 404), and its `aria-label`, which replaces the link text, never said the
+  version. A pinned row now names its own version's file and says ", version 2.19.0" (rendered with a
+  pinned Mac row before and after; the new link answers). Not needed in the end. Accessibility lead: no
+  must-fix; if a row is ever pinned, also say so in its "What it is" cell.
 
 - **Website: the email list sends** (2026-12-28, on the live server; Cody's go). The Brevo API key is in
   the site's env file (copied from Cody's file, never printed; the old file is kept as

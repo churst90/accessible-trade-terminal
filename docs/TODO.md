@@ -80,6 +80,12 @@ At the release (with Cody's go, together with the VPS):
   right now". After it: the filings' first hour, the stocks `headline`, the day's credits, and
   `node check-calendar-cells.mjs 9333 https://accessibletrader.com/calendar <dir>` (its alignment check
   needs the tables, so it could not run at the deploy).
+- [ ] If a download row is ever pinned to an older version (`'ver'` in `includes/download.php`), add a
+  sentence to its "What it is" cell saying it was not rebuilt for this release (accessibility lead,
+  2026-12-28: the small "v2.19.0" tag is easy to miss).
+- [ ] The release workflow's Mac job gives up after 15 minutes without a runner (twice for 2.20.0); a
+  `macos-15` capacity shortage, not our build. Re-run it (`gh run rerun <id> --failed`) before touching
+  the download page.
 - [ ] Delete the demo leftovers after 2.20.0 has run a day: `/opt/accessible-trader-demo*`,
   `/etc/accessible-trader-demo.env` and `-demo-staging.env`, `/etc/nginx/snippets/demo-app-proxy.conf`.
 - [ ] Cody, signed in before the deploy: still signed in at `/terminal/`; a private window opens Bitcoin
