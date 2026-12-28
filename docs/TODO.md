@@ -290,9 +290,12 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   - **Cody: the address.** It stays `/chart/`; offer `/terminal/` with a 301 from `/chart/`.
   - Which headlines: DECIDED 2026-12-28 (Cody: "use whichever ones fill the requirement"); built,
     see the next item.
-  - **The first live Twelve Data answer** (after the release, with the server's key): check
-    `/chart/api/markets` has `stocks` with a `headline` naming SPY; the hand-made fixtures in
-    `MarketsStocksTests` follow the documentation only. Watch the day's credits (about 27 a check).
+  - **The first live Twelve Data answer:** DONE locally 2026-12-28 18:30 to 18:37 UTC with Cody's key
+    (from his keys folder, env only, never printed), through `MarketsStocksFetcher` itself, 15 s apart:
+    33 of 33 answered, SPY answered, every field the reader needs was there, and the summary read "2 of
+    12 US companies are up", "0 of 4 US index funds are up", "All 6 commodity funds are down so far on
+    28 December 2026" (the natural gas fund down 11.94%). Still to see on the server after the release:
+    `/chart/api/markets` has `stocks` with a `headline`, and the day's credits (33 a check).
   - **Twelve Data's terms:** the free plan is "internal non-display usage"; Cody accepted the risk.
     A paid plan if Twelve Data objects.
   - **Deploy:** `TWELVEDATA_APIKEY` in the terminal's env beside `Markets__Refresh=true`; delete
@@ -313,10 +316,11 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   - **Deploy:** delete `includes/news.php` and `includes/home-headlines.php` on the server.
 - [ ] **Commodities page** (Cody 2026-12-28: "implement the commodities page"; built, CHANGES and
   the design doc's "Commodities page"). Waiting on:
-  - **Cody's review** on the local preview (8154, 8157): `/commodities`, the snapshot's Commodities
-    line, and `/forex` without the gold, silver and oil stories.
-  - **Gold and silver are shown as funds** (GLD, SLV), not their own prices: whether Twelve Data's free
-    plan answers XAU/USD and XAG/USD is unchecked (no key here). If it does, a metals line could lead.
+  - Cody's review: DONE 2026-12-28 ("everything looks great now on the site").
+  - **Gold and silver are shown as funds** (GLD, SLV), not their own prices. Checked live 2026-12-28
+    with Cody's key: the free plan answers spot gold (`XAU/USD`, 3,587.17, "Gold Spot / US Dollar")
+    but refuses spot silver (`XAG/USD`: code 404, "available starting with the Grow or Venture plan").
+    A spot gold line could lead the page for one more credit a check; ask Cody.
   - **Twelve Data credits:** 33 a check (was 27); watch the day's total after the release.
   - The FXStreet split reads only the title, from one day's sample (2026-12-28): a gold story whose
     title says none of the words stays on `/forex`.
@@ -335,8 +339,10 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   query needs fixing. Record each answer as a fixture in place of the hand-made one.
 - [x] Big picture section 7's oil (2026-12-27): `eia-oil`, WTI and Brent, only with `Markets:EiaKey`;
   the key hidden in every error text; the site's heading becomes "The dollar and oil" with oil rows.
-- [ ] **2026-12-28:** the first live EIA answer (with Cody's key from his computer, never printed):
-  record it as `eia_spot.json` in place of the hand-made one, and re-read the EIA's reuse terms.
+- [x] **2026-12-28:** the first live EIA answer (Cody's key, env only, never printed; the answer does not
+  echo it): `MacroReaders.Eia` read 273 WTI and 274 Brent days, latest 22 December 2026 (WTI 86.64,
+  Brent 93.05). Saved outside the repo; still to do: record it as `eia_spot.json` in place of the
+  hand-made fixture, and re-read the EIA's reuse terms.
 - [ ] **Deploy (with the release):** `Markets__EiaKey` in the server's environment, next to
   `Markets__Refresh=true`; without it the dollar table has no oil and nothing else changes.
 - [ ] The Chicago Fed's index in section 6 if it agrees.
