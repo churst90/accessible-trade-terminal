@@ -82,6 +82,18 @@ namespace AccessibleTrader.Core.Services.Headlines
             return list;
         }
 
+        /// <summary>The company's name as the Atom feed gives it ("Apple Inc."), or "" when the feed will
+        /// not parse or has none.</summary>
+        public static string CompanyName(string xml)
+        {
+            try
+            {
+                XNamespace atom = "http://www.w3.org/2005/Atom";
+                return XDocument.Parse(xml).Root?.Element(atom + "company-info")?.Element(atom + "conformed-name")?.Value?.Trim() ?? "";
+            }
+            catch { return ""; }
+        }
+
         /// <summary>The newest <paramref name="max"/> filings in a submissions document's
         /// <c>filings.recent</c> block. Rows that will not parse are skipped.</summary>
         public static IReadOnlyList<EdgarFiling> ParseSubmissions(JObject doc, string ticker, int max)

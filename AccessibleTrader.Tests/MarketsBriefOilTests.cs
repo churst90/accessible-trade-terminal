@@ -98,7 +98,7 @@ public class MarketsBriefOilTests
         var oil = Assert.Single(model.WhatChanged, c => c.LinkText.Contains("crude oil"));
         Assert.Equal("WTI crude oil", oil.LinkText);
         Assert.StartsWith(" rose 5.0% to 71.40 dollars a barrel on ", oil.Rest);
-        Assert.Equal("big-picture#dollar-and-oil", oil.Anchor);
+        Assert.Equal("macro#dollar-and-oil", oil.Anchor);
     }
 
     [Fact]

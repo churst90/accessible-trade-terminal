@@ -30,7 +30,7 @@ public class MarketsBriefModelTests
         var item = Assert.Single(model.WhatChanged);
         Assert.Equal("2026-12-25", item.Date);
         Assert.Equal("The Bank of England cut its Bank Rate", item.LinkText);
-        Assert.Equal("big-picture#central-bank-rates", item.Anchor);
+        Assert.Equal("macro#central-bank-rates", item.Anchor);
         Assert.Null(model.NothingChanged);
 
         // A newer day of figures arrives with no change in it: the cut has gone, and the sentence says since when.

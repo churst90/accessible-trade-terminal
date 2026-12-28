@@ -187,7 +187,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   the server's settings (so no test asks the publishers); add it at the release.
 - [ ] "What changed" for a US release (its actual figure) is not built: the site has no source for the
   actual figures yet (the terminal's come from Kalshi and FRED keys). Decide with the calendar page.
-- [ ] Site pages: home section, `/markets`, `/big-picture`, `/calendar` + `.ics`, `/sources`, nav row;
+- [ ] Site pages: home section, `/markets`, `/macro` (was `/big-picture`), `/calendar` + `.ics`, `/sources`, nav row;
   accessibility lead before and after. In progress in `Github/att-website-prep/markets/prototype/`:
   `/big-picture` (sections 1 to 4 and the dollar reviewed twice, no must-fix left; sections 5 and 6
   built 2026-12-27, reviewed before and after: no must-fix; both should-fixes done) and the home band "Today in
@@ -217,8 +217,10 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Cody: Windows High Contrast check** of the big picture charts and the market icons. Forced colours were only
   emulated in Chrome here.
 - [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
-- [ ] **Deploy (with the release):** the nav item "Markets" (to `/markets`) is set in the live
-  `config.php`, not in the files prepared here.
+- [ ] **Deploy (with the release):** the nav rows Markets (`/markets`) and Macro data (`/macro`)
+  and the site name "Accessible Trader" are in the live DATABASE (`nav_items`, `site_settings`),
+  not `config.php`: `att-website-prep/markets/db/update_nav_and_name.php`, never run (no copy of
+  the database here); run it without `--apply` first and read what it prints.
 - [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed
   the site may show (FRED's website terms not checked) would fill it.
 - [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
@@ -229,10 +231,31 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
   theme, gold on the navy header, footer, CTA bands and skip link; every ring 6.18:1 or more,
   `check-focus-rings.mjs` beside the prototype (8 and 133 failures when sabotaged). Goes live with
   the release (DEPLOY.md step 4). Cody approved the navy ring in the light theme (2026-12-27).
-- [ ] **Home page at 320 px with 200% text scrolls sideways** (454 px in a 305 px window, WCAG
-  1.4.10). Found 2026-12-27; it was so before the review. Fix before claiming full AA reflow.
+- [x] **Home page at 320 px with 200% text scrolls sideways** (454 px in a 305 px window, WCAG
+  1.4.10). Fixed 2026-12-28 without hiding overflow; `check-reflow.mjs` clears 13 pages, both
+  themes, 100% and 200% text.
 - [x] **Account emails' sender name** (Cody, 2026-12-27): stays "Accessible Trader", the domain's
-  name. The site and the morning email page say "Accessible Trade Terminal", the product's name.
+  name. Cody 2026-12-28: the WEBSITE is "Accessible Trader" too (titles end "- Accessible
+  Trader", the morning email page's home link says it); the software is "Accessible Trade
+  Terminal".
+- [ ] **Website rework, product first** (Cody approved every suggestion 2026-12-28; built in the
+  prototype, reviewed by the accessibility lead): home page order, Global macro metrics, Latest
+  company filings, `/macro` (301 from `/big-picture`), `/accessibility`, five feature groups,
+  titles, the Listen hint. Waiting on:
+  - **Cody's review** on the local preview before any push.
+  - **support@accessibletrader.com**: the statement and EDGAR's User-Agent name it, but the site
+    only ever published noreply@. Cody confirms it is a real, read mailbox (the SEC writes there
+    before blocking) or names another.
+  - **The filings live**: never fetched for real (the day's one EDGAR request was the fixture).
+    After the release's first hour, check five lines, each opening its filing, and that `type=10-Q`
+    returns only 10-Qs (assumed, not seen).
+  - **Which screen readers to name** in the statement's testing list: it says Orca on Linux; if
+    Cody tests with NVDA, JAWS or Narrator on Windows, add them; if not, say so under gaps (the
+    FAQ says the terminal is built for them).
+  - `layout.php`'s `<main role="main" aria-label="...">`: the role is redundant and the label
+    repeats the title (accessibility lead, minor, every page; not changed here).
+  - The statement's "Last reviewed" date and gaps list are kept by hand: update them when a gap
+    closes (Windows High Contrast, the Canute and Dot Pad Linux drivers on a device).
 - [ ] **Cody previews the markets site locally** before the release (asked 2026-12-27).
 - [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
   three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with

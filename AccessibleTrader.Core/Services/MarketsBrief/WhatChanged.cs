@@ -68,7 +68,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 yield return new WhatChangedItem(PriorityCentralBank, step.Date,
                     $"{Capitalise(bank.Name)} {verb} its {bank.RateName}",
                     $" by {MarketsWords.Points(step.Size)}, to {to}, on {MarketsWords.ShortDate(step.Date)}.",
-                    "big-picture#central-bank-rates");
+                    "macro#central-bank-rates");
             }
         }
 
@@ -86,7 +86,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     inverted
                         ? $" on {MarketsWords.ShortDate(start)}: short-term rates are now above long-term ones."
                         : $" on {MarketsWords.ShortDate(start)}: long-term rates are above short-term ones again.",
-                    "big-picture#yield-curves");
+                    "macro#yield-curves");
             }
         }
 
@@ -102,7 +102,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 yield return new WhatChangedItem(PriorityOvernight, latest.Date,
                     Capitalise(info.FirstMention),
                     $" {(move < 0 ? "fell" : "rose")} {MarketsWords.Points(move)} to {MarketsWords.Percent(latest.Value)} on {MarketsWords.ShortDate(latest.Date)}.",
-                    "big-picture#overnight-lending");
+                    "macro#overnight-lending");
             }
         }
 
@@ -116,7 +116,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 "US borrowing conditions",
                 $" became {(latest.Value < 0 ? "easier" : "harder")} than average in the week ending {MarketsWords.ShortDate(latest.Date)}, "
                     + $"by the Chicago Fed's measure ({MarketsWords.Level(latest.Value)}).",
-                "big-picture#leading-indicators");
+                "macro#leading-indicators");
         }
 
         private static IEnumerable<WhatChangedItem> PriceMoves(MarketsSnapshot snapshot, DateOnly after)
@@ -138,7 +138,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                     : $" to {MarketsWords.Level(latest.Value)}";
                 yield return new WhatChangedItem(priority, latest.Date, name,
                     $" {(pct < 0 ? "fell" : "rose")} {Math.Abs(pct).ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}%{level} on {MarketsWords.ShortDate(latest.Date)}.",
-                    "big-picture#dollar-and-oil");
+                    "macro#dollar-and-oil");
             }
         }
 

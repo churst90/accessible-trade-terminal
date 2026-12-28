@@ -25,7 +25,7 @@ public class MarketsGlanceTests
         var card = Card("us-10-year", Daily(MacroIds.Us10Y, d => d >= new DateOnly(2026, 6, 1) ? 4.10 : 4.50));
 
         Assert.Equal("US 10-year yield", card.Label);
-        Assert.Equal("big-picture#yield-curves", card.Anchor);
+        Assert.Equal("macro#yield-curves", card.Anchor);
         Assert.Equal("4.10%", card.Figure);
         Assert.Equal("down from 4.50% on 24 December 2025", card.Change);
         Assert.Equal("down", card.Direction);
@@ -54,7 +54,7 @@ public class MarketsGlanceTests
         // "the ... range": said as "down from 4.25% to 4.50%" it is heard as a move from one to the other.
         Assert.Equal("down from the 4.25% to 4.50% range on 24 December 2025", card.Change);
         Assert.Equal("down", card.Direction);
-        Assert.Equal("big-picture#central-bank-rates", card.Anchor);
+        Assert.Equal("macro#central-bank-rates", card.Anchor);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class MarketsGlanceTests
         Assert.Equal("November 2026 figure", card.DateText);
         Assert.Equal(13, card.Points.Count);
         Assert.Equal("2025-11-01", card.Points[0].Date);
-        Assert.Equal("big-picture#bp-inflation", card.Anchor);
+        Assert.Equal("macro#bp-inflation", card.Anchor);
     }
 
     [Fact]

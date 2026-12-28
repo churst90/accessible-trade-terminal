@@ -282,7 +282,7 @@ public class MarketsBriefEconomyTests
         Assert.Equal(WhatChanged.PriorityRelease, item.Priority);
         Assert.Equal("US inflation was 2.7% in the year to November", item.LinkText);
         Assert.Equal(".", item.Rest);   // October's year needs October 2025: no comparison
-        Assert.Equal("big-picture#inflation-jobs-growth", item.Anchor);
+        Assert.Equal("macro#inflation-jobs-growth", item.Anchor);
 
         // With both years: compared.
         var cpi = new MacroSeries(MacroIds.UsCpi, new[]

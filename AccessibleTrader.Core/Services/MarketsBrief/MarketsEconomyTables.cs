@@ -123,7 +123,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         /// </summary>
         public static IEnumerable<WhatChangedItem> Releases(MarketsSnapshot snapshot, DateOnly after, IEnumerable<MarketEvent>? usEvents = null)
         {
-            const string anchor = "big-picture#inflation-jobs-growth";
+            const string anchor = "macro#inflation-jobs-growth";
             foreach (var e in UsEvents(usEvents).Where(e => e.Date > after && e.Date <= snapshot.Day))
             {
                 var month = new DateOnly(e.Date.Year, e.Date.Month, 1).AddMonths(-1);

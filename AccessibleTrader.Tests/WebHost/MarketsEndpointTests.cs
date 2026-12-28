@@ -40,7 +40,10 @@ public sealed class MarketsEndpointTests : IDisposable
         var before = await client.GetAsync(Url);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, before.StatusCode);
         using (var doc = JsonDocument.Parse(await before.Content.ReadAsStringAsync()))
+        {
             Assert.False(doc.RootElement.GetProperty("available").GetBoolean());
+            Assert.Equal(0, doc.RootElement.GetProperty("filings").GetArrayLength());
+        }
 
         var store = hosted.Services.GetRequiredService<MarketsBriefStore>();
         Assert.StartsWith(Path.GetFullPath(_dataRoot), Path.GetFullPath(store.Path));
@@ -106,6 +109,7 @@ public sealed class MarketsEndpointTests : IDisposable
                     new HttpClient(new Recording(asked, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)))))
             .WithWebHostBuilder(b => b.UseSetting("Markets:Refresh", "true").UseSetting("Markets:EiaKey", "config-key"));
         var refresh = Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsRefreshService>());
+        Assert.Single(on.Services.GetServices<IHostedService>().OfType<MarketsFilingsService>());
         await refresh.RefreshOnceAsync(CancellationToken.None);
         lock (asked) Assert.Contains(asked, u => u.Host == "api.eia.gov" && u.Query.Contains("api_key=config-key"));
     }
@@ -186,6 +190,63 @@ public sealed class MarketsEndpointTests : IDisposable
         await keyless.RefreshOnceAsync(CancellationToken.None);
         Assert.NotEmpty(asked);
         Assert.DoesNotContain(asked, u => u.Host == "api.eia.gov");
+    }
+
+    private static MarketsFiling Line(string ticker, int day) => new(ticker, ticker, ticker + "'s quarterly report",
+        "https://www.sec.gov/Archives/" + ticker, new DateTime(2026, 12, day, 21, 0, 0, DateTimeKind.Utc), $"2026-12-{day:D2}", $"{day} December");
+
+    [Fact]
+    public async Task The_company_filings_go_out_beside_the_figures_newest_five_and_before_the_first_fetch_too()
+    {
+        using var bridges = new PluginBridgeScope();
+        using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
+        using var client = WebHostIntegration.NewClient(hosted);
+        var filings = hosted.Services.GetRequiredService<MarketsFilingsStore>();
+        Assert.StartsWith(Path.GetFullPath(_dataRoot), Path.GetFullPath(filings.Path));
+        filings.Save(new MarketsFilingsStore.Saved(DateTime.UtcNow, Enumerable.Range(1, 7).Select(d => Line("T" + d, d)).ToList()));
+
+        foreach (bool figures in new[] { false, true })
+        {
+            if (figures) hosted.Services.GetRequiredService<MarketsBriefStore>().Save(Saved(DateOnly.FromDateTime(DateTime.UtcNow)));
+            using var doc = JsonDocument.Parse(await (await client.GetAsync(Url)).Content.ReadAsStringAsync());
+            Assert.Equal(figures, doc.RootElement.GetProperty("available").GetBoolean());
+            var lines = doc.RootElement.GetProperty("filings").EnumerateArray().ToList();
+            Assert.Equal(new[] { "T7", "T6", "T5", "T4", "T3" }, lines.Select(l => l.GetProperty("ticker").GetString()));
+            Assert.Equal("T7's quarterly report", lines[0].GetProperty("link").GetString());
+            Assert.Equal("https://www.sec.gov/Archives/T7", lines[0].GetProperty("url").GetString());
+            Assert.Equal("2026-12-07", lines[0].GetProperty("filed").GetString());
+            Assert.Equal("7 December", lines[0].GetProperty("filedWords").GetString());
+        }
+
+        // A restart reads the saved list back; a damaged file is no list, not a crash.
+        Assert.Equal(7, new MarketsFilingsStore(filings.Path).Current!.Filings.Count);
+        File.WriteAllText(filings.Path, "{ not json");
+        Assert.Null(new MarketsFilingsStore(filings.Path).Current);
+        Assert.Empty(new MarketsFilingsStore(filings.Path).Shown);
+    }
+
+    [Fact]
+    public async Task A_filings_check_in_which_EDGAR_answered_nothing_keeps_the_list_and_its_time()
+    {
+        var store = new MarketsFilingsStore(Path.Combine(_dataRoot, "Markets", "filings.json"));
+        var then = new DateTime(2026, 12, 27, 10, 0, 0, DateTimeKind.Utc);
+        store.Save(new MarketsFilingsStore.Saved(then, new[] { Line("AAPL", 23) }));
+        var now = then.AddHours(2);
+        var apple = new[] { MarketsFilings.Companies[0] };
+
+        var down = new MarketsFilingsService(store, new HttpClient(new Answer(HttpStatusCode.ServiceUnavailable)),
+            NullLogger<MarketsFilingsService>.Instance, () => now);
+        Assert.False(await down.RefreshOnceAsync(CancellationToken.None, apple, (_, _) => Task.CompletedTask));
+        Assert.Equal(then, store.Current!.CheckedUtc);
+        Assert.Equal("AAPL's quarterly report", Assert.Single(store.Current.Filings).Link);
+
+        // EDGAR answering with nothing new: the time moves on, the old line stays.
+        var up = new MarketsFilingsService(store, new HttpClient(new Answer(HttpStatusCode.OK,
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "edgar_aapl_atom_2026-11-20.xml")))),
+            NullLogger<MarketsFilingsService>.Instance, () => now);
+        Assert.True(await up.RefreshOnceAsync(CancellationToken.None, apple, (_, _) => Task.CompletedTask));
+        Assert.Equal(now, new MarketsFilingsStore(store.Path).Current!.CheckedUtc);
+        Assert.Equal("AAPL's quarterly report", Assert.Single(store.Current!.Filings).Link);
     }
 
     private sealed class Recording(List<Uri> asked, Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler

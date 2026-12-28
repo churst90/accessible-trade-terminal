@@ -423,6 +423,15 @@ if (hostMode == HostMode.Hosted)
                 ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
             sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsRefreshService>>(),
             eiaKey: builder.Configuration["Markets:EiaKey"]));
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.MarketsFilingsStore(Path.Combine(
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.InstancePaths>().Paths.AppDataDirectory, "Markets", "filings.json")));
+    // The home page's company filings, from EDGAR every hour, on the same switch.
+    if (builder.Configuration.GetValue<bool>("Markets:Refresh"))
+        builder.Services.AddHostedService(sp => new AccessibleTrader.WebHost.Services.MarketsFilingsService(
+            sp.GetRequiredService<AccessibleTrader.WebHost.Services.MarketsFilingsStore>(),
+            sp.GetKeyedService<HttpClient>(AccessibleTrader.WebHost.Services.MarketsRefreshService.HttpClientKey)
+                ?? new HttpClient { Timeout = AccessibleTrader.WebHost.Services.MarketsRefreshService.RequestTimeout },
+            sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.MarketsFilingsService>>()));
 }
 
 var app = builder.Build();

@@ -47,7 +47,7 @@ public class MarketsBriefWordingTests
         var item = Assert.Single(WhatChanged.Since(s, new DateOnly(2026, 12, 17)));
         Assert.Equal("US borrowing conditions", item.LinkText);
         Assert.Equal(" became easier than average in the week ending 18 December, by the Chicago Fed's measure (minus 0.12).", item.Rest);
-        Assert.Equal("big-picture#leading-indicators", item.Anchor);
+        Assert.Equal("macro#leading-indicators", item.Anchor);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class MarketsBriefWordingTests
             },
             items.Select(i => i.Sentence));
         Assert.Equal("The Federal Reserve cut its federal funds target range", items[0].LinkText);
-        Assert.Equal("big-picture#central-bank-rates", items[0].Anchor);
+        Assert.Equal("macro#central-bank-rates", items[0].Anchor);
     }
 
     [Fact]

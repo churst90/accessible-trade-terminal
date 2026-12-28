@@ -36,11 +36,11 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         public static IReadOnlyList<MarketsGlanceCard> Build(MarketsSnapshot snapshot) => new[]
         {
             PolicyRate(snapshot),
-            Daily("us-10-year", "US 10-year yield", "big-picture#yield-curves", snapshot.Get(MacroIds.Us10Y), _ => 0.5, v => MarketsWords.Percent(v)),
-            Monthly("us-inflation", "US inflation", "big-picture#bp-inflation", snapshot.Get(MacroIds.UsCpi), Inflation),
-            Monthly("us-unemployment", "US unemployment", "big-picture#bp-jobs", snapshot.Get(MacroIds.UsUnemployment), (s, m) => At(s, m)),
-            Daily("oil", "Oil (Brent)", "big-picture#dollar-and-oil", snapshot.Get(MacroIds.Brent), v => 0.15 * v, v => MarketsWords.Dollars(v) + " a barrel"),
-            Daily("dollar", "The dollar (broad index)", "big-picture#dollar-and-oil", snapshot.Get(MacroIds.DollarBroad), v => 0.04 * v, v => MarketsWords.Level(v)),
+            Daily("us-10-year", "US 10-year yield", "macro#yield-curves", snapshot.Get(MacroIds.Us10Y), _ => 0.5, v => MarketsWords.Percent(v)),
+            Monthly("us-inflation", "US inflation", "macro#bp-inflation", snapshot.Get(MacroIds.UsCpi), Inflation),
+            Monthly("us-unemployment", "US unemployment", "macro#bp-jobs", snapshot.Get(MacroIds.UsUnemployment), (s, m) => At(s, m)),
+            Daily("oil", "Oil (Brent)", "macro#dollar-and-oil", snapshot.Get(MacroIds.Brent), v => 0.15 * v, v => MarketsWords.Dollars(v) + " a barrel"),
+            Daily("dollar", "The dollar (broad index)", "macro#dollar-and-oil", snapshot.Get(MacroIds.DollarBroad), v => 0.04 * v, v => MarketsWords.Level(v)),
         };
 
         /// <summary>A monthly percentage's sparkline stands for at least one percentage point.</summary>
@@ -59,7 +59,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
                 ? $"{MarketsWords.Percent(bottom.Value)} to {MarketsWords.Percent(top.Value)}"
                 : MarketsWords.Percent(top.Value);
             string Then(MacroPoint top) => lower?.OnOrBefore(top.Date) is not null ? $"the {Range(top)} range" : Range(top);
-            return Daily("us-policy-rate", "US policy rate", "big-picture#central-bank-rates", upper, _ => 0.5, null, Range, Then, step: true);
+            return Daily("us-policy-rate", "US policy rate", "macro#central-bank-rates", upper, _ => 0.5, null, Range, Then, step: true);
         }
 
         private static MarketsGlanceCard Daily(string id, string label, string anchor, MacroSeries? series,

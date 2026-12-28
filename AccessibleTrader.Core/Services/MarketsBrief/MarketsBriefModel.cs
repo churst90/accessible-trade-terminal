@@ -17,7 +17,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         string FullName, string What, string? TermsUrl);
 
     /// <summary>
-    /// The credit lines printed under each big-picture table, in a fixed order: only publishers whose
+    /// The credit lines printed under each macro data table, in a fixed order: only publishers whose
     /// figures are shown (today's or kept from an earlier day), so a table never credits figures it is
     /// not showing, nor shows figures uncredited.
     /// </summary>

@@ -85,7 +85,9 @@ colon, never a dash); then the home band's include itself (no drift); then h2 **
 markets** with "See the big picture", "Full economic calendar" and "Data sources and credits". No
 "On this page" list: the page is short. The nav item **Markets** goes to `/markets` once deployed.
 
-### The big picture (`/big-picture`)
+### Macro data (`/macro`, was the big picture at `/big-picture`)
+
+**Renamed 2026-12-28 (Cody: he did not like "big picture").** The page is "Macro data", title "Bonds, yields, inflation and leading indicators: US and global macro data - Accessible Trader". `/big-picture` answers 301 to `/macro` and the browser keeps the fragment; every section id stays, the `bp-` ones included. The three sentences keep their wording rules below.
 
 Global economic conditions, the biggest leading indicators in Cody's view. Fixed headings:
 
@@ -431,6 +433,9 @@ Board's LEI. Their terms forbid it or require a licence.
   exists, oil until `Markets__EiaKey` is set.
 
 ### Home page, new order
+
+**Replaced 2026-12-28 (Cody approved every suggestion; see "Product first, 2026-12-28" below).**
+The order below is kept as the record of the 2026-12-27 version.
 
 1. **Hero, shorter.** The heading stays. The paragraph under it says what the site is for: economic
    and financial figures, and a charting and trading terminal, built from the first line to be used
@@ -783,6 +788,48 @@ sentences are built in C# like every other sentence on the site, so the PHP only
 7. The email, once Cody adds the Brevo key and the postal address.
 8. Strategy Lab: how much each leading indicator actually led markets; a research page.
 
+### Product first (Cody, 2026-12-28)
+
+Cody's notes on the 2026-12-27 home page: the old h1 "sounds out of touch"; accessibility should be
+done, not talked about (about 80% product, 20% accessibility); "WE follow PROPER WCAG and ADA
+guidelines AND we can STILL make our shit look good too"; less text; no "big picture". Decided:
+
+- **Names.** The website, domain and emails are "Accessible Trader"; the software is "Accessible
+  Trade Terminal". Titles put the site name LAST: "<page> - Accessible Trader"; the home page's is
+  "Live charts, trading and macro data - Accessible Trader".
+- **Home page, in order.** (1) Hero: "Serious market tools, without compromise", one paragraph
+  ending "Built to WCAG 2.2 AA, and it still looks like a terminal should." ("Fully accessible"
+  dropped: a claim, not a description), Open the chart first, then Download, the screenshot.
+  (2) **Global macro metrics**: the six cards, What changed and Coming up side by side, no legend
+  for the dots, "See all macro data". (3) **Latest company filings** (below). (4) **Features**: five
+  groups (Chart, Analyze, Script and test, Trade, Stay informed), each an h3 in a card, the audio
+  tour kept as `#demo`. (5) **Why it exists**: Cody's paragraph, "How it started" folded.
+  (6) **Accessibility**: two sentences and a link to `/accessibility`. (7) Account, leaderboard,
+  FAQ, email list as before. The stat band is gone.
+- **Latest company filings.** Five lines, one per company, newest first, from SEC EDGAR: the link
+  is "Apple's quarterly report", then ", filed 23 December" (New York's date) as plain text; the
+  credit "From SEC EDGAR (sec.gov), checked every hour." Cody asked whether it could rotate: no
+  carousel and no live region (moving content fails 2.2.2 unless it can be paused, and a rotating
+  list is read half-way through by a screen reader); a static list rebuilt every hour gives the
+  same freshness. Forms: 10-K, 10-Q and the 8-Ks that carry news (earnings first, then
+  bankruptcy, restatement, cyber incident, change in control, deals, write-down, auditor change,
+  listing notice, leadership change). 25 large companies; a feed is used only under the company's
+  own EDGAR name. One request a second with a contact User-Agent, every hour, only with
+  `Markets:Refresh`.
+- **Accessibility statement** at `/accessibility`: WCAG 2.2 AA linked to the W3C; the ADA named
+  with no legal claim; how it is tested (by hand with a screen reader and a braille display,
+  scripted checks, the app's tests, an independent review of each new page); known gaps; how to
+  report a problem (the contact form with no CAPTCHA, or email, a reply aimed for within five
+  working days); "For teachers and vocational rehabilitation counselors" as its own section. Never
+  "100%".
+- **Navigation.** Home, Markets, Macro data, Features, Chart, Download, Docs, FAQ, then the account
+  links; the footer adds Markets, Macro data and Accessibility.
+- **Tone.** Product words first; "in words", "Today in words" and "with screen readers" dropped
+  from headings and leads. Listen keeps its name; its description starts "Sound plays only when you
+  press Listen." The market pages stay as they are.
+- **Reflow.** 320 px with 200% text must not scroll sideways, fixed without `overflow-x: hidden`,
+  and kept by `check-reflow.mjs`.
+
 ## Open questions for Cody
 
 None blocking; the pages are built with the sources that need no permission. For him to do:
@@ -823,3 +870,19 @@ None blocking; the pages are built with the sources that need no permission. For
   passed. Focus is not hidden: the header is not sticky, and no focusable in a table sits under a
   sticky cell at 320 px. Still open: the home page at 320 px with 200% text is 454 px wide in a
   305 px window (it was before the review too; WCAG 1.4.10).
+- 2026-12-28 (product first, Cody approved): names, home order, Global macro metrics, Latest company
+  filings (`MarketsFilings`, 18 sabotages red in Debug and Release), `/macro` with the 301,
+  `/accessibility`, five feature groups, titles, the Listen hint, and reflow at 320 px with 200%
+  text (`check-reflow.mjs`, 52 views clear). Accessibility lead's after review (read from code): no
+  critical or serious findings. Applied: the Why paragraph no longer claims "every accessibility
+  standard" ("fully usable without sight"); the statement says the Chrome checks run before each
+  release of these pages (not "on every change": they are run by hand), names Orca on Linux, and
+  says the courts and the DOJ "have pointed to" WCAG; "Every control works from the keyboard" (was
+  "has a keyboard shortcut"); `role="list"` on the "On this page" lists; the middle dots between
+  links hidden from screen readers; "Read the story" under the "How it started" heading (it said
+  the heading twice); the global wrap rule is `break-word`, not `anywhere`, so it cannot shrink a
+  flex or grid item's narrowest width (reflow still clears all 52 views; with the rule removed
+  /sources, /accessibility and /features overflow). Kept on purpose: the hero's "Built to WCAG 2.2
+  AA, and it still looks like a terminal should" (Cody's own point) and the teachers section in the
+  statement (Cody asked for it there). Not done: `role="main"` and the `aria-label` on `<main>`
+  in `layout.php` (every page, not this change), and fewer named regions on the home page.

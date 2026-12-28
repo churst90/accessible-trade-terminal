@@ -175,8 +175,11 @@ public sealed class MarketsAccountEndpointTests : IClassFixture<HostedWebHostFix
         // A Follow button's market is ticked on the email page.
         await FollowAsync(client, "forex", "yes");
         string page = await (await client.GetAsync(EmailUrl)).Content.ReadAsStringAsync();
-        Assert.Contains("<a href=\"/\">Back to Accessible Trade Terminal</a>", page);
-        Assert.DoesNotContain("Accessible Trader<", page);
+        // The website is Accessible Trader; Accessible Trade Terminal is the app (Cody, 2026-12-28).
+        Assert.Contains("<a href=\"/\">Back to Accessible Trader</a>", page);
+        Assert.DoesNotContain("Back to Accessible Trade Terminal", page);
+        Assert.Contains("The macro summary, in three sentences</label>", page);
+        Assert.DoesNotContain("The big picture</label>", page);
         Assert.Matches("id=\"market-forex\"[^>]*checked", page);
         Assert.DoesNotMatch("id=\"market-bonds\"[^>]*checked", page);
 

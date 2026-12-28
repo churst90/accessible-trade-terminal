@@ -12,7 +12,8 @@ Nothing here has been heard by Cody yet; each item passed its tests.
 
 - **The Fed's last 2027 meeting is on 17 November, not 8 December.** The Fed moved it; the release
   calendar (Alt+E), the chart markers and the alerts now use the Fed's current list.
-- **Markets pages on the website, free and without an account.** The big picture page says where
+- **Markets pages on the website, free and without an account.** The **Macro data** page
+  (`/macro`; old links to the big picture page still arrive there) says where
   interest rates and lending stand around the world, in three plain sentences and then in tables:
   eight central banks' rates and their next decision, overnight lending rates, two-year and ten-year
   government bond yields, inflation, jobs and growth in the US and the euro area with when the next
@@ -22,10 +23,15 @@ Nothing here has been heard by Cody yet; each item passed its tests.
   comes straight from its publisher, and the sources page credits each one. A page for each of
   stocks, crypto, forex, bonds and indices says what that market is, whether it is open now and when
   it next opens or closes for a holiday, the latest bond yields or euro exchange rates in words, what
-  moves it, and which venues the app can trade it with. The home page now opens with what the site
-  is for, then today's markets in three sentences and **Markets at a glance**: six figures (the US
-  policy rate, the 10-year yield, inflation, unemployment, oil and the dollar), each with its change
-  over the year in words and a small line for those who can see it. The big picture page has three
+  moves it, and which venues the app can trade it with. The home page now opens with the chart and
+  the download, then **Global macro metrics**: six figures (the US policy rate, the 10-year yield,
+  inflation, unemployment, oil and the dollar), each with its change over the year and a small line
+  for those who can see it, with what changed and what is coming up. **Latest company filings**
+  lists the five newest reports and news filings from 25 large companies (Apple, Microsoft, Nvidia
+  and others), each linking the filing on the SEC's site, checked every hour. The website is now
+  called Accessible Trader, after its address; the app keeps its name. A new accessibility
+  statement says how the site and the app are tested, what is known to be missing, and how to tell
+  us about a problem. The Macro data page has three
   charts (oil prices, the gap between 10-year and 2-year yields, and central bank rates), each said
   in a sentence, with its weekly figures in a table you can open, and a Listen button that plays it
   as rising and falling pitch when you press it. The figures update themselves once a day. For

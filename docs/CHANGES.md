@@ -4,6 +4,47 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Website rework, product first** (2026-12-28, Cody's choices): the site, its titles and emails
+  are "Accessible Trader" (the domain's name); the software stays "Accessible Trade Terminal". Every
+  page title now ends "- Accessible Trader". The home page opens with "Serious market tools,
+  without compromise", Open the chart before Download, then **Global macro metrics** (the six
+  cards, What changed and Coming up), **Latest company filings**, the features in five groups
+  (Chart, Analyze, Script and test, Trade, Stay informed), Why it exists and a short Accessibility
+  section. The big picture page is now **Macro data** at `/macro`; `/big-picture` (with or without
+  a slash or a query) answers 301 and the browser keeps the `#fragment`, so old links and every
+  section id still work. A new **accessibility statement** at `/accessibility` (WCAG 2.2 AA, how
+  it is tested, known gaps, how to report a problem, a section for teachers and rehabilitation
+  counselors); the footer links it with Markets and Macro data. The Listen button's description
+  now begins "Sound plays only when you press Listen." The morning email page's home link says
+  "Back to Accessible Trader" and its summary choice says "The macro summary, in three sentences".
+
+  **Latest company filings** (`MarketsFilings`, `MarketsFilingsFetcher`, `MarketsFilingsService`,
+  `MarketsFilingsStore`): the newest annual and quarterly reports and news 8-Ks (earnings,
+  bankruptcy, restatement, cyber incident, change in control, deals, write-downs, auditor change,
+  listing notice, leadership change) of 25 large companies, one line per company, five lines,
+  newest first: "Apple's quarterly report, filed 23 December" with New York's date, linking the
+  filing on sec.gov. A static list rebuilt every hour, no carousel and no live region. One EDGAR
+  request a second with a contact User-Agent; a feed under another company's name is never used;
+  a failed company keeps its old line; a check in which EDGAR answered nothing keeps the saved list
+  and its time. Only with `Markets:Refresh=true`. 12 filings tests and 2 endpoint tests; 18 sabotages
+  red in Debug and Release.
+  NOT yet tried against the live EDGAR (one request a day was the budget while building), so the
+  `type=` filter giving only that form is assumed.
+
+  The home page at 320 px with 200% text no longer scrolls sideways (it was 454 px in a 305 px
+  window, WCAG 1.4.10): long words wrap in headings and text (`overflow-wrap: break-word`, not in tables), the macro bar
+  values and the line charts' end labels stack under the chart when it is narrow for its text
+  size (container queries, so they follow the text size, not the screen), with no
+  `overflow-x: hidden` on the page. `check-reflow.mjs` beside the prototype checks 13 pages at
+  320 px in both themes at 100% and 200% text (52 views, all clear) and fails if the page hides
+  its overflow. The focus-ring check now presses Tab once per page, since a fresh browser
+  matches `:focus-visible` on scripted focus only after a key; it covers `/macro`,
+  `/accessibility` and `/features` too. The accessibility lead's after review found nothing
+  critical or serious; its wording and list fixes are applied (design doc, Progress). Site files are prepared in
+  `att-website-prep/markets/` (DEPLOY.md); the nav's Markets and Macro data rows and the site
+  name are in the live database, set at release by `db/update_nav_and_name.php` (never run yet:
+  it prints first and writes only with `--apply`).
+
 - **Markets site review fixes** (2026-12-27): the light theme's keyboard focus ring was the
   gold accent, 2.12:1 to 2.44:1 on the pale page grounds, so the global `:focus-visible` outline is
   `--brand-primary` in the light theme (13.08:1 or more on `--bg`, `--surface` and
