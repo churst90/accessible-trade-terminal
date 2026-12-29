@@ -78,10 +78,8 @@ At the release (with Cody's go, together with the VPS):
 - [ ] Open the five live filings and check that EDGAR's `type=10-Q` list holds only 10-Qs (needs SEC
   requests; not done on 2026-12-28, whose one request was used). Watch the first trading day's Twelve
   Data credits (expected 230 to 270 of 800).
-- [ ] **The audio tour is removed** from the website copy (Cody 2026-12-28: "remove the 3 minute audio
-  tour I don't like it"; home page block, the features page's "Listen to the audio tour" link, its
-  styles). Goes live with the next release; at that deploy also move the live
-  `/audio/sonification-tour.mp3` into the release's backups so its address stops answering.
+- [x] **The audio tour is removed**, live 2026-12-29 02:23 UTC with the MP3 taken down (CHANGES,
+  Unreleased).
 - [ ] If a download row is ever pinned to an older version (`'ver'` in `includes/download.php`), add a
   sentence to its "What it is" cell saying it was not rebuilt for this release (accessibility lead,
   2026-12-28: the small "v2.19.0" tag is easy to miss).
