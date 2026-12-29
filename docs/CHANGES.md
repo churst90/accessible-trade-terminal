@@ -15,8 +15,7 @@ page itself forwards to /download) now reads "Try the terminal". Put live on Cod
 update the site, clean up and remove the mp3"), outside a release: the three PHP files copied, the same
 three CSS edits made to the live `style.css` (its theme block is regenerated on the server, so the
 prototype's copy was not used), and `/audio/sonification-tour.mp3` moved to
-`~/backups/tour-removal-20261229-0223/` with the empty `audio/` folder removed; its address answers 404. The live site keeps it until the next
-release's deploy, which also takes the MP3 down.
+`~/backups/tour-removal-20261229-0223/` with the empty `audio/` folder removed; its address answers 404.
 
 ## [2.20.0] — 2026-12-28
 
