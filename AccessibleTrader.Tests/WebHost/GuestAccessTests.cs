@@ -147,8 +147,87 @@ public class GuestAccessTests
 
         var ctx = Get("/s/AbCdEfGhIjKlMnOpQrStUv");
         Assert.False(await Run(guests, ctx, hub));
-        Assert.Equal("/terminal/account/login?full=1&returnUrl=%2Fs%2FAbCdEfGhIjKlMnOpQrStUv",
+        Assert.Equal("/terminal/account/login?full=1&returnUrl=%2Fterminal%2Fs%2FAbCdEfGhIjKlMnOpQrStUv",
             ctx.Response.Headers.Location.ToString());
+    }
+
+    private static string CookieOf(HttpContext ctx) =>
+        GuestCookie.Parse(ctx.Response.Headers.SetCookie.ToString().Split(';')[0][(GuestCookie.Name.Length + 1)..])!;
+
+    [Fact]
+    public async Task Someone_who_came_in_on_a_shared_link_takes_no_guest_place()
+    {
+        // Cody 2026-12-29: "shared chart guest viewers should NOT count towards the limit.
+        // they're simply viewing so no limit is fine."
+        var guests = Sessions(max: 1);
+        var (hub, link) = OneShare();
+        var viewer = Get("/s/" + link);
+        Assert.True(await Run(guests, viewer, hub));
+        string id = CookieOf(viewer);
+        guests.Opened(id);
+        Assert.Equal(0, guests.LiveCount);
+
+        var other = Get("/");
+        Assert.True(await Run(guests, other, hub));          // the one guest place is still free
+        guests.Opened(CookieOf(other));
+        Assert.Equal(1, guests.LiveCount);
+
+        Assert.True(await Run(guests, Get("/s/" + link, cookie: id), hub));   // a reload of the link
+        Assert.Equal(1, guests.LiveCount);
+    }
+
+    [Fact]
+    public async Task A_viewer_who_opens_the_chart_itself_needs_a_free_place_and_then_takes_it()
+    {
+        var guests = Sessions(max: 1);
+        var (hub, link) = OneShare();
+        var viewer = Get("/s/" + link);
+        Assert.True(await Run(guests, viewer, hub));
+        string id = CookieOf(viewer);
+        guests.Opened(id);
+
+        string someone = GuestCookie.NewId();
+        guests.Opened(someone);
+        Assert.False(await Run(guests, Get("/", cookie: id), hub));    // full: the link was not a place
+        guests.Closed(someone, DateTime.UtcNow);
+
+        Assert.True(await Run(guests, Get("/", cookie: id), hub));
+        Assert.Equal(1, guests.LiveCount);
+        Assert.False(await Run(guests, Get("/"), hub));
+    }
+
+    [Fact]
+    public async Task A_guest_in_a_place_who_opens_a_shared_link_keeps_the_place()
+    {
+        var guests = Sessions(max: 1);
+        var (hub, link) = OneShare();
+        string id = GuestCookie.NewId();
+        Assert.True(await Run(guests, Get("/", cookie: id), hub));
+        guests.Opened(id);
+
+        Assert.True(await Run(guests, Get("/s/" + link, cookie: id), hub));
+        guests.Opened(id);
+        Assert.Equal(1, guests.LiveCount);
+        Assert.False(await Run(guests, Get("/"), hub));
+    }
+
+    [Fact]
+    public void A_shared_link_mark_is_dropped_only_with_no_tab_open_five_minutes_on()
+    {
+        var (guests, sweeper, _) = Sweep();
+        var t0 = DateTime.UtcNow;
+        string open = GuestCookie.NewId(), gone = GuestCookie.NewId(), soon = GuestCookie.NewId();
+        guests.Viewing(open, t0);
+        guests.Viewing(gone, t0);
+        guests.Viewing(soon, t0.AddMinutes(6));
+        guests.Opened(open);
+
+        sweeper.SweepOnce(t0.AddMinutes(10));
+
+        guests.Opened(soon);
+        Assert.Equal(0, guests.LiveCount);         // still viewing, and opened 4 minutes ago
+        guests.Opened(gone);
+        Assert.Equal(1, guests.LiveCount);         // its mark went; a tab opened without the link takes a place
     }
 
     [Fact]

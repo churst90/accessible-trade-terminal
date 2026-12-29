@@ -207,7 +207,7 @@ namespace AccessibleTrader.WebHost.Account
             {
                 "/account/login" or "/account/loginwith2fa" or "/account/loginwithrecovery"
                     => _sso.LoginRedirect(SsoReturnPolicy.LocalReturn(
-                        http.Request.Query["returnUrl"].FirstOrDefault(), http.Request.PathBase)),
+                        http.Request.Query["returnUrl"].FirstOrDefault(), http.Request.PathBase), GuestsFull(http)),
                 "/account/register" => _sso.RegisterRedirect(),
                 "/account/logout" => _sso.LogoutRedirect(),
                 "/account/forgotpassword" or "/account/resetpassword"
@@ -226,5 +226,11 @@ namespace AccessibleTrader.WebHost.Account
         }
 
         public void OnPageHandlerExecuted(PageHandlerExecutedContext context) { }
+
+        // The guest gate sends ?full=1; like the terminal's own sign-in page, only a server with
+        // guests on passes it on, so typing it in elsewhere says nothing about a guest chart.
+        private static string? GuestsFull(HttpContext http) =>
+            http.Request.Query["full"] == "1" && http.RequestServices.GetService(typeof(GuestSessions)) != null
+                ? SsoOptions.GuestFullReason : null;
     }
 }

@@ -144,6 +144,28 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     }
 
     [Fact]
+    public async Task Signing_in_from_a_shared_link_turned_away_when_full_lands_back_on_that_link()
+    {
+        // The gate's return address once lacked /terminal: the local sign-in then sent the
+        // visitor to /s/<link> outside the terminal, and the central one dropped it for the home.
+        using var full = _host.Factory.WithWebHostBuilder(b => b.UseSetting("Accounts:MaxGuests", "0"));
+        await WebHostIntegration.SeedUserAsync(full, "full-link@example.test", "Correct-horse-9");
+        using var client = WebHostIntegration.NewClient(full);
+
+        var turned = await client.GetAsync("/terminal/s/AbCdEfGhIjKlMnOpQrStUv");
+        string login = turned.Headers.Location!.OriginalString;
+        Assert.StartsWith("/terminal/account/login?full=1&returnUrl=", login);
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, login);
+        var signedIn = await client.PostAsync(login, WebHostIntegration.Form(
+            ("__RequestVerificationToken", token),
+            ("Input.Email", "full-link@example.test"),
+            ("Input.Password", "Correct-horse-9")));
+
+        Assert.True(WebHostIntegration.SetsAuthCookie(signedIn), "the sign-in did not succeed");
+        Assert.Equal("/terminal/s/AbCdEfGhIjKlMnOpQrStUv", signedIn.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
     public async Task A_failed_sign_in_from_the_full_page_opens_on_its_error_not_the_full_notice()
     {
         // The form posts back to the same address, ?full=1 and all. The error is what the

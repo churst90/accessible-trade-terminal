@@ -196,6 +196,24 @@ public sealed class SsoIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_guest_sent_to_sign_in_because_the_places_are_full_is_sent_on_with_that_reason()
+    {
+        // Cody 2026-12-29 agreed: the central sign-in says the guest chart was full.
+        using var guests = _sso.WithWebHostBuilder(b => b.UseSetting("Accounts:Guests", "true"));
+        using var client = guests.CreateClient(new() { AllowAutoRedirect = false });
+        var resp = await client.GetAsync("/terminal/account/login?full=1&returnUrl=%2Fterminal%2Fs%2FAbCdEfGhIjKlMnOpQrStUv");
+        Assert.Equal("https://codyhurst.com/account/sso/terminal?return_to=%2Fterminal%2Fs%2FAbCdEfGhIjKlMnOpQrStUv&reason=guest-full",
+            resp.Headers.Location!.OriginalString);
+
+        var plain = await client.GetAsync("/terminal/account/login?returnUrl=%2F");
+        Assert.DoesNotContain("reason=", plain.Headers.Location!.OriginalString);
+
+        using var noGuests = WebHostIntegration.NewClient(_sso);
+        var typed = await noGuests.GetAsync("/terminal/account/login?full=1");
+        Assert.Equal("https://codyhurst.com/account/sso/terminal?return_to=%2Fterminal%2F", typed.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
     public async Task The_account_page_keeps_its_terminal_sections_and_points_identity_to_the_central_account()
     {
         using var client = WebHostIntegration.NewClient(_sso);

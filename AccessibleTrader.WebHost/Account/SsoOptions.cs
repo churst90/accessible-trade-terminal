@@ -69,9 +69,16 @@ namespace AccessibleTrader.WebHost.Account
             };
         }
 
-        /// <summary>The central login address that returns the visitor to <paramref name="returnPath"/>.</summary>
-        public string LoginRedirect(string returnPath)
-            => Join(LoginUrl) + "return_to=" + Uri.EscapeDataString(returnPath);
+        /// <summary>
+        /// The central login address that returns the visitor to <paramref name="returnPath"/>, with
+        /// why they were sent (<see cref="GuestFullReason"/>) when there is a reason to say.
+        /// </summary>
+        public string LoginRedirect(string returnPath, string? reason = null)
+            => Join(LoginUrl) + "return_to=" + Uri.EscapeDataString(returnPath)
+                + (reason == null ? "" : "&reason=" + Uri.EscapeDataString(reason));
+
+        /// <summary>The guest places were full: the central sign-in says so (codyhurst.com, cody-79).</summary>
+        public const string GuestFullReason = "guest-full";
 
         public string RegisterRedirect()
             => Join(RegisterUrl) + "return_to=" + Uri.EscapeDataString(TerminalUrl);

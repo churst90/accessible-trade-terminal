@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Website: shared chart viewers take no guest place, and the central sign-in hears why, 2026-12-29 (not live)
+
+Cody, 2026-12-29: "shared chart guest viewers should NOT count towards the limit. they're simply
+viewing so no limit is fine."
+
+- A guest who opens a live shared chart's link is not counted toward `Accounts:MaxGuests`. Each
+  share's 200 viewers bound them instead. A guest already in a guest place keeps it, and opening the
+  terminal's own address afterwards needs a free place like anyone else.
+- With single sign-on on, a guest turned away because the places are full reaches codyhurst.com's
+  sign-in with `reason=guest-full`, so that page can say so (its notice is the other session's part,
+  not live). Only a server with guests on passes it; `?full=1` typed in elsewhere adds nothing.
+- Fixed, found while testing it: a guest turned away at a shared link was sent to sign in with a
+  return address missing `/terminal`. With single sign-on the central sign-in dropped it and the
+  person landed on the terminal's home, not the link; without it they landed on `/s/<link>` outside
+  the terminal. The return address now carries `/terminal`, and a test signs in from that page and
+  lands on the link.
+- Cody agreed the rest the same day: the owner is not told of a report, takedown stays a command over
+  ssh, and stopping a share leaves viewers a copy they can change.
+- Tests: 4 more `GuestAccessTests` (a link takes no place; the chart's own address needs one; a guest
+  in a place keeps it; the mark is dropped five minutes on only with no tab open), one SSO test
+  (the reason is passed on, not without `full=1`, not with guests off), one round trip in
+  `WebHostGuestsIntegrationTests`. Sabotage 14 of 15 red; the 15th was a duplicate clean-up in
+  `GuestSessions.Forget`, removed.
+- Caveat: a guest in by a link has the whole terminal and can open other charts in that page
+  without a place (filed in TODO). Not heard or tried on the site.
+
 ### Remote assistance: the helper's tab bar lists the other person's tabs, 2026-12-29 (website; not live, not heard)
 
 Cody: "the remote person should do ctrl alt shift t then press the number of the tab they want or

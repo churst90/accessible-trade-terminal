@@ -6848,7 +6848,9 @@ ended while you were away (stopped from another page, or taken down) comes back 
 #### Opening a shared link
 
 A shared link looks like `accessibletrader.com/terminal/s/` followed by a long code. Open it signed
-in or not; **a shared link skips the guest limit**, so it opens even when the guest chart is full.
+in or not; **a shared link skips the guest limit**, so it opens even when the guest chart is full,
+and someone watching a shared chart takes no guest place. Opening the terminal itself afterwards,
+from its own address, needs a free place like any guest.
 The chart opens in place of the first-visit chart and is the first thing you hear: "Cody's shared
 chart, BTCUSDT 1h on kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." The browser's
 title says the same, ending in "(shared)". A link you already have open brings its tab to the

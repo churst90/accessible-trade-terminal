@@ -648,6 +648,16 @@ Rules from the lead:
 - Cody 2026-12-29, after piece 6: "shared links should skip the guest limit." `GuestGateMiddleware`
   lets a new guest past the limit only for a link `SharedChartHub.HasRoomToFollow` (shared now, a
   viewer place free); anything else at `/s/` goes to sign in with `returnUrl` as before.
+- Cody 2026-12-29, after the helper's tab bar: "shared chart guest viewers should NOT count towards
+  the limit. they're simply viewing so no limit is fine." The gate marks a guest who opens a live
+  link as viewing (`GuestSessions.Viewing`), and `LiveCount` leaves them out; opening the chart's
+  own address takes a place (`UsingTheChart`) and needs one free. A guest already in a place keeps
+  it. The sweeper drops a mark five minutes on with no tab open. Cody also agreed, same message:
+  the owner is not told of a report, takedown stays a curl over ssh, and stopping a share leaves
+  viewers an editable copy. With SSO on, the login filter passes `full=1` on as
+  `reason=guest-full` for codyhurst.com's notice (cody-79's side). Found doing it: the gate wrote
+  the link's `returnUrl` without `/terminal`, so SSO dropped it (home instead of the link) and the
+  local sign-in redirected to `/s/<link>` outside the terminal; fixed, with a round-trip test.
 
 ### As built (piece 7, 2026-12-29)
 

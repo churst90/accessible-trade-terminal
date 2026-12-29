@@ -107,8 +107,13 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   hint, then "Sam's tabs. Tab 2 of 4 selected."). If so, drop the hint and keep the announcement.
 - [ ] The helper's tab bar lists the first 50 of the other person's tabs, each name cut at 60
   characters; the number row reaches only 1 to 9 (the arrows reach the rest).
-- [ ] Ask Cody: guests let in by a shared link count toward the guest limit while they stay, so a
-  popular link can fill the places other guests would take. Count them apart?
+- [x] Cody 2026-12-29: "shared chart guest viewers should NOT count towards the limit." Done: a
+  guest who opens a live link takes no guest place; the chart's own address still needs one.
+- [ ] Someone in by a shared link has the whole terminal (it is a full page, not a viewer), so
+  they can open other charts without a guest place. Cody's call was "they're simply viewing";
+  watch whether links get used to get round the limit.
+- [ ] At the release: codyhurst.com's sign-in shows a notice for `reason=guest-full` (cody-79's
+  side; the terminal sends it from now on). Until then the central page says nothing about it.
 - [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's
   use of it is not).
 - [ ] Check: if a page's store outlives a reload, a link whose tab is already open says "Tab n: ..."

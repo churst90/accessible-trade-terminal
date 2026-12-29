@@ -76,6 +76,7 @@ namespace AccessibleTrader.WebHost.Account
         private readonly ConcurrentDictionary<string, int> _circuits = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, DateTime> _lastClosedUtc = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, byte> _announced = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, DateTime> _viewers = new(StringComparer.Ordinal);
 
         public GuestSessions(GuestOptions options, string dataRoot)
         {
@@ -88,17 +89,45 @@ namespace AccessibleTrader.WebHost.Account
         /// <summary>The instance data root; guest folders are under {DataRoot}/guests.</summary>
         public string DataRoot { get; }
 
-        /// <summary>Guests with at least one tab open (a closed tab counts for the ~3 minutes Blazor keeps it).</summary>
-        public int LiveCount => _circuits.Count;
+        /// <summary>
+        /// Guests with at least one tab open who take a guest place (a closed tab counts for the ~3
+        /// minutes Blazor keeps it). Someone who came in on a shared chart's link is not counted.
+        /// </summary>
+        public int LiveCount => _circuits.Keys.Count(id => !_viewers.ContainsKey(id));
 
         public bool IsLive(string guestId) => _circuits.ContainsKey(guestId);
 
         /// <summary>
-        /// True when a guest with this id may open the chart: one already in counts as in, and a new
-        /// one needs a free place.
+        /// True when a guest with this id may open the chart: one already in a guest place counts as
+        /// in, and a new one (or one who came in on a shared link) needs a free place.
         /// </summary>
         public bool HasRoomFor(string? guestId) =>
-            (guestId != null && IsLive(guestId)) || LiveCount < Options.MaxGuests;
+            (guestId != null && IsLive(guestId) && !_viewers.ContainsKey(guestId)) || LiveCount < Options.MaxGuests;
+
+        /// <summary>
+        /// A guest opening a shared chart's link: only viewing, so no guest place is taken (Cody
+        /// 2026-12-29), unless this guest already has one from the chart itself.
+        /// </summary>
+        public void Viewing(string guestId, DateTime utcNow)
+        {
+            if (IsLive(guestId) && !_viewers.ContainsKey(guestId)) return;
+            _viewers[guestId] = utcNow;
+        }
+
+        /// <summary>A guest opening the chart itself, with a place free: they take a place from now on.</summary>
+        public void UsingTheChart(string guestId) => _viewers.TryRemove(guestId, out _);
+
+        /// <summary>
+        /// Drops the shared-link marks of guests who never opened a tab, or whose tabs have all
+        /// closed, five minutes or more after the link was opened. A page opens its tab in seconds,
+        /// and coming back by the link marks the guest again.
+        /// </summary>
+        public void ForgetGoneViewers(DateTime utcNow)
+        {
+            foreach (var (id, at) in _viewers)
+                if (!IsLive(id) && utcNow - at >= TimeSpan.FromMinutes(5))
+                    _viewers.TryRemove(new KeyValuePair<string, DateTime>(id, at));
+        }
 
         public void Opened(string guestId)
         {
@@ -142,10 +171,11 @@ namespace AccessibleTrader.WebHost.Account
     /// cookie, and sends a NEW guest to the sign-in page when the guest places are full.
     ///
     /// <para>
-    /// A shared chart's link is let in even when full (Cody 2026-12-29): it was sent to be seen.
-    /// Only a link that is shared now and has a viewer place free, so a made-up link does not get
-    /// round the limit, and each share's <see cref="Services.Sharing.SharedChartHub.MaxViewers"/>
-    /// bounds how many come in this way.
+    /// A shared chart's link is let in even when full, and its viewers take no guest place (Cody
+    /// 2026-12-29: "they're simply viewing so no limit is fine"). Only a link that is shared now
+    /// and has a viewer place free, so a made-up link does not get round the limit, and each
+    /// share's <see cref="Services.Sharing.SharedChartHub.MaxViewers"/> bounds how many come in
+    /// this way. A viewer who later opens the chart itself needs a free place like anyone else.
     /// </para>
     ///
     /// <para>
@@ -174,14 +204,25 @@ namespace AccessibleTrader.WebHost.Account
             {
                 string? id = GuestCookie.Read(ctx);
                 bool shared = SecurityHeadersPolicy.IsSharedChartPage(ctx.Request.Path);
-                if (!_guests.HasRoomFor(id) && !(shared && SharedLinkHasRoom(ctx)))
+                bool viewing = shared && SharedLinkHasRoom(ctx);
+                if (!viewing && !_guests.HasRoomFor(id))
                 {
                     // A link that is full or ended is kept, so signing in still says why on the chart.
-                    string back = shared ? "&returnUrl=" + Uri.EscapeDataString(ctx.Request.Path.Value!) : "";
+                    // With the base (/terminal), as every return address is: the central sign-in
+                    // refuses one without it, and the local one would land outside the terminal.
+                    string back = shared
+                        ? "&returnUrl=" + Uri.EscapeDataString(ctx.Request.PathBase + ctx.Request.Path)
+                        : "";
                     ctx.Response.Redirect($"{ctx.Request.PathBase}/account/login?full=1{back}");
                     return Task.CompletedTask;
                 }
-                if (id == null) GuestCookie.Write(ctx, GuestCookie.NewId());
+                if (id == null)
+                {
+                    id = GuestCookie.NewId();
+                    GuestCookie.Write(ctx, id);
+                }
+                if (viewing) _guests.Viewing(id, DateTime.UtcNow);
+                else _guests.UsingTheChart(id);
             }
             return _next(ctx);
         }
@@ -248,6 +289,7 @@ namespace AccessibleTrader.WebHost.Account
         /// <summary>One pass. Returns how many guest folders were cleared.</summary>
         public int SweepOnce(DateTime utcNow)
         {
+            _guests.ForgetGoneViewers(utcNow);
             string root = Services.UserScopedPathService.GuestsRoot(_guests.DataRoot);
             if (!Directory.Exists(root)) return 0;
 

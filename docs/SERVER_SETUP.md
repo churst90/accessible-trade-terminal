@@ -25,7 +25,9 @@ HttpOnly, no expiry), with data under `{Accounts__DataRoot}/guests/{id}`, outsid
 the leaderboard and account tools never see it. Guests cannot set up email, Telegram or webhook
 delivery and cannot import data files. At most `Accounts__MaxGuests` guests (default 40) have a
 tab open at once; a new guest past that is sent to `account/login?full=1`, and signing in
-always works. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
+always works. A guest who came in on a live shared chart's link (`/s/<link>`) takes no place;
+each share's 200 viewers bound those instead. With single sign-on on, `full=1` reaches the
+central sign-in as `reason=guest-full`. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
 has been written, or no tab closed, for `Accounts__GuestIdleHours` (default 2), and drops the
 guest's paper account from memory.
 
