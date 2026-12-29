@@ -23,11 +23,16 @@ accounts on stays login-only after an upgrade. With it on, a visitor who is not 
 the same chart as an account, keyed by a browser-session cookie (`att.guest`, 32 hex digits,
 HttpOnly, no expiry), with data under `{Accounts__DataRoot}/guests/{id}`, outside `users/`, so
 the leaderboard and account tools never see it. Guests cannot set up email, Telegram or webhook
-delivery and cannot import data files. At most `Accounts__MaxGuests` guests (default 40) have a
-tab open at once; a new guest past that is sent to `account/login?full=1`, and signing in
-always works. A guest who came in on a live shared chart's link (`/s/<link>`) takes no place;
+delivery and cannot import data files. Each guest gets one browser tab (the
+newest wins; the older tab stops and offers a reload), at most two chart tabs, and at most
+`Accounts__MaxGuestsPerAddress` guests (default 3) per network address (an IPv4 address, or an IPv6 /64).
+A fourth guest from one address is sent to `account/login?network=1`. `Accounts__MaxGuests` is only an
+emergency cap on all guests together, off by default (0); a new guest past it is sent to
+`account/login?full=1`. Signing in always works. The address is the client address nginx
+passes in `X-Forwarded-For` (see the forwarded-headers note under the nginx section: Kestrel is on loopback
+and nginx appends the real peer address last, which is the one the app takes). A guest who came in on a live shared chart's link (`/s/<link>`) takes no place;
 each share's 200 viewers bound those instead. With single sign-on on, `full=1` reaches the
-central sign-in as `reason=guest-full`. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
+central sign-in as `reason=guest-full` and `network=1` as `reason=guest-network`. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
 has been written, or no tab closed, for `Accounts__GuestIdleHours` (default 2), and drops the
 guest's paper account from memory.
 
@@ -188,7 +193,8 @@ until it is fixed.
 | `ASPNETCORE_ENVIRONMENT` | all | `Production` for deploys |
 | `Accounts__Enabled` | hosted | `true` (equivalent to `--accounts`) |
 | `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The three run modes*). Default `false`. |
-| `Accounts__MaxGuests` | hosted (optional) | most guests with a tab open at once; a new guest past it is sent to sign in. Default `40`. |
+| `Accounts__MaxGuests` | hosted (optional) | emergency cap on all guests together; a new guest past it is sent to sign in. Default `0` (off). |
+| `Accounts__MaxGuestsPerAddress` | hosted (optional) | most guests from one network address (IPv4 address or IPv6 /64); a new guest past it is sent to sign in with its own reason. Default `3`. |
 | `Sso__TerminalSecret` | hosted (optional) | single sign-on with the central accounts at codyhurst.com: the base64 of 32 random bytes, the same secret the PHP side signs with. Unset = the terminal keeps its own sign-in pages. A value that is not valid base64 stops the server starting. `Sso__LoginUrl`, `Sso__RegisterUrl`, `Sso__LogoutUrl`, `Sso__AccountUrl`, `Sso__TerminalUrl` and `Sso__Issuer` override the codyhurst.com defaults. Keep it in the env file, never in git. |
 | `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
 | `HostedData__TwelveDataPerMinute` | hosted (optional) | Twelve Data chart fetches a minute for the whole server, shared by every visitor (the hosted head shares one copy of each chart and refreshes the most-viewed ones itself). Default `8`, the basic plan; raise it with the plan. |
@@ -467,7 +473,8 @@ TWELVEDATA_APIKEY=xxxxxxxx
 # Accounts__PublicBaseUrl=https://accessibletrader.com/terminal
 # Guests (the public website turns them on)
 # Accounts__Guests=true
-# Accounts__MaxGuests=40
+# Accounts__MaxGuestsPerAddress=3
+# Accounts__MaxGuests=0
 # Accounts__GuestIdleHours=2
 ```
 Keep this file `0600` and owned by the service user.

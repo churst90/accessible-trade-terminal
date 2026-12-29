@@ -214,6 +214,20 @@ public sealed class SsoIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_guest_sent_to_sign_in_because_of_their_network_is_sent_on_with_its_own_reason()
+    {
+        using var guests = _sso.WithWebHostBuilder(b => b.UseSetting("Accounts:Guests", "true"));
+        using var client = guests.CreateClient(new() { AllowAutoRedirect = false });
+        var resp = await client.GetAsync("/terminal/account/login?network=1&returnUrl=%2Fterminal%2Fs%2FAbCdEfGhIjKlMnOpQrStUv");
+        Assert.Equal("https://codyhurst.com/account/sso/terminal?return_to=%2Fterminal%2Fs%2FAbCdEfGhIjKlMnOpQrStUv&reason=guest-network",
+            resp.Headers.Location!.OriginalString);
+
+        using var noGuests = WebHostIntegration.NewClient(_sso);
+        var typed = await noGuests.GetAsync("/terminal/account/login?network=1");
+        Assert.DoesNotContain("reason=", typed.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
     public async Task The_account_page_keeps_its_terminal_sections_and_points_identity_to_the_central_account()
     {
         using var client = WebHostIntegration.NewClient(_sso);

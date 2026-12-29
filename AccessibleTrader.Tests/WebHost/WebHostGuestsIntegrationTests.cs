@@ -55,9 +55,10 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
         // Cody 2026-12-29: shared links skip the guest limit. The real gate must be handed the hub.
         using var full = _host.Factory.WithWebHostBuilder(b =>
         {
-            b.UseSetting("Accounts:MaxGuests", "0");
+            b.UseSetting("Accounts:MaxGuests", "1");
             b.ConfigureTestServices(s => s.AddSingleton<ISharedChartStore, MemorySharedChartStore>());
         });
+        full.Services.GetRequiredService<AccessibleTrader.WebHost.Account.GuestSessions>().Opened(AccessibleTrader.WebHost.Account.GuestCookie.NewId());   // the one place, taken
         var hub = full.Services.GetRequiredService<SharedChartHub>();
         var form = new AccessibleTrader.Core.Models.TabConfiguration { Provider = "Kraken", Symbol = "BTCUSDT", Timeframe = "1h" };
         string? link = hub.Start("user-cody", "Cody", AccessibleTrader.Core.Services.Sharing.LinkedTabForm.Write(form), out var why);
@@ -123,6 +124,39 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     }
 
     [Fact]
+    public async Task Sent_here_because_three_guests_use_the_chart_from_the_network_the_page_says_so_once_and_offers_a_way_back()
+    {
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var html = await (await client.GetAsync("/terminal/account/login?network=1")).Content.ReadAsStringAsync();
+
+        Assert.Contains("Three guests are already using the guest chart from your network. Sign in or create a free account to use it, or try again when one of them closes it.", html);
+        Assert.Contains(">Try the guest chart again</a>", html);
+        Assert.DoesNotContain("id=\"guest-full\"", html);
+        Assert.DoesNotContain("The guest chart is full right now.", html);
+        var notice = System.Text.RegularExpressions.Regex.Match(html, @"<div[^>]*id=""guest-network""[^>]*>");
+        Assert.True(notice.Success, "no network notice element");
+        Assert.Contains("role=\"status\"", notice.Value);
+        // One notice, so one reading: the same opening-focus pattern as the full notice, on this one only.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, @"\sautofocus(?=[\s=/>])"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "Three guests are already"));
+    }
+
+    [Fact]
+    public async Task The_network_notice_is_not_shown_when_it_is_not_asked_for_and_not_after_a_failed_sign_in()
+    {
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var plain = await (await client.GetAsync("/terminal/account/login")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("id=\"guest-network\"", plain);
+
+        var token = await WebHostIntegration.GetAntiforgeryTokenAsync(client, "/terminal/account/login?network=1");
+        var resp = await client.PostAsync("/terminal/account/login?network=1", WebHostIntegration.Form(
+            ("__RequestVerificationToken", token),
+            ("Input.Email", "nobody@example.com"),
+            ("Input.Password", "not-the-password-1")));
+        Assert.DoesNotContain("id=\"guest-network\"", await resp.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Sent_here_because_the_guest_places_are_full_the_page_says_so_and_offers_a_way_back()
     {
         using var client = WebHostIntegration.NewClient(_host.Factory);
@@ -148,7 +182,8 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     {
         // The gate's return address once lacked /terminal: the local sign-in then sent the
         // visitor to /s/<link> outside the terminal, and the central one dropped it for the home.
-        using var full = _host.Factory.WithWebHostBuilder(b => b.UseSetting("Accounts:MaxGuests", "0"));
+        using var full = _host.Factory.WithWebHostBuilder(b => b.UseSetting("Accounts:MaxGuests", "1"));
+        full.Services.GetRequiredService<AccessibleTrader.WebHost.Account.GuestSessions>().Opened(AccessibleTrader.WebHost.Account.GuestCookie.NewId());   // the one place, taken
         await WebHostIntegration.SeedUserAsync(full, "full-link@example.test", "Correct-horse-9");
         using var client = WebHostIntegration.NewClient(full);
 

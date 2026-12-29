@@ -117,6 +117,14 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   backs up the three live files, installs, lints, checks the page). codyhurst.com's sign-in then
   says "The guest chart in Accessible Trade Terminal is full right now. ..." for
   `reason=guest-full`. Until then the central page says nothing about it.
+- [ ] Cody to hear the guest limits (2026-12-29, not live): the stopped-tab dialog when the guest chart
+  is opened in a second tab (it should be read when switching back, focus on Reload this page), and the
+  refusal "Guests can have two chart tabs. Sign in for more..." on Ctrl+T and the + button.
+- [ ] At the release, with the guest-full deploy: codyhurst.com's central sign-in needs text for
+  `reason=guest-network` (the same place that handles `reason=guest-full`; cody-79's staged
+  guest-full deploy is the pattern). Suggested wording: "Three guests are already using the guest chart in
+  Accessible Trade Terminal from your network. Sign in or create a free account to use it, or try again
+  when one of them closes it." Until then that page says nothing about it. Not done from this repo.
 - [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's
   use of it is not).
 - [ ] Check: if a page's store outlives a reload, a link whose tab is already open says "Tab n: ..."

@@ -73,7 +73,9 @@
    HeadOutlet on the web host; harmless on MAUI (the native window title is set separately). *@
 <PageTitle>@GetBrowserTitle()</PageTitle>
 
-<div class="app-container @(_focusMode ? "focus-mode" : "")">
+@* A newer page of this guest took over the one guest terminal (VisitorSession.Stop). The page
+   behind the dialog is inert so nothing in it can be reached or changed. *@
+<div class="app-container @(_focusMode ? "focus-mode" : "")" inert="@_stopped">
 
     @* Icon sprite injected once — <use href="#icon-*"> in every button references these symbols. *@
     <IconSprite />
@@ -238,6 +240,11 @@
 
 </div>
 
+@if (_stopped)
+{
+    <StoppedTabDialog />
+}
+
 @inject AccessibleTrader.Core.Services.IEventBus _eventBus
 
 @code {
@@ -309,6 +316,27 @@
     private IDisposable? _modalSub;
     private IDisposable? _dataSub;
 
+    /// <summary>A newer page of this guest took over (one browser tab per guest, newest wins).</summary>
+    private bool _stopped;
+    private VisitorSession? _visitorSession;
+
+    /// <summary>The title a stopped tab carries, so the browser's tab list says it too.</summary>
+    internal const string StoppedTitle = "Stopped - Accessible Trade Terminal";
+
+    private void OnStopped()
+    {
+        // From the newer page's thread; render on this circuit's own.
+        _ = InvokeAsync(() =>
+        {
+            if (_stopped) return;
+            _stopped = true;
+            // Chart keys and the Tab trap treat the dialog as a modal. Applied here, not published:
+            // a published event would also be spoken ("dialog opened") on top of the dialog.
+            ModalStack.Apply(new ModalStateChangedEvent(true, "Stopped", "This tab has stopped"));
+            StateHasChanged();
+        });
+    }
+
     protected override async Task OnInitializedAsync()
     {
         // Wire the ARIA live region callback. The speech manager queues any early
@@ -326,6 +354,16 @@
         // A shared chart's link (/s/<link>) opens in place of the first-visit chart.
         _startup.ShareToOpen ??= AccessibleTrader.Core.Services.Sharing.SharedChartAddress.Read(
             _nav.ToBaseRelativePath(_nav.Uri));
+
+        // One browser tab per guest, newest wins. A shared chart's link only views, so it
+        // neither takes the guest's tab nor stops theirs. A reconnect never gets here again.
+        _visitorSession = Services.GetService(typeof(VisitorSession)) as VisitorSession;
+        if (_visitorSession is { IsGuest: true } visitor)
+        {
+            visitor.Stopped += OnStopped;
+            visitor.ClaimTerminal(sharedLink: _startup.ShareToOpen != null);
+            if (visitor.IsStopped) OnStopped();
+        }
 
         try
         {
@@ -576,6 +614,7 @@
     // 1s-sampled DataStream subscription above.
     private string GetBrowserTitle()
     {
+        if (_stopped) return StoppedTitle;
         var state = Store.State;
         var identity = state.Identity;
         if (string.IsNullOrEmpty(identity.Symbol))
@@ -601,6 +640,7 @@
 
     public void Dispose()
     {
+        if (_visitorSession != null) _visitorSession.Stopped -= OnStopped;
         _stateSub?.Dispose();
         _focusModeSub?.Dispose();
         _modalSub?.Dispose();

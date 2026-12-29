@@ -80,6 +80,9 @@ namespace AccessibleTrader.WebHost.Account
         /// <summary>The guest places were full: the central sign-in says so (codyhurst.com, cody-79).</summary>
         public const string GuestFullReason = "guest-full";
 
+        /// <summary>Three guests were already using the chart from the visitor's network: the central sign-in says so.</summary>
+        public const string GuestNetworkReason = "guest-network";
+
         public string RegisterRedirect()
             => Join(RegisterUrl) + "return_to=" + Uri.EscapeDataString(TerminalUrl);
 

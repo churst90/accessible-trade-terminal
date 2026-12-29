@@ -1148,7 +1148,11 @@ namespace AccessibleTrader.Core.Services
             // AddTabAction creates a blank tab and makes it active. The previous tab's
             // state is saved into a TabSnapshot and will be restored if the user switches
             // back — so the trading tab's indicators and drawings are never lost.
+            int tabsBefore = _store.State.TabCount;
             _store.Dispatch(new AddTabAction());
+            // Refused (a guest at the tab limit, which the store has already said): loading now
+            // would replace the chart in the tab the visitor is on.
+            if (_store.State.TabCount == tabsBefore) return;
 
             // The new tab starts empty; re-apply the toolbar selections (the orchestrator's
             // fields are global, not per-tab, so they already match what the user picked).

@@ -43,6 +43,7 @@ namespace AccessibleTrader.WebHost.Services
         private string? _userKey;
         private string? _guestId;
         private GuestSessions? _guests;
+        private bool _guestConnected;
 
         /// <summary>Live circuits currently held by this user (0 when offline).</summary>
         internal static int ActiveCircuitsForUser(string userKey) =>
@@ -207,7 +208,17 @@ namespace AccessibleTrader.WebHost.Services
                             guests.Opened(id);
                             _guestId = id;
                             _guests = guests;
-                            _scope.GetService<VisitorSession>()?.MarkGuest(announce: guests.FirstAnnouncement(id), idleHours: guests.Options.IdleLimit.TotalHours);
+                            var visitor = _scope.GetService<VisitorSession>();
+                            visitor?.MarkGuest(announce: guests.FirstAnnouncement(id), idleHours: guests.Options.IdleLimit.TotalHours);
+                            // One browser tab per guest, newest wins: the page says when it opens, and
+                            // the page that held the guest's terminal before it is stopped. A shared
+                            // chart's link only views, so it neither takes the place nor stops anyone.
+                            // Keyed by this handler (one per circuit), so a reconnect cannot take it back.
+                            if (visitor != null)
+                                visitor.SetClaimHandler(sharedLink =>
+                                {
+                                    if (!sharedLink) guests.ClaimTerminal(id, this, visitor.Stop);
+                                });
                         }
                     }
                 }
@@ -402,8 +413,17 @@ namespace AccessibleTrader.WebHost.Services
         // close twice — once from spd-say, once in the browser — which is the failure mode
         // this project prefers to silence, every time.
 
+        /// <summary>A guest's tab stopped being connected: its address place is held a minute, not Blazor's three.</summary>
+        private void GuestConnectionDown()
+        {
+            if (_guestId == null || !_guestConnected) return;
+            _guestConnected = false;
+            _guests?.ConnectionDown(_guestId, DateTime.UtcNow);
+        }
+
         public override Task OnConnectionDownAsync(Circuit circuit, CancellationToken cancellationToken)
         {
+            GuestConnectionDown();
             ReleaseCoverage();
             SetPresence(false);
 
@@ -437,6 +457,11 @@ namespace AccessibleTrader.WebHost.Services
 
         public override Task OnConnectionUpAsync(Circuit circuit, CancellationToken cancellationToken)
         {
+            if (_guestId != null && !_guestConnected)
+            {
+                _guestConnected = true;
+                _guests?.ConnectionUp(_guestId);
+            }
             // Also runs for the FIRST connection, right after OnCircuitOpenedAsync has already
             // registered — RegisterCoverage is idempotent for that reason, and so is
             // BrowserPresence.Connected (keyed on the circuit id, not counted).
@@ -530,6 +555,8 @@ namespace AccessibleTrader.WebHost.Services
 
             if (_guestId != null)
             {
+                GuestConnectionDown();
+                _guests?.ReleaseTerminal(_guestId, this);
                 _guests?.Closed(_guestId, DateTime.UtcNow);
                 _guestId = null;
             }

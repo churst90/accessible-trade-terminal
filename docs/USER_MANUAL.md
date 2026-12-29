@@ -7152,8 +7152,13 @@ a venue that only the desktop app offers: "Coinbase is not on the website. Use t
 for it." Your setup is kept
 for that visit: a reload or a second tab keeps it, and a reload puts focus back on the chart. Closing your browser ends the visit, and the
 setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot
-import data files in My Data, and is not on the leaderboard. When the server is busy, a new
-guest is taken to the sign-in page and told the guest chart is full; signing in always works.
+import data files in My Data, and is not on the leaderboard. A guest gets one browser tab, two chart tabs, and
+up to three guests share one network. Open the terminal in a second browser tab and the first
+stops: it shows "This tab has stopped" with one button, Reload this page, which brings the chart
+back there and stops the other. A third chart tab is refused with "Guests can have two chart tabs.
+Sign in for more: open Settings with F12 and choose Sign in." A fourth guest from one network is
+taken to the sign-in page and told so, and if the server is very busy a new guest is told the guest
+chart is full. Signing in removes all of these limits.
 A shared chart's link is the exception: it opens even when the guest chart is full (see Shared
 charts and remote assistance).
 Signing in starts with your account's own setup: a guest's setup is not carried over.

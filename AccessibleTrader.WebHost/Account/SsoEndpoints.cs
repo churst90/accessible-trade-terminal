@@ -227,10 +227,14 @@ namespace AccessibleTrader.WebHost.Account
 
         public void OnPageHandlerExecuted(PageHandlerExecutedContext context) { }
 
-        // The guest gate sends ?full=1; like the terminal's own sign-in page, only a server with
-        // guests on passes it on, so typing it in elsewhere says nothing about a guest chart.
-        private static string? GuestsFull(HttpContext http) =>
-            http.Request.Query["full"] == "1" && http.RequestServices.GetService(typeof(GuestSessions)) != null
-                ? SsoOptions.GuestFullReason : null;
+        // The guest gate sends ?full=1 (the places are full) or ?network=1 (three guests already use
+        // it from this network); like the terminal's own sign-in page, only a server with guests on
+        // passes them on, so typing one in elsewhere says nothing about a guest chart.
+        private static string? GuestsFull(HttpContext http)
+        {
+            if (http.RequestServices.GetService(typeof(GuestSessions)) == null) return null;
+            if (http.Request.Query["full"] == "1") return SsoOptions.GuestFullReason;
+            return http.Request.Query["network"] == "1" ? SsoOptions.GuestNetworkReason : null;
+        }
     }
 }

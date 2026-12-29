@@ -40,12 +40,16 @@ namespace AccessibleTrader.Core.Services
         public IObservable<IChangeSet<Ohlcv, DateTime>> DataStream => _dataSource.Connect();
         public IObservable<IChangeSet<ChartSeries, string>> SeriesStream => _seriesSource.Connect();
 
+        private readonly VisitorSession? _visitor;
+
         public WorkspaceStore(
             IEventBus eventBus,
             IViewportRangeCalculator rangeCalculator,
             IViewportNavigationService navService,
-            IVolumeStateService volumeService)
+            IVolumeStateService volumeService,
+            VisitorSession? visitor = null)
         {
+            _visitor = visitor;
             _eventBus = eventBus;
             _deferredBus = new DeferredEventBus(eventBus);
             _rangeCalculator = rangeCalculator;
@@ -107,6 +111,16 @@ namespace AccessibleTrader.Core.Services
 
         public void Dispatch(WorkspaceAction action)
         {
+            // A guest's third own tab: refused here, whichever way it was asked for, and said once.
+            // Read when asked, not at construction: the circuit marks the visitor a guest after this exists.
+            if (action is AddTabAction && _visitor is { IsGuest: true }
+                && GuestTabLimit.OwnTabCount(_currentState) >= GuestTabLimit.MaxOwnTabs)
+            {
+                _eventBus.Publish(new AnnouncementEvent(GuestTabLimit.Refusal, true,
+                    Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+                return;
+            }
+
             WorkspaceState? newState = null;
             bool seriesListChanged = false;
             bool dataChanged = false;
@@ -116,7 +130,7 @@ namespace AccessibleTrader.Core.Services
             Ohlcv? prevLastBar  = (prevDataCount > 0) ? _currentState.Data![^1] : (Ohlcv?)null;
             Ohlcv? prevPrevBar  = (prevDataCount > 1) ? _currentState.Data![^2] : (Ohlcv?)null;
             bool isLiveDataAction = action is UpdateDataAction uda && !uda.IsInitialLoad;
-            bool isTabSwitchAction = action is SwitchTabAction or AddTabAction;
+            bool isTabSwitchAction = action is SwitchTabAction or AddTabAction or OpenLinkedTabAction;
 
             lock (_lock)
             {
@@ -366,7 +380,7 @@ namespace AccessibleTrader.Core.Services
                 => PlaybackReducer.Reduce(state, action),
 
             // ── Tabs + pane layout ───────────────────────────────────────────
-            AddTabAction or CloseTabAction or SwitchTabAction or ReplaceTabSeriesAction
+            AddTabAction or OpenLinkedTabAction or CloseTabAction or SwitchTabAction or ReplaceTabSeriesAction
                 or SetTabLinkAction or ClearTabLinksAction
                 or ResizePaneAction or SetPaneHeightRatiosAction or SetRestoredLoadAction
                 => TabReducer.Reduce(state, action),

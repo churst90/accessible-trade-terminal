@@ -5,17 +5,21 @@ using AccessibleTrader.WebHost.Services;
 namespace AccessibleTrader.WebHost.Account
 {
     /// <summary>
-    /// The hosted head's guest switches, from <c>Accounts:Guests</c>, <c>Accounts:MaxGuests</c>
-    /// and <c>Accounts:GuestIdleHours</c>.
+    /// The hosted head's guest switches, from <c>Accounts:Guests</c>, <c>Accounts:MaxGuestsPerAddress</c>,
+    /// <c>Accounts:MaxGuests</c> (an emergency cap, off by default) and <c>Accounts:GuestIdleHours</c>.
     ///
     /// <para>
     /// Off unless asked for. A self-hosted server that turned accounts on did so to keep its chart
     /// private, and an upgrade must not open it to anonymous visitors. The public site turns it on.
     /// </para>
     /// </summary>
-    public sealed record GuestOptions(bool Enabled, int MaxGuests, TimeSpan IdleLimit)
+    public sealed record GuestOptions(bool Enabled, int MaxGuests, TimeSpan IdleLimit, int MaxGuestsPerAddress = GuestOptions.DefaultMaxGuestsPerAddress)
     {
-        public const int DefaultMaxGuests = 40;
+        /// <summary>The server-wide cap is an emergency setting: 0 is off (Cody 2026-12-29).</summary>
+        public const int DefaultMaxGuests = 0;
+
+        /// <summary>Guests from one network address (an IPv4 address, an IPv6 /64) at once.</summary>
+        public const int DefaultMaxGuestsPerAddress = 3;
         public const double DefaultIdleHours = AccessibleTrader.Core.Services.VisitorSession.DefaultIdleHours;
 
         public static GuestOptions From(IConfiguration config)
@@ -23,7 +27,8 @@ namespace AccessibleTrader.WebHost.Account
             bool enabled = config.GetValue<bool>("Accounts:Guests");
             int max = config.GetValue<int?>("Accounts:MaxGuests") ?? DefaultMaxGuests;
             double hours = config.GetValue<double?>("Accounts:GuestIdleHours") ?? DefaultIdleHours;
-            return new GuestOptions(enabled, Math.Max(0, max), TimeSpan.FromHours(Math.Max(0, hours)));
+            int perAddress = config.GetValue<int?>("Accounts:MaxGuestsPerAddress") ?? DefaultMaxGuestsPerAddress;
+            return new GuestOptions(enabled, Math.Max(0, max), TimeSpan.FromHours(Math.Max(0, hours)), Math.Max(0, perAddress));
         }
     }
 
@@ -102,7 +107,104 @@ namespace AccessibleTrader.WebHost.Account
         /// in, and a new one (or one who came in on a shared link) needs a free place.
         /// </summary>
         public bool HasRoomFor(string? guestId) =>
-            (guestId != null && IsLive(guestId) && !_viewers.ContainsKey(guestId)) || LiveCount < Options.MaxGuests;
+            Options.MaxGuests <= 0
+            || (guestId != null && IsLive(guestId) && !_viewers.ContainsKey(guestId)) || LiveCount < Options.MaxGuests;
+
+        // ── Per network address (Cody 2026-12-29) ─────────────────────────────────────────
+        //
+        // A guest is "there" while a tab of theirs is connected, and for a short grace after the
+        // last page request or disconnect (a page opens its circuit in seconds; a reload drops
+        // and reconnects). Blazor keeps a closed tab's circuit for about three minutes, which is
+        // far too long to hold a place for someone who has gone, so the count does not use it.
+        // The same cookie is one guest however many tabs it has.
+
+        /// <summary>How long a guest still holds an address place after the last page request or disconnect.</summary>
+        public static readonly TimeSpan AddressGrace = TimeSpan.FromSeconds(60);
+
+        private readonly ConcurrentDictionary<string, (string Address, DateTime LastActive)> _seen = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, int> _connected = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The key guests are grouped by: the IPv4 address, or the first 64 bits of an IPv6 address
+        /// (one subscriber's whole /64). Null when there is no address to group by, which is never limited.
+        /// </summary>
+        public static string? AddressKey(System.Net.IPAddress? ip)
+        {
+            if (ip == null) return null;
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) return ip.ToString();
+            var bytes = ip.GetAddressBytes();
+            return bytes.Length == 16 ? "v6:" + Convert.ToHexString(bytes, 0, 8).ToLowerInvariant() : ip.ToString();
+        }
+
+        /// <summary>Guests at this address now, not counting <paramref name="exceptGuestId"/> or anyone only viewing a shared link.</summary>
+        public int AtAddress(string address, string? exceptGuestId, DateTime utcNow)
+        {
+            int n = 0;
+            foreach (var (id, seen) in _seen)
+            {
+                if (id == exceptGuestId || seen.Address != address || _viewers.ContainsKey(id)) continue;
+                if (_connected.TryGetValue(id, out var c) && c > 0 || utcNow - seen.LastActive < AddressGrace) n++;
+            }
+            return n;
+        }
+
+        /// <summary>True when a guest from this address may open the chart: the same cookie is never counted twice.</summary>
+        public bool HasRoomAtAddress(string? address, string? guestId, DateTime utcNow) =>
+            Options.MaxGuestsPerAddress <= 0 || address == null
+            || AtAddress(address, guestId, utcNow) < Options.MaxGuestsPerAddress;
+
+        /// <summary>A page request from this guest, from this address.</summary>
+        public void Seen(string guestId, string? address, DateTime utcNow)
+        {
+            if (address != null) _seen[guestId] = (address, utcNow);
+        }
+
+        /// <summary>A tab of this guest's connected, or came back after a drop.</summary>
+        public void ConnectionUp(string guestId) => _connected.AddOrUpdate(guestId, 1, (_, n) => n + 1);
+
+        /// <summary>A tab of this guest's disconnected or closed; the place is held a little longer.</summary>
+        public void ConnectionDown(string guestId, DateTime utcNow)
+        {
+            while (_connected.TryGetValue(guestId, out var n))
+            {
+                if (n <= 1 ? _connected.TryRemove(new KeyValuePair<string, int>(guestId, n)) : _connected.TryUpdate(guestId, n - 1, n)) break;
+            }
+            if (_seen.TryGetValue(guestId, out var s)) _seen[guestId] = (s.Address, utcNow);
+        }
+
+        // ── One browser tab per guest, newest wins ─────────────────────────────────────────
+        //
+        // The page that opens last holds the guest's terminal; the page that held it is told to
+        // stop. Keyed by the circuit, not the cookie, so Blazor reconnecting the OLD circuit does
+        // not claim again and cannot take the place back: only a new page load can.
+
+        private readonly object _claimLock = new();
+        private readonly Dictionary<string, (object Circuit, Action Stop)> _terminal = new(StringComparer.Ordinal);
+
+        /// <summary>This circuit's page opened; any older page of the same guest is stopped.</summary>
+        public void ClaimTerminal(string guestId, object circuit, Action stop)
+        {
+            Action? older = null;
+            lock (_claimLock)
+            {
+                if (_terminal.TryGetValue(guestId, out var held))
+                {
+                    if (ReferenceEquals(held.Circuit, circuit)) return;
+                    older = held.Stop;
+                }
+                _terminal[guestId] = (circuit, stop);
+            }
+            try { older?.Invoke(); } catch { /* the old page is gone; nothing to tell */ }
+        }
+
+        /// <summary>This circuit closed; frees the guest's terminal only if it is still the one that holds it.</summary>
+        public void ReleaseTerminal(string guestId, object circuit)
+        {
+            lock (_claimLock)
+                if (_terminal.TryGetValue(guestId, out var held) && ReferenceEquals(held.Circuit, circuit))
+                    _terminal.Remove(guestId);
+        }
 
         /// <summary>
         /// A guest opening a shared chart's link: only viewing, so no guest place is taken (Cody
@@ -163,12 +265,20 @@ namespace AccessibleTrader.WebHost.Account
         {
             _lastClosedUtc.TryRemove(guestId, out _);
             _announced.TryRemove(guestId, out _);
+            _seen.TryRemove(guestId, out _);
+            _connected.TryRemove(guestId, out _);
         }
     }
 
     /// <summary>
     /// Lets a visitor who is not signed in onto the chart as a guest: gives the browser its guest
     /// cookie, and sends a NEW guest to the sign-in page when the guest places are full.
+    ///
+    /// <para>
+    /// A new guest is also sent to sign-in, with <c>?network=1</c>, when guests from the same
+    /// network address already fill their places (<see cref="GuestOptions.MaxGuestsPerAddress"/>).
+    /// The server-wide cap is for emergencies and off unless set.
+    /// </para>
     ///
     /// <para>
     /// A shared chart's link is let in even when full, and its viewers take no guest place (Cody
@@ -205,7 +315,10 @@ namespace AccessibleTrader.WebHost.Account
                 string? id = GuestCookie.Read(ctx);
                 bool shared = SecurityHeadersPolicy.IsSharedChartPage(ctx.Request.Path);
                 bool viewing = shared && SharedLinkHasRoom(ctx);
-                if (!viewing && !_guests.HasRoomFor(id))
+                // Read after UseForwardedHeaders, so it is the visitor's own address behind nginx.
+                string? address = GuestSessions.AddressKey(ctx.Connection.RemoteIpAddress);
+                bool addressFull = !viewing && !_guests.HasRoomAtAddress(address, id, DateTime.UtcNow);
+                if (addressFull || (!viewing && !_guests.HasRoomFor(id)))
                 {
                     // A link that is full or ended is kept, so signing in still says why on the chart.
                     // With the base (/terminal), as every return address is: the central sign-in
@@ -213,7 +326,7 @@ namespace AccessibleTrader.WebHost.Account
                     string back = shared
                         ? "&returnUrl=" + Uri.EscapeDataString(ctx.Request.PathBase + ctx.Request.Path)
                         : "";
-                    ctx.Response.Redirect($"{ctx.Request.PathBase}/account/login?full=1{back}");
+                    ctx.Response.Redirect($"{ctx.Request.PathBase}/account/login?{(addressFull ? "network" : "full")}=1{back}");
                     return Task.CompletedTask;
                 }
                 if (id == null)
@@ -222,7 +335,11 @@ namespace AccessibleTrader.WebHost.Account
                     GuestCookie.Write(ctx, id);
                 }
                 if (viewing) _guests.Viewing(id, DateTime.UtcNow);
-                else _guests.UsingTheChart(id);
+                else
+                {
+                    _guests.UsingTheChart(id);
+                    _guests.Seen(id, address, DateTime.UtcNow);
+                }
             }
             return _next(ctx);
         }

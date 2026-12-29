@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Website: guest limits, 2026-12-29 (not live, not tested by Cody, not heard)
+
+Cody, 2026-12-29: replace the server-wide guest cap with limits per guest and per network.
+
+- One browser tab per guest, newest wins. Opening the terminal in a second tab stops the older one
+  (same `att.guest` cookie). The stopped tab shows an alert dialog, "This tab has stopped", with one
+  button, "Reload this page", focused; the page behind is inert, the title becomes "Stopped -
+  Accessible Trade Terminal", and the reload bar gives way to it. Reload is plain script, so it works with
+  a dead circuit. A Blazor reconnect of the old tab does not take the place back; only a new page load
+  does. A shared-link viewer page does not stop the guest's own tab.
+- At most 3 guests per network address (IPv4 address, IPv6 /64), `Accounts:MaxGuestsPerAddress`. The
+  same cookie never counts twice. A fourth is sent to `account/login?network=1`, with its own notice
+  and the return address kept (with single sign-on: `reason=guest-network`). A place frees 60 s after the
+  guest's last tab disconnects, not after Blazor's 3-minute circuit retention.
+- At most 2 own chart tabs per guest, enforced in `WorkspaceStore.Dispatch` for every way of adding
+  one. The refusal is spoken once on the Interface channel. The + button gets a description ("Guest: 1 of
+  2 chart tabs"; at 2, `aria-disabled` and "Guest limit reached. Sign in for more.") and a visible copy.
+  Shared-link tabs are exempt. A restored session or workspace with more than 2 tabs opens the first 2
+  and says how many were not opened (they are not kept). Signed-in users and the desktop app are unchanged.
+- `Accounts:MaxGuests` is now only an emergency cap, default 0 (off; it was 40).
+- Forwarded headers checked: correct as they are (nginx appends the real peer last, the app takes the last
+  entry, Kestrel is loopback only).
+- Caveats: not heard by Cody; per-address counts use the address nginx forwards, so guests behind one
+  shared network (a school, an office) share three places; the codyhurst.com sign-in text for
+  `reason=guest-network` is not in this repo (see TODO).
+
 ### Browser tests: the push of 7062ede6 failed on them, fixed, 2026-12-29
 The full local run before the push covered AccessibleTrader.Tests only, not
 AccessibleTrader.BrowserTests, so two red tests reached GitHub. Both came from the shared charts work;

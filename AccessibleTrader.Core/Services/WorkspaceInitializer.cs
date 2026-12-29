@@ -88,6 +88,12 @@ namespace AccessibleTrader.Core.Services
         private readonly Strategies.IStrategyLibrary? _strategyLibrary;
         private readonly Accessibility.IChartUndoStack? _undo;
 
+        // Optional: set on the hosted head only. A guest's restore opens at most GuestTabLimit.MaxOwnTabs tabs.
+        private readonly VisitorSession? _visitor;
+
+        /// <summary>What the current restore left out for a guest, said with the rest of the notice.</summary>
+        private string? _trimNote;
+
         /// <summary>The retired indicator codes the current restore skipped, for
         /// <see cref="LastRestoreNotice"/>.</summary>
         private readonly List<string> _retiredSkipped = new();
@@ -102,8 +108,10 @@ namespace AccessibleTrader.Core.Services
             Sdk.Strategies.IStrategyEngine? strategyEngine = null,
             Strategies.IConfigurableStrategyFactory? strategyFactory = null,
             Strategies.IStrategyLibrary? strategyLibrary = null,
-            Accessibility.IChartUndoStack? undo = null)
+            Accessibility.IChartUndoStack? undo = null,
+            VisitorSession? visitor = null)
         {
+            _visitor = visitor;
             _seriesService = seriesService;
             _store = store;
             _indicatorService = indicatorService;
@@ -406,6 +414,7 @@ namespace AccessibleTrader.Core.Services
         {
             PineScript.Host.PineStopBatch.BeginRestore();
             _retiredSkipped.Clear();
+            _trimNote = null;
             LastRestoreNotice = null;
             if (config == null) return;
 
@@ -423,13 +432,23 @@ namespace AccessibleTrader.Core.Services
 
             RestoreActiveStrategies(config);
 
-            LastRestoreNotice = Indicators.RetiredIndicators.ChartNotice(_retiredSkipped);
+            LastRestoreNotice = WithTrimNote(Indicators.RetiredIndicators.ChartNotice(_retiredSkipped));
         }
+
+        /// <summary>How many tabs a guest may still open, or null with no limit (everyone but a guest).</summary>
+        private int? GuestTabsLeft() =>
+            _visitor is { IsGuest: true }
+                ? Math.Max(0, GuestTabLimit.MaxOwnTabs - GuestTabLimit.OwnTabCount(_store.State))
+                : null;
+
+        private string? WithTrimNote(string? notice) =>
+            _trimNote == null ? notice : string.IsNullOrEmpty(notice) ? _trimNote : notice + " " + _trimNote;
 
         public void AppendWorkspace(WorkspaceConfiguration config)
         {
             PineScript.Host.PineStopBatch.BeginRestore();
             _retiredSkipped.Clear();
+            _trimNote = null;
             LastRestoreNotice = null;
             if (config == null) return;
 
@@ -447,6 +466,19 @@ namespace AccessibleTrader.Core.Services
             // A lone tab with no chart on it is a fresh start, not something to keep.
             var st = _store.State;
             bool fillEmpty = st.TabCount == 1 && string.IsNullOrEmpty(st.Identity.Symbol);
+
+            // A guest has room for two tabs in all; the first of these fills the empty one for free.
+            if (GuestTabsLeft() is { } room)
+            {
+                int keep = Math.Min(tabs.Count, room + (fillEmpty ? 1 : 0));
+                if (keep < tabs.Count)
+                {
+                    _trimNote = GuestTabLimit.TrimmedNote(keep, tabs.Count - keep);
+                    tabs = tabs.Take(keep).ToList();
+                }
+                if (tabs.Count == 0) { LastRestoreNotice = _trimNote; return; }
+                activeIdx = Math.Clamp(activeIdx, 0, tabs.Count - 1);
+            }
             int first = fillEmpty ? st.ActiveTabIndex : st.TabCount;
             for (int i = 0; i < tabs.Count; i++)
             {
@@ -468,7 +500,7 @@ namespace AccessibleTrader.Core.Services
             SetPrimaryAndFocusFromRestore();
 
             AddActiveStrategies(config, replace: false);
-            LastRestoreNotice = Indicators.RetiredIndicators.ChartNotice(_retiredSkipped);
+            LastRestoreNotice = WithTrimNote(Indicators.RetiredIndicators.ChartNotice(_retiredSkipped));
         }
 
         public int ApplyIndicatorTemplate(IndicatorTemplate template, string name)
@@ -688,6 +720,14 @@ namespace AccessibleTrader.Core.Services
             // Additional tabs are added via AddTabAction + SwitchTabAction.
             if (config.Tabs.Count == 0) return;
 
+            // A guest's first two tabs only (the tab already in the store takes the first).
+            var tabs = config.Tabs;
+            if (GuestTabsLeft() is { } room && tabs.Count > 1 + room)
+            {
+                _trimNote = GuestTabLimit.TrimmedNote(1 + room, tabs.Count - 1 - room);
+                tabs = tabs.Take(1 + room).ToList();
+            }
+
             // Tabs are restored IN CONFIG ORDER, so store index N holds config tab N.
             //
             // This used to restore the SAVED ACTIVE tab into the store's existing slot
@@ -700,21 +740,21 @@ namespace AccessibleTrader.Core.Services
             //
             // Restoring in config order makes the two index spaces the same one, so the
             // SwitchTabAction below means what it says.
-            int activeIdx = Math.Clamp(config.ActiveTabIndex, 0, config.Tabs.Count - 1);
+            int activeIdx = Math.Clamp(config.ActiveTabIndex, 0, tabs.Count - 1);
 
             // Config tab 0 goes into the slot the store already has.
-            RestoreTabInto(config.Tabs[0], allMeta);
+            RestoreTabInto(tabs[0], allMeta);
 
             // The rest each open a new tab, which snapshots the current one and creates a
             // blank active — so they land at store 1, 2, ... in config order.
-            for (int i = 1; i < config.Tabs.Count; i++)
+            for (int i = 1; i < tabs.Count; i++)
             {
                 _store.Dispatch(new AddTabAction());
-                RestoreTabInto(config.Tabs[i], allMeta);
+                RestoreTabInto(tabs[i], allMeta);
             }
 
             // Switch back to the originally active tab. Store index == config index now.
-            if (config.Tabs.Count > 1)
+            if (tabs.Count > 1)
             {
                 _store.Dispatch(new SwitchTabAction(activeIdx));
             }

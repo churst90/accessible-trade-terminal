@@ -17,7 +17,7 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
         public static WorkspaceState Reduce(WorkspaceState state, WorkspaceAction action) => action switch
         {
             // Multi-tab
-            AddTabAction            => AddTab(state),
+            AddTabAction or OpenLinkedTabAction => AddTab(state),
             CloseTabAction a        => CloseTab(state, a.TabIndex),
             SwitchTabAction a       => SwitchTab(state, a.TargetIndex),
             ReplaceTabSeriesAction a => ReplaceTabSeries(state, a.TabIndex, a.Series),

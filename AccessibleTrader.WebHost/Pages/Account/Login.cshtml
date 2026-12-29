@@ -33,9 +33,17 @@
                back to the chart. GET only: a failed sign-in posts back to this same address,
                and its error box must be the one that takes the focus. Create account is the
                link at the bottom, not repeated here. *@
+            @* "network" is the same, because three guests are already using the chart from this
+               visitor's network address. Only one of the two is ever shown, and each is the one
+               auth-announce note on the page, so neither is read twice. *@
             @if (GuestsOn && Microsoft.AspNetCore.Http.HttpMethods.IsGet(Model.HttpContext.Request.Method) && Model.HttpContext.Request.Query["full"] == "1")
             {
                 <div class="auth-note" id="guest-full" auth-announce role="status" aria-live="polite">The guest chart is full right now. Sign in or create a free account to use it, or try again in a few minutes.</div>
+                <p class="auth-guest-link"><a href="@Url.Content("~/")">Try the guest chart again</a></p>
+            }
+            else if (GuestsOn && Microsoft.AspNetCore.Http.HttpMethods.IsGet(Model.HttpContext.Request.Method) && Model.HttpContext.Request.Query["network"] == "1")
+            {
+                <div class="auth-note" id="guest-network" auth-announce role="status" aria-live="polite">Three guests are already using the guest chart from your network. Sign in or create a free account to use it, or try again when one of them closes it.</div>
                 <p class="auth-guest-link"><a href="@Url.Content("~/")">Try the guest chart again</a></p>
             }
             @if (GuestsOn)

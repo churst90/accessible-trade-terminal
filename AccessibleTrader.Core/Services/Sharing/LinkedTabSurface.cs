@@ -73,7 +73,7 @@ namespace AccessibleTrader.Core.Services.Sharing
         public string CaptureFront() => _applier.CaptureFront();
         public IReadOnlyList<string> LeftOut() => _applier.LeftOut();
         public void SetFrontLink(TabLink? link) => _store.Dispatch(new SetTabLinkAction(link));
-        public void OpenTab() => _store.Dispatch(new AddTabAction());
+        public void OpenTab() => _store.Dispatch(new OpenLinkedTabAction());
         public int FrontIndex => _store.State.ActiveTabIndex;
         public bool IsApplying => _applier.IsApplying;
         public Task<LinkedApplyOutcome> ApplyAsync(string json) => _applier.ApplyAsync(json);
@@ -116,7 +116,7 @@ namespace AccessibleTrader.Core.Services.Sharing
         public void Remove(string key)
         {
             if (!Has(key)) return;
-            if (_store.State.TabCount <= 1) _store.Dispatch(new AddTabAction());
+            if (_store.State.TabCount <= 1) _store.Dispatch(new OpenLinkedTabAction());
             Close(key);
         }
 

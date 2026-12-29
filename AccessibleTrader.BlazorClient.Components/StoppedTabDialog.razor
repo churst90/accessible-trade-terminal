@@ -1,0 +1,25 @@
+@*
+    A guest's tab that a newer tab replaced (one browser tab per guest, newest wins). MainLayout
+    renders this the moment the circuit learns of it, so it is already in the page when the person
+    switches back to this tab, and it is NOT also spoken through the announcer.
+
+    A real alertdialog: labelled by its heading, described by its text, one button. Reload is plain
+    script (wwwroot/js/stopped.js, caught by data-stopped-reload), not a Blazor handler, because this
+    circuit may be gone by the time the button is pressed; the same file puts focus on the button.
+    The rest of the page is inert (MainLayout) and chart keys are stopped by the modal stack.
+*@
+<div class="modal-overlay" id="tab-stopped-overlay" role="none">
+    <div class="modal-content" id="tab-stopped-dialog" role="alertdialog" data-modal-name="Stopped"
+         aria-modal="true" aria-labelledby="tab-stopped-title" aria-describedby="tab-stopped-about" style="max-width: 560px;">
+        <h2 id="tab-stopped-title">@Heading</h2>
+        <p id="tab-stopped-about">@About</p>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+            <button type="button" id="tab-stopped-reload" class="primary" data-stopped-reload autofocus>Reload this page</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public const string Heading = "This tab has stopped";
+    public const string About = "The guest chart is open in another browser tab, so this tab has stopped. Reloading this page brings it back here and stops the other tab.";
+}

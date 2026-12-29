@@ -71,6 +71,37 @@ namespace AccessibleTrader.Core.Services
         public static bool IsGuestIn(System.IServiceProvider services) =>
             services.GetService(typeof(VisitorSession)) is VisitorSession { IsGuest: true };
 
+        // ── One browser tab per guest, newest wins (Cody 2026-12-29) ─────────────────────
+        //
+        // The head's circuit handler gives this session a claim handler; the page calls
+        // ClaimTerminal once, as it opens, saying whether it is a shared chart's link. When a newer
+        // page of the same guest claims, the head calls Stop on this one, and the page puts up the
+        // "This tab has stopped" dialog. Nothing here is set on a head that has no guests.
+        private Action<bool>? _claim;
+
+        /// <summary>True once a newer page of the same guest has taken over; never cleared (a reload is a new session).</summary>
+        public bool IsStopped { get; private set; }
+
+        /// <summary>Raised, once, on whatever thread took over. The page re-renders on it.</summary>
+        public event Action? Stopped;
+
+        /// <summary>The head's side: what to do when this page says it opened.</summary>
+        public void SetClaimHandler(Action<bool> claim) => _claim = claim;
+
+        /// <summary>
+        /// This page opened. A shared chart's link (<paramref name="sharedLink"/>) only views and
+        /// neither takes the guest's tab nor stops another.
+        /// </summary>
+        public void ClaimTerminal(bool sharedLink) => _claim?.Invoke(sharedLink);
+
+        /// <summary>A newer page of the same guest took over.</summary>
+        public void Stop()
+        {
+            if (IsStopped) return;
+            IsStopped = true;
+            Stopped?.Invoke();
+        }
+
         public void MarkGuest(bool announce, double idleHours = DefaultIdleHours)
         {
             IsGuest = true;

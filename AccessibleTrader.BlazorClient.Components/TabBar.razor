@@ -74,6 +74,10 @@
     else
     {
     bool canClose = Store.State.TabCount > 1;
+    bool guest = VisitorSession.IsGuestIn(Services);
+    int guestOwn = guest ? GuestTabLimit.OwnTabCount(Store.State) : 0;
+    bool guestAtLimit = guest && guestOwn >= GuestTabLimit.MaxOwnTabs;
+    string? guestNote = !guest ? null : guestAtLimit ? GuestTabLimit.LimitReachedNote : GuestTabLimit.CountNote(guestOwn);
 
     foreach (var tab in GetAllTabs())
     {
@@ -112,13 +116,24 @@
     }
 
     @* New tab button — always present. Desktop also has Ctrl+T; everywhere Alt+Shift+N. *@
+    @* A guest has two chart tabs of their own. The button keeps its name; how many are used is
+       its description, and at the limit it is aria-disabled, NOT disabled, so it stays reachable
+       and a press says why through the store's one refusal. The visible copy is aria-hidden: the
+       description is what a screen reader reads, and it must not be read twice. *@
     <button class="tab-new"
             tabindex="-1"
             title="New tab (Alt+Shift+N)"
             aria-label="Open new chart tab"
+            aria-describedby="@(guestNote != null ? "tab-new-desc" : null)"
+            aria-disabled="@(guestAtLimit ? "true" : null)"
             @onclick="() => Store.Dispatch(new AddTabAction())">
         +
     </button>
+    @if (guestNote != null)
+    {
+        <span id="tab-new-desc" hidden>@guestNote</span>
+        <span class="tab-guest-note" aria-hidden="true">@guestNote</span>
+    }
     }
 
 </div>

@@ -101,6 +101,9 @@ window.terminalReconnect = (function () {
     function write(id, text) {
         var n = node(id);
         if (!n || !text) return;
+        // A guest tab that a newer tab replaced says so in its own dialog (stopped.js); a lost
+        // connection behind it is not news, and a second voice would talk over it.
+        if (node('tab-stopped-dialog')) return;
         if (n.textContent === text) {
             n.textContent = '';
             (window.requestAnimationFrame || setTimeout)(function () { n.textContent = text; });
