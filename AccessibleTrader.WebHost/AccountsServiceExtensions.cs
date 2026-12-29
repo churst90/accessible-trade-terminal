@@ -18,7 +18,8 @@ namespace AccessibleTrader.WebHost
     /// </summary>
     public static class AccountsServiceExtensions
     {
-        public static IServiceCollection AddHostedAccounts(this IServiceCollection services, string? dataRoot)
+        public static IServiceCollection AddHostedAccounts(
+            this IServiceCollection services, string? dataRoot, IConfiguration? configuration = null)
         {
             // ── Per-user state routing (overrides the single-user defaults) ─────────
             // NOTE: these RemoveAll calls matter — adding a second registration changes
@@ -123,6 +124,23 @@ namespace AccessibleTrader.WebHost
                 o.ExpireTimeSpan = TimeSpan.FromDays(14);
             });
 
+            // Single sign-on with the central codyhurst.com account system. Inert unless
+            // Sso:TerminalSecret is set: with no secret nothing below is registered, the cookie
+            // keeps the settings above and every account page behaves as before.
+            var sso = configuration == null ? new SsoOptions() : SsoOptions.From(configuration);
+            if (sso.Enabled)
+            {
+                services.AddSingleton(sso);
+                services.AddSingleton(sp => new SsoTokenValidator(sso, sp.GetService<TimeProvider>() ?? TimeProvider.System));
+                // An absolute session, not a sliding one: a ban on the central side takes effect
+                // within hours, and the visitor is then sent through single sign-on again unasked.
+                services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, o =>
+                {
+                    o.SlidingExpiration = false;
+                    o.ExpireTimeSpan = SsoOptions.SessionLifetime;
+                });
+            }
+
             services.AddAuthorization();
             services.AddCascadingAuthenticationState();
 
@@ -143,7 +161,10 @@ namespace AccessibleTrader.WebHost
 
             // Razor Pages host the accessible login/register/logout forms — server-rendered
             // (built-in antiforgery), independent of the Blazor render-mode pipeline.
-            services.AddRazorPages();
+            services.AddRazorPages().AddMvcOptions(o =>
+            {
+                if (sso.Enabled) o.Filters.Add<SsoPageRedirectFilter>();
+            });
 
             // Outbound account mail (Brevo SMTP) and the per-address reset-email throttle.
             // Accounts-only, like everything in this method: desktop and --demo must not

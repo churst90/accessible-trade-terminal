@@ -28,7 +28,11 @@
 
             <p class="auth-alt" style="margin-top:0;">
                 <a href="@Url.Content("~/")">Back to the terminal</a> ·
-                <a href="@Url.Content("~/account/security")">Account security</a> ·
+                @if (Model.Sso == null)
+                {
+                    <a href="@Url.Content("~/account/security")">Account security</a>
+                    <text>·</text>
+                }
                 <a href="@Url.Content("~/account/email")">Your morning email</a>
             </p>
 
@@ -97,65 +101,72 @@
                 <button class="auth-btn" type="submit">Save leaderboard choice</button>
             </form>
 
-            <h2>Change password</h2>
-            <form method="post" asp-page-handler="Password">
-                <p class="auth-required-note">Fields marked with an asterisk are required.</p>
-                <div class="auth-field">
-                    <label asp-for="PasswordInput.CurrentPassword">Current password</label>
-                    <input class="auth-input" asp-for="PasswordInput.CurrentPassword" type="password"
-                           autocomplete="current-password" aria-describedby="pw-current-err" />
-                    <span id="pw-current-err" class="field-error" asp-validation-for="PasswordInput.CurrentPassword"></span>
-                </div>
-                <div class="auth-field">
-                    <label asp-for="PasswordInput.NewPassword">New password</label>
-                    <input class="auth-input" asp-for="PasswordInput.NewPassword" type="password"
-                           autocomplete="new-password" aria-describedby="pw-new-hint pw-new-err" />
-                    <span id="pw-new-hint" class="auth-hint">At least 10 characters, including an uppercase letter and a number.</span>
-                    <span id="pw-new-err" class="field-error" asp-validation-for="PasswordInput.NewPassword"></span>
-                </div>
-                <div class="auth-field">
-                    <label asp-for="PasswordInput.ConfirmPassword">Confirm new password</label>
-                    <input class="auth-input" asp-for="PasswordInput.ConfirmPassword" type="password"
-                           autocomplete="new-password" aria-describedby="pw-confirm-err" />
-                    <span id="pw-confirm-err" class="field-error" asp-validation-for="PasswordInput.ConfirmPassword"></span>
-                </div>
-                <button class="auth-btn" type="submit">Change password</button>
-            </form>
-
-            <h2>Change email</h2>
-            <p>
-                Your email is <strong>@Model.Email</strong>@(Model.EmailConfirmed ? " (confirmed)" : " (not confirmed yet)").
-                It is also your sign-in name.
-            </p>
-            @if (Model.EmailServiceConfigured)
+            @if (Model.Sso != null)
             {
-                <form method="post" asp-page-handler="Email">
-                    <p class="auth-required-note">Fields marked with an asterisk are required.</p>
-                    <div class="auth-field">
-                        <label asp-for="EmailInput.NewEmail">New email</label>
-                        <input class="auth-input" asp-for="EmailInput.NewEmail" type="email"
-                               autocomplete="email" aria-describedby="new-email-hint new-email-err" />
-                        <span id="new-email-hint" class="auth-hint">
-                            We send a confirmation link to the new address. Your email does not
-                            change until you open it.
-                        </span>
-                        <span id="new-email-err" class="field-error" asp-validation-for="EmailInput.NewEmail"></span>
-                    </div>
-                    <div class="auth-field">
-                        <label asp-for="EmailInput.CurrentPassword">Current password</label>
-                        <input class="auth-input" asp-for="EmailInput.CurrentPassword" type="password"
-                               autocomplete="current-password" aria-describedby="email-pw-err" />
-                        <span id="email-pw-err" class="field-error" asp-validation-for="EmailInput.CurrentPassword"></span>
-                    </div>
-                    <button class="auth-btn" type="submit">Send confirmation link</button>
-                </form>
+                <p><a href="@Model.Sso.AccountUrl">Password, email and two-step verification are managed in your Cody Hurst account</a></p>
             }
             else
             {
-                <p class="auth-note">
-                    Changing your email needs the email service, which is not set up on this
-                    server.
+                <h2>Change password</h2>
+                <form method="post" asp-page-handler="Password">
+                    <p class="auth-required-note">Fields marked with an asterisk are required.</p>
+                    <div class="auth-field">
+                        <label asp-for="PasswordInput.CurrentPassword">Current password</label>
+                        <input class="auth-input" asp-for="PasswordInput.CurrentPassword" type="password"
+                               autocomplete="current-password" aria-describedby="pw-current-err" />
+                        <span id="pw-current-err" class="field-error" asp-validation-for="PasswordInput.CurrentPassword"></span>
+                    </div>
+                    <div class="auth-field">
+                        <label asp-for="PasswordInput.NewPassword">New password</label>
+                        <input class="auth-input" asp-for="PasswordInput.NewPassword" type="password"
+                               autocomplete="new-password" aria-describedby="pw-new-hint pw-new-err" />
+                        <span id="pw-new-hint" class="auth-hint">At least 10 characters, including an uppercase letter and a number.</span>
+                        <span id="pw-new-err" class="field-error" asp-validation-for="PasswordInput.NewPassword"></span>
+                    </div>
+                    <div class="auth-field">
+                        <label asp-for="PasswordInput.ConfirmPassword">Confirm new password</label>
+                        <input class="auth-input" asp-for="PasswordInput.ConfirmPassword" type="password"
+                               autocomplete="new-password" aria-describedby="pw-confirm-err" />
+                        <span id="pw-confirm-err" class="field-error" asp-validation-for="PasswordInput.ConfirmPassword"></span>
+                    </div>
+                    <button class="auth-btn" type="submit">Change password</button>
+                </form>
+
+                <h2>Change email</h2>
+                <p>
+                    Your email is <strong>@Model.Email</strong>@(Model.EmailConfirmed ? " (confirmed)" : " (not confirmed yet)").
+                    It is also your sign-in name.
                 </p>
+                @if (Model.EmailServiceConfigured)
+                {
+                    <form method="post" asp-page-handler="Email">
+                        <p class="auth-required-note">Fields marked with an asterisk are required.</p>
+                        <div class="auth-field">
+                            <label asp-for="EmailInput.NewEmail">New email</label>
+                            <input class="auth-input" asp-for="EmailInput.NewEmail" type="email"
+                                   autocomplete="email" aria-describedby="new-email-hint new-email-err" />
+                            <span id="new-email-hint" class="auth-hint">
+                                We send a confirmation link to the new address. Your email does not
+                                change until you open it.
+                            </span>
+                            <span id="new-email-err" class="field-error" asp-validation-for="EmailInput.NewEmail"></span>
+                        </div>
+                        <div class="auth-field">
+                            <label asp-for="EmailInput.CurrentPassword">Current password</label>
+                            <input class="auth-input" asp-for="EmailInput.CurrentPassword" type="password"
+                                   autocomplete="current-password" aria-describedby="email-pw-err" />
+                            <span id="email-pw-err" class="field-error" asp-validation-for="EmailInput.CurrentPassword"></span>
+                        </div>
+                        <button class="auth-btn" type="submit">Send confirmation link</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="auth-note">
+                        Changing your email needs the email service, which is not set up on this
+                        server.
+                    </p>
+                }
             }
 
             <h2 id="download">Download my data</h2>
@@ -177,13 +188,16 @@
             </p>
             <form method="post" asp-page-handler="Delete">
                 <p class="auth-required-note">Fields marked with an asterisk are required.</p>
+                @if (Model.AskPassword)
+                {
                 <div class="auth-field">
                     <label asp-for="DeleteInput.CurrentPassword">Current password</label>
                     <input class="auth-input" asp-for="DeleteInput.CurrentPassword" type="password"
                            autocomplete="current-password" aria-describedby="delete-pw-err" />
                     <span id="delete-pw-err" class="field-error" asp-validation-for="DeleteInput.CurrentPassword"></span>
                 </div>
-                @if (Model.TwoFactorEnabled)
+                }
+                @if (Model.AskPassword && Model.TwoFactorEnabled)
                 {
                     <div class="auth-field">
                         <label asp-for="DeleteInput.TwoFactorCode">Authenticator or recovery code</label>

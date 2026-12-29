@@ -197,6 +197,7 @@ namespace AccessibleTrader.WebHost.Account
             if (!HttpMethods.IsGet(ctx.Request.Method)) return false;
             string path = ctx.Request.Path.Value ?? "/";
             if (path.StartsWith("/account", StringComparison.OrdinalIgnoreCase)) return false;
+            if (path.StartsWith("/sso", StringComparison.OrdinalIgnoreCase)) return false;
             if (path.StartsWith("/_", StringComparison.Ordinal)) return false;          // _blazor, _framework, _content
             if (path.StartsWith("/push", StringComparison.OrdinalIgnoreCase)) return false;
             if (path.StartsWith("/healthz", StringComparison.OrdinalIgnoreCase)) return false;
