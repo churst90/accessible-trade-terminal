@@ -200,6 +200,10 @@ public static class WorkspaceProjection
         // The candles' zoom kept while a built chart is fitted to its bricks: how the chart is
         // drawn, never what a strategy reads.
         nameof(WorkspaceState.TimeBarsViewportLength),
+        // Whether the tab is shared or someone else's (shared charts, remote assistance): who may
+        // change the chart, decided by the host and the server's hub. A strategy reads bars, not
+        // who is looking, and a script must not learn another person's name or link from it.
+        nameof(WorkspaceState.ActiveTabLink),
     };
 
     /// <summary>

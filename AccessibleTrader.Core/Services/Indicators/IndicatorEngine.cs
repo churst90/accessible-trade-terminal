@@ -14,6 +14,13 @@ namespace AccessibleTrader.Core.Services.Indicators
         IIndicatorProvider? GetProvider(string indicatorCode);
 
         /// <summary>
+        /// Whether <paramref name="indicatorCode"/> is an indicator built into the app: one of the
+        /// providers registered at startup, not a Pine or C# script, a plugin's runtime indicator
+        /// or a compiled custom one. A shared chart carries only these (<c>LinkedTabForm.Crosses</c>).
+        /// </summary>
+        bool IsBuiltIn(string indicatorCode) => false;
+
+        /// <summary>
         /// Full calculation that also surfaces dynamic zone bands written by the provider via
         /// <see cref="IIndicatorResultBuffer.WriteZoneBands"/>. The second element of the tuple is
         /// empty when the provider wrote no zone bands (most providers).
@@ -47,6 +54,21 @@ namespace AccessibleTrader.Core.Services.Indicators
                 return added;
             return _providers.FirstOrDefault(p =>
                 p.GetIndicators().Any(m => m.Code.Equals(indicatorCode, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        public bool IsBuiltIn(string indicatorCode)
+        {
+            if (string.IsNullOrEmpty(indicatorCode)) return false;
+            if (_customRegistry.TryGet(indicatorCode, out _)) return false;
+            if (_runtimeIndicators != null && _runtimeIndicators.TryGet(indicatorCode, out _)) return false;
+            // The app's own providers, less the four that run what a person brought: their Pine
+            // scripts, their C# scripts and their own data. A plugin's provider is in its own assembly.
+            return _providers.Any(p => p.GetType().Assembly == typeof(IndicatorEngine).Assembly
+                && p is not PineScript.Host.PineIndicatorProvider
+                    and not CSharpIndicatorProvider
+                    and not MyDataSeriesProvider
+                    and not MyDataEventsProvider
+                && p.GetIndicators().Any(m => m.Code.Equals(indicatorCode, StringComparison.OrdinalIgnoreCase)));
         }
 
         public async Task<Dictionary<string, double[]>> CalculateAsync(string code, IReadOnlyList<Ohlcv> data, Dictionary<string, object> parameters, CancellationToken ct)

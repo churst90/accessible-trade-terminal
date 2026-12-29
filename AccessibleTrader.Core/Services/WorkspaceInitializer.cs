@@ -58,6 +58,14 @@ namespace AccessibleTrader.Core.Services
         int ApplyIndicatorTemplate(IndicatorTemplate template, string name);
 
         /// <summary>
+        /// Someone else's change to a linked tab (a shared chart or remote assistance), applied to
+        /// the tab in front: chart type, scale, upside down, series and pane heights. The chart
+        /// itself (symbol, provider, timeframe) is loaded first by the caller. Returns the ids of
+        /// the series that are new or rebuilt, whose values still have to be worked out.
+        /// </summary>
+        IReadOnlyList<string> ApplyLinkedForm(TabConfiguration form) => Array.Empty<string>();
+
+        /// <summary>
         /// What the last <see cref="RestoreWorkspace"/> left off the chart and why, as one
         /// sentence for whoever announces the load — or null when it left nothing off. Today
         /// that is an indicator that was REMOVED from the app (<see cref="Indicators.RetiredIndicators"/>):
@@ -527,6 +535,83 @@ namespace AccessibleTrader.Core.Services
                     setRatios: r => _store.Dispatch(new SetPaneHeightRatiosAction(r.ToImmutableDictionary()))));
 
             return added.Count;
+        }
+
+        public IReadOnlyList<string> ApplyLinkedForm(TabConfiguration form)
+        {
+            _retiredSkipped.Clear();
+            var allMeta = _indicatorService.GetAvailableIndicators();
+            var st = _store.State;
+
+            // The toggles exactly as a restore puts them back (RestoreTabInto), each only if it differs.
+            if (form.Renko != st.Renko || form.BrickBoxSize != st.BrickBoxSize)
+                _store.Dispatch(new SetRenkoSettingsAction(form.Renko, form.BrickBoxSize));
+            if (form.ChartStyle != _store.State.ChartStyle || form.IsHeikinAshi != _store.State.IsHeikinAshi)
+                _store.Dispatch(new SetChartStyleAction(form.ChartStyle, form.IsHeikinAshi));
+            if (form.ScaleMode != _store.State.ScaleMode || form.IsLogScale != _store.State.IsLogScale)
+                _store.Dispatch(new SetPriceScaleAction(form.ScaleMode, form.IsLogScale));
+            if (form.IsPriceInverted != _store.State.IsPriceInverted)
+                _store.Dispatch(new SetPriceInvertedAction(form.IsPriceInverted));
+
+            var incoming = new List<SeriesConfig>();
+            foreach (var saved in form.Series ?? new())
+            {
+                var config = saved.Clone();
+                if (SkipRetired(config)) continue;
+                MigrateSeriesConfig(config, allMeta);
+                incoming.Add(config);
+            }
+
+            // The new list in the sender's order. A series that is the same, field for field, is
+            // kept as it is, values and all; one that changed is rebuilt under its own id, as a
+            // restore would build it; one the sender no longer has is gone. One dispatch, so
+            // nobody hears a half-applied chart, and no undo step: it was not this person's edit.
+            var have = _store.State.ActiveSeries
+                .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var next = new List<ChartSeries>();
+            var fresh = new List<string>();
+            foreach (var config in incoming)
+            {
+                have.TryGetValue(config.Id, out var old);
+                if (old != null && Sharing.LinkedTabForm.SameSeries(WorkspaceLibraryService.CaptureConfig(old), config))
+                {
+                    next.Add(old);
+                    continue;
+                }
+
+                var meta = allMeta.FirstOrDefault(m =>
+                    m.Code.Equals(config.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+                var siblings = incoming
+                    .Where(o => !ReferenceEquals(o, config) && o.Drawing is not { Type: not DrawingType.None }
+                                && string.Equals(o.IndicatorCode, config.IndicatorCode, StringComparison.OrdinalIgnoreCase))
+                    .Select(SeriesManagementService.ParameterSetOf)
+                    .ToList();
+                var series = _seriesService.Materialize(config, meta, siblings);
+
+                // The chart's own series hold no values of their own to work out again; a changed
+                // colour keeps the bars it is drawing.
+                if (old != null && SeriesManagementService.IsCoreCode(config.IndicatorCode))
+                    series = new ChartSeries(series.Config, old.Data) { IsProfile = series.IsProfile, Drawing = series.Drawing };
+                else
+                    fresh.Add(series.Id);
+                next.Add(series);
+            }
+            _store.Dispatch(new UpdateSeriesAction(next.ToImmutableList()));
+
+            var ratios = form.PaneHeightRatios ?? new();
+            var current = _store.State.PaneHeightRatios;
+            if (ratios.Count > 0)
+                RestorePaneHeightRatios(ratios);
+            else if (current is { Count: > 0 })
+                _store.Dispatch(new SetPaneHeightRatiosAction(ImmutableDictionary<string, float>.Empty));
+
+            var focused = _store.State.FocusedSeriesId;
+            if (focused == null || !_store.State.ActiveSeries.Any(x => x.Id == focused))
+                SetPrimaryAndFocusFromRestore();
+
+            LastRestoreNotice = Indicators.RetiredIndicators.ChartNotice(_retiredSkipped);
+            return fresh;
         }
 
         /// <summary>

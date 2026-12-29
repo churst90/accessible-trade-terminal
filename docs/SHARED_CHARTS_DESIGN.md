@@ -391,6 +391,15 @@ actions go to Sam's circuit, are checked against the allow-list there, run throu
 `WorkspaceStore`, and the new state comes back to Cody. Bars come from the server's own sources, so
 both see the same bars.
 
+**As built (piece 2, 2026-12-29):** what crosses is not an action but the tab's saved form
+(`LinkedTabForm`): Cody's change is captured as the form of his remote tab, sent, checked by the hub
+and by Sam's side (`TryRead`, `Crosses`), and applied on Sam's tab in front in one step
+(`LinkedTabApplier`, `WorkspaceInitializer.ApplyLinkedForm`); Sam's own changes go back the same way.
+Remote assistance works on Sam's tab in front, like one shared screen: Cody's next and previous tab
+switch Sam's tab, and Sam switching tabs moves Cody too. A viewer's shared tab in the background
+keeps only the latest form and applies it on switching to it, saying what changed while away. Zoom
+and scroll are each person's own and are not sent.
+
 Limits: one helper per session; a new ID for each request; five wrong IDs a minute per account; a log
 line per session (who connected to whom, when, how long), not what was done.
 

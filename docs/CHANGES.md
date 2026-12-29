@@ -29,6 +29,24 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   change from anyone but the owner or the connected helper (a later piece). 10 sabotages turned the
   tests red (filing, a money key moved to View, the snapshot and restore of the link, the spoken tab
   name, the gate, the 10-second shortening, Ctrl+Alt+R under a dialog, the channel, the tab bar name).
+- What crosses between two people is the tab's saved form (the same one a workspace file keeps): the
+  chart, its type, scale, upside down or not, indicators, drawings and pane heights. Never an order, a
+  key or a setting. Zoom and scroll stay with each person. Only the chart's own series, drawings and
+  indicators built into the app cross; Pine and C# scripts, plugin indicators and your own data stay
+  with you, and the receiving side checks this again with its own list.
+- Everything that arrives is checked before it is used: at most 256 KB and 16 levels deep, at most 64
+  series, text cut to 500 characters, direction-override and control characters taken out of names (a
+  name cannot reverse or hide what is read aloud), a colour that is not a colour put back to the
+  default, numbers that are not finite dropped, repeated or unusable series ids dropped, and no type
+  names honoured.
+- Applying it is one step and no undo step: a series that is the same is kept as it is, a changed one is
+  rebuilt, and the chart opens through the same load the Go bar uses, so the website still refuses a
+  provider it does not offer ("Could not open X on Y here."). Then one sentence says what changed:
+  "Cody changed EMA 5 to EMA 20, added SMA 50 and removed RSI." More than three changes are counted
+  ("Cody made 5 changes. The update log has them all.").
+- Caveats: nothing sends or receives these yet (the hubs are the next piece), so none of it has been
+  heard. Each person's sound settings for a series (muted, volume) travel with the form for now.
+  `LinkedTabFormTests` (23) run on the real store and indicator engine; 18 sabotages turned them red.
 
 ## [2.21.0] — 2026-12-29
 

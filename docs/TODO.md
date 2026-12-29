@@ -40,7 +40,14 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   `LinkedTabTests`); spoken refusals; keys Ctrl+Alt+R, Ctrl+Alt+Shift+R, Ctrl+Alt+Shift+S,
   Ctrl+Alt+Shift+D and Go bar REMOTE, SWAP, SHARE, SHARELOG, COPYTAB (the download says they are on
   the website only). 10 sabotages red.
-- [ ] Piece 2: capture a tab's saved form, diff, apply on the other side, say the difference.
+- [x] Piece 2: capture a tab's saved form, diff, apply on the other side, say the difference
+  (`LinkedTabForm`, `LinkedTabApplier`, `WorkspaceInitializer.ApplyLinkedForm`).
+- [ ] Decide whether each person's sound settings for a series (muted, volume, narrated) should cross
+  or stay with each person, like zoom. Today they cross with the form.
+- [ ] Remote assistance follows Sam's tab in front: the helper's tab step switches Sam's tab, Sam's
+  switch moves the helper. A viewer's shared tab in the background keeps only the latest form and
+  applies it on switching to it, saying what changed while away. (Decided while building piece 2;
+  put in the design doc.)
 - [ ] Piece 3: the hubs on the server (hosted only), owner and helper checks there.
 - [ ] Piece 4: the share and update tables, limits (verified email, 20 shares, rate limit, report,
   takedown, noindex).

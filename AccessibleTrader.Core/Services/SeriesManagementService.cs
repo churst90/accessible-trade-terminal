@@ -34,6 +34,15 @@ namespace AccessibleTrader.Core.Services
         /// found in the current metadata catalogue.
         /// </summary>
         void RestoreSeriesFromSaved(SeriesConfig config, IndicatorMetadata? meta);
+
+        /// <summary>
+        /// The series <see cref="RestoreSeriesFromSaved"/> would add, without adding it: the
+        /// linked-tab apply builds the whole new list in the sender's order and dispatches it once.
+        /// <paramref name="siblings"/> are the parameter sets of the other instances of the same
+        /// indicator, for its name.
+        /// </summary>
+        ChartSeries Materialize(SeriesConfig config, IndicatorMetadata? meta,
+            IReadOnlyList<IReadOnlyDictionary<string, object>> siblings) => SeriesManagementService.MaterializeVerbatim(config);
         /// <summary>Saves the current series layout to the default workspace profile.</summary>
         void PersistWorkspace();
 
@@ -449,6 +458,12 @@ namespace AccessibleTrader.Core.Services
             // No PersistWorkspace — restoring must not overwrite the saved profile.
             _eventBus.Publish(new IndicatorUpdatedEvent(config.Id));
         }
+
+        public ChartSeries Materialize(SeriesConfig config, IndicatorMetadata? meta,
+            IReadOnlyList<IReadOnlyDictionary<string, object>> siblings) =>
+            meta == null || IsCoreCode(config.IndicatorCode)
+                ? MaterializeVerbatim(config)
+                : MaterializeSaved(config, meta, _modelFactory, siblings, _indicatorEngine, _indicatorPrefs);
 
         /// <summary>
         /// <b>An imported script was edited or deleted: the series on every open chart follow it.</b>

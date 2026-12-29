@@ -271,7 +271,7 @@ namespace AccessibleTrader.Core.Services
         /// <summary>Drawing anchors live on the runtime ChartSeries; sync them into
         /// the persisted config so trendlines/channels/fibs survive save/load
         /// (they did NOT before 2026-07-22 — every drawing vanished on restart).</summary>
-        private static SeriesConfig CaptureConfig(ChartSeries s)
+        internal static SeriesConfig CaptureConfig(ChartSeries s)
         {
             s.Config.Drawing = s.Drawing;
             // The price series is saved as candles whatever the chart type draws it as: the
@@ -279,7 +279,7 @@ namespace AccessibleTrader.Core.Services
             return Charts.PriceSeriesShape.Canonical(s.Config);
         }
 
-        private static TabConfiguration CreateTabConfig(WorkspaceState state)
+        internal static TabConfiguration CreateTabConfig(WorkspaceState state)
         {
             return new TabConfiguration
             {
