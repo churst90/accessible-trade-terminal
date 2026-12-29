@@ -88,6 +88,10 @@
 
     <Toolbar />
 
+    @* Remote assistance, while it runs: who with and an End button (website only; renders
+       nothing on the download, which has no ILinkedChartsPanel). *@
+    <RemoteAssistBanner />
+
     <TabBar />
 
     @* min-height is the whole point of this line. `flex: 1` alone means "take what is LEFT",
@@ -171,6 +175,11 @@
     <AssetDossierModal />
     <ThemeEditorModal />
     <LabelTextModal />
+    @* Shared charts and remote assistance (website only; each renders nothing without an
+       ILinkedChartsPanel, so the download never shows them). *@
+    <ShareChartModal />
+    <SharedChartLogModal />
+    <RemoteAssistModal />
     @* The update window: only on a copy of the terminal that installed itself, never on
        the hosted site (the updater is not registered there either). *@
     @if (Demo.Mode == HostMode.Full) { <UpdateDialog /> }

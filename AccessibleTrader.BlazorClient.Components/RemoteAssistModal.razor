@@ -1,0 +1,343 @@
+@*
+    Remote assistance (website only; docs/SHARED_CHARTS_DESIGN.md, the accessibility requirements and
+    piece 5 rules 2, 4 to 7 and 9).
+
+    One dialog, its content set by where the page is:
+      - nothing running: a radio group, Ask for help or Help someone; Help someone shows the ID field;
+      - asking: the ID to give, shown and spelled out, with Cancel request;
+      - a helper gave the ID: the Allow or Deny prompt, an alertdialog, Deny first and focused, the
+        Allow button named for what it does, so a stray Enter can never grant control;
+      - helping, before Allow: who is being waited for, with Cancel;
+      - running: who with, and End remote assistance, which asks first, in place.
+    Ctrl+Alt+R while running opens straight on that question.
+
+    The download has no ILinkedChartsPanel, and this dialog never opens there.
+*@
+@inherits ModalBase
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Core.Services.Sharing
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@if (_isVisible && Panel is { } panel)
+{
+    var r = panel.Remote;
+    bool alert = _confirmEnd || r.Stage == RemoteStage.AllowOrDeny;
+    <div class="modal-overlay" role="none" @onclick="OnCloseRequested">
+        @* @key: each stage and question is a new element, so the alertdialog is announced as one. *@
+        <div @key="@((r.Stage, _confirmEnd))" class="modal-content" role="@(alert ? "alertdialog" : "dialog")" data-modal-name="RemoteAssist"
+             aria-modal="true" aria-labelledby="remote-title" aria-describedby="remote-about"
+             @onclick:stopPropagation="true" style="max-width: 560px;">
+
+            @if (_confirmEnd && r.Stage != RemoteStage.None)
+            {
+                <h2 id="remote-title" tabindex="-1">@(r.Stage == RemoteStage.Connected ? "End remote assistance?" : "Cancel the request?")</h2>
+                <p id="remote-about">@(r.Stage == RemoteStage.Connected
+                    ? $"{r.Other} will no longer see or change your chart."
+                    : "Nobody will be connected.")</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="remote-confirm-cancel" @onclick="CancelConfirm">@(r.Stage == RemoteStage.Connected ? "Keep it going" : "Keep waiting")</button>
+                    <button type="button" @onclick="End">@(r.Stage == RemoteStage.Connected ? "End remote assistance" : "Cancel the request")</button>
+                </div>
+            }
+            else if (r.Stage == RemoteStage.AllowOrDeny)
+            {
+                <h2 id="remote-title" tabindex="-1">Allow remote control?</h2>
+                <p id="remote-about">
+                    @r.Other wants to control your chart tabs. They can see and change your charts.
+                    They cannot place orders or see your accounts or keys.
+                    If you do not answer within 2 minutes, nobody is given access.
+                </p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="remote-deny" class="primary" @onclick="() => Answer(false)">Deny</button>
+                    <button type="button" @onclick="() => Answer(true)">Allow @r.Other to control my chart</button>
+                </div>
+            }
+            else if (r.Stage == RemoteStage.WaitingForHelper)
+            {
+                <h2 id="remote-title" tabindex="-1">Ask for help</h2>
+                <p id="remote-about">Give this ID to the person helping you. It works once, for 10 minutes.</p>
+                <div class="modal-row">
+                    <label for="remote-id">Your ID</label>
+                    <input id="remote-id" type="text" readonly value="@r.Id"
+                           style="flex:1; min-width:10em; font-family:monospace; font-size:1.2em;" />
+                    <button type="button" @onclick="CopyIdAsync">Copy ID</button>
+                </div>
+                <p id="remote-id-spoken">Spelled out: @r.SpokenId</p>
+                <p>When they enter it, you are asked to allow or deny it.</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="remote-end" @onclick="AskEndAsync">Cancel the request</button>
+                    <button type="button" aria-label="Close remote assistance dialog" @onclick="CloseModal">Close</button>
+                </div>
+            }
+            else if (r.Stage == RemoteStage.WaitingForAllow)
+            {
+                <h2 id="remote-title" tabindex="-1">Help someone</h2>
+                <p id="remote-about">Waiting for @r.Other to allow it.</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="remote-end" @onclick="AskEndAsync">Cancel the request</button>
+                    <button type="button" aria-label="Close remote assistance dialog" @onclick="CloseModal">Close</button>
+                </div>
+            }
+            else if (r.Stage == RemoteStage.Connected)
+            {
+                <h2 id="remote-title" tabindex="-1">Remote assistance</h2>
+                <p id="remote-about">
+                    @if (r.Helping)
+                    {
+                        @($"You are helping {r.Other}. Their chart is in its own tab. Ctrl+Alt+Shift+R switches between your chart and theirs; next and previous tab move among their tabs.")
+                    }
+                    else
+                    {
+                        @($"{r.Other} can see and change your chart tabs. They cannot place orders or see your accounts or keys.")
+                    }
+                </p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="remote-end" @onclick="AskEndAsync">End remote assistance</button>
+                    <button type="button" aria-label="Close remote assistance dialog" @onclick="CloseModal">Close</button>
+                </div>
+            }
+            else
+            {
+                <h2 id="remote-title" tabindex="-1">Remote assistance</h2>
+                <p id="remote-about">One person helps another on their chart tabs. Nobody can place orders or see accounts or keys this way.</p>
+                <fieldset>
+                    <legend>What do you want to do?</legend>
+                    <div>
+                        <input type="radio" id="remote-ask" name="remote-mode" checked="@(!_helpMode)" @onchange="() => SetMode(false)" />
+                        <label for="remote-ask">Ask for help</label>
+                    </div>
+                    <div>
+                        <input type="radio" id="remote-help" name="remote-mode" checked="@_helpMode" @onchange="() => SetMode(true)" />
+                        <label for="remote-help">Help someone</label>
+                    </div>
+                </fieldset>
+                @if (_helpMode)
+                {
+                    <div class="modal-row">
+                        <label for="remote-typed">Their ID</label>
+                        <input id="remote-typed" type="text" autocomplete="off" spellcheck="false"
+                               @bind="_typed" @bind:event="oninput" @bind:after="ClearProblem" @onkeydown="OnTypedKeyDown"
+                               aria-required="true" aria-invalid="@(_problem != null ? "true" : null)"
+                               style="flex:1; min-width:10em; font-family:monospace;" />
+                    </div>
+                    @if (_problem != null)
+                    {
+                        <p>@_problem</p>
+                    }
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                        <button type="button" class="primary" @onclick="HelpAsync">Connect</button>
+                        <button type="button" aria-label="Close remote assistance dialog" @onclick="CloseModal">Close</button>
+                    </div>
+                }
+                else
+                {
+                    @if (_problem != null)
+                    {
+                        <p>@_problem</p>
+                    }
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                        <button type="button" class="primary" @onclick="AskAsync">Get an ID</button>
+                        <button type="button" aria-label="Close remote assistance dialog" @onclick="CloseModal">Close</button>
+                    </div>
+                }
+                <p style="margin:12px 0 0; color:var(--text-muted); font-size:0.9em;">
+                    Ctrl+Alt+R opens this dialog from anywhere. On a Mac with VoiceOver, type REMOTE in the Go bar. After choosing Help someone, Tab moves to the ID field.
+                </p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool _helpMode;
+    private bool _confirmEnd;
+    private string _typed = "";
+    private string? _problem;
+    private IDisposable? _changedSub;
+    private ILinkedChartsPanel? _panel;
+    private RemoteStage _shownStage;
+
+    private ILinkedChartsPanel? Panel => _panel ??= Services.GetService<ILinkedChartsPanel>();
+
+    protected override string ModalName => "RemoteAssist";
+    // "Allow remote control dialog opened": the ask is the dialog, not a separate sentence.
+    protected override string? SpokenModalName =>
+        Panel?.Remote.Stage == RemoteStage.AllowOrDeny ? "Allow remote control" : "Remote assistance";
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Panel is not { } panel) return;
+        _eventSub = EventBus.Subscribe<OpenRemoteAssistEvent>(e => InvokeAsync(() => ShowAsync(e.ConfirmEnd)));
+        panel.Changed += OnPanelChanged;
+        _changedSub = new Unsubscribe(() => panel.Changed -= OnPanelChanged);
+    }
+
+    // The stage moved (the helper connected, the other side ended it): show the new content and put
+    // focus where that content starts, since the button that had it may be gone.
+    private void OnPanelChanged() => InvokeAsync(async () =>
+    {
+        if (!_isVisible || Panel is not { } panel) return;
+        if (panel.Remote.Stage == _shownStage) { StateHasChanged(); return; }
+        // Ended, expired, denied or cancelled from the other side: nothing is left to answer here,
+        // so the dialog closes and focus goes back where it was (what ended it has been said).
+        if (panel.Remote.Stage == RemoteStage.None)
+        {
+            _confirmEnd = false;
+            CloseModal();
+            return;
+        }
+        _confirmEnd = false;
+        _problem = null;
+        await FocusStageAsync();
+    });
+
+    private async Task ShowAsync(bool confirmEnd)
+    {
+        _confirmEnd = confirmEnd && Panel?.Remote.Stage is RemoteStage.Connected;
+        _problem = null;
+        _typed = "";
+        await ShowModalAsync("remote-title");
+        await FocusStageAsync();
+    }
+
+    private Task FocusStageAsync()
+    {
+        _shownStage = Panel?.Remote.Stage ?? RemoteStage.None;
+        if (_confirmEnd) return FocusAsync("remote-confirm-cancel");
+        return _shownStage switch
+        {
+            RemoteStage.AllowOrDeny => FocusAsync("remote-deny"),
+            RemoteStage.WaitingForHelper => FocusIdAsync(),
+            RemoteStage.None => FocusAsync(_helpMode ? "remote-help" : "remote-ask"),
+            _ => FocusAsync("remote-title"),
+        };
+    }
+
+    /// <summary>The ID field, its text selected for Ctrl+C, as the Share dialog's link.</summary>
+    private async Task FocusIdAsync()
+    {
+        await FocusAsync("remote-id");
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.setSelectionRange", "remote-id", 0, Panel?.Remote.Id?.Length ?? 0); }
+        catch { /* the field still has focus */ }
+    }
+
+    private async Task FocusAsync(string id)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", id); }
+        catch { /* best effort, as ShowModalAsync */ }
+    }
+
+    // Choosing does not move focus (WCAG 3.2.2): arrowing through the two choices keeps you on them,
+    // and the ID field is next in Tab order.
+    private void SetMode(bool help)
+    {
+        _helpMode = help;
+        _problem = null;
+    }
+
+    // Editing the ID takes back "invalid" until Connect checks it again.
+    private void ClearProblem() => _problem = null;
+
+    private async Task AskAsync()
+    {
+        if (Panel is not { } panel) return;
+        _problem = await panel.AskForHelpAsync();
+        if (_problem != null)
+        {
+            // Focus stays on Get an ID, so nothing is read over the refusal.
+            Say(_problem);
+            return;
+        }
+        await FocusStageAsync();
+    }
+
+    private async Task HelpAsync()
+    {
+        if (Panel is not { } panel) return;
+        string said = await panel.HelpAsync(_typed);
+        if (panel.Remote.Stage == RemoteStage.WaitingForAllow)
+        {
+            _problem = null;
+            Say(said);
+            await FocusStageAsync();
+            return;
+        }
+        _problem = said;
+        Say(said);
+        await FocusAsync("remote-typed");
+    }
+
+    private async Task OnTypedKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HelpAsync();
+    }
+
+    private void Answer(bool allow)
+    {
+        Panel?.Answer(allow);
+        CloseModal();
+    }
+
+    private async Task AskEndAsync()
+    {
+        _confirmEnd = true;
+        await FocusAsync("remote-confirm-cancel");
+    }
+
+    private async Task CancelConfirm()
+    {
+        _confirmEnd = false;
+        await FocusAsync("remote-end");
+    }
+
+    private void End()
+    {
+        _confirmEnd = false;
+        Panel?.EndRemote();
+        CloseModal();
+    }
+
+    private async Task CopyIdAsync()
+    {
+        string? id = Panel?.Remote.Id;
+        if (id == null) return;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", id);
+            Say("ID copied.");
+        }
+        catch
+        {
+            Say("Could not copy. The ID is selected, press Ctrl+C.");
+            await FocusIdAsync();
+        }
+    }
+
+    // Escape: a question is its Cancel; the Allow or Deny prompt is Deny; otherwise close.
+    protected override void OnCloseRequested()
+    {
+        if (_confirmEnd) { _ = CancelConfirm(); return; }
+        if (Panel?.Remote.Stage == RemoteStage.AllowOrDeny) { Answer(false); return; }
+        CloseModal();
+    }
+
+    private void Say(string message) =>
+        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, SpeechChannel.Interface));
+
+    public override void Dispose()
+    {
+        _changedSub?.Dispose();
+        base.Dispose();
+    }
+
+    private sealed class Unsubscribe(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+}

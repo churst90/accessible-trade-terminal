@@ -125,14 +125,15 @@ namespace AccessibleTrader.Tests.WebHost
             public Tabs Tabs { get; }
             public LinkedChartsAttachment Linked { get; }
             public List<AnnouncementEvent> Said { get; } = new();
-            public int RemoteDialogOpened { get; private set; }
+            public List<OpenRemoteAssistEvent> RemoteOpens { get; } = new();
+            public int RemoteDialogOpened => RemoteOpens.Count;
             private readonly EventBus _bus = new();
 
             public Page(LinkedChartsAttachmentTests test, string? id, string? name, Tabs tabs)
             {
                 Tabs = tabs;
                 _bus.Subscribe<AnnouncementEvent>(Said.Add);
-                _bus.Subscribe<OpenRemoteAssistEvent>(_ => RemoteDialogOpened++);
+                _bus.Subscribe<OpenRemoteAssistEvent>(RemoteOpens.Add);
                 Linked = new LinkedChartsAttachment(test._shares, test._remote, new Person(id, name), tabs, _bus,
                     "https://accessibletrader.com/terminal/");
             }
@@ -308,7 +309,9 @@ namespace AccessibleTrader.Tests.WebHost
 
             Assert.Contains(sam.Heard(SpeechChannel.Interface), s => s.StartsWith("Cody (") && s.Contains("can control your chart"));
             Assert.Contains(cody.Heard(SpeechChannel.Interface), s => s.StartsWith("Connected to Sam ("));
-            Assert.Contains(sam.Heard(SpeechChannel.Interface), s => s.Contains("wants to control your chart. Allow or Deny."));
+            // The ask is the dialog's own words, never said as well (heard once).
+            Assert.DoesNotContain(sam.Heard(SpeechChannel.Interface), s => s.Contains("wants to control"));
+            Assert.Contains(sam.RemoteOpens, e => !e.ConfirmEnd);
         }
 
         [Fact]
@@ -397,6 +400,20 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Equal("LTCUSDT", Symbol(cody.Tabs.Current));
             Assert.Equal(TabLinkRole.RemoteHelper, cody.Tabs.FrontLink!.Role);
             Assert.Equal("ETHUSDT", Symbol(sam.Tabs.All[0].Form));
+        }
+
+        [Fact]
+        public async Task The_remote_key_asks_to_end_a_running_session_and_otherwise_opens_the_dialog()
+        {
+            var lone = Open("user-lone", "Lone");
+            lone.Linked.RemoteAssist();
+            Assert.False(Assert.Single(lone.RemoteOpens).ConfirmEnd);
+
+            var (sam, cody) = await Connected();
+            sam.Linked.RemoteAssist();
+            cody.Linked.RemoteAssist();
+            Assert.True(sam.RemoteOpens[^1].ConfirmEnd);
+            Assert.True(Assert.Single(cody.RemoteOpens).ConfirmEnd);
         }
 
         [Fact]

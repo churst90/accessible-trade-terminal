@@ -91,4 +91,5 @@ public sealed record OpenShareDialogEvent;
 public sealed record OpenSharedChartLogEvent;
 
 /// <summary>Opens the Remote assistance dialog (also when a helper asks to be allowed).</summary>
-public sealed record OpenRemoteAssistEvent;
+/// <param name="ConfirmEnd">Open on "End remote assistance?" (Ctrl+Alt+R or the End button while it runs).</param>
+public sealed record OpenRemoteAssistEvent(bool ConfirmEnd = false);

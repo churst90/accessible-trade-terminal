@@ -193,7 +193,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         // ── ILinkedCharts: the keys ────────────────────────────────────────────
 
-        public void RemoteAssist() => _bus.Publish(new OpenRemoteAssistEvent());
+        // One key connects and disconnects (Cody): while a session runs it opens on "End remote assistance?".
+        public void RemoteAssist() => _bus.Publish(new OpenRemoteAssistEvent(ConfirmEnd: _stage == RemoteStage.Connected));
 
         public void Share() => _bus.Publish(new OpenShareDialogEvent());
 
@@ -407,7 +408,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (_helping || _sessionId == null) return Task.CompletedTask;
             _stage = RemoteStage.AllowOrDeny;
             _other = helperName;
-            Say($"{helperName} wants to control your chart. Allow or Deny.");
+            // Not said here: the dialog opens as an alertdialog whose description names the helper
+            // and what they could do, so saying it too would be heard twice (accessibility lead).
             _bus.Publish(new OpenRemoteAssistEvent());
             Notify();
             return Task.CompletedTask;

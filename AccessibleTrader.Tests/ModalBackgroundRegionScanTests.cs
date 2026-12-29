@@ -52,6 +52,7 @@ namespace AccessibleTrader.Tests
             { "TouchNavBar.razor",  "<nav class=\"touch-nav\"" },
             { "StatusBar.razor",    "<section class=\"status-bar\"" },
             { "TradeStatusBar.razor", "<section class=\"trade-status-bar\"" },
+            { "RemoteAssistBanner.razor", "<section aria-label=\"Remote assistance\"" },
         };
 
         [Theory]

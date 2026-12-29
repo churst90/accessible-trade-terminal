@@ -18,6 +18,7 @@ using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
+using AccessibleTrader.Core.Services.Sharing;
 using AccessibleTrader.Sdk.Models;
 using Bunit;
 using NSubstitute;
@@ -79,6 +80,10 @@ public static class ModalCatalog
         new("MarketEventCalendarModal", c => c.RenderComponent<MarketEventCalendarModal>(), b => b.Publish(new OpenMarketEventCalendarEvent())),
         new("GoBarModal",            c => c.RenderComponent<GoBarModal>(),            b => b.Publish(new OpenGoBarEvent())),
         new("ChartTypeSettingsModal", c => c.RenderComponent<ChartTypeSettingsModal>(), b => b.Publish(new OpenChartTypeSettingsEvent())),
+        // Website only: each opens only with an ILinkedChartsPanel, which the download never has.
+        new("ShareChartModal",       c => c.RenderComponent<ShareChartModal>(),       b => b.Publish(new OpenShareDialogEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
+        new("SharedChartLogModal",   c => c.RenderComponent<SharedChartLogModal>(),   b => b.Publish(new OpenSharedChartLogEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
+        new("RemoteAssistModal",     c => c.RenderComponent<RemoteAssistModal>(),     b => b.Publish(new OpenRemoteAssistEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
         new("LabelTextModal",        c => c.RenderComponent<LabelTextModal>(),        b => b.Publish(new PromptForLabelTextEvent("candles")), SeedChartState),
         new("LevelReportModal",      c => c.RenderComponent<LevelReportModal>(),      b => b.Publish(new OpenLevelReportEvent()), SeedChartState),
         new("LoadWorkspaceModal",    c => c.RenderComponent<LoadWorkspaceModal>(),    b => b.Publish(new OpenLoadWorkspaceEvent()), SeedWorkspaceProfiles),

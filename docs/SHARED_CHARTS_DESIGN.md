@@ -520,6 +520,32 @@ Accepted in full; these bind the dialogs on top of the requirements above.
    display name says "Choose a display name first" with a link to the account page, for the helper too.
 10. **Keys:** AltGr (German layout) and Firefox Reader View on Linux are checked by test.
 
+### As built (piece 5, 2026-12-29)
+
+- `LinkedChartsAttachment` (WebHost, one per hosted page, registered as both `ILinkedCharts` and
+  `ILinkedChartsPanel`) joins the page's tabs (`WorkspaceLinkedTabSurface`) to the two hubs. It sends
+  a tab's form only when it differs from the last one sent, so price ticks cost nothing against the
+  30-in-10-seconds limit. The helper sends nothing until the remote tab has Sam's chart in it.
+- `ShareChartModal`, `SharedChartLogModal`, `RemoteAssistModal` and `RemoteAssistBanner` (the
+  connected region) in the Razor library, each rendering nothing without an `ILinkedChartsPanel`.
+  `LinkedTime` in Core words every time.
+- The lead's review of the drafts changed: a question is a new element (`@key`), so the alert dialog
+  it becomes is announced; refusals are said by speech and not also tied to the field; the ID field
+  is no longer described by its spelling (it was read twice); the ID is selected on open; the Allow
+  button keeps the suffix; the dialog closes when the request expires, is cancelled or ends; the ask is
+  not said as well as shown; the confirm buttons are "Keep sharing", "Keep this link", "Keep waiting"
+  and "Keep it going"; "last Monday" not "on Monday"; the log list does not scroll inside the dialog;
+  the region's border is the accent colour, not the focus ring's.
+- The lead's review of the built dialogs (no Critical) changed: focus to the chart when the region
+  goes while its End button had focus (S1); the region tagged `data-background-region` so it is inert
+  behind a dialog (S2); choosing Help someone no longer moves focus (WCAG 3.2.2); a refused Get an ID
+  keeps focus on the button; editing the ID clears `aria-invalid`; no redundant `role="region"`.
+  Left: whether VoiceOver reads the Allow prompt's description (who is asking) on open; Cancel then
+  Escape from the region's End lands on the chart, not back on the region (accepted).
+- Not built: rule 7's replacing of another open dialog, rule 8's list of Sam's tabs, rule 9's link to
+  the account page in "Choose a display name first" (it is a sentence for now), and rule 10's AltGr
+  and Reader View checks for the new keys. Each is in `docs/TODO.md`.
+
 ## Build plan (2026-12-29, after the code map)
 
 The code has no tab ids, keeps only the front tab's fields live, and has one `WorkspaceStore` per

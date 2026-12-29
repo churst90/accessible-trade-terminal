@@ -1,0 +1,255 @@
+@*
+    Share this chart (website only; docs/SHARED_CHARTS_DESIGN.md, piece 5, rules 1, 2, 6 and 9).
+
+    The Share key opens this dialog; it never shares by itself. A tab not yet shared opens on a
+    focused "Share this chart" button, so a stray key press while arrowing can never make a chart
+    public. Once shared, focus is on the read-only link field with the link selected, so Ctrl+C
+    works straight away. Stop sharing and New link ask first, in place: the heading and the buttons
+    change, Cancel is first and focused, Escape cancels and a second Escape closes.
+
+    The download has no ILinkedChartsPanel, and this dialog never opens there.
+*@
+@inherits ModalBase
+@using AccessibleTrader.Core.Models
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Core.Services.Sharing
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@if (_isVisible && Panel is { } panel)
+{
+    var share = panel.FrontShare;
+    <div class="modal-overlay" role="none" @onclick="OnCloseRequested">
+        @* @key: a confirm is a new element, so screen readers announce the alertdialog it becomes. *@
+        <div @key="_confirm" class="modal-content" role="@(_confirm == Confirm.None ? "dialog" : "alertdialog")"
+             data-modal-name="Share" aria-modal="true"
+             aria-labelledby="share-title" aria-describedby="share-about"
+             @onclick:stopPropagation="true" style="max-width: 560px;">
+
+            @if (_confirm == Confirm.Stop)
+            {
+                <h2 id="share-title" tabindex="-1">Stop sharing?</h2>
+                <p id="share-about">Viewers keep a frozen copy. The link stops working.</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="share-confirm-cancel" @onclick="CancelConfirm">Keep sharing</button>
+                    <button type="button" @onclick="StopAsync">Stop sharing</button>
+                </div>
+            }
+            else if (_confirm == Confirm.NewLink)
+            {
+                <h2 id="share-title" tabindex="-1">Make a new link?</h2>
+                <p id="share-about">The old link stops working. Give the new link to the people you want to watch.</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="share-confirm-cancel" @onclick="CancelConfirm">Keep this link</button>
+                    <button type="button" @onclick="NewLinkAsync">Make a new link</button>
+                </div>
+            }
+            else if (share == null)
+            {
+                <h2 id="share-title" tabindex="-1">Share this chart</h2>
+                <p id="share-about">
+                    Anyone with the link can watch @panel.FrontLabel as you change it. They cannot change it.
+                    Your orders, accounts, keys and alerts are never shared.
+                </p>
+                @LeftOut(panel.FrontLeftOut)
+                @if (_problem != null)
+                {
+                    <p id="share-problem">@_problem</p>
+                }
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="share-start" class="primary" @onclick="StartAsync">Share this chart</button>
+                    <button type="button" aria-label="Close share dialog" @onclick="CloseModal">Close</button>
+                </div>
+                <p style="margin:12px 0 0; color:var(--text-muted); font-size:0.9em;">Ctrl+Alt+Shift+S opens this dialog. On a Mac with VoiceOver, type SHARE in the Go bar.</p>
+            }
+            else
+            {
+                <h2 id="share-title" tabindex="-1">Share this chart</h2>
+                <p id="share-about">Anyone with this link can watch @panel.FrontLabel as you change it. They cannot change it.</p>
+                <div class="modal-row">
+                    <label for="share-link">Share link</label>
+                    <input id="share-link" type="text" readonly value="@share.Link" style="flex:1; min-width:18em;" />
+                    <button type="button" id="share-copy" @onclick="CopyAsync">Copy link</button>
+                </div>
+                <p>
+                    Last changed <time datetime="@LinkedTime.Machine(share.ChangedAt)">@LinkedTime.Said(share.ChangedAt, _now)</time>.
+                    @Watching(share.Viewers)
+                </p>
+                @LeftOut(share.LeftOut)
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="share-new" @onclick="() => AskAsync(Confirm.NewLink)">New link</button>
+                    <button type="button" id="share-stop" @onclick="() => AskAsync(Confirm.Stop)">Stop sharing</button>
+                    <button type="button" aria-label="Close share dialog" @onclick="CloseModal">Close</button>
+                </div>
+                <p style="margin:12px 0 0; color:var(--text-muted); font-size:0.9em;">Type SHARELOG in the Go bar to hear every change, and SHARE to come back here.</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private enum Confirm { None, Stop, NewLink }
+
+    private Confirm _confirm;
+    private DateTimeOffset _now;   // fixed while the dialog is open, so text does not change under the reader
+    private string? _problem;
+    private string _askedBy = "";
+    private IDisposable? _changedSub;
+    private ILinkedChartsPanel? _panel;
+
+    private ILinkedChartsPanel? Panel => _panel ??= Services.GetService<ILinkedChartsPanel>();
+
+    protected override string ModalName => "Share";
+    protected override string? SpokenModalName => "Share this chart";
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Panel is not { } panel) return;
+        _eventSub = EventBus.Subscribe<OpenShareDialogEvent>(_ => InvokeAsync(ShowAsync));
+        panel.Changed += OnPanelChanged;
+        _changedSub = new Unsubscribe(() => panel.Changed -= OnPanelChanged);
+    }
+
+    private void OnPanelChanged()
+    {
+        if (_isVisible) InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ShowAsync()
+    {
+        _confirm = Confirm.None;
+        _problem = null;
+        _now = DateTimeOffset.UtcNow;
+        await ShowModalAsync("share-title");
+        await FocusFirstAsync();
+    }
+
+    /// <summary>The link selected when there is one, otherwise the button that shares.</summary>
+    private Task FocusFirstAsync() =>
+        Panel?.FrontShare != null ? FocusLinkAsync() : FocusAsync("share-start");
+
+    private async Task FocusLinkAsync()
+    {
+        await FocusAsync("share-link");
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.setSelectionRange", "share-link", 0, Panel?.FrontShare?.Link.Length ?? 0); }
+        catch { /* the field still has focus; Ctrl+A selects it */ }
+    }
+
+    private async Task FocusAsync(string id)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", id); }
+        catch { /* best effort, as ShowModalAsync */ }
+    }
+
+    private async Task StartAsync()
+    {
+        if (Panel is not { } panel) return;
+        _problem = await panel.StartSharingAsync();
+        if (_problem != null)
+        {
+            Say(_problem);
+            await FocusAsync("share-start");
+            return;
+        }
+        _now = DateTimeOffset.UtcNow;
+        Say("Shared. The link is selected.");
+        await FocusLinkAsync();
+    }
+
+    private async Task AskAsync(Confirm which)
+    {
+        _askedBy = which == Confirm.Stop ? "share-stop" : "share-new";
+        _confirm = which;
+        await FocusAsync("share-confirm-cancel");
+    }
+
+    private async Task CancelConfirm()
+    {
+        _confirm = Confirm.None;
+        await FocusAsync(_askedBy);
+    }
+
+    private async Task StopAsync()
+    {
+        Panel?.StopSharing();
+        _confirm = Confirm.None;
+        Say("Stopped sharing. The link no longer works.");
+        CloseModal();
+        await Task.CompletedTask;
+    }
+
+    private async Task NewLinkAsync()
+    {
+        if (Panel is not { } panel) return;
+        _confirm = Confirm.None;
+        var why = await panel.NewLinkAsync();
+        if (why != null)
+        {
+            Say(why);
+            await FocusFirstAsync();
+            return;
+        }
+        Say("New link made. The old one no longer works. The new link is selected.");
+        await FocusLinkAsync();
+    }
+
+    private async Task CopyAsync()
+    {
+        string? link = Panel?.FrontShare?.Link;
+        if (link == null) return;
+        bool copied;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", link);
+            copied = true;
+        }
+        catch { copied = false; }
+        if (copied)
+        {
+            Say("Link copied.");
+            return;
+        }
+        Say("Could not copy. The link is selected, press Ctrl+C.");
+        await FocusLinkAsync();
+    }
+
+    // Escape on a confirm is its Cancel; a second Escape closes the dialog.
+    protected override void OnCloseRequested()
+    {
+        if (_confirm != Confirm.None)
+        {
+            _ = CancelConfirm();
+            return;
+        }
+        CloseModal();
+    }
+
+    // Each message is said once, by the app's speech, on the channel neither mute key silences.
+    private void Say(string message) =>
+        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, SpeechChannel.Interface));
+
+    private static string Watching(int viewers) => viewers switch
+    {
+        0 => "Nobody is watching now.",
+        1 => "1 person is watching now.",
+        _ => $"{viewers} people are watching now.",
+    };
+
+    private static RenderFragment? LeftOut(IReadOnlyList<string> leftOut) => leftOut.Count == 0 ? null :
+        @<p>Left out: @string.Join(", ", leftOut) (scripts are not shared).</p>;
+
+    public override void Dispose()
+    {
+        _changedSub?.Dispose();
+        base.Dispose();
+    }
+
+    private sealed class Unsubscribe(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+}

@@ -94,6 +94,47 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   answered in 2 minutes, or allowed too late, tells both sides "Request expired, no access was given."
   The sweep runs every 15 seconds (was every minute). Caveats: not heard; 8 sabotages turned
   `LinkedChartHubTests` red.
+- Each website page is joined to the hubs (`LinkedChartsAttachment`, one per page, hosted only): the
+  shared tab sends its form when it changes and only then (the chart's price ticks are not sent and
+  do not use up the 30 changes in 10 seconds); only the shared tab is sent, and the helper's own tabs
+  never reach the person helped. When help is allowed, the helper gets a tab with the other person's
+  chart ("Sam's chart, remote"), and changes go both ways without coming back. Ending, either page
+  closing, or the other side giving up closes the remote tab. A helper who gives up before Allow tells
+  the person asking "Cody (…7f3a) cancelled. Press Ctrl+Alt+R to ask for help again." (was the
+  wording for an ended session).
+- Three dialogs, on the website only (the download has none of them): **Share this chart**
+  (Ctrl+Alt+Shift+S, Go bar SHARE) opens on a "Share this chart" button, so the key alone never makes a
+  chart public; once shared, focus is on the link with it selected, then Copy link, "Last changed 12
+  minutes ago, at 14:05 UTC.", how many are watching, what is left out (scripts), New link and Stop
+  sharing. Those two ask first in the same dialog ("Stop sharing? Viewers keep a frozen copy. The link
+  stops working."), with Keep sharing or Keep this link first and focused; Escape keeps, a second
+  Escape closes. If the browser refuses the copy, it says "Could not copy. The link is selected, press
+  Ctrl+C." **The update log** (Go bar SHARELOG): "Changes to BTCUSDT 1h on kraken", the count, then
+  each change oldest first with its time. **Remote assistance** (Ctrl+Alt+R, Go bar REMOTE): Ask for
+  help or Help someone; asking shows the ID selected and spelled out ("K 7 M 4, Q P 2 X") with Copy ID;
+  helping takes the ID and says what was wrong, once. The person asked gets "Allow remote control?"
+  with Deny first and focused, the other button named "Allow Cody (…7f3a) to control my chart", what
+  the helper can and cannot do, and the 2 minutes; Escape is Deny. When the request expires, is
+  cancelled or the session ends, the dialog closes. While it runs, a "Remote assistance" region above
+  the tabs names the other person with an End button, and Ctrl+Alt+R opens straight on "End remote
+  assistance?" with Keep it going focused (one key connects and ends, as Cody asked). If the other
+  side ends it while you are on the region's End button, focus goes to the chart (only when nothing
+  else has it). The region goes inert behind an open dialog, like the tab bar. Choosing Help someone
+  does not move you out of the two choices; Tab reaches the ID field. Editing a wrong ID takes back
+  "invalid" until Connect checks it again. A refused Get an ID is said and focus stays on the button.
+- Times on shared charts say both how long ago and when, in UTC: "just now", "12 minutes ago, at
+  14:05 UTC", "yesterday at 09:30 UTC", "last Monday at ...", "on 22 December 2026 at ...".
+- Caveats: none of it has been heard or tried by two people in two browsers; piece 6 (the shared
+  link's own page, so someone can open a link) is next, so today a share has nobody to watch it. The
+  ask to allow is no longer said as a separate sentence: the dialog opens as an alert dialog that says
+  it (said once, as the accessibility lead asked). Not built yet: the helper's list of the other
+  person's tabs (next and previous tab work instead), Ctrl+Alt+R replacing another open dialog, the
+  key echo, the shared cursor, and the 1-minute warning shown in the dialog (it is said). The
+  attachment's guard against sending a change it is applying is not proven by sabotage (the fake tabs
+  in the tests never apply on another thread). `LinkedChartsAttachmentTests` (22),
+  `SharedChartDialogsTests` (20), `LinkedTimeTests` (11); 14 sabotages turned the attachment tests
+  red (two first stayed green and got new tests), 17 the dialogs', and 5 more the fixes from the
+  accessibility lead's review of the built dialogs (no Critical; 2 Serious, 3 Moderate fixed).
 
 ## [2.21.0] — 2026-12-29
 

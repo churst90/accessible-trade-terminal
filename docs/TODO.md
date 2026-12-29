@@ -50,8 +50,8 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   put in the design doc.)
 - [x] Piece 3: the hubs on the server (hosted only), owner and helper checks there
   (`SharedChartHub`, `RemoteAssistHub`, `RemoteAssistSweeper`).
-- [ ] Each page's attachment to the hubs (it names the person by the server's own user id and moves
-  each call onto the page's circuit) is built with the dialogs in piece 5.
+- [x] Each page's attachment to the hubs (`LinkedChartsAttachment`; it names the person by the
+  server's own user id and moves each call onto the page's circuit), built with the dialogs.
 - [x] Piece 4: shares kept in auth.db (`SharedCharts`, `SharedChartChanges`, migration
   `20261229000000_SharedCharts`), so a link outlives a restart; a display name and a confirmed email
   to share; a display name to ask for or give help; the update log lists every change, newest 300
@@ -60,8 +60,27 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   piece 6. `noindex` on the shared page: piece 6.
 - [x] Piece 5, hub side: names with the account id's last four characters, the 1-minute warning to
   the person helped, "Request expired, no access was given." to both sides.
-- [ ] Piece 5: the dialogs (Share, Remote, Allow or Deny, End), Last changed, the update log, Copy to
-  my charts; accessibility lead before and after.
+- [x] Piece 5: the dialogs (Share, the update log, Remote assistance with Allow or Deny and End), the
+  running-session region, Last changed; accessibility lead before (findings fixed) and after.
+- [ ] Copy to my charts (Ctrl+Alt+Shift+D) on a followed tab: with piece 6, where a tab is followed.
+- [ ] The helper's list of the other person's tabs in the Remote assistance dialog (lead's rule 8);
+  next and previous tab work meanwhile. Needs the tab names to cross the hub.
+- [ ] Ctrl+Alt+R with another dialog open: close that one and open Remote assistance (lead's rule 7).
+- [ ] The key echo and the shared cursor (the hub carries the cursor; nothing sends it yet).
+- [ ] The 1-minute idle warning is said; it is not shown in the dialog.
+- [ ] "Choose a display name first" is a sentence; the lead asked for a link to the account page in
+  the dialog (rule 9).
+- [ ] On a Mac with VoiceOver: is the Allow prompt's description (who is asking, what they can do)
+  read when it opens? NVDA and JAWS read it; if VoiceOver does not, put the name in the spoken
+  dialog name ("Allow Cody (…7f3a) remote control dialog opened"). The Allow button names them either
+  way.
+- [ ] AltGr (German layout) and Firefox Reader View on Linux with the new keys: no test yet (rule 10).
+- [ ] Prove the attachment's "applying, do not send" guard by sabotage (`IsApplying`): the fake tabs
+  never apply on another thread, so removing it stays green.
+- [ ] A burst over 30 changes in 10 seconds is refused ("Changes are coming too fast"); the last state
+  then reaches viewers only with the next change. Send the latest form once the window frees.
+- [ ] Reloading the page forgets which tab was shared (the share stays live, under its link): keep
+  `TabLink` in the saved tab, or offer the share back on load.
 - [ ] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers.
 - [ ] Piece 7: manual and CHANGES; Cody to hear it.
 

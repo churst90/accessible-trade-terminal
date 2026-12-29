@@ -1,0 +1,68 @@
+@*
+    A shared chart's update log (website only; docs/SHARED_CHARTS_DESIGN.md, piece 5, rule 3).
+
+    Oldest first, as an ordered list under a heading that says how many there are, each line its
+    time (relative and absolute, with <time datetime>) and the server's sentence. It is everything
+    the spoken updates counted ("Cody made 6 changes. The update log has them all.").
+*@
+@inherits ModalBase
+@using AccessibleTrader.Core.Services.Sharing
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@if (_isVisible)
+{
+    <div class="modal-overlay" role="none" @onclick="CloseModal">
+        <div class="modal-content" role="dialog" data-modal-name="SharedChartLog" aria-modal="true"
+             aria-labelledby="share-log-title" @onclick:stopPropagation="true" style="max-width: 640px;">
+            <h2 id="share-log-title" tabindex="-1">Changes to @_label</h2>
+            @if (_lines.Count == 0)
+            {
+                <p>No changes yet.</p>
+            }
+            else
+            {
+                <h3 id="share-log-count">@Count(_lines.Count), oldest first</h3>
+                <ol aria-labelledby="share-log-count">
+                    @foreach (var line in _lines)
+                    {
+                        <li>
+                            <time datetime="@LinkedTime.Machine(line.At)">@Capital(LinkedTime.Said(line.At, _now))</time>: @line.Sentence
+                        </li>
+                    }
+                </ol>
+            }
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                <button type="button" aria-label="Close changes dialog" @onclick="CloseModal">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<LinkedLogEntry> _lines = Array.Empty<LinkedLogEntry>();
+    private string _label = "";
+    private DateTimeOffset _now;
+
+    protected override string ModalName => "SharedChartLog";
+    protected override string? SpokenModalName => "Shared chart changes";
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Services.GetService<ILinkedChartsPanel>() is not { } panel) return;
+        _eventSub = EventBus.Subscribe<OpenSharedChartLogEvent>(_ => InvokeAsync(() => ShowAsync(panel)));
+    }
+
+    private async Task ShowAsync(ILinkedChartsPanel panel)
+    {
+        _lines = panel.FrontLog();
+        _label = panel.FrontLabel;
+        _now = DateTimeOffset.UtcNow;
+        await ShowModalAsync("share-log-title");
+    }
+
+    private static string Count(int n) => n == 1 ? "1 change" : $"{n} changes";
+
+    private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}
