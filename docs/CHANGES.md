@@ -17,7 +17,20 @@ fixed here: `SERVER_SETUP.md` had no rows for `AlertEmail__PerDay` and `HostedAl
 `ProviderCredentialBridge` collection although its file uses `RecordingAccountEmailSender`
 (`ProviderCredentialBridgeEnrollmentTests`). The SDK list is the same as 2.20.0's, member for member.
 
-### Website: alerts keep working after the browser closes, and email you, 2026-12-29 (not released, not heard)
+**Released 2026-12-29.** CI green on all three workflows at aef7ae14; tag v2.21.0. Six of the seven
+downloads built the first time; the Mac app's build never got a GitHub Mac runner (four tries, each
+cancelled after 15 minutes with no step run; GitHub reported Actions as working). Checked by hand: the
+signed update list names the same six files and hashes as `SHA256SUMS.txt`, openssl verifies its signature
+with `ReleaseKey2026` and rejects a one-byte change, and `audit-release.py` finds the same payload in every
+download as 2.20.0's. Server deployed 16:36 UTC (stamp `2.21.0+aef7ae14`, .NET 10.0.16, no errors, the
+alert monitor active at a 60-second poll). Website on 2.21.0 the same minute: features, status, privacy,
+download, llms.txt, sitemap, the docs from the tag, llms-full and FAQ 9. The download page's Mac app row
+points at 2.20.0's file (the same app) until the 2.21.0 build lands. `latest.json` names 2.21.0 from 16:45
+UTC: a failed hourly check is silent (no chime, no window) and the Mac app does not install updates itself,
+so Windows and Linux downloads were not held back for it. Blog post 29 and the Facebook group post now say
+the away alerts are live. Nothing in 2.21.0 has been heard, and no real away-alert email has been sent yet.
+
+### Website: alerts keep working after the browser closes, and email you, 2026-12-29 (released in 2.21.0, not heard)
 
 Cody, 2026-12-29: "Yes, revert the decision made earlier for alerts. Yes on the stock alerts. I'd say 10
 emails a day or maybe even 5 emails a day and in browser alerts I don't think should be capped ... and yes

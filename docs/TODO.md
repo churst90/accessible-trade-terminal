@@ -27,7 +27,16 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-## Website alerts while away (Cody, 2026-12-29; built, not released, not heard)
+## 2.21.0 release leftovers (2026-12-29)
+
+- [ ] The Mac app's 2.21.0 build: four tries never got a GitHub Mac runner. When `gh run rerun 52551866187
+  --failed` lands it, check its hash against the regenerated `SHA256SUMS.txt` and signed list, then drop the
+  `'ver' => '2.20.0'` pin from the Mac app row in the website's `includes/download.php` (and its comment).
+- [ ] An update check where the signed list lacks this download's file says the signature failed
+  (`UpdateChecker`, `SignatureFailure`). It is silent on the hourly check, but the Updates tab shows it.
+  Say instead that this release has no file for this download yet.
+
+## Website alerts while away (Cody, 2026-12-29; released in 2.21.0, not heard)
 
 Alerts keep working after the browser closes for signed-in accounts with a confirmed address, and email
 what fired (10 a day by default, one email per check). What was built and its caveats are in CHANGES.
@@ -46,7 +55,7 @@ what fired (10 a day by default, one email per check). What was built and its ca
   crossing already reported. Fix: keep `AwayPriceWindow`'s last look on disk.
 - [ ] A browser with the terminal open can save its own copy of the alerts over a stop link's change.
 - [ ] "Only once" alerts (fire, then turn off) are not built.
-- [ ] At the release: the deploy script's terminal caps md5 (`f5b61b9a`) changes; check the new one.
+- [x] At the release the terminal caps line changed as expected (`AllowHostedAlertsWhileAway=on`; md5 b48b1def to 7c0118fc).
 
 ## Updater (shipped in 2.19.0 on 2026-12-25; heard as far as 2.19.0 can show it)
 
