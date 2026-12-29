@@ -56,7 +56,22 @@ public static class SecurityHeadersPolicy
 
         if (ctx.Request.IsHttps)
             h["Strict-Transport-Security"] = StrictTransportSecurity;
+
+        // A shared chart's link is its only key (piece 6). Search engines are told not to keep the
+        // page, and the browser sends the link to no one, not even as the page a click came from.
+        if (IsSharedChartPage(ctx.Request.Path))
+        {
+            h["Referrer-Policy"] = "no-referrer";
+            h["X-Robots-Tag"] = "noindex, nofollow";
+        }
     }
+
+    /// <summary>
+    /// A shared chart's page, <c>/s/&lt;link&gt;</c>, after <c>UsePathBase</c> took off
+    /// <c>/terminal</c>. App.razor asks the same, for its robots meta.
+    /// </summary>
+    public static bool IsSharedChartPage(PathString path) =>
+        path.StartsWithSegments("/s", StringComparison.OrdinalIgnoreCase, out var rest) && rest.HasValue && rest.Value != "/";
 }
 
 /// <summary>

@@ -133,7 +133,7 @@ public static class LinkedTabCommands
         SystemCommand.NavComponentInPanePrev, SystemCommand.SpeakChartLayout, SystemCommand.SpeakPaneInfo,
         SystemCommand.CycleDrawingAnchor,
         SystemCommand.RemoteAssist, SystemCommand.RemoteSwitch, SystemCommand.SharedChartLog,
-        SystemCommand.CopySharedChart,
+        SystemCommand.CopySharedChart, SystemCommand.ReportSharedChart,
     };
 
     // Last of the static fields on purpose: C# initialises them in the order written, and

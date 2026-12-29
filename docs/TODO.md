@@ -56,13 +56,15 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   `20261229000000_SharedCharts`), so a link outlives a restart; a display name and a confirmed email
   to share; a display name to ask for or give help; the update log lists every change, newest 300
   kept; `SharedChartHub.TakeDown` for the admin.
-- [ ] Report a shared chart (an email to Cody) and a way for Cody to call `TakeDown`: with the page in
-  piece 6. `noindex` on the shared page: piece 6.
+- [x] Report a shared chart (an email to support@, `SharedChartReports`) and takedown over ssh
+  (`SharedChartTakedown`, recipe in SERVER_SETUP); `noindex` and no-referrer on `/s/*` (piece 6).
+- [ ] At the release: put the nginx access-log masking for `/terminal/s/` (SERVER_SETUP, "Shared
+  charts: the access log and takedown") on the VPS, and try the takedown curl there once.
 - [x] Piece 5, hub side: names with the account id's last four characters, the 1-minute warning to
   the person helped, "Request expired, no access was given." to both sides.
 - [x] Piece 5: the dialogs (Share, the update log, Remote assistance with Allow or Deny and End), the
   running-session region, Last changed; accessibility lead before (findings fixed) and after.
-- [ ] Copy to my charts (Ctrl+Alt+Shift+D) on a followed tab: with piece 6, where a tab is followed.
+- [x] Copy to my charts (Ctrl+Alt+Shift+D, COPYTAB, the strip's button) on a followed tab (piece 6).
 - [ ] The helper's list of the other person's tabs in the Remote assistance dialog (lead's rule 8);
   next and previous tab work meanwhile. Needs the tab names to cross the hub.
 - [ ] Ctrl+Alt+R with another dialog open: close that one and open Remote assistance (lead's rule 7).
@@ -81,7 +83,19 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   then reaches viewers only with the next change. Send the latest form once the window frees.
 - [ ] Reloading the page forgets which tab was shared (the share stays live, under its link): keep
   `TabLink` in the saved tab, or offer the share back on load.
-- [ ] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers.
+- [x] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers, the strip, Report
+  this chart, takedown; accessibility lead before and after.
+- [ ] Ask Cody: a viewer who is a guest at the guest limit is sent to sign in (and comes back to the
+  link). Should viewers of a shared link be exempt from the guest limit?
+- [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's
+  use of it is not).
+- [ ] Check: if a page's store outlives a reload, a link whose tab is already open says "Tab n: ..."
+  (the switch) before the greeting's "Already open.". Decide whether to quiet the switch.
+- [ ] The Report dialog at 320 px wide (reflow), and the strip's buttons' focus ring in each theme.
+- [ ] Flaky under load: `BinanceVenueRulesTests.Account_reads_are_shared_until_an_order_cancel_or_account_frame`
+  failed once in a 2263-test run on 2026-12-29 and passed 5 of 5 alone. Find the timing it leans on.
+- [ ] A change that came while a followed tab was behind is dropped if the owner stops before the
+  viewer switches to it; the tab then keeps the older form.
 - [ ] Piece 7: manual and CHANGES; Cody to hear it.
 
 ## 2.21.0 release leftovers (2026-12-29)

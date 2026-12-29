@@ -94,6 +94,18 @@ public class GuestAccessTests
     }
 
     [Fact]
+    public async Task When_full_a_new_guest_with_a_shared_link_signs_in_and_comes_back_to_it()
+    {
+        var guests = Sessions(max: 1);
+        guests.Opened(GuestCookie.NewId());
+
+        var ctx = Get("/s/AbCdEfGhIjKlMnOpQrStUv");
+        Assert.False(await Run(guests, ctx));
+        Assert.Equal("/terminal/account/login?full=1&returnUrl=%2Fs%2FAbCdEfGhIjKlMnOpQrStUv",
+            ctx.Response.Headers.Location.ToString());
+    }
+
+    [Fact]
     public async Task When_full_a_guest_already_in_and_a_signed_in_user_still_get_the_chart()
     {
         var guests = Sessions(max: 1);

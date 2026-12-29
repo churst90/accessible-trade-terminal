@@ -1,0 +1,99 @@
+@*
+    Above the tabs while the tab in front is someone's shared chart (shared charts piece 6, lead
+    rules 7, 8, 9, 13 and 15): whose it is, that it is read only, when it last changed, and the two
+    things a viewer can do, Copy to my charts and Report this chart. Not a live region and no role:
+    opening and changes are already said, and its coming and going is not. "Last changed" is redrawn
+    on a change or a tab switch, never on a timer. When a link did not open, the same place shows
+    why, as well as saying it. Background chrome like the tab bar, so it goes inert behind a dialog.
+*@
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Sharing
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (_panel?.FrontFollowed is { } followed)
+{
+    <section aria-labelledby="shared-strip-title" class="shared-chart-strip" data-background-region
+             style="display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:4px 8px; border:2px solid var(--accent-color, currentColor);">
+        <h2 id="shared-strip-title" class="visually-hidden">Shared chart</h2>
+        <p style="margin:0;">Read only. Shared by @followed.OwnerName. Not investment advice.</p>
+        <p style="margin:0;">Last changed <time datetime="@LinkedTime.Machine(followed.ChangedAt)">@LinkedTime.Said(followed.ChangedAt, DateTimeOffset.UtcNow)</time>.</p>
+        <span style="display:flex; gap:8px;">
+            <button type="button" id="shared-strip-copy" @onclick="CopyAsync">Copy to my charts</button>
+            <button type="button" id="shared-strip-report" @onclick="Report">Report this chart</button>
+        </span>
+    </section>
+}
+else if (Refusal != null && !_hidden)
+{
+    <section aria-labelledby="shared-strip-title" class="shared-chart-strip" data-background-region
+             style="display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:4px 8px; border:2px solid var(--accent-color, currentColor);">
+        <h2 id="shared-strip-title" class="visually-hidden">Shared chart</h2>
+        <p style="margin:0;">@Refusal</p>
+        <span style="display:flex; gap:8px;">
+            <button type="button" id="shared-strip-hide" @onclick="HideAsync">Hide this message</button>
+        </span>
+    </section>
+}
+
+@code {
+    /// <summary>Why the link this page was opened at did not open (startup's ShareRefusal).</summary>
+    [Parameter] public string? Refusal { get; set; }
+
+    private ILinkedChartsPanel? _panel;
+    private bool _hidden;
+    private bool _wasShown;
+
+    protected override void OnInitialized()
+    {
+        _panel = Services.GetService<ILinkedChartsPanel>();
+        if (_panel != null) _panel.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    // When the owner stops, the chart is taken down or another tab comes to the front, the buttons
+    // go with the strip; focus on one would fall to the page, so it goes to the chart, and only when
+    // nothing else has it (lead rule 8, as RemoteAssistBanner).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        bool shown = _panel?.FrontFollowed != null || (Refusal != null && !_hidden);
+        if (_wasShown && !shown)
+        {
+            try { await JS.InvokeAsync<bool>("accessibleTrader.focusElementIfIdle", "chart-interact-zone"); }
+            catch { /* best effort */ }
+        }
+        _wasShown = shown;
+    }
+
+    // The strip goes with the copy; focus goes to the chart, never left on the page (rule 13).
+    private async Task CopyAsync()
+    {
+        Services.GetService<ILinkedCharts>()?.CopyToMyCharts();
+        StateHasChanged();
+        await FocusChartAsync();
+    }
+
+    private void Report() => Services.GetService<ILinkedCharts>()?.Report();
+
+    private async Task HideAsync()
+    {
+        _hidden = true;
+        StateHasChanged();
+        await FocusChartAsync();
+    }
+
+    private async Task FocusChartAsync()
+    {
+        await Task.Yield();
+        try { await JS.InvokeVoidAsync("accessibleTrader.focusElement", "chart-interact-zone"); }
+        catch { /* best effort */ }
+    }
+
+    public void Dispose()
+    {
+        if (_panel != null) _panel.Changed -= OnChanged;
+    }
+}

@@ -425,6 +425,7 @@ namespace AccessibleTrader.Core.Services.Input
                 case SystemCommand.ShareChart:
                 case SystemCommand.SharedChartLog:
                 case SystemCommand.CopySharedChart:
+                case SystemCommand.ReportSharedChart:
                     if (_linkedCharts is null)
                     {
                         _eventBus.Publish(new AnnouncementEvent(
@@ -438,6 +439,7 @@ namespace AccessibleTrader.Core.Services.Input
                         case SystemCommand.RemoteSwitch: _linkedCharts.RemoteSwitch(); break;
                         case SystemCommand.ShareChart: _linkedCharts.Share(); break;
                         case SystemCommand.SharedChartLog: _linkedCharts.ShowLog(); break;
+                        case SystemCommand.ReportSharedChart: _linkedCharts.Report(); break;
                         default: _linkedCharts.CopyToMyCharts(); break;
                     }
                     return;

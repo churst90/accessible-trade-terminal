@@ -41,6 +41,17 @@ namespace AccessibleTrader.Core.Services
         /// notice, three assertive lines inside 23 ms (accessibility lead 2026-12-26).
         /// </summary>
         StartupGreeting? TakeGreeting() => null;
+
+        /// <summary>
+        /// A shared chart's link the page was opened at (<c>/s/&lt;link&gt;</c>), set by the layout
+        /// before startup runs. Startup opens it in place of the first-visit chart and says it first
+        /// in the greeting (shared charts piece 6).
+        /// </summary>
+        string? ShareToOpen { get => null; set { } }
+
+        /// <summary>Why the shared chart did not open, shown on the page as well as said; null when
+        /// it opened or none was asked for.</summary>
+        string? ShareRefusal => null;
     }
 
     /// <param name="Text">One utterance, or empty when there is nothing to say (a resumed session
@@ -75,6 +86,10 @@ namespace AccessibleTrader.Core.Services
         }
 
         public Exception? StartupFault { get; private set; }
+
+        public string? ShareToOpen { get; set; }
+
+        public string? ShareRefusal { get; private set; }
 
         public Task InitializeAsync()
         {
@@ -412,12 +427,36 @@ namespace AccessibleTrader.Core.Services
                 }
             }
 
+            // 10a. A shared chart's link: open it in a read-only tab of its own. When it does not
+            //      open, a first visit still gets the default chart, so focus has somewhere to go.
+            string? shareSaid = null;
+            bool shareOpened = false;
+            if (ShareToOpen is { } shareId)
+            {
+                if (_services.GetService<Sharing.ILinkedChartsPanel>() is { } panel)
+                {
+                    try
+                    {
+                        var opened = await panel.OpenShareAsync(shareId).ConfigureAwait(false);
+                        shareSaid = opened.Said;
+                        shareOpened = opened.Opened;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogWarning(ex, "Opening a shared chart failed.");
+                        shareSaid = "The shared chart could not be opened. No tab was opened.";
+                    }
+                }
+                else shareSaid = "Shared charts open on the website only.";
+                if (!shareOpened) ShareRefusal = shareSaid;
+            }
+
             // 10b. A first visit: nothing was resumed and nothing is open, so open the default
             //      chart (FirstVisitDefaults) rather than leave the Welcome screen. A user who
             //      has turned session resume off asked for a fresh start and gets the Welcome
             //      screen. If Bitstamp or the symbol is not on offer, nothing is loaded.
             var firstVisit = FirstVisitOutcome.None;
-            if (!resumed)
+            if (!resumed && !shareOpened)
             {
                 try
                 {
@@ -445,20 +484,22 @@ namespace AccessibleTrader.Core.Services
             // 13. The greeting: the first-visit sentence, then a guest's notice (once per browser
             //     session: not on a reload, never for a signed-in user), composed into one
             //     utterance for the layout to say after its first render.
-            ComposeGreeting(firstVisit, resumed);
+            ComposeGreeting(firstVisit, resumed, shareSaid, shareOpened);
         }
 
         private StartupGreeting? _greeting;
 
         public StartupGreeting? TakeGreeting() => Interlocked.Exchange(ref _greeting, null);
 
-        private void ComposeGreeting(FirstVisitOutcome firstVisit, bool resumed)
+        private void ComposeGreeting(FirstVisitOutcome firstVisit, bool resumed, string? shareSaid = null, bool shareOpened = false)
         {
-            var parts = new List<string>(2);
+            // The shared chart first: it is what the link was opened for (accessibility lead).
+            var parts = new List<string>(3);
+            if (shareSaid != null) parts.Add(shareSaid);
             if (FirstVisitDefaults.SentenceFor(firstVisit) is { } sentence) parts.Add(sentence);
             if (_services.GetService<VisitorSession>() is { AnnounceGuestSession: true } guest)
                 parts.Add(guest.StartupNotice);
-            bool focusChart = firstVisit == FirstVisitOutcome.Opened || resumed;
+            bool focusChart = shareSaid != null || firstVisit == FirstVisitOutcome.Opened || resumed;
             if (parts.Count > 0 || focusChart)
                 _greeting = new StartupGreeting(string.Join(" ", parts), focusChart);
         }

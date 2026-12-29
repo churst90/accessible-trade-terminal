@@ -3,6 +3,7 @@ using AccessibleTrader.Core.Services.Sharing;
 using AccessibleTrader.Sdk.Enums;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.WebHost.Services.Sharing;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AccessibleTrader.Tests;
@@ -264,6 +265,43 @@ public sealed class LinkedChartHubTests
         Assert.True(hub.Join(Cody, "Cody", RemoteAssistHub.Shown(id).ToLowerInvariant(), cody).Waiting);
         Assert.True(hub.Answer(Sam, id, allow: true));
         return (hub, clock, id, sam, cody);
+    }
+
+    /// <summary>Every log line, written out as it would reach the server's log.</summary>
+    private sealed class Lines<T> : ILogger<T>
+    {
+        public List<string> All { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => All.Add(formatter(state, exception));
+    }
+
+    [Fact]
+    public void The_log_never_holds_a_whole_link_or_id()
+    {
+        // Whoever reads the server's log could otherwise open a shared chart, or join a remote
+        // session within its 10 minutes (piece 6). A short mark still finds it in the database.
+        var shareLog = new Lines<SharedChartHub>();
+        var shares = new SharedChartHub(new Clock(), shareLog, new MemorySharedChartStore());
+        string link = shares.Start(Cody, "Cody", Form(), out _)!;
+        string second = shares.Start(Cody, "Cody", Form(), out _)!;
+        shares.Follow(link, _ => { }, _ => { }, out _, out _)!.Dispose();
+        Assert.True(shares.Stop(Cody, link));
+        Assert.True(shares.TakeDown(second));
+
+        var remoteLog = new Lines<RemoteAssistHub>();
+        var remote = new RemoteAssistHub(new Clock(), remoteLog);
+        string id = remote.Ask(Sam, "Sam", new Side(), out _)!;
+        Assert.True(remote.Join(Cody, "Cody", id, new Side()).Waiting);
+        Assert.True(remote.Answer(Sam, id, allow: true));
+        Assert.True(remote.End(Sam, id));
+
+        Assert.True(shareLog.All.Count >= 4 && remoteLog.All.Count >= 3, "Nothing was logged; the check would pass on nothing.");
+        Assert.Contains(shareLog.All, l => l.Contains(link[..6], StringComparison.Ordinal));
+        Assert.Contains(remoteLog.All, l => l.Contains(id[..3], StringComparison.Ordinal));
+        Assert.DoesNotContain(shareLog.All, l => l.Contains(link, StringComparison.Ordinal) || l.Contains(second, StringComparison.Ordinal));
+        Assert.DoesNotContain(remoteLog.All, l => l.Contains(id, StringComparison.Ordinal) || l.Contains(id[..4], StringComparison.Ordinal));
     }
 
     [Fact]

@@ -64,6 +64,8 @@ public class ModalFocusTargetContractTests
             "a list to read; the heading names whose changes they are and the count follows it"),
         new("RemoteAssistModal",     "remote-ask",
             "nothing running: the first choice of the radio group, so arrows pick Ask for help or Help someone at once"),
+        new("ReportSharedChartModal", "report-reason-0",
+            "the one required choice comes first, and the dialog's description says whose chart and that its owner is not told (accessibility lead, rule 11)"),
         new("HelpModal",             "help-title",
             "F1 is the universal help key; landing on the heading names the dialog"),
         new("JournalModal",          "journal-title",

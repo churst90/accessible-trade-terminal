@@ -427,6 +427,11 @@ if (hostMode == HostMode.Hosted)
         AccessibleTrader.WebHost.Services.Sharing.AuthDbSharedChartStore>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistHub>();
+    // Reports of shared charts mail the site's owner; only where account mail exists.
+    builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.Sharing.SharedChartReports(
+        sp.GetRequiredService<AccessibleTrader.WebHost.Account.IAccountEmailSender>(),
+        sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.Sharing.SharedChartReports>>()));
     builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistSweeper>();
     // Each page's end of them: its tabs, its account, and the attachment the keys and dialogs reach
     // (ILinkedCharts, ILinkedChartsPanel). Without them the download's keys say "website only".
@@ -444,7 +449,10 @@ if (hostMode == HostMode.Hosted)
         sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.ILinkedPerson>(),
         sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.ILinkedTabSurface>(),
         sp.GetRequiredService<AccessibleTrader.Core.Services.IEventBus>(),
-        AccessibleTrader.WebHost.Account.AccountLinks.PublicBaseUrl(sp.GetRequiredService<IConfiguration>())));
+        AccessibleTrader.WebHost.Account.AccountLinks.PublicBaseUrl(sp.GetRequiredService<IConfiguration>()),
+        TimeProvider.System,
+        sp.GetService<AccessibleTrader.WebHost.Account.IAccountEmailSender>() != null
+            ? sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.SharedChartReports>() : null));
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>(sp =>
         sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment>());
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>
@@ -911,6 +919,13 @@ if (accountsEnabled)
         store.Remove(userId, subscription.Endpoint);
         return Results.Ok();
     }).RequireAuthorization();
+}
+
+// The admin's takedown of a shared chart: answers on the server itself only (SharedChartTakedown).
+if (app.Services.GetService<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>() != null)
+{
+    app.MapPost(AccessibleTrader.WebHost.Services.Sharing.SharedChartTakedown.Path,
+        AccessibleTrader.WebHost.Services.Sharing.SharedChartTakedown.Handle).AllowAnonymous().DisableAntiforgery();
 }
 
 // The public markets pages read their words and figures here; anonymous, nothing per visitor.

@@ -43,6 +43,14 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         public const int LogLinesKept = 300;
         /// <summary>The longest log line kept (the column's size).</summary>
         public const int MaxLogLine = 500;
+        /// <summary>What every viewer of a chart taken down is told; the page closes the tab on it.</summary>
+        public const string TakenDownSaid = "This chart was taken down.";
+
+        /// <summary>
+        /// A link as the server's log names it: enough to find it in the database, not enough to open
+        /// it. Whoever reads the log must not be able to follow the chart (piece 6).
+        /// </summary>
+        public static string LogMark(string id) => id.Length <= 6 ? "…" : id[..6] + "…";
 
         private readonly TimeProvider _clock;
         private readonly ILogger<SharedChartHub> _log;
@@ -124,7 +132,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 _shares[share.Id] = share;
             }
             _store.Changed(share.Id, clean, share.ChangedAt, $"{name} started sharing this chart.");
-            _log.LogInformation("Shared chart {ShareId} started by {UserId}", share.Id, ownerUserId);
+            _log.LogInformation("Shared chart {ShareId} started by {UserId}", LogMark(share.Id), ownerUserId);
             return share.Id;
         }
 
@@ -223,12 +231,15 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         /// Takedown: hides a shared chart at once, whoever shares it, and it cannot be shared under
         /// that link again. For the site's admin only; nothing a visitor's page reaches calls it.
         /// </summary>
+        /// <summary>Whose account shares this link while it is shared, for a report; null otherwise.</summary>
+        public string? OwnerOf(string shareId) => Find(shareId)?.OwnerUserId;
+
         public bool TakeDown(string shareId)
         {
             var share = Find(shareId);
             if (share == null) return false;
-            bool ended = End(share, "This chart was taken down.", takenDown: true);
-            if (ended) _log.LogWarning("Shared chart {ShareId} of {UserId} taken down", share.Id, share.OwnerUserId);
+            bool ended = End(share, TakenDownSaid, takenDown: true);
+            if (ended) _log.LogWarning("Shared chart {ShareId} of {UserId} taken down", LogMark(share.Id), share.OwnerUserId);
             return ended;
         }
 
@@ -245,7 +256,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
             _shares.TryRemove(new KeyValuePair<string, Share>(share.Id, share));
             foreach (var v in viewers) Tell(() => v.OnEnded(said));
-            _log.LogInformation("Shared chart {ShareId} ended", share.Id);
+            _log.LogInformation("Shared chart {ShareId} ended", LogMark(share.Id));
             return true;
         }
 

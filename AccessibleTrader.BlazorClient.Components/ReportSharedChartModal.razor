@@ -1,0 +1,146 @@
+@*
+    Report this chart (shared charts piece 6, lead rules 11 and 12). The report goes to the site's
+    owner by email, never to the chart's owner. A reason is required and none is chosen at first:
+    Send without one shows and says "Choose a reason." and puts focus on the first reason. Sent:
+    "Report sent. Thank you." once, and the dialog closes. Too many reports, or a failure: said once
+    and shown here, the dialog stays open with focus on Send and the text kept. Escape cancels.
+*@
+@inherits ModalBase
+@using AccessibleTrader.Core.Services
+@using AccessibleTrader.Core.Services.Accessibility
+@using AccessibleTrader.Core.Services.Sharing
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@if (_isVisible && Panel is { } panel)
+{
+    <div class="modal-overlay" role="none" @onclick="CloseModal">
+        <div class="modal-content" role="dialog" data-modal-name="ReportSharedChart" aria-modal="true"
+             aria-labelledby="report-title" aria-describedby="report-about"
+             @onclick:stopPropagation="true" style="max-width: 520px;">
+            <h2 id="report-title" tabindex="-1">Report this chart</h2>
+            <p id="report-about">Tell the site's owner what is wrong with @_label. @_owner is not told.</p>
+
+            <fieldset aria-describedby="@(_missing ? "report-reason-error" : null)">
+                <legend>Reason</legend>
+                @for (int i = 0; i < _reasons.Count; i++)
+                {
+                    var reason = _reasons[i];
+                    <div>
+                        <input type="radio" id="report-reason-@i" name="report-reason" value="@reason" required
+                               checked="@(_reason == reason)" @onchange="() => Choose(reason)" />
+                        <label for="report-reason-@i">@reason</label>
+                    </div>
+                }
+                @if (_missing)
+                {
+                    <p id="report-reason-error">Choose a reason.</p>
+                }
+            </fieldset>
+
+            <div class="modal-row" style="flex-direction:column; align-items:stretch;">
+                <label for="report-details">Details (optional)</label>
+                <textarea id="report-details" rows="4" maxlength="@MaxDetails" aria-describedby="report-details-hint"
+                          @bind="_details" @bind:event="oninput"></textarea>
+                <p id="report-details-hint" style="margin:4px 0 0;">Up to @MaxDetails characters.</p>
+            </div>
+
+            @if (_problem != null)
+            {
+                <p id="report-problem">@_problem</p>
+            }
+
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                <button type="button" id="report-send" class="primary" aria-disabled="@(_sending ? "true" : null)"
+                        @onclick="SendAsync">Send</button>
+                <button type="button" aria-label="Cancel report" @onclick="CloseModal">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const int MaxDetails = 1000;
+
+    private ILinkedChartsPanel? _panel;
+    private IReadOnlyList<string> _reasons = Array.Empty<string>();
+    private string? _reason;
+    private string _details = "";
+    private string? _problem;
+    private bool _missing;
+    private bool _sending;
+    private string _label = "";
+    private string _owner = "";
+
+    private ILinkedChartsPanel? Panel => _panel ??= Services.GetService<ILinkedChartsPanel>();
+
+    protected override string ModalName => "ReportSharedChart";   // ModalStack.ReportSharedChart
+    protected override string? SpokenModalName => "Report this chart";
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Panel is null) return;
+        _eventSub = EventBus.Subscribe<OpenReportSharedChartEvent>(_ => InvokeAsync(ShowAsync));
+    }
+
+    private async Task ShowAsync()
+    {
+        if (Panel is not { } panel) return;
+        _reasons = panel.ReportReasons;
+        _reason = null;
+        _details = "";
+        _problem = null;
+        _missing = false;
+        _sending = false;
+        _label = panel.FrontLabel;
+        _owner = panel.FrontFollowed?.OwnerName ?? "The chart's owner";
+        await ShowModalAsync("report-title");
+        await FocusAsync("report-reason-0");
+    }
+
+    private void Choose(string reason)
+    {
+        _reason = reason;
+        _missing = false;
+    }
+
+    private async Task SendAsync()
+    {
+        if (_sending || Panel is not { } panel) return;
+        if (_reason == null)
+        {
+            _missing = true;
+            Say("Choose a reason.");
+            await FocusAsync("report-reason-0");
+            return;
+        }
+        _sending = true;
+        _problem = null;
+        StateHasChanged();
+        SharedReportOutcome outcome;
+        try { outcome = await panel.ReportAsync(_reason, _details); }
+        catch { outcome = new SharedReportOutcome(false, "The report could not be sent. Try again later."); }
+        _sending = false;
+        Say(outcome.Said);
+        if (outcome.Sent)
+        {
+            CloseModal();
+            return;
+        }
+        _problem = outcome.Said;
+        await FocusAsync("report-send");
+    }
+
+    private async Task FocusAsync(string id)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", id); }
+        catch { /* best effort, as ShowModalAsync */ }
+    }
+
+    // Each message is said once, by the app's speech, on the channel neither mute key silences.
+    private void Say(string message) =>
+        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, SpeechChannel.Interface));
+}

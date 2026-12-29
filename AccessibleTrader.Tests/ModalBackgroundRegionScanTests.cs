@@ -53,6 +53,7 @@ namespace AccessibleTrader.Tests
             { "StatusBar.razor",    "<section class=\"status-bar\"" },
             { "TradeStatusBar.razor", "<section class=\"trade-status-bar\"" },
             { "RemoteAssistBanner.razor", "<section aria-label=\"Remote assistance\"" },
+            { "SharedChartStrip.razor", "<section aria-labelledby=\"shared-strip-title\"" },
         };
 
         [Theory]

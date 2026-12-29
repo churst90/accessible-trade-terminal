@@ -65,13 +65,18 @@ namespace AccessibleTrader.Core.Services.Input
         /// <summary>The update window's modal name (docs/UPDATER_DESIGN.md section 4).</summary>
         public const string UpdateWindow = "Update available";
 
+        /// <summary>The Report this chart dialog's modal name (shared charts piece 6).</summary>
+        public const string ReportSharedChart = "ReportSharedChart";
+
         /// <summary>
-        /// Dialogs that open without the user asking. When the last one closes, focus goes back
-        /// to where the user was, not to the chart: keyboard.js does that (its
+        /// Dialogs that, when the last one closes, put focus back where the user was, not on the
+        /// chart: the update window, which opens unasked, and Report this chart, whose opener is the
+        /// strip's Report button (lead rule 11). keyboard.js does that (its
         /// <c>_returnsFocusItself</c> names the same ones) and <see cref="CommandDispatcher"/>
-        /// does not send focus to the chart for them.
+        /// does not send focus to the chart for them; when the opener is gone, keyboard.js falls
+        /// back to the chart.
         /// </summary>
-        public static readonly IReadOnlySet<string> ReturnsFocusItself = new HashSet<string> { UpdateWindow };
+        public static readonly IReadOnlySet<string> ReturnsFocusItself = new HashSet<string> { UpdateWindow, ReportSharedChart };
 
         /// <summary>Number of open modals.</summary>
         public int Count { get { lock (_lock) return _open.Count; } }

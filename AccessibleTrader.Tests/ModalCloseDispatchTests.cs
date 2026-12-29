@@ -143,6 +143,20 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void ChartFocus_IsNotRequested_WhenReportThisChartClosesLast()
+        {
+            // Opened from the shared-chart strip's Report button; closing goes back to it
+            // (keyboard.js), not to the chart (lead rule 11, piece 6).
+            var (_, bus, _) = BuildDispatcher();
+            var focusRequests = new List<RequestChartFocusEvent>();
+            bus.Subscribe<RequestChartFocusEvent>(focusRequests.Add);
+
+            bus.Publish(new ModalStateChangedEvent(true, "ReportSharedChart"));
+            bus.Publish(new ModalStateChangedEvent(false, "ReportSharedChart"));
+            Assert.Empty(focusRequests);
+        }
+
+        [Fact]
         public void The_dialogs_that_return_focus_themselves_are_the_same_in_keyboard_js()
         {
             string js = File.ReadAllText(Path.Combine(RepoPaths.RepoRoot(), "AccessibleTrader.BlazorClient.Components",

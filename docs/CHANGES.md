@@ -106,7 +106,7 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   (Ctrl+Alt+Shift+S, Go bar SHARE) opens on a "Share this chart" button, so the key alone never makes a
   chart public; once shared, focus is on the link with it selected, then Copy link, "Last changed 12
   minutes ago, at 14:05 UTC.", how many are watching, what is left out (scripts), New link and Stop
-  sharing. Those two ask first in the same dialog ("Stop sharing? Viewers keep a frozen copy. The link
+  sharing. Those two ask first in the same dialog ("Stop sharing? Viewers keep a copy as their own chart. The link
   stops working."), with Keep sharing or Keep this link first and focused; Escape keeps, a second
   Escape closes. If the browser refuses the copy, it says "Could not copy. The link is selected, press
   Ctrl+C." **The update log** (Go bar SHARELOG): "Changes to BTCUSDT 1h on kraken", the count, then
@@ -124,8 +124,7 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   "invalid" until Connect checks it again. A refused Get an ID is said and focus stays on the button.
 - Times on shared charts say both how long ago and when, in UTC: "just now", "12 minutes ago, at
   14:05 UTC", "yesterday at 09:30 UTC", "last Monday at ...", "on 22 December 2026 at ...".
-- Caveats: none of it has been heard or tried by two people in two browsers; piece 6 (the shared
-  link's own page, so someone can open a link) is next, so today a share has nobody to watch it. The
+- Caveats: none of it has been heard or tried by two people in two browsers. The
   ask to allow is no longer said as a separate sentence: the dialog opens as an alert dialog that says
   it (said once, as the accessibility lead asked). Not built yet: the helper's list of the other
   person's tabs (next and previous tab work instead), Ctrl+Alt+R replacing another open dialog, the
@@ -135,6 +134,51 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   `SharedChartDialogsTests` (20), `LinkedTimeTests` (11); 14 sabotages turned the attachment tests
   red (two first stayed green and got new tests), 17 the dialogs', and 5 more the fixes from the
   accessibility lead's review of the built dialogs (no Critical; 2 Serious, 3 Moderate fixed).
+- **Opening a shared link** (`/terminal/s/<link>`, signed in or a guest; piece 6). The chart opens in
+  place of the first-visit chart, read only, and the greeting says it first: "Cody's shared chart,
+  BTCUSDT 1h on kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." A link already open
+  brings its tab to the front. A link that has ended, is full, or is one too many (5 followed a page)
+  opens no tab and says why, and the reason also shows above the tabs with a Hide this message
+  button. The download says "Shared charts open on the website only.", shown and said. A guest sent to
+  sign in by the guest limit comes back to the link.
+- While you watch, each change is said on the Chart channel (F2 mutes it). A change to a tab you are
+  not on is kept and said once when you switch to it: "While you were away, Cody changed ...". The
+  page title names it: "Accessible Trade Terminal: Cody's BTCUSDT 1h on kraken (shared)".
+- A strip above the tabs while a shared chart is in front: "Read only. Shared by Cody. Not investment
+  advice.", "Last changed ...", and two buttons. It is not a live region; it goes inert behind a
+  dialog, follows the tab in front, and if it goes while one of its buttons has focus, focus goes to
+  the chart. **Copy to my charts** (also Ctrl+Alt+Shift+D and COPYTAB) makes the tab yours and stops
+  following: "Copied to your charts. This tab is now yours to edit."; a guest hears "Copied for this
+  visit. Sign in to keep it." **Report this chart** (also Go bar REPORT) opens a dialog: a Reason
+  group (Spam, Misleading, Abusive, Other, none chosen), optional details up to 1000 characters, Send
+  and Cancel. Send with no reason shows and says "Choose a reason." and focuses the first reason;
+  "Report sent. Thank you." closes it and focus goes back to the Report button; "Too many reports. Try
+  again later." stays in the dialog with focus on Send and your text kept.
+- A report is an email to support@ with the reason, the details (control characters replaced), the full
+  link, the owner's account and the reporter's (or "a guest"), and the line that takes it down. Each
+  page can send 3 an hour and the site 50 a day. The chart's owner is not told.
+- **Takedown** is one command on the server (`docs/SERVER_SETUP.md`): a `POST` to
+  `/admin/shares/<link>/takedown` that answers only on the server itself and refuses anything that
+  came through nginx. Viewers already watching lose the tab and hear "This chart was taken down. Its
+  tab is closed." When the owner stops sharing, viewers keep the tab as their own editable chart:
+  "Cody stopped sharing this chart. The tab stays, as your own chart." (the Share dialog's question
+  now says "Viewers keep a copy as their own chart.", not "a frozen copy").
+- Shared links are kept out of search and referrers: `/s/*` answers `X-Robots-Tag: noindex, nofollow`
+  and `Referrer-Policy: no-referrer`, the page has the matching meta tags, and the server's log keeps
+  only a link's first 6 characters. `SERVER_SETUP.md` has the nginx lines that do the same for its
+  access log.
+- Caveats: not heard, and not tried by two people in two browsers; the nginx log masking is not on
+  the server yet (it goes with the release). Unverified: if a page's store outlives a reload, a link
+  whose tab is already open says "Tab n: ..." before "Already open."; the page title's wiring has no
+  test; the Report dialog at 320 px is not checked. The link in the report email came out as
+  ".../terminals/<link>" until a test caught it. The accessibility lead reviewed the plan before and
+  the built code after (accepted all 8 deviations; 4 fixes: the strip redrawn on a tab switch, focus
+  to the chart when the strip goes, focus back to the Report button, focus to the chart after a
+  refused link with session resume off; plus the takedown wording). Tests: `SharedChartAddressTests` (17), `SharedChartTakedownTests`
+  (5), `LinkedChartsAttachmentTests` (40), `SharedChartDialogsTests` (29), `LinkedTabSurfaceSpeechTests` (2),
+  `GuestStartupNoticeTests` (13); a wide run of 2263 had one failure, a Binance timing test that piece 6
+  does not touch and that passed 5 of 5 alone. Sabotage: 32 of 32 red (one more first broke the build
+  and was redone), then 9 of 9 on the review's fixes.
 
 ## [2.21.0] — 2026-12-29
 

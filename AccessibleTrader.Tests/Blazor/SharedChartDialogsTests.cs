@@ -17,6 +17,9 @@ namespace AccessibleTrader.Tests.Blazor;
 /// <summary>The hosted page's dialogs' side, scripted (also seeds ModalCatalog).</summary>
 internal sealed class FakeLinkedChartsPanel : ILinkedChartsPanel
 {
+    public LinkedFollowPanel? FrontFollowed { get; set; }
+    public Task<SharedOpen> OpenShareAsync(string shareId) => Task.FromResult(new SharedOpen(false, "Not in these tests."));
+
     public event Action? Changed;
     public LinkedSharePanel? FrontShare { get; set; }
     public string FrontLabel { get; set; } = "BTCUSDT 1h on kraken";
@@ -49,6 +52,28 @@ internal sealed class FakeLinkedChartsPanel : ILinkedChartsPanel
     public void Answer(bool allow) { Answers.Add(allow); Remote = allow ? Remote with { Stage = RemoteStage.Connected } : RemotePanel.Off; }
     public void EndRemote() { Ended++; Remote = RemotePanel.Off; }
     public void Move(RemotePanel to) { Remote = to; Changed?.Invoke(); }
+    public void Follow(LinkedFollowPanel? front) { FrontFollowed = front; Changed?.Invoke(); }
+    public List<(string Reason, string? Details)> Reports { get; } = new();
+    public SharedReportOutcome ReportOutcome { get; set; } = new(true, "Report sent. Thank you.");
+    public Task<SharedReportOutcome> ReportAsync(string reason, string? details)
+    {
+        Reports.Add((reason, details));
+        return Task.FromResult(ReportOutcome);
+    }
+}
+
+/// <summary>The commands the strip's buttons run, counted.</summary>
+internal sealed class FakeLinkedCharts : ILinkedCharts
+{
+    public int Copies { get; private set; }
+    public int Reports { get; private set; }
+    public void RemoteAssist() { }
+    public void RemoteSwitch() { }
+    public void Share() { }
+    public void ShowLog() { }
+    public void CopyToMyCharts() => Copies++;
+    public void Report() => Reports++;
+    public void RemoteTabStep(int delta) { }
 }
 
 public class SharedChartDialogsTests
@@ -471,5 +496,169 @@ public class SharedChartDialogsTests
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("section")));
         page.WaitFor(() => page.Calls("accessibleTrader.focusElementIfIdle").Any(a => (string?)a[0] == "chart-interact-zone"),
             "Focus was left on the page when the region went.");
+    }
+
+    // ── Piece 6: the shared-chart strip and Report this chart (lead rules 7 to 13 and 15) ──
+
+    [Fact]
+    public async Task When_the_strip_goes_under_the_user_focus_goes_to_the_chart_if_it_was_lost()
+    {
+        using var page = new Page();
+        var cut = page.Ctx.RenderComponent<SharedChartStrip>();
+        await cut.InvokeAsync(() => page.Linked!.Follow(CodysChart));
+        cut.WaitForAssertion(() => cut.Find("section"));
+        Assert.Empty(page.Calls("accessibleTrader.focusElementIfIdle"));
+
+        await cut.InvokeAsync(() => page.Linked!.Follow(null));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("section")));
+        page.WaitFor(() => page.Calls("accessibleTrader.focusElementIfIdle").Any(a => (string?)a[0] == "chart-interact-zone"),
+            "Focus was left on the page when the strip went.");
+    }
+
+    private static readonly LinkedFollowPanel CodysChart = new("Cody", DateTimeOffset.UtcNow.AddMinutes(-12));
+
+    [Fact]
+    public async Task The_strip_shows_only_while_a_followed_chart_is_in_front_and_redraws_when_told()
+    {
+        using var page = new Page();
+        var cut = page.Ctx.RenderComponent<SharedChartStrip>();
+        Assert.Empty(cut.FindAll("section"));
+
+        await cut.InvokeAsync(() => page.Linked!.Follow(CodysChart));
+        var strip = cut.Find("section");
+        Assert.Equal("shared-strip-title", strip.GetAttribute("aria-labelledby"));
+        Assert.True(strip.HasAttribute("data-background-region"));
+        Assert.Null(strip.GetAttribute("role"));
+        Assert.Null(strip.GetAttribute("aria-live"));
+        Assert.Equal("Shared chart", cut.Find("#shared-strip-title").TextContent);
+        Assert.Contains("Read only. Shared by Cody. Not investment advice.", strip.TextContent, StringComparison.Ordinal);
+        Assert.Matches(@"Last changed 12 minutes ago, at \d\d:\d\d UTC\.", cut.Find("section").TextContent);
+        Assert.NotNull(cut.Find("time").GetAttribute("datetime"));
+        Assert.Empty(page.Heard);   // its coming is not said; opening the chart already was
+
+        await cut.InvokeAsync(() => page.Linked!.Follow(null));
+        Assert.Empty(cut.FindAll("section"));
+    }
+
+    [Fact]
+    public void Copy_to_my_charts_runs_the_command_and_puts_focus_on_the_chart()
+    {
+        using var page = new Page();
+        var commands = new FakeLinkedCharts();
+        page.Ctx.Services.AddSingleton<ILinkedCharts>(commands);
+        page.Linked!.FrontFollowed = CodysChart;
+        var cut = page.Ctx.RenderComponent<SharedChartStrip>();
+
+        cut.Find("#shared-strip-copy").Click();
+        Assert.Equal(1, commands.Copies);
+        page.WaitFocus("chart-interact-zone");
+
+        cut.Find("#shared-strip-report").Click();
+        Assert.Equal(1, commands.Reports);
+    }
+
+    [Fact]
+    public void A_link_that_did_not_open_is_shown_where_the_strip_would_be_until_hidden()
+    {
+        using var page = new Page();
+        var cut = page.Ctx.RenderComponent<SharedChartStrip>(p => p.Add(s => s.Refusal,
+            "This chart is no longer shared. No tab was opened."));
+
+        Assert.Contains("This chart is no longer shared. No tab was opened.", cut.Find("section").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Hide this message", cut.Find("#shared-strip-hide").TextContent);
+        cut.Find("#shared-strip-hide").Click();
+        Assert.Empty(cut.FindAll("section"));
+        page.WaitFocus("chart-interact-zone");
+    }
+
+    [Fact]
+    public void Without_the_panel_neither_the_strip_nor_the_report_dialog_shows()
+    {
+        using var page = new Page(hosted: false);
+        var strip = page.Ctx.RenderComponent<SharedChartStrip>();
+        var report = page.Ctx.RenderComponent<ReportSharedChartModal>();
+        page.Publish(report, new OpenReportSharedChartEvent());
+
+        Assert.Empty(strip.FindAll("section"));
+        Assert.Empty(report.FindAll(".modal-content"));
+    }
+
+    private static IRenderedComponent<ReportSharedChartModal> OpenReport(Page page)
+    {
+        page.Linked!.FrontFollowed = CodysChart;
+        var cut = page.Ctx.RenderComponent<ReportSharedChartModal>();
+        page.Publish(cut, new OpenReportSharedChartEvent());
+        page.WaitFocus("report-reason-0");
+        return cut;
+    }
+
+    [Fact]
+    public void Report_opens_on_the_first_reason_none_chosen_and_says_whose_chart_and_who_is_not_told()
+    {
+        using var page = new Page();
+        var cut = OpenReport(page);
+
+        Assert.Equal("Report this chart", cut.Find("#report-title").TextContent);
+        Assert.Equal("Tell the site's owner what is wrong with BTCUSDT 1h on kraken. Cody is not told.",
+            cut.Find("#report-about").TextContent);
+        Assert.Equal("Reason", cut.Find("legend").TextContent);
+        Assert.Equal(new[] { "Spam", "Misleading", "Abusive", "Other" }, cut.FindAll("fieldset label").Select(l => l.TextContent));
+        Assert.All(cut.FindAll("input[type=radio]"), r => Assert.False(r.HasAttribute("checked")));
+        Assert.Equal("1000", cut.Find("#report-details").GetAttribute("maxlength"));
+        Assert.Equal("report-details-hint", cut.Find("#report-details").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public void Send_without_a_reason_shows_and_says_so_once_and_goes_back_to_the_reasons()
+    {
+        using var page = new Page();
+        var cut = OpenReport(page);
+        int before = page.Calls("accessibleTrader.focusElement").Count;
+
+        cut.Find("#report-send").Click();
+
+        Assert.Empty(page.Linked!.Reports);
+        Assert.Equal(new[] { "Choose a reason." }, page.Heard);
+        Assert.Equal("Choose a reason.", cut.Find("#report-reason-error").TextContent);
+        Assert.Equal("report-reason-error", cut.Find("fieldset").GetAttribute("aria-describedby"));
+        page.WaitFor(() => page.Calls("accessibleTrader.focusElement").Count > before, "focus went back");
+        page.WaitFocus("report-reason-0");
+
+        cut.Find("#report-reason-2").Change("Abusive");
+        Assert.Empty(cut.FindAll("#report-reason-error"));
+    }
+
+    [Fact]
+    public void A_sent_report_is_said_once_and_the_dialog_closes()
+    {
+        using var page = new Page();
+        var cut = OpenReport(page);
+
+        cut.Find("#report-reason-1").Change("Misleading");
+        cut.Find("#report-details").Input("Promises returns.");
+        cut.Find("#report-send").Click();
+
+        Assert.Equal(("Misleading", (string?)"Promises returns."), Assert.Single(page.Linked!.Reports));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal-content")));
+        Assert.Equal(new[] { "Report sent. Thank you." }, page.Heard);
+    }
+
+    [Fact]
+    public void Too_many_reports_is_shown_and_said_once_and_the_dialog_stays_open_on_Send_with_the_text_kept()
+    {
+        using var page = new Page();
+        page.Linked!.ReportOutcome = new SharedReportOutcome(false, "Too many reports. Try again later.");
+        var cut = OpenReport(page);
+
+        cut.Find("#report-reason-0").Change("Spam");
+        cut.Find("#report-details").Input("Same link posted everywhere.");
+        cut.Find("#report-send").Click();
+
+        Assert.Single(page.Linked.Reports);
+        Assert.Equal("Too many reports. Try again later.", cut.Find("#report-problem").TextContent);
+        Assert.Equal(new[] { "Too many reports. Try again later." }, page.Heard);
+        page.WaitFocus("report-send");
+        Assert.Equal("Same link posted everywhere.", cut.Find("#report-details").GetAttribute("value"));
+        Assert.NotEmpty(cut.FindAll(".modal-content"));
     }
 }

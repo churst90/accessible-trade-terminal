@@ -64,7 +64,7 @@ namespace AccessibleTrader.Tests.WebHost
             }
 
             public TabLink? FrontLink => All[Index].Link;
-            public string FrontLabel => Symbol(Current);
+            public string FrontLabel => Current.Length == 0 ? "New Tab" : Symbol(Current);
             public string CaptureFront() => Current;
             public IReadOnlyList<string> LeftOut() => Array.Empty<string>();
             public void SetFrontLink(TabLink? link) { All[Index] = (Current, link); Touch(); }
@@ -100,10 +100,22 @@ namespace AccessibleTrader.Tests.WebHost
                 Touch();
             }
 
+            public void Remove(string key)
+            {
+                if (!Has(key)) return;
+                if (All.Count == 1) { All.Add(("", null)); }
+                Close(key);
+            }
+
+            public bool Has(string key) => All.Any(t => t.Link?.Key == key);
+
+            /// <summary>The front tab is an empty one (a first visit, before any chart).</summary>
+            public bool FrontIsBlank => Current.Length == 0 && FrontLink == null;
+
             public Task<LinkedApplyOutcome> ApplyAsync(string json)
             {
                 Assert.True(LinkedTabForm.TryRead(json, out var after, out var why), why);
-                LinkedTabForm.TryRead(Current, out var before, out _);
+                if (!LinkedTabForm.TryRead(Current, out var before, out _)) before = new TabConfiguration();
                 All[Index] = (json, All[Index].Link);
                 Applied++;
                 Touch();   // as the real tabs do: an applied form is a change like any other
@@ -135,7 +147,7 @@ namespace AccessibleTrader.Tests.WebHost
                 _bus.Subscribe<AnnouncementEvent>(Said.Add);
                 _bus.Subscribe<OpenRemoteAssistEvent>(RemoteOpens.Add);
                 Linked = new LinkedChartsAttachment(test._shares, test._remote, new Person(id, name), tabs, _bus,
-                    "https://accessibletrader.com/terminal/");
+                    "https://accessibletrader.com/terminal/", test._clock, test._reports);
             }
 
             public IEnumerable<string> Heard(SpeechChannel channel) =>
@@ -149,6 +161,7 @@ namespace AccessibleTrader.Tests.WebHost
         }
 
         private readonly Clock _clock = new();
+        private SharedChartReports? _reports;
         private readonly SharedChartHub _shares;
         private readonly RemoteAssistHub _remote;
         private readonly List<Page> _pages = new();
@@ -268,6 +281,347 @@ namespace AccessibleTrader.Tests.WebHost
             cody.Tabs.SetFrontLink(new TabLink(TabLinkRole.RemoteHelper, "abc", "Sam"));
             Assert.Contains("Only they can share it", await cody.Linked.StartSharingAsync());
             Assert.Empty(_shares.SharesOf(CodyId));
+        }
+
+        // ── Following a shared chart (piece 6) ─────────────────────────────────
+
+        /// <summary>Report mail, kept instead of sent.</summary>
+        private sealed class Mailbox : AccessibleTrader.WebHost.Account.IAccountEmailSender
+        {
+            public List<(string To, string Subject, string Body)> Sent { get; } = new();
+            public bool Works { get; set; } = true;
+            public bool IsConfigured => true;
+            public Task<bool> SendAsync(string to, string subject, string body, CancellationToken ct = default)
+            {
+                if (Works) Sent.Add((to, subject, body));
+                return Task.FromResult(Works);
+            }
+        }
+
+        private Mailbox Reporting()
+        {
+            var mail = new Mailbox();
+            var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+            _reports = new SharedChartReports(mail, config, _clock, NullLogger<SharedChartReports>.Instance);
+            return mail;
+        }
+
+        [Fact]
+        public async Task A_report_mails_the_sites_owner_with_the_link_and_a_page_sends_three_an_hour()
+        {
+            var mail = Reporting();
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", "");
+            Assert.True((await sam.Linked.OpenShareAsync(key)).Opened);
+
+            var first = await sam.Linked.ReportAsync("Misleading", "Says it is\nguaranteed.\u0007");
+            Assert.Equal(new SharedReportOutcome(true, SharedChartReports.Sent), first);
+            var (to, subject, body) = Assert.Single(mail.Sent);
+            Assert.Equal("support@accessibletrader.com", to);
+            Assert.Equal("Shared chart reported: Misleading", subject);
+            Assert.DoesNotContain(key, subject, StringComparison.Ordinal);
+            Assert.Contains("Details: Says it is guaranteed.\uFFFD", body, StringComparison.Ordinal);
+            Assert.Contains($"Link: https://accessibletrader.com/terminal/s/{key}", body, StringComparison.Ordinal);
+            Assert.Contains($"shared by Cody (account {CodyId})", body, StringComparison.Ordinal);
+            Assert.Contains($"Reported by: account {SamId}", body, StringComparison.Ordinal);
+            Assert.Contains($"curl -X POST http://127.0.0.1:5150/admin/shares/{key}/takedown", body, StringComparison.Ordinal);
+
+            Assert.True((await sam.Linked.ReportAsync("Spam", null)).Sent);
+            Assert.True((await sam.Linked.ReportAsync("Other", "")).Sent);
+            Assert.Equal(new SharedReportOutcome(false, SharedChartReports.TooMany), await sam.Linked.ReportAsync("Spam", null));
+            Assert.Equal(3, mail.Sent.Count);
+
+            _clock.Now = _clock.Now.AddHours(1);
+            Assert.True((await sam.Linked.ReportAsync("Spam", null)).Sent);
+        }
+
+        [Fact]
+        public async Task A_report_is_refused_off_a_followed_chart_for_an_unknown_reason_and_when_mail_fails()
+        {
+            var mail = Reporting();
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam");
+
+            Assert.False((await sam.Linked.ReportAsync("Spam", null)).Sent);   // Sam's own chart in front
+            sam.Linked.Report();
+            Assert.Contains("Report works on a shared chart you are following.", sam.Heard(SpeechChannel.Interface));
+
+            Assert.True((await sam.Linked.OpenShareAsync(key)).Opened);
+            Assert.Equal(new SharedReportOutcome(false, "Choose a reason."), await sam.Linked.ReportAsync("Boring", null));
+            mail.Works = false;
+            Assert.Equal(new SharedReportOutcome(false, SharedChartReports.Failed), await sam.Linked.ReportAsync("Spam", null));
+            Assert.Empty(mail.Sent);
+        }
+
+        [Fact]
+        public async Task A_guests_report_says_so_and_long_details_are_cut()
+        {
+            var mail = Reporting();
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var guest = Open(null, null, "");
+            Assert.True((await guest.Linked.OpenShareAsync(key)).Opened);
+
+            Assert.True((await guest.Linked.ReportAsync("Other", new string('x', 5000))).Sent);
+            string body = Assert.Single(mail.Sent).Body;
+            Assert.Contains("Reported by: a guest", body, StringComparison.Ordinal);
+            Assert.Contains("Details: " + new string('x', SharedChartReports.MaxDetails) + Environment.NewLine, body, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task The_site_sends_at_most_fifty_reports_a_day_however_many_pages_send_them()
+        {
+            var mail = Reporting();
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            int pages = SharedChartReports.PerDay / LinkedChartsAttachment.ReportsPerHour + 1;
+            int refused = 0;
+            for (int i = 0; i < pages; i++)
+            {
+                var p = Open($"user-{i}", $"P{i}", "");
+                Assert.True((await p.Linked.OpenShareAsync(key)).Opened);
+                for (int r = 0; r < LinkedChartsAttachment.ReportsPerHour; r++)
+                    if ((await p.Linked.ReportAsync("Spam", null)).Said == SharedChartReports.TooMany) refused++;
+            }
+            Assert.Equal(SharedChartReports.PerDay, mail.Sent.Count);
+            Assert.Equal(pages * LinkedChartsAttachment.ReportsPerHour - SharedChartReports.PerDay, refused);
+        }
+
+        /// <summary>Cody shares his front tab; the link's key.</summary>
+        private async Task<(Page Cody, string Key)> Shared(string form)
+        {
+            var cody = Open(CodyId, "Cody", form);
+            Assert.Null(await cody.Linked.StartSharingAsync());
+            return (cody, cody.Tabs.FrontLink!.Key);
+        }
+
+        [Fact]
+        public async Task A_link_opens_in_the_empty_first_tab_read_only_and_says_whose_it_is_and_when_it_changed()
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            _clock.Now = _clock.Now.AddMinutes(12);
+            var sam = Open(SamId, "Sam", "");
+
+            var opened = await sam.Linked.OpenShareAsync(key);
+
+            Assert.True(opened.Opened);
+            Assert.Equal("Cody's shared chart, ETHUSDT. Read only. Last changed 12 minutes ago, at 20:00 UTC.", opened.Said);
+            var tab = Assert.Single(sam.Tabs.All);
+            Assert.Equal(new TabLink(TabLinkRole.SharedViewer, key, "Cody"), tab.Link);
+            Assert.Equal("ETHUSDT", Symbol(tab.Form));
+            Assert.Equal(new LinkedFollowPanel("Cody", cody.Linked.FrontShare!.ChangedAt), sam.Linked.FrontFollowed);
+            Assert.Equal(1, cody.Linked.FrontShare!.Viewers);
+            Assert.Empty(sam.Said);   // startup says it, in the greeting
+        }
+
+        [Fact]
+        public async Task A_link_opens_beside_a_chart_already_there_and_never_replaces_it()
+        {
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+
+            Assert.True((await sam.Linked.OpenShareAsync(key)).Opened);
+
+            Assert.Equal(2, sam.Tabs.All.Count);
+            Assert.Equal("SOLUSDT", Symbol(sam.Tabs.All[0].Form));
+            Assert.Null(sam.Tabs.All[0].Link);
+            Assert.Equal(1, sam.Tabs.Index);
+            Assert.Equal("ETHUSDT", Symbol(sam.Tabs.Current));
+        }
+
+        [Fact]
+        public async Task The_owners_changes_reach_the_tab_in_front_and_are_said_on_the_chart_channel()
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", "");
+            await sam.Linked.OpenShareAsync(key);
+
+            _clock.Now = _clock.Now.AddMinutes(1);
+            cody.Tabs.Edit(Form("ETHUSDT", "4h"));
+            await Settle();
+
+            Assert.Equal(LinkedTabForm.Write(ReadForm(Form("ETHUSDT", "4h"))), LinkedTabForm.Write(ReadForm(sam.Tabs.Current)));
+            var said = Assert.Single(sam.Heard(SpeechChannel.Chart));
+            Assert.StartsWith("Cody ", said);
+            Assert.Empty(sam.Heard(SpeechChannel.Interface));
+            Assert.Equal(_clock.Now, sam.Linked.FrontFollowed!.ChangedAt);
+            // Applying it is not Sam's change: nothing goes back to Cody.
+            Assert.Equal(2, cody.Linked.FrontLog().Count);
+        }
+
+        [Fact]
+        public async Task A_change_while_the_tab_is_behind_waits_and_is_said_once_on_coming_back()
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            await sam.Linked.OpenShareAsync(key);
+            sam.Tabs.FrontAt(0);
+            await Settle();
+            int applied = sam.Tabs.Applied;
+
+            cody.Tabs.Edit(Form("ETHUSDT", "4h"));
+            await Settle();
+            Assert.Equal(applied, sam.Tabs.Applied);
+            Assert.Equal("SOLUSDT", Symbol(sam.Tabs.Current));
+            Assert.Empty(sam.Said);
+
+            sam.Tabs.FrontAt(1);
+            await Settle();
+            Assert.Equal("4h", ReadForm(sam.Tabs.Current).Timeframe);
+            var said = Assert.Single(sam.Heard(SpeechChannel.Chart));
+            Assert.StartsWith("While you were away, Cody ", said);
+
+            sam.Tabs.FrontAt(0);
+            sam.Tabs.FrontAt(1);
+            await Settle();
+            Assert.Single(sam.Heard(SpeechChannel.Chart));
+        }
+
+        [Fact]
+        public async Task Opening_the_same_link_again_goes_to_its_tab_and_opens_no_second()
+        {
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            await sam.Linked.OpenShareAsync(key);
+
+            Assert.Equal(new SharedOpen(true, "Already open. ETHUSDT, Cody's chart, read only."), await sam.Linked.OpenShareAsync(key));
+            sam.Tabs.FrontAt(0);
+            Assert.Equal(new SharedOpen(true, "Already open."), await sam.Linked.OpenShareAsync(key));
+            Assert.Equal(1, sam.Tabs.Index);
+            Assert.Equal(2, sam.Tabs.All.Count);
+        }
+
+        [Fact]
+        public async Task A_link_that_is_not_shared_opens_nothing_and_says_why()
+        {
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            var opened = await sam.Linked.OpenShareAsync("NoSuchLinkAtAll000000");
+            Assert.False(opened.Opened);
+            Assert.EndsWith(" No tab was opened.", opened.Said);
+            Assert.Single(sam.Tabs.All);
+            Assert.Null(sam.Linked.FrontFollowed);
+        }
+
+        [Fact]
+        public async Task A_page_follows_at_most_five_shared_charts()
+        {
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            for (int i = 0; i <= LinkedChartsAttachment.MaxFollows; i++)
+            {
+                var owner = Open($"user-{i}", $"Owner{i}", Form("ETHUSDT"));
+                Assert.Null(await owner.Linked.StartSharingAsync());
+                var opened = await sam.Linked.OpenShareAsync(owner.Tabs.FrontLink!.Key);
+                if (i < LinkedChartsAttachment.MaxFollows) Assert.True(opened.Opened, opened.Said);
+                else Assert.Equal(new SharedOpen(false, LinkedChartsAttachment.TooManyFollows), opened);
+            }
+            Assert.Equal(1 + LinkedChartsAttachment.MaxFollows, sam.Tabs.All.Count);
+        }
+
+        [Fact]
+        public async Task Closing_a_followed_tab_stops_following_it()
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            await sam.Linked.OpenShareAsync(key);
+            Assert.Equal(1, cody.Linked.FrontShare!.Viewers);
+
+            sam.Tabs.Close(key);
+            await Settle();
+            Assert.Equal(0, cody.Linked.FrontShare!.Viewers);
+        }
+
+        [Fact]
+        public async Task When_the_owner_stops_the_tab_stays_as_the_viewers_own_chart()
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            await sam.Linked.OpenShareAsync(key);
+
+            cody.Linked.StopSharing();
+            await Settle();
+
+            Assert.Equal(2, sam.Tabs.All.Count);
+            Assert.Null(sam.Tabs.FrontLink);
+            Assert.Equal("ETHUSDT", Symbol(sam.Tabs.Current));
+            Assert.Null(sam.Linked.FrontFollowed);
+            Assert.Equal(new[] { "Cody stopped sharing this chart. The tab stays, as your own chart." }, sam.Heard(SpeechChannel.Interface));
+        }
+
+        [Fact]
+        public async Task A_chart_taken_down_leaves_nothing_of_it_even_as_the_only_tab()
+        {
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", "");
+            await sam.Linked.OpenShareAsync(key);
+
+            Assert.True(_shares.TakeDown(key));
+            await Settle();
+
+            var left = Assert.Single(sam.Tabs.All);
+            Assert.Equal("", left.Form);
+            Assert.Null(left.Link);
+            Assert.Equal(new[] { "This chart was taken down. Its tab is closed." }, sam.Heard(SpeechChannel.Interface));
+        }
+
+        [Theory]
+        [InlineData(SamId, "Copied to your charts. This tab is now yours to edit.")]
+        [InlineData(null, "Copied for this visit. Sign in to keep it.")]
+        public async Task Copying_makes_the_tab_the_viewers_own_and_stops_following(string? viewer, string said)
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(viewer, viewer == null ? null : "Sam", Form("SOLUSDT"));
+            await sam.Linked.OpenShareAsync(key);
+
+            sam.Linked.CopyToMyCharts();
+            await Settle();
+            Assert.Equal(new[] { said }, sam.Heard(SpeechChannel.Interface));
+            Assert.Null(sam.Tabs.FrontLink);
+            Assert.Equal(0, cody.Linked.FrontShare!.Viewers);
+
+            cody.Tabs.Edit(Form("ETHUSDT", "4h"));
+            await Settle();
+            Assert.Equal("1h", ReadForm(sam.Tabs.Current).Timeframe);
+        }
+
+        [Fact]
+        public async Task The_strip_is_told_when_another_tab_comes_to_the_front_and_not_on_an_edit()
+        {
+            // Lead rule 9: the strip shows, goes or shows another chart as the tab in front changes.
+            var (_, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", Form("SOLUSDT"));
+            await sam.Linked.OpenShareAsync(key);
+            await Settle();
+            int told = 0;
+            sam.Linked.Changed += () => told++;
+
+            sam.Tabs.FrontAt(0);
+            await Settle();
+            Assert.Equal(1, told);
+            Assert.Null(sam.Linked.FrontFollowed);
+
+            sam.Tabs.Edit(Form("SOLUSDT", "4h"));
+            await Settle();
+            Assert.Equal(1, told);
+
+            sam.Tabs.FrontAt(1);
+            await Settle();
+            Assert.Equal(2, told);
+            Assert.Equal("Cody", sam.Linked.FrontFollowed?.OwnerName);
+        }
+
+        [Fact]
+        public async Task A_page_closing_stops_every_follow()
+        {
+            var (cody, key) = await Shared(Form("ETHUSDT"));
+            var sam = Open(SamId, "Sam", "");
+            await sam.Linked.OpenShareAsync(key);
+            sam.Dispose();
+            _pages.Remove(sam);
+            Assert.Equal(0, cody.Linked.FrontShare!.Viewers);
+        }
+
+        private static TabConfiguration ReadForm(string json)
+        {
+            Assert.True(LinkedTabForm.TryRead(json, out var form, out var why), why);
+            return form;
         }
 
         // ── Remote assistance ──────────────────────────────────────────────────

@@ -26,6 +26,19 @@ public static class TabLabel
         _ => "",
     };
 
+    /// <summary>
+    /// The page title of a shared chart someone follows (shared charts piece 6, lead rule 1): whose
+    /// it is first, "(shared)" after the chart, so a title read alone says it is not the reader's.
+    /// The name is cut to 40 characters and has no control characters. "" around an own tab.
+    /// </summary>
+    public static (string Before, string After) SharedTitle(TabLink? link)
+    {
+        if (link is not { Role: TabLinkRole.SharedViewer }) return ("", "");
+        string name = new string(link.PersonName.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (name.Length > 40) name = name[..40].TrimEnd();
+        return (Possessive(name) + " ", " (shared)");
+    }
+
     /// <summary>"Cody's", "James'" is not attempted: "James's" reads correctly aloud.</summary>
     public static string Possessive(string name) =>
         string.IsNullOrWhiteSpace(name) ? "Someone's" : name + "'s";

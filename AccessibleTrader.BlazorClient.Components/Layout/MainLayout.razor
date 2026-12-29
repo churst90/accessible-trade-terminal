@@ -65,6 +65,7 @@
    the Toolbar's market cascade loads the first chart. Harmless/idempotent on the desktop
    head (IAppStartupService is a no-op-if-already-initialized singleton there). *@
 @inject IAppStartupService _startup
+@inject NavigationManager _nav
 
 @* Browser tab title — reflects the loaded chart (asset, timeframe, exchange) so a screen
    reader announcing the tab, and a sighted user scanning tabs, both see what's loaded.
@@ -91,6 +92,7 @@
     @* Remote assistance, while it runs: who with and an End button (website only; renders
        nothing on the download, which has no ILinkedChartsPanel). *@
     <RemoteAssistBanner />
+    <SharedChartStrip Refusal="@_startup.ShareRefusal" />
 
     <TabBar />
 
@@ -180,6 +182,7 @@
     <ShareChartModal />
     <SharedChartLogModal />
     <RemoteAssistModal />
+    <ReportSharedChartModal />
     @* The update window: only on a copy of the terminal that installed itself, never on
        the hosted site (the updater is not registered there either). *@
     @if (Demo.Mode == HostMode.Full) { <UpdateDialog /> }
@@ -320,6 +323,10 @@
         // Per-circuit pipeline init (see the @inject note above). Awaited before the
         // child Toolbar renders, so this visitor's providers/orchestrator/indicators are
         // ready before its first chart load. Wrapped so a failure is logged, not fatal.
+        // A shared chart's link (/s/<link>) opens in place of the first-visit chart.
+        _startup.ShareToOpen ??= AccessibleTrader.Core.Services.Sharing.SharedChartAddress.Read(
+            _nav.ToBaseRelativePath(_nav.Uri));
+
         try
         {
             await _startup.InitializeAsync();
@@ -558,7 +565,8 @@
         var identity = Store.State.Identity;
         if (string.IsNullOrEmpty(identity.Symbol))
             return "Accessible Trade Terminal";
-        return $"Accessible Trade Terminal: {identity.Symbol} {identity.Timeframe} on {identity.Provider}";
+        var (owner, shared) = AccessibleTrader.Core.Services.Workspace.TabLabel.SharedTitle(Store.State.ActiveTabLink);
+        return $"Accessible Trade Terminal: {owner}{identity.Symbol} {identity.Timeframe} on {identity.Provider}{shared}";
     }
 
     // Browser-tab title: a load-state triangle (filled "▲" = data ready, hollow "△" = still
@@ -586,7 +594,9 @@
                 price = SpeechPriceFormatter.FormatPrice(close) + " ";
         }
         string tf = string.IsNullOrEmpty(identity.Timeframe) ? "" : $"{identity.Timeframe} ";
-        return $"{glyph} {price}{identity.Symbol} {tf}on {identity.Provider} - Accessible Trade Terminal";
+        // Someone's shared chart says so: "Cody's BTCUSDT 1h on Kraken (shared)".
+        var (owner, shared) = AccessibleTrader.Core.Services.Workspace.TabLabel.SharedTitle(state.ActiveTabLink);
+        return $"{glyph} {price}{owner}{identity.Symbol} {tf}on {identity.Provider}{shared} - Accessible Trade Terminal";
     }
 
     public void Dispose()

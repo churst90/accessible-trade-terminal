@@ -27,6 +27,29 @@ public class WebHostSecurityPolicyTests
         Assert.False(string.IsNullOrEmpty(h["Permissions-Policy"]));
     }
 
+    [Theory]
+    [InlineData("/s/AbCdEfGhIjKlMnOpQrStUv", true)]
+    [InlineData("/S/AbCdEfGhIjKlMnOpQrStUv", true)]
+    [InlineData("/s/AbCdEfGhIjKlMnOpQrStUv/", true)]
+    [InlineData("/s", false)]
+    [InlineData("/s/", false)]
+    [InlineData("/", false)]
+    [InlineData("/settings", false)]
+    [InlineData("/stocks/s/x", false)]
+    public void A_shared_charts_page_is_not_indexed_and_its_link_goes_to_no_one(string path, bool shared)
+    {
+        // The link is the only key to a shared chart (piece 6): a search engine must not keep it,
+        // and the browser must not hand it on as the page a click came from.
+        var ctx = new DefaultHttpContext();
+        ctx.Request.Path = path;
+        SecurityHeadersPolicy.Apply(ctx);
+
+        var h = ctx.Response.Headers;
+        Assert.Equal(shared, SecurityHeadersPolicy.IsSharedChartPage(ctx.Request.Path));
+        Assert.Equal(shared ? "no-referrer" : "strict-origin-when-cross-origin", h["Referrer-Policy"].ToString());
+        Assert.Equal(shared ? "noindex, nofollow" : "", h["X-Robots-Tag"].ToString());
+    }
+
     [Fact]
     public void Apply_HostedAndDesktop_RefuseAllFraming()
     {

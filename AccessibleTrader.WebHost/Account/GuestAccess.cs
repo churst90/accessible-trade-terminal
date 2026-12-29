@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using AccessibleTrader.WebHost.Services;
 
 namespace AccessibleTrader.WebHost.Account
 {
@@ -164,7 +165,11 @@ namespace AccessibleTrader.WebHost.Account
                 string? id = GuestCookie.Read(ctx);
                 if (!_guests.HasRoomFor(id))
                 {
-                    ctx.Response.Redirect($"{ctx.Request.PathBase}/account/login?full=1");
+                    // A shared chart's link is kept, so signing in lands on the chart that was sent.
+                    string back = SecurityHeadersPolicy.IsSharedChartPage(ctx.Request.Path)
+                        ? "&returnUrl=" + Uri.EscapeDataString(ctx.Request.Path.Value!)
+                        : "";
+                    ctx.Response.Redirect($"{ctx.Request.PathBase}/account/login?full=1{back}");
                     return Task.CompletedTask;
                 }
                 if (id == null) GuestCookie.Write(ctx, GuestCookie.NewId());

@@ -231,6 +231,7 @@ namespace AccessibleTrader.Tests
         [InlineData(SystemCommand.ShareChart)]
         [InlineData(SystemCommand.SharedChartLog)]
         [InlineData(SystemCommand.CopySharedChart)]
+        [InlineData(SystemCommand.ReportSharedChart)]
         // Sentinel
         [InlineData(SystemCommand.None)]
         public void GlobalCommand_DoesNotRequireFocus(SystemCommand cmd)
@@ -341,7 +342,7 @@ namespace AccessibleTrader.Tests
                 SystemCommand.ChangeTimeframe, SystemCommand.RefreshData,
                 SystemCommand.CloseModal,
                 SystemCommand.RemoteAssist, SystemCommand.RemoteSwitch, SystemCommand.ShareChart,
-                SystemCommand.SharedChartLog, SystemCommand.CopySharedChart,
+                SystemCommand.SharedChartLog, SystemCommand.CopySharedChart, SystemCommand.ReportSharedChart,
                 // Orientation and recovery — global, like the other Alt+Shift commands: you ask
                 // "what am I looking at?" and "show everything again" from wherever you are.
                 SystemCommand.SpeakChartLayout, SystemCommand.SpeakPaneInfo,

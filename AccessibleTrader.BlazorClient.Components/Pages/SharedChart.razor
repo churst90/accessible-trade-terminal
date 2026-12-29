@@ -1,0 +1,7 @@
+@page "/s/{ShareId}"
+@* A shared chart's link (shared charts piece 6). Like Home, it exists for the router only: the
+   MainLayout reads the link from the address before startup and opens it in a read-only tab. *@
+
+@code {
+    [Parameter] public string? ShareId { get; set; }
+}

@@ -35,6 +35,14 @@ namespace AccessibleTrader.Core.Services.Sharing
         void Unlink(string key);
         /// <summary>Closes the tab with this link key (a helper's remote tab when the session ends).</summary>
         void Close(string key);
+        /// <summary>Closes the tab with this link key even when it is the last: an empty tab takes its
+        /// place, so nothing of it stays on screen (a shared chart taken down).</summary>
+        void Remove(string key);
+        /// <summary>True when a tab carries this link key.</summary>
+        bool Has(string key);
+        /// <summary>True when the front tab has no chart and no link: a shared chart opens in it
+        /// rather than beside it.</summary>
+        bool FrontIsBlank { get; }
         /// <summary>Applies someone else's form to the front tab.</summary>
         Task<LinkedApplyOutcome> ApplyAsync(string json);
         /// <summary>True while a form from someone else is being applied.</summary>
@@ -99,6 +107,22 @@ namespace AccessibleTrader.Core.Services.Sharing
             if (state.TabCount > 1) _store.Dispatch(new CloseTabAction(i));
             _store.Dispatch(new ClearTabLinksAction(key));
         }
+
+        public void Remove(string key)
+        {
+            if (!Has(key)) return;
+            if (_store.State.TabCount <= 1) _store.Dispatch(new AddTabAction());
+            Close(key);
+        }
+
+        public bool Has(string key)
+        {
+            var state = _store.State;
+            return state.ActiveTabLink?.Key == key || (state.TabSnapshots?.Any(t => t.Link?.Key == key) ?? false);
+        }
+
+        public bool FrontIsBlank =>
+            _store.State.ActiveTabLink == null && string.IsNullOrEmpty(_store.State.Identity.Symbol);
 
         public IObservable<object?> Changes(TimeSpan quiet) =>
             _store.StateStream.Skip(1).Sample(quiet).Select(_ => (object?)null);

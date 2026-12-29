@@ -30,7 +30,7 @@
             @if (_confirm == Confirm.Stop)
             {
                 <h2 id="share-title" tabindex="-1">Stop sharing?</h2>
-                <p id="share-about">Viewers keep a frozen copy. The link stops working.</p>
+                <p id="share-about">Viewers keep a copy as their own chart. The link stops working.</p>
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
                     <button type="button" id="share-confirm-cancel" @onclick="CancelConfirm">Keep sharing</button>
                     <button type="button" @onclick="StopAsync">Stop sharing</button>

@@ -7,6 +7,20 @@ namespace AccessibleTrader.Core.Services.Sharing;
 /// <param name="LeftOut">Series of this tab that do not cross ("My script").</param>
 public sealed record LinkedSharePanel(string Link, DateTimeOffset ChangedAt, int Viewers, IReadOnlyList<string> LeftOut);
 
+/// <summary>The front tab's shared chart when this page follows it, as the viewer strip shows it.</summary>
+/// <param name="OwnerName">Who shares it.</param>
+/// <param name="ChangedAt">When it last changed.</param>
+public sealed record LinkedFollowPanel(string OwnerName, DateTimeOffset ChangedAt);
+
+/// <summary>What opening a shared chart's link did, and the sentence to say about it.</summary>
+/// <param name="Opened">True when a read-only tab follows it now (or one already did).</param>
+/// <param name="Said">The opening line, or why no tab was opened.</param>
+public sealed record SharedOpen(bool Opened, string Said);
+
+/// <summary>What sending a report did: <paramref name="Sent"/> closes the dialog; otherwise the
+/// dialog stays open with <paramref name="Said"/> shown.</summary>
+public sealed record SharedReportOutcome(bool Sent, string Said);
+
 /// <summary>One line of a shared chart's update log, in the server's words.</summary>
 public sealed record LinkedLogEntry(DateTimeOffset At, string Sentence);
 
@@ -65,6 +79,22 @@ public interface ILinkedChartsPanel
     /// <summary>A new link for the front tab; the old one stops working. Null when it worked.</summary>
     Task<string?> NewLinkAsync();
 
+    /// <summary>The front tab's shared chart when this page follows it read only, otherwise null.</summary>
+    LinkedFollowPanel? FrontFollowed { get; }
+
+    /// <summary>
+    /// Opens a shared chart's link (piece 6): a read-only tab in front that follows the owner's
+    /// changes. Nothing is said here; startup says <see cref="SharedOpen.Said"/> in its greeting.
+    /// </summary>
+    Task<SharedOpen> OpenShareAsync(string shareId);
+
+    /// <summary>The reasons the Report dialog offers, in order.</summary>
+    IReadOnlyList<string> ReportReasons => new[] { "Spam", "Misleading", "Abusive", "Other" };
+
+    /// <summary>Reports the shared chart in front to the site's owner (never to the chart's owner).</summary>
+    Task<SharedReportOutcome> ReportAsync(string reason, string? details) =>
+        Task.FromResult(new SharedReportOutcome(false, "Reports are on the website only."));
+
     /// <summary>The front tab's update log, oldest first; empty when it is not shared or followed.</summary>
     IReadOnlyList<LinkedLogEntry> FrontLog();
 
@@ -89,6 +119,9 @@ public sealed record OpenShareDialogEvent;
 
 /// <summary>Opens the front tab's update log.</summary>
 public sealed record OpenSharedChartLogEvent;
+
+/// <summary>Opens the Report dialog for the shared chart in front.</summary>
+public sealed record OpenReportSharedChartEvent;
 
 /// <summary>Opens the Remote assistance dialog (also when a helper asks to be allowed).</summary>
 /// <param name="ConfirmEnd">Open on "End remote assistance?" (Ctrl+Alt+R or the End button while it runs).</param>

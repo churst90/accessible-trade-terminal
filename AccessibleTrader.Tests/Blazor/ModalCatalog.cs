@@ -84,6 +84,7 @@ public static class ModalCatalog
         new("ShareChartModal",       c => c.RenderComponent<ShareChartModal>(),       b => b.Publish(new OpenShareDialogEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
         new("SharedChartLogModal",   c => c.RenderComponent<SharedChartLogModal>(),   b => b.Publish(new OpenSharedChartLogEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
         new("RemoteAssistModal",     c => c.RenderComponent<RemoteAssistModal>(),     b => b.Publish(new OpenRemoteAssistEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
+        new("ReportSharedChartModal", c => c.RenderComponent<ReportSharedChartModal>(), b => b.Publish(new OpenReportSharedChartEvent()), h => h.With<ILinkedChartsPanel>(new FakeLinkedChartsPanel())),
         new("LabelTextModal",        c => c.RenderComponent<LabelTextModal>(),        b => b.Publish(new PromptForLabelTextEvent("candles")), SeedChartState),
         new("LevelReportModal",      c => c.RenderComponent<LevelReportModal>(),      b => b.Publish(new OpenLevelReportEvent()), SeedChartState),
         new("LoadWorkspaceModal",    c => c.RenderComponent<LoadWorkspaceModal>(),    b => b.Publish(new OpenLoadWorkspaceEvent()), SeedWorkspaceProfiles),

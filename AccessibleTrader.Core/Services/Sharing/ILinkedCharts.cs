@@ -17,6 +17,8 @@ public interface ILinkedCharts
     void ShowLog();
     /// <summary>Copy the shared tab being followed into a tab of your own.</summary>
     void CopyToMyCharts();
+    /// <summary>Report the shared chart being followed to the site's owner.</summary>
+    void Report() { }
     /// <summary>On a helper's remote tab: bring the other person's next (+1) or previous (-1)
     /// chart tab to the front of their screen and of this one.</summary>
     void RemoteTabStep(int delta);

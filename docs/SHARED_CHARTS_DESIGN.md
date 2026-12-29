@@ -546,6 +546,105 @@ Accepted in full; these bind the dialogs on top of the requirements above.
   the account page in "Choose a display name first" (it is a sentence for now), and rule 10's AltGr
   and Reader View checks for the new keys. Each is in `docs/TODO.md`.
 
+## Piece 6 plan: the shared link's page, reviewed by the accessibility lead (2026-12-29)
+
+What opens at `/terminal/s/<id>`, signed in or a guest. Guests already reach the terminal (the guest
+cookie covers `/s/<id>`); only the route is missing. Starting a share, helping and publishing still
+need an account, checked on the server.
+
+- **P6a route.** `@page "/s/{ShareId}"` renders the same shell as Home and opens the share instead of
+  the first-visit chart. A link already open brings its tab to the front ("Already open." and the
+  tab's name). The download says, and shows, "Shared charts open on the website only."
+- **P6b follow.** The page's attachment follows the share and opens a read-only tab. Said once, on
+  the Interface channel, with no separate tab-change speech: "Cody's shared chart, BTCUSDT 1h on
+  kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." For a guest, the guest notice comes
+  after it. Refusals open no tab, are shown as well as said, and focus goes to the chart as on a first
+  visit: "This chart is no longer shared. No tab was opened." / "Too many people are viewing this
+  chart. Try again later. No tab was opened." / "You are following too many shared charts (5). Close
+  a shared chart first." Changes in front: on the Chart channel, polite, close ones in one line.
+  Behind: the latest kept, and "While you were away, Cody changed ..." once on switching to it.
+  Stopped: "Cody stopped sharing. This copy is frozen, and you keep it." Taken down: "This chart was
+  taken down." said before the tab closes.
+- **P6c Copy to my charts** stops following: "Copied to your charts. This tab is now yours to edit.";
+  a guest: "Copied for this visit. Sign in to keep it." Same words from the key and from COPYTAB.
+- **P6d** `noindex` (meta and `X-Robots-Tag`) and `Referrer-Policy: no-referrer` on `/s/*`, signed in
+  or not; the logs keep a link's first 6 characters, never the whole link, and a remote assistance
+  ID's first 3.
+- **P6e** the strip and the Report dialog (rules below). Reports go to the site's owner by email,
+  limited (3 an hour a page, 50 a day for the site); the chart's owner is not told.
+- **P6f** takedown for the admin: a loopback-only endpoint (curl over ssh on the server), so viewers
+  already watching are told at once (changing the row alone reaches them only after a restart).
+
+Rules from the lead:
+
+1. Title on `/s/<id>`: "Cody's BTCUSDT 1h (shared) - Accessible Trader", the name cut to 40 characters
+   with control characters out; it follows the front tab to and from a viewer tab.
+2. The opening line once, on Interface; no tab-change speech for this open.
+3. Focus where a first visit puts it; refusals visible and said, never speech only.
+4. Already open: front, "Already open." and the tab name, not the opening line.
+5. Live changes polite on the Chart channel (F2 mutes them; the strip shows the state), batched.
+6. Catch-up on switching, once; not the live lines as well.
+7. The strip: `<section aria-labelledby>` with a visually hidden h2 "Shared chart"; "Read only.
+   Shared by Cody. Not investment advice."; "Last changed <time datetime>...</time>"; buttons "Copy to
+   my charts" and "Report this chart"; no live region, no `role`.
+8. Placed like the remote assistance region, between the toolbar and the tabs, inert behind dialogs,
+   shown only while the front tab is a viewer tab; appearing and going is not announced, and does not
+   move focus.
+9. "Last changed" is redrawn on a change or a tab switch, never on a timer (the "ago" can go stale;
+   the clock time stays right).
+10. The tab's name says shared (it does since piece 1) and, once stopped, frozen.
+11. Report dialog: h2 "Report this chart"; reason as a fieldset "Reason" with four radios (Spam,
+    Misleading, Abusive, Other), none chosen, required: Send with none shows and says "Choose a reason."
+    and focuses the first radio; "Details (optional)" textarea, 1000 characters, hint tied by
+    describedby; Send and Cancel, Escape cancels; focus on open the first radio, on close back to what
+    opened it, or the front tab if the strip is gone; Send disabled while sending; text kept on a
+    failure.
+12. "Report sent. Thank you." once, then close; "Too many reports. Try again later." once, shown in the
+    dialog, which stays open with focus on Send.
+13. Copy: the strip goes, focus to the tab or chart, never the page.
+14. Takedown said before the tab closes, also when the tab was behind.
+15. The download's sentence visible as well as said.
+16. Strip contrast, focus visible, reflow at 320 px.
+
+### As built (piece 6, 2026-12-29)
+
+- `SharedChartAddress` reads `s/<link>` from the page's address (letters, digits, `-` and `_`, at most
+  64 characters); startup opens it in place of the first-visit chart and puts its line first in the
+  greeting. The download has no shared charts and says so, shown and said. A guest at the guest limit
+  keeps the link through sign-in (`returnUrl`).
+- `LinkedChartsAttachment` follows up to 5 shared charts a page (`MaxFollows`), opening each in the
+  empty first tab or a new one, read only. A change in front is said on the Chart channel; one behind
+  is kept (the latest only) and said once on switching to it, "While you were away, ...". Copy to my
+  charts (strip, key or COPYTAB) stops following. Report this chart (strip or Go bar REPORT) sends
+  `SharedChartReports` mail to support@ with the full link and the takedown line; 3 an hour a page,
+  50 a day for the site; the chart's owner is not told.
+- `SharedChartTakedown`: `POST /admin/shares/<link>/takedown`, loopback only and refused (404) when
+  any forwarding header is present, so nothing through nginx reaches it. Recipe and the nginx
+  access-log masking in `docs/SERVER_SETUP.md`.
+- `/s/*` answers with `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`, and the
+  page has the matching meta tags; the logs keep a link's first 6 characters.
+- `SharedChartStrip` (above the tabs, under the remote assistance region) and `ReportSharedChartModal`.
+- Deviations, each accepted by the lead's review of the built code: stopping leaves the viewer an
+  **editable** copy, not a frozen one ("Cody stopped sharing this chart. The tab stays, as your own
+  chart."; the Share dialog's question says the same), so rule 10's "frozen" no longer applies; a
+  takedown closes the tab first and then says "This chart was taken down. Its tab is closed.", since
+  the close says the tab now in front and would cut the line off (rule 14); changes are not batched
+  on the viewer's side (the owner's side already sends at most one change per pause); the follow
+  limit adds "No tab was opened."; the title is "Accessible Trade Terminal: Cody's BTCUSDT 1h on
+  kraken (shared)", the app's own name (rule 1's suffix was a slip); a link that did not open shows in
+  the strip's place with a Hide this message button, not as a live region; Send uses `aria-disabled`
+  while sending; "Choose a reason." is a paragraph tied to the fieldset by `aria-describedby`.
+- The lead's review of the built code changed: the strip is told when another tab comes to the front
+  (it was only told on a change, so switching left it stale, rule 9); when the strip goes while one of
+  its buttons has focus, focus goes to the chart if nothing else has it (rule 8); closing Report this
+  chart puts focus back on what opened it (`ModalStack.ReturnsFocusItself`, mirrored in keyboard.js;
+  the chart if the strip is gone; rule 11); a link that did not open still sends focus to the chart
+  with session resume off (rule 3); a test on the real store that a new tab and its link say nothing
+  (rule 2).
+- Unverified: a link whose tab is already open, if the page's store outlives a reload, brings the
+  tab forward and says "Tab n: ..." before the greeting's "Already open."; the page title's wiring in
+  `MainLayout` has no test; the Report dialog at 320 px is not checked.
+
 ## Build plan (2026-12-29, after the code map)
 
 The code has no tab ids, keeps only the front tab's fields live, and has one `WorkspaceStore` per

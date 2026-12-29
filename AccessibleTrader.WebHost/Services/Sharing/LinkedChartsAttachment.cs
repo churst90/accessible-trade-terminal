@@ -2,6 +2,7 @@ using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
 using AccessibleTrader.Core.Services.Sharing;
+using AccessibleTrader.Core.Services.Workspace;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.WebHost.Account;
 using Microsoft.AspNetCore.Identity;
@@ -56,6 +57,13 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         /// <summary>What the dialogs say when the page has no signed-in account.</summary>
         public const string SignIn = "Sign in to share a chart or use remote assistance.";
 
+        /// <summary>How many shared charts one page follows at once.</summary>
+        public const int MaxFollows = 5;
+
+        /// <summary>Said when a link would be one follow too many; no tab is opened.</summary>
+        public static readonly string TooManyFollows =
+            $"You are following too many shared charts ({MaxFollows}). Close a shared chart first. No tab was opened.";
+
         private readonly SharedChartHub _shares;
         private readonly RemoteAssistHub _remote;
         private readonly ILinkedPerson _person;
@@ -63,6 +71,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         private readonly IEventBus _bus;
         private readonly string _baseUrl;
         private readonly IDisposable _watch;
+        private readonly TimeProvider _clock;
+        private readonly SharedChartReports? _reportsTo;
 
         private readonly object _queueGate = new();
         private Task _queue = Task.CompletedTask;
@@ -82,9 +92,23 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         private bool _seeded;   // the helper has the other person's chart; until then it sends nothing
         private int _ownTab = -1;
 
-        public LinkedChartsAttachment(SharedChartHub shares, RemoteAssistHub remote, ILinkedPerson person,
-            ILinkedTabSurface tabs, IEventBus bus, string baseUrl)
+        // Shared charts this page follows read only, by link: the hub's handle, whose chart it is,
+        // when it last changed, and the newest form that came while its tab was behind.
+        private sealed class Followed
         {
+            public required IDisposable Handle { get; init; }
+            public required string Owner { get; set; }
+            public DateTimeOffset ChangedAt { get; set; }
+            public SharedChartUpdate? Waiting { get; set; }
+        }
+        private readonly Dictionary<string, Followed> _follows = new();
+
+        public LinkedChartsAttachment(SharedChartHub shares, RemoteAssistHub remote, ILinkedPerson person,
+            ILinkedTabSurface tabs, IEventBus bus, string baseUrl, TimeProvider? clock = null,
+            SharedChartReports? reports = null)
+        {
+            _clock = clock ?? TimeProvider.System;
+            _reportsTo = reports;
             _shares = shares;
             _remote = remote;
             _person = person;
@@ -138,12 +162,33 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         private void Notify() => Changed?.Invoke();
 
+        private string? _frontKey;   // the linked tab in front when the strip was last told
+
         // ── What the tabs send ─────────────────────────────────────────────────
 
         private async Task SyncFrontAsync()
         {
             if (_tabs.IsApplying) return;
             var link = _tabs.FrontLink;
+
+            // A different tab in front: the strip shows or goes, or shows another chart (lead rule 9).
+            if (link?.Key != _frontKey)
+            {
+                _frontKey = link?.Key;
+                Notify();
+            }
+
+            // A followed tab closed: stop following it.
+            foreach (var gone in _follows.Keys.Where(k => !_tabs.Has(k)).ToList()) Unfollow(gone);
+
+            // A followed tab came to the front with a change that came while it was behind.
+            if (link is { Role: TabLinkRole.SharedViewer } && _follows.TryGetValue(link.Key, out var followed)
+                && followed.Waiting is { } behind)
+            {
+                followed.Waiting = null;
+                await ApplyShareAsync(link.Key, followed, behind.Json, away: true);
+                return;
+            }
 
             // A form for the helper's remote tab that came while it was in the background.
             if (link is { Role: TabLinkRole.RemoteHelper } && link.Key == _sessionId && _pendingRemote is { } waiting)
@@ -198,6 +243,37 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         public void Share() => _bus.Publish(new OpenShareDialogEvent());
 
+        /// <summary>How many reports one page sends in an hour.</summary>
+        public const int ReportsPerHour = 3;
+        private readonly Queue<DateTimeOffset> _reports = new();
+
+        public void Report()
+        {
+            if (_tabs.FrontLink is not { Role: TabLinkRole.SharedViewer })
+            {
+                Say("Report works on a shared chart you are following.");
+                return;
+            }
+            _bus.Publish(new OpenReportSharedChartEvent());
+        }
+
+        public async Task<SharedReportOutcome> ReportAsync(string reason, string? details)
+        {
+            if (_tabs.FrontLink is not { Role: TabLinkRole.SharedViewer } link || !_follows.TryGetValue(link.Key, out var followed))
+                return new SharedReportOutcome(false, "This tab is no longer a shared chart you are following.");
+            if (_reportsTo == null) return new SharedReportOutcome(false, SharedChartReports.Failed);
+            var now = _clock.GetUtcNow();
+            lock (_reports)
+            {
+                while (_reports.Count > 0 && now - _reports.Peek() >= TimeSpan.FromHours(1)) _reports.Dequeue();
+                if (_reports.Count >= ReportsPerHour) return new SharedReportOutcome(false, SharedChartReports.TooMany);
+                _reports.Enqueue(now);
+            }
+            var (sent, said) = await _reportsTo.SendAsync(new SharedChartReport(link.Key, _shares.OwnerOf(link.Key),
+                PlainName(followed.Owner), _tabs.FrontLabel, reason, details, _person.UserId));
+            return new SharedReportOutcome(sent, said);
+        }
+
         public void ShowLog()
         {
             if (_tabs.FrontLink is not { Role: TabLinkRole.SharedOwner or TabLinkRole.SharedViewer })
@@ -215,8 +291,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Say("This is already your own chart.");
                 return;
             }
+            Unfollow(link.Key);
             _tabs.SetFrontLink(null);
-            Say($"Copied. This tab is your own chart now and no longer follows {link.PersonName}.");
+            Say(_person.UserId == null
+                ? "Copied for this visit. Sign in to keep it."
+                : "Copied to your charts. This tab is now yours to edit.");
+            Notify();
         }
 
         public void RemoteSwitch()
@@ -317,6 +397,140 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedOwner, id, ""));
             Notify();
             return Task.FromResult<string?>(null);
+        }
+
+        public LinkedFollowPanel? FrontFollowed =>
+            _tabs.FrontLink is { Role: TabLinkRole.SharedViewer } link && _follows.TryGetValue(link.Key, out var f)
+                ? new LinkedFollowPanel(PlainName(f.Owner), f.ChangedAt)
+                : null;
+
+        public Task<SharedOpen> OpenShareAsync(string shareId)
+        {
+            // Run in the queue, so a change the hub sends while the tab is being filled waits its turn.
+            var done = new TaskCompletionSource<SharedOpen>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_queueGate)
+                if (_disposed) return Task.FromResult(new SharedOpen(false, "This page is closing."));
+            Enqueue(async () =>
+            {
+                try { done.TrySetResult(await OpenShareNowAsync(shareId)); }
+                catch (Exception ex) { done.TrySetException(ex); }
+            });
+            return done.Task;
+        }
+
+        private async Task<SharedOpen> OpenShareNowAsync(string shareId)
+        {
+            bool wasFront = _tabs.FrontLink?.Key == shareId;
+            if (_tabs.Front(shareId))
+            {
+                // Switching says the tab's name; already in front, it is said here.
+                if (_tabs.FrontLink is { Role: TabLinkRole.SharedViewer } && !_follows.ContainsKey(shareId))
+                {
+                    // A tab kept from before, no longer followed: follow it again, or keep it as a copy.
+                    var again = Follow(shareId, out var now, out var refused);
+                    if (again == null)
+                    {
+                        _tabs.Unlink(shareId);
+                        return new SharedOpen(false, $"{refused} The tab stays, as your own chart.");
+                    }
+                    _follows[shareId] = new Followed { Handle = again, Owner = now!.OwnerName, ChangedAt = now.ChangedAt };
+                    await ApplyShareAsync(shareId, _follows[shareId], now.Json, away: true);
+                }
+                return new SharedOpen(true, wasFront ? $"Already open. {FrontName()}." : "Already open.");
+            }
+
+            if (_follows.Count >= MaxFollows) return new SharedOpen(false, TooManyFollows);
+            var handle = Follow(shareId, out var current, out var why);
+            if (handle == null) return new SharedOpen(false, $"{why} No tab was opened.");
+
+            bool blank = _tabs.FrontIsBlank;
+            if (!blank) _tabs.OpenTab();
+            _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedViewer, shareId, PlainName(current!.OwnerName)));
+            var followed = new Followed { Handle = handle, Owner = current.OwnerName, ChangedAt = current.ChangedAt };
+            _follows[shareId] = followed;
+
+            var outcome = await _tabs.ApplyAsync(current.Json);
+            _last[shareId] = _tabs.CaptureFront();
+            if (!outcome.Applied)
+            {
+                Unfollow(shareId);
+                if (blank) _tabs.Unlink(shareId);
+                else _tabs.Close(shareId);
+                return new SharedOpen(false, $"{outcome.Problem ?? "The shared chart could not be shown."} No tab was opened.");
+            }
+            Notify();
+            return new SharedOpen(true,
+                $"{TabLabel.Possessive(PlainName(current.OwnerName))} shared chart, {_tabs.FrontLabel}. Read only. "
+                + $"Last changed {LinkedTime.Said(current.ChangedAt, _clock.GetUtcNow())}.");
+        }
+
+        /// <summary>The front tab's name as the tab bar says it, with whose chart it is.</summary>
+        private string FrontName() =>
+            _tabs.FrontLink is { } link ? $"{_tabs.FrontLabel}, {TabLabel.LinkSuffix(link)}" : _tabs.FrontLabel;
+
+        private IDisposable? Follow(string shareId, out SharedChartUpdate? current, out string? why) =>
+            _shares.Follow(shareId,
+                update => Enqueue(() => ShareChangedAsync(update)),
+                said => Enqueue(() => ShareEndedAsync(shareId, said)),
+                out current, out why);
+
+        private void Unfollow(string shareId)
+        {
+            if (_follows.Remove(shareId, out var f)) f.Handle.Dispose();
+            _last.Remove(shareId);
+        }
+
+        private async Task ShareChangedAsync(SharedChartUpdate update)
+        {
+            if (!_follows.TryGetValue(update.ShareId, out var followed)) return;
+            followed.Owner = update.OwnerName;
+            followed.ChangedAt = update.ChangedAt;
+            if (_tabs.FrontLink?.Key != update.ShareId)
+            {
+                followed.Waiting = update;   // applied, and said once, when its tab comes to the front
+                return;
+            }
+            followed.Waiting = null;
+            await ApplyShareAsync(update.ShareId, followed, update.Json, away: false);
+        }
+
+        /// <summary>
+        /// Applies the owner's chart to the front tab and says what changed on the Chart channel (F2
+        /// mutes it; the strip shows it): "Cody changed ..." as it happens, "While you were away, Cody
+        /// changed ..." on coming back to the tab. Nothing is said when nothing a person would notice
+        /// changed. The owner's page already sends a run of edits as one change.
+        /// </summary>
+        private async Task ApplyShareAsync(string shareId, Followed followed, string json, bool away)
+        {
+            var outcome = await _tabs.ApplyAsync(json);
+            _last[shareId] = _tabs.CaptureFront();
+            Notify();
+            if (!outcome.Applied)
+            {
+                if (outcome.Problem != null) Say(outcome.Problem);
+                return;
+            }
+            if (LinkedTabForm.Sentence(PlainName(followed.Owner), outcome.Differences) is { } sentence)
+                Say(away ? $"While you were away, {sentence}" : sentence, SpeechChannel.Chart);
+        }
+
+        private Task ShareEndedAsync(string shareId, string said)
+        {
+            if (!_follows.ContainsKey(shareId)) return Task.CompletedTask;
+            Unfollow(shareId);
+            if (said == SharedChartHub.TakenDownSaid)
+            {
+                // Closed first: closing says the tab now in front, and would cut this off.
+                _tabs.Remove(shareId);
+                Say($"{said} Its tab is closed.");
+            }
+            else
+            {
+                _tabs.Unlink(shareId);
+                Say($"{said} The tab stays, as your own chart.");
+            }
+            Notify();
+            return Task.CompletedTask;
         }
 
         public IReadOnlyList<LinkedLogEntry> FrontLog() =>
@@ -517,6 +731,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
             _watch.Dispose();
             _remote.EndSide(this);
+            foreach (var f in _follows.Values) f.Handle.Dispose();
+            _follows.Clear();
         }
     }
 }

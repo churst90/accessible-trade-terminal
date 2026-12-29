@@ -240,11 +240,12 @@ window.accessibleTrader = {
     },
 
     /**
-     * Dialogs that open without the user asking: the update window. When the last one closes,
-     * focus goes back to where the user was, not to the chart (CommandDispatcher leaves these
-     * to this; ModalStack.ReturnsFocusItself names the same ones).
+     * The update window, which opens without the user asking, and Report this chart, opened
+     * from the shared-chart strip. When the last one closes, focus goes back to where the user
+     * was, not to the chart (CommandDispatcher leaves these to this; ModalStack.ReturnsFocusItself
+     * names the same ones).
      */
-    _returnsFocusItself: ['Update available'],
+    _returnsFocusItself: ['Update available', 'ReportSharedChart'],
 
     /** Back to the element that had focus when the dialog opened, or to the chart if it is gone. */
     _returnFocusToPage: function (removed) {

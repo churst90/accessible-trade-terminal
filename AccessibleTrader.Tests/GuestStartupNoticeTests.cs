@@ -25,7 +25,8 @@ namespace AccessibleTrader.Tests;
 public class GuestStartupNoticeTests
 {
     private static async Task<(SpyEventBus Bus, AppStartupService Startup)> Start(
-        VisitorSession? visitor, FirstVisitOutcome firstVisit = FirstVisitOutcome.None, bool resumed = false)
+        VisitorSession? visitor, FirstVisitOutcome firstVisit = FirstVisitOutcome.None, bool resumed = false,
+        string? share = null, AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel? panel = null)
     {
         var bus = new SpyEventBus();
         var services = new ServiceCollection();
@@ -43,6 +44,7 @@ public class GuestStartupNoticeTests
         orchestrator.OpenFirstVisitChartAsync().Returns(Task.FromResult(firstVisit));
         services.AddSingleton(orchestrator);
         if (visitor != null) services.AddSingleton(visitor);
+        if (panel != null) services.AddSingleton(panel);
         if (resumed)
         {
             var autosave = Substitute.For<AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService>();
@@ -50,6 +52,7 @@ public class GuestStartupNoticeTests
             services.AddSingleton(autosave);
         }
         var startup = new AppStartupService(services.BuildServiceProvider(), NullLogger<AppStartupService>.Instance);
+        startup.ShareToOpen = share;
         await startup.InitializeAsync();
         return (bus, startup);
     }
@@ -159,5 +162,63 @@ public class GuestStartupNoticeTests
     {
         Assert.Equal("Guest session: your setup is kept until you close the browser, or until no tab is open. Trading carries risk.",
             Guest(announce: true, idleHours: 0).FooterNotice);
+    }
+
+    // ── A shared chart's link (shared charts piece 6) ──────────────────────
+
+    private static AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel Panel(
+        AccessibleTrader.Core.Services.Sharing.SharedOpen? opens, Exception? fails = null)
+    {
+        var panel = Substitute.For<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>();
+        if (fails != null) panel.OpenShareAsync("AbC").Returns<Task<AccessibleTrader.Core.Services.Sharing.SharedOpen>>(_ => throw fails);
+        else panel.OpenShareAsync("AbC").Returns(Task.FromResult(opens!));
+        return panel;
+    }
+
+    private const string ShareLine = "Cody's shared chart, BTCUSDT 1h. Read only. Last changed just now.";
+
+    [Fact]
+    public async Task A_shared_link_opens_in_place_of_the_first_visit_chart_and_is_said_first()
+    {
+        var panel = Panel(new(true, ShareLine));
+        var (bus, startup) = await Start(Guest(announce: true), FirstVisitOutcome.Opened, share: "AbC", panel: panel);
+
+        // Said before the guest notice; the default chart was never opened, so never said.
+        Assert.Equal(new StartupGreeting(ShareLine + " " + GuestNotice, FocusChart: true), startup.TakeGreeting());
+        Assert.Null(startup.ShareRefusal);
+        await panel.Received(1).OpenShareAsync("AbC");
+        Assert.Empty(SaidAtStartup(bus));
+    }
+
+    [Fact]
+    public async Task A_link_that_does_not_open_is_said_and_shown_and_a_first_visit_still_gets_its_chart()
+    {
+        const string why = "This link has ended. No tab was opened.";
+        var (_, startup) = await Start(new VisitorSession(), FirstVisitOutcome.Opened, share: "AbC", panel: Panel(new(false, why)));
+
+        Assert.Equal(new StartupGreeting(why + " " + Opened, FocusChart: true), startup.TakeGreeting());
+        Assert.Equal(why, startup.ShareRefusal);
+    }
+
+    [Fact]
+    public async Task A_link_with_no_shared_charts_here_or_one_that_throws_still_says_something()
+    {
+        var (_, desktop) = await Start(null, FirstVisitOutcome.None, share: "AbC");
+        // Focus goes to the chart even with nothing opened, as after any link (lead rule 3).
+        Assert.Equal(new StartupGreeting("Shared charts open on the website only.", FocusChart: true), desktop.TakeGreeting());
+        Assert.Equal("Shared charts open on the website only.", desktop.ShareRefusal);
+
+        var (_, broken) = await Start(null, FirstVisitOutcome.None, share: "AbC", panel: Panel(null, new InvalidOperationException("boom")));
+        Assert.Equal("The shared chart could not be opened. No tab was opened.", broken.ShareRefusal);
+        Assert.True(broken.TakeGreeting()!.FocusChart);
+    }
+
+    [Fact]
+    public async Task Without_a_link_nothing_is_asked_of_the_shared_charts()
+    {
+        var panel = Panel(new(true, ShareLine));
+        var (_, startup) = await Start(null, FirstVisitOutcome.Opened, panel: panel);
+        Assert.Equal(new StartupGreeting(Opened, FocusChart: true), startup.TakeGreeting());
+        await panel.DidNotReceiveWithAnyArgs().OpenShareAsync(default!);
     }
 }

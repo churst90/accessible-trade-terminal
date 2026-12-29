@@ -490,6 +490,40 @@ location ^~ /terminal/ {
     limit_conn att_terminal 10;                        # per-IP connection cap
 }
 ```
+### Shared charts: the access log and takedown
+
+A shared chart's link (`/terminal/s/<link>`) is the only key to it, and nginx's default access log
+keeps every address in full. The app's own logs keep a link's first 6 characters only; do the same
+in nginx with a log format that cuts the link (add the `map` and `log_format` in `http { }`, the
+`access_log` in the server block):
+
+```nginx
+map $request_uri $att_logged_uri {
+    "~^(?<keep>/terminal/s/[A-Za-z0-9_-]{6})[A-Za-z0-9_-]*(?<rest>.*)$" "${keep}...${rest}";
+    default $request_uri;
+}
+log_format att_masked '$remote_addr - $remote_user [$time_local] '
+                      '"$request_method $att_logged_uri $server_protocol" $status $body_bytes_sent '
+                      '"$http_referer" "$http_user_agent"';
+access_log /var/log/nginx/access.log att_masked;
+```
+
+The shared page sends `Referrer-Policy: no-referrer`, so the link does not come back in the referer
+field of later requests. Check with `sudo nginx -t` before reloading.
+
+A reported chart is taken down on the server itself (the report email has this line, with the link
+filled in). Viewers already watching are told "This chart was taken down." at once, and the link
+cannot be followed or shared again:
+
+```bash
+ssh debian@codyhurst.com 'curl -sS -X POST http://127.0.0.1:5150/admin/shares/<link>/takedown'
+```
+
+It answers only a request made on the server, not through nginx: anything carrying
+`X-Forwarded-For`, `Forwarded` or (after the forwarded-headers step) `X-Original-For` gets 404, as
+does any address that is not loopback. "Taken down. Its viewers were told." means done; 404 with "No
+chart is shared under that link." means it was already gone or the link is wrong.
+
 The old addresses are permanent redirects, so bookmarks and emailed links keep working:
 
 ```nginx

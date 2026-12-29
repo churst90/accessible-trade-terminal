@@ -47,6 +47,28 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
     }
 
     [Fact]
+    public async Task A_shared_charts_page_serves_the_terminal_and_keeps_its_link_out_of_search_and_referrers()
+    {
+        // Shared charts piece 6: anyone with the link may view, so the link is the secret. The page
+        // tells search engines not to index it and the browser to send it to no one it links to,
+        // in the headers and again in the page (a proxy may drop headers).
+        using var client = WebHostIntegration.NewClient(_host.Factory);
+        var resp = await client.GetAsync("/terminal/s/AbCdEfGhIjKlMnOpQrStUv");
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("no-referrer", resp.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Equal("noindex, nofollow", resp.Headers.GetValues("X-Robots-Tag").Single());
+        string html = await resp.Content.ReadAsStringAsync();
+        Assert.Contains("<meta name=\"robots\" content=\"noindex, nofollow\"", html, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"referrer\" content=\"no-referrer\"", html, StringComparison.Ordinal);
+
+        // The terminal itself is indexed as before and keeps its usual referrer policy.
+        var home = await client.GetAsync("/terminal/");
+        Assert.False(home.Headers.Contains("X-Robots-Tag"));
+        Assert.DoesNotContain("noindex", await home.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Reached_without_its_prefix_the_page_still_names_the_terminal_address()
     {
         // nginx only sends /terminal/... here, but a direct or misrouted request at the root still

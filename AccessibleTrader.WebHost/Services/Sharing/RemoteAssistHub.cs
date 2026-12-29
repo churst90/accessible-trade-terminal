@@ -138,7 +138,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 _byId[id] = s;
             }
             later.ForEach(Tell);
-            _log.LogInformation("Remote assistance {SessionId} asked by {UserId}", s.Id, samUserId);
+            _log.LogInformation("Remote assistance {SessionId} asked by {UserId}", LogMark(s.Id), samUserId);
             return s.Id;
         }
 
@@ -216,7 +216,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 return true;
             }
             _log.LogInformation("Remote assistance {SessionId}: {HelperId} connected to {UserId}",
-                s.Id, s.HelperUserId, s.SamUserId);
+                LogMark(s.Id), s.HelperUserId, s.SamUserId);
             Tell(() => s.Helper!.Connected(Named(s.SamName, s.SamUserId)));
             Tell(() => s.Sam.Connected(Named(s.HelperName!, s.HelperUserId!)));
             return true;
@@ -418,7 +418,13 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         private void Logged(Session s, DateTimeOffset now) =>
             _log.LogInformation("Remote assistance {SessionId} ended: {HelperId} helped {UserId} for {Minutes:F0} minutes",
-                s.Id, s.HelperUserId, s.SamUserId, (now - s.ConnectedAt).TotalMinutes);
+                LogMark(s.Id), s.HelperUserId, s.SamUserId, (now - s.ConnectedAt).TotalMinutes);
+
+        /// <summary>
+        /// An ID as the log names it: its first 3 characters, so a log line can be matched to a
+        /// session but a reader of the log cannot type the ID within its 10 minutes.
+        /// </summary>
+        public static string LogMark(string id) => id.Length <= 3 ? "…" : id[..3] + "…";
 
         /// <summary>
         /// IDs that ran out, and requests nobody answered. Called under the lock; what each side is

@@ -391,6 +391,9 @@ namespace AccessibleTrader.Core.Models
         SharedChartLog,
         /// <summary>Ctrl+Alt+Shift+D (website only): copy the shared chart you are following
         /// into a tab of your own, which you can change.</summary>
-        CopySharedChart
+        CopySharedChart,
+        /// <summary>Go bar REPORT (website only): report the shared chart you are following to the
+        /// site's owner.</summary>
+        ReportSharedChart
     }
 }

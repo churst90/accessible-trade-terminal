@@ -23,6 +23,12 @@
        UsePathBase in Program.cs stripped — rather than re-deriving it from the mode, so the
        two cannot disagree and a configured `PathBase` override reaches here too. *@
     <base href="@BaseHref" />
+    @if (HttpContext is { } shared && AccessibleTrader.WebHost.Services.SecurityHeadersPolicy.IsSharedChartPage(shared.Request.Path))
+    {
+        @* A shared chart's link is its key: no search engine keeps it (the header says so too). *@
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="referrer" content="no-referrer" />
+    }
     <title>Accessible Trade Terminal</title>
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="_content/AccessibleTrader.BlazorClient.Components/AccessibleTrader.BlazorClient.Components.bundle.scp.css" />
