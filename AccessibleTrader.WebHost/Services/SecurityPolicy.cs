@@ -123,7 +123,8 @@ public static class AuthRateLimitPolicy
             || path.StartsWithSegments("/account/manage")
             || path.StartsWithSegments("/account/confirmemail")
             || path.StartsWithSegments("/account/confirmaddress")
-            || path.StartsWithSegments("/account/stopalert"));
+            || path.StartsWithSegments("/account/stopalert")
+            || path.StartsWithSegments("/sso/callback"));
 
     /// <summary>
     /// The window a rejected request was measured against, so the refusal can say

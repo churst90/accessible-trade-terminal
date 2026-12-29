@@ -336,7 +336,7 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 // Hosted multi-user accounts (Identity + per-user persistence). Overrides the single-user
 // path/cache defaults with per-circuit ones; only runs when explicitly enabled.
 if (accountsEnabled)
-    builder.Services.AddHostedAccounts(accountsDataRoot);
+    builder.Services.AddHostedAccounts(accountsDataRoot, builder.Configuration);
 
 // Guests: visitors who are not signed in get the same chart, with their setup kept until they
 // close the browser. Off unless Accounts:Guests is set; see GuestOptions for why.
@@ -844,6 +844,10 @@ if (accountsEnabled)
     if (!guestOptions.Enabled)
         blazorApp.RequireAuthorization();
     app.MapRazorPages();
+
+    // Single sign-on callback and logout. Present only when Sso:TerminalSecret is configured.
+    if (app.Services.GetService<AccessibleTrader.WebHost.Account.SsoOptions>() != null)
+        AccessibleTrader.WebHost.Account.SsoEndpoints.Map(app);
 
     // ── Web Push endpoints (hosted only, authenticated) ──────────────────────
     // JSON POSTs from webPush.js ride the same auth cookie as the circuit;
