@@ -58,6 +58,8 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   kept; `SharedChartHub.TakeDown` for the admin.
 - [ ] Report a shared chart (an email to Cody) and a way for Cody to call `TakeDown`: with the page in
   piece 6. `noindex` on the shared page: piece 6.
+- [x] Piece 5, hub side: names with the account id's last four characters, the 1-minute warning to
+  the person helped, "Request expired, no access was given." to both sides.
 - [ ] Piece 5: the dialogs (Share, Remote, Allow or Deny, End), Last changed, the update log, Copy to
   my charts; accessibility lead before and after.
 - [ ] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers.

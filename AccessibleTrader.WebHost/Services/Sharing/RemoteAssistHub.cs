@@ -9,11 +9,14 @@ namespace AccessibleTrader.WebHost.Services.Sharing
     /// </summary>
     public interface IRemoteAssistSide
     {
-        /// <summary>To the person asking for help: <paramref name="helperName"/> wants control. Answer with
+        /// <summary>To the person asking for help: <paramref name="helperName"/> wants control, named with
+        /// the end of their account id ("Cody (…7f3a)", <see cref="RemoteAssistHub.Named"/>). Answer with
         /// <see cref="RemoteAssistHub.Answer"/>.</summary>
         void AskedToAllow(string helperName);
-        /// <summary>Both sides: the session is running with <paramref name="otherName"/>.</summary>
+        /// <summary>Both sides: the session is running with <paramref name="otherName"/> ("Sam (…4b2c)").</summary>
         void Connected(string otherName);
+        /// <summary>A sentence for this side while the session goes on (the idle warning).</summary>
+        void Notice(string said);
         /// <summary>The other side's chart changed: its form, and the key that did it (helper only).</summary>
         void FormArrived(string json, string? keyEcho);
         /// <summary>The other side's cursor is on the bar at <paramref name="barTimeUtc"/>.</summary>
@@ -43,6 +46,9 @@ namespace AccessibleTrader.WebHost.Services.Sharing
     /// stranger who knows an ID that is already in use gets nothing. Ctrl+Alt+R from either side,
     /// either browser closing, or <see cref="IdleLimit"/> with nothing from the helper ends it.</para>
     ///
+    /// <para>Names are shown with the last characters of the account id (<see cref="Named"/>), so two
+    /// people who chose the same display name can be told apart before anyone presses Allow.</para>
+    ///
     /// <para>Guessing: <see cref="WrongIdsPerMinute"/> wrong IDs a minute an account, and
     /// <see cref="WrongIdsPerMinuteServer"/> for the whole server, after which every ID is refused
     /// for the rest of the minute. 8 characters from 30 is about 6.6e11 IDs.</para>
@@ -62,6 +68,9 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         /// <summary>Cursor moves and tab steps in a <see cref="SendWindow"/>; the page sends the bar
         /// the cursor rests on, so arrowing fast stays well under.</summary>
         public const int MaxMovesPerWindow = 100;
+        /// <summary>The person helped hears this long before <see cref="IdleLimit"/> ends a quiet session.</summary>
+        public static readonly TimeSpan IdleWarning = TimeSpan.FromMinutes(1);
+        public const string Expired = "Request expired, no access was given.";
 
         private readonly TimeProvider _clock;
         private readonly ILogger<RemoteAssistHub> _log;
@@ -92,6 +101,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             public DateTimeOffset AskedAt { get; set; }
             public DateTimeOffset ConnectedAt { get; set; }
             public DateTimeOffset LastFromHelper { get; set; }
+            public bool Warned { get; set; }
             public DateTimeOffset SendWindowStart { get; set; }
             public int Sends { get; set; }
             public DateTimeOffset MoveWindowStart { get; set; }
@@ -170,8 +180,9 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
             later.ForEach(Tell);
             if (refused != null) return refused;
-            Tell(() => s!.Sam.AskedToAllow(s.HelperName!));
-            return new(true, $"Waiting for {s!.SamName} to allow it.");
+            string helperNamed = Named(s!.HelperName!, helperUserId);
+            Tell(() => s.Sam.AskedToAllow(helperNamed));
+            return new(true, $"Waiting for {Named(s.SamName, s.SamUserId)} to allow it.");
         }
 
         /// <summary>Sam's Allow or Deny. Only Sam's own session can answer; one answer per request.</summary>
@@ -196,14 +207,18 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
             if (s.Stage != Stage.Connected)
             {
-                string why = allow ? $"{s.SamName} answered too late. Ask for a new ID." : $"{s.SamName} said no.";
-                Tell(() => s.Helper!.Ended(why));
+                if (allow)
+                {
+                    Tell(() => s.Helper!.Ended(Expired));
+                    Tell(() => s.Sam.Ended(Expired));
+                }
+                else Tell(() => s.Helper!.Ended($"{s.SamName} said no."));
                 return true;
             }
             _log.LogInformation("Remote assistance {SessionId}: {HelperId} connected to {UserId}",
                 s.Id, s.HelperUserId, s.SamUserId);
-            Tell(() => s.Helper!.Connected(s.SamName));
-            Tell(() => s.Sam.Connected(s.HelperName!));
+            Tell(() => s.Helper!.Connected(Named(s.SamName, s.SamUserId)));
+            Tell(() => s.Sam.Connected(Named(s.HelperName!, s.HelperUserId!)));
             return true;
         }
 
@@ -299,7 +314,10 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
         }
 
-        /// <summary>Ends sessions whose helper has been quiet for <see cref="IdleLimit"/>, and stale IDs.</summary>
+        /// <summary>
+        /// Ends sessions whose helper has been quiet for <see cref="IdleLimit"/>, and stale IDs. The person
+        /// helped is warned <see cref="IdleWarning"/> before; anything from the helper clears the warning.
+        /// </summary>
         public void Sweep()
         {
             var now = _clock.GetUtcNow();
@@ -310,6 +328,15 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Sweep(now, later);
                 idle = _byId.Values.Where(s => s.Stage == Stage.Connected && now - s.LastFromHelper >= IdleLimit).ToList();
                 foreach (var s in idle) _byId.Remove(s.Id);
+                foreach (var s in _byId.Values.Where(s => s.Stage == Stage.Connected && !s.Warned
+                                                          && now - s.LastFromHelper >= IdleLimit - IdleWarning))
+                {
+                    s.Warned = true;
+                    var sam = s.Sam;
+                    string said = $"Remote assistance ends in 1 minute. Nothing has come from {s.HelperName} for "
+                                  + $"{(IdleLimit - IdleWarning).TotalMinutes:F0} minutes.";
+                    later.Add(() => sam.Notice(said));
+                }
             }
             later.ForEach(Tell);
             foreach (var s in idle)
@@ -334,7 +361,11 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 if (!_byId.TryGetValue(id ?? "", out s!) || s.Stage != Stage.Connected) return false;
                 if (s.HelperUserId == userId && s.SamUserId != userId) fromHelper = true;
                 else if (s.SamUserId != userId) return false;
-                if (fromHelper && touch) s.LastFromHelper = _clock.GetUtcNow();
+                if (fromHelper && touch)
+                {
+                    s.LastFromHelper = _clock.GetUtcNow();
+                    s.Warned = false;
+                }
                 return true;
             }
         }
@@ -396,12 +427,11 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 if (!stale) continue;
                 _byId.Remove(s.Id);
                 var helper = s.Helper;
-                string samName = s.SamName;
                 var sam = s.Sam;
                 string said = s.Stage == Stage.Asking
-                    ? "The request for help ran out before you answered."
+                    ? Expired
                     : "Your assistance ID ran out. Press Ctrl+Alt+R to get a new one.";
-                if (helper != null) later.Add(() => helper.Ended($"{samName} did not answer in time."));
+                if (helper != null) later.Add(() => helper.Ended(Expired));
                 later.Add(() => sam.Ended(said));
             }
             foreach (var key in _wrong.Where(kv => now - kv.Value.Start >= TimeSpan.FromMinutes(1)).Select(kv => kv.Key).ToList())
@@ -436,6 +466,13 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 ? string.Join(' ', id[..4].ToCharArray()) + ", " + string.Join(' ', id[4..].ToCharArray())
                 : id;
 
+        /// <summary>
+        /// A display name with the last four characters of the account id: "Cody (…7f3a)". The id is
+        /// the server's, so a person who copies another's display name still ends with their own suffix.
+        /// </summary>
+        public static string Named(string name, string userId) =>
+            $"{name} (…{(userId.Length <= 4 ? userId : userId[^4..])})";
+
         /// <summary>An ID as it is shown and copied: "K7M4-QP2X".</summary>
         public static string Shown(string id) => id.Length == IdLength ? id[..4] + "-" + id[4..] : id;
 
@@ -456,10 +493,11 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
 namespace AccessibleTrader.WebHost.Services.Sharing
 {
-    /// <summary>Once a minute: IDs that ran out, requests nobody answered, and helpers gone quiet (hosted only).</summary>
+    /// <summary>Every <see cref="Tick"/>: IDs that ran out, requests nobody answered, and helpers gone quiet (hosted only).</summary>
     public sealed class RemoteAssistSweeper(RemoteAssistHub hub, ILogger<RemoteAssistSweeper> log) : BackgroundService
     {
-        public static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
+        /// <summary>Often enough that the 1-minute warning comes close to a minute before the end.</summary>
+        public static readonly TimeSpan Tick = TimeSpan.FromSeconds(15);
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {

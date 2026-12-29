@@ -336,7 +336,7 @@ Sam needs help, Cody helps.
    helping you. Waiting for them. Press Ctrl+Alt+R to cancel." The ID is eight characters with no
    look-alikes (no 0/O, 1/I/L), read in two groups, valid for 10 minutes or one connection.
 2. **Cody presses Ctrl+Alt+R,** picks Help someone, pastes the ID (spaces, dashes and case ignored)
-   and presses Enter. He hears "Waiting for Sam to allow it."
+   and presses Enter. He hears "Waiting for Sam (…4b2c) to allow it."
 3. **Sam is asked:** "Cody wants to control your chart. Allow or Deny." Nothing happens without
    Allow. The name is the helper's display name, which Help someone asks for if it is empty.
 4. **Connected.** Cody hears: "Connected to Sam's chart. Press Ctrl+Alt+Shift+R to switch between

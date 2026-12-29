@@ -245,6 +245,7 @@ public sealed class LinkedChartHubTests
         public void CursorArrived(DateTime barTimeUtc) => Cursors.Add(barTimeUtc);
         public void TabStepAsked(int delta) => Steps.Add(delta);
         public void Ended(string why) => Said.Add(why);
+        public void Notice(string said) => Said.Add(said);
     }
 
     private static (RemoteAssistHub Hub, Clock Clock) Remote()
@@ -288,8 +289,8 @@ public sealed class LinkedChartHubTests
         var join = hub.Join(Cody, "Cody", id, cody);
 
         Assert.True(join.Waiting);
-        Assert.Equal("Waiting for Sam to allow it.", join.Said);
-        Assert.Equal(new[] { "asked by Cody" }, sam.Said);
+        Assert.Equal("Waiting for Sam (…-sam) to allow it.", join.Said);
+        Assert.Equal(new[] { "asked by Cody (…cody)" }, sam.Said);
         Assert.False(hub.Send(Cody, id, Form("ETHUSDT"), "Ctrl+G", out _));
         Assert.False(hub.TabStep(Cody, id, 1));
         Assert.Empty(sam.Forms);
@@ -318,8 +319,8 @@ public sealed class LinkedChartHubTests
     public void Once_connected_forms_pass_both_ways_cleaned_with_the_helpers_key_echo()
     {
         var (hub, _, id, sam, cody) = Connected();
-        Assert.Contains("connected to Cody", sam.Said);
-        Assert.Contains("connected to Sam", cody.Said);
+        Assert.Contains("connected to Cody (…cody)", sam.Said);
+        Assert.Contains("connected to Sam (…-sam)", cody.Said);
 
         Assert.True(hub.Send(Cody, id, Form(series: new[]
         {
@@ -417,7 +418,56 @@ public sealed class LinkedChartHubTests
         clock.Now += RemoteAssistHub.AllowLifetime + TimeSpan.FromSeconds(1);
         hub.Sweep();
         Assert.False(hub.Answer(Sam, id, allow: true));
-        Assert.Contains("Sam did not answer in time.", cody.Said);
+        Assert.Equal("Request expired, no access was given.", cody.Said[^1]);
+        Assert.Equal("Request expired, no access was given.", sam.Said[^1]);
+    }
+
+    [Fact]
+    public void Allowing_too_late_tells_both_sides_no_access_was_given()
+    {
+        var (hub, clock) = Remote();
+        var sam = new Side();
+        var cody = new Side();
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
+        hub.Join(Cody, "Cody", id, cody);
+        clock.Now += RemoteAssistHub.AllowLifetime + TimeSpan.FromSeconds(1);
+
+        Assert.True(hub.Answer(Sam, id, allow: true));
+        Assert.False(hub.IsConnected(Cody, id));
+        Assert.Equal("Request expired, no access was given.", cody.Said.Single());
+        Assert.Equal("Request expired, no access was given.", sam.Said[^1]);
+        Assert.DoesNotContain(sam.Said, s => s.StartsWith("connected"));
+    }
+
+    [Fact]
+    public void Names_carry_the_end_of_the_account_id_so_two_people_called_Sam_differ()
+    {
+        Assert.Equal("Sam (…4b2c)", RemoteAssistHub.Named("Sam", "0f9e8d7c-0000-4b2c"));
+        Assert.Equal("Sam (…ab)", RemoteAssistHub.Named("Sam", "ab"));
+    }
+
+    [Fact]
+    public void The_person_helped_is_warned_a_minute_before_a_quiet_session_ends_and_once()
+    {
+        var (hub, clock, id, sam, cody) = Connected();
+        const string Warning = "Remote assistance ends in 1 minute. Nothing has come from Cody for 29 minutes.";
+        clock.Now += TimeSpan.FromMinutes(28);
+        hub.Sweep();
+        Assert.DoesNotContain(Warning, sam.Said);
+
+        clock.Now += TimeSpan.FromMinutes(1);
+        hub.Sweep();
+        hub.Sweep();
+        Assert.Single(sam.Said, Warning);
+        Assert.DoesNotContain(Warning, cody.Said);
+        Assert.True(hub.IsConnected(Sam, id));
+
+        // The helper does something: the clock and the warning start again.
+        Assert.True(hub.Cursor(Cody, id, DateTime.UtcNow));
+        clock.Now += TimeSpan.FromMinutes(29);
+        hub.Sweep();
+        Assert.Equal(2, sam.Said.Count(s => s == Warning));
+        Assert.True(hub.IsConnected(Sam, id));
     }
 
     [Fact]

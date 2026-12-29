@@ -86,6 +86,14 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   SQLite file; 25 sabotages turned the tests red (one first stayed green because a takedown also
   marks the chart stopped; a test for a takedown done by hand in the database now covers it). Until
   there is an admin page, a takedown is setting `TakenDown` on the chart's row.
+- Remote assistance names each person with the last four characters of their account id, so two
+  people with the same display name differ before anyone allows anything: the person helped hears
+  "Cody (…7f3a)" asking, and the helper hears "Waiting for Sam (…4b2c) to allow it." The person helped
+  hears "Remote assistance ends in 1 minute. Nothing has come from Cody for 29 minutes." once, a minute
+  before a quiet session ends (anything from the helper starts the 30 minutes again). A request nobody
+  answered in 2 minutes, or allowed too late, tells both sides "Request expired, no access was given."
+  The sweep runs every 15 seconds (was every minute). Caveats: not heard; 8 sabotages turned
+  `LinkedChartHubTests` red.
 
 ## [2.21.0] — 2026-12-29
 
