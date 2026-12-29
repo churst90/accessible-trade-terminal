@@ -14,6 +14,9 @@ namespace AccessibleTrader.Tests.WebHost;
 /// window between two looks, the evaluator reading a bar's range for a crossing, the email
 /// limit, the stock cadence and the stop link.
 /// </summary>
+// Enrolled although it boots no host: the bridge scan is per file, and this file uses
+// RecordingAccountEmailSender, which the scan counts as touching the bridge.
+[Collection("ProviderCredentialBridge")]
 public sealed class AwayAlertsUnitTests
 {
     private static readonly DateTime T0 = new(2026, 12, 29, 10, 0, 0, DateTimeKind.Utc);

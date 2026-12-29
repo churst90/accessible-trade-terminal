@@ -214,6 +214,8 @@ until it is fixed.
 | `AccountEmail__User` | hosted (optional) | SMTP username. With no user/password the email service is off and account mail is not sent. |
 | `AccountEmail__Password` | hosted (optional) | **SMTP password/key — the only secret in this group.** Set it in the environment file, mode 0600. |
 | `AccountEmail__From` | hosted (optional) | sender address. Default `noreply@accessibletrader.com`. |
+| `AlertEmail__PerDay` | hosted (optional) | how many alert emails (alerts and paper fills found while the browser is closed) one account gets in a UTC day. Default `10`, at least `1`; later ones are counted and named in the next email, and a paper liquidation is always sent. |
+| `HostedAlerts__TwelveDataPerDay` | hosted (optional) | how many Twelve Data requests a day the alerts-while-away monitor may make for stock alerts, from the server's one Twelve Data budget. Default `200`; `0` stops stock alerts while away. |
 | `AccountEmail__FromName` | hosted (optional) | sender display name. Default `Accessible Trader`. |
 | `Accounts__SupportEmail` | hosted (optional) | the address account emails and the forgot-password page tell people to write to. Default `support@accessibletrader.com`. |
 | `ACCESSIBLETRADER_SECURITY_EVENT_PERSIST` | all (optional) | `0` or `false` keeps security events in memory only. Default: written to disk, per user (instance-wide when no user is signed in). |

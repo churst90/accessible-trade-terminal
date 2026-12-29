@@ -2,7 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.21.0] — 2026-12-29
+
+Cody, 2026-12-29: "update the website so it is current, cut a new release if it requires one, push". The
+website's alerts and paper trades while away, with email confirmation, are server code, so they go live
+only with a release (release, server and website together). Everything since 2.20.0 is below; the contact
+form and the audio tour removal were already live on the website and are here for the record. The desktop
+app does not change. Runtime stays **10.0.16** (still the newest 10.0 patch on nuget.org on 2026-12-29).
+The SDK list is `AccessibleTrader.Tests/Fixtures/SdkSurface/2.21.0.txt`.
+
+The full Release run before the tag (17115, alone) found two guards the away-alerts work had missed, both
+fixed here: `SERVER_SETUP.md` had no rows for `AlertEmail__PerDay` and `HostedAlerts__TwelveDataPerDay`
+(`ServerSetupDocumentsEverySettingTests`), and `AwayAlertsUnitTests` was not in the
+`ProviderCredentialBridge` collection although its file uses `RecordingAccountEmailSender`
+(`ProviderCredentialBridgeEnrollmentTests`). The SDK list is the same as 2.20.0's, member for member.
 
 ### Website: alerts keep working after the browser closes, and email you, 2026-12-29 (not released, not heard)
 
