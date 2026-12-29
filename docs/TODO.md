@@ -78,6 +78,10 @@ At the release (with Cody's go, together with the VPS):
 - [ ] Open the five live filings and check that EDGAR's `type=10-Q` list holds only 10-Qs (needs SEC
   requests; not done on 2026-12-28, whose one request was used). Watch the first trading day's Twelve
   Data credits (expected 230 to 270 of 800).
+- [ ] **The audio tour is removed** from the website copy (Cody 2026-12-28: "remove the 3 minute audio
+  tour I don't like it"; home page block, the features page's "Listen to the audio tour" link, its
+  styles). Goes live with the next release; at that deploy also move the live
+  `/audio/sonification-tour.mp3` into the release's backups so its address stops answering.
 - [ ] If a download row is ever pinned to an older version (`'ver'` in `includes/download.php`), add a
   sentence to its "What it is" cell saying it was not rebuilt for this release (accessibility lead,
   2026-12-28: the small "v2.19.0" tag is easy to miss).
@@ -238,7 +242,7 @@ Site files prepared in `Github/att-website-prep/markets/`; they go live only at 
 - [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
   "€STR", "4.00% to 4.25%", "19:00 UTC" and the table headers are said; whether the caption said twice
   (the scroll wrapper and the table share it) grates; whether the yield sentences above the table feel
-  repetitive; whether the band sits better after the audio tour than before it.
+  repetitive.
 - [x] **Site-wide focus outline** (2026-12-27, the DeepSeek review, merged): navy in the light
   theme, gold on the navy header, footer, CTA bands and skip link; every ring 6.18:1 or more,
   `check-focus-rings.mjs` beside the prototype (8 and 133 failures when sabotaged). Goes live with
@@ -1016,7 +1020,7 @@ needed: "don't worry about the custom scripts on the hosted vps".
   synced at the release. Cody 11-26: the catalogue's strategies are NOT shipped in the terminal.
   **Done at 2.16.0 (2026-11-28):** both lines changed on the server, docs and llms-full.txt synced
   from the tag.
-- [ ] **Website**: redo "Take the audio tour" to show the different kinds of data (Cody: later). On a
+- [ ] **Website**: on a
   phone the leaderboard's caption scrolls off with the table. The terminal does not listen (speech
   input), so the site says keyboard or touchscreen in.
 - Not picked for now (Cody, 2026-11-18): several charts on one screen with a linked crosshair;

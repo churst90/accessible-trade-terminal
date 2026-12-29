@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Website: the audio tour removed, 2026-12-28 (not deployed)
+
+Cody, 2026-12-28: "remove the 3 minute audio tour I don't like it". In the website copy
+(`att-website-prep/markets/prototype/site`, next to this repository's folder): the home page's "Hear what
+a market sounds like" block (the player and its transcript), the features page's "Listen to the audio
+tour" link (the manual link beside it stays), and their styles. The accessibility lead found nothing
+to fix; on its note, the thanks page's "Hear a preview, audio walkthroughs" line (an old demo link, the
+page itself forwards to /download) now reads "Try the terminal". The live site keeps it until the next
+release's deploy, which also takes the MP3 down.
+
 ## [2.20.0] — 2026-12-28
 
 Cody, 2026-12-28: "yes, start the 2.20 release now so everything goes out together". Everything since

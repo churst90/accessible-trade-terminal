@@ -533,8 +533,8 @@ The order below is kept as the record of the 2026-12-27 version.
    one big link. A card with no figure says "Not available today".
 4. **Why it exists**, condensed: the lead paragraph and the four figures stay; "How it started" and
    "For teachers" fold into `<details>` so they stay one keypress away.
-5. **The terminal**: the audio tour and "What it does" in one section; the six feature blocks keep
-   their headings with shorter text.
+5. **The terminal**: "What it does" in one section; the six feature blocks keep their headings with
+   shorter text. (The audio tour that opened it was removed 2026-12-28, Cody: "I don't like it".)
 6. Free account, leaderboard, questions, blog, email list: unchanged, in that order.
 
 ### Accessibility lead's review of this plan (2026-12-27, before any markup)
