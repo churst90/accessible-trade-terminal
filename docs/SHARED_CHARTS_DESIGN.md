@@ -126,6 +126,14 @@ Where they appear:
 5. A sighted visitor arriving from YouTube or a post sees the chart drawn as usual, with the owner's
    title, summary and notes beside it.
 
+### Last changed
+
+Cody, 2026-12-29: every shared chart says when it last changed, "so people know how recently someone
+changed the chart if they weren't viewing it during the change". The tab name stays short; the time
+is said on switching to the tab ("Cody's chart, read only. Last changed 12 minutes ago, at 14:05"),
+is the first line of the update log, is in Shift+F1's summary, and is printed beside the chart on the
+signed-out viewer's page as a `<time>` element.
+
 ### Hearing live updates
 
 Live is the core of Cody's answer, so the updates must be heard, not only drawn (Cody's rule since
@@ -340,7 +348,8 @@ Sam needs help, Cody helps.
    chart tabs. Dialogs (Alt+A, Properties) open on Cody's screen; what he commits lands on Sam's
    chart. The cursor is shared: when Cody arrows, Sam's cursor moves and Sam hears the bar.
 6. **Ctrl+Alt+Shift+R** on Cody's side jumps between Sam's chart and Cody's own last tab. On Sam's
-   side (recommended) it pauses and resumes Cody's control: "Cody's control paused."
+   side it does nothing for now (Cody, 2026-12-29: "No pause or resume for now"); Sam ends the
+   session with Ctrl+Alt+R.
 7. **Either side presses Ctrl+Alt+R** and it ends at once, no question asked: "Cody disconnected."
    It also ends when either signs out or closes the terminal, and after 30 minutes with no key from
    the helper.
@@ -402,8 +411,9 @@ or remote assistance in the app works on public data only.
 3. **The app:** the public share API, Open shared chart in the app, then sign-in from the app and
    sharing from it.
 4. **Stocks and forex**, after the Twelve Data check.
-5. **Remote assistance** (website, both signed in), on the hub and action classification from stage 1.
-   Either it or shared charts can go first; whichever does builds the shared part (question 9).
+5. **Remote assistance** (website, both signed in), built **together with stage 1** (Cody,
+   2026-12-29: "I'd like both to be built at the same time"), on the same hub and action
+   classification.
 6. **Later:** copying charts between the app and the website account, Follow Cody, Snapshot, the
    `accessibletrader://` link, an owner's opt-in to listing, remote assistance in the app.
 
@@ -423,10 +433,16 @@ it. Real-time sharing is the larger part of stage 1; the rest reuses what exists
    chart notes saved with the tab and shared with it; sign-in from the app allowed but optional, for
    sharing first and copying charts later, never for keys; viewing a share needs no account anywhere.
    They are part of the design now, not proposals.
-6. Remote assistance: on Sam's side, does Ctrl+Alt+Shift+R pause and resume the helper's control?
-   (Recommended above.)
-7. Can the helper move among all of Sam's chart tabs, or only the tab Sam was on? (Assumed **all
-   chart tabs**.)
-8. Must the helper set a display name before helping? (Assumed **yes**, so Sam knows who is asking.)
-9. Which is built first, remote assistance or shared charts? The first one builds the hub and the
-   action classification both need.
+6. ~~Remote assistance questions~~ **Answered** (Cody, 2026-12-29): no pause or resume for now; the
+   helper moves among **all** of Sam's chart tabs; the helper **sets a display name first**; **both
+   features are built at the same time**, website only ("I don't know how shared charts would work
+   locally so website only"). Shared charts: "click share and a modal pops up with the url to copy
+   and then anyone can view it and whatever you're doing to the chart and a last updated/changed
+   timestamp so people know how recently someone changed the chart if they weren't viewing it during
+   the change". So viewers follow everything (question 1 is yes), anyone can view (signed-out
+   viewers, stage 2, are in), and every shared chart says when it last changed (below).
+7. The relay (Cody, 2026-12-29: "build the relay server in the best way you can think of, make it
+   secure ... this is just for the vps, no one else will be running it but me"): both features are
+   website only, and every person on the website is in the one terminal service on the VPS, so the
+   relay is a hub inside that service, switched on only on the hosted server. It opens no new port,
+   uses the same sign-in, and is not in the downloads (the download's WebHost refuses to start it).
