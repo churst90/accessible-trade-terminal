@@ -89,6 +89,25 @@ Caveats:
 - "Only once" alerts are not built.
 - The capability manifest changes, so the deploy script's terminal caps md5 (`f5b61b9a`) will not match.
 
+### Website: the contact form emails support@, 2026-12-29 (live 2026-12-29 14:14 UTC)
+
+Cody, 2026-12-29: "hook up that contact form". Until now the Contact page (`/support`) only saved each
+message to the `support_messages` table and told nobody; 32 messages had built up since June, two of them
+from real people (reported to Cody). Now each saved message is also sent through Brevo to
+support@accessibletrader.com (`SUPPORT_TO` env overrides), with the sender as Reply-To, so answering is
+just Reply. The subject is "Contact form, NAME: SUBJECT"; the body lists From, Category, Subject and
+Message number, then the message (the HTML copy escapes it). Saved first, then sent: a failed send logs
+the status only (never the message) and the visitor still sees their message as received. The success
+message no longer says replies come from a codyhurst.com address. Files: `includes/mailer.php` (new
+`mail_send_support_message`, `mail_brevo_send` takes an optional Reply-To), `includes/support.php`,
+`includes/handlers/support_handler.php`, in both website copies (`att-website-prep/markets/prototype`
+and `vps-current`). Tested on the server against a fake Brevo (success, a 400 refusal, and header and
+HTML injection in the name, subject and message), then one real message through the live form, which
+Cody received; the test row was deleted. Backups: `*.bak-20261229-contact` beside each live file. The
+accessibility lead found nothing blocking; its note that the success message (already in the page on
+load, in a polite live region) may not be read out until the reader reaches it is not fixed and
+predates this change.
+
 ### Website: the audio tour removed, 2026-12-28 (live 2026-12-29 02:23 UTC)
 
 Cody, 2026-12-28: "remove the 3 minute audio tour I don't like it". In the website copy
