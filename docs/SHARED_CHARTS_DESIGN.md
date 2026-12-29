@@ -398,6 +398,71 @@ line per session (who connected to whom, when, how long), not what was done.
 the person's own exchange keys cannot be loaded by the helper, so either Sam's app sends its bars along
 or remote assistance in the app works on public data only.
 
+## Accessibility requirements (accessibility lead, 2026-12-29, before any code)
+
+Reviewed from this design before building; these bind both features.
+
+**Dialogs.** The Share dialog and the Remote assistance dialog are real modals (role dialog,
+aria-modal, labelled by a visible heading, described by their one-line explanation). Escape closes;
+focus returns to what opened it (the chart, cursor unchanged).
+- Share: focus starts on the **read-only link field with its text selected** (an `<input readonly>`
+  with a visible label, never plain text), with a **Copy link** button beside it. "Link copied" is said
+  only when the clipboard write really succeeded; otherwise "Could not copy. The link is selected,
+  press Ctrl+C." Each message is said once: through the app's speech or the live region, not both.
+- Stop sharing and New link ask first ("Stop sharing? Viewers keep a frozen copy."), Cancel focused;
+  after New link, focus goes to the link field with the new link selected.
+- Remote assistance: a radio group (Ask for help, Help someone) in a fieldset with a legend, focus on
+  the first; choosing Help someone shows the ID field and moves focus to it. A bad ID marks the field
+  invalid with the message tied to it ("Not a valid ID").
+
+**The Allow or Deny prompt** (the asker's side) is an alertdialog, said through speech too, and:
+- **Deny is first and focused; Enter does not allow.** The Allow button is named "Allow Cody to
+  control my chart", so a stray Enter or Space while arrowing can never grant control.
+- It names the helper by display name **plus the last 4 characters of their account id**, so nobody
+  can call themselves "Sam's support"; display names are capped (30 characters) with control and
+  direction-override characters stripped, and every user-written text (names, titles, notes) is
+  spoken as plain text, never markup.
+- It says what the helper can see and do: "Cody (…7f3a) wants to control your chart tabs. They can see
+  and change your charts. They cannot place orders or see your accounts or keys."
+- The request **expires after 2 minutes** (said at the start); no answer means Deny; both sides hear
+  "Request expired, no access was given." Focus returns to where it was.
+
+**Session messages are never muted.** The prompt, "connected", "disconnected" and "stopped sharing"
+go on a channel neither F2 nor Shift+F2 mutes: someone muted must still know a person has control of
+their chart. While connected, a visible **End remote assistance** button stays on screen for both
+sides, besides Ctrl+Alt+R, which must work from anywhere, a text field or a dialog included. A minute
+before the 30-minute idle end, the asker hears "Remote assistance ends in 1 minute."
+
+**Live updates and the key echo** are on the F2 channel (things you asked for) and polite, never
+assertive: queued while the person is arrowing (said 500 ms after their last arrow), coalesced over
+the 2-second pause, capped ("Cody made 6 changes. Press the log key to hear them."). The key echo and
+its result are one sentence. Arrow runs are not echoed; **typed text is never echoed** ("Cody typed in
+the symbol field"). The update log key also lists a remote session's echoes.
+
+**Read only.** A chart-changing key on a read-only tab says the full message the first time and only
+"Read only" for repeats within 10 seconds; the tab shows a "Read only" text badge, not colour alone.
+
+**Last changed** is said as relative plus absolute ("12 minutes ago, at 14:05"; "just now" under a
+minute; "yesterday at 14:05"; the date after a week), on switching to the tab and in the log, never on
+a timer. The visible text carries the time zone; the signed-out page uses `<time datetime>` with an
+absolute time.
+
+**Keys.** Match `event.code` (KeyR), not `event.key`; Ctrl+Alt is AltGr on European Windows layouts,
+so check `getModifierState('AltGraph')`. Firefox on Linux uses Ctrl+Alt+R for Reader View (keyboard.js
+must stop it, tested). **On a Mac, Ctrl+Option is VoiceOver's own modifier**, so Ctrl+Alt+R may never
+reach the page there: the Go bar word `REMOTE` and a changeable key are the way in, and the manual says
+so. Ctrl+Alt+Shift+R with no session, or on the asker's side, says why it does nothing.
+
+**The signed-out page** (stage 2): one h1 (the title), h2 sections, landmarks, a skip link; "Open the
+live chart in the terminal" first in main; the chart picture's alt is a short summary, with the same
+facts in text and a table (symbol, venue, timeframe, chart type, indicators and settings, drawings
+with prices and notes, the latest bar); notes as a list with their times; "Report this chart"; the
+advice line in text.
+
+**Testing before release:** NVDA with Firefox and Chrome, JAWS with Chrome, Orca with Firefox,
+VoiceOver with Safari: the modal focus, the prompt while arrowing, copy messages, read only, and the
+key echo with F2, Shift+F2 and both muted.
+
 ## Order of work
 
 0. **Chart notes on a tab** and an **Account tab in Settings** that explains itself. Both are useful
