@@ -846,4 +846,7 @@ namespace AccessibleTrader.Sdk.Models
     /// <summary>Sets or clears the front tab's link (shared, followed or remote). Dispatched by
     /// the sharing and remote-assistance services only, never by a key.</summary>
     public record SetTabLinkAction(TabLink? Link) : WorkspaceAction;
+    /// <summary>Clears the link with this key from every tab, in front or not (the share or the
+    /// session ended). Nothing switches, so nothing is said or reloaded.</summary>
+    public record ClearTabLinksAction(string Key) : WorkspaceAction;
 }

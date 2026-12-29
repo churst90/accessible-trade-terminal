@@ -37,6 +37,23 @@ public sealed class LinkedChartHubRegistrationTests : IDisposable
     }
 
     [Fact]
+    public void Each_hosted_page_has_its_own_attachment_and_the_keys_and_dialogs_reach_the_same_one()
+    {
+        using var bridges = new PluginBridgeScope();
+        using var hosted = WebHostIntegration.HostedFactory(_dataRoot);
+
+        // A circuit knows its user before it resolves anything per page (the paper account refuses otherwise).
+        using var one = hosted.Services.CreateScope();
+        using var two = hosted.Services.CreateScope();
+        ((AccessibleTrader.WebHost.Account.CurrentUser)one.ServiceProvider.GetRequiredService<AccessibleTrader.WebHost.Account.ICurrentUser>()).Set("user-one");
+        ((AccessibleTrader.WebHost.Account.CurrentUser)two.ServiceProvider.GetRequiredService<AccessibleTrader.WebHost.Account.ICurrentUser>()).Set("user-two");
+        var attachment = one.ServiceProvider.GetRequiredService<LinkedChartsAttachment>();
+        Assert.Same(attachment, one.ServiceProvider.GetRequiredService<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>());
+        Assert.Same(attachment, one.ServiceProvider.GetRequiredService<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>());
+        Assert.NotSame(attachment, two.ServiceProvider.GetRequiredService<LinkedChartsAttachment>());
+    }
+
+    [Fact]
     public void The_download_has_neither_hub()
     {
         using var bridges = new PluginBridgeScope();
@@ -44,6 +61,9 @@ public sealed class LinkedChartHubRegistrationTests : IDisposable
 
         Assert.Null(full.Services.GetService<SharedChartHub>());
         Assert.Null(full.Services.GetService<RemoteAssistHub>());
+        using var page = full.Services.CreateScope();
+        Assert.Null(page.ServiceProvider.GetService<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>());
+        Assert.Null(page.ServiceProvider.GetService<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>());
         Assert.DoesNotContain(full.Services.GetServices<IHostedService>(), s => s is RemoteAssistSweeper);
     }
 }

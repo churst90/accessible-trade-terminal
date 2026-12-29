@@ -428,6 +428,27 @@ if (hostMode == HostMode.Hosted)
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistHub>();
     builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistSweeper>();
+    // Each page's end of them: its tabs, its account, and the attachment the keys and dialogs reach
+    // (ILinkedCharts, ILinkedChartsPanel). Without them the download's keys say "website only".
+    builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.LinkedTabApplier>();
+    builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedTabSurface,
+        AccessibleTrader.Core.Services.Sharing.WorkspaceLinkedTabSurface>();
+    builder.Services.AddScoped<AccessibleTrader.WebHost.Services.Sharing.ILinkedPerson>(sp =>
+        sp.GetService<Microsoft.AspNetCore.Identity.UserManager<AccessibleTrader.WebHost.Account.AppUser>>() is { } users
+        && sp.GetService<AccessibleTrader.WebHost.Account.ICurrentUser>() is { } user
+            ? new AccessibleTrader.WebHost.Services.Sharing.AccountLinkedPerson(user, users)
+            : AccessibleTrader.WebHost.Services.Sharing.NoLinkedPerson.Instance);
+    builder.Services.AddScoped(sp => new AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment(
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>(),
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistHub>(),
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.ILinkedPerson>(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.ILinkedTabSurface>(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.IEventBus>(),
+        AccessibleTrader.WebHost.Account.AccountLinks.PublicBaseUrl(sp.GetRequiredService<IConfiguration>())));
+    builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>(sp =>
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment>());
+    builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment>());
 
     // The public markets pages' figures (docs/MARKETS_SITE_DESIGN.md): one saved fetch for everyone, served
     // at /api/markets. The daily fetch runs only where Markets:Refresh is set (the server), so no test asks

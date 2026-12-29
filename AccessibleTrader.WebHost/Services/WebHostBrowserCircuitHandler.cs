@@ -252,6 +252,12 @@ namespace AccessibleTrader.WebHost.Services
             try { _scope.GetService<PaperAccountAttachment>(); }
             catch (Exception ex) { _logger.LogDebug(ex, "Paper account attach skipped."); }
 
+            // Shared charts and remote assistance (hosted only): created with the page, so the tab
+            // in front is watched from the start, and told the page's context so what the hubs say
+            // is run on it. Disposed with the page, which ends its remote session.
+            try { _scope.GetService<Sharing.LinkedChartsAttachment>()?.Attach(SynchronizationContext.Current); }
+            catch (Exception ex) { _logger.LogDebug(ex, "Linked charts attach skipped."); }
+
             // Track which symbol THIS circuit is showing, so the hosted alert monitor can
             // suppress per symbol instead of per user. See OnScreenSymbolsForUser.
             try

@@ -22,6 +22,7 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
             SwitchTabAction a       => SwitchTab(state, a.TargetIndex),
             ReplaceTabSeriesAction a => ReplaceTabSeries(state, a.TabIndex, a.Series),
             SetTabLinkAction a      => state with { ActiveTabLink = a.Link },
+            ClearTabLinksAction a   => ClearLinks(state, a.Key),
 
             // Pane layout
             ResizePaneAction a      => ResizePane(state, a.PaneName, a.Delta),
@@ -238,6 +239,12 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
                 TabSnapshots = snapshots.Replace(target, target with { ActiveSeries = series, FocusedComponentIndex = component }),
             };
         }
+
+        private static WorkspaceState ClearLinks(WorkspaceState state, string key) => state with
+        {
+            ActiveTabLink = state.ActiveTabLink?.Key == key ? null : state.ActiveTabLink,
+            TabSnapshots = state.TabSnapshots?.Select(t => t.Link?.Key == key ? t with { Link = null } : t).ToImmutableList(),
+        };
 
         private static WorkspaceState SwitchTab(WorkspaceState state, int targetIndex)
         {

@@ -158,6 +158,48 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void EndingALinkClearsItFromItsTabWhereverItIsAndLeavesTheOthers()
+        {
+            var (_, _, store) = Build();
+            store.Dispatch(new SetTabLinkAction(Viewer));           // tab 0
+            store.Dispatch(new AddTabAction());
+            store.Dispatch(new SetTabLinkAction(Remote));           // tab 1, in front
+
+            store.Dispatch(new ClearTabLinksAction(Viewer.Key));    // a tab behind
+            Assert.Equal(1, store.State.ActiveTabIndex);            // nothing switched
+            Assert.Equal(Remote, store.State.ActiveTabLink);
+            store.Dispatch(new ClearTabLinksAction(Remote.Key));    // the tab in front
+            Assert.Null(store.State.ActiveTabLink);
+
+            store.Dispatch(new SwitchTabAction(0));
+            Assert.Null(store.State.ActiveTabLink);
+        }
+
+        [Fact]
+        public void ClosingTheRemoteTabFromBehindClosesThatTabOnly()
+        {
+            var (_, _, store) = Build();
+            var surface = new WorkspaceLinkedTabSurface(store, null!);
+            store.Dispatch(new AddTabAction());
+            store.Dispatch(new SetTabLinkAction(Remote));           // tab 1
+            store.Dispatch(new AddTabAction());                     // tab 2, in front
+            Assert.Equal(3, store.State.TabCount);
+
+            surface.Close(Remote.Key);
+            Assert.Equal(2, store.State.TabCount);
+            Assert.False(surface.Front(Remote.Key));
+            Assert.Null(store.State.ActiveTabLink);
+
+            // The last tab never closes; it is left as an ordinary tab.
+            var (_, _, alone) = Build();
+            var one = new WorkspaceLinkedTabSurface(alone, null!);
+            alone.Dispatch(new SetTabLinkAction(Remote));
+            one.Close(Remote.Key);
+            Assert.Equal(1, alone.State.TabCount);
+            Assert.Null(alone.State.ActiveTabLink);
+        }
+
+        [Fact]
         public void TheTabBarNamesSayWhoseChartItIs()
         {
             var (_, bus, store) = Build();

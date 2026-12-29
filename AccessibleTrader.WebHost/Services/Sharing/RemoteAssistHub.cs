@@ -403,6 +403,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Tell(() => (byHelper ? s.Helper! : s.Sam).Ended("Remote assistance ended."));
                 Logged(s, _clock.GetUtcNow());
             }
+            else if (byHelper)
+            {
+                // The helper gave up before Allow: Sam's ID is spent, so Sam is told to ask again.
+                Tell(() => s.Helper!.Ended("Request cancelled."));
+                Tell(() => s.Sam.Ended($"{whoEnded} cancelled. Press Ctrl+Alt+R to ask for help again."));
+            }
             else
             {
                 if (s.Helper != null) Tell(() => s.Helper.Ended($"{s.SamName} cancelled the request."));

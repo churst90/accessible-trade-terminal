@@ -367,7 +367,7 @@ namespace AccessibleTrader.Core.Services
 
             // ── Tabs + pane layout ───────────────────────────────────────────
             AddTabAction or CloseTabAction or SwitchTabAction or ReplaceTabSeriesAction
-                or SetTabLinkAction
+                or SetTabLinkAction or ClearTabLinksAction
                 or ResizePaneAction or SetPaneHeightRatiosAction or SetRestoredLoadAction
                 => TabReducer.Reduce(state, action),
 
