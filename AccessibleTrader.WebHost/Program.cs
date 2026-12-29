@@ -419,6 +419,14 @@ if (hostMode == HostMode.Hosted)
             keeps: () => visitor is not { IsGuest: true });
     });
 
+    // Shared charts and remote assistance (docs/SHARED_CHARTS_DESIGN.md): one hub of each for the whole
+    // server, held in memory. A visitor's page reaches them only through its own attachment, which names
+    // the visitor by the signed-in user id the server holds, never by anything the page sends.
+    builder.Services.TryAddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>();
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistHub>();
+    builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistSweeper>();
+
     // The public markets pages' figures (docs/MARKETS_SITE_DESIGN.md): one saved fetch for everyone, served
     // at /api/markets. The daily fetch runs only where Markets:Refresh is set (the server), so no test asks
     // the publishers; without it the endpoint serves whatever was saved.

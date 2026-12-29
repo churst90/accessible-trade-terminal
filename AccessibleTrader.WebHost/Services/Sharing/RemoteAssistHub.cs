@@ -1,0 +1,465 @@
+using System.Security.Cryptography;
+using AccessibleTrader.Core.Services.Sharing;
+
+namespace AccessibleTrader.WebHost.Services.Sharing
+{
+    /// <summary>
+    /// What one side of a remote assistance session hears from the other. A browser session's
+    /// attachment implements it and moves each call onto its own circuit.
+    /// </summary>
+    public interface IRemoteAssistSide
+    {
+        /// <summary>To the person asking for help: <paramref name="helperName"/> wants control. Answer with
+        /// <see cref="RemoteAssistHub.Answer"/>.</summary>
+        void AskedToAllow(string helperName);
+        /// <summary>Both sides: the session is running with <paramref name="otherName"/>.</summary>
+        void Connected(string otherName);
+        /// <summary>The other side's chart changed: its form, and the key that did it (helper only).</summary>
+        void FormArrived(string json, string? keyEcho);
+        /// <summary>The other side's cursor is on the bar at <paramref name="barTimeUtc"/>.</summary>
+        void CursorArrived(DateTime barTimeUtc);
+        /// <summary>To the person helped: the helper asked for the next (+1) or previous (-1) tab.</summary>
+        void TabStepAsked(int delta);
+        /// <summary>The session is over, and the sentence that says why.</summary>
+        void Ended(string why);
+    }
+
+    /// <summary>The answer to a helper's ID: refused, with the sentence, or waiting for Allow.</summary>
+    public sealed record RemoteJoinResult(bool Waiting, string Said);
+
+    /// <summary>
+    /// <b>The server's side of remote assistance: one person asks, one helper connects, and only
+    /// chart forms pass between them.</b>
+    ///
+    /// <para>Sam asks (<see cref="Ask"/>) and gets an ID of <see cref="IdLength"/> characters with no
+    /// look-alikes, good for <see cref="IdLifetime"/> or one connection. Cody gives the ID
+    /// (<see cref="Join"/>); Sam hears his name and must allow it (<see cref="Answer"/>). Then each
+    /// side's chart form passes to the other through <see cref="Send"/>, read and cleaned the way a
+    /// shared chart's is (<see cref="SharedChartHub.Clean"/>). Nothing else has a way across: there
+    /// is no call here for an order, a key, a setting or an alert.</para>
+    ///
+    /// <para>Every call names the caller by the signed-in user id its own browser session holds, and
+    /// is checked against the session: only Sam answers, only the connected helper drives, and a
+    /// stranger who knows an ID that is already in use gets nothing. Ctrl+Alt+R from either side,
+    /// either browser closing, or <see cref="IdleLimit"/> with nothing from the helper ends it.</para>
+    ///
+    /// <para>Guessing: <see cref="WrongIdsPerMinute"/> wrong IDs a minute an account, and
+    /// <see cref="WrongIdsPerMinuteServer"/> for the whole server, after which every ID is refused
+    /// for the rest of the minute. 8 characters from 30 is about 6.6e11 IDs.</para>
+    /// </summary>
+    public sealed class RemoteAssistHub
+    {
+        /// <summary>No 0/O, 1/I/L, and no U (it reads like V on some voices and in braille).</summary>
+        public const string Alphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+        public const int IdLength = 8;
+        public static readonly TimeSpan IdLifetime = TimeSpan.FromMinutes(10);
+        public static readonly TimeSpan AllowLifetime = TimeSpan.FromMinutes(2);
+        public static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(30);
+        public const int WrongIdsPerMinute = 5;
+        public const int WrongIdsPerMinuteServer = 200;
+        public const int MaxSendsPerWindow = 30;
+        public static readonly TimeSpan SendWindow = TimeSpan.FromSeconds(10);
+        /// <summary>Cursor moves and tab steps in a <see cref="SendWindow"/>; the page sends the bar
+        /// the cursor rests on, so arrowing fast stays well under.</summary>
+        public const int MaxMovesPerWindow = 100;
+
+        private readonly TimeProvider _clock;
+        private readonly ILogger<RemoteAssistHub> _log;
+        private readonly object _gate = new();
+        private readonly Dictionary<string, Session> _byId = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (DateTimeOffset Start, int Count)> _wrong = new(StringComparer.Ordinal);
+        private (DateTimeOffset Start, int Count) _wrongServer;
+
+        public RemoteAssistHub(TimeProvider clock, ILogger<RemoteAssistHub> log)
+        {
+            _clock = clock;
+            _log = log;
+        }
+
+        private enum Stage { Waiting, Asking, Connected }
+
+        private sealed class Session
+        {
+            public required string Id { get; init; }
+            public required string SamUserId { get; init; }
+            public required string SamName { get; init; }
+            public required IRemoteAssistSide Sam { get; init; }
+            public required DateTimeOffset Created { get; init; }
+            public Stage Stage { get; set; }
+            public string? HelperUserId { get; set; }
+            public string? HelperName { get; set; }
+            public IRemoteAssistSide? Helper { get; set; }
+            public DateTimeOffset AskedAt { get; set; }
+            public DateTimeOffset ConnectedAt { get; set; }
+            public DateTimeOffset LastFromHelper { get; set; }
+            public DateTimeOffset SendWindowStart { get; set; }
+            public int Sends { get; set; }
+            public DateTimeOffset MoveWindowStart { get; set; }
+            public int Moves { get; set; }
+        }
+
+        /// <summary>
+        /// Sam asks for help: a new ID, spaced for reading ("K7M4 QP2X"). Any earlier ID or session of
+        /// Sam's ends first: one at a time.
+        /// </summary>
+        public string Ask(string samUserId, string samName, IRemoteAssistSide sam)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(samUserId);
+            EndAllOf(samUserId);
+            var now = _clock.GetUtcNow();
+            Session s;
+            var later = new List<Action>();
+            lock (_gate)
+            {
+                Sweep(now, later);
+                string id;
+                do id = NewId(); while (_byId.ContainsKey(id));
+                s = new Session
+                {
+                    Id = id, SamUserId = samUserId, SamName = LinkedTabForm.Plain(samName, 30), Sam = sam, Created = now,
+                };
+                _byId[id] = s;
+            }
+            later.ForEach(Tell);
+            _log.LogInformation("Remote assistance {SessionId} asked by {UserId}", s.Id, samUserId);
+            return s.Id;
+        }
+
+        /// <summary>
+        /// Cody gives Sam's ID. Spaces, dashes and case do not matter. Every refusal says the same
+        /// thing whether the ID never existed, ran out or is in use, so the answer gives nothing away.
+        /// </summary>
+        public RemoteJoinResult Join(string helperUserId, string helperName, string typedId, IRemoteAssistSide helper)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(helperUserId);
+            const string Refused = "That ID did not work. Check it with the person you are helping; an ID lasts 10 minutes.";
+            var now = _clock.GetUtcNow();
+            string id = Normalize(typedId);
+            Session? s = null;
+            var later = new List<Action>();
+            RemoteJoinResult? refused = null;
+            lock (_gate)
+            {
+                Sweep(now, later);
+                if (TooManyWrong(helperUserId, now))
+                    refused = new(false, "Too many IDs that did not work. Wait a minute and try again.");
+                else if (id.Length != IdLength || !_byId.TryGetValue(id, out s) || s.Stage != Stage.Waiting)
+                {
+                    CountWrong(helperUserId, now);
+                    refused = new(false, Refused);
+                }
+                else if (s.SamUserId == helperUserId)
+                    refused = new(false, "That is your own ID. Give it to the person helping you.");
+                else
+                {
+                    s.Stage = Stage.Asking;
+                    s.HelperUserId = helperUserId;
+                    s.HelperName = LinkedTabForm.Plain(helperName, 30);
+                    s.Helper = helper;
+                    s.AskedAt = now;
+                }
+            }
+            later.ForEach(Tell);
+            if (refused != null) return refused;
+            Tell(() => s!.Sam.AskedToAllow(s.HelperName!));
+            return new(true, $"Waiting for {s!.SamName} to allow it.");
+        }
+
+        /// <summary>Sam's Allow or Deny. Only Sam's own session can answer; one answer per request.</summary>
+        public bool Answer(string samUserId, string id, bool allow)
+        {
+            var now = _clock.GetUtcNow();
+            Session? s;
+            lock (_gate)
+            {
+                if (!_byId.TryGetValue(id ?? "", out s) || s.SamUserId != samUserId || s.Stage != Stage.Asking)
+                    return false;
+                if (!allow || now - s.AskedAt > AllowLifetime)
+                {
+                    _byId.Remove(s.Id);
+                }
+                else
+                {
+                    s.Stage = Stage.Connected;
+                    s.ConnectedAt = now;
+                    s.LastFromHelper = now;
+                }
+            }
+            if (s.Stage != Stage.Connected)
+            {
+                string why = allow ? $"{s.SamName} answered too late. Ask for a new ID." : $"{s.SamName} said no.";
+                Tell(() => s.Helper!.Ended(why));
+                return true;
+            }
+            _log.LogInformation("Remote assistance {SessionId}: {HelperId} connected to {UserId}",
+                s.Id, s.HelperUserId, s.SamUserId);
+            Tell(() => s.Helper!.Connected(s.SamName));
+            Tell(() => s.Sam.Connected(s.HelperName!));
+            return true;
+        }
+
+        /// <summary>
+        /// One side's chart form to the other. False, with the reason, for anyone not in this running
+        /// session, a refused form, or forms coming too fast. <paramref name="keyEcho"/> ("Alt+A, Add
+        /// Indicator") is passed only from the helper to Sam, as plain text.
+        /// </summary>
+        public bool Send(string userId, string id, string json, string? keyEcho, out string? why)
+        {
+            why = null;
+            if (!TryConnected(userId, id, out var s, out bool fromHelper))
+            {
+                why = "There is no remote assistance session.";
+                return false;
+            }
+            if (!TakeSend(s))
+            {
+                why = "Changes are coming too fast. The last one was not sent.";
+                return false;
+            }
+            if (!SharedChartHub.Clean(json, out var clean, out why)) return false;
+            if (fromHelper)
+            {
+                string? echo = string.IsNullOrWhiteSpace(keyEcho) ? null : LinkedTabForm.Plain(keyEcho, 80);
+                Tell(() => s.Sam.FormArrived(clean, echo));
+            }
+            else
+            {
+                Tell(() => s.Helper!.FormArrived(clean, null));
+            }
+            return true;
+        }
+
+        /// <summary>One side's cursor moved to a bar; the other side's cursor follows.</summary>
+        public bool Cursor(string userId, string id, DateTime barTimeUtc)
+        {
+            if (!TryConnected(userId, id, out var s, out bool fromHelper) || !TakeMove(s)) return false;
+            var other = fromHelper ? s.Sam : s.Helper!;
+            Tell(() => other.CursorArrived(barTimeUtc));
+            return true;
+        }
+
+        /// <summary>The helper's next or previous tab: Sam's tab in front changes, and Sam's form comes back.</summary>
+        public bool TabStep(string helperUserId, string id, int delta)
+        {
+            if (!TryConnected(helperUserId, id, out var s, out bool fromHelper) || !fromHelper) return false;
+            int step = Math.Sign(delta);
+            if (step == 0 || !TakeMove(s)) return false;
+            Tell(() => s.Sam.TabStepAsked(step));
+            return true;
+        }
+
+        /// <summary>Either side ends it (Ctrl+Alt+R, signing out, closing the terminal). The other hears why.</summary>
+        public bool End(string userId, string id)
+        {
+            Session? s;
+            lock (_gate)
+            {
+                if (!_byId.TryGetValue(id ?? "", out s) || (s.SamUserId != userId && s.HelperUserId != userId))
+                    return false;
+                _byId.Remove(s.Id);
+            }
+            bool byHelper = s.HelperUserId == userId && s.SamUserId != userId;
+            Finish(s, byHelper ? s.HelperName ?? "Your helper" : s.SamName, byHelper);
+            return true;
+        }
+
+        /// <summary>A new request: everything this person had running here ends first (one at a time).</summary>
+        public void EndAllOf(string userId) =>
+            EndWhere(s => s.SamUserId == userId || s.HelperUserId == userId, s => s.HelperUserId == userId);
+
+        /// <summary>
+        /// A browser session closed: the sessions it was a side of end. Only that page's, so a
+        /// person with the terminal open twice keeps a session running in the other.
+        /// </summary>
+        public void EndSide(IRemoteAssistSide side) =>
+            EndWhere(s => ReferenceEquals(s.Sam, side) || ReferenceEquals(s.Helper, side),
+                s => ReferenceEquals(s.Helper, side));
+
+        private void EndWhere(Func<Session, bool> which, Func<Session, bool> byHelper)
+        {
+            List<Session> gone;
+            lock (_gate)
+            {
+                gone = _byId.Values.Where(which).ToList();
+                foreach (var s in gone) _byId.Remove(s.Id);
+            }
+            foreach (var s in gone)
+            {
+                bool helper = byHelper(s);
+                Finish(s, helper ? s.HelperName ?? "Your helper" : s.SamName, helper);
+            }
+        }
+
+        /// <summary>Ends sessions whose helper has been quiet for <see cref="IdleLimit"/>, and stale IDs.</summary>
+        public void Sweep()
+        {
+            var now = _clock.GetUtcNow();
+            List<Session> idle;
+            var later = new List<Action>();
+            lock (_gate)
+            {
+                Sweep(now, later);
+                idle = _byId.Values.Where(s => s.Stage == Stage.Connected && now - s.LastFromHelper >= IdleLimit).ToList();
+                foreach (var s in idle) _byId.Remove(s.Id);
+            }
+            later.ForEach(Tell);
+            foreach (var s in idle)
+            {
+                const string why = "Remote assistance ended after 30 minutes with nothing from the helper.";
+                Tell(() => s.Sam.Ended(why));
+                Tell(() => s.Helper!.Ended(why));
+                Logged(s, now);
+            }
+        }
+
+        /// <summary>Whether this user is in a running session, and which side (for the keys' gate).</summary>
+        public bool IsConnected(string userId, string id) => TryConnected(userId, id, out _, out _, touch: false);
+
+        // ── Inside ──────────────────────────────────────────────────────────────────────
+
+        private bool TryConnected(string userId, string id, out Session s, out bool fromHelper, bool touch = true)
+        {
+            lock (_gate)
+            {
+                fromHelper = false;
+                if (!_byId.TryGetValue(id ?? "", out s!) || s.Stage != Stage.Connected) return false;
+                if (s.HelperUserId == userId && s.SamUserId != userId) fromHelper = true;
+                else if (s.SamUserId != userId) return false;
+                if (fromHelper && touch) s.LastFromHelper = _clock.GetUtcNow();
+                return true;
+            }
+        }
+
+        private bool TakeSend(Session s)
+        {
+            var now = _clock.GetUtcNow();
+            lock (_gate)
+            {
+                if (now - s.SendWindowStart >= SendWindow) { s.SendWindowStart = now; s.Sends = 0; }
+                if (s.Sends >= MaxSendsPerWindow) return false;
+                s.Sends++;
+                return true;
+            }
+        }
+
+        private bool TakeMove(Session s)
+        {
+            var now = _clock.GetUtcNow();
+            lock (_gate)
+            {
+                if (now - s.MoveWindowStart >= SendWindow) { s.MoveWindowStart = now; s.Moves = 0; }
+                if (s.Moves >= MaxMovesPerWindow) return false;
+                s.Moves++;
+                return true;
+            }
+        }
+
+        private void Finish(Session s, string whoEnded, bool byHelper)
+        {
+            if (s.Stage == Stage.Connected)
+            {
+                string said = $"{whoEnded} ended remote assistance.";
+                Tell(() => (byHelper ? s.Sam : s.Helper!).Ended(said));
+                Tell(() => (byHelper ? s.Helper! : s.Sam).Ended("Remote assistance ended."));
+                Logged(s, _clock.GetUtcNow());
+            }
+            else
+            {
+                if (s.Helper != null) Tell(() => s.Helper.Ended($"{s.SamName} cancelled the request."));
+                Tell(() => s.Sam.Ended("Request for help cancelled."));
+            }
+        }
+
+        private void Logged(Session s, DateTimeOffset now) =>
+            _log.LogInformation("Remote assistance {SessionId} ended: {HelperId} helped {UserId} for {Minutes:F0} minutes",
+                s.Id, s.HelperUserId, s.SamUserId, (now - s.ConnectedAt).TotalMinutes);
+
+        /// <summary>
+        /// IDs that ran out, and requests nobody answered. Called under the lock; what each side is
+        /// told goes in <paramref name="later"/>, said once the lock is let go.
+        /// </summary>
+        private void Sweep(DateTimeOffset now, List<Action> later)
+        {
+            foreach (var s in _byId.Values.ToList())
+            {
+                bool stale = (s.Stage == Stage.Waiting && now - s.Created > IdLifetime)
+                             || (s.Stage == Stage.Asking && now - s.AskedAt > AllowLifetime);
+                if (!stale) continue;
+                _byId.Remove(s.Id);
+                var helper = s.Helper;
+                string samName = s.SamName;
+                var sam = s.Sam;
+                string said = s.Stage == Stage.Asking
+                    ? "The request for help ran out before you answered."
+                    : "Your assistance ID ran out. Press Ctrl+Alt+R to get a new one.";
+                if (helper != null) later.Add(() => helper.Ended($"{samName} did not answer in time."));
+                later.Add(() => sam.Ended(said));
+            }
+            foreach (var key in _wrong.Where(kv => now - kv.Value.Start >= TimeSpan.FromMinutes(1)).Select(kv => kv.Key).ToList())
+                _wrong.Remove(key);
+        }
+
+        private bool TooManyWrong(string userId, DateTimeOffset now)
+        {
+            if (now - _wrongServer.Start < TimeSpan.FromMinutes(1) && _wrongServer.Count >= WrongIdsPerMinuteServer)
+                return true;
+            return _wrong.TryGetValue(userId, out var w) && now - w.Start < TimeSpan.FromMinutes(1)
+                   && w.Count >= WrongIdsPerMinute;
+        }
+
+        private void CountWrong(string userId, DateTimeOffset now)
+        {
+            _wrong[userId] = _wrong.TryGetValue(userId, out var w) && now - w.Start < TimeSpan.FromMinutes(1)
+                ? (w.Start, w.Count + 1)
+                : (now, 1);
+            _wrongServer = now - _wrongServer.Start < TimeSpan.FromMinutes(1)
+                ? (_wrongServer.Start, _wrongServer.Count + 1)
+                : (now, 1);
+        }
+
+        /// <summary>What a person typed or pasted, as an ID: letters and digits only, upper case.</summary>
+        public static string Normalize(string? typed) =>
+            new((typed ?? "").Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).Take(IdLength + 1).ToArray());
+
+        /// <summary>An ID as it is read out: two groups of four, letters spaced ("K 7 M 4, Q P 2 X").</summary>
+        public static string Spoken(string id) =>
+            id.Length == IdLength
+                ? string.Join(' ', id[..4].ToCharArray()) + ", " + string.Join(' ', id[4..].ToCharArray())
+                : id;
+
+        /// <summary>An ID as it is shown and copied: "K7M4-QP2X".</summary>
+        public static string Shown(string id) => id.Length == IdLength ? id[..4] + "-" + id[4..] : id;
+
+        private static string NewId()
+        {
+            Span<char> c = stackalloc char[IdLength];
+            for (int i = 0; i < IdLength; i++) c[i] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)];
+            return new string(c);
+        }
+
+        private void Tell(Action a)
+        {
+            try { a(); }
+            catch (Exception ex) { _log.LogWarning(ex, "A remote assistance side could not be told"); }
+        }
+    }
+}
+
+namespace AccessibleTrader.WebHost.Services.Sharing
+{
+    /// <summary>Once a minute: IDs that ran out, requests nobody answered, and helpers gone quiet (hosted only).</summary>
+    public sealed class RemoteAssistSweeper(RemoteAssistHub hub, ILogger<RemoteAssistSweeper> log) : BackgroundService
+    {
+        public static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            using var timer = new PeriodicTimer(Tick);
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                try { hub.Sweep(); }
+                catch (Exception ex) { log.LogWarning(ex, "Remote assistance sweep failed"); }
+            }
+        }
+    }
+}

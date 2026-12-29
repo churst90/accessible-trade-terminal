@@ -48,7 +48,10 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   switch moves the helper. A viewer's shared tab in the background keeps only the latest form and
   applies it on switching to it, saying what changed while away. (Decided while building piece 2;
   put in the design doc.)
-- [ ] Piece 3: the hubs on the server (hosted only), owner and helper checks there.
+- [x] Piece 3: the hubs on the server (hosted only), owner and helper checks there
+  (`SharedChartHub`, `RemoteAssistHub`, `RemoteAssistSweeper`; in memory until piece 4).
+- [ ] Each page's attachment to the hubs (it names the person by the server's own user id and moves
+  each call onto the page's circuit) is built with the dialogs in piece 5.
 - [ ] Piece 4: the share and update tables, limits (verified email, 20 shares, rate limit, report,
   takedown, noindex).
 - [ ] Piece 5: the dialogs (Share, Remote, Allow or Deny, End), Last changed, the update log, Copy to

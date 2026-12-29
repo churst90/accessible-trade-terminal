@@ -400,6 +400,14 @@ switch Sam's tab, and Sam switching tabs moves Cody too. A viewer's shared tab i
 keeps only the latest form and applies it on switching to it, saying what changed while away. Zoom
 and scroll are each person's own and are not sent.
 
+**As built (piece 3, 2026-12-29):** `RemoteAssistHub` and `SharedChartHub` in
+`AccessibleTrader.WebHost/Services/Sharing/`, one of each for the server, registered only when the
+service runs hosted. Every call takes the caller's user id, which the page's attachment reads from
+the server's own sign-in, and checks it against the session or share. Each form is read and cleaned
+by the hub before it is passed on. A page closing ends only the sessions that page was in, so a
+person with the terminal open twice keeps the other. Who is told what is said after the hub's lock is
+let go, and one page that fails to hear does not stop the others.
+
 Limits: one helper per session; a new ID for each request; five wrong IDs a minute per account; a log
 line per session (who connected to whom, when, how long), not what was done.
 

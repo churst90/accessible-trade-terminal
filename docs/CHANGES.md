@@ -47,6 +47,28 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
 - Caveats: nothing sends or receives these yet (the hubs are the next piece), so none of it has been
   heard. Each person's sound settings for a series (muted, volume) travel with the form for now.
   `LinkedTabFormTests` (23) run on the real store and indicator engine; 18 sabotages turned them red.
+- The relay is built into the website's terminal service, on the hosted server only (the download
+  has none of it, and no new port is opened). `SharedChartHub`: only the person who shared a chart can
+  change it, stop it or give it a new link (which ends the old one); everyone with the link gets the
+  chart as it is now, with when it last changed, and every change after; what they get is the
+  server's own cleaned copy, never the sender's text. Limits: 20 shared charts a person, 200 viewers
+  a chart, 30 changes in 10 seconds; links are 128 random bits.
+- `RemoteAssistHub`: the ID is 8 characters with no look-alikes (no 0, O, 1, I, L or U), read in two
+  groups ("K 7 M 4, Q P 2 X"), typed with or without spaces, dashes or capitals; it lasts 10 minutes
+  and one connection. Nothing passes until the person asking hears the helper's name and allows it
+  (2 minutes to answer). Then only chart forms, the cursor's bar and the helper's next or previous
+  tab pass; there is no way across for an order, a key, a setting or an alert. Someone who knows an ID
+  already in use gets nothing, and hears the same words as for a wrong ID. 5 wrong IDs a minute an
+  account (200 for the whole server), one session at a time, 30 forms in 10 seconds; either side
+  ending it, that page closing, or 30 minutes with nothing from the helper ends it. Each session is
+  logged (who, when, how long), not what was done.
+- Caveats: nothing in a page uses the hubs yet (the dialogs are a later piece), so none of it has been
+  heard or tried between two people. Both hubs keep everything in memory, so a server restart ends
+  every share and session; keeping shares is piece 4. Cursor moves and tab steps are capped at 100 in
+  10 seconds. `LinkedChartHubTests` (28) and `LinkedChartHubRegistrationTests` (2); 37 sabotages
+  turned them red. The share limit holds when pages start shares at the same moment; that test is a
+  race run 20 times, and it caught the narrowest wrong version (counting under the lock, adding just
+  after it) in 2 runs of 3.
 
 ## [2.21.0] — 2026-12-29
 
