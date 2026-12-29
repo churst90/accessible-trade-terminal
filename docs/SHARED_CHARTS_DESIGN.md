@@ -120,7 +120,7 @@ Where they appear:
 2. The viewer moves freely: their own cursor, zoom, focused pane, mutes and speech settings. None of
    that is shared or overwritten by the owner's updates.
 3. Any key that would change the chart says, instead: "Read only. This is Cody's chart. Press
-   Ctrl+Shift+C to copy it to your own charts." (Signed-out viewers hear "Sign in to copy it.")
+   Ctrl+Alt+Shift+D to copy it to your own charts." (Signed-out viewers hear "Sign in to copy it.")
 4. **Copy to my charts** makes an ordinary, editable tab in the viewer's account. It no longer
    follows the owner.
 5. A sighted visitor arriving from YouTube or a post sees the chart drawn as usual, with the owner's
@@ -462,6 +462,48 @@ advice line in text.
 **Testing before release:** NVDA with Firefox and Chrome, JAWS with Chrome, Orca with Firefox,
 VoiceOver with Safari: the modal focus, the prompt while arrowing, copy messages, read only, and the
 key echo with F2, Shift+F2 and both muted.
+
+## Build plan (2026-12-29, after the code map)
+
+The code has no tab ids, keeps only the front tab's fields live, and has one `WorkspaceStore` per
+browser session. So the two features share one mechanism, **tab sync by saved form**:
+
+- A tab carries a **link** (`TabLink` on the live state and on `TabSnapshot`, so it travels with
+  the tab through switching and closing): owner of a share, viewer of a share, or a helper's remote
+  tab. A new tab has none.
+- What crosses between people is **only a tab's saved form** (`TabConfiguration`: chart, chart type,
+  scale, indicators, drawings, pane heights), plus a bar time for the shared cursor and a key-echo
+  sentence. Never an action object, an order, a key or a setting: an order cannot travel from a
+  helper to Sam because nothing that carries one crosses. Pine and custom-script series are stripped
+  on the way in for stage 1 (the receiving side rebuilds every series from its config through
+  `RestoreSeriesFromSaved`, on its own bars).
+- The receiver diffs the incoming form against its tab and applies the difference (identity, style,
+  scale, series added, removed or changed) inside a **linked-apply scope** the store lets through,
+  then says the difference in one sentence ("Cody added RSI 14").
+- **Where it is enforced.** The real line is the server's hub: only a share's owner may publish to
+  it, only the connected helper may send to a remote session, and only a validated `TabConfiguration`
+  is accepted. The store cannot refuse by action type, because a viewer's own tab loading its bars
+  dispatches the very same actions (`SetIdentity`, series updates) that a change would.
+- **What the person hears** is decided in `CommandDispatcher`: every `SystemCommand` is filed in
+  `LinkedTabCommands` (View, ChartChange, NotOnRemote, NotOnLinked, TabSwitch) and
+  `LinkedTabTests` fails on a command filed nowhere. A **viewer** tab refuses chart changes and
+  scripts ("Read only. This is Cody's chart. Press Ctrl+Alt+Shift+D to copy it to your charts.",
+  then "Read only." for the same refusal within 10 seconds), on the Interface channel, which F2 and
+  Shift+F2 never mute. The viewer's own dashboard, alerts and settings still work there.
+- A **helper's** remote tab edits locally as usual (dialogs and speech work unchanged); after each
+  commit its saved form goes to Sam, whose tab applies it; Sam's changes come back the same way. Last
+  write wins. Orders, the dashboard, keys, settings, alerts, scripts, data and sharing are refused on
+  the remote tab, and closing it says to end the session with Ctrl+Alt+R. Next and previous tab move
+  among Sam's tabs; browsers keep Ctrl+Tab for themselves, so on the website the helper's remote
+  dialog (Ctrl+Alt+R while helping) also lists Sam's tabs to pick from.
+- The hubs (`SharedChartHub`, `RemoteAssistHub`) are WebHost singletons registered only in hosted
+  mode, with a scoped per-session attachment like `PaperAccountAttachment`.
+
+Pieces, each tested and merged to local main as it is done: (1) the link, the command
+classification and the spoken refusals (done 2026-12-29); (2) capture, diff, apply and describe; (3) the command
+allow-list; (4) the hubs and their attachments, hosted only; (5) the share and update tables and the
+limits; (6) the dialogs, keys, tab names and Go bar words (accessibility lead before and after);
+(7) the `/terminal/s/<id>` route for signed-in and signed-out viewers; (8) docs and the manual.
 
 ## Order of work
 

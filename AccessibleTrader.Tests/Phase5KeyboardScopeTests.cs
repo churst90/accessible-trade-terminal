@@ -224,6 +224,13 @@ namespace AccessibleTrader.Tests
         [InlineData(SystemCommand.RefreshData)]
         // CloseModal — global so it can fire from any focus location while a modal is open
         [InlineData(SystemCommand.CloseModal)]
+        // Shared charts and remote assistance (website): Ctrl+Alt+R must end a session from
+        // wherever focus is, and the others act on the tab, not the chart's cursor.
+        [InlineData(SystemCommand.RemoteAssist)]
+        [InlineData(SystemCommand.RemoteSwitch)]
+        [InlineData(SystemCommand.ShareChart)]
+        [InlineData(SystemCommand.SharedChartLog)]
+        [InlineData(SystemCommand.CopySharedChart)]
         // Sentinel
         [InlineData(SystemCommand.None)]
         public void GlobalCommand_DoesNotRequireFocus(SystemCommand cmd)
@@ -333,6 +340,8 @@ namespace AccessibleTrader.Tests
                 SystemCommand.ChangeProvider, SystemCommand.ChangeSymbol,
                 SystemCommand.ChangeTimeframe, SystemCommand.RefreshData,
                 SystemCommand.CloseModal,
+                SystemCommand.RemoteAssist, SystemCommand.RemoteSwitch, SystemCommand.ShareChart,
+                SystemCommand.SharedChartLog, SystemCommand.CopySharedChart,
                 // Orientation and recovery — global, like the other Alt+Shift commands: you ask
                 // "what am I looking at?" and "show everything again" from wherever you are.
                 SystemCommand.SpeakChartLayout, SystemCommand.SpeakPaneInfo,

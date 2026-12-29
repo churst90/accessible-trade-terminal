@@ -65,6 +65,13 @@ namespace AccessibleTrader.Core.Services.Input
         private readonly MarketPulse.MorningBriefService? _morningBrief;
         private readonly Feeds.FundingNowService? _fundingNow;
         private readonly DemoPolicy? _demo;
+        private readonly Sharing.ILinkedCharts? _linkedCharts;
+        // The last refusal on a linked tab and when, so a key held or pressed again says
+        // "Read only" and not the whole sentence each time.
+        private string? _lastLinkedRefusal;
+        private DateTime _lastLinkedRefusalUtc;
+        internal static readonly TimeSpan LinkedRefusalShortFor = TimeSpan.FromSeconds(10);
+        internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
         /// <summary>What a website visitor hears for a window only the desktop app has.</summary>
         public static string NotOnTheWebsite(string window) => $"{window} is not on the website. Use the desktop app for it.";
@@ -120,7 +127,8 @@ namespace AccessibleTrader.Core.Services.Input
             DemoPolicy? demo = null,
             Headlines.HeadlineNavigator? headlineNavigator = null,
             MarketPulse.MorningBriefService? morningBrief = null,
-            Feeds.FundingNowService? fundingNow = null)
+            Feeds.FundingNowService? fundingNow = null,
+            Sharing.ILinkedCharts? linkedCharts = null)
         {
             _eventBus         = eventBus;
             _navEngine        = navEngine;
@@ -146,6 +154,7 @@ namespace AccessibleTrader.Core.Services.Input
             _changeLog = changeLog;
             _morningBrief = morningBrief;
             _fundingNow = fundingNow;
+            _linkedCharts = linkedCharts;
             _demo = demo;
             _quickTrade = quickTrade;
 
@@ -255,6 +264,19 @@ namespace AccessibleTrader.Core.Services.Input
                 _store.Dispatch(new SetChartStyleAction(PriceChartStyle.Baseline, HeikinAshi: false));
         }
 
+        /// <summary>Says why a key did nothing on a linked tab: the whole sentence the first time,
+        /// "Read only" for the same refusal again within <see cref="LinkedRefusalShortFor"/>.
+        /// On the Interface channel, which neither F2 nor Shift+F2 mutes.</summary>
+        private void RefuseOnLinkedTab(string why)
+        {
+            var now = UtcNow();
+            bool repeat = why == _lastLinkedRefusal && now - _lastLinkedRefusalUtc < LinkedRefusalShortFor;
+            _lastLinkedRefusal = why;
+            _lastLinkedRefusalUtc = now;
+            string said = !repeat ? why : why.StartsWith("Read only", StringComparison.Ordinal) ? "Read only." : "Not on this tab.";
+            _eventBus.Publish(new AnnouncementEvent(said, true, Channel: SpeechChannel.Interface));
+        }
+
         private void DispatchCore(SystemCommand command, bool fromGoBar)
         {
             if (command == SystemCommand.None) return;
@@ -304,7 +326,8 @@ namespace AccessibleTrader.Core.Services.Input
                     command == SystemCommand.ToggleEventSpeech  ||  // Shift+F2 — same family
                     command == SystemCommand.ToggleEarcons      ||  // Shift+F3 — same family
                     command == SystemCommand.ToggleBraille      ||  // F4 — same family
-                    command == SystemCommand.OpenHelp;              // F1 — help is always reachable
+                    command == SystemCommand.OpenHelp           ||  // F1 — help is always reachable
+                    command == SystemCommand.RemoteAssist;          // Ctrl+Alt+R ends remote assistance from anywhere
                 if (!allowedWhileModalOpen)
                 {
                     if (IsAnchorNudgeCommand(command))
@@ -340,6 +363,25 @@ namespace AccessibleTrader.Core.Services.Input
                 if (IsAnchorNudgeCommand(command))
                     RefuseNudge("focus", "The chart does not have focus. Control Alt Shift C returns to the chart.");
                 return;
+            }
+
+            // A shared chart followed read only, or a helper's copy of someone else's chart
+            // (docs/SHARED_CHARTS_DESIGN.md). What may cross to the other person is enforced by
+            // the server's hub; this is where the person hears why a key did nothing, and where
+            // next/previous tab on a remote tab moves among the other person's tabs.
+            if (_store.State.ActiveTabLink is { } link)
+            {
+                if (link.Role == TabLinkRole.RemoteHelper && _linkedCharts != null
+                    && command is SystemCommand.SwitchTabNext or SystemCommand.SwitchTabPrev)
+                {
+                    _linkedCharts.RemoteTabStep(command == SystemCommand.SwitchTabNext ? 1 : -1);
+                    return;
+                }
+                if (Sharing.LinkedTabCommands.Refusal(command, link) is { } why)
+                {
+                    RefuseOnLinkedTab(why);
+                    return;
+                }
             }
 
             // Pane navigation — needs chart data; focus gate already handled above.
@@ -378,6 +420,27 @@ namespace AccessibleTrader.Core.Services.Input
             switch (command)
             {
                 case SystemCommand.OpenSettings: _eventBus.Publish(new OpenSettingsEvent()); return;
+                case SystemCommand.RemoteAssist:
+                case SystemCommand.RemoteSwitch:
+                case SystemCommand.ShareChart:
+                case SystemCommand.SharedChartLog:
+                case SystemCommand.CopySharedChart:
+                    if (_linkedCharts is null)
+                    {
+                        _eventBus.Publish(new AnnouncementEvent(
+                            "Sharing charts and remote assistance are on the website only.", true,
+                            Channel: SpeechChannel.Interface));
+                        return;
+                    }
+                    switch (command)
+                    {
+                        case SystemCommand.RemoteAssist: _linkedCharts.RemoteAssist(); break;
+                        case SystemCommand.RemoteSwitch: _linkedCharts.RemoteSwitch(); break;
+                        case SystemCommand.ShareChart: _linkedCharts.Share(); break;
+                        case SystemCommand.SharedChartLog: _linkedCharts.ShowLog(); break;
+                        default: _linkedCharts.CopyToMyCharts(); break;
+                    }
+                    return;
                 case SystemCommand.OpenObjectTree: _eventBus.Publish(new OpenObjectTreeEvent()); return;
                 case SystemCommand.OpenAssetDossier: _eventBus.Publish(new OpenAssetDossierEvent()); return;
                 case SystemCommand.OpenTradingDashboard: _eventBus.Publish(new OpenTradingDashboardEvent()); return;

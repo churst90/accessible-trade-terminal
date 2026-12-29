@@ -233,6 +233,9 @@ namespace AccessibleTrader.Sdk.Models
         /// <summary>The tab's <see cref="WorkspaceState.TimeBarsViewportLength"/>, so a built tab
         /// switched away from and back still returns to its candles' zoom.</summary>
         public int TimeBarsViewportLength { get; init; }
+
+        /// <summary>The tab's link when it is shared, followed or remote; null otherwise.</summary>
+        public TabLink? Link { get; init; }
     }
 
     /// <summary>
@@ -585,6 +588,13 @@ namespace AccessibleTrader.Sdk.Models
         /// <summary>One per brick in <see cref="Data"/>; empty when this is not a brick chart.</summary>
         public ImmutableArray<BrickSpan> BrickSpans { get; init; } = ImmutableArray<BrickSpan>.Empty;
 
+        /// <summary>
+        /// The front tab's link when it is shared, followed read only, or a helper's remote copy
+        /// (docs/SHARED_CHARTS_DESIGN.md); null for an ordinary tab. Per tab: it rides in the
+        /// tab's snapshot when another tab comes to the front.
+        /// </summary>
+        public TabLink? ActiveTabLink { get; init; }
+
         /// <summary>The box actually in use on a brick chart. The ATR value is FROZEN here when
         /// the chart is chosen, the symbol/timeframe first loads, or the settings change — never
         /// per tick and never on a history prepend.</summary>
@@ -833,4 +843,7 @@ namespace AccessibleTrader.Sdk.Models
     /// changed. Its focused part is clamped to the parts the focused series still has. Ignored
     /// for the active tab, whose series are <see cref="WorkspaceState.ActiveSeries"/>.</summary>
     public record ReplaceTabSeriesAction(int TabIndex, ImmutableList<ChartSeries> Series) : WorkspaceAction;
+    /// <summary>Sets or clears the front tab's link (shared, followed or remote). Dispatched by
+    /// the sharing and remote-assistance services only, never by a key.</summary>
+    public record SetTabLinkAction(TabLink? Link) : WorkspaceAction;
 }

@@ -268,7 +268,7 @@ namespace AccessibleTrader.Core.Services
                     // Announce the newly active tab identity for switch and close operations.
                     if (action is SwitchTabAction or CloseTabAction)
                     {
-                        string label = TabReducer.GetTabLabel(newState.Identity);
+                        string label = TabReducer.GetTabLabel(newState);
                         _eventBus.Publish(new AnnouncementEvent(
                             $"Tab {newState.ActiveTabIndex + 1}: {label}", true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
                     }
@@ -277,7 +277,7 @@ namespace AccessibleTrader.Core.Services
                     // can stop playback and trigger a gap-fill catch-up for the restored tab.
                     if (isTabSwitchAction)
                     {
-                        string label = TabReducer.GetTabLabel(newState.Identity);
+                        string label = TabReducer.GetTabLabel(newState);
                         _eventBus.Publish(new TabSwitchedEvent(newState.ActiveTabIndex, label));
                     }
                 }
@@ -367,6 +367,7 @@ namespace AccessibleTrader.Core.Services
 
             // ── Tabs + pane layout ───────────────────────────────────────────
             AddTabAction or CloseTabAction or SwitchTabAction or ReplaceTabSeriesAction
+                or SetTabLinkAction
                 or ResizePaneAction or SetPaneHeightRatiosAction or SetRestoredLoadAction
                 => TabReducer.Reduce(state, action),
 

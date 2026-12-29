@@ -738,6 +738,13 @@ namespace AccessibleTrader.Core.Services
             //       three-modifier N is already the focus-anywhere variant of it.
             s.Add(new(SystemCommand.ClearAllNarration,    "O", Ctrl: true, Alt: true, Shift: true));
             s.Add(new(SystemCommand.MonitoringStatus,  "M",     Ctrl: true, Alt: true, Shift: true)); // Ctrl+Alt+Shift+M: background monitoring summary
+            // Website only (docs/SHARED_CHARTS_DESIGN.md). R for [R]emote, Cody's choice over Alt+F2;
+            // the three-modifier R is its partner, between your own chart and the remote one.
+            // S [S]hares, D [D]uplicates a followed chart into your own: both were free on every head.
+            s.Add(new(SystemCommand.RemoteAssist,      "R",     Ctrl: true, Alt: true));
+            s.Add(new(SystemCommand.RemoteSwitch,      "R",     Ctrl: true, Alt: true, Shift: true));
+            s.Add(new(SystemCommand.ShareChart,        "S",     Ctrl: true, Alt: true, Shift: true));
+            s.Add(new(SystemCommand.CopySharedChart,   "D",     Ctrl: true, Alt: true, Shift: true));
 
             // ApplyProfile, not LoadProfile: this runs from inside EnsureLoaded, which already
             // holds the lock and is the thing being initialised.

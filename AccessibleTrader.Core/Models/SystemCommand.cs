@@ -377,6 +377,20 @@ namespace AccessibleTrader.Core.Models
         SnapAnchorToBar,
         /// <summary>Go bar FUND (no key): the chart's perpetual now, funding, open interest,
         /// mark against index and the day's volume, read from the venue.</summary>
-        SpeakFundingNow
+        SpeakFundingNow,
+        /// <summary>Ctrl+Alt+R (website only): open remote assistance, to ask for help or help
+        /// someone; while a session runs, end it (docs/SHARED_CHARTS_DESIGN.md).</summary>
+        RemoteAssist,
+        /// <summary>Ctrl+Alt+Shift+R (website only): switch between your own chart and the
+        /// remote one while helping someone.</summary>
+        RemoteSwitch,
+        /// <summary>Ctrl+Alt+Shift+S (website only): share this chart under a link anyone can
+        /// open, read only; on a shared chart, the link and Stop sharing.</summary>
+        ShareChart,
+        /// <summary>Go bar CHANGES (website only): who changed a shared chart, what, and when.</summary>
+        SharedChartLog,
+        /// <summary>Ctrl+Alt+Shift+D (website only): copy the shared chart you are following
+        /// into a tab of your own, which you can change.</summary>
+        CopySharedChart
     }
 }

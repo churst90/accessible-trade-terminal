@@ -21,6 +21,7 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
             CloseTabAction a        => CloseTab(state, a.TabIndex),
             SwitchTabAction a       => SwitchTab(state, a.TargetIndex),
             ReplaceTabSeriesAction a => ReplaceTabSeries(state, a.TabIndex, a.Series),
+            SetTabLinkAction a      => state with { ActiveTabLink = a.Link },
 
             // Pane layout
             ResizePaneAction a      => ResizePane(state, a.PaneName, a.Delta),
@@ -54,6 +55,9 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
         private static string TabsOpen(int count) => count == 1 ? "1 tab open" : $"{count} tabs open";
 
         public static string GetTabLabel(ChartIdentity identity) => TabLabel.For(identity);
+
+        /// <summary>The front tab's name, with whose it is when it is shared, followed or remote.</summary>
+        public static string GetTabLabel(WorkspaceState state) => TabLabel.For(state.Identity, state.ActiveTabLink);
 
         /// <summary>
         /// Captures all per-tab fields from a WorkspaceState into a frozen TabSnapshot.
@@ -99,6 +103,7 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
             Renko = s.Renko,
             BrickBoxSize = s.BrickBoxSize,
             TimeBarsViewportLength = s.TimeBarsViewportLength,
+            Link = s.ActiveTabLink,
         };
 
         /// <summary>Restores all per-tab fields from a TabSnapshot into a WorkspaceState.
@@ -142,7 +147,8 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
             RestoredLoad = snap.RestoredLoad,
             ChartStyle = snap.ChartStyle,
             ScaleMode = snap.ScaleMode,
-            IsPriceInverted = snap.IsPriceInverted
+            IsPriceInverted = snap.IsPriceInverted,
+            ActiveTabLink = snap.Link
             };
 
             if (!snap.ChartStyle.IsBrickStyle())

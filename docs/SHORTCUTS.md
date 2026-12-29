@@ -445,6 +445,20 @@ The tab switcher bar (a row of tabs just above the chart) is always visible, eve
 
 Indicator templates add no key. The toolbar's workspace group has **Save indicator template** and **Apply indicator template**; the Go bar (Alt+G) runs them as `TPLS` (save) and `TPL` (apply — `TPL name` applies that template directly, without the list).
 
+
+### Sharing charts and remote assistance (website)
+
+On the website, signed in. A shared chart is a link anyone can open to follow your chart, read only. Remote assistance lets someone you choose change your chart while you both listen; they can never trade, open your dashboard or change your settings.
+
+| Key | Action |
+|-----|--------|
+| Ctrl+Alt+R | Remote assistance: ask for help or help someone; while a session runs, end it (works from inside any dialog) |
+| Ctrl+Alt+Shift+R | While helping someone: switch between your own chart and the remote one |
+| Ctrl+Alt+Shift+S | Share this chart under a link, or, on a shared chart, show the link and Stop sharing |
+| Ctrl+Alt+Shift+D | Copy a shared chart you are following into a tab of your own, which you can change |
+
+The Go bar (Alt+G) runs them as `REMOTE`, `SWAP`, `SHARE` and `COPYTAB`; `SHARELOG` says who changed a shared chart, what, and when. In the download these say they are on the website only.
+
 ---
 
 ## Drawing Tools — Sequential Anchoring

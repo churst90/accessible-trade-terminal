@@ -27,6 +27,28 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+## Shared charts and remote assistance (Cody, 2026-12-29: "I'd like both to be built at the same time")
+
+Website only, signed in, both at once; design and build plan in
+[SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md). Cody's answers: no pause or resume for now; a helper
+moves between all of Sam's tabs; set a display name first; Share opens a dialog with the link to copy,
+anyone can open it and follow live, with a last changed time; the relay is part of the website's
+server only, never in the downloads. Nothing pushed or live until Cody says.
+
+- [x] Piece 1 (2026-12-29): the tab's link (shared, read only or remote) kept through switching and
+  closing and said in its name; every key filed for linked tabs (`LinkedTabCommands`, guarded by
+  `LinkedTabTests`); spoken refusals; keys Ctrl+Alt+R, Ctrl+Alt+Shift+R, Ctrl+Alt+Shift+S,
+  Ctrl+Alt+Shift+D and Go bar REMOTE, SWAP, SHARE, SHARELOG, COPYTAB (the download says they are on
+  the website only). 10 sabotages red.
+- [ ] Piece 2: capture a tab's saved form, diff, apply on the other side, say the difference.
+- [ ] Piece 3: the hubs on the server (hosted only), owner and helper checks there.
+- [ ] Piece 4: the share and update tables, limits (verified email, 20 shares, rate limit, report,
+  takedown, noindex).
+- [ ] Piece 5: the dialogs (Share, Remote, Allow or Deny, End), Last changed, the update log, Copy to
+  my charts; accessibility lead before and after.
+- [ ] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers.
+- [ ] Piece 7: manual and CHANGES; Cody to hear it.
+
 ## 2.21.0 release leftovers (2026-12-29)
 
 - [x] The Mac app's 2.21.0 build landed on the sixth try (18:02 UTC); checked and the download page's pin
@@ -803,20 +825,8 @@ needed: "don't worry about the custom scripts on the hosted vps".
   (`SettingsModal.SettingsTabs`, `SettingsRegistry.IsAvailable("s-braille-enabled")`) because a Dot Pad
   could never be on the server's machine; with the Linux driver it can be, in Full mode, so F4 is
   today the only switch there. A UI change: needs the accessibility lead's review. Not started.
-- [ ] **Request remote assistance** (Cody, 2026-12-29): someone asking for help gives a helper an ID,
-  the helper connects with Ctrl+Alt+R and drives their chart, Ctrl+Alt+Shift+R switches between the
-  two charts. Website first, both signed in, never any order (live or paper). Design in
-  [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md), "Remote assistance"; open questions 6 to 9 there.
-  Not started. A UI change: needs the accessibility lead's review.
-- [ ] **Shared charts** (Cody, 2026-11-22: "share charts only you can change", "for later"). Design in
-  [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md), on Cody's answers: **live** (his edits reach
-  viewers in real time, the viewer's tab named "..., Cody's chart, read only"), **anyone can share**,
-  every share read-only to all but its owner, **link-only**. Second round (11-22) answered with
-  recommendations to confirm (question 5 in that file): one or several picked tabs, never the
-  session; chart notes saved with the tab; optional sign-in from the app, never for keys; shares open
-  in the app from a pasted link with no account. **Cody accepted all of these on 2026-11-22** ("I
-  like your additions"); the design file says so. Stage 0 (chart notes, an Account tab in Settings
-  that explains itself) is useful on its own. Not started.
+- [ ] **Request remote assistance** and **Shared charts**: being built, see the section near the top,
+  "Shared charts and remote assistance".
 - [x] **Invert chart on `I`**: built 2026-11-22, see CHANGES and "To hear". Left out on purpose:
   the picture the AI analyst is sent stays upright (it is read as the market, not as the screen);
   templates do not carry it (it is a way of looking at one tab, not a

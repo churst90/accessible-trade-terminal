@@ -130,13 +130,18 @@
     private string ActiveLabel()
     {
         var id = Store.State.Identity;
-        return string.IsNullOrEmpty(id.Symbol) ? "New Tab" : $"{id.Symbol} {id.Timeframe}";
+        return WithLink(string.IsNullOrEmpty(id.Symbol) ? "New Tab" : $"{id.Symbol} {id.Timeframe}", Store.State.ActiveTabLink);
     }
 
     private string SnapshotLabel(AccessibleTrader.Sdk.Models.TabSnapshot snap)
     {
-        return string.IsNullOrEmpty(snap.Identity.Symbol) ? "New Tab" : $"{snap.Identity.Symbol} {snap.Identity.Timeframe}";
+        return WithLink(string.IsNullOrEmpty(snap.Identity.Symbol) ? "New Tab" : $"{snap.Identity.Symbol} {snap.Identity.Timeframe}", snap.Link);
     }
+
+    // A shared, followed or remote tab says whose chart it is in its name, on screen and to a
+    // screen reader alike (docs/SHARED_CHARTS_DESIGN.md).
+    private static string WithLink(string label, AccessibleTrader.Sdk.Models.TabLink? link) =>
+        link is null ? label : $"{label}, {AccessibleTrader.Core.Services.Workspace.TabLabel.LinkSuffix(link)}";
 
     private void OnKeyDown(KeyboardEventArgs e)
     {

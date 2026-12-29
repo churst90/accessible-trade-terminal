@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Shared charts and remote assistance, being built (website only; not live)
+
+Cody, 2026-12-29: "I'd like both to be built at the same time ... website only". Design and build plan
+in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
+
+- A tab can carry a link: your own chart shared under a link, someone else's shared chart followed read
+  only, or the chart of someone you are helping. The link stays with its own tab as you switch and close
+  tabs, and the tab's name says whose it is, on screen and when you switch to it ("BTCUSDT 1h on Binance,
+  Cody's chart, read only"; "..., Sam's chart, remote"; "..., shared").
+- On a read-only tab, a key that would change the chart says "Read only. This is Cody's chart. Press
+  Ctrl+Alt+Shift+D to copy it to your charts.", then only "Read only." for the same key within 10
+  seconds. Reading, moving, zooming, playing and your own speech settings all work. Your own dashboard,
+  alerts and settings still open there. Scripts cannot be added to it.
+- On a remote tab, chart changes are allowed; orders, the dashboard, API keys, settings, alerts,
+  scripts, your data and sharing are refused, and closing it says to end the session with Ctrl+Alt+R.
+  Next and previous tab move among the other person's tabs.
+- New keys: Ctrl+Alt+R (remote assistance; ends a session from anywhere, even inside a dialog),
+  Ctrl+Alt+Shift+R (your chart or the remote one), Ctrl+Alt+Shift+S (share), Ctrl+Alt+Shift+D (copy to
+  my charts); Go bar REMOTE, SWAP, SHARE, SHARELOG and COPYTAB. In F1 Help and `SHORTCUTS.md`. The
+  dialogs behind them come in a later piece; the download says they are on the website only.
+- Caveats: every `SystemCommand` is filed in `LinkedTabCommands`, and `LinkedTabTests` fails on one
+  filed nowhere. This is what you hear, not the safety line: the server's hub is what will refuse a
+  change from anyone but the owner or the connected helper (a later piece). 10 sabotages turned the
+  tests red (filing, a money key moved to View, the snapshot and restore of the link, the spoken tab
+  name, the gate, the 10-second shortening, Ctrl+Alt+R under a dialog, the channel, the tab bar name).
+
 ## [2.21.0] — 2026-12-29
 
 Cody, 2026-12-29: "update the website so it is current, cut a new release if it requires one, push". The
