@@ -259,12 +259,11 @@ if (hostMode == HostMode.Hosted)
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.LeaderboardPublisher>>()));
 
-    // GATED 2026-09-11 (Cody): the hosted terminal is paper-only, and alerts evaluated after the
-    // browser closes are not useful there. DemoPolicy.AllowBackgroundAlerts is false for every
-    // mode but Full, so this never registers today; it stays behind the policy rather than being
-    // deleted so a future hosted tier can turn it back on in one place. The Web Push plumbing
-    // above stays: the owner's password-reset notification rides it.
-    if (demoPolicy.AllowBackgroundAlerts)
+    // Alerts while away. GATED off 2026-09-11 (Cody) when the website was paper-only; back on
+    // 2026-12-29 ("revert the decision made earlier for alerts"): the server keeps watching a
+    // signed-in account's alerts after its browser closes, once the address is confirmed, and
+    // emails what fires (AlertEmail:PerDay a day, default 10). DemoPolicy.AllowHostedAlertsWhileAway.
+    if (demoPolicy.AllowHostedAlertsWhileAway)
     {
         builder.Services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(sp =>
             new AccessibleTrader.WebHost.Services.HostedAlertMonitor(
@@ -272,7 +271,14 @@ if (hostMode == HostMode.Hosted)
                 sp.GetRequiredService<DemoPolicy>(),
                 usersRoot,
                 sp.GetRequiredService<ILogger<AccessibleTrader.WebHost.Services.HostedAlertMonitor>>(),
-                sp.GetRequiredService<AccessibleTrader.WebHost.Services.Push.HostedWebPushSender>()));
+                sp.GetRequiredService<AccessibleTrader.WebHost.Services.Push.HostedWebPushSender>(),
+                new AccessibleTrader.WebHost.Services.HostedAlertMonitor.AwayDelivery(
+                    sp.GetService<AccessibleTrader.WebHost.Account.AwayAlertMailer>(),
+                    sp.GetService<AccessibleTrader.WebHost.Account.AlertStopLinks>(),
+                    sp.GetKeyedService<AccessibleTrader.Sdk.Services.RateLimiter>(AccessibleTrader.WebHost.Services.MarketsStocksService.BudgetKey),
+                    Math.Max(0, builder.Configuration.GetValue<int?>(AccessibleTrader.WebHost.Services.HostedAlertMonitor.AwayDelivery.TwelveDataPerDayKey)
+                        ?? AccessibleTrader.WebHost.Services.HostedAlertMonitor.AwayDelivery.DefaultTwelveDataPerDay),
+                    sp.GetRequiredService<TimeProvider>())));
     }
 }
 

@@ -5523,14 +5523,20 @@ how a Bitcoin alert lands in your #btc Discord channel while a gold alert lands 
 it was created on and only evaluates there, so a BTC alert does not fire against
 whatever chart happens to be on screen (choose "any symbol" if you do want that).
 
-On the **website**, alerts run only while your browser has the chart open.
-Alerts are not checked on the server and there are no browser notifications on the hosted
-site: it is a paper-only terminal, and an alert that arrives after you have closed the browser
-is not something you can act on there. Email, Telegram and webhook delivery all still work, from your open browser,
-as does everything else in the Delivery settings panel.
+On the **website**, your alerts keep working after you close the browser once you are signed in
+and have confirmed your email address (your account page has a "Confirm your email address"
+section). The site checks your charts about once a minute (stock charts every 5 minutes while the
+US market is open, hourly while it is shut) and emails you what fired: everything one check
+finds goes in one email, up to 10 emails a day, and each alert in it has a link that turns that
+alert off. Guests' alerts, and alerts on an account whose address is not confirmed yet, work while
+the chart is open. The alerts dialog (Alt+J), Delivery settings, "While you are away" says which
+applies to you. There, "Keep watching my alerts after I close the browser" (checked to start with)
+turns the whole thing off and on; while it is checked, "Email me what happens while I am away" turns
+the emails off, and two buttons turn browser notifications on and off for that browser. When the server
+cannot watch an alert without the chart open, the dialog says so as you add it.
 
-If you want alerts that keep working with the browser closed, that is the **local web
-host** on your own machine — see the chapter *Monitoring When You Are Not Looking*. While
+On your own computer, the **local web host** keeps alerts working with the browser closed
+without an account: see the chapter *Monitoring When You Are Not Looking*. While
 a browser is connected, the in-session pipeline owns the alerts it can see and the
 background monitor takes the rest, so an alert on a symbol with no tab open is watched
 either way; the monitor reports and never acts.

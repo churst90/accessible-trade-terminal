@@ -1,9 +1,11 @@
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Alerts;
 using AccessibleTrader.Core.Services.ChangeLog;
+using AccessibleTrader.Core.Services.MarketsBrief;
 using AccessibleTrader.Sdk.Alerts;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.WebHost.Account;
+using Microsoft.AspNetCore.Identity;
 
 namespace AccessibleTrader.WebHost.Services
 {
@@ -31,10 +33,25 @@ namespace AccessibleTrader.WebHost.Services
     /// server-seeded (users cannot add keys), so one data service serves all.
     /// Users can opt out via the "alerts.serverSide" setting (default ON — a
     /// saved alert IS the opt-in; this just honors it when the tab is closed).
+    ///
+    /// <para>
+    /// <b>Back on, 2026-12-29 (Cody): "revert the decision made earlier for alerts".</b> Gated
+    /// off on 2026-09-11 when the website was paper-only; it now runs for signed-in accounts
+    /// whose email address is confirmed (<see cref="AwayAlertsEligibility"/>), reads every price
+    /// since its last look rather than two closes (<see cref="AwayPriceWindow"/>), looks at
+    /// stocks every 5 minutes inside the server's one Twelve Data budget, and emails what fired
+    /// through the site's relay with a daily limit (<see cref="AwayAlertMailer"/>).
+    /// </para>
     /// </summary>
     public sealed class HostedAlertMonitor : BackgroundService
     {
-        public const string SettingKey = "alerts.serverSide";
+        public const string SettingKey = SettingsKeys.ServerSideAlerts;
+        /// <summary>Email what fires while away (default on once the address is confirmed).</summary>
+        public const string EmailSettingKey = SettingsKeys.AwayAlertEmail;
+        public const string TwelveDataProvider = "Twelve Data";
+        /// <summary>How often a stock chart is looked at: Twelve Data's 800 a day are shared with the stocks pages.</summary>
+        public static readonly TimeSpan StockLookOpen = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan StockLookClosed = TimeSpan.FromMinutes(60);
         public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
         private static readonly TimeSpan ChannelTimeout = TimeSpan.FromSeconds(30);
 
@@ -55,19 +72,57 @@ namespace AccessibleTrader.WebHost.Services
         private readonly Dictionary<string, DateTime> _newestSeen = new(StringComparer.OrdinalIgnoreCase);
         private readonly VenueSettling _settling = new();
 
+        private readonly AwayDelivery _away;
+        private readonly AwayPriceWindow _window = new();
+        // When each stock chart was last fetched, for the 5-minute cadence.
+        private readonly Dictionary<string, DateTime> _lastFetched = new(StringComparer.OrdinalIgnoreCase);
+        private string _twelveDataDay = "";
+        private int _twelveDataUsed;
+        private bool _twelveDataWarned;
+
+        /// <summary>What the monitor needs to reach a user who is away. All optional, for the tests.</summary>
+        public sealed record AwayDelivery(
+            AwayAlertMailer? Mailer = null,
+            AlertStopLinks? StopLinks = null,
+            AccessibleTrader.Sdk.Services.RateLimiter? TwelveDataBudget = null,
+            int TwelveDataPerDay = AwayDelivery.DefaultTwelveDataPerDay,
+            TimeProvider? Time = null)
+        {
+            /// <summary>Of the key's 800 a day: the stocks pages take about 270 on a busy day.</summary>
+            public const int DefaultTwelveDataPerDay = 200;
+            public const string TwelveDataPerDayKey = "HostedAlerts:TwelveDataPerDay";
+        }
+
         public HostedAlertMonitor(
             IServiceScopeFactory scopes,
             Core.Services.DemoPolicy demo,
             string usersRoot,
             ILogger<HostedAlertMonitor> logger,
-            Push.HostedWebPushSender? push = null)
+            Push.HostedWebPushSender? push = null,
+            AwayDelivery? away = null)
         {
             _scopes = scopes;
             _demo = demo;
             _usersRoot = usersRoot;
             _logger = logger;
             _push = push;
+            _away = away ?? new AwayDelivery();
         }
+
+        /// <summary>Tests only: bars for a watch (and the number asked for) instead of a venue.</summary>
+        internal Func<LocalBackgroundMonitor.Watch, int, Task<List<Ohlcv>?>>? FetchForTests { get; init; }
+
+        private DateTime Now => (_away.Time ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+
+        /// <summary>One chart's look this poll: its bars, and the price window since the last look.</summary>
+        internal sealed record ChartLook(List<Ohlcv>? Bars, (Ohlcv Previous, Ohlcv Newest)? Window)
+        {
+            /// <summary>Not looked at this poll (a stock chart between its looks): skipped quietly.</summary>
+            internal static readonly ChartLook NotThisTime = new(new List<Ohlcv>(), null);
+        }
+
+        private static string ChartKey((string Provider, string Symbol, string Timeframe, string Market) c) =>
+            $"{c.Provider}|{c.Market}|{c.Symbol}|{c.Timeframe}";
 
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
@@ -96,9 +151,13 @@ namespace AccessibleTrader.WebHost.Services
             // server-seeded and identical for every user.
             using var dataScope = _scopes.CreateScope();
             var data = dataScope.ServiceProvider.GetRequiredService<IDataService>();
-            await data.InitializeAsync(dataScope.ServiceProvider.GetRequiredService<IPluginLoaderService>());
-            await data.ConfigureStoredKeyProvidersAsync();
-            var barsCache = new Dictionary<(string Provider, string Symbol, string Timeframe, string Market), List<Ohlcv>?>();
+            if (FetchForTests == null)
+            {
+                await data.InitializeAsync(dataScope.ServiceProvider.GetRequiredService<IPluginLoaderService>());
+                await data.ConfigureStoredKeyProvidersAsync();
+            }
+            var barsCache = new Dictionary<(string Provider, string Symbol, string Timeframe, string Market), ChartLook>();
+            var outbox = new Dictionary<string, Outgoing>(StringComparer.Ordinal);
 
             foreach (var userKey in userKeys)
             {
@@ -121,7 +180,7 @@ namespace AccessibleTrader.WebHost.Services
 
                 try
                 {
-                    await EvaluateUserAsync(userKey, data, barsCache, onScreen, ct);
+                    await EvaluateUserAsync(userKey, data, barsCache, onScreen, outbox, ct);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
@@ -129,6 +188,8 @@ namespace AccessibleTrader.WebHost.Services
                     _logger.LogWarning(ex, "Hosted alert evaluation failed for user {User}.", userKey);
                 }
             }
+
+            await SendOutboxAsync(outbox, ct);
 
             // Users deleted between polls must not pin evaluator state forever.
             foreach (var stale in _evaluators.Keys.Where(k => !userKeys.Contains(k)).ToList())
@@ -157,11 +218,31 @@ namespace AccessibleTrader.WebHost.Services
                 string.Join("; ", unwatchable.Select(u => $"'{u.Alert.Name}' — {u.Reason}")));
         }
 
+        /// <summary>What one user is to be emailed after this poll.</summary>
+        internal sealed record Outgoing(string Email, List<AwayNotice> Notices);
+
+        private async Task SendOutboxAsync(Dictionary<string, Outgoing> outbox, CancellationToken ct)
+        {
+            if (_away.Mailer is not { } mailer) return;
+            foreach (var (userKey, mail) in outbox)
+            {
+                if (mail.Notices.Count == 0) continue;
+                try
+                {
+                    var result = await mailer.SendAsync(Path.Combine(_usersRoot, userKey), mail.Email, mail.Notices, ct);
+                    _logger.LogInformation("Away email for {User}: {Result} ({Count} item(s)).", userKey, result, mail.Notices.Count);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { _logger.LogWarning(ex, "Away email failed for {User}.", userKey); }
+            }
+        }
+
         private async Task EvaluateUserAsync(
             string userKey,
             IDataService data,
-            Dictionary<(string, string, string, string), List<Ohlcv>?> barsCache,
+            Dictionary<(string Provider, string Symbol, string Timeframe, string Market), ChartLook> barsCache,
             IReadOnlySet<string> onScreenSymbols,
+            Dictionary<string, Outgoing> outbox,
             CancellationToken ct)
         {
             using var scope = _scopes.CreateScope();
@@ -172,7 +253,15 @@ namespace AccessibleTrader.WebHost.Services
             current.Set(userKey);
 
             var settings = scope.ServiceProvider.GetRequiredService<ISettingsManager>();
-            if (!(settings.GetSetting(SettingKey)?.ToObject<bool>() ?? true)) return;
+            bool serverSideOn = settings.GetSetting(SettingKey)?.ToObject<bool>() ?? true;
+            if (!serverSideOn) return;
+
+            // Signed-in accounts with a confirmed address only (AwayAlertsEligibility). Guests'
+            // folders are not under users/, so they never reach here.
+            var users = scope.ServiceProvider.GetService<UserManager<AppUser>>();
+            var user = users == null ? null : await users.FindByIdAsync(userKey);
+            if (AwayAlertsEligibility.WhyNot(user, serverSideOn) != null) return;
+            bool emailOn = settings.GetSetting(EmailSettingKey)?.ToObject<bool>() ?? true;
 
             // This user's Alt+U log. The scope's path service already points at their folder,
             // so the entry lands in the same change-log.json their circuit writes.
@@ -189,7 +278,11 @@ namespace AccessibleTrader.WebHost.Services
             {
                 evaluator = new AlertEvaluator(
                     new AccessibleTrader.Core.Services.Accessibility.SdkCandlePatternAnalyzer(),
-                    new AccessibleTrader.Core.Services.Accessibility.IndicatorContextAnalyzer());
+                    new AccessibleTrader.Core.Services.Accessibility.IndicatorContextAnalyzer())
+                {
+                    // Price crossings read the window's high and low: see AwayPriceWindow.
+                    CrossingsReadTheRange = true,
+                };
                 _evaluators[userKey] = evaluator;
             }
 
@@ -209,12 +302,12 @@ namespace AccessibleTrader.WebHost.Services
                 // Market is part of the key: two users watching one symbol on
                 // different sub-types (Spot vs Futures) must not share a fetch.
                 var key = (watch.Provider, watch.Symbol, watch.Timeframe, watch.Market);
-                if (!barsCache.TryGetValue(key, out var bars))
+                if (!barsCache.TryGetValue(key, out var look))
                 {
-                    bars = await FetchBarsAsync(data, watch, ct);
-                    if (HasComparableBars(bars)) bars = SetAsideIfUnsettled(key, bars!);
-                    barsCache[key] = bars; // nulls cached too — one failed fetch per poll, not per user
+                    look = await LookAtChartAsync(data, watch, key, ct);
+                    barsCache[key] = look; // failures cached too: one failed fetch per poll, not per user
                 }
+                var bars = look.Bars;
 
                 // A dead feed is reported, not just skipped.
                 //
@@ -234,9 +327,15 @@ namespace AccessibleTrader.WebHost.Services
                 if (!HasComparableBars(bars)) continue;
 
                 var state = WorkspaceState.Initial with { SymbolDisplayName = watch.Symbol };
-                var fired = evaluator.EvaluateAlerts(
-                    mine, state, bars[^1], bars[^2],
-                    new Dictionary<string, double>()).ToList();
+                var fired = new List<AlertFired>();
+                // Price crossings and touches read every price since the last look; patterns,
+                // direction changes and the rest read the real bars.
+                var plain = mine.Where(a => !AwayPriceWindow.ReadsTheWindow(a)).ToList();
+                var windowed = mine.Where(AwayPriceWindow.ReadsTheWindow).ToList();
+                if (plain.Count > 0)
+                    fired.AddRange(evaluator.EvaluateAlerts(plain, state, bars[^1], bars[^2], new Dictionary<string, double>()));
+                if (windowed.Count > 0 && look.Window is { } window)
+                    fired.AddRange(evaluator.EvaluateAlerts(windowed, state, window.Newest, window.Previous, new Dictionary<string, double>()));
 
                 foreach (var f in fired)
                 {
@@ -260,8 +359,81 @@ namespace AccessibleTrader.WebHost.Services
                         catch (OperationCanceledException) { throw; }
                         catch (Exception ex) { _logger.LogWarning(ex, "Web Push fan-out failed for {User}.", userKey); }
                     }
+
+                    if (emailOn && !string.IsNullOrWhiteSpace(user!.Email))
+                    {
+                        if (!outbox.TryGetValue(userKey, out var mail))
+                            outbox[userKey] = mail = new Outgoing(user.Email, new List<AwayNotice>());
+                        mail.Notices.Add(new AwayNotice(f.SpeechText, StopLink: _away.StopLinks?.LinkFor(userKey, f.Definition.Id)));
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// Fetches one chart for this poll, or decides not to: a stock chart is looked at every
+        /// <see cref="StockLookOpen"/> while the market is open and every <see cref="StockLookClosed"/>
+        /// while it is shut, waits its turn in the server's one Twelve Data budget, and stops for
+        /// the day at <see cref="AwayDelivery.TwelveDataPerDay"/>. Enough bars are asked for to
+        /// cover every bar since the last look, so a slow look misses no price.
+        /// </summary>
+        private async Task<ChartLook> LookAtChartAsync(
+            IDataService data, LocalBackgroundMonitor.Watch watch,
+            (string Provider, string Symbol, string Timeframe, string Market) key, CancellationToken ct)
+        {
+            string chart = ChartKey(key);
+            var now = Now;
+            if (IsTwelveData(watch.Provider))
+            {
+                DateTime? last = _lastFetched.TryGetValue(chart, out var lf) ? lf : null;
+                if (!StockLookDue(last, now, MarketsMarketPages.StocksRegularOpen(now))) return ChartLook.NotThisTime;
+                if (!SpendTwelveData(now)) return ChartLook.NotThisTime;
+                _lastFetched[chart] = now;
+                if (_away.TwelveDataBudget is { } budget) await budget.WaitAsync(ct);
+            }
+
+            var since = _window.LastBarSeen(chart) is { } seen ? now - seen : (TimeSpan?)null;
+            var bars = await FetchBarsAsync(data, watch, BarsToFetch(since, watch.Timeframe), ct);
+            if (bars == null) return new ChartLook(null, null);
+            if (!HasComparableBars(bars)) return new ChartLook(bars, null);
+            bars = SetAsideIfUnsettled(key, bars);
+            if (!HasComparableBars(bars)) return new ChartLook(bars, null);
+            return new ChartLook(bars, _window.Look(chart, bars));
+        }
+
+        internal static bool IsTwelveData(string provider) =>
+            string.Equals(provider, TwelveDataProvider, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Whether a stock chart is due a look. Pure.</summary>
+        internal static bool StockLookDue(DateTime? lastFetched, DateTime now, bool marketOpen) =>
+            lastFetched is not { } last || now - last >= (marketOpen ? StockLookOpen : StockLookClosed);
+
+        /// <summary>
+        /// Bars to ask for: every bar since the one the last look was inside, plus two. Three on a
+        /// first look (as before), at most thirty. Pure.
+        /// </summary>
+        internal static int BarsToFetch(TimeSpan? sinceLastBarSeen, string timeframe)
+        {
+            long ms = TimeframeUtility.ToMilliseconds(timeframe);
+            if (sinceLastBarSeen is not { } since || ms <= 0 || since <= TimeSpan.Zero) return 3;
+            double bars = Math.Ceiling(since.TotalMilliseconds / ms) + 2;
+            return (int)Math.Clamp(bars, 3, 30);
+        }
+
+        /// <summary>Counts one Twelve Data request against today's allowance; false once it is spent.</summary>
+        internal bool SpendTwelveData(DateTime now)
+        {
+            string day = now.ToString("yyyy-MM-dd");
+            if (day != _twelveDataDay) { _twelveDataDay = day; _twelveDataUsed = 0; _twelveDataWarned = false; }
+            if (_twelveDataUsed >= _away.TwelveDataPerDay)
+            {
+                if (!_twelveDataWarned)
+                    _logger.LogWarning("Stock alerts reached today's {Limit} Twelve Data requests; stock charts wait until midnight UTC.", _away.TwelveDataPerDay);
+                _twelveDataWarned = true;
+                return false;
+            }
+            _twelveDataUsed++;
+            return true;
         }
 
         /// <summary>
@@ -342,15 +514,16 @@ namespace AccessibleTrader.WebHost.Services
             => _deadFeeds.NoteRecovery((userKey, symbol));
 
         private async Task<List<Ohlcv>?> FetchBarsAsync(
-            IDataService data, LocalBackgroundMonitor.Watch watch, CancellationToken ct)
+            IDataService data, LocalBackgroundMonitor.Watch watch, int limit, CancellationToken ct)
         {
+            if (FetchForTests != null) return await FetchForTests(watch, limit);
             try
             {
                 var provider = await data.GetProviderAsync(watch.Provider);
                 if (provider == null) return null;
                 // A timeframe the venue does not serve is built the way the chart builds it.
                 return await BackgroundBarFetch.FetchAsync(
-                    provider, new ResamplerService(), watch.Market, watch.Symbol, watch.Timeframe, 3);
+                    provider, new ResamplerService(), watch.Market, watch.Symbol, watch.Timeframe, limit);
             }
             catch (Exception ex)
             {

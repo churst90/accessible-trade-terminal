@@ -39,26 +39,64 @@
 
 <div class="alert-delivery-settings">
 
-    @* GATED 2026-09-11 (Cody): on the paper-only hosted terminal, alerts that arrive after the
-       browser closes are not useful, so neither is the panel that subscribes to them.
-       DemoPolicy.AllowBackgroundAlerts is false on hosted, so this does not render there today;
-       the markup stays so a future hosted tier can turn it back on in one place. *@
-    @if (Demo.IsHosted && Demo.AllowBackgroundAlerts)
+    @* ── While you are away (the website) ─────────────────────────
+       Back on 2026-12-29 (Cody, "revert the decision made earlier for alerts"): the website
+       keeps watching a signed-in account's alerts after the browser closes, once its email
+       address is confirmed, and emails what fires (HostedAlertMonitor, AwayAlertMailer). This
+       panel says which of those is true for the person reading it, in the words the monitor
+       uses (AwayAlertsEligibility), and holds the two switches: keep watching (the old
+       alerts.serverSide, which until now had no control while "turned off in your settings"
+       pointed at it), and the emails. Browser
+       notifications are offered only where the server is watching: they come from the same
+       monitor, so for anyone else the button would subscribe to nothing. *@
+    @if (Demo.IsHosted && Demo.AllowHostedAlertsWhileAway && _away != null)
     {
-        @* ── Browser notifications (hosted Web Push) ─────────────── *@
         <fieldset style="border:1px solid var(--border-color); padding:12px 16px; margin-bottom:16px;">
-            <legend style="font-weight:700; color:var(--text-on-surface); padding:0 6px;">Browser notifications</legend>
-            <div class="modal-row">
-                <span style="flex:1;">
-                    Push your alerts to this browser as system notifications —
-                    they arrive even with the terminal tab closed, as long as
-                    the browser itself is running.
-                </span>
-            </div>
-            <div class="modal-row">
-                <button type="button" @onclick="EnableWebPush">Enable on this browser</button>
-                <button type="button" @onclick="DisableWebPush">Disable on this browser</button>
-            </div>
+            <legend style="font-weight:700; color:var(--text-on-surface); padding:0 6px;">While you are away</legend>
+            @if (!_away.AccountReady)
+            {
+                <p style="margin:0 0 8px;">Your alerts work while the terminal is open. @_away.WhyNot</p>
+                @if (_away.Email != null)
+                {
+                    <p style="margin:0;"><a href="account/manage#confirm-address">Go to your account page to confirm your email address</a></p>
+                }
+            }
+            else
+            {
+                <div class="modal-row">
+                    <label for="s-away-watch">Keep watching my alerts after I close the browser</label>
+                    <input id="s-away-watch" type="checkbox"
+                           aria-describedby="s-away-watch-hint"
+                           checked="@_away.WatchOn"
+                           @onchange="OnAwayWatchChanged" />
+                </div>
+                <p id="s-away-watch-hint" style="margin:-8px 0 12px; color:var(--text-muted); font-size:0.9em;">
+                    With the browser closed, the website still checks your alerts every minute (stocks every 5 minutes while the market is open). The email and browser notification choices appear here once this is checked. Uncheck this and your alerts work only while the terminal is open.
+                </p>
+            }
+            @if (_away.AccountReady && _away.WatchOn)
+            {
+                <div class="modal-row">
+                    <label for="s-away-email">Email me what happens while I am away</label>
+                    <input id="s-away-email" type="checkbox"
+                           aria-describedby="s-away-email-hint"
+                           checked="@_away.EmailsOn"
+                           @onchange="OnAwayEmailChanged" />
+                </div>
+                <p id="s-away-email-hint" style="margin:-8px 0 12px; color:var(--text-muted); font-size:0.9em;">
+                    @(_away.CanEmail
+                        ? $"Alerts that fire, paper orders that fill, and liquidations, sent to {_away.Email}. Everything found at one check goes in one email, up to {_away.EmailsPerDay} emails a day. A liquidation is always sent."
+                        : "Email is not set up on this website at the moment, so nothing is emailed. Browser notifications still work.")
+                </p>
+                <p id="s-away-push" style="margin:0 0 8px;">
+                    Browser notifications: your alerts as system notifications on this
+                    browser, even with the terminal tab closed, as long as the browser is running.
+                </p>
+                <div class="modal-row">
+                    <button type="button" aria-describedby="s-away-push" @onclick="EnableWebPush">Enable notifications on this browser</button>
+                    <button type="button" aria-describedby="s-away-push" @onclick="DisableWebPush">Disable notifications on this browser</button>
+                </div>
+            }
         </fieldset>
     }
 
@@ -415,6 +453,33 @@
     };
 
     protected override void OnInitialized() => Load();
+
+    // The website's alerts-while-away status; null on the desktop, where no such service exists.
+    private AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus? _away;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Services.GetService(typeof(AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway))
+            is AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway away)
+            _away = await away.StatusAsync();
+    }
+
+    private void OnAwayWatchChanged(ChangeEventArgs e)
+    {
+        if (_away == null || e.Value is not bool on) return;
+        _away = _away with { WatchOn = on };
+        Settings.SetSetting(SettingsKeys.ServerSideAlerts, Newtonsoft.Json.Linq.JToken.FromObject(on));
+        App.Save();
+    }
+
+    private void OnAwayEmailChanged(ChangeEventArgs e)
+    {
+        if (_away == null || e.Value is not bool on) return;
+        _away = _away with { EmailsOn = on };
+        Settings.SetSetting(SettingsKeys.AwayAlertEmail, Newtonsoft.Json.Linq.JToken.FromObject(on));
+        // The checkbox says its own new state, like every other box in this panel.
+        App.Save();
+    }
 
     /// <summary>
     /// Pulls every channel's configuration fresh from settings. Called on construction, which

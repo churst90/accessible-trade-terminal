@@ -41,6 +41,17 @@ the browser closed (see the User Manual). Both are gated to `HostMode.Full` and
 are **never** active under `--accounts` — a hosted server has no
 local user at the box and stays headless.
 
+**Hosted mode: alerts while away** (since 2026-12-29). A hosted server runs its own alert
+monitor (`HostedAlertMonitor`, `DemoPolicy.AllowHostedAlertsWhileAway`) for signed-in accounts
+whose email address is confirmed, and emails what fires through the account relay (the same
+`IAccountEmailSender` as sign-up mail; with no relay set up nothing is emailed). Settings:
+
+| Key | Default | What it does |
+|---|---|---|
+| `AlertEmail:PerDay` | 10 | Alert emails per account per UTC day. Everything one check finds is one email. Liquidations are always sent. |
+| `HostedAlerts:TwelveDataPerDay` | 200 | Twelve Data requests the alert monitor may spend a day, inside the server's one Twelve Data budget. `0` stops stock alerts while away. |
+| `Accounts:PublicBaseUrl` | `https://accessibletrader.com/terminal` | The address put in emailed links (confirmation, stop this alert). |
+
 ## Prerequisites
 
 - **.NET 10 runtime** (or publish self-contained, below — then no runtime needed).

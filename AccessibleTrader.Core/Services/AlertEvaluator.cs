@@ -61,6 +61,16 @@ namespace AccessibleTrader.Core.Services
             _conditionEvaluator = conditionEvaluator;
         }
 
+        /// <summary>
+        /// Whether a price or candle crossing counts the newest bar's high and low, not only its
+        /// close. Off on the chart, where every tick is evaluated and the close IS the price. On
+        /// for the hosted monitor, which looks once a minute and hands in a bar spanning every
+        /// price since its last look (<c>AwayPriceWindow</c>): a run through the level and back
+        /// between two looks is still a crossing, and it is the one a person away from the
+        /// screen most needs told about. Fixed levels only; a line's value is per bar.
+        /// </summary>
+        public bool CrossingsReadTheRange { get; set; }
+
         /// <summary>Raised when an alert rule throws during evaluation — the
         /// consumer decides how loudly to surface it (the orchestrator speaks the
         /// first failure per alert and journals it).</summary>
@@ -317,10 +327,14 @@ namespace AccessibleTrader.Core.Services
             }
 
             bool known = !double.IsNaN(prevValue) && !double.IsNaN(prevLevel);
+            bool range = CrossingsReadTheRange && lineName == null
+                         && alert.Target is AlertTarget.Price or AlertTarget.Candle;
             bool triggered = alert.Condition switch
             {
-                AlertCondition.CrossesAbove   => known && prevValue < prevLevel && currentValue >= level,
-                AlertCondition.CrossesBelow   => known && prevValue > prevLevel && currentValue <= level,
+                AlertCondition.CrossesAbove   => known && prevValue < prevLevel
+                                                 && (currentValue >= level || (range && newBar.High >= level)),
+                AlertCondition.CrossesBelow   => known && prevValue > prevLevel
+                                                 && (currentValue <= level || (range && newBar.Low <= level)),
                 AlertCondition.Touches        => alert.Target == AlertTarget.Indicator
                                                      // A value has no range: it touches by reaching or crossing, either way.
                                                      ? known && ((prevValue < prevLevel && currentValue >= level)

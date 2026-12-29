@@ -4,6 +4,60 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Website: alerts keep working after the browser closes, and email you, 2026-12-29 (not released, not heard)
+
+Cody, 2026-12-29: "Yes, revert the decision made earlier for alerts. Yes on the stock alerts. I'd say 10
+emails a day or maybe even 5 emails a day and in browser alerts I don't think should be capped ... and yes
+confirm email before creating alerts". This reverses the 2026-09-11 gate that kept the hosted site's
+server-side monitor off.
+
+- **Confirm your email address.** Sign-up mails a confirmation link; the account page has a "Confirm your
+  email address" section with a resend button (once per 5 minutes) until it is done. The link lands on
+  `/account/confirmaddress`: GET only checks it (mail scanners fetch links), POST confirms. Sign-in never
+  waits for it. Read as: confirmation gates the server watching and the emails, NOT making an alert. Alerts
+  set in the browser work for everyone, guests included, while the page is open.
+- **Who is watched while away** (`AwayAlertsEligibility`): a signed-in account with a confirmed address that has
+  not unchecked "Keep watching my alerts after I close the browser". That checkbox is the older
+  `alerts.serverSide` setting (default on), which until now had no control at all while the "turned off"
+  message pointed at it. Guests' folders are not under `users/`, so the monitor never sees them. The alerts dialog says once per visit, after the first alert is added, why that
+  account is not watched ("Confirm your email address on your account page to keep your alerts working after
+  you close the browser."); Delivery settings has a "While you are away" group that says the same, or offers
+  the keep-watching checkbox and, while it is checked, the email checkbox and the browser notification
+  buttons (removed, not disabled, while watching is off, as the accessibility lead advised).
+- **The monitor is on for the hosted site** (`DemoPolicy.AllowHostedAlertsWhileAway`, Hosted only; the
+  desktop's own monitor stays desktop-only).
+- **Email** (`AwayAlertMailer`): everything one look found goes in ONE email per account, each alert with a
+  "To stop this alert, open:" link. Limit `AlertEmail:PerDay`, default 10 a day per account (UTC days). The
+  email that reaches it says it is the last today; later ones are counted, and the next email says how many
+  were held back and points to the change log (Alt+U). Browser notifications and the change log are not
+  limited. The count lives in the account's folder (`alert-email-count.json`), so a restart does not reset
+  it. A failed send is not counted. Bodies and addresses are never logged.
+- **The stop link** (`/account/stopalert`): signed, lasts 30 days, names one alert of one account. GET shows
+  the alert and a "Turn off this alert" button; POST turns it off. No sign-in needed: the link is the proof.
+- **Stock alerts** (Twelve Data): looked at every 5 minutes while the US market is open, hourly while it is
+  shut, at most `HostedAlerts:TwelveDataPerDay` requests a day (default 200), and the monitor now waits on
+  the server's one Twelve Data budget (it used to bypass it).
+- **Defect fixed: a crossing at a bar boundary was never seen.** The monitor compared the newest bar's close
+  with the last bar's close. When the last look saw the forming bar under the level and that bar then closed
+  over it, the next look compared two bars both over the level: no crossing, no alert. A spike through the
+  level and back inside one look was missed the same way. Price and candle crossings and touches now read
+  the price as it stood at the last look against every high and low traded since (`AwayPriceWindow`, and
+  `AlertEvaluator.CrossingsReadTheRange`, on only in this monitor). Indicator, line and pattern alerts read
+  the real bars as before.
+
+Tests: `AwayAlertsUnitTests` (19) and `AwayAlertsIntegrationTests` (the real monitor loop over two real
+accounts with made-up bars: only the confirmed account is mailed; the email's stop link turns the alert off
+on POST and not on GET; a bad link says so), plus `AccountConfirmAddressTests`. Sabotages: 32 of 32 went red and were restored. They cover: the window (an old extreme counted again, closed bars ignored, stepping backwards, line alerts reading the window), the evaluator range option (ignored, or on everywhere), the email limit (off by one, no liquidation bypass, a failed send counted, the held count never cleared, the day never resetting, no "last email today" line), stocks (open and shut on the same cadence, bars not clamped, the Twelve Data allowance never spent or never reset), an unconfirmed account watched, an unsigned stop token accepted, and end to end (windowed alerts reading plain bars, no confirmation gate, the GET stopping the alert, the POST not saving), plus the accessibility fixes (the away note never said, interrupting, or tacked back onto "Alert added"; the stop page heading fixed at "Alert stopped"), and the keep-watching checkbox (shown to an unconfirmed account, writing the email key, the email checkbox kept with watching off, the choice not saved, any signed-in account counted as ready, the checkbox not linked to its hint). Two of them first stayed green and needed a test: an old high counted again, and a hand-written, unsigned stop token. The accessibility lead reviewed the dialog, the settings group, the stop page and the email: nothing critical; its five fixes are in. A second review covered the keep-watching checkbox: removing the dependent controls is right, and its hint now says they appear once it is checked and says "Uncheck" rather than "Clear" (the email footer too).
+
+Caveats:
+- Nothing here has been heard, and no real email has gone out from it.
+- After a server restart the first look at each chart reads the last two bars, as before the window, so an
+  alert can fire again for a crossing it already reported.
+- A browser with the terminal open keeps its own copy of the alerts and can save it over a stop link's
+  change; the stop page says to check the alert there.
+- "Only once" alerts are not built.
+- The capability manifest changes, so the deploy script's terminal caps md5 (`f5b61b9a`) will not match.
+
 ### Website: the audio tour removed, 2026-12-28 (live 2026-12-29 02:23 UTC)
 
 Cody, 2026-12-28: "remove the 3 minute audio tour I don't like it". In the website copy

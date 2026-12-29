@@ -27,6 +27,21 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+## Website alerts while away (Cody, 2026-12-29; built, not released, not heard)
+
+Alerts keep working after the browser closes for signed-in accounts with a confirmed address, and email
+what fired (10 a day by default, one email per check). What was built and its caveats are in CHANGES.
+- [ ] **Paper fills and liquidations by email** (Cody, 2026-12-29: "I want liquidation notices and limit
+  fills to be sent to the user by email as well"): in progress, next commit.
+- [ ] To hear and see: the "Confirm your email address" section and email, an alert email arriving with the
+  browser closed, its stop link, the "While you are away" group in Delivery settings, the note after the
+  first alert is added, the day's last email saying so.
+- [ ] After a restart the first look at a chart reads the last two bars, so an alert can fire again for a
+  crossing already reported. Fix: keep `AwayPriceWindow`'s last look on disk.
+- [ ] A browser with the terminal open can save its own copy of the alerts over a stop link's change.
+- [ ] "Only once" alerts (fire, then turn off) are not built.
+- [ ] At the release: the deploy script's terminal caps md5 (`f5b61b9a`) changes; check the new one.
+
 ## Updater (shipped in 2.19.0 on 2026-12-25; heard as far as 2.19.0 can show it)
 
 Cody, 2026-12-24: check the website once an hour; a chime when an update is found, whether the browser is open or not; open: an update window with a Download update button; browser closed: a desktop notification; an Updates tab in Settings that downloads, installs and relaunches. Every desktop download installs itself, signed and checksummed. Design and decisions: `docs/UPDATER_DESIGN.md`.
@@ -1684,7 +1699,6 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
 ### [2026-07-22] — My Data: CSV import (Wave 2 CSV item SHIPPED) (status unclear, check)
 - [ ] Windows tray VERIFY — MAUI head close-to-tray (H.NotifyIcon.Maui 2.3.0, (archive 20700)
-- [ ] Hosted server-side alerts + Web Push — evaluate saved alerts server-side (archive 20714)
 - [ ] xlsx import — future; needs a spreadsheet-parsing dependency. The (archive 20718)
 
 ### Mute-tier redesign (the F-key row) (~2-3d total, ship as one coherent change) (status unclear, check)

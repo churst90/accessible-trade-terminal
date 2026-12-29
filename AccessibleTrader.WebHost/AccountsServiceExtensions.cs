@@ -151,6 +151,9 @@ namespace AccessibleTrader.WebHost
             services.AddSingleton<IAccountEmailSender, SmtpAccountEmailSender>();
             services.AddSingleton<PasswordResetEmailThrottle>();
             services.AddSingleton<AccountEmailConfirmation>();
+            services.AddSingleton<AwayAlertMailer>();
+            services.AddSingleton<AlertStopLinks>();
+            services.AddScoped<AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway, HostedAlertsWhileAway>();
 
             return services;
         }

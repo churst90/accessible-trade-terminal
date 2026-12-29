@@ -179,6 +179,95 @@ public class AlertDeliverySettingsTests
         Assert.Contains("spoken aloud instead", cut.Markup);
     }
 
+    // ── While you are away (the website, 2026-12-29) ─────────────────────────
+
+    private sealed class FixedAway : AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway
+    {
+        private readonly AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus _status;
+        public FixedAway(AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus status) => _status = status;
+        public Task<AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus> StatusAsync() => Task.FromResult(_status);
+        public Task<string?> NoteOnceAsync() => Task.FromResult<string?>(null);
+    }
+
+    private static BlazorTestHarness HostedWith(AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus status)
+    {
+        var h = new BlazorTestHarness();
+        h.Ctx.Services.AddSingleton(new DemoPolicy(HostMode.Hosted));
+        h.Ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway>(new FixedAway(status));
+        return h;
+    }
+
+    [Fact]
+    public async Task Away_an_unconfirmed_account_is_told_why_and_offered_no_switches()
+    {
+        const string why = "Confirm your email address on your account page to keep your alerts working after you close the browser.";
+        using var h = HostedWith(new(why, "someone@example.test", true, true, 10, AccountReady: false));
+        var cut = await OpenDeliveryPanel(h);
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains(why, cut.Markup);
+            Assert.Contains("Go to your account page to confirm your email address", cut.Markup);
+            Assert.Empty(cut.FindAll("#s-away-watch"));
+            Assert.Empty(cut.FindAll("#s-away-email"));
+        });
+    }
+
+    [Fact]
+    public async Task Away_a_confirmed_account_can_turn_watching_off_and_the_email_switch_goes_with_it()
+    {
+        // "Turned off in Delivery settings" was said for months with no control behind it; this
+        // is that control, and it writes the key the monitor reads.
+        using var h = HostedWith(new(null, "someone@example.test", true, true, 10, AccountReady: true, WatchOn: true));
+        var cut = await OpenDeliveryPanel(h);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.True(cut.Find("#s-away-watch").HasAttribute("checked"));
+            Assert.Equal("s-away-watch-hint", cut.Find("#s-away-watch").GetAttribute("aria-describedby"));
+            cut.Find("#s-away-email");
+        });
+
+        await cut.InvokeAsync(() => cut.Find("#s-away-watch").Change(false));
+
+        cut.WaitForAssertion(() =>
+        {
+            h.SettingsManager.Received().SetSetting(SettingsKeys.ServerSideAlerts,
+                Arg.Is<JToken>(t => t.Type == JTokenType.Boolean && !(bool)t));
+            h.SettingsManager.Received().SaveSettings();
+            Assert.Empty(cut.FindAll("#s-away-email"));
+            Assert.Empty(cut.FindAll("#s-away-push"));
+        });
+    }
+
+    [Fact]
+    public async Task Away_the_email_switch_writes_its_key()
+    {
+        using var h = HostedWith(new(null, "someone@example.test", true, true, 10, AccountReady: true, WatchOn: true));
+        var cut = await OpenDeliveryPanel(h);
+        cut.WaitForAssertion(() => Assert.Contains("up to 10 emails a day", cut.Find("#s-away-email-hint").TextContent));
+
+        await cut.InvokeAsync(() => cut.Find("#s-away-email").Change(false));
+
+        cut.WaitForAssertion(() =>
+        {
+            h.SettingsManager.Received().SetSetting(SettingsKeys.AwayAlertEmail,
+                Arg.Is<JToken>(t => t.Type == JTokenType.Boolean && !(bool)t));
+            h.SettingsManager.DidNotReceive().SetSetting(SettingsKeys.ServerSideAlerts, Arg.Any<JToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Away_a_confirmed_account_with_watching_off_sees_the_switch_cleared_and_nothing_else()
+    {
+        using var h = HostedWith(new("Watching is off.", "someone@example.test", true, true, 10, AccountReady: true, WatchOn: false));
+        var cut = await OpenDeliveryPanel(h);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.False(cut.Find("#s-away-watch").HasAttribute("checked"));
+            Assert.Empty(cut.FindAll("#s-away-email"));
+        });
+    }
+
     [Fact]
     public async Task TickingTheNotificationSwitch_WritesItsKeyImmediately()
     {

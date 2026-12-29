@@ -7,6 +7,7 @@
 @inject IWorkspaceStore Store
 @inject ISettingsManager Settings
 @inject DemoPolicy Demo
+@inject IServiceProvider ServiceProvider
 
 @if (_isVisible)
 {
@@ -980,7 +981,7 @@
         _activeAlerts = AlertOrchestrator.GetAlerts().ToList();
     }
 
-    private void AddAlert()
+    private async Task AddAlert()
     {
         if (string.IsNullOrWhiteSpace(_newAlertName)) return;
 
@@ -1054,9 +1055,20 @@
         // On a host with no background alerts at all (the paper-only hosted terminal), the
         // caveat would describe a monitor that does not exist there — so it is not said.
         // Against THIS chart's series: a point-of-control alert needs a profile on it.
+        // The website's monitor (back on 2026-12-29) evaluates against a blank chart, so it
+        // keeps the stricter "without a chart" list; the desktop's reads the open tab's series.
         var unwatchableReason = Demo.AllowBackgroundAlerts
             ? AccessibleTrader.Core.Services.Alerts.BackgroundWatchability.WhyUnwatchable(
                 def, Store.State.ActiveSeries.Select(s => s.Config))
+            : Demo.AllowHostedAlertsWhileAway
+            ? AccessibleTrader.Core.Services.Alerts.BackgroundWatchability.WhyUnwatchableWithoutAChart(def)
+            : null;
+        // Once a session: a guest or an unconfirmed address hears why the alert stops when the
+        // browser closes, with the way to change that, and is not told again on every alert.
+        string? awayNote = unwatchableReason == null && Demo.AllowHostedAlertsWhileAway
+            && ServiceProvider.GetService(typeof(AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway))
+               is AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway away
+            ? await away.NoteOnceAsync()
             : null;
         // Says what the alert WILL DO, not only that it exists: "Alert Big move added: BTC/USD
         // price touches SMA 50." The form is filled in by ear, and this sentence is the one
@@ -1067,10 +1079,15 @@
         if (line?.Price != null)
             added += $" It stays at {AlertDescriptions.FormatForSpeech(line.Price.Value)} if the {SeriesLabel(line.Series)} is moved.";
         EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
-            unwatchableReason == null
-                ? added
-                : $"{added} It works while this chart is open, but background " +
-                  $"and server-side monitoring cannot watch it: {unwatchableReason}.", Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+            unwatchableReason != null
+                ? $"{added} It works while this chart is open, but background " +
+                  $"and server-side monitoring cannot watch it: {unwatchableReason}."
+                : added, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        // The once-per-visit "why not watched while away" note is its own utterance, queued after
+        // the confirmation: tacked onto it, a key press cut it off before it was heard.
+        if (unwatchableReason == null && awayNote != null)
+            EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, awayNote, Interrupt: false,
+                Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
         _newAlertName = "";
         // The typed number has been used; the next alert starts from the live reading again.
         _thresholdTyped = false;

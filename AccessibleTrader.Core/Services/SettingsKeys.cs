@@ -308,6 +308,13 @@ namespace AccessibleTrader.Core.Services
         // an InvalidCastException. This class is string keys and nothing else.
         public const string NotifyUnseenEvents = "notifications.unseen";
 
+        // The website's alerts while away (HostedAlertMonitor), 2026-12-29. Both default ON,
+        // and the defaults live where they are read: this class is string keys only (see above).
+        // ServerSideAlerts: keep watching my alerts after the browser closes.
+        public const string ServerSideAlerts = "alerts.serverSide";
+        // AwayAlertEmail: email me what fires (and what fills) while I am away.
+        public const string AwayAlertEmail = "alerts.email.away";
+
         // Retired 2026-09-11. Read ONLY by NotificationPolicy, and only when the new key is
         // absent, so a user who had deliberately turned all three OFF is not switched back on
         // by the new default. Nothing writes them.

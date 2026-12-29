@@ -1,0 +1,56 @@
+@page "/account/stopalert"
+@model AccessibleTrader.WebHost.Pages.Account.StopAlertModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Stop an alert";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title auth-error="@(!string.IsNullOrEmpty(Model.Error))">@Model.Heading - Accessible Trade Terminal</title>
+    <link rel="stylesheet" href="~/auth.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/icons/favicon-32.png" />
+</head>
+<body>
+    <header class="auth-header">
+        <a href="/" aria-label="Accessible Trade Terminal home">
+            <img class="mark" src="~/icons/icon-192.png" alt="" aria-hidden="true" />
+            <span>Accessible Trade Terminal</span>
+        </a>
+    </header>
+    <main role="main" class="auth-wrap">
+        <div class="auth-card">
+            <h1>@Model.Heading</h1>
+
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="auth-error" auth-announce role="alert" aria-live="assertive">@Model.Error</div>
+            }
+            @if (!string.IsNullOrEmpty(Model.Status))
+            {
+                <div class="auth-note" auth-announce role="status" aria-live="polite">@Model.Status</div>
+            }
+
+            @if (Model.CanStop)
+            {
+                <p id="stop-what">
+                    Turn off the alert <strong>@Model.AlertName</strong>? It stops firing and stops
+                    emailing you. You can turn it back on in the terminal's alerts dialog (Alt+J).
+                </p>
+                <form method="post">
+                    <input asp-for="T" type="hidden" />
+                    <button class="auth-btn" type="submit" aria-describedby="stop-what">Turn off this alert</button>
+                </form>
+            }
+
+            <p class="auth-alt">
+                <a href="@Url.Content("~/account/manage")">Your account</a> ·
+                <a href="@Url.Content("~/")">Open the terminal</a>
+            </p>
+        </div>
+    </main>
+</body>
+</html>

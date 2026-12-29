@@ -59,14 +59,15 @@ public class AlertsModalSimpleFormTests
     /// <param name="noIndicators">A chart with bars and nothing on it.</param>
     /// <param name="lastClose">The last close, when the test needs a sub-cent price.</param>
     private static (TestContext ctx, StubAlertOrchestrator orch, IEventBus bus) BuildContext(
-        out IWorkspaceStore store, bool noIndicators = false, double? lastClose = null, ChartSeries? drawing = null)
+        out IWorkspaceStore store, bool noIndicators = false, double? lastClose = null, ChartSeries? drawing = null,
+        HostMode mode = HostMode.Full)
     {
         var ctx = new TestContext();
         var orch = new StubAlertOrchestrator();
         IEventBus bus = new EventBus();
         ctx.Services.AddSingleton<IAlertOrchestrator>(orch);
         ctx.Services.AddSingleton(bus);
-        ctx.Services.AddSingleton(new DemoPolicy(HostMode.Full));
+        ctx.Services.AddSingleton(new DemoPolicy(mode));
 
         var bars = Enumerable.Range(0, 10)
             .Select(i => new Ohlcv(T0.AddHours(i), 64_000 + i, 64_300 + i, 63_900 + i, 64_241.5 + i, 10))
@@ -379,6 +380,47 @@ public class AlertsModalSimpleFormTests
             Assert.Single(orch.Added);
             Assert.Contains(spoken, m => m == "Alert Up added: BTC/USD price crosses above 64,250.");
         });
+    }
+
+    private sealed class GuestAway : AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway
+    {
+        private bool _said;
+        public Task<AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus> StatusAsync() =>
+            Task.FromResult(new AccessibleTrader.Core.Services.Alerts.AlertsWhileAwayStatus(Note, null, false, true, 10));
+        public Task<string?> NoteOnceAsync() { var first = !_said; _said = true; return Task.FromResult(first ? Note : null); }
+        public const string Note = "Sign in to keep your alerts working after you close the browser.";
+    }
+
+    [Fact]
+    public void On_the_website_a_guest_hears_why_alerts_stop_with_the_browser_once_as_its_own_queued_sentence()
+    {
+        // Accessibility review 2026-12-29: tacked onto the long "Alert added" sentence, the note
+        // was cut off by the next key press. It is its own utterance, queued (not interrupting)
+        // after the confirmation, and only on the first alert of the visit.
+        var (ctx, orch, bus) = BuildContext(out _, mode: HostMode.Hosted);
+        ctx.Services.AddSingleton<AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway>(new GuestAway());
+        var spoken = new List<FeedbackRequestEvent>();
+        bus.Subscribe<FeedbackRequestEvent>(e => { if (e.Message != null) spoken.Add(e); });
+        var cut = Open(ctx, bus);
+        cut.Find("input#alert-name").Change("Up");
+        cut.Find("input#alert-threshold").Change("64250");
+        cut.Find("button[aria-label='Add alert']").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(orch.Added);
+            int added = spoken.FindIndex(e => e.Message == "Alert Up added: BTC/USD price crosses above 64,250.");
+            int note = spoken.FindIndex(e => e.Message == GuestAway.Note);
+            Assert.True(added >= 0, "the confirmation was not said on its own");
+            Assert.True(note > added, "the note was not said after the confirmation");
+            Assert.False(spoken[note].Interrupt);
+        });
+
+        cut.Find("input#alert-name").Change("Up again");
+        cut.Find("input#alert-threshold").Change("64300");
+        cut.Find("button[aria-label='Add alert']").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, orch.Added.Count));
+        Assert.Single(spoken, e => e.Message!.Contains("Sign in to keep"));
     }
 
     [Fact]
