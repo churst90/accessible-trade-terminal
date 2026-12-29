@@ -23,6 +23,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         void CursorArrived(DateTime barTimeUtc);
         /// <summary>To the person helped: the helper asked for the next (+1) or previous (-1) tab.</summary>
         void TabStepAsked(int delta);
+        /// <summary>To the helper: the other side's chart tabs by name, the one in front, and the last
+        /// tab choice (<see cref="RemoteAssistHub.TabGo"/>) that side has answered.</summary>
+        void TabsArrived(IReadOnlyList<string> names, int front, int answered) { }
+        /// <summary>To the person helped: the helper chose tab <paramref name="index"/>, which they saw
+        /// named <paramref name="name"/>; <paramref name="choice"/> counts the helper's choices.</summary>
+        void TabGoAsked(int index, string name, int choice) { }
         /// <summary>The session is over, and the sentence that says why.</summary>
         void Ended(string why);
     }
@@ -259,6 +265,38 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (!TryConnected(userId, id, out var s, out bool fromHelper) || !TakeMove(s)) return false;
             var other = fromHelper ? s.Sam : s.Helper!;
             Tell(() => other.CursorArrived(barTimeUtc));
+            return true;
+        }
+
+        /// <summary>The most tabs a list from Sam carries, and the most characters a tab's name keeps.</summary>
+        public const int MaxTabs = 50;
+        public const int MaxTabName = 60;
+
+        /// <summary>
+        /// Sam's chart tabs, for the helper's tab bar (Ctrl+Alt+Shift+T on Sam's chart): each tab's
+        /// name, the one in front, and the helper's last choice Sam has answered. Names only: a tab's
+        /// chart crosses only when it comes to the front, as the form <see cref="Send"/> carries.
+        /// </summary>
+        public bool Tabs(string samUserId, string id, IReadOnlyList<string> names, int front, int answered)
+        {
+            if (!TryConnected(samUserId, id, out var s, out bool fromHelper) || fromHelper) return false;
+            if (names.Count == 0 || names.Count > MaxTabs || front < 0 || front >= names.Count) return false;
+            var clean = names.Select(n => LinkedTabForm.Plain(n, MaxTabName)).ToList();
+            Tell(() => s.Helper!.TabsArrived(clean, front, answered));
+            return true;
+        }
+
+        /// <summary>
+        /// The helper chose one of Sam's tabs by number. The name they saw goes with it, so Sam's side
+        /// brings that tab up only if it is still that chart: a tab Sam closed or opened in between
+        /// never brings up a different one.
+        /// </summary>
+        public bool TabGo(string helperUserId, string id, int index, string name, int choice)
+        {
+            if (!TryConnected(helperUserId, id, out var s, out bool fromHelper) || !fromHelper) return false;
+            if (index < 0 || index >= MaxTabs || !TakeMove(s)) return false;
+            string named = LinkedTabForm.Plain(name, MaxTabName);
+            Tell(() => s.Sam.TabGoAsked(index, named, choice));
             return true;
         }
 

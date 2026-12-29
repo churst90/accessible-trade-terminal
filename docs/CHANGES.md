@@ -4,6 +4,58 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Remote assistance: the helper's tab bar lists the other person's tabs, 2026-12-29 (website; not live, not heard)
+
+Cody: "the remote person should do ctrl alt shift t then press the number of the tab they want or
+use the arrows. ctrl tab of course will not work which is why we made the tab bar functionality, so
+that should work? if not, why?" It did not: the tab bar listed only the helper's own tabs, and the
+other person's tab list never reached the helper's page; only the Go bar's `TABN`/`TABP` crossed.
+
+- The person helped sends their tab names and the tab in front to the helper (on connecting, on
+  each change, and with each answer). The hub takes them from that person only, at most 50 tabs,
+  names cleaned and cut at 60 characters.
+- On the remote tab, Ctrl+Alt+Shift+T's tab bar lists those tabs under a "Sam's tabs" caption with a
+  dashed border, and says "Sam's tabs. Tab 2 of 4 selected." A number from 1 to 9, the arrows (they
+  wrap), Home, End or a click bring that tab up on their screen; the bar shows the choice at once.
+  Insert and Delete: "Only Sam can open or close their tabs." Escape: back to the helper's own
+  chart, then "Back to your tabs." There are no close or new-tab buttons on their tabs.
+- A choice carries the tab's name: if that tab closed before the choice arrived, nothing else comes
+  up and the helper hears "Tab 3 is no longer open. Sam's tabs updated." A list sent before the
+  choice is answered never undoes the choice on the helper's bar. If they close the tab the helper
+  is on: "Sam closed a tab. Now on tab 1: BTCUSDT 1h." Other changes to their tabs are not said.
+- The bar is a new element (ids `rm-tab-N`) when it changes between the helper's tabs and theirs,
+  so a screen reader never keeps the old tab count; if focus was on it, it is put back.
+- Tests: hub (`Only_sam_sends_tab_names_and_only_the_helper_chooses_one`), 4 attachment tests (the
+  list and a number bringing a tab up, a stale choice, a list sent before the choice was answered,
+  a closed tab said and other changes not), 9 `TabBarTests` with 17 cases (names, ids, caption, no
+  close or + buttons, keys leaving the helper's own tabs alone, wrap, click, refusal, Escape, the
+  announcement, every message with and without a name) and the real tabs' names
+  (`LinkedTabSurfaceSpeechTests`).
+- Accessibility lead, after the build: no blockers. Fixed: without the other person's name, four
+  messages read " has only 4 tabs." or "Someone's tabs updated."; every message and the caption now
+  come from `RemoteTabList` and say "They have only 4 tabs." and "Their tabs" alike. The bar has a
+  transparent 2 px border always, coloured and dashed only for their tabs, so nothing moves when it
+  changes over. Left for hearing: whether the focus move plus "Sam's tabs. Tab 2 of 4 selected."
+  reads too long in NVDA or JAWS (if so, drop the key hint and keep the announcement), and the
+  border's contrast in the light and high-contrast themes.
+- Sabotage: 37 of 39 red (hub sides, caps, cleaning and index; the list never sent, not sent on
+  connect, the answer not sent or not counted; a choice ignoring the name or never moving; the list
+  shown off the remote tab; the choice not shown at once; range and same-tab checks; an older
+  list taken; stale and closed tabs not said, or every change said; names without roles or blank
+  behind; the bar never remote, keeping its own ids, with no caption, letting keys reach the
+  helper's own tabs, off by one, not wrapping, End past the end, Insert not refused, Escape not
+  switching or interrupting, no announcement, no redraw, a click asking nothing, close or new-tab
+  buttons on their tabs). Two needed stronger tests first: "an older list taken" (a gate now holds
+  the other page so the old list arrives between the choice and its answer) and "keys reach the
+  helper's own tabs" (the bUnit store now has tabs to change). Two are equivalent: the list is
+  never set on the helped person's page, so checking `_helping` again changes nothing; and a list
+  left from an ended session is replaced by the one sent the moment the next session connects.
+  After the review: 7 of 7 more red (each no-name message and the caption, and either side using
+  its own wording again).
+- Caveats: not heard with a screen reader. The focus put back after the bar changes over is not
+  tested (bUnit has no focus); the number row reaches only tabs 1 to 9. Up to 50 tabs and 60
+  characters of each name cross.
+
 ### Shared charts: the link belongs to its tab, 2026-12-29 (website; not live, not heard)
 
 Cody: "the link should be tied to the tab ... if the tab or workspace go away then yes the link

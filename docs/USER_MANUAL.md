@@ -6910,11 +6910,20 @@ Press Ctrl+Alt+R to end it at any time." The helper hears "Connected to Sam (…
 in a new tab. Press Ctrl+Alt+Shift+R to switch between your chart and theirs. Press Ctrl+Alt+R to
 end it." That new tab is named "Sam's chart, remote". Changes go both ways as you make them, each
 said in one sentence. On the remote tab the helper can change the chart, and nothing else: orders,
-the dashboard, API keys, settings, alerts, scripts, My Data and sharing all say no. To move through
-the other person's tabs, type `TABN` (next) or `TABP` (previous) in the Go bar on the remote tab:
-their own tab moves, they hear its name, and the remote tab shows it. (Ctrl+Tab does the same in
-principle, but the browser keeps that key for itself.) **Ctrl+Alt+Shift+R** (Go bar `SWAP`) moves
-the helper between their own chart and the remote one.
+the dashboard, API keys, settings, alerts, scripts, My Data and sharing all say no.
+
+**Moving through their tabs.** On the remote tab, press **Ctrl+Alt+Shift+T** as you would for your
+own tabs (Ctrl+Tab is the browser's). The tab bar now lists the other person's tabs, captioned
+"Sam's tabs" and drawn with a dashed border, and you hear "Sam's tabs. Tab 2 of 4 selected." Press
+a number from 1 to 9, or the arrow keys, Home or End: that tab comes to the front on their screen,
+they hear its name, and the remote tab shows its chart. Each tab is named by its symbol and time
+frame ("Tab 3: ETHUSDT 4h"), with ", shared" or ", read only" when it is. Insert and Delete say
+"Only Sam can open or close their tabs." Escape takes you back to your own chart, and the bar is
+yours again. If the tab you chose closed just before your key reached them, nothing else comes up:
+you hear "Tab 3 is no longer open. Sam's tabs updated." If they close the tab you are on, you hear
+"Sam closed a tab. Now on tab 1: BTCUSDT 1h." The Go bar's `TABN` (next) and `TABP` (previous) on
+the remote tab still work too. **Ctrl+Alt+Shift+R** (Go bar `SWAP`) moves the helper between their
+own chart and the remote one.
 
 A "Remote assistance with Sam (…4b2c)." region sits above the tabs on both sides, with an **End
 remote assistance** button. Ctrl+Alt+R ends it from anywhere, even inside a dialog: it opens on

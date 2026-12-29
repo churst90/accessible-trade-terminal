@@ -675,6 +675,23 @@ should no longer work."
 - Starting, stopping or renewing a share saves the session at once, so a reload a moment later
   finds the share on its tab.
 
+### The helper's tab bar (Cody, 2026-12-29)
+
+Cody: "the remote person should do ctrl alt shift t then press the number of the tab they want or
+use the arrows."
+
+- `RemoteAssistHub.Tabs` (from the person helped only): their tab names, the front index and the
+  last choice answered, to the helper's `TabsArrived`. `RemoteAssistHub.TabGo` (from the helper
+  only, taking a move like `TabStep`): an index, the name the helper saw, and a choice number, to
+  the person's `TabGoAsked`, which brings that tab up only if its name still matches.
+- `ILinkedTabSurface.Names()`: "SYMBOL timeframe", "New Tab", plus ", shared" or ", read only".
+- `ILinkedChartsPanel.RemoteTabs` is the list while the helper's front tab is the remote one;
+  `RemoteTabGo(index)` chooses. `TabBar.razor` renders it in place of the helper's own tabs.
+- Accessibility lead rules (before): same element and key, a fresh element when the mode changes
+  with focus kept, a visible caption naming whose tabs, hints in `aria-describedby`, no close or +
+  buttons, Insert/Delete refused by name, Escape back to the helper's own tabs, a closed tab said
+  only when it was the one the helper was on, and a border so it is not told by colour alone.
+
 ## Build plan (2026-12-29, after the code map)
 
 The code has no tab ids, keeps only the front tab's fields live, and has one `WorkspaceStore` per

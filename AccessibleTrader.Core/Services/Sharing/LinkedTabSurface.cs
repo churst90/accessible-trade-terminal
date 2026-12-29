@@ -42,6 +42,9 @@ namespace AccessibleTrader.Core.Services.Sharing
         bool Has(string key);
         /// <summary>The share ids this page's own shared tabs send to, front and behind.</summary>
         IReadOnlyList<string> OwnedKeys();
+        /// <summary>Every tab's name in order, as a helper is shown them: "ETHUSDT 4h", "New Tab",
+        /// ", shared" or ", read only" after a linked one, never whose chart a followed tab is.</summary>
+        IReadOnlyList<string> Names();
         /// <summary>True when the front tab has no chart and no link: a shared chart opens in it
         /// rather than beside it.</summary>
         bool FrontIsBlank { get; }
@@ -128,6 +131,31 @@ namespace AccessibleTrader.Core.Services.Sharing
             var state = _store.State;
             var links = (state.TabSnapshots?.Select(t => t.Link) ?? Enumerable.Empty<TabLink?>()).Append(state.ActiveTabLink);
             return links.Where(l => l is { Role: TabLinkRole.SharedOwner }).Select(l => l!.Key).Distinct().ToList();
+        }
+
+        public IReadOnlyList<string> Names()
+        {
+            var state = _store.State;
+            var behind = (state.TabSnapshots ?? System.Collections.Immutable.ImmutableList<TabSnapshot>.Empty)
+                .GroupBy(t => t.TabIndex).ToDictionary(g => g.Key, g => g.First());
+            var names = new List<string>(state.TabCount);
+            for (int i = 0; i < state.TabCount; i++)
+            {
+                if (i == state.ActiveTabIndex) names.Add(Name(state.Identity, state.ActiveTabLink));
+                else names.Add(behind.TryGetValue(i, out var tab) ? Name(tab.Identity, tab.Link) : "New Tab");
+            }
+            return names;
+        }
+
+        private static string Name(ChartIdentity identity, TabLink? link)
+        {
+            string name = string.IsNullOrEmpty(identity.Symbol) ? "New Tab" : $"{identity.Symbol} {identity.Timeframe}";
+            return link?.Role switch
+            {
+                TabLinkRole.SharedOwner => name + ", shared",
+                TabLinkRole.SharedViewer => name + ", read only",
+                _ => name,
+            };
         }
 
         public bool FrontIsBlank =>

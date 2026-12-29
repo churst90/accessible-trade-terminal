@@ -454,6 +454,7 @@ On the website, signed in. A shared chart is a link anyone can open to follow yo
 |-----|--------|
 | Ctrl+Alt+R | Remote assistance: ask for help or help someone; while a session runs, end it (works from inside any dialog) |
 | Ctrl+Alt+Shift+R | While helping someone: switch between your own chart and the remote one |
+| Ctrl+Alt+Shift+T | On the remote tab: the tab bar lists the other person's tabs; a number, the arrows, Home or End bring one to the front on their screen; Escape goes back to your own |
 | Ctrl+Alt+Shift+S | Share this chart under a link, or, on a shared chart, show the link and Stop sharing |
 | Ctrl+Alt+Shift+D | Copy a shared chart you are following into a tab of your own, which you can change |
 

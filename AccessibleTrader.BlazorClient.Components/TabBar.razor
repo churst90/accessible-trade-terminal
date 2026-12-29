@@ -1,9 +1,12 @@
 @using AccessibleTrader.Core.Models
 @using AccessibleTrader.Core.Services
 @using Microsoft.AspNetCore.Components.Web
+@using AccessibleTrader.Core.Services.Sharing
+@using Microsoft.Extensions.DependencyInjection
 @inject IWorkspaceStore Store
 @inject IEventBus EventBus
 @inject IJSRuntime JSRuntime
+@inject IServiceProvider Services
 @implements IDisposable
 
 @* Workspace tab switcher — rendered between the Toolbar (timeframe row) and the
@@ -18,22 +21,61 @@
      (close the active tab) or the Close button beside each tab, and Insert / + (new tab). Implemented as an ARIA tablist
      with the activedescendant pattern: the container holds focus (tabindex 0) and
      aria-activedescendant points at the selected tab; selection follows focus, so
-     each arrow press switches tabs. A web-safe global new-tab chord is Alt+Shift+N. *@
+     each arrow press switches tabs. A web-safe global new-tab chord is Alt+Shift+N.
 
+   Remote assistance (website): while a helper has the other person's chart in front, the same
+   bar lists THAT person's tabs, captioned "Sam's tabs"; the number row and the arrows bring a tab
+   to the front on Sam's screen (Cody 2026-12-29: "ctrl alt shift t then press the number of the
+   tab they want or use the arrows"). It is a new element with rm-tab ids, so a screen reader
+   never keeps the helper's own tab count; focus stays on the bar when it changes over. *@
+
+@{ var remote = _panel?.RemoteTabs; }
+@if (remote != null)
+{
+    <div class="tab-bar-caption" id="remote-tabs-caption" data-background-region>@remote.Caption</div>
+    <span id="remote-tabs-keys" hidden>Use arrow keys, Home, End, or the number row to bring one of @remote.Whose tabs to the front on their screen. Escape goes back to your tabs.</span>
+}
 <div class="tab-bar"
+     @key="@(remote != null ? "remote" : "own")"
+     data-remote="@(remote != null)"
      data-background-region
      id="workspace-tabbar"
      role="tablist"
      tabindex="0"
-     aria-label="Workspace tabs. Use arrow keys, Home, End, or the number row to switch; Insert to open a tab; Delete to close one."
+     aria-label="@(remote != null ? null : "Workspace tabs. Use arrow keys, Home, End, or the number row to switch; Insert to open a tab; Delete to close one.")"
+     aria-labelledby="@(remote != null ? "remote-tabs-caption" : null)"
+     aria-describedby="@(remote != null ? "remote-tabs-keys" : null)"
      aria-orientation="horizontal"
-     aria-activedescendant="@($"ws-tab-{Store.State.ActiveTabIndex}")"
+     aria-activedescendant="@(remote != null ? $"rm-tab-{remote.Front}" : $"ws-tab-{Store.State.ActiveTabIndex}")"
      @onkeydown="OnKeyDown"
-     @onkeydown:stopPropagation="true">
+     @onkeydown:stopPropagation="true"
+     @onfocusin="() => _focused = true"
+     @onfocusout="() => _focused = false">
 
-    @{ bool canClose = Store.State.TabCount > 1; }
+    @if (remote != null)
+    {
+        @* Their tabs: no close or new-tab buttons, since only they open and close their tabs. *@
+        for (int i = 0; i < remote.Names.Count; i++)
+        {
+            int index = i;
+            <span class="tab-item" role="presentation" @key="index">
+                <button id="@($"rm-tab-{index}")"
+                        role="tab"
+                        aria-selected="@(index == remote.Front ? "true" : "false")"
+                        tabindex="-1"
+                        class="tab-button@(index == remote.Front ? " tab-active" : "")"
+                        title="Bring up tab @(index + 1) on @remote.Whose screen"
+                        @onclick="() => _panel!.RemoteTabGo(index)">
+                    Tab @(index + 1): @remote.Names[index]
+                </button>
+            </span>
+        }
+    }
+    else
+    {
+    bool canClose = Store.State.TabCount > 1;
 
-    @foreach (var tab in GetAllTabs())
+    foreach (var tab in GetAllTabs())
     {
         var captured = tab;
         @* One tab = the role="tab" button plus a SIBLING close button. The close used to be an
@@ -77,11 +119,18 @@
             @onclick="() => Store.Dispatch(new AddTabAction())">
         +
     </button>
+    }
 
 </div>
 
 @code {
     private readonly List<IDisposable> _subs = new();
+
+    // Remote assistance, on the website only (null on the desktop).
+    private ILinkedChartsPanel? _panel;
+    private bool _focused;
+    private bool _remoteShown;
+    private bool _refocus;
 
     private readonly record struct TabItem(int Index, string Label, bool IsActive);
 
@@ -95,6 +144,10 @@
         var stateSub = Store.StateStream.Subscribe(_ => InvokeAsync(StateHasChanged));
         _subs.Add(stateSub);
 
+        _panel = Services.GetService<ILinkedChartsPanel>();
+        if (_panel != null) _panel.Changed += OnPanelChanged;
+        _remoteShown = _panel?.RemoteTabs != null;
+
         // Ctrl+Alt+Shift+T → CommandDispatcher publishes FocusTabBarEvent → move keyboard
         // focus onto this bar so it can be operated without the browser-reserved Ctrl+Tab.
         var focusSub = EventBus.AsObservable<FocusTabBarEvent>()
@@ -102,8 +155,67 @@
             {
                 try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "workspace-tabbar"); }
                 catch { /* JS bridge may not be ready during early renders or unit tests */ }
+                // Whose tabs these are, since the same key lists the helper's own on their own chart.
+                if (_panel?.RemoteTabs is { } remote)
+                    Say($"{remote.Caption}. Tab {remote.Front + 1} of {remote.Names.Count} selected.");
             }));
         _subs.Add(focusSub);
+    }
+
+    private void OnPanelChanged() => InvokeAsync(StateHasChanged);
+
+    // The bar is a new element when it changes between the helper's tabs and the other person's;
+    // if focus was on it, it goes back onto the new one (accessibility lead, 2026-12-29).
+    protected override bool ShouldRender()
+    {
+        bool remote = _panel?.RemoteTabs != null;
+        if (remote != _remoteShown && _focused) _refocus = true;
+        _remoteShown = remote;
+        return true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_refocus) return;
+        _refocus = false;
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusElement", "workspace-tabbar"); }
+        catch { /* JS bridge may not be ready */ }
+    }
+
+    private void Say(string text) =>
+        EventBus.Publish(new AnnouncementEvent(text, true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+
+    private void OnRemoteKey(KeyboardEventArgs e, RemoteTabList remote)
+    {
+        int count = remote.Names.Count;
+        if (e.Key is "Insert" or "+" or "=" or "Delete")
+        {
+            Say(remote.OnlyTheyOpenOrClose);
+            return;
+        }
+        if (e.Key == "Escape")
+        {
+            // Their own tab comes up and is named ("Tab 1: BTCUSDT 1h"); this follows it, not over it.
+            Services.GetService<ILinkedCharts>()?.RemoteSwitch();
+            if (_panel?.RemoteTabs == null)
+                EventBus.Publish(new AnnouncementEvent("Back to your tabs.", false,
+                    Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+            return;
+        }
+        if (e.Key.Length == 1 && e.Key[0] >= '1' && e.Key[0] <= '9')
+        {
+            _panel!.RemoteTabGo(e.Key[0] - '1');
+            return;
+        }
+        int? to = e.Key switch
+        {
+            "ArrowRight" or "ArrowDown" => (remote.Front + 1) % count,
+            "ArrowLeft" or "ArrowUp" => (remote.Front - 1 + count) % count,
+            "Home" => 0,
+            "End" => count - 1,
+            _ => null,
+        };
+        if (to is { } index) _panel!.RemoteTabGo(index);
     }
 
     private IEnumerable<TabItem> GetAllTabs()
@@ -148,6 +260,11 @@
         // stopPropagation on the element keeps these keys from also reaching the global
         // keyboard handler (which would treat the arrows as chart nav), so we only need
         // to act on the ones we own here. Selection follows focus: each move switches tab.
+        if (_panel?.RemoteTabs is { } remote)
+        {
+            OnRemoteKey(e, remote);
+            return;
+        }
         int count = Store.State.TabCount;
         int active = Store.State.ActiveTabIndex;
 
@@ -194,6 +311,7 @@
 
     public void Dispose()
     {
+        if (_panel != null) _panel.Changed -= OnPanelChanged;
         foreach (var s in _subs) s.Dispose();
     }
 }

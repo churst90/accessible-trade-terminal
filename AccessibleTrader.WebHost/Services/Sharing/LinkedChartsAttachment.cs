@@ -98,6 +98,15 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         private bool _seeded;   // the helper has the other person's chart; until then it sends nothing
         private int _ownTab = -1;
 
+        // The tab bar of the person helped. Their side: the last list sent, and the helper's last
+        // choice answered. The helper's side: their tabs as last heard, and a choice on its way.
+        private string? _tabsSent;
+        private int _choiceAnswered;
+        private IReadOnlyList<string>? _theirTabs;
+        private int _theirFront;
+        private int _choices;
+        private (int Choice, int Index)? _choosing;
+
         // Shared charts this page follows read only, by link: the hub's handle, whose chart it is,
         // when it last changed, and the newest form that came while its tab was behind.
         private sealed class Followed
@@ -215,7 +224,24 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (_stage == RemoteStage.Connected && _sessionId != null
                 && (!_helping || (_seeded && link is { Role: TabLinkRole.RemoteHelper } && link.Key == _sessionId)))
                 SendRemote(force: false);
+
+            if (_stage == RemoteStage.Connected && !_helping) SendTabs();
         }
+
+        // The person helped: their tab names and the one in front go to the helper's tab bar, each
+        // time they change and with each answer to a choice.
+        private void SendTabs()
+        {
+            if (_person.UserId is not { } me || _sessionId is not { } id || _helping) return;
+            var names = TabNames();
+            int front = _tabs.FrontIndex;
+            string sent = $"{front}|{_choiceAnswered}|{string.Join('\n', names)}";
+            if (sent == _tabsSent) return;
+            if (_remote.Tabs(me, id, names, front, _choiceAnswered)) _tabsSent = sent;
+        }
+
+        private IReadOnlyList<string> TabNames() =>
+            _tabs.Names().Take(RemoteAssistHub.MaxTabs).Select(n => LinkedTabForm.Plain(n, RemoteAssistHub.MaxTabName)).ToList();
 
         private void Publish(string shareId)
         {
@@ -407,6 +433,39 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             {
                 Say("The remote chart's tab is closed. Press Ctrl+Alt+R to end remote assistance.");
             }
+        }
+
+        public RemoteTabList? RemoteTabs =>
+            _helping && _stage == RemoteStage.Connected && _theirTabs is { } names
+            && _tabs.FrontLink is { Role: TabLinkRole.RemoteHelper } link && link.Key == _sessionId
+                ? new RemoteTabList(PlainName(_other ?? ""), names, _choosing?.Index ?? _theirFront)
+                : null;
+
+        public void RemoteTabGo(int index)
+        {
+            if (_person.UserId is not { } me || _sessionId is not { } id || RemoteTabs is not { } tabs)
+            {
+                Say("No remote assistance is running.");
+                return;
+            }
+            if (index < 0 || index >= tabs.Names.Count)
+            {
+                Say(tabs.OnlyHas);
+                return;
+            }
+            if (index == tabs.Front)
+            {
+                Say(tabs.AlreadyOn(index));
+                return;
+            }
+            int choice = ++_choices;
+            if (!_remote.TabGo(me, id, index, tabs.Names[index], choice))
+            {
+                Say("That tab was not sent. Try again in a moment.");
+                return;
+            }
+            _choosing = (choice, index);   // shown chosen at once; their answer confirms it
+            Notify();
         }
 
         public void RemoteTabStep(int delta)
@@ -708,6 +767,10 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _pendingRemote = null;
             _seeded = false;
             _last.Remove(RemoteKey);
+            _tabsSent = null;
+            _choiceAnswered = 0;
+            _theirTabs = null;
+            _choosing = null;
         }
 
         // ── IRemoteAssistSide: what the hub says, queued onto the page ─────────
@@ -741,6 +804,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             {
                 Say($"{otherName} is connected and can control your chart. Press Ctrl+Alt+R to end it at any time.");
                 SendRemote(force: true);
+                SendTabs();
             }
             Notify();
             return Task.CompletedTask;
@@ -789,6 +853,46 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         {
             if (_helping || _stage != RemoteStage.Connected) return Task.CompletedTask;
             _tabs.Step(delta);   // the new front tab's form goes back through SyncFront
+            return Task.CompletedTask;
+        });
+
+        void IRemoteAssistSide.TabGoAsked(int index, string name, int choice) => Enqueue(() =>
+        {
+            if (_helping || _stage != RemoteStage.Connected) return Task.CompletedTask;
+            _choiceAnswered = choice;
+            // By the name the helper saw: a tab closed or opened in between never brings up another chart.
+            var names = TabNames();
+            if (index < names.Count && names[index] == name && index != _tabs.FrontIndex) _tabs.FrontAt(index);
+            SendTabs();   // the answer: the new front, or the list as it is now
+            return Task.CompletedTask;
+        });
+
+        void IRemoteAssistSide.TabsArrived(IReadOnlyList<string> names, int front, int answered) => Enqueue(() =>
+        {
+            if (!_helping || _stage != RemoteStage.Connected || front < 0 || front >= names.Count) return Task.CompletedTask;
+            var was = _theirTabs;
+            int wasFront = _theirFront;
+            _theirTabs = names;
+            _theirFront = front;
+            var now = new RemoteTabList(PlainName(_other ?? ""), names, front);
+            bool looking = _tabs.FrontLink is { Role: TabLinkRole.RemoteHelper } link && link.Key == _sessionId;
+            if (_choosing is { } choosing)
+            {
+                if (answered < choosing.Choice)
+                {
+                    Notify();   // a list from before the choice: it is still on its way
+                    return Task.CompletedTask;
+                }
+                _choosing = null;
+                if (answered == choosing.Choice && front != choosing.Index)
+                    Say(now.NoLongerOpen(choosing.Index));
+            }
+            else if (looking && was != null && names.Count < was.Count && names[front] != was[wasFront])
+            {
+                // The tab the helper was on closed under them (lead rule 9); other changes are silent.
+                Say(now.ClosedATab);
+            }
+            Notify();
             return Task.CompletedTask;
         });
 

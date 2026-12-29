@@ -52,4 +52,22 @@ public class LinkedTabSurfaceSpeechTests
         var line = Assert.Single(said);
         Assert.StartsWith($"Tab {store.State.ActiveTabIndex + 1}: ", line, StringComparison.Ordinal);
     }
+
+    // The names a helper's tab bar lists (Cody 2026-12-29: "press the number of the tab they want"):
+    // one per tab in order, the front from the live state and those behind from their snapshots.
+    [Fact]
+    public void Names_lists_every_tab_in_order_and_says_which_are_shared()
+    {
+        var (_, store, tabs, _) = Build();
+        store.Dispatch(new SetIdentityAction(new ChartIdentity("Crypto", "Kraken", "BTCUSDT", "1h")));
+        store.Dispatch(new SetTabLinkAction(new TabLink(TabLinkRole.SharedOwner, "abc123", "")));
+        store.Dispatch(new AddTabAction());
+        store.Dispatch(new SetIdentityAction(new ChartIdentity("Crypto", "Kraken", "ETHUSDT", "4h")));
+        store.Dispatch(new SetTabLinkAction(new TabLink(TabLinkRole.SharedViewer, "def456", "Sam")));
+        store.Dispatch(new AddTabAction());
+        store.Dispatch(new SetIdentityAction(new ChartIdentity("Crypto", "Kraken", "SOLUSDT", "1d")));
+        store.Dispatch(new SwitchTabAction(1));
+
+        Assert.Equal(new[] { "BTCUSDT 1h, shared", "ETHUSDT 4h, read only", "SOLUSDT 1d" }, tabs.Names());
+    }
 }

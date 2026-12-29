@@ -96,9 +96,17 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
 - [x] Cody 2026-12-29: "shared links should skip the guest limit." Done: a link that is shared now
   and has a viewer place free opens past the limit; a made-up, stopped or full link still goes to
   sign in (and comes back to the link).
-- [ ] On the website the helper steps through the other person's tabs only with Go bar `TABN`/`TABP`
-  (Ctrl+Tab is the browser's). Ask Cody whether to give it a web-safe key, or build the list of
-  their tabs (design rule: "move between all of Sam's tabs").
+- [x] Cody 2026-12-29: "the remote person should do ctrl alt shift t then press the number of the
+  tab they want or use the arrows." Done: on the remote tab, Ctrl+Alt+Shift+T's tab bar lists the
+  other person's tabs, and a number, the arrows, Home or End bring one up on their screen.
+- [ ] Hear the helper's tab bar with a screen reader: the bar is a new element when it changes over,
+  and focus is put back on it; check NVDA and VoiceOver say the new tab list and do not go quiet.
+- [ ] The helper's tab bar at 320 px wide, and the dashed border's contrast in the light and
+  high-contrast themes (3:1 not computed).
+- [ ] Hear whether entering their tabs reads too long in NVDA and JAWS (the tablist's name and key
+  hint, then "Sam's tabs. Tab 2 of 4 selected."). If so, drop the hint and keep the announcement.
+- [ ] The helper's tab bar lists the first 50 of the other person's tabs, each name cut at 60
+  characters; the number row reaches only 1 to 9 (the arrows reach the rest).
 - [ ] Ask Cody: guests let in by a shared link count toward the guest limit while they stay, so a
   popular link can fill the places other guests would take. Count them apart?
 - [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's

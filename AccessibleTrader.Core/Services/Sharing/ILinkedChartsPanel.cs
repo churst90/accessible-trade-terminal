@@ -39,6 +39,40 @@ public enum RemoteStage
     Connected,
 }
 
+/// <summary>The tabs of the person helped, as the helper's tab bar shows them while that person's
+/// chart is in front (Cody 2026-12-29: "ctrl alt shift t then press the number of the tab they want
+/// or use the arrows").</summary>
+/// <param name="Owner">Their name without the account id ("Sam").</param>
+/// <param name="Names">Each tab's name, in order ("ETHUSDT 4h").</param>
+/// <param name="Front">The tab in front on their screen, or the one just chosen while it gets there.</param>
+public sealed record RemoteTabList(string Owner, IReadOnlyList<string> Names, int Front)
+{
+    private bool Named => !string.IsNullOrWhiteSpace(Owner);
+
+    /// <summary>"Sam's tabs", or "Their tabs" without a name: the caption and every message say the same.</summary>
+    public string Caption => Named ? $"{Workspace.TabLabel.Possessive(Owner)} tabs" : "Their tabs";
+
+    /// <summary>"Sam's", or "their", inside a sentence.</summary>
+    public string Whose => Named ? Workspace.TabLabel.Possessive(Owner) : "their";
+
+    /// <summary>"Sam has only 4 tabs." / "They have only 4 tabs."</summary>
+    public string OnlyHas => (Named ? $"{Owner} has" : "They have") + (Names.Count == 1 ? " only 1 tab." : $" only {Names.Count} tabs.");
+
+    /// <summary>"Sam is already on tab 2: X." / "They are already on tab 2: X."</summary>
+    public string AlreadyOn(int index) => (Named ? $"{Owner} is" : "They are") + $" already on tab {index + 1}: {Names[index]}.";
+
+    /// <summary>"Tab 3 is no longer open. Sam's tabs updated."</summary>
+    public string NoLongerOpen(int index) => $"Tab {index + 1} is no longer open. {Caption} updated.";
+
+    /// <summary>"Sam closed a tab. Now on tab 1: X." / "They closed a tab. ..."</summary>
+    public string ClosedATab => $"{(Named ? Owner : "They")} closed a tab. Now on tab {Front + 1}: {Names[Front]}.";
+
+    /// <summary>Insert or Delete on their tabs.</summary>
+    public string OnlyTheyOpenOrClose => Named
+        ? $"Only {Owner} can open or close their tabs."
+        : "Only the person you are helping can open or close their tabs.";
+}
+
 /// <summary>Remote assistance as the dialogs show it.</summary>
 /// <param name="Stage">Where it is.</param>
 /// <param name="Helping">True on the helper's side.</param>
@@ -119,6 +153,14 @@ public interface ILinkedChartsPanel
 
     /// <summary>Ends remote assistance, or cancels the request or the ID.</summary>
     void EndRemote();
+
+    /// <summary>The other person's tabs while the helper has their chart in front; null otherwise,
+    /// and the tab bar shows the helper's own.</summary>
+    RemoteTabList? RemoteTabs => null;
+
+    /// <summary>The helper chose the other person's tab <paramref name="index"/> (0-based) on the tab
+    /// bar: it comes to the front on their screen, and its chart comes here.</summary>
+    void RemoteTabGo(int index) { }
 }
 
 /// <summary>Opens the Share dialog for the front tab.</summary>

@@ -239,6 +239,10 @@ public sealed class LinkedChartHubTests
         public List<string> Said { get; } = new();
         public List<(string Json, string? Echo)> Forms { get; } = new();
         public List<int> Steps { get; } = new();
+        public List<(IReadOnlyList<string> Names, int Front, int Answered)> TabLists { get; } = new();
+        public List<(int Index, string Name, int Choice)> Choices { get; } = new();
+        public void TabsArrived(IReadOnlyList<string> names, int front, int answered) => TabLists.Add((names, front, answered));
+        public void TabGoAsked(int index, string name, int choice) => Choices.Add((index, name, choice));
         public List<DateTime> Cursors { get; } = new();
         public void AskedToAllow(string helperName) => Said.Add($"asked by {helperName}");
         public void Connected(string otherName) => Said.Add($"connected to {otherName}");
@@ -389,6 +393,32 @@ public sealed class LinkedChartHubTests
         Assert.Empty(sam.Forms);
         Assert.Empty(sam.Cursors);
         Assert.True(hub.IsConnected(Cody, id));
+    }
+
+    [Fact]
+    public void Only_sam_sends_tab_names_and_only_the_helper_chooses_one()
+    {
+        var (hub, _, id, sam, cody) = Connected();
+        Assert.True(hub.Tabs(Sam, id, new[] { "ETHUSDT 4h", "New\u0007 Tab " + new string('x', 100) }, 1, 0));
+        var (names, front, answered) = Assert.Single(cody.TabLists);
+        Assert.Equal("ETHUSDT 4h", names[0]);
+        Assert.Equal(RemoteAssistHub.MaxTabName, names[1].Length);
+        Assert.DoesNotContain('\u0007', names[1]);
+        Assert.Equal((1, 0), (front, answered));
+
+        Assert.False(hub.Tabs(Cody, id, new[] { "BTCUSDT 1h" }, 0, 0));                      // not the helper's
+        Assert.False(hub.Tabs(Sam, id, new[] { "BTCUSDT 1h" }, 1, 0));                       // front past the end
+        Assert.False(hub.Tabs(Sam, id, Array.Empty<string>(), 0, 0));
+        Assert.False(hub.Tabs(Sam, id, Enumerable.Repeat("x", RemoteAssistHub.MaxTabs + 1).ToList(), 0, 0));
+        Assert.Single(cody.TabLists);
+        Assert.Empty(sam.TabLists);
+
+        Assert.True(hub.TabGo(Cody, id, 2, "SOLUSDT 1d", 7));
+        Assert.False(hub.TabGo(Sam, id, 0, "ETHUSDT 4h", 8));
+        Assert.False(hub.TabGo(Cody, id, -1, "x", 9));
+        Assert.False(hub.TabGo(Cody, id, RemoteAssistHub.MaxTabs, "x", 10));
+        Assert.Equal(new[] { (2, "SOLUSDT 1d", 7) }, sam.Choices);
+        Assert.Empty(cody.Choices);
     }
 
     [Fact]

@@ -112,6 +112,23 @@ namespace AccessibleTrader.Tests.WebHost
             public IReadOnlyList<string> OwnedKeys() =>
                 All.Where(t => t.Link is { Role: TabLinkRole.SharedOwner }).Select(t => t.Link!.Key).Distinct().ToList();
 
+            /// <summary>Closed, a page reading its tab names waits: a choice held on the way to this person.</summary>
+            public ManualResetEventSlim NamesGate { get; } = new(true);
+
+            public IReadOnlyList<string> Names()
+            {
+                Assert.True(NamesGate.Wait(TimeSpan.FromSeconds(10)));
+                return All.Select(t => t.Form.Length == 0 ? "New Tab" : Symbol(t.Form)).ToList();
+            }
+
+            /// <summary>The person closes tab <paramref name="index"/> with their own keys.</summary>
+            public void CloseAt(int index)
+            {
+                All.RemoveAt(index);
+                if (Index >= index) Index = Math.Max(0, Index - 1);   // the tab before takes the front
+                Touch();
+            }
+
             /// <summary>The front tab is an empty one (a first visit, before any chart).</summary>
             public bool FrontIsBlank => Current.Length == 0 && FrontLink == null;
 
@@ -884,6 +901,105 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Equal("LTCUSDT", Symbol(cody.Tabs.Current));
             Assert.Equal(TabLinkRole.RemoteHelper, cody.Tabs.FrontLink!.Role);
             Assert.Equal("ETHUSDT", Symbol(sam.Tabs.All[0].Form));
+        }
+
+        // Cody 2026-12-29: "the remote person should do ctrl alt shift t then press the number of
+        // the tab they want or use the arrows."
+        [Fact]
+        public async Task The_helpers_tab_bar_lists_the_other_persons_tabs_and_a_number_brings_one_up()
+        {
+            var (sam, cody) = await Connected(new[] { Form("ETHUSDT"), Form("LTCUSDT"), Form("SOLUSDT") });
+            Assert.Null(sam.Linked.RemoteTabs);   // the person helped sees their own tabs
+            var tabs = Assert.IsType<RemoteTabList>(cody.Linked.RemoteTabs);
+            Assert.Equal("Sam", tabs.Owner);
+            Assert.Equal(new[] { "ETHUSDT", "LTCUSDT", "SOLUSDT" }, tabs.Names);
+            Assert.Equal(0, tabs.Front);
+
+            cody.Linked.RemoteTabGo(2);
+            Assert.Equal(2, cody.Linked.RemoteTabs!.Front);   // shown chosen at once
+            await Settle();
+            Assert.Equal(2, sam.Tabs.Index);
+            Assert.Equal("SOLUSDT", Symbol(cody.Tabs.Current));
+            Assert.Equal(2, cody.Linked.RemoteTabs!.Front);
+
+            cody.Linked.RemoteTabGo(5);
+            cody.Linked.RemoteTabGo(2);
+            await Settle();
+            Assert.Equal(2, sam.Tabs.Index);
+            Assert.Equal(new[] { "Sam has only 3 tabs.", "Sam is already on tab 3: SOLUSDT." },
+                cody.Heard(SpeechChannel.Interface).Where(s => s.StartsWith("Sam ")));
+
+            // On the helper's own chart the bar is theirs again.
+            cody.Linked.RemoteSwitch();
+            await Settle();
+            Assert.Null(cody.Linked.RemoteTabs);
+            cody.Linked.RemoteSwitch();
+            await Settle();
+            Assert.NotNull(cody.Linked.RemoteTabs);
+
+            cody.Linked.EndRemote();
+            await Settle();
+            Assert.Null(cody.Linked.RemoteTabs);
+        }
+
+        [Fact]
+        public async Task A_tab_chosen_after_it_closed_never_brings_up_another_chart()
+        {
+            var (sam, cody) = await Connected(new[] { Form("ETHUSDT"), Form("LTCUSDT"), Form("SOLUSDT") });
+
+            // Sam closes LTCUSDT before the helper's list hears of it: tab 2 is SOLUSDT now.
+            sam.Tabs.All.RemoveAt(1);
+            cody.Linked.RemoteTabGo(1);
+            await Settle();
+
+            Assert.Equal(0, sam.Tabs.Index);
+            Assert.Equal("ETHUSDT", Symbol(cody.Tabs.Current));
+            Assert.Contains("Tab 2 is no longer open. Sam's tabs updated.", cody.Heard(SpeechChannel.Interface));
+            Assert.Equal(new[] { "ETHUSDT", "SOLUSDT" }, cody.Linked.RemoteTabs!.Names);
+            Assert.Equal(0, cody.Linked.RemoteTabs!.Front);
+        }
+
+        [Fact]
+        public async Task A_list_sent_before_the_choice_was_answered_never_undoes_it()
+        {
+            var (sam, cody) = await Connected(new[] { Form("ETHUSDT"), Form("LTCUSDT"), Form("SOLUSDT") });
+            var fronts = new List<int?>();
+            cody.Linked.Changed += () => fronts.Add(cody.Linked.RemoteTabs?.Front);
+
+            sam.Tabs.NamesGate.Reset();   // Sam's page has the choice but has not answered yet
+            cody.Linked.RemoteTabGo(2);
+            // A list Sam sent before the choice reached them (answering nothing newer than before).
+            ((IRemoteAssistSide)cody.Linked).TabsArrived(new[] { "ETHUSDT", "LTCUSDT", "SOLUSDT", "BTCUSDT" }, 0, 0);
+            await cody.Linked.Settled();
+            Assert.Equal(2, cody.Linked.RemoteTabs!.Front);
+            Assert.Equal(4, cody.Linked.RemoteTabs!.Names.Count);   // the newer names are taken
+
+            sam.Tabs.NamesGate.Set();
+            await Settle();
+            Assert.Equal(2, sam.Tabs.Index);
+            Assert.All(fronts, f => Assert.Equal(2, f));
+            Assert.DoesNotContain(cody.Heard(SpeechChannel.Interface), s => s.Contains("no longer open"));
+        }
+
+        [Fact]
+        public async Task The_other_person_closing_the_helpers_tab_is_said_and_other_changes_are_not()
+        {
+            var (sam, cody) = await Connected(new[] { Form("ETHUSDT"), Form("LTCUSDT") });
+            cody.Linked.RemoteTabGo(1);
+            await Settle();
+
+            sam.Tabs.OpenTab();      // a new tab, and Sam moves to it: heard as the chart, not the bar
+            await Settle();
+            sam.Tabs.FrontAt(1);
+            await Settle();
+            Assert.Equal(new[] { "ETHUSDT", "LTCUSDT", "BTCUSDT" }, cody.Linked.RemoteTabs!.Names);
+            Assert.DoesNotContain(cody.Heard(SpeechChannel.Interface), s => s.StartsWith("Sam "));
+
+            sam.Tabs.CloseAt(1);
+            await Settle();
+            Assert.Equal(new[] { "Sam closed a tab. Now on tab 1: ETHUSDT." },
+                cody.Heard(SpeechChannel.Interface).Where(s => s.StartsWith("Sam ")));
+            Assert.Equal(0, cody.Linked.RemoteTabs!.Front);
         }
 
         [Fact]
