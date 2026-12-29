@@ -112,8 +112,11 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
 - [ ] Someone in by a shared link has the whole terminal (it is a full page, not a viewer), so
   they can open other charts without a guest place. Cody's call was "they're simply viewing";
   watch whether links get used to get round the limit.
-- [ ] At the release: codyhurst.com's sign-in shows a notice for `reason=guest-full` (cody-79's
-  side; the terminal sends it from now on). Until then the central page says nothing about it.
+- [ ] At the release, AFTER the /terminal/ deploy from main (d101dbfc or later): run
+  `ssh debian@codyhurst.com sh ~/staged/guest-full/deploy.sh` (cody-79 staged it 2026-12-29; it
+  backs up the three live files, installs, lints, checks the page). codyhurst.com's sign-in then
+  says "The guest chart in Accessible Trade Terminal is full right now. ..." for
+  `reason=guest-full`. Until then the central page says nothing about it.
 - [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's
   use of it is not).
 - [ ] Check: if a page's store outlives a reload, a link whose tab is already open says "Tab n: ..."
