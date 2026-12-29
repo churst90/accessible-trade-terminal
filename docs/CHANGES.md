@@ -25,7 +25,7 @@ with `ReleaseKey2026` and rejects a one-byte change, and `audit-release.py` find
 download as 2.20.0's. Server deployed 16:36 UTC (stamp `2.21.0+aef7ae14`, .NET 10.0.16, no errors, the
 alert monitor active at a 60-second poll). Website on 2.21.0 the same minute: features, status, privacy,
 download, llms.txt, sitemap, the docs from the tag, llms-full and FAQ 9. The download page's Mac app row
-points at 2.20.0's file (the same app) until the 2.21.0 build lands. `latest.json` names 2.21.0 from 16:45
+points at 2.20.0's file (the same app) until the 2.21.0 build lands. `latest.json` names 2.21.0 from 16:37
 UTC: a failed hourly check is silent (no chime, no window) and the Mac app does not install updates itself,
 so Windows and Linux downloads were not held back for it. Blog post 29 and the Facebook group post now say
 the away alerts are live. Nothing in 2.21.0 has been heard, and no real away-alert email has been sent yet.
