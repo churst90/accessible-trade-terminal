@@ -43,6 +43,29 @@
                 <div class="auth-note" auth-announce role="status" aria-live="polite">@Model.Status</div>
             }
 
+            @* Shown only until the address is confirmed. Alerts while away (server watching and
+               alert email) wait for it; see AccountEmailConfirmation. *@
+            @if (!Model.EmailConfirmed)
+            {
+                <h2 id="confirm-address">Confirm your email address</h2>
+                <p>
+                    Your email address is not confirmed yet. Until it is, your alerts work only
+                    while the terminal is open, and the site cannot email you when they fire.
+                </p>
+                @if (Model.EmailServiceConfigured)
+                {
+                    <form method="post" asp-page-handler="ConfirmAddress">
+                        <button class="auth-btn" type="submit">Send a confirmation link to @Model.Email</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="auth-note">
+                        Confirming needs the email service, which is not set up on this server.
+                    </p>
+                }
+            }
+
             <h2>Display name</h2>
             <form method="post" asp-page-handler="DisplayName">
                 <div class="auth-field">
@@ -100,7 +123,10 @@
             </form>
 
             <h2>Change email</h2>
-            <p>Your email is <strong>@Model.Email</strong>. It is also your sign-in name.</p>
+            <p>
+                Your email is <strong>@Model.Email</strong>@(Model.EmailConfirmed ? " (confirmed)" : " (not confirmed yet)").
+                It is also your sign-in name.
+            </p>
             @if (Model.EmailServiceConfigured)
             {
                 <form method="post" asp-page-handler="Email">

@@ -104,8 +104,10 @@ public static class AuthRateLimitPolicy
     /// still-valid code is reachable, which is the whole point of the second
     /// factor. <c>/account/manage</c> POSTs verify the current password AND a
     /// 2FA code before deletion, export the user's data, and email tokens;
-    /// <c>/account/confirmemail</c> POSTs spend a change-email token. Both belong
-    /// in the same strict tier for the same reason.
+    /// <c>/account/confirmemail</c> POSTs spend a change-email token, and
+    /// <c>/account/confirmaddress</c> and <c>/account/stopalert</c> POSTs spend the
+    /// tokens in confirmation and alert emails. All belong in the same strict tier
+    /// for the same reason.
     /// </para>
     /// </summary>
     public static bool IsAuthMutation(string method, PathString path)
@@ -119,7 +121,9 @@ public static class AuthRateLimitPolicy
             || path.StartsWithSegments("/account/security")
             || path.StartsWithSegments("/account/enable2fa")
             || path.StartsWithSegments("/account/manage")
-            || path.StartsWithSegments("/account/confirmemail"));
+            || path.StartsWithSegments("/account/confirmemail")
+            || path.StartsWithSegments("/account/confirmaddress")
+            || path.StartsWithSegments("/account/stopalert"));
 
     /// <summary>
     /// The window a rejected request was measured against, so the refusal can say

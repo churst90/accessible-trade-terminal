@@ -48,6 +48,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
         private readonly QuickTradeEquityHub _equity;
         private readonly TimeProvider _time;
         private readonly ILogger<ManageModel> _logger;
+        private readonly AccountEmailConfirmation _confirmation;
 
         public ManageModel(
             UserManager<AppUser> users,
@@ -59,8 +60,10 @@ namespace AccessibleTrader.WebHost.Pages.Account
             PaperAccountHub paper,
             QuickTradeEquityHub equity,
             TimeProvider time,
-            ILogger<ManageModel> logger)
+            ILogger<ManageModel> logger,
+            AccountEmailConfirmation confirmation)
         {
+            _confirmation = confirmation;
             _users = users;
             _signIn = signIn;
             _email = email;
@@ -76,6 +79,8 @@ namespace AccessibleTrader.WebHost.Pages.Account
         public string Email { get; private set; } = "";
         public bool TwoFactorEnabled { get; private set; }
         public bool EmailServiceConfigured => _email.IsConfigured;
+        /// <summary>Whether this account has proved it owns its address. Alerts while away wait for it.</summary>
+        public bool EmailConfirmed { get; private set; }
         public string? Status { get; private set; }
         public string? Error { get; private set; }
 
@@ -299,6 +304,38 @@ namespace AccessibleTrader.WebHost.Pages.Account
             Status = mailed
                 ? "Your password was changed. A confirmation email is on its way."
                 : "Your password was changed.";
+            await LoadAsync(user);
+            return Page();
+        }
+
+        // ── Confirm email address ────────────────────────────────────────────
+
+        /// <summary>
+        /// Sends (or re-sends) the link that proves this account owns its address. No password:
+        /// the link goes only to the address already on the account, so a stolen session gains
+        /// nothing by pressing it.
+        /// </summary>
+        public async Task<IActionResult> OnPostConfirmAddressAsync()
+        {
+            var user = await _users.GetUserAsync(User);
+            if (user == null) return RedirectToPage("Login");
+
+            switch (await _confirmation.SendLinkAsync(_users, user, HttpContext.RequestAborted))
+            {
+                case AccountEmailConfirmation.Outcome.Sent:
+                    Status = $"We sent a confirmation link to {user.Email}. Open it to confirm your address.";
+                    break;
+                case AccountEmailConfirmation.Outcome.AlreadyConfirmed:
+                    Status = "Your email address is already confirmed.";
+                    break;
+                case AccountEmailConfirmation.Outcome.TooSoon:
+                    Error = "A link was sent in the last 5 minutes. Check your inbox and spam folder, "
+                          + "or try again in a few minutes.";
+                    break;
+                default:
+                    Error = "We couldn't send the confirmation email. Try again later.";
+                    break;
+            }
             await LoadAsync(user);
             return Page();
         }
@@ -542,8 +579,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
 
         // ── Helpers ──────────────────────────────────────────────────────────
 
-        private string PublicBaseUrl =>
-            (_config["Accounts:PublicBaseUrl"] ?? "https://accessibletrader.com/terminal").TrimEnd('/');
+        private string PublicBaseUrl => AccountLinks.PublicBaseUrl(_config);
 
         private string DataRoot => string.IsNullOrWhiteSpace(_config["Accounts:DataRoot"])
             ? new WebHostPathService().AppDataDirectory
@@ -615,6 +651,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
         private async Task LoadAsync(AppUser user)
         {
             Email = user.Email ?? "";
+            EmailConfirmed = user.EmailConfirmed;
             NewDisplayName = user.DisplayName ?? "";
             NewLeaderboardOptIn = user.LeaderboardOptIn;
             TwoFactorEnabled = await _users.GetTwoFactorEnabledAsync(user);

@@ -108,6 +108,10 @@ public class WebHostSecurityPolicyTests
     [InlineData("POST", "/account/resetpassword", true)]     // token guessing
     [InlineData("POST", "/account/manage", true)]            // current-password + 2FA re-checks, data export, deletion
     [InlineData("POST", "/account/confirmemail", true)]      // token guessing
+    [InlineData("POST", "/account/confirmaddress", true)]    // token guessing
+    [InlineData("POST", "/account/stopalert", true)]         // token guessing
+    [InlineData("GET", "/account/confirmaddress", false)]    // a link scanner's GET changes nothing
+    [InlineData("GET", "/account/stopalert", false)]         // a link scanner's GET changes nothing
     [InlineData("GET", "/account/manage", false)]            // rendering the page is general traffic
     [InlineData("GET", "/account/confirmemail", false)]      // a link scanner's GET changes nothing
     [InlineData("GET", "/account/forgotpassword", false)]    // rendering the form is general traffic

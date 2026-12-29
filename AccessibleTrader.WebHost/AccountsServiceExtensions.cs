@@ -89,7 +89,7 @@ namespace AccessibleTrader.WebHost
                     o.Password.RequiredLength = 10;
                     o.Password.RequireNonAlphanumeric = false;   // length over symbol-soup (a11y-friendly, equally strong)
                     o.User.RequireUniqueEmail = true;
-                    o.SignIn.RequireConfirmedAccount = false;    // no transactional email wired yet
+                    o.SignIn.RequireConfirmedAccount = false;    // sign-in never waits for it; alerts while away do (AccountEmailConfirmation)
                     o.Lockout.MaxFailedAccessAttempts = 10;      // brute-force guard
                     o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // cool-off after the limit
                     o.Lockout.AllowedForNewUsers = true;         // enforce lockout for accounts created here
@@ -150,6 +150,7 @@ namespace AccessibleTrader.WebHost
             // resolve mail services they will never use.
             services.AddSingleton<IAccountEmailSender, SmtpAccountEmailSender>();
             services.AddSingleton<PasswordResetEmailThrottle>();
+            services.AddSingleton<AccountEmailConfirmation>();
 
             return services;
         }

@@ -106,14 +106,18 @@ public sealed class CapabilityManifestTests
     }
 
     /// <summary>
-    /// The sentence the hosted site is about to get wrong, as an assertion. "Close the browser and
-    /// your alerts keep running" is true on the desktop and false on the hosted head since
-    /// 2026-09-11, and this is the fact a public claim has to be checked against.
+    /// Which head carries alerts past a closed browser, and how. The desktop's own monitor
+    /// (AllowBackgroundAlerts, with its notifier and bar-close settings) stays desktop-only; the
+    /// website's server-side monitor (AllowHostedAlertsWhileAway) is hosted-only since Cody
+    /// reversed the 2026-09-11 gate on 2026-12-29. A public claim about either is checked
+    /// against these two flags.
     /// </summary>
     [Fact]
-    public void AlertsWithTheBrowserClosed_AreADesktopCapabilityOnly()
+    public void AlertsWithTheBrowserClosed_TheDesktopMonitorAndTheWebsiteMonitorAreSeparateFlags()
     {
         Assert.True(CapabilityManifest.For(new DemoPolicy(HostMode.Full))["AllowBackgroundAlerts"]);
         Assert.False(CapabilityManifest.For(new DemoPolicy(HostMode.Hosted))["AllowBackgroundAlerts"]);
+        Assert.True(CapabilityManifest.For(new DemoPolicy(HostMode.Hosted))["AllowHostedAlertsWhileAway"]);
+        Assert.False(CapabilityManifest.For(new DemoPolicy(HostMode.Full))["AllowHostedAlertsWhileAway"]);
     }
 }

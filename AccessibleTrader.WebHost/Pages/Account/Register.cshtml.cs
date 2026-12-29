@@ -25,14 +25,17 @@ namespace AccessibleTrader.WebHost.Pages.Account
         private readonly ISecurityEventLog _audit;
         private readonly IDataProtector _fillTimeProtector;
         private readonly TimeProvider _time;
+        private readonly AccountEmailConfirmation _confirmation;
 
         public RegisterModel(
             UserManager<AppUser> users,
             SignInManager<AppUser> signIn,
             ISecurityEventLog audit,
             IDataProtectionProvider dataProtection,
-            TimeProvider time)
+            TimeProvider time,
+            AccountEmailConfirmation confirmation)
         {
+            _confirmation = confirmation;
             _users = users;
             _signIn = signIn;
             _audit = audit;
@@ -106,6 +109,9 @@ namespace AccessibleTrader.WebHost.Pages.Account
                     "New account registered.",
                     new Dictionary<string, string> { ["ip"] = ip, ["email"] = email }));
                 await _signIn.SignInAsync(user, isPersistent: false);
+                // The link that unlocks alerts while away. Best effort: the account exists either
+                // way, and the account page can send it again.
+                await _confirmation.SendLinkAsync(_users, user, HttpContext.RequestAborted);
                 return LocalRedirect(ReturnUrlPolicy.Sanitize(Url, returnUrl));
             }
 

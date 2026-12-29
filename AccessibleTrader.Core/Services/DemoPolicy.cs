@@ -117,6 +117,17 @@ namespace AccessibleTrader.Core.Services
         // wake anyone. Email / Telegram / webhook delivery is NOT under this flag: those channels
         // also carry alerts fired while the browser is open.
         public bool AllowBackgroundAlerts => Mode == HostMode.Full;
+        // Alerts that keep working after the browser closes ON THE WEBSITE: the hosted server-side
+        // monitor, its email through the site's own relay, browser notifications, and the paper
+        // account's resting orders and liquidations priced by the server. Cody, 2026-12-29,
+        // reversing 2026-09-11 for signed-in accounts: "it would be nice for someone to log into
+        // their chart, set an alert and have an email or notification sent to them about an alert
+        // they set while they weren't logged in like tv allows you to do." Separate from
+        // AllowBackgroundAlerts because that flag also carries the desktop's own notifier and
+        // bar-close settings, which mean nothing in a browser. Guests never get it (their folders
+        // are swept), and an account gets it only once its email address is confirmed; see
+        // IAlertsWhileAway on the hosted head.
+        public bool AllowHostedAlertsWhileAway => Mode == HostMode.Hosted;
 
         // On a server, a user-supplied webhook URL or SMTP host/port is an SSRF
         // primitive: "deliver my alert to https://169.254.169.254/…" or "connect
