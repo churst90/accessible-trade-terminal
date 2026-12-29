@@ -49,11 +49,15 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   applies it on switching to it, saying what changed while away. (Decided while building piece 2;
   put in the design doc.)
 - [x] Piece 3: the hubs on the server (hosted only), owner and helper checks there
-  (`SharedChartHub`, `RemoteAssistHub`, `RemoteAssistSweeper`; in memory until piece 4).
+  (`SharedChartHub`, `RemoteAssistHub`, `RemoteAssistSweeper`).
 - [ ] Each page's attachment to the hubs (it names the person by the server's own user id and moves
   each call onto the page's circuit) is built with the dialogs in piece 5.
-- [ ] Piece 4: the share and update tables, limits (verified email, 20 shares, rate limit, report,
-  takedown, noindex).
+- [x] Piece 4: shares kept in auth.db (`SharedCharts`, `SharedChartChanges`, migration
+  `20261229000000_SharedCharts`), so a link outlives a restart; a display name and a confirmed email
+  to share; a display name to ask for or give help; the update log lists every change, newest 300
+  kept; `SharedChartHub.TakeDown` for the admin.
+- [ ] Report a shared chart (an email to Cody) and a way for Cody to call `TakeDown`: with the page in
+  piece 6. `noindex` on the shared page: piece 6.
 - [ ] Piece 5: the dialogs (Share, Remote, Allow or Deny, End), Last changed, the update log, Copy to
   my charts; accessibility lead before and after.
 - [ ] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers.

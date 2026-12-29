@@ -32,6 +32,8 @@ public sealed class LinkedChartHubRegistrationTests : IDisposable
             Assert.Same(remote, visitor.ServiceProvider.GetRequiredService<RemoteAssistHub>());
         }
         Assert.Contains(hosted.Services.GetServices<IHostedService>(), s => s is RemoteAssistSweeper);
+        // Shares are kept in auth.db, so a link outlives a restart.
+        Assert.IsType<AuthDbSharedChartStore>(hosted.Services.GetRequiredService<ISharedChartStore>());
     }
 
     [Fact]

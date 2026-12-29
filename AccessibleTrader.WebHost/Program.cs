@@ -423,6 +423,8 @@ if (hostMode == HostMode.Hosted)
     // server, held in memory. A visitor's page reaches them only through its own attachment, which names
     // the visitor by the signed-in user id the server holds, never by anything the page sends.
     builder.Services.TryAddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.ISharedChartStore,
+        AccessibleTrader.WebHost.Services.Sharing.AuthDbSharedChartStore>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistHub>();
     builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistSweeper>();

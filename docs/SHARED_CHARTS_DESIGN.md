@@ -408,6 +408,13 @@ by the hub before it is passed on. A page closing ends only the sessions that pa
 person with the terminal open twice keeps the other. Who is told what is said after the hub's lock is
 let go, and one page that fails to hear does not stop the others.
 
+**As built (piece 4, 2026-12-29):** `ISharedChartStore` with `AuthDbSharedChartStore` (tables
+`SharedCharts` and `SharedChartChanges` in auth.db). The hub keeps live shares in memory and loads a
+share from the store the first time anyone asks for its link after a restart. A row is never deleted,
+so a stopped or taken-down link id is never live again; its form and log are cleared. Remote sessions
+stay in memory. Sharing checks the display name, then the confirmed email, then the 20-share count
+(from the store, under the start lock).
+
 Limits: one helper per session; a new ID for each request; five wrong IDs a minute per account; a log
 line per session (who connected to whom, when, how long), not what was done.
 
@@ -479,6 +486,39 @@ advice line in text.
 **Testing before release:** NVDA with Firefox and Chrome, JAWS with Chrome, Orca with Firefox,
 VoiceOver with Safari: the modal focus, the prompt while arrowing, copy messages, read only, and the
 key echo with F2, Shift+F2 and both muted.
+
+## Piece 5 plan, reviewed by the accessibility lead (2026-12-29, before the dialogs are written)
+
+Accepted in full; these bind the dialogs on top of the requirements above.
+
+1. **The Share key does not publish.** Ctrl+Alt+Shift+S (and the Go bar word SHARE) opens the Share
+   dialog on a focused "Share this chart" button; Enter starts sharing and moves focus to the link
+   field with the link selected. Escape or Close before that shares nothing. A tab already shared
+   opens straight on its link. (Cody said "click share and a modal pops up with the url"; this adds
+   one Enter so a stray key press while arrowing can never make a chart public. Tell Cody.)
+2. **Confirms replace the dialog's content in place**, never a nested modal: the heading becomes
+   "Stop sharing?" (or "Make a new link?", "End remote assistance?"), the container is an
+   alertdialog while it shows, Cancel is first and focused, Escape acts as Cancel (a second Escape
+   closes the dialog), and Cancel puts focus back on the button that asked.
+3. **Update log: oldest first**, an ordered list under a heading "N changes, oldest first", each line
+   "12 minutes ago, at 14:05 UTC: Cody added RSI 14." with `<time datetime>`, the remote session's
+   key echoes included.
+4. **The connected region** is `role="region"` named "Remote assistance", not live (the messages
+   already speak), placed just before the tab bar, removed when the session ends: "Remote assistance
+   with Cody (…7f3a)." and a button "End remote assistance".
+5. **Names carry the account suffix on both sides**: Sam's prompt names "Cody (…7f3a)"; the helper's
+   wait says "Waiting for Sam (…4b2c) to allow it."
+6. **Messages and channels:** the prompt, connected, ended, expired, the 1-minute warning (asker
+   only), "stopped sharing" and the viewer's opening line (an answer to their own action) on the
+   Interface channel; live changes on F2. Each copy result is said once, by speech or a live region,
+   not both. Tested with F2 and Shift+F2 both muted.
+7. **Ctrl+Alt+R works from anywhere**, the Share dialog and the Allow or Deny prompt included; its
+   confirm replaces whatever dialog is on top.
+8. **The helper's remote dialog lists Sam's tabs** to pick from (browsers keep Ctrl+Tab).
+9. **Small text rules:** "Left out: My script (scripts are not shared)"; viewers are counted, never
+   named; the help line in each dialog names the Go bar words for Mac VoiceOver users; a missing
+   display name says "Choose a display name first" with a link to the account page, for the helper too.
+10. **Keys:** AltGr (German layout) and Firefox Reader View on Linux are checked by test.
 
 ## Build plan (2026-12-29, after the code map)
 

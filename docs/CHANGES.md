@@ -69,6 +69,23 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   turned them red. The share limit holds when pages start shares at the same moment; that test is a
   race run 20 times, and it caught the narrowest wrong version (counting under the lock, adding just
   after it) in 2 runs of 3.
+- Shared charts are kept in the accounts database (two new tables, added by the migration
+  `20261229000000_SharedCharts`), so a link keeps working after the server restarts, with the chart as
+  it last was and when it last changed. The 20-a-person limit counts the kept shares. A stopped link
+  stays dead, and its chart and update log are deleted (the row stays, so the link is never reused).
+  The update log keeps each chart's newest 300 lines in the server's own words, and lists every change
+  even when the spoken sentence only counts them ("Cody made 5 changes. The update log has them all.").
+- Sharing needs a display name (shown on every chart shared) and a confirmed email address; asking for
+  help and helping need a display name (each side is told the other's). Each refusal says where to fix
+  it: "Choose a display name first, on your account page."
+- Takedown (`SharedChartHub.TakeDown`) hides a shared chart at once and tells its viewers "This chart
+  was taken down."; nothing a visitor's page reaches can call it, and there is no admin page for it yet.
+- Caveats: nothing in a page uses this yet, so none of it has been heard. Remote assistance sessions
+  are still in memory only (a restart ends them; that is fine for a 30-minute session). Reporting a
+  chart and `noindex` come with the shared page (piece 6). `SharedChartStoreTests` (13) on a real
+  SQLite file; 25 sabotages turned the tests red (one first stayed green because a takedown also
+  marks the chart stopped; a test for a takedown done by hand in the database now covers it). Until
+  there is an admin page, a takedown is setting `TakenDown` on the chart's row.
 
 ## [2.21.0] — 2026-12-29
 

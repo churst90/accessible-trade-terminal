@@ -99,12 +99,19 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         }
 
         /// <summary>
-        /// Sam asks for help: a new ID, spaced for reading ("K7M4 QP2X"). Any earlier ID or session of
-        /// Sam's ends first: one at a time.
+        /// Sam asks for help: a new ID (shown "K7M4-QP2X"). Any earlier ID or session of Sam's ends
+        /// first: one at a time. Null, with the reason, without a display name (the helper is told
+        /// who they are helping).
         /// </summary>
-        public string Ask(string samUserId, string samName, IRemoteAssistSide sam)
+        public string? Ask(string samUserId, string samName, IRemoteAssistSide sam, out string? why)
         {
             ArgumentException.ThrowIfNullOrEmpty(samUserId);
+            why = null;
+            if (LinkedTabForm.Plain(samName, 30).Trim().Length == 0)
+            {
+                why = "Choose a display name first, on your account page. Your helper is told it.";
+                return null;
+            }
             EndAllOf(samUserId);
             var now = _clock.GetUtcNow();
             Session s;
@@ -116,7 +123,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 do id = NewId(); while (_byId.ContainsKey(id));
                 s = new Session
                 {
-                    Id = id, SamUserId = samUserId, SamName = LinkedTabForm.Plain(samName, 30), Sam = sam, Created = now,
+                    Id = id, SamUserId = samUserId, SamName = LinkedTabForm.Plain(samName, 30).Trim(), Sam = sam, Created = now,
                 };
                 _byId[id] = s;
             }
@@ -134,6 +141,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             ArgumentException.ThrowIfNullOrEmpty(helperUserId);
             const string Refused = "That ID did not work. Check it with the person you are helping; an ID lasts 10 minutes.";
             var now = _clock.GetUtcNow();
+            if (LinkedTabForm.Plain(helperName, 30).Trim().Length == 0)
+                return new(false, "Choose a display name first, on your account page. The person you help is told it.");
             string id = Normalize(typedId);
             Session? s = null;
             var later = new List<Action>();
@@ -154,7 +163,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 {
                     s.Stage = Stage.Asking;
                     s.HelperUserId = helperUserId;
-                    s.HelperName = LinkedTabForm.Plain(helperName, 30);
+                    s.HelperName = LinkedTabForm.Plain(helperName, 30).Trim();
                     s.Helper = helper;
                     s.AskedAt = now;
                 }

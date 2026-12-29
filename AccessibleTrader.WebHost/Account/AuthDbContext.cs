@@ -12,6 +12,11 @@ namespace AccessibleTrader.WebHost.Account
     {
         public AuthDbContext(DbContextOptions<AuthDbContext> options) : base(options) { }
 
+        /// <summary>Shared charts (docs/SHARED_CHARTS_DESIGN.md), kept so a link outlives a restart.</summary>
+        public DbSet<SharedChartRow> SharedCharts => Set<SharedChartRow>();
+        /// <summary>Each shared chart's update log, the newest lines only.</summary>
+        public DbSet<SharedChartChangeRow> SharedChartChanges => Set<SharedChartChangeRow>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -27,6 +32,22 @@ namespace AccessibleTrader.WebHost.Account
             user.HasIndex(u => u.DisplayName)
                 .IsUnique()
                 .HasFilter("\"DisplayName\" IS NOT NULL");
+
+            var share = builder.Entity<SharedChartRow>();
+            share.ToTable("SharedCharts");
+            share.HasKey(s => s.Id);
+            share.Property(s => s.Id).HasMaxLength(32);
+            share.Property(s => s.OwnerId).HasMaxLength(64).IsRequired();
+            share.Property(s => s.OwnerName).HasMaxLength(30).IsRequired();
+            share.Property(s => s.FormJson).IsRequired();
+            share.HasIndex(s => s.OwnerId);
+
+            var change = builder.Entity<SharedChartChangeRow>();
+            change.ToTable("SharedChartChanges");
+            change.HasKey(c => c.Id);
+            change.Property(c => c.ShareId).HasMaxLength(32).IsRequired();
+            change.Property(c => c.Sentence).HasMaxLength(500).IsRequired();
+            change.HasIndex(c => c.ShareId);
         }
     }
 }

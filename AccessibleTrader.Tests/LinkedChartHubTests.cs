@@ -41,7 +41,7 @@ public sealed class LinkedChartHubTests
     private static (SharedChartHub Hub, Clock Clock) Shared()
     {
         var clock = new Clock();
-        return (new SharedChartHub(clock, NullLogger<SharedChartHub>.Instance), clock);
+        return (new SharedChartHub(clock, NullLogger<SharedChartHub>.Instance, new MemorySharedChartStore()), clock);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class LinkedChartHubTests
         var (hub, clock) = Remote();
         var sam = new Side();
         var cody = new Side();
-        string id = hub.Ask(Sam, "Sam", sam);
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
         Assert.True(hub.Join(Cody, "Cody", RemoteAssistHub.Shown(id).ToLowerInvariant(), cody).Waiting);
         Assert.True(hub.Answer(Sam, id, allow: true));
         return (hub, clock, id, sam, cody);
@@ -270,8 +270,8 @@ public sealed class LinkedChartHubTests
     {
         var (hub, _) = Remote();
         for (int i = 0; i < 100; i++)
-            Assert.Matches("^[ABCDEFGHJKMNPQRSTVWXYZ2-9]{8}$", hub.Ask(Sam, "Sam", new Side()));
-        string id = hub.Ask(Sam, "Sam", new Side());
+            Assert.Matches("^[ABCDEFGHJKMNPQRSTVWXYZ2-9]{8}$", hub.Ask(Sam, "Sam", new Side(), out _)!);
+        string id = hub.Ask(Sam, "Sam", new Side(), out _)!;
         Assert.Equal(id, RemoteAssistHub.Normalize(" " + RemoteAssistHub.Shown(id).ToLowerInvariant() + " "));
         Assert.Equal("K 7 M 4, Q P 2 X", RemoteAssistHub.Spoken("K7M4QP2X"));
         Assert.Equal("K7M4-QP2X", RemoteAssistHub.Shown("K7M4QP2X"));
@@ -283,7 +283,7 @@ public sealed class LinkedChartHubTests
         var (hub, _) = Remote();
         var sam = new Side();
         var cody = new Side();
-        string id = hub.Ask(Sam, "Sam", sam);
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
 
         var join = hub.Join(Cody, "Cody", id, cody);
 
@@ -304,7 +304,7 @@ public sealed class LinkedChartHubTests
         var (hub, _) = Remote();
         var sam = new Side();
         var cody = new Side();
-        string id = hub.Ask(Sam, "Sam", sam);
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
         hub.Join(Cody, "Cody", id, cody);
 
         Assert.True(hub.Answer(Sam, id, allow: false));
@@ -395,7 +395,7 @@ public sealed class LinkedChartHubTests
     {
         var (hub, _) = Remote();
         var sam = new Side();
-        string id = hub.Ask(Sam, "Sam", sam);
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
         var r = hub.Join(Sam, "Sam", id, sam);
         Assert.False(r.Waiting);
         Assert.Equal("That is your own ID. Give it to the person helping you.", r.Said);
@@ -406,13 +406,13 @@ public sealed class LinkedChartHubTests
     {
         var (hub, clock) = Remote();
         var sam = new Side();
-        string id = hub.Ask(Sam, "Sam", sam);
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
         clock.Now += RemoteAssistHub.IdLifetime + TimeSpan.FromSeconds(1);
         Assert.False(hub.Join(Cody, "Cody", id, new Side()).Waiting);
         Assert.Contains("Your assistance ID ran out. Press Ctrl+Alt+R to get a new one.", sam.Said);
 
         var cody = new Side();
-        id = hub.Ask(Sam, "Sam", sam);
+        id = hub.Ask(Sam, "Sam", sam, out _)!;
         hub.Join(Cody, "Cody", id, cody);
         clock.Now += RemoteAssistHub.AllowLifetime + TimeSpan.FromSeconds(1);
         hub.Sweep();
@@ -440,7 +440,7 @@ public sealed class LinkedChartHubTests
     public void Five_wrong_ids_a_minute_and_then_even_the_right_one_waits()
     {
         var (hub, clock) = Remote();
-        string id = hub.Ask(Sam, "Sam", new Side());
+        string id = hub.Ask(Sam, "Sam", new Side(), out _)!;
         for (int i = 0; i < RemoteAssistHub.WrongIdsPerMinute; i++)
             Assert.Equal("That ID did not work. Check it with the person you are helping; an ID lasts 10 minutes.",
                 hub.Join(Eve, "Eve", "AAAA-AAA" + i, new Side()).Said);
@@ -466,7 +466,7 @@ public sealed class LinkedChartHubTests
     public void A_new_request_ends_the_old_one()
     {
         var (hub, _, id, sam, cody) = Connected();
-        string second = hub.Ask(Sam, "Sam", sam);
+        string second = hub.Ask(Sam, "Sam", sam, out _)!;
         Assert.NotEqual(id, second);
         Assert.False(hub.IsConnected(Cody, id));
         Assert.Contains("Sam ended remote assistance.", cody.Said);
@@ -511,5 +511,24 @@ public sealed class LinkedChartHubTests
         Assert.Equal("Changes are coming too fast. The last one was not sent.", why);
         clock.Now += RemoteAssistHub.SendWindow;
         Assert.True(hub.Send(Cody, id, Form(), null, out _));
+    }
+
+    [Fact]
+    public void Asking_for_help_and_helping_both_need_a_display_name()
+    {
+        var (hub, _) = Remote();
+        var sam = new Side();
+        Assert.Null(hub.Ask(Sam, "  ", sam, out var why));
+        Assert.Equal("Choose a display name first, on your account page. Your helper is told it.", why);
+
+        string id = hub.Ask(Sam, "Sam", sam, out _)!;
+        var cody = new Side();
+        var join = hub.Join(Cody, "\u202E", id, cody);
+        Assert.False(join.Waiting);
+        Assert.Equal("Choose a display name first, on your account page. The person you help is told it.", join.Said);
+        Assert.Empty(sam.Said);
+
+        // The ID was not used up by the refusal.
+        Assert.True(hub.Join(Cody, "Cody", id, cody).Waiting);
     }
 }
