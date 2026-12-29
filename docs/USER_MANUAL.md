@@ -6835,8 +6835,15 @@ Escape in either question keeps things as they are; a second Escape closes the d
 its time, in the server's words ("Cody changed EMA 5 to EMA 20, added SMA 50 and removed RSI.").
 You can share up to 20 charts at once, and each can have 200 people watching.
 
-One thing to know for now: reloading the page stops your tab sending changes. The link keeps
-working and shows the chart as it was when you reloaded; sharing the tab again makes a new link.
+**The link belongs to the tab.** Reload the page, close the browser or sign out, and the link keeps
+working, showing the chart as you left it; when the tab comes back with your last session, it is
+still shared and sends your changes again. Close the tab, or load a workspace in place of your tabs,
+and the share stops with it: "Stopped sharing a chart: its tab is gone. Its link no longer works."
+When the page opens and a tab you shared did not come back (Resume last session turned off, for
+example), its share stops too: "Stopped sharing a chart whose tab did not come back. Its link no
+longer works." A share whose tab is open on another page of yours is left alone. A tab whose share
+ended while you were away (stopped from another page, or taken down) comes back as your own chart:
+"A tab you shared before is no longer shared: its link had ended."
 
 #### Opening a shared link
 

@@ -46,6 +46,13 @@ namespace AccessibleTrader.Core.Models
         /// open with 200 bars, or back to their earliest drawing.
         /// </summary>
         public DateTime? EarliestBarDate { get; set; }
+
+        /// <summary>
+        /// The share this tab sends to, when its owner shares it (docs/SHARED_CHARTS_DESIGN.md):
+        /// the link belongs to the tab, so a reload brings it back on the same tab. Null for
+        /// every other tab. Never crosses: <see cref="Services.Sharing.LinkedTabForm"/> drops it.
+        /// </summary>
+        public string? SharedChartId { get; set; }
     }
 
     /// <summary>

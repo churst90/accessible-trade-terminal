@@ -40,6 +40,8 @@ namespace AccessibleTrader.Core.Services.Sharing
         void Remove(string key);
         /// <summary>True when a tab carries this link key.</summary>
         bool Has(string key);
+        /// <summary>The share ids this page's own shared tabs send to, front and behind.</summary>
+        IReadOnlyList<string> OwnedKeys();
         /// <summary>True when the front tab has no chart and no link: a shared chart opens in it
         /// rather than beside it.</summary>
         bool FrontIsBlank { get; }
@@ -119,6 +121,13 @@ namespace AccessibleTrader.Core.Services.Sharing
         {
             var state = _store.State;
             return state.ActiveTabLink?.Key == key || (state.TabSnapshots?.Any(t => t.Link?.Key == key) ?? false);
+        }
+
+        public IReadOnlyList<string> OwnedKeys()
+        {
+            var state = _store.State;
+            var links = (state.TabSnapshots?.Select(t => t.Link) ?? Enumerable.Empty<TabLink?>()).Append(state.ActiveTabLink);
+            return links.Where(l => l is { Role: TabLinkRole.SharedOwner }).Select(l => l!.Key).Distinct().ToList();
         }
 
         public bool FrontIsBlank =>

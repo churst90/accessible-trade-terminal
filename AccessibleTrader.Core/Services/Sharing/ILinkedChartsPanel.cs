@@ -98,6 +98,13 @@ public interface ILinkedChartsPanel
     /// <summary>The front tab's update log, oldest first; empty when it is not shared or followed.</summary>
     IReadOnlyList<LinkedLogEntry> FrontLog();
 
+    /// <summary>
+    /// The page's saved tabs are back (startup, after the session resumes or not). A restored
+    /// shared tab whose share ended stops being shared; a share of this person's that no tab
+    /// carries any more, here or on another open page, stops: its tab is gone.
+    /// </summary>
+    void TabsRestored() { }
+
     /// <summary>Remote assistance as it stands.</summary>
     RemotePanel Remote { get; }
 

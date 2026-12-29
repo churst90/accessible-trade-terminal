@@ -452,7 +452,8 @@ if (hostMode == HostMode.Hosted)
         AccessibleTrader.WebHost.Account.AccountLinks.PublicBaseUrl(sp.GetRequiredService<IConfiguration>()),
         TimeProvider.System,
         sp.GetService<AccessibleTrader.WebHost.Account.IAccountEmailSender>() != null
-            ? sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.SharedChartReports>() : null));
+            ? sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.SharedChartReports>() : null,
+        () => sp.GetService<AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService>()?.SaveNow()));
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>(sp =>
         sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment>());
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>

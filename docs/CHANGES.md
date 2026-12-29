@@ -4,6 +4,41 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Shared charts: the link belongs to its tab, 2026-12-29 (website; not live, not heard)
+
+Cody: "the link should be tied to the tab ... if the tab or workspace go away then yes the link
+should no longer work."
+
+- A shared tab is saved with its share: after a reload, closing the browser or signing out and back
+  in, the tab comes back still shared and sends changes again. The link works the whole time.
+- Closing the shared tab, or loading a workspace in place of the tabs, stops the share: "Stopped
+  sharing a chart: its tab is gone. Its link no longer works."
+- When the page opens, a share of yours that no tab carries (here or on another open page of yours)
+  stops: "Stopped sharing a chart whose tab did not come back. Its link no longer works." A restored
+  tab whose share ended comes back as your own chart: "A tab you shared before is no longer shared:
+  its link had ended."
+- The share's id never crosses to viewers or to a helper (dropped when sent and when read).
+- Tests: `SharedTabPersistenceTests` (save front and behind, owner only; never crosses; restore once,
+  bad id skipped), 4 new `LinkedChartsAttachmentTests` (closing, reload with the old page still
+  open, sign out, another page holding it, an orphan stopped, dead and someone else's links
+  cleared) and the startup call.
+- Sabotage: 20 of 20 red (front or behind tab not saved, any role saved, id crossing out or in,
+  restore dropping, doubling or taking a bad id, closed tab keeping its share or not saying so,
+  a closing page keeping its hold, holds not counted, the sweep ignoring holds or off, a dead or
+  someone else's link kept, a restored link not owned, start not saved, startup not checking, a
+  guest's page sweeping). Two needed the tests made stronger first: "holds not counted" broke the
+  build until rewritten, then stayed green until a second page opened between the old page closing
+  and the sign out; "guest page sweeps" stayed green while Cody's own page still held the share.
+- Test fix: `Only_the_shared_tab_is_sent_not_the_owners_other_tabs` raced (3 in 15 after this change
+  widened it): the fake tabs run each sync on the thread pool, so the sync sharing queued could
+  capture the tab switched to after it. The page runs syncs on its own thread between changes; the
+  test now lets the share settle before switching.
+- Caveats: the hub's count of open pages holding a share lives in memory, so after a server
+  restart, if a page of yours without the shared tab reconnects before the page with it, the share
+  stops (filed in TODO). The same session open on two pages sends from both. A saved workspace
+  keeps the share id too: loading it while the share is live picks the share up again; after it
+  ended, the tab is your own chart again.
+
 ### Website: single sign-on with codyhurst.com merged into main, 2026-12-29 (live on the VPS before the merge)
 
 - Branch `sso-terminal` (2 commits from another session, already running on the VPS since 2026-12-29)

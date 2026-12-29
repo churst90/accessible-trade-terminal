@@ -305,7 +305,8 @@ namespace AccessibleTrader.Core.Services
                 PaneHeightRatios = state.PaneHeightRatios != null
                     ? new Dictionary<string, float>(state.PaneHeightRatios)
                     : new(),
-                EarliestBarDate = EarliestBarDate(state.MarketBars, state.RestoredLoad, state.Identity)
+                EarliestBarDate = EarliestBarDate(state.MarketBars, state.RestoredLoad, state.Identity),
+                SharedChartId = SharedChartId(state.ActiveTabLink)
             };
         }
 
@@ -330,9 +331,14 @@ namespace AccessibleTrader.Core.Services
                 PaneHeightRatios = snap.PaneHeightRatios != null
                     ? new Dictionary<string, float>(snap.PaneHeightRatios)
                     : new(),
-                EarliestBarDate = EarliestBarDate(snap.Data, snap.RestoredLoad, snap.Identity)
+                EarliestBarDate = EarliestBarDate(snap.Data, snap.RestoredLoad, snap.Identity),
+                SharedChartId = SharedChartId(snap.Link)
             };
         }
+
+        /// <summary>The share a tab sends to, kept with it; a followed or helper tab keeps none.</summary>
+        private static string? SharedChartId(TabLink? link) =>
+            link is { Role: TabLinkRole.SharedOwner } ? link.Key : null;
 
         /// <summary>
         /// The history depth to save for a tab: its first bar, or — for a restored tab whose

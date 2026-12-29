@@ -777,7 +777,17 @@ namespace AccessibleTrader.Core.Services
             // read by DataManager when this tab's data first loads.
             if (!string.IsNullOrEmpty(tab.Symbol))
                 _store.Dispatch(new SetRestoredLoadAction(new RestoredTabLoad(_store.State.Identity, HistoryFromForTab(tab))));
+
+            // A shared tab comes back still shared: the link belongs to the tab. Only one tab
+            // carries a share, so a second copy (opening the same workspace as new tabs) does
+            // not. Whether the share is still live, and still this person's, is checked once the
+            // tabs are restored (ILinkedChartsPanel.TabsRestored).
+            if (Sharing.SharedChartAddress.IsId(tab.SharedChartId) && !CarriesShare(_store.State, tab.SharedChartId!))
+                _store.Dispatch(new SetTabLinkAction(new TabLink(TabLinkRole.SharedOwner, tab.SharedChartId!, "")));
         }
+
+        private static bool CarriesShare(WorkspaceState state, string key) =>
+            state.ActiveTabLink?.Key == key || (state.TabSnapshots?.Any(t => t.Link?.Key == key) ?? false);
 
         /// <summary>
         /// How far back a restored tab's history should reach: the first bar it had when saved,

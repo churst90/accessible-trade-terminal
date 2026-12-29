@@ -655,6 +655,26 @@ Rules from the lead:
   taken from the code. Found while writing it: on the website Ctrl+Tab is the browser's, so a helper
   steps through the other person's tabs only with Go bar `TABN`/`TABP` (filed in TODO for Cody).
 
+### A share belongs to its tab (Cody, 2026-12-29)
+
+Cody: "On the page refresh, the link should be tied to the tab, whether the chart is on screen or
+the person who shared the link is signed out. if the tab or workspace go away then yes the link
+should no longer work."
+
+- The saved tab (`TabConfiguration.SharedChartId`) keeps the share its owner's tab sends to; a
+  followed or helper tab keeps none. `LinkedTabForm` drops it both ways, so it never crosses.
+- A restore puts it back as the tab's `SharedOwner` link, on one tab only (opening the same
+  workspace again as new tabs gives the copy none) and only for an id shaped like a link's.
+- `ILinkedChartsPanel.TabsRestored`, called by startup after the session resumes (or does not):
+  a restored link whose share ended, or is not this person's, is cleared; a share of this
+  person's that no tab carries, on this page or any open one, is stopped.
+- Open pages hold their shares on the hub (`Hold`/`Release`, counted), so a reload whose old page
+  Blazor still keeps, or a second page of the same person, never stops a share another page has.
+- On a page, a share whose tab is gone (closed, or a workspace loaded in place of the tabs) stops
+  at once. A page closing (reload, sign out) releases its holds and stops nothing.
+- Starting, stopping or renewing a share saves the session at once, so a reload a moment later
+  finds the share on its tab.
+
 ## Build plan (2026-12-29, after the code map)
 
 The code has no tab ids, keeps only the front tab's fields live, and has one `WorkspaceStore` per

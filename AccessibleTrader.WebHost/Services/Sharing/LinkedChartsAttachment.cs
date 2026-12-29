@@ -73,6 +73,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         private readonly IDisposable _watch;
         private readonly TimeProvider _clock;
         private readonly SharedChartReports? _reportsTo;
+        private readonly Action? _saveSession;
+
+        // The shares this page's tabs send to, each held on the hub while a tab here carries it.
+        // A share belongs to its tab: when the tab goes, the share stops; when the page closes
+        // (a reload, signing out) it stays, and the restored tab picks it up again.
+        private readonly HashSet<string> _owned = new();
 
         private readonly object _queueGate = new();
         private Task _queue = Task.CompletedTask;
@@ -105,8 +111,9 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         public LinkedChartsAttachment(SharedChartHub shares, RemoteAssistHub remote, ILinkedPerson person,
             ILinkedTabSurface tabs, IEventBus bus, string baseUrl, TimeProvider? clock = null,
-            SharedChartReports? reports = null)
+            SharedChartReports? reports = null, Action? saveSession = null)
         {
+            _saveSession = saveSession;
             _clock = clock ?? TimeProvider.System;
             _reportsTo = reports;
             _shares = shares;
@@ -181,6 +188,9 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             // A followed tab closed: stop following it.
             foreach (var gone in _follows.Keys.Where(k => !_tabs.Has(k)).ToList()) Unfollow(gone);
 
+            // A shared tab closed, or a loaded workspace replaced it: the share goes with it.
+            StopGoneShares();
+
             // A followed tab came to the front with a change that came while it was behind.
             if (link is { Role: TabLinkRole.SharedViewer } && _follows.TryGetValue(link.Key, out var followed)
                 && followed.Waiting is { } behind)
@@ -215,16 +225,93 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (_shares.Publish(me, shareId, json, out var why))
             {
                 _last[shareId] = json;
+                Own(shareId);
                 return;
             }
             if (why == "This chart is not shared by you.")
             {
                 _tabs.Unlink(shareId);
                 _last.Remove(shareId);
+                Disown(shareId);
                 Say("This chart is no longer shared.");
                 Notify();
             }
             else if (why != null) Say(why);
+        }
+
+        // Locked: the page can close (Dispose) while queued work still runs.
+        private void Own(string shareId)
+        {
+            lock (_owned) if (!_disposed && _owned.Add(shareId)) _shares.Hold(shareId);
+        }
+
+        private void Disown(string shareId)
+        {
+            lock (_owned) if (_owned.Remove(shareId)) _shares.Release(shareId);
+        }
+
+        private List<string> Owned()
+        {
+            lock (_owned) return _owned.ToList();
+        }
+
+        private void StopGoneShares()
+        {
+            if (_person.UserId is not { } me) return;
+            var gone = Owned().Where(id => !_tabs.Has(id)).ToList();
+            if (gone.Count == 0) return;
+            foreach (var id in gone)
+            {
+                _shares.Stop(me, id);
+                _last.Remove(id);
+                Disown(id);
+            }
+            Say(gone.Count == 1
+                ? "Stopped sharing a chart: its tab is gone. Its link no longer works."
+                : $"Stopped sharing {gone.Count} charts: their tabs are gone. Their links no longer work.");
+            SaveSession();
+            Notify();
+        }
+
+        /// <summary>
+        /// The saved session as it is now: a share started or stopped is saved with its tab at
+        /// once, so a reload a moment later still finds it on the tab.
+        /// </summary>
+        private void SaveSession()
+        {
+            try { _saveSession?.Invoke(); }
+            catch (Exception) { /* the half-minute autosave saves it instead */ }
+        }
+
+        public void TabsRestored() => Enqueue(CheckRestoredAsync);
+
+        private Task CheckRestoredAsync()
+        {
+            if (_person.UserId is not { } me) return Task.CompletedTask;
+
+            // A restored shared tab whose share ended (stopped elsewhere, taken down, someone
+            // else's workspace file) is an ordinary tab again.
+            int ended = 0;
+            foreach (var id in _tabs.OwnedKeys())
+            {
+                if (_shares.OwnerOf(id) == me) Own(id);
+                else { _tabs.Unlink(id); ended++; }
+            }
+
+            // A share of this person's that no tab carries, here or on another open page.
+            int stopped = 0;
+            var mine = Owned();
+            foreach (var id in _shares.SharesOf(me).Where(id => !mine.Contains(id) && !_shares.IsHeld(id)).ToList())
+                if (_shares.Stop(me, id)) stopped++;
+
+            if (ended > 0)
+                Say(ended == 1 ? "A tab you shared before is no longer shared: its link had ended."
+                               : $"{ended} tabs you shared before are no longer shared: their links had ended.");
+            if (stopped > 0)
+                Say(stopped == 1 ? "Stopped sharing a chart whose tab did not come back. Its link no longer works."
+                                 : $"Stopped sharing {stopped} charts whose tabs did not come back. Their links no longer work.");
+            if (ended > 0 || stopped > 0) Notify();
+            return Task.CompletedTask;
         }
 
         private void SendRemote(bool force)
@@ -366,6 +453,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (id == null) return why;
             _last[id] = json;
             _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedOwner, id, ""));
+            Own(id);
+            SaveSession();
             Notify();
             return null;
         }
@@ -376,6 +465,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _shares.Stop(me, link.Key);
             _tabs.Unlink(link.Key);
             _last.Remove(link.Key);
+            Disown(link.Key);
+            SaveSession();
             Notify();
         }
 
@@ -388,13 +479,17 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             {
                 _tabs.Unlink(link.Key);
                 _last.Remove(link.Key);
+                Disown(link.Key);
                 Notify();
                 return Task.FromResult(why);
             }
             _last.Remove(link.Key, out var json);
             if (json != null) _last[id] = json;
             _tabs.Unlink(link.Key);
+            Disown(link.Key);
             _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedOwner, id, ""));
+            Own(id);
+            SaveSession();
             Notify();
             return Task.FromResult<string?>(null);
         }
@@ -733,6 +828,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _remote.EndSide(this);
             foreach (var f in _follows.Values) f.Handle.Dispose();
             _follows.Clear();
+            // The page closed, not the tabs: its shares stay up for the restored tabs.
+            lock (_owned)
+            {
+                foreach (var id in _owned) _shares.Release(id);
+                _owned.Clear();
+            }
         }
     }
 }

@@ -290,6 +290,35 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         /// <summary>The owner's live shares, for the Share dialog after a reload.</summary>
         public IReadOnlyList<string> SharesOf(string ownerUserId) => _store.LiveOf(ownerUserId);
 
+        // Open pages holding a tab that sends to a share, by share id. A page that restores its
+        // tabs without one of its owner's shares stops it only when no open page holds it: the
+        // same person may have the chart open elsewhere, or the page before a reload may not
+        // have closed yet.
+        private readonly Dictionary<string, int> _held = new();
+
+        /// <summary>An open page has a tab that sends to this share.</summary>
+        public void Hold(string shareId)
+        {
+            lock (_held) _held[shareId] = _held.GetValueOrDefault(shareId) + 1;
+        }
+
+        /// <summary>That page's tab is gone, or the page closed.</summary>
+        public void Release(string shareId)
+        {
+            lock (_held)
+            {
+                if (!_held.TryGetValue(shareId, out int n)) return;
+                if (n <= 1) _held.Remove(shareId);
+                else _held[shareId] = n - 1;
+            }
+        }
+
+        /// <summary>True while an open page has a tab that sends to this share.</summary>
+        public bool IsHeld(string shareId)
+        {
+            lock (_held) return _held.ContainsKey(shareId);
+        }
+
         /// <summary>A live shared chart's update log, oldest first (anyone who can view it can read it).</summary>
         public IReadOnlyList<SharedChartLogLine> Log(string shareId) =>
             Find(shareId) == null ? Array.Empty<SharedChartLogLine>() : _store.Log(shareId, LogLinesKept);

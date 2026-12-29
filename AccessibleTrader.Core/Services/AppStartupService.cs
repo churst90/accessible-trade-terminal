@@ -427,6 +427,11 @@ namespace AccessibleTrader.Core.Services
                 }
             }
 
+            // 10. (cont.) The restored tabs carry their shares again; a share whose tab did not
+            //     come back stops (docs/SHARED_CHARTS_DESIGN.md, "A share belongs to its tab").
+            try { _services.GetService<Sharing.ILinkedChartsPanel>()?.TabsRestored(); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "Checking the restored shared tabs failed."); }
+
             // 10a. A shared chart's link: open it in a read-only tab of its own. When it does not
             //      open, a first visit still gets the default chart, so focus has somewhere to go.
             string? shareSaid = null;

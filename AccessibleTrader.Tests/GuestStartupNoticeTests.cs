@@ -190,6 +190,17 @@ public class GuestStartupNoticeTests
         Assert.Empty(SaidAtStartup(bus));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_restored_tabs_are_checked_for_their_shares_whether_or_not_the_session_resumed(bool resumed)
+    {
+        // A shared tab comes back still shared; one that did not come back stops its share.
+        var panel = Panel(new(true, ShareLine));
+        await Start(new VisitorSession(), resumed: resumed, panel: panel);
+        panel.Received(1).TabsRestored();
+    }
+
     [Fact]
     public async Task A_link_that_does_not_open_is_said_and_shown_and_a_first_visit_still_gets_its_chart()
     {

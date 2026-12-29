@@ -22,9 +22,15 @@ public static class SharedChartAddress
         if (cut >= 0) path = path[..cut];
         if (!path.StartsWith("s/", StringComparison.OrdinalIgnoreCase)) return null;
         string id = path[2..].TrimEnd('/');
-        if (id.Length == 0 || id.Length > MaxLength) return null;
+        return IsId(id) ? id : null;
+    }
+
+    /// <summary>A share id as links carry them: 1 to <see cref="MaxLength"/> letters, digits, '-' or '_'.</summary>
+    public static bool IsId(string? id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Length > MaxLength) return false;
         foreach (char c in id)
-            if (!(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')) return null;
-        return id;
+            if (!(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')) return false;
+        return true;
     }
 }

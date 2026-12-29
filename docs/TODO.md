@@ -81,8 +81,16 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   never apply on another thread, so removing it stays green.
 - [ ] A burst over 30 changes in 10 seconds is refused ("Changes are coming too fast"); the last state
   then reaches viewers only with the next change. Send the latest form once the window frees.
-- [ ] Reloading the page forgets which tab was shared (the share stays live, under its link): keep
-  `TabLink` in the saved tab, or offer the share back on load.
+- [x] Reloading the page forgets which tab was shared. Cody 2026-12-29: "the link should be tied to
+  the tab ... if the tab or workspace go away then yes the link should no longer work." Done: the
+  saved tab keeps its share; closing the tab or replacing the tabs stops it; a share no restored or
+  open tab carries stops when the page opens. Not heard.
+- [ ] Two open pages of one person after a server restart: the hub's count of which pages hold a
+  share is in memory, so if the page without the shared tab reconnects first, it stops the share
+  the other page's tab still carries. Keep the holds per circuit through a restart, or wait a
+  moment before stopping.
+- [ ] The same session open on two pages, both with the shared tab: both send to the share (each
+  sends its own edits). Decide whether the second page's tab should be read only.
 - [x] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers, the strip, Report
   this chart, takedown; accessibility lead before and after.
 - [x] Cody 2026-12-29: "shared links should skip the guest limit." Done: a link that is shared now

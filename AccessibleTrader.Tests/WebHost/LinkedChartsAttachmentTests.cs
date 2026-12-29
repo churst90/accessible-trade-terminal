@@ -109,6 +109,9 @@ namespace AccessibleTrader.Tests.WebHost
 
             public bool Has(string key) => All.Any(t => t.Link?.Key == key);
 
+            public IReadOnlyList<string> OwnedKeys() =>
+                All.Where(t => t.Link is { Role: TabLinkRole.SharedOwner }).Select(t => t.Link!.Key).Distinct().ToList();
+
             /// <summary>The front tab is an empty one (a first visit, before any chart).</summary>
             public bool FrontIsBlank => Current.Length == 0 && FrontLink == null;
 
@@ -138,6 +141,8 @@ namespace AccessibleTrader.Tests.WebHost
             public LinkedChartsAttachment Linked { get; }
             public List<AnnouncementEvent> Said { get; } = new();
             public List<OpenRemoteAssistEvent> RemoteOpens { get; } = new();
+            /// <summary>How many times the page saved its session at once.</summary>
+            public int Saves { get; private set; }
             public int RemoteDialogOpened => RemoteOpens.Count;
             private readonly EventBus _bus = new();
 
@@ -147,7 +152,7 @@ namespace AccessibleTrader.Tests.WebHost
                 _bus.Subscribe<AnnouncementEvent>(Said.Add);
                 _bus.Subscribe<OpenRemoteAssistEvent>(RemoteOpens.Add);
                 Linked = new LinkedChartsAttachment(test._shares, test._remote, new Person(id, name), tabs, _bus,
-                    "https://accessibletrader.com/terminal/", test._clock, test._reports);
+                    "https://accessibletrader.com/terminal/", test._clock, test._reports, () => Saves++);
             }
 
             public IEnumerable<string> Heard(SpeechChannel channel) =>
@@ -183,6 +188,24 @@ namespace AccessibleTrader.Tests.WebHost
             _pages.Add(page);
             return page;
         }
+
+        /// <summary>The page goes away (a reload, the browser closed); its tabs are as saved.</summary>
+        private void Leave(Page page)
+        {
+            _pages.Remove(page);
+            page.Dispose();
+        }
+
+        /// <summary>A page whose tabs came back from the saved session, each with its link.</summary>
+        private Page Reopen(string? id, string? name, params (string Form, TabLink? Link)[] tabs)
+        {
+            var page = Open(id, name, tabs.Select(t => t.Form).ToArray());
+            for (int i = 0; i < tabs.Length; i++) page.Tabs.All[i] = tabs[i];
+            page.Linked.TabsRestored();
+            return page;
+        }
+
+        private static TabLink Owner(string key) => new(TabLinkRole.SharedOwner, key, "");
 
         /// <summary>Lets every page run what it was told, until nothing more comes.</summary>
         private async Task Settle()
@@ -241,6 +264,9 @@ namespace AccessibleTrader.Tests.WebHost
             string id = cody.Tabs.FrontLink!.Key;
             var seen = new List<SharedChartUpdate>();
             using var follow = _shares.Follow(id, seen.Add, _ => { }, out _, out _);
+            // The page runs each sync on its own thread between changes; here they run on the
+            // pool, so the sync sharing queued must finish before the switch (a race seen 3 in 15).
+            await Settle();
 
             cody.Tabs.FrontAt(1);
             cody.Tabs.Edit(Form("XRPUSDT"));
@@ -267,6 +293,110 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Null(cody.Tabs.FrontLink);
             Assert.Equal(new[] { "Cody stopped sharing this chart." }, ended);
             Assert.Empty(_shares.SharesOf(CodyId));
+        }
+
+        // ── A share belongs to its tab (Cody 2026-12-29) ───────────────────────
+
+        [Fact]
+        public async Task Closing_the_shared_tab_stops_its_share_even_under_a_new_link()
+        {
+            var cody = Open(CodyId, "Cody", Form(), Form("SOLUSDT"));
+            Assert.Null(await cody.Linked.StartSharingAsync());
+            Assert.Null(await cody.Linked.NewLinkAsync());
+            string id = cody.Tabs.FrontLink!.Key;
+            var ended = new List<string>();
+            using var follow = _shares.Follow(id, _ => { }, ended.Add, out _, out _);
+
+            cody.Tabs.Close(id);
+            await Settle();
+
+            Assert.Equal(new[] { "Cody stopped sharing this chart." }, ended);
+            Assert.Empty(_shares.SharesOf(CodyId));
+            Assert.Contains("Stopped sharing a chart: its tab is gone. Its link no longer works.", cody.Heard(SpeechChannel.Interface));
+        }
+
+        [Fact]
+        public async Task A_reload_or_signing_out_keeps_the_share_and_the_restored_tab_sends_to_it_again()
+        {
+            var cody = Open(CodyId, "Cody");
+            Assert.Null(await cody.Linked.StartSharingAsync());
+            string id = cody.Tabs.FrontLink!.Key;
+            Assert.Equal(1, cody.Saves);   // saved with its tab at once, so a quick reload finds it
+            var seen = new List<SharedChartUpdate>();
+            var ended = new List<string>();
+            using var follow = _shares.Follow(id, seen.Add, ended.Add, out _, out _);
+
+            // The reloaded page restores the tab before the old page has closed (Blazor keeps
+            // it a few minutes): both hold the share, and the old one closing leaves it held.
+            var back = Reopen(CodyId, "Cody", (Form(), Owner(id)));
+            await Settle();
+            Leave(cody);
+            Assert.Equal(Owner(id), back.Tabs.FrontLink);
+
+            // Another page of his opening now stops nothing: the reloaded page still holds it.
+            var second = Reopen(CodyId, "Cody", (Form("XRPUSDT"), null));
+            await Settle();
+            Assert.Equal(new[] { id }, _shares.SharesOf(CodyId));
+
+            // Signed out: no page of Cody's holds the share now, and a guest's page opening has
+            // none of his tabs and stops nothing of his.
+            Leave(back);
+            Leave(second);
+            Reopen(null, null, (Form("XRPUSDT"), null));
+            await Settle();
+            Assert.Equal(new[] { id }, _shares.SharesOf(CodyId));
+
+            // Signed in again, the tab comes back still shared; another page of his opening
+            // while that one holds the share stops nothing either.
+            var again = Reopen(CodyId, "Cody", (Form(), Owner(id)));
+            await Settle();
+            Reopen(CodyId, "Cody", (Form("XRPUSDT"), null));
+            await Settle();
+            Assert.Equal(new[] { id }, _shares.SharesOf(CodyId));
+
+            again.Tabs.Edit(Form("ETHUSDT"));
+            await Settle();
+            Assert.Equal("ETHUSDT", Symbol(Assert.Single(seen).Json));
+            Assert.Empty(ended);
+            Assert.Empty(again.Heard(SpeechChannel.Interface));
+        }
+
+        [Fact]
+        public async Task A_share_whose_tab_did_not_come_back_stops_once_no_open_page_holds_it()
+        {
+            var cody = Open(CodyId, "Cody", Form(), Form("SOLUSDT"));
+            Assert.Null(await cody.Linked.StartSharingAsync());
+            string id = cody.Tabs.FrontLink!.Key;
+            cody.Tabs.FrontAt(1);   // the shared tab behind: it is still held
+
+            // A second page of Cody's, or the new page while the old one has not closed yet.
+            var other = Reopen(CodyId, "Cody", (Form("ETHUSDT"), null));
+            await Settle();
+            Assert.Equal(new[] { id }, _shares.SharesOf(CodyId));
+            Assert.Empty(other.Heard(SpeechChannel.Interface));
+
+            Leave(cody);
+            var later = Reopen(CodyId, "Cody", (Form("ETHUSDT"), null));
+            await Settle();
+            Assert.Empty(_shares.SharesOf(CodyId));
+            Assert.Contains("Stopped sharing a chart whose tab did not come back. Its link no longer works.",
+                later.Heard(SpeechChannel.Interface));
+        }
+
+        [Fact]
+        public async Task A_restored_tab_whose_share_ended_or_is_someone_elses_is_an_ordinary_tab_again()
+        {
+            var sam = Open(SamId, "Sam");
+            Assert.Null(await sam.Linked.StartSharingAsync());
+            string sams = sam.Tabs.FrontLink!.Key;
+
+            var cody = Reopen(CodyId, "Cody", (Form(), Owner(sams)), (Form("ETHUSDT"), Owner("endedlink123")));
+            await Settle();
+
+            Assert.All(cody.Tabs.All, t => Assert.Null(t.Link));
+            Assert.Equal(new[] { sams }, _shares.SharesOf(SamId));   // Sam's share is untouched
+            Assert.Contains("2 tabs you shared before are no longer shared: their links had ended.",
+                cody.Heard(SpeechChannel.Interface));
         }
 
         [Fact]

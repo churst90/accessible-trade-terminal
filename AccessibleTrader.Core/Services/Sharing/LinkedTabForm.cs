@@ -132,6 +132,8 @@ namespace AccessibleTrader.Core.Services.Sharing
                 return false;
             }
 
+            // A share id that came from someone else would tie a tab to their share; drop it.
+            form.SharedChartId = null;
             if (!Check(form, out why)) return false;
             return true;
         }
@@ -288,6 +290,8 @@ namespace AccessibleTrader.Core.Services.Sharing
             }
             form.Series = kept;
             leftOut = dropped;
+            // Which share the tab sends to is the owner's own business; it never crosses.
+            form.SharedChartId = null;
             return form;
         }
 
