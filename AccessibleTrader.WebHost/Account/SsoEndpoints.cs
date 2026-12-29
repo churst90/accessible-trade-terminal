@@ -189,7 +189,7 @@ namespace AccessibleTrader.WebHost.Account
 
     /// <summary>
     /// With single sign-on on, the terminal's own account forms are not the place to sign in, so
-    /// these pages hand the visitor to the central account system instead of rendering. Pages
+    /// these pages hand the visitor to the central account system instead of rendering (the identity pages; the account page's terminal sections stay). Pages
     /// reached from an emailed link (confirm address, stop alert, confirm email) are untouched.
     /// </summary>
     public sealed class SsoPageRedirectFilter : IPageFilter
@@ -210,11 +210,18 @@ namespace AccessibleTrader.WebHost.Account
                         http.Request.Query["returnUrl"].FirstOrDefault(), http.Request.PathBase)),
                 "/account/register" => _sso.RegisterRedirect(),
                 "/account/logout" => _sso.LogoutRedirect(),
-                "/account/forgotpassword" or "/account/resetpassword" or "/account/manage"
+                "/account/forgotpassword" or "/account/resetpassword"
                     or "/account/security" or "/account/enableauthenticator"
                     => _sso.AccountUrl,
                 _ => null,
             };
+            // /account/manage keeps its terminal sections (display name, leaderboard, data export
+            // and delete, address confirmation); only its password and email forms are identity.
+            if (page == "/account/manage"
+                && context.HandlerMethod?.MethodInfo.Name is { } m
+                && (m.StartsWith("OnPostPassword", StringComparison.Ordinal)
+                    || m.StartsWith("OnPostEmail", StringComparison.Ordinal)))
+                target = _sso.AccountUrl;
             if (target != null) context.Result = new Microsoft.AspNetCore.Mvc.RedirectResult(target);
         }
 

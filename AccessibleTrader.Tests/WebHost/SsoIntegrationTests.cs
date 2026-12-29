@@ -196,13 +196,34 @@ public sealed class SsoIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task A_signed_in_visitor_asking_for_the_old_account_page_goes_to_the_central_one()
+    public async Task The_account_page_keeps_its_terminal_sections_and_points_identity_to_the_central_account()
     {
         using var client = WebHostIntegration.NewClient(_sso);
         await Callback(client, Token(sub: "91", email: "sso-manage@example.test"));
 
         var resp = await client.GetAsync("/terminal/account/manage");
+        var html = await resp.Content.ReadAsStringAsync();
 
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Contains("Password, email and two-step verification are managed in your Cody Hurst account", html);
+        Assert.Contains("https://codyhurst.com/account/", html);
+        Assert.Contains("Download my data", html);
+        Assert.Contains("Delete your account", html);
+        Assert.DoesNotContain("Change password", html);
+        Assert.DoesNotContain("Change email", html);
+    }
+
+    [Theory]
+    [InlineData("/terminal/account/security")]
+    [InlineData("/terminal/account/enable2fa")]
+    public async Task A_signed_in_visitor_asking_for_a_security_page_goes_to_the_central_account(string path)
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "92", email: "sso-sec@example.test"));
+
+        var resp = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
         Assert.Equal("https://codyhurst.com/account/", resp.Headers.Location!.OriginalString);
     }
 

@@ -84,6 +84,15 @@ namespace AccessibleTrader.WebHost.Pages.Account
         public string? Status { get; private set; }
         public string? Error { get; private set; }
 
+        /// <summary>Set when single sign-on is on: password, email and 2FA live in the central account.</summary>
+        public SsoOptions? Sso => HttpContext.RequestServices.GetService<SsoOptions>();
+
+        /// <summary>
+        /// Whether deleting the account re-asks for a password (and 2FA code). Always, except for a
+        /// single-sign-on account that has no local password to ask for.
+        /// </summary>
+        public bool AskPassword { get; private set; } = true;
+
         [BindProperty] public string? NewDisplayName { get; set; }
         [BindProperty] public bool NewLeaderboardOptIn { get; set; }
         [BindProperty] public ChangePasswordInput PasswordInput { get; set; } = new();
@@ -480,6 +489,9 @@ namespace AccessibleTrader.WebHost.Pages.Account
             var user = await _users.GetUserAsync(User);
             if (user == null) return RedirectToPage("Login");
             KeepModelState(nameof(DeleteInput));
+            bool askPassword = Sso == null || await _users.HasPasswordAsync(user);
+            if (!askPassword)
+                ModelState.Remove(nameof(DeleteInput) + "." + nameof(DeleteInput.CurrentPassword));
 
             if (!DeleteInput.Understands)
             {
@@ -493,13 +505,13 @@ namespace AccessibleTrader.WebHost.Pages.Account
                 return Page();
             }
 
-            if (!await ConfirmPasswordAsync(user, DeleteInput.CurrentPassword, nameof(DeleteInput) + "." + nameof(DeleteInput.CurrentPassword)))
+            if (askPassword && !await ConfirmPasswordAsync(user, DeleteInput.CurrentPassword, nameof(DeleteInput) + "." + nameof(DeleteInput.CurrentPassword)))
             {
                 await LoadAsync(user);
                 return Page();
             }
 
-            if (await _users.GetTwoFactorEnabledAsync(user))
+            if (askPassword && await _users.GetTwoFactorEnabledAsync(user))
             {
                 if (!await ConfirmTwoFactorAsync(user, DeleteInput.TwoFactorCode))
                 {
@@ -572,6 +584,10 @@ namespace AccessibleTrader.WebHost.Pages.Account
                 _logger.LogError(ex, "Account {User} was deleted but its data folder {Folder} could not be removed.",
                     user.Id, fullFolder);
             }
+
+            // Single sign-on: the central account is untouched, so send them there, not back
+            // through a sign-in that would quietly make a new empty terminal account.
+            if (Sso != null) return Redirect(Sso.AccountUrl);
 
             TempData["LoginStatus"] = "Your account has been deleted.";
             return RedirectToPage("Login");
@@ -655,6 +671,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
             NewDisplayName = user.DisplayName ?? "";
             NewLeaderboardOptIn = user.LeaderboardOptIn;
             TwoFactorEnabled = await _users.GetTwoFactorEnabledAsync(user);
+            AskPassword = Sso == null || await _users.HasPasswordAsync(user);
         }
 
         private void Audit(AppUser user, SecurityEventKind kind, string message) =>
