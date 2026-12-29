@@ -157,7 +157,7 @@ public sealed class AwayAlertsUnitTests
             Assert.Equal(AwayAlertMailer.Result.Sent,
                 await mailer.SendAsync(dir, "a@example.test", new[] { new AwayNotice("Paper account liquidated", Critical: true) }, default));
             Assert.Equal(3, sent.Snapshot().Count);
-            Assert.Contains("3 more alerts fired after the email limit was reached", sent.Snapshot()[2].Body);
+            Assert.Contains("Email limit reached: 3 more alerts or paper trades were not emailed. They are in the change log", sent.Snapshot()[2].Body);
             Assert.Equal(0, AwayAlertMailer.Read(dir).Held);
 
             // A send that fails is not counted against the day.
@@ -184,10 +184,19 @@ public sealed class AwayAlertsUnitTests
             new AwayNotice("BTC/USD above 100: crosses above 100. Current value 101", StopLink: "https://x/stop?t=1"),
             new AwayNotice("Paper buy limit filled: 0.5 BTC/USD at 99"),
         }, heldBefore: 0, lastToday: false, perDay: 10);
-        Assert.Equal("Accessible Trader: 2 alerts and trades while you were away", subject);
+        Assert.Equal("2 alerts and trades while you were away - Accessible Trader", subject);
         Assert.Contains("To stop this alert, open this link:" + Environment.NewLine + "https://x/stop?t=1", body);
         Assert.Contains("Paper buy limit filled", body);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(body, "To stop this alert"));
+    }
+
+    [Fact]
+    public void One_notice_puts_the_news_first_in_the_subject_and_one_held_back_is_it()
+    {
+        var (subject, body) = AwayAlertMailer.Compose(new[] { new AwayNotice("Paper order filled. Sold 1 BTC/USDT at 95.00.") },
+            heldBefore: 1, lastToday: false, perDay: 10);
+        Assert.Equal("Paper order filled. Sold 1 BTC/USDT at 95.00. - Accessible Trader", subject);
+        Assert.Contains("Email limit reached: 1 more alert or paper trade was not emailed. It is in the change log", body);
     }
 
     // ── Stocks: cadence, bars to ask for, the daily allowance ────────

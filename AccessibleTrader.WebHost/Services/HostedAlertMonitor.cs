@@ -58,7 +58,7 @@ namespace AccessibleTrader.WebHost.Services
         private readonly IServiceScopeFactory _scopes;
         private readonly Core.Services.DemoPolicy _demo;
         private readonly string _usersRoot;
-        private readonly Push.HostedWebPushSender? _push;
+        private readonly Push.IWebPushSender? _push;
         private readonly ILogger<HostedAlertMonitor> _logger;
 
         // One persistent evaluator per user: crossing-edge state (was-below,
@@ -98,7 +98,7 @@ namespace AccessibleTrader.WebHost.Services
             Core.Services.DemoPolicy demo,
             string usersRoot,
             ILogger<HostedAlertMonitor> logger,
-            Push.HostedWebPushSender? push = null,
+            Push.IWebPushSender? push = null,
             AwayDelivery? away = null)
         {
             _scopes = scopes;
@@ -267,6 +267,10 @@ namespace AccessibleTrader.WebHost.Services
             // so the entry lands in the same change-log.json their circuit writes.
             var changeLog = scope.ServiceProvider.GetService<ChangeLogStore>();
 
+            // The paper account first, so its fills go in the same email as this look's alerts.
+            await KeepPaperAsync(userKey, scope, data, barsCache, changeLog,
+                emailOn && !string.IsNullOrWhiteSpace(user!.Email) ? user.Email : null, outbox, ct);
+
             var alerts = scope.ServiceProvider.GetRequiredService<IWorkspaceLibraryService>().LoadAlerts();
             // This monitor still evaluates against a BLANK chart (WorkspaceState.Initial below),
             // so it keeps the refusal list the local monitor outgrew on 2026-09-11.
@@ -361,12 +365,99 @@ namespace AccessibleTrader.WebHost.Services
                     }
 
                     if (emailOn && !string.IsNullOrWhiteSpace(user!.Email))
-                    {
-                        if (!outbox.TryGetValue(userKey, out var mail))
-                            outbox[userKey] = mail = new Outgoing(user.Email, new List<AwayNotice>());
-                        mail.Notices.Add(new AwayNotice(f.SpeechText, StopLink: _away.StopLinks?.LinkFor(userKey, f.Definition.Id)));
-                    }
+                        AddToOutbox(outbox, userKey, user.Email,
+                            new AwayNotice(f.SpeechText, StopLink: _away.StopLinks?.LinkFor(userKey, f.Definition.Id)));
                 }
+            }
+        }
+
+        private static void AddToOutbox(Dictionary<string, Outgoing> outbox, string userKey, string email, AwayNotice notice)
+        {
+            if (!outbox.TryGetValue(userKey, out var mail))
+                outbox[userKey] = mail = new Outgoing(email, new List<AwayNotice>());
+            mail.Notices.Add(notice);
+        }
+
+
+        /// <summary>
+        /// Feeds a watched account's paper trades while none of its tabs is open, and passes on
+        /// what filled (<see cref="AwayPaperTrades"/>). The account is the user's one shared
+        /// account from <see cref="PaperAccountHub"/>, built from its file if no tab has built it
+        /// since the server started, so a tab opening later trades on the same account.
+        /// </summary>
+        private async Task KeepPaperAsync(
+            string userKey, IServiceScope scope, IDataService data,
+            Dictionary<(string Provider, string Symbol, string Timeframe, string Market), ChartLook> barsCache,
+            ChangeLogStore? changeLog, string? email, Dictionary<string, Outgoing> outbox, CancellationToken ct)
+        {
+            // An open tab feeds every chart the account is exposed on (BackgroundMonitoringService)
+            // and says what fills. Feeding here as well would only race it. Once it closes, each
+            // chart is picked up from the last bar the tab fed (AwayPaperTrades.BarsToFeed).
+            if (WebHostBrowserCircuitHandler.ActiveCircuitsForUser(userKey) > 0) return;
+            if (scope.ServiceProvider.GetService<PaperAccountHub>() is not { } hub) return;
+            var paths = scope.ServiceProvider.GetRequiredService<IPlatformPathService>();
+            // An account that never traded has no file (every trade saves it), and building one
+            // would only hold memory.
+            if (!File.Exists(Path.Combine(paths.AppDataDirectory, PaperTradingProvider.StateFileName))) return;
+
+            var store = scope.ServiceProvider.GetRequiredService<IWorkspaceStore>();
+            // The poll's data service, already started; it is not disposed with its scope.
+            var account = hub.ForUser(userKey, () => new PaperTradingProvider(
+                store, paths, scope.ServiceProvider.GetRequiredService<ILogger<PaperTradingProvider>>(),
+                eventBus: null, dataService: data));
+            // This scope's chart ends with the poll; a tab that opens later attaches its own.
+            if (ReferenceEquals(account.PrimaryStore, store)) account.TakePrimaryAttachment().Dispose();
+
+            var exposed = account.ExposedIdentities();
+            if (exposed.Count == 0) return;
+
+            var resting = (await account.GetOpenOrdersAsync()).Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+            var updates = new List<AccessibleTrader.Sdk.Trading.OrderUpdate>();
+            using (account.OrderUpdateStream.Subscribe(u => { lock (updates) updates.Add(u); }))
+            {
+                foreach (var id in exposed)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var watch = new LocalBackgroundMonitor.Watch(id.Provider, id.Symbol, id.Timeframe,
+                        Array.Empty<AlertDefinition>(), id.Market);
+                    var key = (watch.Provider, watch.Symbol, watch.Timeframe, watch.Market);
+                    if (!barsCache.TryGetValue(key, out var look))
+                    {
+                        look = await LookAtChartAsync(data, watch, key, ct);
+                        barsCache[key] = look;
+                    }
+                    if (look.Bars is not { Count: > 0 } bars) continue;
+
+                    string stream = IPaperTradingProvider.StreamOf(id);
+                    foreach (var bar in AwayPaperTrades.BarsToFeed(account.LastBarDate(id.Symbol, stream), bars))
+                        account.ProcessBar(id.Symbol, bar, stream);
+                }
+            }
+
+            var now = DateTime.UtcNow;
+            List<AccessibleTrader.Sdk.Trading.OrderUpdate> seen;
+            lock (updates) seen = updates.ToList();
+            foreach (var u in seen)
+            {
+                // Only what the bars did. A tab opening while this ran places its own orders and
+                // says its own fills.
+                if (!resting.Contains(u.OrderId) && !AwayPaperTrades.IsLiquidation(u)) continue;
+                if (AwayPaperTrades.NoticeFor(u) is not { } notice) continue;
+
+                // The symbol and price are the user's trade; the log gets the fact, not the text.
+                _logger.LogInformation("Paper order {Status} for {User} while away.", u.Status, userKey);
+                if (changeLog != null && AwayPaperTrades.ChangeLogFor(u, now) is { } entry)
+                    await changeLog.AppendAsync(entry).ConfigureAwait(false);
+
+                if (_push != null)
+                {
+                    var (title, body) = AwayPaperTrades.PushFor(notice);
+                    try { await _push.SendToUserAsync(userKey, title, body, ct); }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex) { _logger.LogWarning(ex, "Web Push fan-out failed for {User}.", userKey); }
+                }
+
+                if (email != null) AddToOutbox(outbox, userKey, email, notice);
             }
         }
 

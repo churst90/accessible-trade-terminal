@@ -100,9 +100,10 @@ namespace AccessibleTrader.WebHost.Account
             IReadOnlyList<AwayNotice> notices, int heldBefore, bool lastToday, int perDay)
         {
             var first = notices.FirstOrDefault(n => n.Critical) ?? notices[0];
-            string subject = notices.Count == 1
-                ? "Accessible Trader: " + Shorten(first.Text, 90)
-                : $"Accessible Trader: {notices.Count} alerts and trades while you were away";
+            // The news first: an inbox list reads the same prefix on every message before it.
+            string subject = (notices.Count == 1
+                ? Shorten(first.Text, 90)
+                : $"{notices.Count} alerts and trades while you were away") + " - Accessible Trader";
 
             var nl = Environment.NewLine;
             var b = new StringBuilder();
@@ -116,9 +117,9 @@ namespace AccessibleTrader.WebHost.Account
             }
             if (heldBefore > 0)
                 b.Append(heldBefore == 1
-                        ? "1 more alert fired after the email limit was reached, so it was not emailed."
-                        : $"{heldBefore} more alerts fired after the email limit was reached, so they were not emailed.")
-                 .Append(" They are in the change log in the terminal (Alt+U).").Append(nl).Append(nl);
+                        ? "Email limit reached: 1 more alert or paper trade was not emailed. It is in the change log in the terminal (Alt+U)."
+                        : $"Email limit reached: {heldBefore} more alerts or paper trades were not emailed. They are in the change log in the terminal (Alt+U).")
+                 .Append(nl).Append(nl);
             if (lastToday)
                 b.Append($"This is your last alert email today: the limit is {perDay} a day. Alerts keep firing "
                        + "in the terminal and as browser notifications, and email starts again at midnight UTC.")

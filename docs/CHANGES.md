@@ -37,6 +37,26 @@ server-side monitor off.
 - **Stock alerts** (Twelve Data): looked at every 5 minutes while the US market is open, hourly while it is
   shut, at most `HostedAlerts:TwelveDataPerDay` requests a day (default 200), and the monitor now waits on
   the server's one Twelve Data budget (it used to bypass it).
+- **Paper trades fill and are emailed while you are away** (Cody, 2026-12-29: "I want liquidation notices
+  and limit fills to be sent to the user by email as well"). Until now a website paper order filled only
+  while a tab was open, since only a tab fetched bars; with the browser shut, a stop resting since yesterday
+  could not trigger. Now, for a watched account with no tab open, the monitor feeds the account the bars of
+  every chart it has a position or resting order on (`HostedAlertMonitor.KeepPaperAsync`), from the last bar
+  the account itself heard on that chart (the tab's last bar, or the last look's), never an older one: an
+  order is stamped with that chart's last bar when placed, and an older bar fed afterwards would be judged
+  against the stamp as if its dip came after the order (`PaperTradingProvider.LastBarDate`). The first
+  look after a server restart feeds only the newest bar. It is the user's one shared account (`PaperAccountHub`), built from its file when no
+  tab has built it since the server started, so a tab that opens later trades on the same account. What
+  filled goes in the same email as the alerts, as the terminal says it with "Paper" in front ("Paper order
+  filled.", "Paper stop loss hit.", "Paper take profit hit.", the trailing kinds, "Paper order rejected for
+  X. <why>"); also to browser notifications and the change log (Alt+U, the terminal's own entry).
+  "Paper position liquidated." is always sent, past the day's limit (`AwayPaperTrades`). Cancels are not
+  sent: here they are only the other half of a pair that just filled. With a tab open the monitor leaves
+  the account alone: the tab feeds it and says its fills. The email's held-back line now reads "Email
+  limit reached: N more alerts or paper trades were not emailed." Subjects put the news first and end with
+  "- Accessible Trader". A paper notification's title is its first sentence ("Paper order filled") and its
+  body the rest, so a phone does not read it twice. An accessibility review of the wording asked for these
+  three and for the manual's timing sentence to say what decides 5 minutes or an hour.
 - **Defect fixed: a crossing at a bar boundary was never seen.** The monitor compared the newest bar's close
   with the last bar's close. When the last look saw the forming bar under the level and that bar then closed
   over it, the next look compared two bars both over the level: no crossing, no alert. A spike through the
@@ -45,9 +65,20 @@ server-side monitor off.
   `AlertEvaluator.CrossingsReadTheRange`, on only in this monitor). Indicator, line and pattern alerts read
   the real bars as before.
 
-Tests: `AwayAlertsUnitTests` (19) and `AwayAlertsIntegrationTests` (the real monitor loop over two real
-accounts with made-up bars: only the confirmed account is mailed; the email's stop link turns the alert off
-on POST and not on GET; a bad link says so), plus `AccountConfirmAddressTests`. Sabotages: 32 of 32 went red and were restored. They cover: the window (an old extreme counted again, closed bars ignored, stepping backwards, line alerts reading the window), the evaluator range option (ignored, or on everywhere), the email limit (off by one, no liquidation bypass, a failed send counted, the held count never cleared, the day never resetting, no "last email today" line), stocks (open and shut on the same cadence, bars not clamped, the Twelve Data allowance never spent or never reset), an unconfirmed account watched, an unsigned stop token accepted, and end to end (windowed alerts reading plain bars, no confirmation gate, the GET stopping the alert, the POST not saving), plus the accessibility fixes (the away note never said, interrupting, or tacked back onto "Alert added"; the stop page heading fixed at "Alert stopped"), and the keep-watching checkbox (shown to an unconfirmed account, writing the email key, the email checkbox kept with watching off, the choice not saved, any signed-in account counted as ready, the checkbox not linked to its hint). Two of them first stayed green and needed a test: an old high counted again, and a hand-written, unsigned stop token. The accessibility lead reviewed the dialog, the settings group, the stop page and the email: nothing critical; its five fixes are in. A second review covered the keep-watching checkbox: removing the dependent controls is right, and its hint now says they appear once it is checked and says "Uncheck" rather than "Clear" (the email footer too).
+Tests: `AwayAlertsUnitTests` (20), `AwayPaperTradesTests` (12) and `AwayAlertsIntegrationTests` (the real
+monitor loop over two real accounts with made-up bars: only the confirmed account is mailed; the email's
+stop link turns the alert off on POST and not on GET; a bad link says so; a resting paper limit order
+fills with no tab open and is emailed once, and the unconfirmed account's order waits; a short is
+liquidated and emailed; with a tab open the account is left to the tab; a dip in a bar that closed between
+looks fills; a bar from before an order, fed after a tab session, does not fill it; with the email switch off
+a fill is logged and not mailed), plus `AccountConfirmAddressTests`. Paper sabotages: 23 of 24 went red and
+were restored (the pass never run, run with a tab open, fills not emailed or not logged, the email switch
+ignored, the resting and liquidation filters, the wording of each kind, liquidations not past the limit,
+cancels mailed, the account's last bar ignored or stepped back from, every bar fed on the first look, bars
+fed newest first, the notification title, its body repeating it, the subject order, "it" for one held back); the 24th, building an account that never traded, only costs memory. One first stayed
+green and needed a test: the email switch. Writing the tab-session test found a defect in the first
+version, which picked up from the monitor's own last look and so fed bars older than the tab's last one;
+it now starts from the account's. Alert sabotages: 32 of 32 went red and were restored. They cover: the window (an old extreme counted again, closed bars ignored, stepping backwards, line alerts reading the window), the evaluator range option (ignored, or on everywhere), the email limit (off by one, no liquidation bypass, a failed send counted, the held count never cleared, the day never resetting, no "last email today" line), stocks (open and shut on the same cadence, bars not clamped, the Twelve Data allowance never spent or never reset), an unconfirmed account watched, an unsigned stop token accepted, and end to end (windowed alerts reading plain bars, no confirmation gate, the GET stopping the alert, the POST not saving), plus the accessibility fixes (the away note never said, interrupting, or tacked back onto "Alert added"; the stop page heading fixed at "Alert stopped"), and the keep-watching checkbox (shown to an unconfirmed account, writing the email key, the email checkbox kept with watching off, the choice not saved, any signed-in account counted as ready, the checkbox not linked to its hint). Two of them first stayed green and needed a test: an old high counted again, and a hand-written, unsigned stop token. The accessibility lead reviewed the dialog, the settings group, the stop page and the email: nothing critical; its five fixes are in. A second review covered the keep-watching checkbox: removing the dependent controls is right, and its hint now says they appear once it is checked and says "Uncheck" rather than "Clear" (the email footer too).
 
 Caveats:
 - Nothing here has been heard, and no real email has gone out from it.

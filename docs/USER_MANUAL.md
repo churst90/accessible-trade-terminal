@@ -5535,6 +5535,16 @@ turns the whole thing off and on; while it is checked, "Email me what happens wh
 the emails off, and two buttons turn browser notifications on and off for that browser. When the server
 cannot watch an alert without the chart open, the dialog says so as you add it.
 
+Your **paper account** is looked after the same way. While watching is on and none of your
+terminal tabs is open, the site keeps feeding your paper trades the same bars, so a resting limit
+order, a stop loss or a take profit still fills, and the email tells you what filled. A fill can
+come up to one check later than with the chart open: up to a minute for crypto, and for stocks up
+to 5 minutes while the market is open or an hour while it is shut. The email reads like this:
+"Paper order filled. Bought 1 BTC/USDT at 95000.00." or "Paper stop loss hit. ...". A forced
+close, "Paper position liquidated. ...", is always emailed, even after the day's email limit (10
+by default). A fill also goes to your browser notifications, titled with its first sentence, and the change log (Alt+U). With a tab open, the tab
+fills the orders and says them, as before.
+
 On your own computer, the **local web host** keeps alerts working with the browser closed
 without an account: see the chapter *Monitoring When You Are Not Looking*. While
 a browser is connected, the in-session pipeline owns the alerts it can see and the
@@ -6158,8 +6168,9 @@ chart and, with "Keep watching other tabs" on, the other open tabs, and nothing 
 on a symbol with no tab open is watched by nobody in the Mac app, and the Mac app
 has no tray and no minimise-to-tray. For browser-closed monitoring, run the local web host.
 
-The website runs none of this: it is a paper-only terminal, its alerts evaluate only
-while your browser has it open, and it never shows a tray.
+The website runs none of this and never shows a tray. It is a paper-only terminal; with the
+browser closed, it keeps checking the alerts and paper orders of a signed-in account with a
+confirmed address (see *Alerts*), and everyone else's work only while the chart is open.
 
 ---
 

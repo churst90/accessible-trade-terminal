@@ -31,8 +31,14 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 Alerts keep working after the browser closes for signed-in accounts with a confirmed address, and email
 what fired (10 a day by default, one email per check). What was built and its caveats are in CHANGES.
-- [ ] **Paper fills and liquidations by email** (Cody, 2026-12-29: "I want liquidation notices and limit
-  fills to be sent to the user by email as well"): in progress, next commit.
+- [x] **Paper fills and liquidations by email** (Cody, 2026-12-29: "I want liquidation notices and limit
+  fills to be sent to the user by email as well"): built, see CHANGES. To hear: a resting order filling
+  with the browser closed, and its email.
+- [ ] Paper trades with the browser closed are fed only on charts the account has a position or resting
+  order on, at the alert monitor's pace (a minute; stocks 5 minutes or an hour), so a stop can fill up to
+  a look later than a tab would have filled it, at the price the bar reached. After a server restart the
+  first look feeds only the newest bar, so a dip in the bars before it (while nobody fed the chart) is
+  missed.
 - [ ] To hear and see: the "Confirm your email address" section and email, an alert email arriving with the
   browser closed, its stop link, the "While you are away" group in Delivery settings, the note after the
   first alert is added, the day's last email saying so.

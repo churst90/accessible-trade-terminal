@@ -48,6 +48,19 @@ namespace AccessibleTrader.WebHost.Services
         internal static int ActiveCircuitsForUser(string userKey) =>
             _circuitsByUser.TryGetValue(userKey, out var n) ? n : 0;
 
+        /// <summary>Tests: count one more open tab for <paramref name="userKey"/> until disposed.</summary>
+        internal static IDisposable HoldCircuitForTests(string userKey)
+        {
+            _circuitsByUser.AddOrUpdate(userKey, 1, (_, n) => n + 1);
+            return new Release(() => _circuitsByUser.AddOrUpdate(userKey, 0, (_, n) => n - 1));
+        }
+
+        private sealed class Release(Action release) : IDisposable
+        {
+            private Action? _release = release;
+            public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
+        }
+
         // ── Which symbols a user actually has on screen ──────────────────────
         //
         // The hosted monitor used to skip a user ENTIRELY while any of their circuits was

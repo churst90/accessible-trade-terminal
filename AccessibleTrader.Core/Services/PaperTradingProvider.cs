@@ -95,6 +95,9 @@ namespace AccessibleTrader.Core.Services
         /// <summary>The quote-currency balance every new paper account starts from.</summary>
         public const double DefaultStartingBalance = 100_000.0;
 
+        /// <summary>The account's file in its owner's data folder.</summary>
+        public const string StateFileName = "paper_account.json";
+
         public double StartingBalance => DefaultStartingBalance;
 
         /// <summary>
@@ -318,7 +321,7 @@ namespace AccessibleTrader.Core.Services
             PrimaryStore = store;
             _logger = logger;
             _data = dataService;
-            _statePath = Path.Combine(paths.AppDataDirectory, "paper_account.json");
+            _statePath = Path.Combine(paths.AppDataDirectory, StateFileName);
             Load();
 
             // Attached LAST, and deliberately: StateStream is a BehaviorSubject, so
@@ -1086,6 +1089,19 @@ namespace AccessibleTrader.Core.Services
                 }
                 Persist();
             }
+        }
+
+        /// <summary>
+        /// The open time of the newest bar this account has heard for <paramref name="symbol"/>
+        /// from <paramref name="stream"/>, or null when it has heard none since it was built.
+        /// The website's away monitor feeds a stream from here on: a bar older than the one an
+        /// order was stamped with would be judged as if it came after the order.
+        /// </summary>
+        public DateTime? LastBarDate(string symbol, string stream)
+        {
+            lock (_lock)
+                return _lastBar.TryGetValue(symbol ?? "", out var streams)
+                       && streams.TryGetValue(stream ?? "", out var bar) ? bar.Date : null;
         }
 
         private void RememberBar(string symbol, string stream, Ohlcv bar)
