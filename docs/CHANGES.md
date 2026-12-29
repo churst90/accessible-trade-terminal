@@ -30,6 +30,12 @@ UTC: a failed hourly check is silent (no chime, no window) and the Mac app does 
 so Windows and Linux downloads were not held back for it. Blog post 29 and the Facebook group post now say
 the away alerts are live. Nothing in 2.21.0 has been heard, and no real away-alert email has been sent yet.
 
+The Mac app's build got a runner on its sixth try (18:02 UTC) and the release job added it: the signed
+update list now names all seven files, matches `SHA256SUMS.txt`, openssl verifies it, and the six earlier
+hashes are unchanged. The app's Info.plist says 2.21.0 and its file list is the same as 2.20.0's. The
+download page's Mac app row was pointed back at 2.21.0 at 18:10 UTC (the pin lasted about an hour and a
+half).
+
 ### Website: alerts keep working after the browser closes, and email you, 2026-12-29 (released in 2.21.0, not heard)
 
 Cody, 2026-12-29: "Yes, revert the decision made earlier for alerts. Yes on the stock alerts. I'd say 10

@@ -29,9 +29,8 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 ## 2.21.0 release leftovers (2026-12-29)
 
-- [ ] The Mac app's 2.21.0 build: four tries never got a GitHub Mac runner. When `gh run rerun 52551866187
-  --failed` lands it, check its hash against the regenerated `SHA256SUMS.txt` and signed list, then drop the
-  `'ver' => '2.20.0'` pin from the Mac app row in the website's `includes/download.php` (and its comment).
+- [x] The Mac app's 2.21.0 build landed on the sixth try (18:02 UTC); checked and the download page's pin
+  dropped (CHANGES).
 - [ ] An update check where the signed list lacks this download's file says the signature failed
   (`UpdateChecker`, `SignatureFailure`). It is silent on the hourly check, but the Updates tab shows it.
   Say instead that this release has no file for this download yet.
