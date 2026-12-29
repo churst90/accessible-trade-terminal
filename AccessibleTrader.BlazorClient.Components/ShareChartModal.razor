@@ -230,7 +230,7 @@
 
     // Each message is said once, by the app's speech, on the channel neither mute key silences.
     private void Say(string message) =>
-        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, SpeechChannel.Interface));
+        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, Channel: SpeechChannel.Interface));
 
     private static string Watching(int viewers) => viewers switch
     {

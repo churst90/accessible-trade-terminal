@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Website: single sign-on with codyhurst.com merged into main, 2026-12-29 (live on the VPS before the merge)
+
+- Branch `sso-terminal` (2 commits from another session, already running on the VPS since 2026-12-29)
+  merged so a deploy from main keeps sign-in. Off unless `Sso__TerminalSecret` is set; the deploy
+  guide now has its row (the settings guard caught the missing row).
+- Five test guards were red after the merge, all fixed: the Share, Remote assistance and Report
+  dialogs named their speech channel by position, which the F2 guard does not read
+  (`Channel: SpeechChannel.Interface` now); a remote-assistance dialog test typed through a
+  discarded `InvokeAsync`; `SharedChartTakedownTests` and `SsoTokenTests` were not in the
+  `ProviderCredentialBridge` collection. The narrow filters used while building shared charts
+  missed the first three; the full run (17,451) is green.
+- Caveat: with SSO on, a guest turned away by the guest limit goes to the central sign-in page,
+  which does not say the guest chart is full (`full=1` is dropped; the return to the link survives).
+
 ### Shared charts and remote assistance, being built (website only; not live)
 
 Cody, 2026-12-29: "I'd like both to be built at the same time ... website only". Design and build plan

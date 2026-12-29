@@ -13,6 +13,7 @@ namespace AccessibleTrader.Tests.WebHost;
 /// may send the browser (<see cref="SsoReturnPolicy"/>). The token is the only protection on the
 /// callback, so each rule has its own test.
 /// </summary>
+[Collection("ProviderCredentialBridge")]
 public sealed class SsoTokenTests
 {
     // base64 of bytes 0..31; the PHP side mints with the same key for the fixed-vector test.

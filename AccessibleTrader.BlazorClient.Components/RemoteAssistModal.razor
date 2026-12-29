@@ -328,7 +328,7 @@
     }
 
     private void Say(string message) =>
-        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, SpeechChannel.Interface));
+        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, Channel: SpeechChannel.Interface));
 
     public override void Dispose()
     {

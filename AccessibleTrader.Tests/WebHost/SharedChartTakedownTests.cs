@@ -14,6 +14,7 @@ namespace AccessibleTrader.Tests.WebHost;
 /// from 127.0.0.1; it is told apart by the forwarded headers nginx adds, which the forwarded-headers
 /// step turns into X-Original-For. These go through the real pipeline for that reason.
 /// </summary>
+[Collection("ProviderCredentialBridge")]
 public sealed class SharedChartTakedownTests : IClassFixture<SharedChartTakedownTests.HostFixture>
 {
     /// <summary>The hosted terminal with accounts, its shares kept in memory so any owner may share.</summary>

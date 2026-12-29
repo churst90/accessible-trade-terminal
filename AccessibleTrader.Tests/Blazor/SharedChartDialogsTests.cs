@@ -348,7 +348,7 @@ public class SharedChartDialogsTests
         var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
         page.Publish(cut, new OpenRemoteAssistEvent());
         cut.Find("#remote-help").Change(true);
-        cut.InvokeAsync(() => cut.Find("#remote-typed").Input("NOPE"));
+        cut.Find("#remote-typed").Input("NOPE");
         cut.FindAll("button").First(b => b.TextContent == "Connect").Click();
 
         Assert.Equal("true", cut.Find("#remote-typed").GetAttribute("aria-invalid"));
@@ -357,7 +357,7 @@ public class SharedChartDialogsTests
         page.WaitFocus("remote-typed");
 
         // Editing takes the mark back until Connect checks again.
-        cut.InvokeAsync(() => cut.Find("#remote-typed").Input("NOPE2"));
+        cut.Find("#remote-typed").Input("NOPE2");
         cut.WaitForAssertion(() => Assert.Null(cut.Find("#remote-typed").GetAttribute("aria-invalid")));
         Assert.DoesNotContain("That ID is not right.", cut.Find(".modal-content").TextContent);
     }
