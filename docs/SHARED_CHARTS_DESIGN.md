@@ -301,6 +301,94 @@ password. The account page lists **Devices signed in**, each of which can be sig
   change messages this API streams, from the start. Then the browser and the app follow a share the
   same way, and a signed-out browser viewer could even be a client of this API rather than of the hub.
 
+## Remote assistance (Cody, 2026-12-29)
+
+Cody, 2026-12-29: someone who needs help creates an ID and gives it to a helper; the helper "presses
+the shortcut and pastes in the id and then that person can control your chart by toggling local or
+remote". It is for asking for help and for showing someone a workflow. **Status: design only,
+nothing built.** His answers:
+
+1. Mainly for **requesting help**, so the feature is called **Request remote assistance**. The
+   other direction (a teacher letting students follow) is Follow Cody above, for later.
+2. **Both people are signed in** to a free account.
+3. **The website terminal first**; the app later.
+4. **No trading through it, ever:** no order from the trading dashboard, the order book, the chart's
+   quick-place keys or the Go bar, live or paper.
+5. **Ctrl+Alt+R** connects and disconnects; a second command switches between the two charts.
+   (Alt+F2 was the first idea; GNOME and KDE take Alt+F2 for their run box before the browser sees
+   it.) Ctrl+Alt+R and Ctrl+Alt+Shift+R are both unbound today; the Go bar word `REMOTE` is free.
+   Firefox on Linux uses Ctrl+Alt+R for Reader View, so check that keyboard.js stops it first.
+
+### How it goes
+
+Sam needs help, Cody helps.
+
+1. **Sam presses Ctrl+Alt+R.** A short dialog: **Ask for help** or **Help someone**. Sam picks Ask
+   for help and hears: "Your assistance ID is K 7 M 4, Q P 2 X. It is copied. Give it to the person
+   helping you. Waiting for them. Press Ctrl+Alt+R to cancel." The ID is eight characters with no
+   look-alikes (no 0/O, 1/I/L), read in two groups, valid for 10 minutes or one connection.
+2. **Cody presses Ctrl+Alt+R,** picks Help someone, pastes the ID (spaces, dashes and case ignored)
+   and presses Enter. He hears "Waiting for Sam to allow it."
+3. **Sam is asked:** "Cody wants to control your chart. Allow or Deny." Nothing happens without
+   Allow. The name is the helper's display name, which Help someone asks for if it is empty.
+4. **Connected.** Cody hears: "Connected to Sam's chart. Press Ctrl+Alt+Shift+R to switch between
+   your chart and Sam's. Press Ctrl+Alt+R to disconnect." A tab named **"Sam's chart, remote"** opens
+   for him and becomes the current tab, so the switch always says which chart the keys go to. Sam
+   hears: "Cody is connected and can control your chart. Press Ctrl+Alt+R to end it at any time."
+5. **Cody drives.** On the remote tab his keys act on Sam's chart: arrowing, panes, zoom, chart type
+   and scale, symbol and timeframe, adding and removing indicators, drawings, switching among Sam's
+   chart tabs. Dialogs (Alt+A, Properties) open on Cody's screen; what he commits lands on Sam's
+   chart. The cursor is shared: when Cody arrows, Sam's cursor moves and Sam hears the bar.
+6. **Ctrl+Alt+Shift+R** on Cody's side jumps between Sam's chart and Cody's own last tab. On Sam's
+   side (recommended) it pauses and resumes Cody's control: "Cody's control paused."
+7. **Either side presses Ctrl+Alt+R** and it ends at once, no question asked: "Cody disconnected."
+   It also ends when either signs out or closes the terminal, and after 30 minutes with no key from
+   the helper.
+
+### What each hears
+
+- **Sam hears the result of every change in his own voice and settings, and the key that did it:**
+  "Cody pressed Alt+A, Add Indicator. Cody added RSI 14." The key echo is what teaches; it is on by
+  default, with a setting to turn it off. Arrowing is not echoed, only the bar Sam would hear.
+- **Cody hears his own speech** for everything he does, as on his own chart.
+- Sam can still press keys during the session; the last key wins.
+
+### What a helper can never do
+
+An **allow-list**, not a block-list: the helper's actions that reach Sam are only chart viewing and
+chart changes. Everything else is refused with "Sam's chart only takes chart changes from a helper",
+including:
+
+- **every order**, live or paper: dashboard, order book, quick-place keys, Go bar order words, closing
+  positions, the dead-man's switch;
+- API keys (Alt+K), Settings, accounts and the account page, plugins, Pine scripts, data import and
+  export, alerts (they would email Sam), sharing.
+
+Enforced on the server, the way read-only is (above): the hub carries only allow-listed actions, so an
+order never travels from Cody's session to Sam's. Tests:
+
+- every `SystemCommand` and `WorkspaceAction` is classified as allowed for a helper or not, and a new
+  one with no classification fails the test;
+- a helper's session sends each refused command and action, and Sam's state, orders and paper account
+  stay byte-identical;
+- an allowed change from Cody reaches Sam's chart and is spoken there with its key echo.
+
+### How it is built
+
+The same in-process hub as shared charts (both people are signed in to the terminal service), so the
+two features share their hardest part: the hub, the JSON form of an action, and the classification of
+every action. Cody's circuit holds a copy of Sam's chart state for the remote tab; Cody's allowed
+actions go to Sam's circuit, are checked against the allow-list there, run through Sam's
+`WorkspaceStore`, and the new state comes back to Cody. Bars come from the server's own sources, so
+both see the same bars.
+
+Limits: one helper per session; a new ID for each request; five wrong IDs a minute per account; a log
+line per session (who connected to whom, when, how long), not what was done.
+
+**The app, later:** two apps would meet through a relay on accessibletrader.com, and a chart fed by
+the person's own exchange keys cannot be loaded by the helper, so either Sam's app sends its bars along
+or remote assistance in the app works on public data only.
+
 ## Order of work
 
 0. **Chart notes on a tab** and an **Account tab in Settings** that explains itself. Both are useful
@@ -314,8 +402,10 @@ password. The account page lists **Devices signed in**, each of which can be sig
 3. **The app:** the public share API, Open shared chart in the app, then sign-in from the app and
    sharing from it.
 4. **Stocks and forex**, after the Twelve Data check.
-5. **Later:** copying charts between the app and the website account, Follow Cody, Snapshot, the
-   `accessibletrader://` link, an owner's opt-in to listing.
+5. **Remote assistance** (website, both signed in), on the hub and action classification from stage 1.
+   Either it or shared charts can go first; whichever does builds the shared part (question 9).
+6. **Later:** copying charts between the app and the website account, Follow Cody, Snapshot, the
+   `accessibletrader://` link, an owner's opt-in to listing, remote assistance in the app.
 
 A rough guess: stage 1 is about a week of work, stage 2 a few days, plus testing and Cody listening to
 it. Real-time sharing is the larger part of stage 1; the rest reuses what exists.
@@ -333,3 +423,10 @@ it. Real-time sharing is the larger part of stage 1; the rest reuses what exists
    chart notes saved with the tab and shared with it; sign-in from the app allowed but optional, for
    sharing first and copying charts later, never for keys; viewing a share needs no account anywhere.
    They are part of the design now, not proposals.
+6. Remote assistance: on Sam's side, does Ctrl+Alt+Shift+R pause and resume the helper's control?
+   (Recommended above.)
+7. Can the helper move among all of Sam's chart tabs, or only the tab Sam was on? (Assumed **all
+   chart tabs**.)
+8. Must the helper set a display name before helping? (Assumed **yes**, so Sam knows who is asking.)
+9. Which is built first, remote assistance or shared charts? The first one builds the hub and the
+   action classification both need.

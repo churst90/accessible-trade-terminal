@@ -804,6 +804,11 @@ needed: "don't worry about the custom scripts on the hosted vps".
   (`SettingsModal.SettingsTabs`, `SettingsRegistry.IsAvailable("s-braille-enabled")`) because a Dot Pad
   could never be on the server's machine; with the Linux driver it can be, in Full mode, so F4 is
   today the only switch there. A UI change: needs the accessibility lead's review. Not started.
+- [ ] **Request remote assistance** (Cody, 2026-12-29): someone asking for help gives a helper an ID,
+  the helper connects with Ctrl+Alt+R and drives their chart, Ctrl+Alt+Shift+R switches between the
+  two charts. Website first, both signed in, never any order (live or paper). Design in
+  [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md), "Remote assistance"; open questions 6 to 9 there.
+  Not started. A UI change: needs the accessibility lead's review.
 - [ ] **Shared charts** (Cody, 2026-11-22: "share charts only you can change", "for later"). Design in
   [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md), on Cody's answers: **live** (his edits reach
   viewers in real time, the viewer's tab named "..., Cody's chart, read only"), **anyone can share**,
