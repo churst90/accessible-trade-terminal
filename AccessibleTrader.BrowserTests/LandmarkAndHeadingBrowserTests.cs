@@ -157,9 +157,13 @@ public sealed class LandmarkAndHeadingBrowserTests
         await t.PressAsync("F1");
         Assert.True(await t.WaitForDialogAsync());
 
-        // 19 <summary> + the Close button. The <h2> is deliberately tabindex="-1"; the Data
-        // sources link is inside a closed section, so it is not a stop until that section opens.
-        Assert.Equal(20, await t.TabStopCountInTopDialogAsync());
+        // One stop per <summary> + the Close button. The <h2> is deliberately tabindex="-1"; the
+        // Data sources link is inside a closed section, so it is not a stop until that section
+        // opens. Counted, not written down: a new Help section is one more stop, a heading that
+        // became a stop is one too many (20 sections on 2026-12-29).
+        int summaries = await t.TopDialog().Locator("summary").CountAsync();
+        Assert.True(summaries >= 19, $"Help renders {summaries} sections; it had 20 when this was written.");
+        Assert.Equal(summaries + 1, await t.TabStopCountInTopDialogAsync());
     }
 
     // ── reading the browser's own tree ────────────────────────────────────────

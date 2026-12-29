@@ -149,6 +149,14 @@ internal static class ModalRoutes
             ["ChartTypeSettingsModal"] =
                 "its toolbar button (Brick settings) shows only on a built chart type (Renko, range " +
                 "bars, line break, Kagi, point and figure), which needs a chart type chosen and bars loaded",
+            // Website only: each needs ILinkedChartsPanel, which only the hosted head with
+            // accounts registers; this harness runs Full mode (see TerminalServerFactory), where
+            // the commands say they are website only and no dialog opens. Their keys, focus and words
+            // are pinned by bUnit and the WebHost tests.
+            ["ShareChartModal"]        = "website only: needs the hosted head's ILinkedChartsPanel (Full mode has none)",
+            ["SharedChartLogModal"]    = "website only: opened from a shared tab on the hosted head",
+            ["RemoteAssistModal"]      = "website only: needs a signed-in account on the hosted head",
+            ["ReportSharedChartModal"] = "website only: opened from a shared chart's /s/<link> page",
             // Not a *Modal.razor at all — it is inline in Toolbar.razor — so the completeness test
             // would never ask about it. Listed anyway: this is the one alertdialog in the app, the
             // one the Tab trap could not see until 2026-09-02, and the sweep still cannot open it.

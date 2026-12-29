@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Browser tests: the push of 7062ede6 failed on them, fixed, 2026-12-29
+The full local run before the push covered AccessibleTrader.Tests only, not
+AccessibleTrader.BrowserTests, so two red tests reached GitHub. Both came from the shared charts work;
+neither was a product fault:
+- Help gained its "Sharing charts and remote assistance (website)" section, so it has 21 Tab stops,
+  not 20. The test now counts the sections (one stop each, plus Close) instead of a written number.
+- The four website-only dialogs (Share, Shared chart log, Remote assistance, Report this chart) are
+  listed as unreachable by the browser sweep, with why: the harness runs Full mode, which has no
+  shared-charts service. bUnit and the WebHost tests cover them.
+- Found while proving the Help test fails: the harness's Tab-stop counter (changed 2026-12-28) skipped
+  everything in a closed section, the title line too, so a heading given `tabindex="0"` passed. It now
+  counts what is inside a closed section's `<summary>`; that sabotage is red. Full browser project
+  locally: 294 passed, 1 skipped.
+- Caveat: `SerialDotPadTests.Driver_TranslatesThePanKeys` also failed on GitHub (its 17 s wait), the
+  load flake already in TODO; it passed 5 of 5 alone.
+
 ### Website: shared chart viewers take no guest place, and the central sign-in hears why, 2026-12-29 (not live)
 
 Cody, 2026-12-29: "shared chart guest viewers should NOT count towards the limit. they're simply
