@@ -142,6 +142,13 @@ namespace AccessibleTrader.WebHost.Account
     /// cookie, and sends a NEW guest to the sign-in page when the guest places are full.
     ///
     /// <para>
+    /// A shared chart's link is let in even when full (Cody 2026-12-29): it was sent to be seen.
+    /// Only a link that is shared now and has a viewer place free, so a made-up link does not get
+    /// round the limit, and each share's <see cref="Services.Sharing.SharedChartHub.MaxViewers"/>
+    /// bounds how many come in this way.
+    /// </para>
+    ///
+    /// <para>
     /// Only page requests are looked at: a GET that asks for HTML, outside the account pages.
     /// The SignalR connection, scripts, styles and the account pages pass straight through, so a
     /// guest already in is never cut off part way, and the sign-in page is always reachable.
@@ -151,11 +158,14 @@ namespace AccessibleTrader.WebHost.Account
     {
         private readonly RequestDelegate _next;
         private readonly GuestSessions _guests;
+        private readonly Services.Sharing.SharedChartHub? _shares;
 
-        public GuestGateMiddleware(RequestDelegate next, GuestSessions guests)
+        public GuestGateMiddleware(RequestDelegate next, GuestSessions guests,
+            Services.Sharing.SharedChartHub? shares = null)
         {
             _next = next;
             _guests = guests;
+            _shares = shares;
         }
 
         public Task InvokeAsync(HttpContext ctx)
@@ -163,12 +173,11 @@ namespace AccessibleTrader.WebHost.Account
             if (IsAppPageRequest(ctx) && ctx.User.Identity?.IsAuthenticated != true)
             {
                 string? id = GuestCookie.Read(ctx);
-                if (!_guests.HasRoomFor(id))
+                bool shared = SecurityHeadersPolicy.IsSharedChartPage(ctx.Request.Path);
+                if (!_guests.HasRoomFor(id) && !(shared && SharedLinkHasRoom(ctx)))
                 {
-                    // A shared chart's link is kept, so signing in lands on the chart that was sent.
-                    string back = SecurityHeadersPolicy.IsSharedChartPage(ctx.Request.Path)
-                        ? "&returnUrl=" + Uri.EscapeDataString(ctx.Request.Path.Value!)
-                        : "";
+                    // A link that is full or ended is kept, so signing in still says why on the chart.
+                    string back = shared ? "&returnUrl=" + Uri.EscapeDataString(ctx.Request.Path.Value!) : "";
                     ctx.Response.Redirect($"{ctx.Request.PathBase}/account/login?full=1{back}");
                     return Task.CompletedTask;
                 }
@@ -176,6 +185,11 @@ namespace AccessibleTrader.WebHost.Account
             }
             return _next(ctx);
         }
+
+        private bool SharedLinkHasRoom(HttpContext ctx) =>
+            _shares != null
+            && AccessibleTrader.Core.Services.Sharing.SharedChartAddress.Read(ctx.Request.Path.Value?.TrimStart('/')) is { } link
+            && _shares.HasRoomToFollow(link);
 
         /// <summary>A GET for an HTML page of the app itself; never the account pages or a file.</summary>
         public static bool IsAppPageRequest(HttpContext ctx)

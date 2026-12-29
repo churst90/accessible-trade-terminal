@@ -457,7 +457,7 @@ On the website, signed in. A shared chart is a link anyone can open to follow yo
 | Ctrl+Alt+Shift+S | Share this chart under a link, or, on a shared chart, show the link and Stop sharing |
 | Ctrl+Alt+Shift+D | Copy a shared chart you are following into a tab of your own, which you can change |
 
-The Go bar (Alt+G) runs them as `REMOTE`, `SWAP`, `SHARE` and `COPYTAB`; `SHARELOG` says who changed a shared chart, what, and when. In the download these say they are on the website only.
+The Go bar (Alt+G) runs them as `REMOTE`, `SWAP`, `SHARE` and `COPYTAB`; `SHARELOG` says who changed a shared chart, what, and when, and `REPORT` reports a shared chart you are following to the site's owner. While helping someone, `TABN` and `TABP` on the remote tab move to their next and previous tab (Ctrl+Tab is the browser's). In the download these say they are on the website only.
 
 ---
 

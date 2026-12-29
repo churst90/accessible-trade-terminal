@@ -645,6 +645,16 @@ Rules from the lead:
   tab forward and says "Tab n: ..." before the greeting's "Already open."; the page title's wiring in
   `MainLayout` has no test; the Report dialog at 320 px is not checked.
 
+- Cody 2026-12-29, after piece 6: "shared links should skip the guest limit." `GuestGateMiddleware`
+  lets a new guest past the limit only for a link `SharedChartHub.HasRoomToFollow` (shared now, a
+  viewer place free); anything else at `/s/` goes to sign in with `returnUrl` as before.
+
+### As built (piece 7, 2026-12-29)
+
+- `USER_MANUAL.md`, Customizing: "Shared charts and remote assistance (website)", every quote
+  taken from the code. Found while writing it: on the website Ctrl+Tab is the browser's, so a helper
+  steps through the other person's tabs only with Go bar `TABN`/`TABP` (filed in TODO for Cody).
+
 ## Build plan (2026-12-29, after the code map)
 
 The code has no tab ids, keeps only the front tab's fields live, and has one `WorkspaceStore` per

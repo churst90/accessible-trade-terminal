@@ -38,7 +38,7 @@ feature and understand what it is doing.
 9. [Risk Management](#risk-management) — preserving capital, stops, sizing, reward-to-risk, the environment check
 10. [Automation](#automation) — alerts, strategies, custom scripts, the Strategy Lab
 11. [Monitoring When You Are Not Looking](#monitoring-when-you-are-not-looking) — where announcements go, other tabs, the browser closed, the tray
-12. [Customizing](#customizing) — settings, the sound designer, tabs and workspaces, sharing your setup
+12. [Customizing](#customizing) — settings, the sound designer, tabs and workspaces, sharing your setup, shared charts and remote assistance (website)
 13. [The Tactile Display](#the-tactile-display) — the Dot Pad, enabling braille output, reading the chart by touch
 14. [Platform Support](#platform-support) — per-OS notes, which version to use, the browser-reserved chords
 15. [Glossary](#glossary)
@@ -6794,6 +6794,129 @@ with the leg that fired and the realised profit or loss. It holds no keys or pas
 trading dashboard's **Order log** tab (Alt+T) reads it back as a table; the file itself opens in
 any text editor.
 
+### Shared charts and remote assistance (website)
+
+Two ways to put your chart in front of someone else, both on the website only and both for
+signed-in accounts. The desktop apps have neither; their keys say "Sharing charts and remote
+assistance are on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
+work, read only. **Remote assistance** is one person helping another on their own chart tabs while
+both listen. Neither one can place an order, open a dashboard, or see an account, a key or a
+setting; only the chart itself crosses between you.
+
+What crosses is the chart as a workspace keeps it: the market, timeframe and chart type, the scale,
+upside down or not, the indicators built into the app, the drawings and the pane heights. Zoom and
+scroll stay your own. Pine Script and C# indicators, plugin indicators and My Data stay with you,
+and the Share dialog says what it left out.
+
+**Before you start.** Both need a display name, which the other person hears: Settings (F12),
+General, **Your account**. Sharing also needs a confirmed email address. Without them you hear
+where to fix it, for example "Choose a display name first, on your account page."
+
+#### Sharing a chart (Ctrl+Alt+Shift+S)
+
+Press **Ctrl+Alt+Shift+S** on the chart you want to share (Go bar: `SHARE`). The dialog opens on a
+**Share this chart** button, so the key alone never makes a chart public. Press it, and focus goes
+to the link, already selected; **Copy link** puts it on the clipboard. If the browser will not
+copy, you hear "Could not copy. The link is selected, press Ctrl+C." The dialog also says when the
+chart last changed ("Last changed 12 minutes ago, at 14:05 UTC."), how many people are watching,
+and what was left out.
+
+From then on, every change you make to that tab is sent as you make it; the price ticking is not a
+change. The tab's name says "shared". Press Ctrl+Alt+Shift+S on it again for the link, and for two
+more buttons:
+
+- **New link** makes a fresh link and ends the old one. It asks first, "Make a new link? The old
+  link stops working.", with **Keep this link** focused.
+- **Stop sharing** ends the link. It asks first, "Stop sharing? Viewers keep a copy as their own
+  chart. The link stops working.", with **Keep sharing** focused.
+
+Escape in either question keeps things as they are; a second Escape closes the dialog. Type
+`SHARELOG` in the Go bar for **the update log**: every change to the chart, oldest first, each with
+its time, in the server's words ("Cody changed EMA 5 to EMA 20, added SMA 50 and removed RSI.").
+You can share up to 20 charts at once, and each can have 200 people watching.
+
+One thing to know for now: reloading the page stops your tab sending changes. The link keeps
+working and shows the chart as it was when you reloaded; sharing the tab again makes a new link.
+
+#### Opening a shared link
+
+A shared link looks like `accessibletrader.com/terminal/s/` followed by a long code. Open it signed
+in or not; **a shared link skips the guest limit**, so it opens even when the guest chart is full.
+The chart opens in place of the first-visit chart and is the first thing you hear: "Cody's shared
+chart, BTCUSDT 1h on kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." The browser's
+title says the same, ending in "(shared)". A link you already have open brings its tab to the
+front. A link that does not open says why, and shows it above the tabs with a **Hide this message**
+button: "This chart is no longer shared. No tab was opened.", "Too many people are viewing this
+chart. Try again later. No tab was opened.", or, past 5 shared charts on one page, "You are
+following too many shared charts (5). Close a shared chart first. No tab was opened."
+
+While you watch, each change is said as it happens, on the Chart channel, so F2 silences it with
+the rest of the chart. A change to a shared tab you are not on waits, and is said once when you
+switch to it: "While you were away, Cody changed ...". Everything that reads the chart works:
+moving through bars, zooming, playback, your own speech and sound settings. A key that would change
+the chart says "Read only. This is Cody's chart. Press Ctrl+Alt+Shift+D to copy it to your
+charts.", and then just "Read only." for the same key within 10 seconds.
+
+Above the tabs, while a shared chart is in front, a strip reads "Read only. Shared by Cody. Not
+investment advice." and when it last changed, with two buttons:
+
+- **Copy to my charts** (also Ctrl+Alt+Shift+D, or `COPYTAB` in the Go bar) makes the tab yours to
+  change and stops following: "Copied to your charts. This tab is now yours to edit." As a guest
+  you hear "Copied for this visit. Sign in to keep it."
+- **Report this chart** (also `REPORT` in the Go bar) tells the site's owner something is wrong. Pick
+  a reason (Spam, Misleading, Abusive or Other), add details if you like (up to 1000 characters) and
+  press **Send**. Send with no reason says "Choose a reason." and puts you on the first reason.
+  "Report sent. Thank you." closes the dialog and puts you back on the Report button. The person who
+  shared the chart is not told who reported it, or that anyone did. A page can send 3 reports an
+  hour.
+
+When the owner stops sharing, you keep the tab as your own chart: "Cody stopped sharing this chart.
+The tab stays, as your own chart." If the site's owner takes a chart down, its tab closes: "This
+chart was taken down. Its tab is closed." Following lasts while the page is open: after a reload,
+open the link again, or copy the chart to your charts first.
+
+#### Remote assistance (Ctrl+Alt+R)
+
+Press **Ctrl+Alt+R** (Go bar: `REMOTE`). The dialog asks "What do you want to do?": **Ask for help**
+or **Help someone**.
+
+**Asking for help.** Choose Ask for help, then **Get an ID**. You get an ID of 8 letters and digits,
+selected, with **Copy ID**, and spelled out in two groups so it reads clearly: "K 7 M 4, Q P 2 X".
+It has no look-alike characters (no 0, O, 1, I, L or U), works once, and lasts 10 minutes. Give it
+to the person helping you any way you like.
+
+**Helping.** Choose Help someone, Tab to **Their ID**, type it (spaces, dashes and capitals do not
+matter) and press **Connect**. You hear "Waiting for Sam (…4b2c) to allow it." The four characters
+after the name are the end of the person's account number, so two people with the same display
+name are never mixed up. An ID that does not work says "That ID did not work. Check it with the
+person you are helping; an ID lasts 10 minutes."; after 5 wrong IDs in a minute you wait a minute.
+
+**Allowing.** The person asking gets an alert dialog, "Allow remote control?": "Cody (…7f3a) wants
+to control your chart tabs. They can see and change your charts. They cannot place orders or see
+your accounts or keys. If you do not answer within 2 minutes, nobody is given access." **Deny** is
+first and focused, and Escape denies; the other button is **Allow Cody (…7f3a) to control my
+chart**. A request nobody answers in 2 minutes tells both of you "Request expired, no access was
+given."
+
+**While it runs.** The person helped hears "Cody (…7f3a) is connected and can control your chart.
+Press Ctrl+Alt+R to end it at any time." The helper hears "Connected to Sam (…4b2c). Their chart is
+in a new tab. Press Ctrl+Alt+Shift+R to switch between your chart and theirs. Press Ctrl+Alt+R to
+end it." That new tab is named "Sam's chart, remote". Changes go both ways as you make them, each
+said in one sentence. On the remote tab the helper can change the chart, and nothing else: orders,
+the dashboard, API keys, settings, alerts, scripts, My Data and sharing all say no. To move through
+the other person's tabs, type `TABN` (next) or `TABP` (previous) in the Go bar on the remote tab:
+their own tab moves, they hear its name, and the remote tab shows it. (Ctrl+Tab does the same in
+principle, but the browser keeps that key for itself.) **Ctrl+Alt+Shift+R** (Go bar `SWAP`) moves
+the helper between their own chart and the remote one.
+
+A "Remote assistance with Sam (…4b2c)." region sits above the tabs on both sides, with an **End
+remote assistance** button. Ctrl+Alt+R ends it from anywhere, even inside a dialog: it opens on
+"End remote assistance?" with **Keep it going** focused, so a stray press changes nothing. Either
+side ending it, either page closing, or 30 minutes with nothing from the helper ends it ("Remote
+assistance ended after 30 minutes with nothing from the helper."); a minute before that, the person
+helped hears "Remote assistance ends in 1 minute." Each session is logged on the server (who, when
+and for how long), never what was done in it.
+
 ---
 
 ## The Tactile Display
@@ -7013,6 +7136,8 @@ for that visit: a reload or a second tab keeps it, and a reload puts focus back 
 setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot
 import data files in My Data, and is not on the leaderboard. When the server is busy, a new
 guest is taken to the sign-in page and told the guest chart is full; signing in always works.
+A shared chart's link is the exception: it opens even when the guest chart is full (see Shared
+charts and remote assistance).
 Signing in starts with your account's own setup: a guest's setup is not carried over.
 
 Charts on the website are shared: when someone opened the same chart a moment ago, you get the

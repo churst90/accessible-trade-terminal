@@ -52,10 +52,11 @@ public class GuestAccessTests
         return ctx;
     }
 
-    private static async Task<bool> Run(GuestSessions guests, HttpContext ctx)
+    private static async Task<bool> Run(GuestSessions guests, HttpContext ctx,
+        AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? shares = null)
     {
         bool reached = false;
-        var gate = new GuestGateMiddleware(_ => { reached = true; return Task.CompletedTask; }, guests);
+        var gate = new GuestGateMiddleware(_ => { reached = true; return Task.CompletedTask; }, guests, shares);
         await gate.InvokeAsync(ctx);
         return reached;
     }
@@ -93,14 +94,59 @@ public class GuestAccessTests
         Assert.Equal("/terminal/account/login?full=1", ctx.Response.Headers.Location.ToString());
     }
 
+    private static (AccessibleTrader.WebHost.Services.Sharing.SharedChartHub Hub, string Link) OneShare()
+    {
+        var hub = new AccessibleTrader.WebHost.Services.Sharing.SharedChartHub(TimeProvider.System,
+            NullLogger<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>.Instance,
+            new AccessibleTrader.WebHost.Services.Sharing.MemorySharedChartStore());
+        var form = new AccessibleTrader.Core.Models.TabConfiguration { Provider = "Kraken", Symbol = "BTCUSDT", Timeframe = "1h" };
+        string link = hub.Start("user-cody", "Cody", AccessibleTrader.Core.Services.Sharing.LinkedTabForm.Write(form), out var why)!;
+        Assert.True(link != null, why);
+        return (hub, link);
+    }
+
     [Fact]
-    public async Task When_full_a_new_guest_with_a_shared_link_signs_in_and_comes_back_to_it()
+    public async Task When_full_a_new_guest_with_a_live_shared_link_still_gets_the_chart()
+    {
+        // Cody 2026-12-29: shared links skip the guest limit.
+        var guests = Sessions(max: 1);
+        guests.Opened(GuestCookie.NewId());
+        var (hub, link) = OneShare();
+
+        var ctx = Get("/s/" + link);
+        Assert.True(await Run(guests, ctx, hub));
+        Assert.StartsWith(GuestCookie.Name + "=", ctx.Response.Headers.SetCookie.ToString());
+    }
+
+    [Fact]
+    public async Task When_full_a_shared_link_with_no_viewer_place_free_is_sent_to_sign_in()
     {
         var guests = Sessions(max: 1);
         guests.Opened(GuestCookie.NewId());
+        var (hub, link) = OneShare();
+        var follows = new List<IDisposable>();
+        for (int i = 0; i < AccessibleTrader.WebHost.Services.Sharing.SharedChartHub.MaxViewers; i++)
+            follows.Add(hub.Follow(link, _ => { }, _ => { }, out _, out _)!);
+        Assert.DoesNotContain(null, follows);
+
+        Assert.False(await Run(guests, Get("/s/" + link), hub));
+        follows[0].Dispose();
+        Assert.True(await Run(guests, Get("/s/" + link), hub));      // one left, so one may come in
+    }
+
+    [Fact]
+    public async Task When_full_a_link_that_is_not_shared_is_sent_to_sign_in_and_comes_back_to_it()
+    {
+        // A made-up or stopped link must not get round the limit; signing in still lands on it,
+        // where the chart says why it did not open.
+        var guests = Sessions(max: 1);
+        guests.Opened(GuestCookie.NewId());
+        var (hub, link) = OneShare();
+        hub.Stop("user-cody", link);
+        Assert.False(await Run(guests, Get("/s/" + link), hub));
 
         var ctx = Get("/s/AbCdEfGhIjKlMnOpQrStUv");
-        Assert.False(await Run(guests, ctx));
+        Assert.False(await Run(guests, ctx, hub));
         Assert.Equal("/terminal/account/login?full=1&returnUrl=%2Fs%2FAbCdEfGhIjKlMnOpQrStUv",
             ctx.Response.Headers.Location.ToString());
     }

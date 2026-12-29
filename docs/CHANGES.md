@@ -139,8 +139,20 @@ in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
   BTCUSDT 1h on kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." A link already open
   brings its tab to the front. A link that has ended, is full, or is one too many (5 followed a page)
   opens no tab and says why, and the reason also shows above the tabs with a Hide this message
-  button. The download says "Shared charts open on the website only.", shown and said. A guest sent to
-  sign in by the guest limit comes back to the link.
+  button. The download says "Shared charts open on the website only.", shown and said.
+- **A shared link skips the guest limit** (Cody 2026-12-29). When the guest chart is full, a link that
+  is shared now and has a viewer place free still opens for a new guest; each chart's 200 viewers
+  bound how many come in this way. A made-up, stopped or full link does not get round the limit: it
+  goes to sign in as before, and signing in comes back to the link, which then says why it did not
+  open. Caveats: guests let in this way count toward the limit while they stay; the check reads the
+  accounts database for a link it has not seen yet. Tests in `GuestAccessTests` (3) and on the real
+  server with no guest place free (`WebHostGuestsIntegrationTests`); 5 sabotages turned them red.
+- **The manual** has "Shared charts and remote assistance (website)" in Customizing: sharing, the
+  update log, opening a link, the strip, Copy to my charts, Report, remote assistance from both
+  sides, and ending it. `SHORTCUTS.md` adds Go bar `REPORT`, and `TABN`/`TABP` for a helper moving
+  through the other person's tabs: on the website the browser keeps Ctrl+Tab, so these Go bar words
+  are the only way today. The manual also says a reload stops your shared tab sending changes (the
+  link shows the chart as it was).
 - While you watch, each change is said on the Chart channel (F2 mutes it). A change to a tab you are
   not on is kept and said once when you switch to it: "While you were away, Cody changed ...". The
   page title names it: "Accessible Trade Terminal: Cody's BTCUSDT 1h on kraken (shared)".

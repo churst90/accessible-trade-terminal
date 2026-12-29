@@ -211,6 +211,17 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             return new Unfollow(share, viewer);
         }
 
+        /// <summary>
+        /// Whether one more viewer could follow this link now: it is shared and a place is free.
+        /// The guest gate lets a guest past the guest limit only for such a link.
+        /// </summary>
+        public bool HasRoomToFollow(string? shareId)
+        {
+            var share = Find(shareId);
+            if (share == null) return false;
+            lock (share.Gate) return !share.Ended && share.Viewers.Count < MaxViewers;
+        }
+
         private sealed class Unfollow(Share share, Viewer viewer) : IDisposable
         {
             public void Dispose()

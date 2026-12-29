@@ -1,6 +1,9 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using AccessibleTrader.WebHost.Services.Sharing;
 
 namespace AccessibleTrader.Tests.WebHost;
 
@@ -44,6 +47,31 @@ public sealed class WebHostGuestsIntegrationTests : IClassFixture<WebHostGuestsI
         var cookie = Assert.Single(resp.Headers.GetValues("Set-Cookie"), c => c.StartsWith("att.guest=", StringComparison.Ordinal));
         Assert.DoesNotContain("expires", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task With_no_guest_place_free_a_live_shared_link_still_opens_and_nothing_else_does()
+    {
+        // Cody 2026-12-29: shared links skip the guest limit. The real gate must be handed the hub.
+        using var full = _host.Factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Accounts:MaxGuests", "0");
+            b.ConfigureTestServices(s => s.AddSingleton<ISharedChartStore, MemorySharedChartStore>());
+        });
+        var hub = full.Services.GetRequiredService<SharedChartHub>();
+        var form = new AccessibleTrader.Core.Models.TabConfiguration { Provider = "Kraken", Symbol = "BTCUSDT", Timeframe = "1h" };
+        string? link = hub.Start("user-cody", "Cody", AccessibleTrader.Core.Services.Sharing.LinkedTabForm.Write(form), out var why);
+        Assert.True(link != null, why);
+
+        using var client = WebHostIntegration.NewClient(full);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/terminal/s/" + link)).StatusCode);
+
+        using var other = WebHostIntegration.NewClient(full);
+        var home = await other.GetAsync("/terminal/");
+        Assert.Equal(HttpStatusCode.Redirect, home.StatusCode);
+        Assert.Contains("/account/login?full=1", home.Headers.Location!.ToString(), StringComparison.Ordinal);
+        var madeUp = await other.GetAsync("/terminal/s/AbCdEfGhIjKlMnOpQrStUv");
+        Assert.Equal(HttpStatusCode.Redirect, madeUp.StatusCode);
     }
 
     [Fact]
