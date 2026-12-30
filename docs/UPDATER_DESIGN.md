@@ -38,8 +38,7 @@ Plugins.
 
 1. **`https://accessibletrader.com/latest.json`**, which looks like
    `{ "version": "2.19.0", "tag": "v2.19.0", "notes": "<url>" }`. It only says that a version
-   exists. Nothing in it is trusted for installing. It goes up at release time with `/status` and the
-   download page, never before the GitHub release is published.
+   exists. Nothing in it is trusted for installing. It is published only after the GitHub release is.
 2. **`update-manifest.json` and `update-manifest.json.sig`** from that tag's GitHub release. The
    manifest is `{ "version": "2.19.0", "assets": { "<file name>": "<sha256>", ... } }`. The release job
    writes it from the same files as `SHA256SUMS.txt` and signs it with ECDSA P-256 (SHA-256). The

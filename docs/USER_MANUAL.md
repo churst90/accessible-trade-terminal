@@ -7167,10 +7167,10 @@ for it." Your setup is kept
 for that visit: a reload or a second tab keeps it, and a reload puts focus back on the chart. Closing your browser ends the visit, and the
 setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot
 import data files in My Data, and is not on the leaderboard. A guest gets one browser tab, two chart tabs, and
-up to three guests share one network. Open the terminal in a second browser tab and the first
+a few guests can use it from one network at once. Open the terminal in a second browser tab and the first
 stops: it shows "This tab has stopped" with one button, Reload this page, which brings the chart
 back there and stops the other. A third chart tab is refused with "Guests can have two chart tabs.
-Sign in for more: open Settings with F12 and choose Sign in." A fourth guest from one network is
+Sign in for more: open Settings with F12 and choose Sign in." A guest who would be one too many from one network is
 taken to the sign-in page and told so, and if the server is very busy a new guest is told the guest
 chart is full. Signing in removes all of these limits.
 A shared chart's link is the exception: it opens even when the guest chart is full (see Shared
@@ -7220,10 +7220,10 @@ another.
   mistyped address cannot take the account with it. The confirmation page changes
   nothing on the first visit (mail scanners follow links); the **Confirm the new
   address** button does the change. The old address is then told the new one. On a
-  server with no email service this section says so and shows no form. With single
-  sign-on your email is managed on codyhurst.com: each time you sign in, the address
-  here and whether it is confirmed are copied from there, so an address you confirm on
-  codyhurst.com counts here at your next sign-in.
+  server with no email service this section says so and shows no form. If you sign in
+  through the website's own account, your email is managed there: each time you sign in,
+  the address here and whether it is confirmed are copied from the account, so an address
+  you confirm there counts here at your next sign-in.
 - **Download my data.** A zip named `accessible-trader-data-{date}.zip` containing
   every file in your own data folder at its usual relative path, plus
   `account.json`: your email, display name, leaderboard choice, created and last-seen
@@ -7233,16 +7233,15 @@ another.
   account and its history, saved charts, settings, strategies, alerts, and everything
   in your data folder. Download your data first if you might want it. Another account's
   files are never touched.
-  - Without single sign-on you must enter your current password and tick **I understand
+  - With the terminal's own sign-in you must enter your current password and tick **I understand
     this cannot be undone**; if two-factor is on, you must also enter a current
     authenticator code or a recovery code. On success you are signed out and the sign-in
     page says **Your account has been deleted.**
-  - With single sign-on (the website) there is one account, not two: your Cody Hurst
-    account is also your account here. The **Delete your account** section on this page
-    has no form. It has a link, **Delete your Cody Hurst account on codyhurst.com**, and you
-    confirm there. Deleting it removes both: the Cody Hurst account and, here, the paper
-    account, saved charts, settings, strategies, alerts and your data folder. Deleting it
-    on codyhurst.com directly does the same. If you are signed in here when it happens,
+  - If you sign in through the website's own account, there is one account, not two. The
+    **Delete your account** section on this page has no form. It has a link to delete the
+    website account, and you confirm there. Deleting it removes both the website account and,
+    here, the paper account, saved charts, settings, strategies, alerts and your data folder.
+    Deleting it on the website directly does the same. If you are signed in here when it happens,
     your next action here asks you to sign in again.
 
 **Forgotten password.** If the server has the email service configured, **Forgot your

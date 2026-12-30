@@ -91,8 +91,8 @@ the newest 10.0.x patch on nuget.org (`Microsoft.NETCore.App.Runtime.linux-x64`)
 The Windows app carries no runtime; its runtimeconfig.json asks for that same version or a later
 patch, so Windows will not start it on an older one, and its installer checks for it. The release
 job refuses zips carrying or asking for any other runtime, and warns when a newer patch is out. The
-hosted server is framework-dependent: install the same runtime on the VPS when deploying. When the
-pin rises, the README's and QUICKSTART's "10.0.16 or later" rise with it. On the VPS, publish with
+hosted server is framework-dependent: install the same runtime on the host when deploying. When the
+pin rises, the README's and QUICKSTART's "10.0.16 or later" rise with it. When publishing the web host yourself, pass
 `-p:PinShippedRuntime=true` too, after installing that runtime: its runtimeconfig then asks for it,
 so the services cannot quietly start on an older one.
 
@@ -116,12 +116,6 @@ git push origin v1.0.0
 
 The push triggers the workflow. When all jobs finish, the release appears at
 `https://github.com/churst90/accessible-trade-terminal/releases`.
-
-**The release, the hosted server and the website move together** (Cody, 2026-11-22: "from now on
-... cut the release, update the vps and website all at the same time so nothing is out of sync").
-The hosted terminal at accessibletrader.com is deployed from the tagged commit only, in the same
-sitting as the tag, and the website (download links, /status, the manual and shortcuts pages, the
-llms files) is moved to that release then too. No deploys of untagged commits between releases.
 
 ## Dry run / first-time validation
 

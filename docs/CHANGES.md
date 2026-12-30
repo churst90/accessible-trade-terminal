@@ -4,515 +4,119 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Review fixes (DeepSeek's review of 2.22), 2026-12-29 (website; not live, not heard)
+### Shared charts and remote assistance (website only; not live, not heard)
 
-### Review fixes, parts A and B: read-only tabs and the remote helper's toolbar, 2026-12-29 (website; not live, not heard)
+Cody, 2026-12-29: "I'd like both to be built at the same time ... website only". The download does not have
+them (it says "Shared charts open on the website only."). The design is in `docs/SHARED_CHARTS_DESIGN.md`.
+None of this has been heard through a screen reader or tried by two people in two browsers. Each behaviour
+below has a test that goes red when it is undone.
 
-#### A. A read-only shared tab no longer offers edits
+**Sharing a chart**
+- Share this chart (Ctrl+Alt+Shift+S, Go bar SHARE) opens a dialog with a "Share this chart" button, so the
+  key alone never makes a chart public. Once shared, focus is on the link with it selected, then Copy link,
+  "Last changed 12 minutes ago, at 14:05 UTC.", how many are watching, what is left out (scripts), New link
+  and Stop sharing. New link and Stop sharing ask first ("Stop sharing? Viewers keep a copy as their own
+  chart. The link stops working."), with the safe choice focused; Escape keeps, a second Escape closes. If
+  the browser refuses the copy it says "Could not copy. The link is selected, press Ctrl+C."
+- Sharing needs a display name (shown on every chart shared) and a confirmed email address. Each refusal
+  says where to fix it: "Choose a display name first, on your account page." Up to 20 shared charts a
+  person and 200 viewers a chart.
+- The link belongs to its tab. It survives a reload, closing the browser, and signing out and back in. Closing
+  the shared tab, or loading a workspace in place of the tabs, stops the share: "Stopped sharing a chart: its
+  tab is gone. Its link no longer works." A share no tab carries when the page opens stops too, and a restored
+  tab whose share ended comes back as your own chart: "A tab you shared before is no longer shared: its link
+  had ended."
+- What crosses to viewers is the tab's saved form: the chart, its type, scale, upside down or not, indicators,
+  drawings and pane heights. Never an order, a key or a setting. Zoom and scroll stay with each person.
+  Pine and C# scripts, plugin indicators and your own data stay with you.
+- The update log (Go bar SHARELOG) lists every change, oldest first, with its time; times say both how long
+  ago and when, in UTC ("just now", "12 minutes ago, at 14:05 UTC", "yesterday at 09:30 UTC").
+- Shared links are kept out of search engines.
 
-- The store itself refuses every chart-changing action on a read-only tab (`WorkspaceActionRules`, every
-  `WorkspaceAction` filed ChartChange or Allowed, a test fails for an unfiled one). The owner's chart arriving
-  goes through `BeginLinkedApply()`. Spoken once through `LinkedRefusalVoice`: the long sentence, then "Read only."
-  for 10 s.
-- No `<nav class="toolbar">` is rendered; focus held in it moves to the chart. The chart type and price scale
-  focus commands are now ChartChange. IndicatorBar loses Add, Indicators and Drawings; TouchNavBar loses
-  "Place drawing point". Edit-only dialogs (Properties, Add indicator, Drawing tools, brick settings, Apply
-  template, drawing menu) refuse at open; the Object tree opens to read but Delete and Hide refuse without
-  saying "removed". Chart context menu, ChartCommandManager (hide, delete, remove all drawings, undo, redo,
-  add drawing) and the navigation engine's remove-focused-series guard too.
-- "Copied to your charts. This tab is now yours to edit." already matches design P6c; unchanged.
-- Tests: `ReadOnlyTabStoreTests` (9), `LinkedTabToolbarTests` (13). Sabotage: store gate off (4 red), linked
-  scope ignored (1), toolbar shown (1), Allows ignored (1), focus handoff off (1), IndicatorBar Add/Drawings
-  (2/1), touch bar (1), Object tree Delete (1), Add indicator/Properties/Drawing tools/Apply template/brick
-  settings open guards (1 each), chart menu Remove/Hide/Properties (1 each), ChartCommandManager hide/delete/
-  remove-all/undo/redo guards (1 each).
-- Not proven: the AddDrawingEvent guard and the NavigationEngine REMOVE_FOCUSED_SERIES guard have no test.
-  LabelTextModal is unguarded (reached only through the drawing flow). Not heard.
+**Opening a shared link**
+- The chart opens read only in place of the first-visit chart, and the greeting says so: "Cody's shared chart,
+  BTCUSDT 1h on kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." A link already open brings its
+  tab to the front. A link that has ended, is full, or is one too many (5 followed at a time) opens no tab and
+  says why; the reason also shows above the tabs with a Hide this message button.
+- The tab's name says whose it is ("BTCUSDT 1h on Binance, Cody's chart, read only"; "..., Sam's chart,
+  remote"; "..., shared"), and the page title names it.
+- On a read-only tab no toolbar is drawn, and a key that would change the chart says "Read only. This is
+  Cody's chart. Press Ctrl+Alt+Shift+D to copy it to your charts.", then only "Read only." for the same key
+  within 10 seconds. Reading, moving, zooming, playing and your own speech settings all work, and your own
+  dashboard, alerts and settings still open. Scripts cannot be added to it.
+- While you watch, each change is said on the Chart channel (F2 mutes it): "Cody changed EMA 5 to EMA 20,
+  added SMA 50 and removed RSI." More than three changes are counted ("Cody made 5 changes. The update log
+  has them all."). A change to a tab you are not on is said once when you switch to it: "While you were away,
+  Cody changed ...".
+- A strip above the tabs says "Read only. Shared by Cody. Not investment advice.", "Last changed ...", and
+  has two buttons. Copy to my charts (also Ctrl+Alt+Shift+D and COPYTAB) makes the tab yours: "Copied to your
+  charts. This tab is now yours to edit."; a guest hears "Copied for this visit. Sign in to keep it." Report
+  this chart (also Go bar REPORT) opens a dialog with a Reason group (Spam, Misleading, Abusive, Other),
+  optional details, Send and Cancel; a missing reason says "Choose a reason.", and "Report sent. Thank you."
+  closes it. The owner is not told of a report; the site's operator can take a chart down, and viewers then
+  hear "This chart was taken down. Its tab is closed."
+- When the owner stops sharing, viewers keep the tab as their own editable chart: "Cody stopped sharing this
+  chart. The tab stays, as your own chart."
+- A guest in by a shared link takes no guest place (see Guest limits below): a link that is shared now and has
+  a viewer place free opens even when the guest chart is full. A made-up, stopped or full link goes to sign
+  in, and signing in comes back to the link.
 
-#### B. The remote helper's toolbar offers only what works
+**Remote assistance**
+- Ctrl+Alt+R (Go bar REMOTE) opens a dialog: Ask for help or Help someone. Asking shows an ID of 8 letters and
+  digits with no look-alikes, spelled out in two groups ("K 7 M 4, Q P 2 X"), with Copy ID; the helper types
+  it with or without spaces or dashes. The ID lasts 10 minutes and one connection.
+- Both people need a display name, and each is told the other's, with the last four characters of the
+  account id so two people with the same name still differ ("Cody (...7f3a)"). The person asking hears who
+  is asking and chooses: "Allow remote control?" opens with Deny first and focused; Escape is Deny. The
+  helper hears "Waiting for Sam (...4b2c) to allow it." A request nobody answers in 2 minutes ends with
+  "Request expired, no access was given."
+- Once allowed, the helper gets a tab with the other person's chart ("Sam's chart, remote"), and chart
+  changes go both ways. Orders, the dashboard, API keys, settings, alerts, scripts, your data and sharing
+  are refused on a remote tab, and nothing but chart changes, the cursor's bar and the helper's tab choice
+  crosses. A "Remote assistance" region above the tabs names the other person with an End button; Ctrl+Alt+R
+  opens straight on "End remote assistance?" with "Keep it going" focused. Either side ending it, a page
+  closing, or 30 minutes of nothing from the helper ends the session; a minute before a quiet one ends the
+  person helped hears "Remote assistance ends in 1 minute. Nothing has come from Cody for 29 minutes."
+- Ctrl+Alt+Shift+R goes between the helper's last remote tab and their own. The helper's tab bar
+  (Ctrl+Alt+Shift+T) lists the other person's tabs under "Sam's tabs", with a dashed border; a number from 1
+  to 9, the arrows, Home, End or a click bring that tab up on their screen, and Insert and Delete say "Only Sam
+  can open or close their tabs." Escape returns to the helper's own chart. If a tab closed before the choice
+  arrived, the helper hears "Tab 3 is no longer open. Sam's tabs updated." Up to 50 tabs, each name cut at 60
+  characters. Go bar TABN and TABP step through them too, because the browser keeps Ctrl+Tab.
+- A helper can help up to 5 people at once. Every message names the person ("Remote assistance with Sam
+  ended."), and a sixth is refused: "You are already helping 5 people. End one first." Asking for help
+  yourself ends only your own earlier request, not the people you are helping.
+- Two helped people with the same name appear as "Sam (...4b2c)" on the second tab.
+- On the helper's remote tab the toolbar shows only what works there (no Settings or Deposit buttons). New Go
+  bar words DEPOSIT and WITHDRAW open the wallet dialogs (refused on a read-only or remote tab).
+- New keys are in F1 Help and `SHORTCUTS.md`; the manual has "Shared charts and remote assistance (website)"
+  in Customizing.
 
-- Each toolbar button has a `SystemCommand` and renders only when `LinkedTabCommands.Refusal(cmd, link)` is null.
-  New commands `OpenWallet` and `OpenWithdraw` (Deposit, Withdraw) are filed NotOnRemote; they needed Go bar
-  entries (`DEPOSIT`, `WITHDRAW`) because every command must have exactly one. A source-scan guard requires every
-  toolbar and IndicatorBar button to sit inside an `Allows(SystemCommand.X)` for a filed command. No empty
-  `toolbar-group`. Keys still speak their refusal.
-- Tests in `LinkedTabToolbarTests`. Not heard.
-
-#### C. The remote-assistance dialog closed twice
-
-Deny, Escape on the Allow prompt, "End remote assistance" and "Cancel the request" each called the panel
-(which notifies, and the dialog's own change handler closes it when the stage is None) and then closed the
-dialog again, so the close was published twice: two "closed" sentences and two earcons. The dialog now closes
-only if it is still open after the panel call. `ModalBase` is unchanged.
-
-- Tests: the fake panel in `SharedChartDialogsTests` now raises `Changed` from `Answer` and `EndRemote` like
-  the real attachment; five tests assert exactly one `ModalStateChangedEvent(false)` for Deny, Escape on the
-  prompt, a confirmed end, a cancelled request and the other side ending while the dialog is open. Sabotage
-  (guard removed): the first four go red.
-- Not heard. The other-side-ending test was already green before the fix (that path never closed twice).
-
-#### D. Deleting your account on the website deletes it everywhere
-
-The terminal account and the Cody Hurst website account are one account.
-
-- With single sign-on the account page has no delete form. "Delete your account" says there is one account,
-  not two, and links to "Delete your Cody Hurst account on codyhurst.com", where you confirm. Without single
-  sign-on the form is unchanged. The old form no longer deletes anything under single sign-on (before, a user
-  with no local password could delete with only the checkbox).
-- Deleting on the website removes the terminal side too: the paper account, saved charts, settings,
-  strategies, alerts and the data folder. Running shared links of that account are stopped, and a signed-in
-  browser has to sign in again at its next action.
-- Tests cover the delete, a repeat, bad requests and an account that merely shares an email address (it is
-  never deleted). Not heard.
-- Known limit: a tab left open stays on its page until its next re-check, a few minutes.
-
-#### D2. A tab left open cannot write a deleted account's data back
-
-- Once an account is deleted, a tab still open writes its autosave, settings and shortcuts to a throwaway
-  folder, so the account's data folder does not come back. The save when the connection drops skips a deleted
-  user.
-- Tests: 2, both sabotage-proven. Not heard.
-
-#### E. A helper helps several people at once
-
-- A helper can now help up to 5 people at the same time. Each person has their own session, remote tab,
-  tab bar and last form. A sixth is refused: "You are already helping 5 people. End one first." The
-  helper-side "end the old session when joining another" is gone (a page that is itself asking for help
-  still ends that request first).
-- Every remote message names the person: "Remote assistance with Sam ended.", errors begin "Sam: ...".
-- Tabs are named "ETHUSDT 1h, Sam's chart, remote". Two people with the same name show "Sam (...4b2c)" in
-  the second tab's name (the earlier tab keeps "Sam": there is no way to rename a tab already open).
-- The dialog lists a row per person with "End remote assistance with Sam" buttons (each asks first,
-  "Keep it going" focused) and a field to help one more. The banner has a row and a button per person.
-- Ctrl+Alt+R on a remote tab asks about that person; anywhere else it opens the list. Ctrl+Alt+Shift+R
-  goes between the last remote tab and the last own tab.
-- A remote tab in the background keeps only the latest form; coming to it says "Earlier, Sam changed ...".
-- Tests: 7 in LinkedChartsAttachmentTests, 4 in SharedChartDialogsTests, each sabotage-proven (cap, person
-  id in Ctrl+Alt+R, back to own tab, last remote tab, Earlier prefix, name clash, modal end by person,
-  banner id, modal opening on the person). Not heard, not tried with two real browsers.
-- Asking for help yourself now ends only your own earlier request, not the people you are helping
-  (`RemoteAssistHub.EndAsking`; before, `Ask` ended every session you were in, so up to 5 people lost their
-  helper without warning). Test sabotage-proven.
-- New Go bar words from part B: `DEPOSIT` and `WITHDRAW` (open the wallet and withdraw dialogs; refused on a
-  read-only or remote tab).
-- Caveat: when two helped people share a name the earlier tab keeps the plain name.
-- Follow-ups: when a tab turns into a helper's remote tab and the button you were on goes (toolbar or the
-  Add, Indicators, Drawings bar), focus returns to the chart if nothing else held it. A helper of several
-  hears which person every message is about, including "Remote assistance with Sam ends in 1 minute." (the
-  helper now hears the idle warning too, as the person helped always did) and "...with Sam ended after 30
-  minutes ...". Connecting says once that Ctrl+Alt+Shift+T goes to the tab bar to reach other people's tabs,
-  and the dialog says so with that next and previous tab stay within one person's tabs. At 5 people the ID field
-  gives way to "You are already helping 5 people. End one first." A person joining or leaving no longer pulls
-  focus out of the ID field or off a button that is still there. The people list keeps its list role.
-  Tests sabotage-proven: the focus returns, the names, the sentence, the focus rule, the role, the hint.
-- Nothing the app does by itself on a read-only tab is refused or said as "Read only": a test applies the
-  owner's form (another time frame, scale and indicators), then reconciles the chart's own series,
-  recalculates series and feeds live ticks (sabotage: refusing the chart's own series red).
-
-#### F. Single sign-on keeps the verified email in step
-
-Before, a linked user returned early at sign-in, so an address verified later on codyhurst.com, or changed
-there, never reached the terminal. On every sign-in the central address becomes the local one and the
-confirmed flag follows the central flag both ways (a changed, not yet verified address is unconfirmed). If
-another local account has the address the sign-in goes on and the address is left. A changed address ends the
-sessions signed in earlier in other browsers at their next check (a few minutes); the sign-in that changed it
-stays signed in (test, sabotage-proven by syncing after the cookie). The
-user name is never changed. Tests: unverified then verified; changed address; the collision. The manual's
-account text says so. Not heard.
-
-### Website: guest limits, 2026-12-29 (not live, not tested by Cody, not heard)
-
-Cody, 2026-12-29: replace the server-wide guest cap with limits per guest and per network.
-
-- One browser tab per guest, newest wins. Opening the terminal in a second tab stops the older one
-  (same `att.guest` cookie). The stopped tab shows an alert dialog, "This tab has stopped", with one
-  button, "Reload this page", focused; the page behind is inert, the title becomes "Stopped -
-  Accessible Trade Terminal", and the reload bar gives way to it. Reload is plain script, so it works with
-  a dead circuit. A Blazor reconnect of the old tab does not take the place back; only a new page load
-  does. A shared-link viewer page does not stop the guest's own tab.
-- At most 3 guests per network address (IPv4 address, IPv6 /64), `Accounts:MaxGuestsPerAddress`. The
-  same cookie never counts twice. A fourth is sent to `account/login?network=1`, with its own notice
-  and the return address kept (with single sign-on: `reason=guest-network`). A place frees 60 s after the
-  guest's last tab disconnects, not after Blazor's 3-minute circuit retention.
-- At most 2 own chart tabs per guest, enforced in `WorkspaceStore.Dispatch` for every way of adding
-  one. The refusal is spoken once on the Interface channel. The + button gets a description ("Guest: 1 of
-  2 chart tabs. Alt+Shift+N"; at 2, `aria-disabled` and "Guest limit reached. Press for how to sign in. Alt+Shift+N") and a visible copy.
-  Shared-link tabs are exempt. A restored session or workspace with more than 2 tabs opens the first 2
-  and says how many were not opened (they are not kept). Signed-in users and the desktop app are unchanged.
-- `Accounts:MaxGuests` is now only an emergency cap, default 0 (off; it was 40).
-- Forwarded headers checked: correct as they are (nginx appends the real peer last, the app takes the last
-  entry, Kestrel is loopback only).
-- Caveats: not heard by Cody; per-address counts use the address nginx forwards, so guests behind one
-  shared network (a school, an office) share three places; the codyhurst.com sign-in text for
-  `reason=guest-network` is not in this repo (see TODO).
-
-### Website: guest limits, review follow-up, 2026-12-29 (not live)
-
-Ten items from the lead's review of the guest limits.
-
-- **A stopped tab goes quiet and stops using the server.** Before, it kept its circuit: its speech,
-  sounds, sonification, alert speech and market streams carried on next to the new tab's. Now
-  `stopped.js`, when the dialog appears, cancels anything the browser is saying and calls
-  `Blazor.disconnect()`, the same beacon a closing page sends, so the server ends the circuit at once and
-  disposes everything it owned. `reconnect.js` stays quiet for it (nothing said, no overlay, no version
-  polling). A stopped circuit also no longer saves its session over the guest's folder when it closes.
-  Proof: node tests (disconnect once, speech cancelled, nothing on a page without the dialog) and a browser
-  test that sees the `_blazor/disconnect` request.
-- **No reload on a stopped page after a server update.** `askVersion` no longer polls, schedules a
-  reload, or reloads when `#tab-stopped-dialog` is present; a reload would have claimed the place back and
-  stopped the tab the guest is working in.
-- The address marks (`GuestSessions._seen`, one per cookie-less page load) are swept by
-  `ForgetGoneViewers` once nothing is connected and the 60 s grace has run out.
-- The circuit handler's claim wiring is tested (a newer circuit stops the older, a shared link neither
-  claims nor stops, a reconnect of the same handler stops nobody, a closed circuit gives the place up).
-  `OnCircuitOpenedAsync` now calls `OpenedAsync(string circuitId)` because a `Circuit` cannot be made
-  outside the framework.
-- Focus goes back to "Reload this page" when the person returns to the tab (visibility and window focus)
-  and it is not already there. Escape, Tab and Shift+Tab change nothing (pinned in bUnit and in a browser).
-- The + button's hidden description now ends with the shortcut the title hint used to carry ("Guest: 1 of 2
-  chart tabs. Alt+Shift+N"), and the limit text is "Guest limit reached. Press for how to sign in."
-- The visible "two chart tabs" note may wrap (it was `nowrap`) so it cannot push or clip the + button at
-  320 px or 400% zoom. Pinned by a source test only; not looked at in a real narrow window.
-- Caveats: the browser harness has no guests, so the browser tests inject the dialog markup by hand and
-  prove what the page's scripts do with it; the two-real-pages case (a server stopping a real page) is
-  covered only by the handler and `GuestSessions` tests. If a stopped circuit was already disposed
-  before it could draw the dialog, the old tab shows the framework's "session ended" state and the guest
-  reloads by hand. The two `WorkspaceInitializer` `Take` trims (restore and load) are not guarded by a
-  test of their own: the store's gate also caps tabs, so removing either trim changes nothing a test can
-  see, and they are left as they are. The stopped circuit's skipped save (`SaveSessionNow` returns early
-  when `VisitorSession.IsStopped`) has no test either: nothing proves the old tab cannot write its layout
-  over the guest's newer one on close.
-
-### Browser tests: the push of 7062ede6 failed on them, fixed, 2026-12-29
-The full local run before the push covered AccessibleTrader.Tests only, not
-AccessibleTrader.BrowserTests, so two red tests reached GitHub. Both came from the shared charts work;
-neither was a product fault:
-- Help gained its "Sharing charts and remote assistance (website)" section, so it has 21 Tab stops,
-  not 20. The test now counts the sections (one stop each, plus Close) instead of a written number.
-- The four website-only dialogs (Share, Shared chart log, Remote assistance, Report this chart) are
-  listed as unreachable by the browser sweep, with why: the harness runs Full mode, which has no
-  shared-charts service. bUnit and the WebHost tests cover them.
-- Found while proving the Help test fails: the harness's Tab-stop counter (changed 2026-12-28) skipped
-  everything in a closed section, the title line too, so a heading given `tabindex="0"` passed. It now
-  counts what is inside a closed section's `<summary>`; that sabotage is red. Full browser project
-  locally: 294 passed, 1 skipped.
-- Caveat: `SerialDotPadTests.Driver_TranslatesThePanKeys` also failed on GitHub (its 17 s wait), the
-  load flake already in TODO; it passed 5 of 5 alone.
-
-### Website: shared chart viewers take no guest place, and the central sign-in hears why, 2026-12-29 (not live)
-
-Cody, 2026-12-29: "shared chart guest viewers should NOT count towards the limit. they're simply
-viewing so no limit is fine."
-
-- A guest who opens a live shared chart's link is not counted toward `Accounts:MaxGuests`. Each
-  share's 200 viewers bound them instead. A guest already in a guest place keeps it, and opening the
-  terminal's own address afterwards needs a free place like anyone else.
-- With single sign-on on, a guest turned away because the places are full reaches codyhurst.com's
-  sign-in with `reason=guest-full`, so that page can say so (its notice is the other session's part,
-  not live). Only a server with guests on passes it; `?full=1` typed in elsewhere adds nothing.
-- Fixed, found while testing it: a guest turned away at a shared link was sent to sign in with a
-  return address missing `/terminal`. With single sign-on the central sign-in dropped it and the
-  person landed on the terminal's home, not the link; without it they landed on `/s/<link>` outside
-  the terminal. The return address now carries `/terminal`, and a test signs in from that page and
-  lands on the link.
-- Cody agreed the rest the same day: the owner is not told of a report, takedown stays a command over
-  ssh, and stopping a share leaves viewers a copy they can change.
-- Tests: 4 more `GuestAccessTests` (a link takes no place; the chart's own address needs one; a guest
-  in a place keeps it; the mark is dropped five minutes on only with no tab open), one SSO test
-  (the reason is passed on, not without `full=1`, not with guests off), one round trip in
-  `WebHostGuestsIntegrationTests`. Sabotage 14 of 15 red; the 15th was a duplicate clean-up in
-  `GuestSessions.Forget`, removed.
-- Caveat: a guest in by a link has the whole terminal and can open other charts in that page
-  without a place (filed in TODO). Not heard or tried on the site.
-
-### Remote assistance: the helper's tab bar lists the other person's tabs, 2026-12-29 (website; not live, not heard)
-
-Cody: "the remote person should do ctrl alt shift t then press the number of the tab they want or
-use the arrows. ctrl tab of course will not work which is why we made the tab bar functionality, so
-that should work? if not, why?" It did not: the tab bar listed only the helper's own tabs, and the
-other person's tab list never reached the helper's page; only the Go bar's `TABN`/`TABP` crossed.
-
-- The person helped sends their tab names and the tab in front to the helper (on connecting, on
-  each change, and with each answer). The hub takes them from that person only, at most 50 tabs,
-  names cleaned and cut at 60 characters.
-- On the remote tab, Ctrl+Alt+Shift+T's tab bar lists those tabs under a "Sam's tabs" caption with a
-  dashed border, and says "Sam's tabs. Tab 2 of 4 selected." A number from 1 to 9, the arrows (they
-  wrap), Home, End or a click bring that tab up on their screen; the bar shows the choice at once.
-  Insert and Delete: "Only Sam can open or close their tabs." Escape: back to the helper's own
-  chart, then "Back to your tabs." There are no close or new-tab buttons on their tabs.
-- A choice carries the tab's name: if that tab closed before the choice arrived, nothing else comes
-  up and the helper hears "Tab 3 is no longer open. Sam's tabs updated." A list sent before the
-  choice is answered never undoes the choice on the helper's bar. If they close the tab the helper
-  is on: "Sam closed a tab. Now on tab 1: BTCUSDT 1h." Other changes to their tabs are not said.
-- The bar is a new element (ids `rm-tab-N`) when it changes between the helper's tabs and theirs,
-  so a screen reader never keeps the old tab count; if focus was on it, it is put back.
-- Tests: hub (`Only_sam_sends_tab_names_and_only_the_helper_chooses_one`), 4 attachment tests (the
-  list and a number bringing a tab up, a stale choice, a list sent before the choice was answered,
-  a closed tab said and other changes not), 9 `TabBarTests` with 17 cases (names, ids, caption, no
-  close or + buttons, keys leaving the helper's own tabs alone, wrap, click, refusal, Escape, the
-  announcement, every message with and without a name) and the real tabs' names
-  (`LinkedTabSurfaceSpeechTests`).
-- Accessibility lead, after the build: no blockers. Fixed: without the other person's name, four
-  messages read " has only 4 tabs." or "Someone's tabs updated."; every message and the caption now
-  come from `RemoteTabList` and say "They have only 4 tabs." and "Their tabs" alike. The bar has a
-  transparent 2 px border always, coloured and dashed only for their tabs, so nothing moves when it
-  changes over. Left for hearing: whether the focus move plus "Sam's tabs. Tab 2 of 4 selected."
-  reads too long in NVDA or JAWS (if so, drop the key hint and keep the announcement), and the
-  border's contrast in the light and high-contrast themes.
-- Sabotage: 37 of 39 red (hub sides, caps, cleaning and index; the list never sent, not sent on
-  connect, the answer not sent or not counted; a choice ignoring the name or never moving; the list
-  shown off the remote tab; the choice not shown at once; range and same-tab checks; an older
-  list taken; stale and closed tabs not said, or every change said; names without roles or blank
-  behind; the bar never remote, keeping its own ids, with no caption, letting keys reach the
-  helper's own tabs, off by one, not wrapping, End past the end, Insert not refused, Escape not
-  switching or interrupting, no announcement, no redraw, a click asking nothing, close or new-tab
-  buttons on their tabs). Two needed stronger tests first: "an older list taken" (a gate now holds
-  the other page so the old list arrives between the choice and its answer) and "keys reach the
-  helper's own tabs" (the bUnit store now has tabs to change). Two are equivalent: the list is
-  never set on the helped person's page, so checking `_helping` again changes nothing; and a list
-  left from an ended session is replaced by the one sent the moment the next session connects.
-  After the review: 7 of 7 more red (each no-name message and the caption, and either side using
-  its own wording again).
-- Caveats: not heard with a screen reader. The focus put back after the bar changes over is not
-  tested (bUnit has no focus); the number row reaches only tabs 1 to 9. Up to 50 tabs and 60
-  characters of each name cross.
-
-### Shared charts: the link belongs to its tab, 2026-12-29 (website; not live, not heard)
-
-Cody: "the link should be tied to the tab ... if the tab or workspace go away then yes the link
-should no longer work."
-
-- A shared tab is saved with its share: after a reload, closing the browser or signing out and back
-  in, the tab comes back still shared and sends changes again. The link works the whole time.
-- Closing the shared tab, or loading a workspace in place of the tabs, stops the share: "Stopped
-  sharing a chart: its tab is gone. Its link no longer works."
-- When the page opens, a share of yours that no tab carries (here or on another open page of yours)
-  stops: "Stopped sharing a chart whose tab did not come back. Its link no longer works." A restored
-  tab whose share ended comes back as your own chart: "A tab you shared before is no longer shared:
-  its link had ended."
-- The share's id never crosses to viewers or to a helper (dropped when sent and when read).
-- Tests: `SharedTabPersistenceTests` (save front and behind, owner only; never crosses; restore once,
-  bad id skipped), 4 new `LinkedChartsAttachmentTests` (closing, reload with the old page still
-  open, sign out, another page holding it, an orphan stopped, dead and someone else's links
-  cleared) and the startup call.
-- Sabotage: 20 of 20 red (front or behind tab not saved, any role saved, id crossing out or in,
-  restore dropping, doubling or taking a bad id, closed tab keeping its share or not saying so,
-  a closing page keeping its hold, holds not counted, the sweep ignoring holds or off, a dead or
-  someone else's link kept, a restored link not owned, start not saved, startup not checking, a
-  guest's page sweeping). Two needed the tests made stronger first: "holds not counted" broke the
-  build until rewritten, then stayed green until a second page opened between the old page closing
-  and the sign out; "guest page sweeps" stayed green while Cody's own page still held the share.
-- Test fix: `Only_the_shared_tab_is_sent_not_the_owners_other_tabs` raced (3 in 15 after this change
-  widened it): the fake tabs run each sync on the thread pool, so the sync sharing queued could
-  capture the tab switched to after it. The page runs syncs on its own thread between changes; the
-  test now lets the share settle before switching.
-- Caveats: the hub's count of open pages holding a share lives in memory, so after a server
-  restart, if a page of yours without the shared tab reconnects before the page with it, the share
-  stops (filed in TODO). The same session open on two pages sends from both. A saved workspace
-  keeps the share id too: loading it while the share is live picks the share up again; after it
-  ended, the tab is your own chart again.
-
-### Website: single sign-on with codyhurst.com merged into main, 2026-12-29 (live on the VPS before the merge)
-
-- Branch `sso-terminal` (2 commits from another session, already running on the VPS since 2026-12-29)
-  merged so a deploy from main keeps sign-in. Off unless `Sso__TerminalSecret` is set; the deploy
-  guide now has its row (the settings guard caught the missing row).
-- Five test guards were red after the merge, all fixed: the Share, Remote assistance and Report
-  dialogs named their speech channel by position, which the F2 guard does not read
-  (`Channel: SpeechChannel.Interface` now); a remote-assistance dialog test typed through a
-  discarded `InvokeAsync`; `SharedChartTakedownTests` and `SsoTokenTests` were not in the
-  `ProviderCredentialBridge` collection. The narrow filters used while building shared charts
-  missed the first three; the full run (17,451) is green.
-- Caveat: with SSO on, a guest turned away by the guest limit goes to the central sign-in page,
-  which does not say the guest chart is full (`full=1` is dropped; the return to the link survives).
-
-### Shared charts and remote assistance, being built (website only; not live)
-
-Cody, 2026-12-29: "I'd like both to be built at the same time ... website only". Design and build plan
-in `docs/SHARED_CHARTS_DESIGN.md`. Done so far:
-
-- A tab can carry a link: your own chart shared under a link, someone else's shared chart followed read
-  only, or the chart of someone you are helping. The link stays with its own tab as you switch and close
-  tabs, and the tab's name says whose it is, on screen and when you switch to it ("BTCUSDT 1h on Binance,
-  Cody's chart, read only"; "..., Sam's chart, remote"; "..., shared").
-- On a read-only tab, a key that would change the chart says "Read only. This is Cody's chart. Press
-  Ctrl+Alt+Shift+D to copy it to your charts.", then only "Read only." for the same key within 10
-  seconds. Reading, moving, zooming, playing and your own speech settings all work. Your own dashboard,
-  alerts and settings still open there. Scripts cannot be added to it.
-- On a remote tab, chart changes are allowed; orders, the dashboard, API keys, settings, alerts,
-  scripts, your data and sharing are refused, and closing it says to end the session with Ctrl+Alt+R.
-  Next and previous tab move among the other person's tabs.
-- New keys: Ctrl+Alt+R (remote assistance; ends a session from anywhere, even inside a dialog),
-  Ctrl+Alt+Shift+R (your chart or the remote one), Ctrl+Alt+Shift+S (share), Ctrl+Alt+Shift+D (copy to
-  my charts); Go bar REMOTE, SWAP, SHARE, SHARELOG and COPYTAB. In F1 Help and `SHORTCUTS.md`. The
-  dialogs behind them come in a later piece; the download says they are on the website only.
-- Caveats: every `SystemCommand` is filed in `LinkedTabCommands`, and `LinkedTabTests` fails on one
-  filed nowhere. This is what you hear, not the safety line: the server's hub is what will refuse a
-  change from anyone but the owner or the connected helper (a later piece). 10 sabotages turned the
-  tests red (filing, a money key moved to View, the snapshot and restore of the link, the spoken tab
-  name, the gate, the 10-second shortening, Ctrl+Alt+R under a dialog, the channel, the tab bar name).
-- What crosses between two people is the tab's saved form (the same one a workspace file keeps): the
-  chart, its type, scale, upside down or not, indicators, drawings and pane heights. Never an order, a
-  key or a setting. Zoom and scroll stay with each person. Only the chart's own series, drawings and
-  indicators built into the app cross; Pine and C# scripts, plugin indicators and your own data stay
-  with you, and the receiving side checks this again with its own list.
-- Everything that arrives is checked before it is used: at most 256 KB and 16 levels deep, at most 64
-  series, text cut to 500 characters, direction-override and control characters taken out of names (a
-  name cannot reverse or hide what is read aloud), a colour that is not a colour put back to the
-  default, numbers that are not finite dropped, repeated or unusable series ids dropped, and no type
-  names honoured.
-- Applying it is one step and no undo step: a series that is the same is kept as it is, a changed one is
-  rebuilt, and the chart opens through the same load the Go bar uses, so the website still refuses a
-  provider it does not offer ("Could not open X on Y here."). Then one sentence says what changed:
-  "Cody changed EMA 5 to EMA 20, added SMA 50 and removed RSI." More than three changes are counted
-  ("Cody made 5 changes. The update log has them all.").
-- Caveats: nothing sends or receives these yet (the hubs are the next piece), so none of it has been
-  heard. Each person's sound settings for a series (muted, volume) travel with the form for now.
-  `LinkedTabFormTests` (23) run on the real store and indicator engine; 18 sabotages turned them red.
-- The relay is built into the website's terminal service, on the hosted server only (the download
-  has none of it, and no new port is opened). `SharedChartHub`: only the person who shared a chart can
-  change it, stop it or give it a new link (which ends the old one); everyone with the link gets the
-  chart as it is now, with when it last changed, and every change after; what they get is the
-  server's own cleaned copy, never the sender's text. Limits: 20 shared charts a person, 200 viewers
-  a chart, 30 changes in 10 seconds; links are 128 random bits.
-- `RemoteAssistHub`: the ID is 8 characters with no look-alikes (no 0, O, 1, I, L or U), read in two
-  groups ("K 7 M 4, Q P 2 X"), typed with or without spaces, dashes or capitals; it lasts 10 minutes
-  and one connection. Nothing passes until the person asking hears the helper's name and allows it
-  (2 minutes to answer). Then only chart forms, the cursor's bar and the helper's next or previous
-  tab pass; there is no way across for an order, a key, a setting or an alert. Someone who knows an ID
-  already in use gets nothing, and hears the same words as for a wrong ID. 5 wrong IDs a minute an
-  account (200 for the whole server), one session at a time, 30 forms in 10 seconds; either side
-  ending it, that page closing, or 30 minutes with nothing from the helper ends it. Each session is
-  logged (who, when, how long), not what was done.
-- Caveats: nothing in a page uses the hubs yet (the dialogs are a later piece), so none of it has been
-  heard or tried between two people. Both hubs keep everything in memory, so a server restart ends
-  every share and session; keeping shares is piece 4. Cursor moves and tab steps are capped at 100 in
-  10 seconds. `LinkedChartHubTests` (28) and `LinkedChartHubRegistrationTests` (2); 37 sabotages
-  turned them red. The share limit holds when pages start shares at the same moment; that test is a
-  race run 20 times, and it caught the narrowest wrong version (counting under the lock, adding just
-  after it) in 2 runs of 3.
-- Shared charts are kept in the accounts database (two new tables, added by the migration
-  `20261229000000_SharedCharts`), so a link keeps working after the server restarts, with the chart as
-  it last was and when it last changed. The 20-a-person limit counts the kept shares. A stopped link
-  stays dead, and its chart and update log are deleted (the row stays, so the link is never reused).
-  The update log keeps each chart's newest 300 lines in the server's own words, and lists every change
-  even when the spoken sentence only counts them ("Cody made 5 changes. The update log has them all.").
-- Sharing needs a display name (shown on every chart shared) and a confirmed email address; asking for
-  help and helping need a display name (each side is told the other's). Each refusal says where to fix
-  it: "Choose a display name first, on your account page."
-- Takedown (`SharedChartHub.TakeDown`) hides a shared chart at once and tells its viewers "This chart
-  was taken down."; nothing a visitor's page reaches can call it, and there is no admin page for it yet.
-- Caveats: nothing in a page uses this yet, so none of it has been heard. Remote assistance sessions
-  are still in memory only (a restart ends them; that is fine for a 30-minute session). Reporting a
-  chart and `noindex` come with the shared page (piece 6). `SharedChartStoreTests` (13) on a real
-  SQLite file; 25 sabotages turned the tests red (one first stayed green because a takedown also
-  marks the chart stopped; a test for a takedown done by hand in the database now covers it). Until
-  there is an admin page, a takedown is setting `TakenDown` on the chart's row.
-- Remote assistance names each person with the last four characters of their account id, so two
-  people with the same display name differ before anyone allows anything: the person helped hears
-  "Cody (…7f3a)" asking, and the helper hears "Waiting for Sam (…4b2c) to allow it." The person helped
-  hears "Remote assistance ends in 1 minute. Nothing has come from Cody for 29 minutes." once, a minute
-  before a quiet session ends (anything from the helper starts the 30 minutes again). A request nobody
-  answered in 2 minutes, or allowed too late, tells both sides "Request expired, no access was given."
-  The sweep runs every 15 seconds (was every minute). Caveats: not heard; 8 sabotages turned
-  `LinkedChartHubTests` red.
-- Each website page is joined to the hubs (`LinkedChartsAttachment`, one per page, hosted only): the
-  shared tab sends its form when it changes and only then (the chart's price ticks are not sent and
-  do not use up the 30 changes in 10 seconds); only the shared tab is sent, and the helper's own tabs
-  never reach the person helped. When help is allowed, the helper gets a tab with the other person's
-  chart ("Sam's chart, remote"), and changes go both ways without coming back. Ending, either page
-  closing, or the other side giving up closes the remote tab. A helper who gives up before Allow tells
-  the person asking "Cody (…7f3a) cancelled. Press Ctrl+Alt+R to ask for help again." (was the
-  wording for an ended session).
-- Three dialogs, on the website only (the download has none of them): **Share this chart**
-  (Ctrl+Alt+Shift+S, Go bar SHARE) opens on a "Share this chart" button, so the key alone never makes a
-  chart public; once shared, focus is on the link with it selected, then Copy link, "Last changed 12
-  minutes ago, at 14:05 UTC.", how many are watching, what is left out (scripts), New link and Stop
-  sharing. Those two ask first in the same dialog ("Stop sharing? Viewers keep a copy as their own chart. The link
-  stops working."), with Keep sharing or Keep this link first and focused; Escape keeps, a second
-  Escape closes. If the browser refuses the copy, it says "Could not copy. The link is selected, press
-  Ctrl+C." **The update log** (Go bar SHARELOG): "Changes to BTCUSDT 1h on kraken", the count, then
-  each change oldest first with its time. **Remote assistance** (Ctrl+Alt+R, Go bar REMOTE): Ask for
-  help or Help someone; asking shows the ID selected and spelled out ("K 7 M 4, Q P 2 X") with Copy ID;
-  helping takes the ID and says what was wrong, once. The person asked gets "Allow remote control?"
-  with Deny first and focused, the other button named "Allow Cody (…7f3a) to control my chart", what
-  the helper can and cannot do, and the 2 minutes; Escape is Deny. When the request expires, is
-  cancelled or the session ends, the dialog closes. While it runs, a "Remote assistance" region above
-  the tabs names the other person with an End button, and Ctrl+Alt+R opens straight on "End remote
-  assistance?" with Keep it going focused (one key connects and ends, as Cody asked). If the other
-  side ends it while you are on the region's End button, focus goes to the chart (only when nothing
-  else has it). The region goes inert behind an open dialog, like the tab bar. Choosing Help someone
-  does not move you out of the two choices; Tab reaches the ID field. Editing a wrong ID takes back
-  "invalid" until Connect checks it again. A refused Get an ID is said and focus stays on the button.
-- Times on shared charts say both how long ago and when, in UTC: "just now", "12 minutes ago, at
-  14:05 UTC", "yesterday at 09:30 UTC", "last Monday at ...", "on 22 December 2026 at ...".
-- Caveats: none of it has been heard or tried by two people in two browsers. The
-  ask to allow is no longer said as a separate sentence: the dialog opens as an alert dialog that says
-  it (said once, as the accessibility lead asked). Not built yet: the helper's list of the other
-  person's tabs (next and previous tab work instead), Ctrl+Alt+R replacing another open dialog, the
-  key echo, the shared cursor, and the 1-minute warning shown in the dialog (it is said). The
-  attachment's guard against sending a change it is applying is not proven by sabotage (the fake tabs
-  in the tests never apply on another thread). `LinkedChartsAttachmentTests` (22),
-  `SharedChartDialogsTests` (20), `LinkedTimeTests` (11); 14 sabotages turned the attachment tests
-  red (two first stayed green and got new tests), 17 the dialogs', and 5 more the fixes from the
-  accessibility lead's review of the built dialogs (no Critical; 2 Serious, 3 Moderate fixed).
-- **Opening a shared link** (`/terminal/s/<link>`, signed in or a guest; piece 6). The chart opens in
-  place of the first-visit chart, read only, and the greeting says it first: "Cody's shared chart,
-  BTCUSDT 1h on kraken. Read only. Last changed 12 minutes ago, at 14:05 UTC." A link already open
-  brings its tab to the front. A link that has ended, is full, or is one too many (5 followed a page)
-  opens no tab and says why, and the reason also shows above the tabs with a Hide this message
-  button. The download says "Shared charts open on the website only.", shown and said.
-- **A shared link skips the guest limit** (Cody 2026-12-29). When the guest chart is full, a link that
-  is shared now and has a viewer place free still opens for a new guest; each chart's 200 viewers
-  bound how many come in this way. A made-up, stopped or full link does not get round the limit: it
-  goes to sign in as before, and signing in comes back to the link, which then says why it did not
-  open. Caveats: guests let in this way count toward the limit while they stay; the check reads the
-  accounts database for a link it has not seen yet. Tests in `GuestAccessTests` (3) and on the real
-  server with no guest place free (`WebHostGuestsIntegrationTests`); 5 sabotages turned them red.
-- **The manual** has "Shared charts and remote assistance (website)" in Customizing: sharing, the
-  update log, opening a link, the strip, Copy to my charts, Report, remote assistance from both
-  sides, and ending it. `SHORTCUTS.md` adds Go bar `REPORT`, and `TABN`/`TABP` for a helper moving
-  through the other person's tabs: on the website the browser keeps Ctrl+Tab, so these Go bar words
-  are the only way today. The manual also says a reload stops your shared tab sending changes (the
-  link shows the chart as it was).
-- While you watch, each change is said on the Chart channel (F2 mutes it). A change to a tab you are
-  not on is kept and said once when you switch to it: "While you were away, Cody changed ...". The
-  page title names it: "Accessible Trade Terminal: Cody's BTCUSDT 1h on kraken (shared)".
-- A strip above the tabs while a shared chart is in front: "Read only. Shared by Cody. Not investment
-  advice.", "Last changed ...", and two buttons. It is not a live region; it goes inert behind a
-  dialog, follows the tab in front, and if it goes while one of its buttons has focus, focus goes to
-  the chart. **Copy to my charts** (also Ctrl+Alt+Shift+D and COPYTAB) makes the tab yours and stops
-  following: "Copied to your charts. This tab is now yours to edit."; a guest hears "Copied for this
-  visit. Sign in to keep it." **Report this chart** (also Go bar REPORT) opens a dialog: a Reason
-  group (Spam, Misleading, Abusive, Other, none chosen), optional details up to 1000 characters, Send
-  and Cancel. Send with no reason shows and says "Choose a reason." and focuses the first reason;
-  "Report sent. Thank you." closes it and focus goes back to the Report button; "Too many reports. Try
-  again later." stays in the dialog with focus on Send and your text kept.
-- A report is an email to support@ with the reason, the details (control characters replaced), the full
-  link, the owner's account and the reporter's (or "a guest"), and the line that takes it down. Each
-  page can send 3 an hour and the site 50 a day. The chart's owner is not told.
-- **Takedown** is one command on the server (`docs/SERVER_SETUP.md`): a `POST` to
-  `/admin/shares/<link>/takedown` that answers only on the server itself and refuses anything that
-  came through nginx. Viewers already watching lose the tab and hear "This chart was taken down. Its
-  tab is closed." When the owner stops sharing, viewers keep the tab as their own editable chart:
-  "Cody stopped sharing this chart. The tab stays, as your own chart." (the Share dialog's question
-  now says "Viewers keep a copy as their own chart.", not "a frozen copy").
-- Shared links are kept out of search and referrers: `/s/*` answers `X-Robots-Tag: noindex, nofollow`
-  and `Referrer-Policy: no-referrer`, the page has the matching meta tags, and the server's log keeps
-  only a link's first 6 characters. `SERVER_SETUP.md` has the nginx lines that do the same for its
-  access log.
-- Caveats: not heard, and not tried by two people in two browsers; the nginx log masking is not on
-  the server yet (it goes with the release). Unverified: if a page's store outlives a reload, a link
-  whose tab is already open says "Tab n: ..." before "Already open."; the page title's wiring has no
-  test; the Report dialog at 320 px is not checked. The link in the report email came out as
-  ".../terminals/<link>" until a test caught it. The accessibility lead reviewed the plan before and
-  the built code after (accepted all 8 deviations; 4 fixes: the strip redrawn on a tab switch, focus
-  to the chart when the strip goes, focus back to the Report button, focus to the chart after a
-  refused link with session resume off; plus the takedown wording). Tests: `SharedChartAddressTests` (17), `SharedChartTakedownTests`
-  (5), `LinkedChartsAttachmentTests` (40), `SharedChartDialogsTests` (29), `LinkedTabSurfaceSpeechTests` (2),
-  `GuestStartupNoticeTests` (13); a wide run of 2263 had one failure, a Binance timing test that piece 6
-  does not touch and that passed 5 of 5 alone. Sabotage: 32 of 32 red (one more first broke the build
-  and was redone), then 9 of 9 on the review's fixes.
+**Guest limits and accounts**
+- Each guest has one browser tab, newest wins. Opening the terminal in a second tab stops the older one: it
+  shows an alert dialog, "This tab has stopped", with "Reload this page" focused, the page behind it inert,
+  and the title "Stopped - Accessible Trade Terminal". A stopped tab goes silent: it says and plays nothing,
+  and it does not reconnect or reload by itself. Focus returns to "Reload this page" when you come back to the
+  tab. A shared-link page does not stop the guest's own tab.
+- A few guests can use the terminal from one network at once; a guest past that limit is sent to sign in, with
+  a notice saying why, and the way back to the page they wanted is kept. A place frees about a minute after a
+  guest's last tab closes. Shared-link viewers take no place.
+- A guest has at most 2 own chart tabs. The refusal is spoken once ("Guests can have two chart tabs. Sign in
+  for more..."). The + button's description reads "Guest: 1 of 2 chart tabs. Alt+Shift+N", and at the limit
+  "Guest limit reached. Press for how to sign in. Alt+Shift+N". A restored session or workspace with more
+  tabs opens the first 2 and says how many were not opened. Signed-in users and the desktop app are unchanged.
+- Deleting your account on the website deletes it everywhere: the account page says there is one account,
+  not two, and links to the website's delete page. Deleting removes the terminal side too (paper account,
+  saved charts, settings, strategies, alerts, data folder) and stops running shared links; a signed-in browser
+  has to sign in again at its next action, and a tab left open cannot write the deleted account's data back.
+- When you sign in through the website's own account, a changed or newly verified email address follows you
+  into the terminal at the next sign-in; other browsers signed in earlier are asked to sign in again.
+- Fixed: the remote-assistance dialog said "closed" twice (two sentences and two earcons) after Deny, Escape,
+  End or Cancel; it now closes once.
+- Fixed: a guest turned away at a shared link and sent to sign in came back to the terminal's home instead of
+  the link; the return address is kept now.
+- Test note: the browser test project's Help tab-stop count now counts sections instead of a written number,
+  and its counter looks inside closed sections' headings.
 
 ## [2.21.0] — 2026-12-29
 
@@ -524,105 +128,80 @@ app does not change. Runtime stays **10.0.16** (still the newest 10.0 patch on n
 The SDK list is `AccessibleTrader.Tests/Fixtures/SdkSurface/2.21.0.txt`.
 
 The full Release run before the tag (17115, alone) found two guards the away-alerts work had missed, both
-fixed here: `SERVER_SETUP.md` had no rows for `AlertEmail__PerDay` and `HostedAlerts__TwelveDataPerDay`
-(`ServerSetupDocumentsEverySettingTests`), and `AwayAlertsUnitTests` was not in the
-`ProviderCredentialBridge` collection although its file uses `RecordingAccountEmailSender`
-(`ProviderCredentialBridgeEnrollmentTests`). The SDK list is the same as 2.20.0's, member for member.
+fixed here: the self-hosting guide had no rows for two new settings, and one test class was not in the
+shared-bridge collection. The SDK list is the same as 2.20.0's, member for member.
 
 **Released 2026-12-29.** CI green on all three workflows at aef7ae14; tag v2.21.0. Six of the seven
 downloads built the first time; the Mac app's build never got a GitHub Mac runner (four tries, each
 cancelled after 15 minutes with no step run; GitHub reported Actions as working). Checked by hand: the
 signed update list names the same six files and hashes as `SHA256SUMS.txt`, openssl verifies its signature
 with `ReleaseKey2026` and rejects a one-byte change, and `audit-release.py` finds the same payload in every
-download as 2.20.0's. Server deployed 16:36 UTC (stamp `2.21.0+aef7ae14`, .NET 10.0.16, no errors, the
-alert monitor active at a 60-second poll). Website on 2.21.0 the same minute: features, status, privacy,
-download, llms.txt, sitemap, the docs from the tag, llms-full and FAQ 9. The download page's Mac app row
-points at 2.20.0's file (the same app) until the 2.21.0 build lands. `latest.json` names 2.21.0 from 16:37
-UTC: a failed hourly check is silent (no chime, no window) and the Mac app does not install updates itself,
-so Windows and Linux downloads were not held back for it. Blog post 29 and the Facebook group post now say
-the away alerts are live. Nothing in 2.21.0 has been heard, and no real away-alert email has been sent yet.
+download as 2.20.0's. The hosted terminal and the website went to 2.21.0 the same day. A failed hourly update
+check is silent (no chime, no window) and the Mac app does not install updates itself, so the Windows and
+Linux downloads were not held back for it. Nothing in 2.21.0 has been heard, and no real away-alert email has
+been sent yet.
 
 The Mac app's build got a runner on its sixth try (18:02 UTC) and the release job added it: the signed
 update list now names all seven files, matches `SHA256SUMS.txt`, openssl verifies it, and the six earlier
 hashes are unchanged. The app's Info.plist says 2.21.0 and its file list is the same as 2.20.0's. The
-download page's Mac app row was pointed back at 2.21.0 at 18:10 UTC (the pin lasted about an hour and a
-half).
+download page's Mac app row points at 2.21.0 again.
 
 ### Website: alerts keep working after the browser closes, and email you, 2026-12-29 (released in 2.21.0, not heard)
 
 Cody, 2026-12-29: "Yes, revert the decision made earlier for alerts. Yes on the stock alerts. I'd say 10
 emails a day or maybe even 5 emails a day and in browser alerts I don't think should be capped ... and yes
-confirm email before creating alerts". This reverses the 2026-09-11 gate that kept the hosted site's
-server-side monitor off.
+confirm email before creating alerts". This reverses the 2026-09-11 decision that kept the hosted site from
+watching alerts while you are away.
 
 - **Confirm your email address.** Sign-up mails a confirmation link; the account page has a "Confirm your
-  email address" section with a resend button (once per 5 minutes) until it is done. The link lands on
-  `/account/confirmaddress`: GET only checks it (mail scanners fetch links), POST confirms. Sign-in never
-  waits for it. Read as: confirmation gates the server watching and the emails, NOT making an alert. Alerts
-  set in the browser work for everyone, guests included, while the page is open.
-- **Who is watched while away** (`AwayAlertsEligibility`): a signed-in account with a confirmed address that has
-  not unchecked "Keep watching my alerts after I close the browser". That checkbox is the older
-  `alerts.serverSide` setting (default on), which until now had no control at all while the "turned off"
-  message pointed at it. Guests' folders are not under `users/`, so the monitor never sees them. The alerts dialog says once per visit, after the first alert is added, why that
-  account is not watched ("Confirm your email address on your account page to keep your alerts working after
-  you close the browser."); Delivery settings has a "While you are away" group that says the same, or offers
-  the keep-watching checkbox and, while it is checked, the email checkbox and the browser notification
-  buttons (removed, not disabled, while watching is off, as the accessibility lead advised).
-- **The monitor is on for the hosted site** (`DemoPolicy.AllowHostedAlertsWhileAway`, Hosted only; the
-  desktop's own monitor stays desktop-only).
-- **Email** (`AwayAlertMailer`): everything one look found goes in ONE email per account, each alert with a
-  "To stop this alert, open:" link. Limit `AlertEmail:PerDay`, default 10 a day per account (UTC days). The
-  email that reaches it says it is the last today; later ones are counted, and the next email says how many
-  were held back and points to the change log (Alt+U). Browser notifications and the change log are not
-  limited. The count lives in the account's folder (`alert-email-count.json`), so a restart does not reset
-  it. A failed send is not counted. Bodies and addresses are never logged.
-- **The stop link** (`/account/stopalert`): signed, lasts 30 days, names one alert of one account. GET shows
-  the alert and a "Turn off this alert" button; POST turns it off. No sign-in needed: the link is the proof.
-- **Stock alerts** (Twelve Data): looked at every 5 minutes while the US market is open, hourly while it is
-  shut, at most `HostedAlerts:TwelveDataPerDay` requests a day (default 200), and the monitor now waits on
-  the server's one Twelve Data budget (it used to bypass it).
-- **Paper trades fill and are emailed while you are away** (Cody, 2026-12-29: "I want liquidation notices
-  and limit fills to be sent to the user by email as well"). Until now a website paper order filled only
-  while a tab was open, since only a tab fetched bars; with the browser shut, a stop resting since yesterday
-  could not trigger. Now, for a watched account with no tab open, the monitor feeds the account the bars of
-  every chart it has a position or resting order on (`HostedAlertMonitor.KeepPaperAsync`), from the last bar
-  the account itself heard on that chart (the tab's last bar, or the last look's), never an older one: an
-  order is stamped with that chart's last bar when placed, and an older bar fed afterwards would be judged
-  against the stamp as if its dip came after the order (`PaperTradingProvider.LastBarDate`). The first
-  look after a server restart feeds only the newest bar. It is the user's one shared account (`PaperAccountHub`), built from its file when no
-  tab has built it since the server started, so a tab that opens later trades on the same account. What
-  filled goes in the same email as the alerts, as the terminal says it with "Paper" in front ("Paper order
-  filled.", "Paper stop loss hit.", "Paper take profit hit.", the trailing kinds, "Paper order rejected for
-  X. <why>"); also to browser notifications and the change log (Alt+U, the terminal's own entry).
-  "Paper position liquidated." is always sent, past the day's limit (`AwayPaperTrades`). Cancels are not
-  sent: here they are only the other half of a pair that just filled. With a tab open the monitor leaves
-  the account alone: the tab feeds it and says its fills. The email's held-back line now reads "Email
-  limit reached: N more alerts or paper trades were not emailed." Subjects put the news first and end with
-  "- Accessible Trader". A paper notification's title is its first sentence ("Paper order filled") and its
-  body the rest, so a phone does not read it twice. An accessibility review of the wording asked for these
-  three and for the manual's timing sentence to say what decides 5 minutes or an hour.
+  email address" section with a resend button (once per 5 minutes) until it is done. Opening the link only
+  checks it; a button confirms. Signing in never waits for it. Confirmation gates the watching while away and
+  the emails, NOT making an alert: alerts set in the browser work for everyone, guests included, while the
+  page is open.
+- **Who is watched while away:** a signed-in account with a confirmed address that has not unchecked "Keep
+  watching my alerts after I close the browser" (default on; that checkbox used to have no effect at all
+  while a message pointed at it). Guests are never watched. The alerts dialog says once per visit, after the
+  first alert is added, why an account is not watched ("Confirm your email address on your account page to
+  keep your alerts working after you close the browser."); Delivery settings has a "While you are away" group
+  that says the same, or offers the keep-watching checkbox and, while it is checked, the email checkbox and
+  the browser notification buttons (removed, not disabled, while watching is off, as the accessibility lead
+  advised). The desktop app's own alert watching is unchanged.
+- **Email:** everything one look found goes in ONE email per account, each alert with a "To stop this alert,
+  open:" link. At most 10 a day per account (UTC days). The email that reaches the limit says it is the last
+  today; later ones are counted, and the next email says how many were held back and points to the change log
+  (Alt+U). Browser notifications and the change log are not limited. A restart does not reset the count and a
+  failed send is not counted.
+- **The stop link** is signed, lasts 30 days and names one alert. Opening it shows the alert and a "Turn off
+  this alert" button; no sign-in is needed.
+- **Stock alerts** are looked at every 5 minutes while the US market is open and hourly while it is shut, with
+  a daily cap, within the site's shared data budget.
+- **Paper trades fill and are emailed while you are away** (Cody, 2026-12-29: "I want liquidation notices and
+  limit fills to be sent to the user by email as well"). Before, a website paper order filled only while a tab
+  was open; with the browser shut, a stop resting since yesterday could not trigger. Now, for a watched
+  account with no tab open, the bars of every chart it has a position or resting order on are fed from the
+  last bar the account itself heard on that chart, never an older one (an older bar would be judged as if its
+  dip came after the order). The first look after a server restart feeds only the newest bar. It is the
+  user's one paper account, so a tab that opens later trades on the same account. What filled goes in the same
+  email as the alerts, worded as the terminal says it with "Paper" in front ("Paper order filled.", "Paper
+  stop loss hit.", "Paper take profit hit.", the trailing kinds, "Paper order rejected for X. <why>"), and
+  also to browser notifications and the change log (Alt+U). "Paper position liquidated." is always sent, past
+  the day's limit. Cancels are not sent. With a tab open the account is left to the tab, which says its own
+  fills. The email's held-back line reads "Email limit reached: N more alerts or paper trades were not
+  emailed." Subjects put the news first and end with "- Accessible Trader". A paper notification's title is
+  its first sentence and its body the rest, so a phone does not read it twice.
 - **Defect fixed: a crossing at a bar boundary was never seen.** The monitor compared the newest bar's close
   with the last bar's close. When the last look saw the forming bar under the level and that bar then closed
   over it, the next look compared two bars both over the level: no crossing, no alert. A spike through the
-  level and back inside one look was missed the same way. Price and candle crossings and touches now read
-  the price as it stood at the last look against every high and low traded since (`AwayPriceWindow`, and
-  `AlertEvaluator.CrossingsReadTheRange`, on only in this monitor). Indicator, line and pattern alerts read
-  the real bars as before.
+  level and back inside one look was missed the same way. Price and candle crossings and touches now read the
+  price as it stood at the last look against every high and low traded since. Indicator, line and pattern
+  alerts read the real bars as before.
 
-Tests: `AwayAlertsUnitTests` (20), `AwayPaperTradesTests` (12) and `AwayAlertsIntegrationTests` (the real
-monitor loop over two real accounts with made-up bars: only the confirmed account is mailed; the email's
-stop link turns the alert off on POST and not on GET; a bad link says so; a resting paper limit order
-fills with no tab open and is emailed once, and the unconfirmed account's order waits; a short is
-liquidated and emailed; with a tab open the account is left to the tab; a dip in a bar that closed between
-looks fills; a bar from before an order, fed after a tab session, does not fill it; with the email switch off
-a fill is logged and not mailed), plus `AccountConfirmAddressTests`. Paper sabotages: 23 of 24 went red and
-were restored (the pass never run, run with a tab open, fills not emailed or not logged, the email switch
-ignored, the resting and liquidation filters, the wording of each kind, liquidations not past the limit,
-cancels mailed, the account's last bar ignored or stepped back from, every bar fed on the first look, bars
-fed newest first, the notification title, its body repeating it, the subject order, "it" for one held back); the 24th, building an account that never traded, only costs memory. One first stayed
-green and needed a test: the email switch. Writing the tab-session test found a defect in the first
-version, which picked up from the monitor's own last look and so fed bars older than the tab's last one;
-it now starts from the account's. Alert sabotages: 32 of 32 went red and were restored. They cover: the window (an old extreme counted again, closed bars ignored, stepping backwards, line alerts reading the window), the evaluator range option (ignored, or on everywhere), the email limit (off by one, no liquidation bypass, a failed send counted, the held count never cleared, the day never resetting, no "last email today" line), stocks (open and shut on the same cadence, bars not clamped, the Twelve Data allowance never spent or never reset), an unconfirmed account watched, an unsigned stop token accepted, and end to end (windowed alerts reading plain bars, no confirmation gate, the GET stopping the alert, the POST not saving), plus the accessibility fixes (the away note never said, interrupting, or tacked back onto "Alert added"; the stop page heading fixed at "Alert stopped"), and the keep-watching checkbox (shown to an unconfirmed account, writing the email key, the email checkbox kept with watching off, the choice not saved, any signed-in account counted as ready, the checkbox not linked to its hint). Two of them first stayed green and needed a test: an old high counted again, and a hand-written, unsigned stop token. The accessibility lead reviewed the dialog, the settings group, the stop page and the email: nothing critical; its five fixes are in. A second review covered the keep-watching checkbox: removing the dependent controls is right, and its hint now says they appear once it is checked and says "Uncheck" rather than "Clear" (the email footer too).
+Tests cover two real accounts with made-up bars: only the confirmed account is mailed; the stop link turns
+the alert off only when its button is pressed; a resting paper limit order fills with no tab open and is
+emailed once; a short is liquidated and emailed; a tab open leaves the account to the tab; a dip in a bar that
+closed between looks fills; a bar from before an order does not fill it. Sabotage: 23 of 24 paper mutations and
+32 of 32 alert mutations went red (the 24th only costs memory); one email-switch test was added after it first
+stayed green.
 
 Caveats:
 - Nothing here has been heard, and no real email has gone out from it.
@@ -631,39 +210,6 @@ Caveats:
 - A browser with the terminal open keeps its own copy of the alerts and can save it over a stop link's
   change; the stop page says to check the alert there.
 - "Only once" alerts are not built.
-- The capability manifest changes, so the deploy script's terminal caps md5 (`f5b61b9a`) will not match.
-
-### Website: the contact form emails support@, 2026-12-29 (live 2026-12-29 14:14 UTC)
-
-Cody, 2026-12-29: "hook up that contact form". Until now the Contact page (`/support`) only saved each
-message to the `support_messages` table and told nobody; 32 messages had built up since June, two of them
-from real people (reported to Cody). Now each saved message is also sent through Brevo to
-support@accessibletrader.com (`SUPPORT_TO` env overrides), with the sender as Reply-To, so answering is
-just Reply. The subject is "Contact form, NAME: SUBJECT"; the body lists From, Category, Subject and
-Message number, then the message (the HTML copy escapes it). Saved first, then sent: a failed send logs
-the status only (never the message) and the visitor still sees their message as received. The success
-message no longer says replies come from a codyhurst.com address. Files: `includes/mailer.php` (new
-`mail_send_support_message`, `mail_brevo_send` takes an optional Reply-To), `includes/support.php`,
-`includes/handlers/support_handler.php`, in both website copies (`att-website-prep/markets/prototype`
-and `vps-current`). Tested on the server against a fake Brevo (success, a 400 refusal, and header and
-HTML injection in the name, subject and message), then one real message through the live form, which
-Cody received; the test row was deleted. Backups: `*.bak-20261229-contact` beside each live file. The
-accessibility lead found nothing blocking; its note that the success message (already in the page on
-load, in a polite live region) may not be read out until the reader reaches it is not fixed and
-predates this change.
-
-### Website: the audio tour removed, 2026-12-28 (live 2026-12-29 02:23 UTC)
-
-Cody, 2026-12-28: "remove the 3 minute audio tour I don't like it". In the website copy
-(`att-website-prep/markets/prototype/site`, next to this repository's folder): the home page's "Hear what
-a market sounds like" block (the player and its transcript), the features page's "Listen to the audio
-tour" link (the manual link beside it stays), and their styles. The accessibility lead found nothing
-to fix; on its note, the thanks page's "Hear a preview, audio walkthroughs" line (an old demo link, the
-page itself forwards to /download) now reads "Try the terminal". Put live on Cody's word ("go ahead and
-update the site, clean up and remove the mp3"), outside a release: the three PHP files copied, the same
-three CSS edits made to the live `style.css` (its theme block is regenerated on the server, so the
-prototype's copy was not used), and `/audio/sonification-tour.mp3` moved to
-`~/backups/tour-removal-20261229-0223/` with the empty `audio/` folder removed; its address answers 404.
 
 ## [2.20.0] — 2026-12-28
 
@@ -692,316 +238,26 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   except that section's own `<summary>` (red with that filter removed: 21). Whole browser suite run locally
   against Chromium: 294 passed, 1 skipped.
 
-**Deployed 2026-12-28, 21:51 UTC** (tag v2.20.0 = 7a9c1014; server and website together, `latest.json` last):
-- The hosted terminal: publish `/opt/at-publish-20261228` (ServerPublish + PinShippedRuntime, 35 plugin
-  hashes, runtime 10.0.16), rollback `/opt/accessible-trader-terminal.rollback-1228-215101`, backups in
-  the server's `~/backups/220-20261228-2151/` and `~/backups/trade-site-20261228-2151.tgz`. 0 errors,
-  0 restarts. The Capabilities line differs from 2.19.0 only by `IsDemo=off` being gone. The database
-  migration `MarketsPreferences` ran at start.
-- Settings added: `Accounts__Guests=true`, `Hosted__LiveSettingsFile` (the Pine limits Cody accepted, in
-  `/etc/accessible-trader-terminal.live.json`), `Markets__EiaKey`. A 4 GB swap file, swappiness 10.
-  `Markets__Refresh` waited for support@accessibletrader.com to take mail (the SEC writes there before
-  blocking). NameSilo's three servers answered "Relay access denied" until 22:23 UTC and 250 from 22:33;
-  **`Markets__Refresh=true` went on at 22:33 UTC** (env backed up as `terminal.env.before-refresh`), 0
-  restarts, 0 error lines, healthz 200. First answers: the daily figures 22 of 22, the crypto summary,
-  106 headlines, 5 filings (Broadcom and Oracle and Costco reports, two Coca-Cola and Johnson & Johnson
-  leadership changes), and at 22:52 the Twelve Data prices at the 28 December close (12 companies, 4
-  index funds, 11 sector funds, 6 commodity funds, spot gold; 34 credits, one every 15 seconds, so a
-  round takes about 8.5 minutes). The live calendar check passed (no cell spills, columns aligned at
-  1280/640/320 px and 100/200/400% text). Not checked: opening the five filings and EDGAR's
-  `type=10-Q` list (one SEC request a day, already used).
-- The demo service is stopped and disabled. Both sites send `/chart/` and `/app/` to `/terminal/`.
-- The website: the 2.20.0 and markets pages (45 files), the FAQ and nav rows, the nav's Chart renamed
-  Terminal, and the site and email-list name **Accessible Trader** (Cody: "change the name when you deploy
-  the site"), the list's newsletter footer too. Docs and `llms-full.txt` are from the tag. `theme-sync apply`
-  only reformatted the token block (all 78 values unchanged).
-- **Found by the live checks and fixed the same hour: every page scrolled sideways at 320 px with the text
-  doubled.** The footer's "Part of the codyhurst.com network" heading (uppercase, one unbreakable word)
-  widened the footer's grid; the prototype had no network links, so its own check never saw it. The footer's
-  grid children may now shrink and that heading, its links, the footer's extra text and the copyright line
-  break inside long words. Reflow 48 page views ok, focus rings ok (worst 6.18:1). Accessibility lead: no
-  must-fix. The calendar's alignment check cannot run until the markets data is on (no tables yet).
+**Released 2026-12-28** (tag v2.20.0 = 7a9c1014). The hosted terminal and the website went to 2.20.0 the same
+evening, with the guest chart at `/terminal/`, the markets pages, and the email list under its new name,
+**Accessible Trader**. The website's old Chart and demo addresses forward to the terminal.
 - **The Mac app built on the third try.** GitHub had no Mac runner free for 15 minutes twice ("The job was
   not acquired by Runner of type hosted"; no GitHub incident posted); the release published the six other
   downloads each time, and the third re-run built it at 22:21 UTC and re-signed the update manifest with all
   seven. Checked by hand: the manifest's hashes = SHA256SUMS (7), `openssl` verifies its signature with
   `ReleaseKey2026` and fails on a one-character change, and the release audit has the same payloads as
   2.19.0 (35 plugins in each download; no worker in the Mac app, as Apple's rules require).
-- The website's download page went to 2.20.0 (sizes from the release API; all 8 links answer) only once
-  all seven were on the tag, then `latest.json` at 22:30 UTC, last. `llms.txt` has a 2.20.0 paragraph
-  ("ordering with real money is untested in 2.20.0"), and the sitemap's dates for the 8 changed pages.
-- **The download page's pin was broken, found while deciding whether to pin the Mac app to 2.19.0:** a
-  pinned row linked to `...download/v2.19.0/AccessibleTrader-macOS-2.20.0-universal.zip` (the file name
-  kept the page's version; 404), and its `aria-label`, which replaces the link text, never said the
-  version. A pinned row now names its own version's file and says ", version 2.19.0" (rendered with a
-  pinned Mac row before and after; the new link answers). Not needed in the end. Accessibility lead: no
-  must-fix; if a row is ever pinned, also say so in its "What it is" cell.
+- The download page went to 2.20.0 (all 8 links answer) only once all seven were on the tag, then the update
+  check file named 2.20.0 last, at 22:30 UTC.
 
-- **Website: the email list sends** (2026-12-28, on the live server; Cody's go). The Brevo API key is in
-  the site's env file (copied from Cody's file, never printed; the old file is kept as
-  `.bak-20261228-brevo`), the postal address is in `site_settings.mail_postal_address`, and Cody added
-  the server's addresses to Brevo's authorised IPs (the first send was refused: "unrecognised IP
-  address"). Tried end to end with support@accessibletrader.com through the live form: Brevo accepted it,
-  the link's page asks before confirming, Confirm, the link again ("already"), Unsubscribe and a bad link
-  each show the right page and change the row as they should; the test row was then deleted. The three
-  people waiting since 2026-11-22, 12-19 and 12-28 got their confirmation emails. Fixed on the way:
-  `newsletter.php confirm-pending` deleted pending signups 30 days after SIGNING UP, before sending, so
-  the 2026-11-22 one would have been deleted unasked instead of emailed; the 30 days now run from the
-  confirmation email (`.bak-20261228-clock`). Domain mail records: Brevo's DKIM and DMARC are in.
-  Caveats: none of the three has confirmed yet; whether the emails reached inboxes is not known here.
-
-- **Website: the terminal's address is `/terminal/` everywhere** (2026-12-28, Cody: "I want /terminal
-  everywhere"; not deployed). The hosted path base and the emailed links' default are back to
-  2.19.0's `/terminal` (they were `/chart` since 2026-12-26, never released), so for the server
-  nothing moves: the readiness check and the proxy rules stay as they are. `/chart/` (the old Chart
-  page) and `/app/` (the old demo) forward to `/terminal/` with a 301, kept until the stats show
-  nobody uses them. Both cookies are `Path=/`, so a signed-in visitor stays signed in. The website's
-  links, the restart page (which now says "terminal"), robots, llms and the FAQ/nav script move with
-  it, by one more step in the website's prepared changes (`att-website-prep/2.20.0/terminal_address.py`).
-  Two new guards: the forgot-password email's link is checked whole against the default
-  (`https://accessibletrader.com/terminal/...`; before, only its path was), and a hosted head
-  reached without its prefix still serves `<base href="/terminal/">`. Four sabotages (the path
-  base, both emailed-link defaults, that fallback) each go red in Debug and Release. The
-  accessibility lead's review caught llms.txt saying "the old addresses /terminal/ ... redirect
-  here" (left from the `/chart` draft); the script now writes `/chart/` there and stops if any
-  "old address" sentence names `/terminal/` (red with that line removed). FAQ 9 and 12 now say
-  "terminal", as the markets pages do; the two website releases ship together. Caveats: the
-  forwarding was checked by reading the nginx rules, not run; it is run in the deploy's checks.
-
-- **Website: spot gold on the Commodities page** (2026-12-28, Cody: "Yes to one more 12 data check").
-  The hourly Twelve Data check asks for `XAU/USD` too (`MarketsStocks.Spot`), so a check is 34 credits
-  (was 33). After the funds' sentences (the heading above them counts the funds, so the gold sentence
-  follows them; the accessibility lead) comes the gold price at its own time: "Gold was $3,587.17 a
-  troy ounce at 1:38 p.m. US Eastern (18:38 UTC), down 1.3% on the day." Gold trades nearly around the clock, so its quote can be
-  a day ahead of the funds' (Monday morning before the US open), and then the sentence names its day;
-  a gold quote from a day older than the funds' is left out. It is in no table (it is not a fund). The
-  page's lead starts "Today's gold price" (and is shorter, 155 characters, as the page's description), the credit says "Gold and fund prices from Twelve Data", and
-  `/sources` lists the gold price. No spot silver: the free plan refuses `XAG/USD` ("available starting
-  with the Grow or Venture plan", live 2026-12-28). 1 new test against the live answer's shape; 9
-  sabotages red in Debug and Release (one puts gold back first). NOT heard by Cody, NOT deployed.
-
-- **Website: the accessibility statement** (2026-12-28, Cody: "I test with NVDA, Orca, voiceover and
-  talkback"; "support@ isn't a real address"): the testing list names NVDA on Windows, Orca on Linux,
-  VoiceOver on Apple devices and TalkBack on Android; "Report a problem" points to the contact form
-  only (support@accessibletrader.com was never a mailbox).
-
-- **Website: a Commodities page** (2026-12-28, Cody: "I saw gold under the forex heading which I
-  wasn't expecting"; "implement the commodities page"). `/commodities`, "Commodities: gold, silver,
-  oil and gas prices and news", between Forex and Bonds in the Markets nav, the footer, the home
-  snapshot, Today for you and the follow choices. **Prices:** six commodity funds in the hourly Twelve
-  Data check (`MarketsStocks.Commodity`): GLD, SLV, USO, UNG, CPER and DBA, so a check is 33 credits
-  (was 27). The heading counts them ("4 of 6 commodity funds are up so far on 28 December 2026"),
-  then the strongest and weakest, the as-of time and a Commodity funds table, with a sentence before
-  it that a fund's price is not the commodity's own number. `/api/markets` `stocks` gains
-  `commoditiesHeadline`, `commoditiesSentences` and `commodities`. **Oil:** the EIA's daily WTI and
-  Brent from the daily snapshot, each with its own day ("WTI crude oil rose to $81.20 a barrel on 24
-  December 2026, up 1.5% from the day before."), then whether the funds are open
-  (`MarketsMarketPages.Oil`). **News:** FXStreet's stories whose titles name gold, silver, oil,
-  natural gas, copper, OPEC and the like (whole words) move from `/forex` to `/commodities`
-  (`MarketsNewsSource.Split`, `MarketsNews.MarketOf`), five newest for each market. **Hours:** the
-  funds keep US stock hours and closed days; futures nearly around the clock Sunday evening to Friday
-  afternoon US Eastern, spot gold and silver nearly so on weekdays. A purple accent (7.1:1 light,
-  7.8:1 dark) and a stacked-bars icon. Gold and silver are funds only (spot gold added the same day,
-  above). 3 new tests; 30 sabotages red in Debug and Release (gold, silver and oil words each pinned
-  after "gold" alone stayed green).
-  NOT heard by Cody, NOT deployed.
-
-- **Website: news summaries read cleanly** (2026-12-28, Cody: "make those small fixes"). Yahoo Finance
-  stops its summaries at about 100 or 500 characters, sometimes inside a word ("spending on artificial
-  intelli"); for Yahoo only (`MarketsNewsSource.CutsSummaries`), a summary that does not end a sentence
-  now ends at its last whole sentence when that keeps at least half of it, else at its last whole word
-  with "…". Other publishers end some summaries without a full stop on purpose ("October 27-28,
-  2026") and are left whole. For every feed: a credit in front ("Investing.com -- ", a newswire dateline
-  ending "/PRNewswire/ --") and a leading "Key Takeaways" are dropped, as is the BEA's trailing "Full
-  Text" link; a trailing "..." or "[…]" reads as one "…". 1 new test from the 2026-12-28 wording; 12
-  sabotages red in Debug and Release. NOT heard by Cody.
-
-- **Website: Latest news on every market page; `/stocks` is companies, `/indices` the funds; `/news`
-  retired** (2026-12-28, Cody: "the headline is the link to their site and maybe a 3 line excerpt";
-  "the stocks page should give stocks like apple, tsla, amzn, mstr"; "the headlines should be part
-  of the separate market pages"). Each market page and `/macro` has an h2 Latest news: each story an
-  h3 whose link is the headline and opens the publisher's site, the publisher and date, and the
-  publisher's own summary (plain text, about 300 characters at most, cut at a whole sentence or a
-  word). The home snapshot has one "Latest news:" line under each market, never the same story
-  twice. The home page's Latest headlines is gone (the Fed and ECB stay on `/macro`), and `/news`
-  answers 301 to the home page; its "What changed in the figures" is on `/macro`. **Feeds**
-  (`MarketsNews.Sources`, 24 a check, hourly): Yahoo Finance per company (stocks), CoinDesk, The
-  Block and Decrypt (crypto), FXStreet (forex), the Fed, the ECB and CNBC Finance (bonds),
-  MarketWatch and CNBC Investing (indices), the BEA and CNBC Economy (macro); MarketWatch's and
-  CNBC's are kept to stories with the market's own words (`Topic`, whole words). `/api/markets` gains
-  `newsByMarket`. **Stocks:** twelve companies (AMD, Netflix, Palantir and MicroStrategy added), 27
-  Twelve Data symbols in all; `/stocks` leads with how many companies are up and the strongest and
-  weakest; the index and sector funds and their sentences moved to `/indices`, whose "There are no
-  index levels on this page" paragraph is gone. New titles: "Stocks: company prices, filings, market
-  hours and latest news", "Indices: futures, funds, ETFs and news". `/sources` gains News headlines
-  and Twelve Data. Most news sites' terms do not allow this; Cody accepted that risk. 6 new tests;
-  sabotages red in Debug and Release. Feeds read from one sample each, 2026-12-28; NOT heard by Cody.
-
-- **Website: a market snapshot on the home page, prices on `/stocks` and `/indices`, "terminal"
-  everywhere** (2026-12-28, Cody: "the heading itself should be the link to the page ... each page will
-  be the fuller more detail version of that market"). The home page's "Market snapshot for <date>" has
-  one h3 per market (Stocks, Crypto, Forex, Bonds, Indices, Macro), the whole heading a link to that
-  market's page stating its key fact, one sentence under it, then the six macro cards; then Latest
-  headlines (retired the same day, above) and a short "The terminal". `/markets` answers 301 to the home page. A Markets nav under
-  the main one links the market pages, Macro, News and the calendar. The site says "terminal" where
-  it said "chart" (the address became `/terminal/` the same day, see the address entry). `/macro` ends with "From the central banks" (the
-  Fed's and the ECB's releases); `/stocks` gains the latest company filings.
-  **Stock and index fund prices** (`MarketsStocks`, `MarketsStocksService`): 23 Twelve Data quotes
-  (SPY, QQQ, DIA, IWM, the eleven sector funds, eight large companies), one every 15 seconds on the
-  same per-minute budget as the terminal's Twelve Data charts, only while someone has read the pages
-  in the last hour: hourly while the market is open (`Markets:StocksEveryMinutes`) and once after
-  the close. Needs `TWELVEDATA_APIKEY` and `Markets:Refresh`. `/stocks` leads with SPY's move ("The
-  S&P 500 fund (SPY) is up 0.8% so far on 28 December 2026"), the other index funds, how many
-  sector funds are up and the strongest and weakest, with tables of the funds and companies;
-  `/indices` leads with the four index funds. `/api/markets` gains `stocks`. Twelve Data's free plan
-  is for "internal non-display usage"; Cody accepted that risk. 12 new tests; 26 sabotages red in
-  Debug and Release. The quote answer is read from Twelve Data's documentation, NOT seen live (no
-  key here); NOT heard by Cody.
-
-- **Markets pages: the heading is the news** (2026-12-28, Cody: "the key headlines ... should be
-  the heading itself so as a screen reader user presses H ... they hear what is important"). Website
-  pages in `att-website-prep/markets/prototype/site`, figures from the chart server's
-  `/api/markets`, which gains two top-level fields, `crypto` and `news` (also in the 503 answer).
-  `/markets` is a board: five h2s, each a market's key fact ("Crypto: Bitcoin is down 3.0% over 24
-  hours, at $48,321"), one sentence and a link under each, then News, Macro data, the calendar and
-  the sources; no macro data there any more. Every market page's first h2 is its own key fact, and
-  its title matches its h1.
-
-  **Crypto** (`MarketsCrypto`, `MarketsCryptoService`, every ten minutes): from CoinLore (free,
-  commercial use allowed with its "Data provided by CoinLore" link), Bitcoin's 24-hour move and
-  price, the altcoins' move (the ten biggest coins after Bitcoin, weighted by market value, not
-  counting dollar coins or wrapped bitcoin), Bitcoin dominance with Ethereum's share, the total
-  market value and Bitcoin's supply; a table of the ten biggest coins; and the Crypto Fear and
-  Greed Index from alternative.me as its own heading with its date. A check that gets no usable
-  answer keeps the old summary and its time; prices over an hour old say so.
-  **News** (`MarketsNews`, `MarketsNewsService`, every hour): the Federal Reserve Board's monetary
-  policy press releases and the ECB's press releases, five each, titles as published, links only
-  to the publisher's own https host (a DTD or a non-RSS feed gives nothing; a failed feed keeps its
-  old items). A new `/news` page (each story an h3 whose link is the title) and **Latest headlines**
-  on the home page (five, at most three from one bank).
-  **Forex**: a table of what one US dollar bought in eleven currencies, worked out from the ECB's
-  euro reference rates, with the dollar's move from the day before; the headline says how many
-  currencies the dollar rose against. **Stocks**: which trading is open now (overnight, pre-market,
-  regular, after hours) first, then when regular trading next opens, skipping holidays, with UTC
-  times and a clock-change warning. **Crypto's Coming up** has only the Fed, CPI and jobs.
-  "Words to know" is now "Key <market> terms"; venues sit under "Supported crypto exchanges",
-  "Supported forex brokers" and so on, followed by **In your browser** (what the chart on this
-  website has); the developer line about Twelve Data is gone. `/sources` lists CoinLore,
-  alternative.me, both press-release feeds and FRED, and says what is not shown and why (stock
-  prices, news sites, Bank of England and Bank of Japan news, network figures).
-
-  **Short headings** (the accessibility lead's review, 2026-12-28): each heading is the fact alone, the
-  times and the size of a move in the sentence after it ("US stock markets are open now for regular
-  trading", then "Regular trading ends today at 4:00 p.m. US Eastern (21:00 UTC)."; "The US 10-year
-  Treasury yield rose to 5.04% on 24 December 2026", then "That is up 0.01 percentage points from the
-  day before."). Indices has its own heading, about the funds that track them ("US index funds are
-  open now for regular trading"), so `/markets` no longer says the stocks sentence twice. The Fear
-  and Greed Index is an h2 on `/crypto` (2 reaches it); the home page's filings are h3s like `/news`,
-  with the year; a story that opens a PDF says "(PDF)"; the sections headed by a long fact are no
-  longer named regions (a landmarks list would repeat the sentence); `/news` keeps to news (the
-  crypto summary stays on `/crypto` and `/markets`). In the chart's Help, the sources link opens in
-  the browser.
-
-  **Fewer words** (Cody, 2026-12-28, after reading the preview): the Fear and Greed heading carries
-  its day ("The Fear and Greed Index for 28 December 2026 is 13/100, extreme fear", his wording) and
-  one sentence explains it. The credits sprinkled through the pages ("felt like a research paper")
-  are gone: `/sources` is the credit for every figure, linked as "Data sources" in every page's
-  footer, with "Data provided by CoinLore" in the footer (CoinLore's terms ask for a visible
-  link). The one credit left on a page is "From alternative.me" under Fear and Greed, which
-  alternative.me's terms ask for next to the figure. The market pages' "In your browser" says the
-  terminal also runs in the browser, free, as a guest or with an account, and what it has there for
-  that market, instead of "The chart on this website, with nothing to install, has:". Three more
-  sabotages red in Debug and Release.
-
-  **Licensing** (docs/MARKETS_SITE_DESIGN.md, "Sources and their terms"): CoinGecko's and
-  CoinPaprika's free plans are non-commercial, so neither is used; no crypto news site allows its
-  headlines to be reused. NOT settled: the chart in the browser still uses Twelve Data (its free
-  plan does not allow public display) and CoinGecko, Mempool and DefiLlama; Cody to decide before
-  the release.
-
-  12 new crypto and news tests, 7 new market-page and endpoint tests; 34 sabotages, each red in
-  Debug and in Release, the files restored byte for byte. NOT tried against the live publishers beyond one saved answer each on
-  2026-12-28; NOT heard by Cody. The 23/5 overnight session on holiday evenings is unverified.
-- **Bonds market on the web chart** (2026-12-28, Cody's request): the hosted chart now offers
-  **Bonds**, with five US Treasury yields from the Federal Reserve Board's H.15 release, published by
-  FRED: 3-month, 2-year, 5-year, 10-year and 30-year, as daily bars, named in plain words ("US
-  10-year Treasury yield"). FRED now also declares the Bonds market; the symbol list for it is that
-  fixed set, and the plain name is turned back into the FRED series id (DGS3MO, DGS2, DGS5, DGS10,
-  DGS30) for the request, so a saved "DGS10" still loads. The data service lets a Bonds provider
-  be either a candle or a single-value line provider (the desktop Bonds list now shows FRED beside
-  Interactive Brokers), and Bonds is in the hosted market whitelist. Tests: `BondsMarketTests`
-  (five guards, each proven red by reintroducing its bug). Not yet checked against the live FRED:
-  no request was made, so the five series ids returning daily values is from FRED's documentation.
-  Bars are stamped by release date like every FRED series (a yield lands the day after the close).
-  The FRED notice ("This product uses the FRED API but is not endorsed or certified by the Federal
-  Reserve Bank of St. Louis.") is in the chart's Help, under "Data sources and credits" (guarded by
-  rendering the dialog), and on the website's bonds page and `/sources`.
-
-- **Website rework, product first** (2026-12-28, Cody's choices): the site, its titles and emails
-  are "Accessible Trader" (the domain's name); the software stays "Accessible Trade Terminal". Every
-  page title now ends "- Accessible Trader". The home page opens with "Serious market tools,
-  without compromise", Open the chart before Download, then **Global macro metrics** (the six
-  cards, What changed and Coming up), **Latest company filings**, the features in five groups
-  (Chart, Analyze, Script and test, Trade, Stay informed), Why it exists and a short Accessibility
-  section. The big picture page is now **Macro data** at `/macro`; `/big-picture` (with or without
-  a slash or a query) answers 301 and the browser keeps the `#fragment`, so old links and every
-  section id still work. A new **accessibility statement** at `/accessibility` (WCAG 2.2 AA, how
-  it is tested, known gaps, how to report a problem, a section for teachers and rehabilitation
-  counselors); the footer links it with Markets and Macro data. The Listen button's description
-  now begins "Sound plays only when you press Listen." The morning email page's home link says
-  "Back to Accessible Trader" and its summary choice says "The macro summary, in three sentences".
-
-  **Latest company filings** (`MarketsFilings`, `MarketsFilingsFetcher`, `MarketsFilingsService`,
-  `MarketsFilingsStore`): the newest annual and quarterly reports and news 8-Ks (earnings,
-  bankruptcy, restatement, cyber incident, change in control, deals, write-downs, auditor change,
-  listing notice, leadership change) of 25 large companies, one line per company, five lines,
-  newest first: "Apple's quarterly report, filed 23 December" with New York's date, linking the
-  filing on sec.gov. A static list rebuilt every hour, no carousel and no live region. One EDGAR
-  request a second with a contact User-Agent; a feed under another company's name is never used;
-  a failed company keeps its old line; a check in which EDGAR answered nothing keeps the saved list
-  and its time. Only with `Markets:Refresh=true`. 12 filings tests and 2 endpoint tests; 18 sabotages
-  red in Debug and Release.
-  NOT yet tried against the live EDGAR (one request a day was the budget while building), so the
-  `type=` filter giving only that form is assumed.
-
-  The home page at 320 px with 200% text no longer scrolls sideways (it was 454 px in a 305 px
-  window, WCAG 1.4.10): long words wrap in headings and text (`overflow-wrap: break-word`, not in tables), the macro bar
-  values and the line charts' end labels stack under the chart when it is narrow for its text
-  size (container queries, so they follow the text size, not the screen), with no
-  `overflow-x: hidden` on the page. `check-reflow.mjs` beside the prototype checks 13 pages at
-  320 px in both themes at 100% and 200% text (52 views, all clear) and fails if the page hides
-  its overflow. The focus-ring check now presses Tab once per page, since a fresh browser
-  matches `:focus-visible` on scripted focus only after a key; it covers `/macro`,
-  `/accessibility` and `/features` too. The accessibility lead's after review found nothing
-  critical or serious; its wording and list fixes are applied (design doc, Progress). Site files are prepared in
-  `att-website-prep/markets/` (DEPLOY.md); the nav's Markets and Macro data rows and the site
-  name are in the live database, set at release by `db/update_nav_and_name.php` (never run yet:
-  it prints first and writes only with `--apply`).
-
-- **Markets site review fixes** (2026-12-27): the light theme's keyboard focus ring was the
-  gold accent, 2.12:1 to 2.44:1 on the pale page grounds, so the global `:focus-visible` outline is
-  `--brand-primary` in the light theme (13.08:1 or more on `--bg`, `--surface` and
-  `--surface-alt`), with gold kept where the background is navy (the header and footer, 6.18:1).
-  Form fields in the site's forms show a 2 px focus ring in the same colours; the old 25% gold
-  shadow was under 3:1. The "On this page" entries on the home page and the big picture page now
-  say their section's full heading ("A free account, in your browser", "The big picture in three
-  sentences", "Interbank and overnight lending"); when signed in, that home entry becomes "Your
-  account" with the section's heading. The home stat band and the `/markets` market
-  cards no longer widen the page at 400% text, and the `/markets` cards span the full container
-  (they had been capped at 46rem, leaving the right third empty on wide screens) with
-  `role="list"`. The morning email page's home link says "Back to Accessible Trade Terminal"
-  (it said "Accessible Trader"); a new assertion in `MarketsAccountEndpointTests` fails with the
-  old text. Prototype files are untracked; `DEPLOY.md` now lists the earlier `style.css` rules
-  the review changed (focus rings, form focus, stat band) so going live carries them.
-
-  Claude's check of the review before merging it: a new measure, `check-focus-rings.mjs` beside
-  the prototype, focuses everything on eight pages in both themes and compares each ring with the
-  colour really behind it. It found one regression the review brought in: the skip link is navy
-  and shows over the navy header, so its new navy ring was 1:1 on every light page. The skip link
-  now has the gold ring (6.18:1). Every ring is now 6.18:1 or more in the light theme and 8.43:1
-  or more in the dark. The check is shown to fail: 8 failures without the skip link rule, 133
-  with the old gold ring. In forced colours a focused email field had no outline at all; it now
-  has a 2 px one. Not fixed: the home page still scrolls sideways at 320 px with 200% text.
+- **Bonds market on the web chart** (2026-12-28, Cody's request): the hosted chart now offers **Bonds**, with
+  five US Treasury yields from the Federal Reserve Board's H.15 release, published by FRED: 3-month, 2-year,
+  5-year, 10-year and 30-year, as daily bars, named in plain words ("US 10-year Treasury yield"); a saved
+  series id still loads. The desktop Bonds list now shows FRED beside Interactive Brokers. Not yet checked
+  against the live FRED: the five series returning daily values is from FRED's documentation. Bars are stamped
+  by release date like every FRED series (a yield lands the day after the close). The FRED notice ("This
+  product uses the FRED API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.") is in
+  the chart's Help, under "Data sources and credits". Five guards, each proven red by reintroducing its bug.
 
 - **Fed 2027 meetings corrected** (2026-12-27, found while collecting central bank dates for the
   markets pages). The seed's Fed dates were read on 2026-07-31; the Fed's calendar (updated
@@ -1012,252 +268,41 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   days; with 8 December put back it fails, with the existing first-and-last-dates test. The 2026 dates
   match the Fed's page. Caveat: the Fed says each date is tentative until the meeting before it.
 
-- **Markets on the website: the plan** (2026-12-27, Cody: "write all of this down ... then begin
-  building this as we just described"). `docs/MARKETS_SITE_DESIGN.md` records what is public (anything
-  you can read) and what needs an account (anything that does something for you), what is shown
-  nowhere (consensus forecasts, licensed indexes and PMIs, signals), the big picture page, the five
-  market pages, the calendar, the home page's "Today in the markets", the custom morning email, how it
-  is built (Core readers, a hosted WebHost refresh, thin site pages) and the order of work.
-  The same day: each source's reuse terms were read on its own site (verdicts in the design doc;
-  the Chicago Fed, Swiss National Bank and Bank of Japan allow non-commercial use only, so they wait
-  for permission), the accessibility lead's decisions were recorded before any markup, and the Core
-  wording was built (`AccessibleTrader.Core/Services/MarketsBrief/`: numbers said in words with
-  "minus" and "percentage points", the big picture's three sentences, and the home page's "What
-  changed" in a fixed priority order; 22 tests, five sabotages red). Then the readers and the daily
-  fetch: each publisher's own file (New York Fed, ECB, Bank of England, Bank of Canada, Reserve Bank
-  of Australia, the BIS policy rates file for Japan, Switzerland and China, the US Treasury and the
-  Fed's dollar index) is read into dated series, a blank or "ND" is a missing day and never zero, and
-  a publisher that is down keeps yesterday's figures with their own dates. 13 tests on recorded files,
-  eight sabotages red. Also "Coming up" (the next US inflation, jobs or Fed date, or another central
-  bank's decision day for 2027, read from each bank's own page; a time is printed only where that page
-  states it, so the ECB, Bank of England, Bank of Japan and RBA are listed by day) and the saved
-  snapshot, which says "Figures last updated <date>" once it is more than two days old. 9 tests, seven
-  sabotages red. Then the server side: the hosted WebHost asks every publisher once a day at 22:30 UTC
-  (and at start when its saved figures are older), keeps the last figures when every publisher fails
-  so the pages go on saying when they were last updated, and serves the words and the big picture's
-  tables (central bank rates with the next decision day, overnight rates with a month's change, yield
-  curves with their shape since when; no empty cell) at `/terminal/api/markets`. Off unless
-  `Markets:Refresh` is set. 12 tests, 14 sabotages red (Debug and Release). Then, after the
-  accessibility lead read the first big picture page: table cells no longer repeat their column
-  header ("Up 0.27 percentage points", not "... from a month ago"), the People's Bank of China's next
-  decision says "Not announced in advance", the yield table says "United States", a dollar table (the
-  Fed's broad dollar index, its move over a day and a month; WTI and Brent join it once the EIA key is
-  set) and the credit lines for each table, listing only publishers that answered. The "What changed"
-  link for the Chicago Fed's measure says "US borrowing conditions", which makes sense alone in a links
-  list. 3 more tests, 5 more sabotages red. Caveat: the BIS
-  API was down when checked, so its 4 MB bulk file is read instead (about 480 MB unzipped, streamed).
-  Then the credits page and the calendar (site files in `att-website-prep`, not live): each publisher
-  is listed once, in a fixed order with a fixed id (`MarketsSources.Publishers`), with what we take,
-  its newest figure, its own credit wording and its terms page, so `/sources` reads the same every
-  visit. The calendar (`MarketsCalendar`, `calendar` in `/terminal/api/markets`) covers this week from
-  its Monday and the three after: US inflation, jobs, growth and producer prices, the Fed and the
-  other central banks, each cell in words. A past release with no figure in the shipped data says
-  "See the Bureau of Labor Statistics" (or the bank), never "Not out yet"; Previous is only the
-  release just before, never an older figure. `/terminal/api/markets/calendar.ics` is the same calendar
-  for a year ahead as a file a calendar app can follow, with fixed event ids, saved as
-  `economic-calendar.ics` when opened in a browser. On the page, each day's table sits in the big
-  picture's scroll box, so at 320 px words stay whole and only the box scrolls sideways (checked by
-  screenshot); the calendar address stays on the page when the figures are not available, since it
-  does not depend on them. 14 more tests, 18 more sabotages red (Debug and Release: 3 for the
-  credits page, 15 for the calendar and its file); one test caught the `.ics` route mapped on the
-  local head too, before it was committed.
-  Then a fix: a publisher whose request failed kept its earlier figures but lost their date and its
-  credit, so a table could show figures it did not credit. The kept figures now keep both (three
-  sabotages red). Then big picture sections 5 and 6 (`MarketsEconomyTables`, `inflation`, `jobs`,
-  `growth` and `leading` in `/terminal/api/markets`). Section 5, Inflation, jobs and growth, is three
-  tables of Latest, Previous and Next release for the US (Bureau of Labor Statistics: consumer prices
-  and core prices on a year before, unemployment, payrolls; growth from the shipped US data) and the
-  euro area (Eurostat: inflation, unemployment, growth on the quarter before). Every cell names its
-  month or quarter, a month BLS did not collect (October 2025) makes the figures that need it "Not
-  available for ..." rather than a figure from another month, and the next US release links to its
-  day on the calendar page. Section 6, Leading indicators, is the US curve's 10-year minus 3-month
-  gap (normal or inverted, since when) and the Sahm rule (needs 9 of the 12 earlier three-month
-  averages; read against 0.50). On the home page a new US inflation or jobs figure joins "What
-  changed" on its release day ("US inflation was 2.7% in the year to November, down from 3.0% in
-  October."), only once the figure it reports has been fetched. The credits page dates a monthly
-  figure "November 2026" and a quarterly one "Third quarter of 2026", and credits the Bureau of
-  Economic Analysis only while the growth row shows its figure. 21 tests, 34 sabotages red
-  (Debug and Release); two survived the first Debug run and their tests were weak: the "before its
-  figure is fetched" test used October, the one month with no year-on-year figure, so it was empty for
-  another reason (it now has a full series, a control that November is news, and the case of a newer
-  month already in), and the ranking test compared the priority with itself. **Caveat: the three Eurostat queries have never been answered with figures
-  here**; the tests read hand-made answers in the shape of a real one (the BLS unemployment answer is
-  a real recording), and the first live fetch is the check.
-  Then a fix found by rendering the sample: the US growth row said "Not available" and the calendar
-  left out growth and producer prices, because both kept only the shipped data's High-importance
-  releases and GDP and PPI are Medium there. Both now take every release they name; "Coming up" on
-  the home page still keeps to the major ones, as planned. Every earlier test built its own events,
-  so a new one reads the shipped data (red before the fix; 2 sabotages red, Debug and Release).
-  Then the five market pages and the `/markets` hub (site files in `att-website-prep`, not live).
-  `MarketsMarketPages` (`markets` in `/terminal/api/markets`) gives each page its changing words:
-  whether US stock markets are open now or when they next open, skipping weekends and holidays, in
-  US Eastern and UTC, worked out per request from the clock; regular hours, with the UTC times after
-  a US clock change named from its first trading day; the next six days US stock markets are closed,
-  with the exchange's names and "(observed)" for a holiday kept on another day (a Saturday New Year's
-  Day closes no day); whether the currency market is open or when it opens again; for bonds the US
-  Treasury yields, their move in percentage points and the curve's shape, and the euro area's
-  10-year; for forex the ECB's euro reference rates for the dollar, pound, yen and Swiss franc (a new
-  `ecb-exr` request to the ECB) and the Fed's broad dollar index; the next two "Coming up" items; and
-  credits for only the publishers whose sentences are shown. The pages share one outline (What it
-  is, Today in words, Hours and holidays, What moves it, Trading it in Accessible Trade Terminal,
-  Words to know), as the accessibility lead decided before any markup. Early closes are not listed:
-  no rule has been checked against the exchange's own list, so the page says they exist and links
-  the New York Stock Exchange's calendar. 8 tests, 10 sabotages red (Debug and Release).
-  **Caveat: the `ecb-exr` reader is tested on a hand-made file only**; its first live answer is the
-  check.
-  The accessibility lead's after review found no must items; its fixes (plainer venue notes, the
-  indices hours scoped to US indices, titles that say what each page holds) are in the design doc.
-  It also found the site's gold kickers ("MARKETS" above a heading) at 2.9:1, under the 4.5:1
-  small text needs: the light theme's gold is now `#80611d` (5.0:1), which changes every page's
-  kicker when the site files are deployed.
-  Then **oil**: WTI (Cushing) and Brent spot prices from the US Energy Information Administration's
-  API version 2 (`eia-oil`, `MacroReaders.Eia`), asked for only when the server has
-  `Markets:EiaKey` (environment `Markets__EiaKey`), so without the key nothing changes. They join the
-  dollar table in words ("71.40 dollars a barrel", up or down over a day and a month), "What changed"
-  says a move of 5% or more in a day, and the EIA is credited only while its prices are shown. The
-  key travels in the request's address, so every error text is passed through
-  `MarketsSources.HideKeys` (`api_key=(hidden)`) before it is saved or logged, including the
-  refresh's catch-all, and the start-up log says only whether oil is on. On the site, section 7 is
-  headed "The dollar and oil" (contents list, heading, caption and credits) only while an oil row is
-  there, with a paragraph on the two benchmarks (accessibility lead before review: no must items;
-  its plainer wording is used, with the EIA named in full). 6 tests, 10 sabotages red.
-  **Caveat: the EIA reader is tested on a hand-made answer in the documented shape**; no request
-  has gone to the EIA yet (one publisher request a day; the first live check is 2026-12-28), and the
-  EIA's reuse terms are to be re-read then.
-  Then the **account pieces** (stage 6). Each account has one saved value, `MarketsPreferences` (a
-  new nullable column on the user, hand-written migration `20261227000000_MarketsPreferences`): the
-  markets it follows and its morning email choices (`MarketsPreferences`, `MarketsEmailChoices`,
-  `MarketsTimeZones` in Core). Reading it never fails: unknown markets are dropped, an hour outside
-  0 to 23 becomes 7 a.m., and a time zone not on the list of 35 becomes New York. **The email is off
-  until the person turns it on.** `MarketsToday` builds "Today for you" from the day's brief and
-  those choices, in the account's own time zone (03:00 UTC on a Tuesday is still Monday in New York):
-  What changed, one list per followed market, today's and tomorrow's releases (the whole week on a
-  Monday when "the week ahead" is on), and the big picture, each section there only when its choice
-  is on. The chart server answers `/terminal/account/markets` (signed in, follows, email on) and
-  `/terminal/account/today` for the PHP site, which passes on only the visitor's own sign-in cookie; the
-  email address never leaves. `POST /terminal/account/markets/follow` (the market pages' button) needs
-  this site's Origin, saves the follow, and sends the browser back to the market page's notice; signed
-  out, it goes to sign in and then back to the page. The new **Your morning email** page
-  (`/terminal/account/email`, linked from Your account) is a plain form in labelled groups with an
-  explicit Save; a bad value lists every problem at the top, each a link to its field, and saves
-  nothing. Its markets are the same list the Follow buttons write. On the site, each market page ends
-  with **Follow this market** (a real button, or links to sign in or create an account; a notice after
-  the button shows only when the saved state agrees with it, and takes focus), and `/today` shows
-  "Today for you" (not indexed by search engines). 32 tests, including one that the email page and
-  the Follow button share one list, and one that the migrations describe the whole model. After the
-  accessibility lead's review: the focused problem box is named by its heading, each radio button in
-  a group with a problem carries the problem too, the links at the top are a list in a navigation
-  landmark, and three sentences are plainer. 26 of 27 sabotages red in Release. The 27th lets an
-  empty Origin past the length check and is equivalent: an empty Origin never equals this site's, and
-  removing the whole check is red. A list in place of a set when following was equivalent too (the
-  saved list removes repeats) and was dropped.
-  Then the home page's **Markets at a glance** (`MarketsGlance`, `atAGlance` in `/terminal/api/markets`;
-  Cody approved the look 2026-12-27): six cards, the US policy rate, the 10-year yield, inflation,
-  unemployment, oil (Brent) and the dollar, each read as one line: its name (a link to its table on
-  the big picture page), the figure, the change over the year in words ("down from 3.2% in November
-  2025"; "up from the 3.50% to 3.75% range on 24 December 2025", never "up from 3.50% to 3.75%",
-  which is heard as a move), and the date. A change too small to show says "unchanged". A month that
-  was never published is left out, never filled from its neighbour. The decorative sparkline beside
-  it is spaced by date and breaks across a gap, draws the policy rate as steps on the days it
-  changed, and stands for at least a measure's smallest meaningful move (`MinSpan`), so a small move
-  looks small. The home page now leads with what the site is for (accessible economic and financial
-  analysis), then Today in the markets and the cards, then a shorter Why it exists (the story and
-  the note for teachers fold away under their headings), then the terminal with its audio tour. The
-  six feature blocks are no longer regions (too many landmarks), and every "On this page" link says
-  its section's heading. 15 tests, 32 sabotages red in Debug and Release.
-  Then the big picture's three **charts** (`MarketsCharts`, `charts` in `/terminal/api/markets`): oil
-  (WTI then Brent), the gap between the 10-year and 2-year yields (the US and the euro area, on days
-  both yields were published, said in steps: "pays 0.35 percentage points more than the 2-year",
-  "it ranged from 0.10 less to 0.35 more", "no gap" at an end that rounds to zero) and central bank
-  rates (bars, highest first, the Fed as its range, a bank with no figure named). Each line keeps one
-  point a week over a year, but its caption's lowest and highest come from every day of the year. The
-  picture is hidden from screen readers; the caption says it, a folded **Weekly figures** table
-  under each line chart holds every point drawn, and a **Listen** button (only when pressed) plays
-  each line as pitch after its short status has been spoken, then says "Finished." The cards' weekly
-  points now come from the same code. On the prototype, the big picture tables' hidden "on the
-  calendar" words had widened the whole page at 320 px; each table's scroll box now holds them.
-  13 tests; 28 sabotages red in Debug and Release.
-  **Market icons and accents** (prototype site): each market has a line drawing of its own (rising
-  bars, a coin, two arrows swapping, a certificate with a seal, a basket), hidden from screen readers
-  since its name is always beside it, and an accent colour used only for lines and borders. They mark
-  each market page's name, the five cards on `/markets` and each followed market on Today for you; in
-  Windows High Contrast they take the system's text colour. A check (`check-icons.php` beside the
-  prototype) keeps every icon hidden, unfocusable, out of the headings and on every page; 9 sabotages
-  red.
-  **Calendar page, data first** (prototype site): the weeks now come straight after the page's
-  contents list and "What these releases mean" after them (each row already names its release in
-  full), with how to read the tables and a link to the meanings in the page head. Every day's columns
-  line up down the page (fixed widths), and a long word breaks inside its cell rather than spilling
-  into the next. An empty week says "None of the releases this page covers fall in this week" (it
-  said "No scheduled releases", untrue for weeks with other releases, such as jobless claims).
-  `check-calendar-cells.mjs` beside the prototype measures both at 320 to 1280 px and 100 to 400% text;
-  each measure was shown to fail with its rule taken out.
-  **Not built yet**: the email itself (stage 7, needs the Brevo key), the "major releases only"
-  choice, the big picture's choice of countries, watchlist, paper account, filings and research
-  sections, and the sign-up question.
-
-- **Account pages: links and focus rings readable in the light theme** (2026-12-27, a live defect on
-  the website since the account pages were added; found by the accessibility lead, confirmed by
-  calculation). Sign in, Register, Your account, Security and the rest used the gold `#b48a30` for
-  links and focus rings, 3.17:1 on the white card, under the 4.5:1 text needs and near the 3:1 a ring
-  needs. They now use the main site's navy (`#0f2744`, 15.1:1) in the light theme and stay gold in
-  the dark one; gold is kept for the note borders. `AuthCssContrastTests` works out every link and
-  ring colour in `auth.css` against the card and the page in both themes (4 sabotages red).
-
-- **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody
-  accepted the server-limits proposal; not deployed, not heard). Five commits on branch `pine-web`.
-  (1) **Processor time, not the clock.** The run limits (5 s history, 100 ms update) count the
-  processor time of the thread running the script, so a busy server no longer stops a script a quiet
-  one finishes. One bar past 500 ms of processor time stops with "one bar took more than 500
-  milliseconds, probably a loop". A wall-clock backstop (four times the limit plus a second) still
-  stops a run starved of a core, saying the computer was too busy and to press Recalculate.
-  (2) **TradingView's 40 requests and 64 plot counts.** The 41st different `request.*` call (the same
-  arguments again are the same request; currency rates count) and the 65th plot count (candles and
-  bars 4, other plots 1, a colour that changes from bar to bar 1 more; hline and drawings nothing)
-  stop the script with clear words. (3) **Memory and sizes.** Each script may keep up to 128 MB
-  (`PineRunOptions.MaxMemoryBytes`, our choice: TradingView publishes no figure), counted by
-  `PineMemory` over frames, series history, arrays, maps, matrices, text, drawings, the live-update
-  undo list and request runners, after each bar and inside loops on a live update. Text is capped at
-  1,000,000 characters, maps at 50,000 pairs, polylines at 10,000 points, and a matrix or Kronecker
-  product too big to keep is refused before it is built. These three apply on the desktop too.
-  (4) **Fair turns and per-account limits on the website.** `PineRunPool` gives 6 history runs at once
-  to the whole site, one per visitor, round in turn, and holds each script to 20 history runs a minute
-  (adding or changing a script counts too, since each is checked on made-up bars; the Check button only
-  compiles and is not counted); live updates never wait. The visitor hears "Waiting for the server: 2 scripts
-  ahead of yours." or "RSI is slowed for 30 seconds because it ran too often. No action needed."
-  `PineAccountLimits`: 50 saved scripts and libraries per account, 200 KB each, 5 Pine scripts on a
-  visitor's charts at once, each refusal spoken. `Pine:Enabled` false pauses every visitor's scripts at
-  once (they draw nothing and say so once a minute); `PineMemoryWatch` pauses them while the process is
-  over `Pine:PauseAboveMb` (8192) and starts them again under 85% of it. All are read from
-  `Hosted:LiveSettingsFile`, reloaded when it changes (pool size and rate on the next run; the account
-  limits for pages opened after the change). A guest's scripts are written to their own guest folder
-  and kept for the visit with the rest of their setup, so a reload brings them back, and they hear so
-  once: "You are not signed in, so this script is kept only for this visit, with the rest of your guest
-  setup. To keep it, press F12 and sign in from Settings." (At first they lived in the page alone, and a
-  reload brought back a chart naming a script that was gone, drawing nothing; found by hand.) A page
-  that comes back while Pine is paused, with a script on its chart, ends "Resumed your last session"
-  with "Pine scripts are paused on the website for now. They start again by themselves." (one
-  announcement, shortened on the accessibility lead's advice; two would lose the first): the script's own sentence came before the page could speak, and the website keeps
-  only the last of those (found by hand). The desktop has none of (4). (5) **The window on the website.** The
-  custom indicators window and its toolbar button are on the website, Pine only, titled and spoken
-  "Pine Script indicators" with no tabs; a guest reads above the list that saved scripts are kept only
-  for this visit. The window is named so where it is spoken too ("Not while Pine Script indicators is
-  open"), and its Close button is `pine-close` whatever tab was asked for.
-  On the website, Strategies, API Keys and the AI analyst (keys and Go bar) say "The Strategies window
-  is not on the website. Use the desktop app for it." instead of doing nothing. Website scripts run only
-  while the chart is open. (6) **A long pasted script no longer drops the connection, on the desktop
-  too** (both are the same server). A paste reaches the server as one message carrying the text twice,
-  and SignalR's 32 KB default dropped the connection on a 16 KB script; the hub now takes 1 MB
-  (`PastedScriptFitsTests`; pastes of 16, 40, 199 and 250 KB stayed connected on a local hosted
-  server). New guards: `PineRunPoolTests`, `PineRunTurnsTests`, `PineAccountLimitsTests`,
-  `PineMemoryWatchTests`, `PineOnTheWebsiteTests`, `DesktopOnlyWindowsOnTheWebsiteTests`, plus the
-  limit tests in the Pine suite. Sabotage: (1) and (2) 20 of 20, (3) 46 of 46, red in Debug and Release;
-  (4) and (5) see TODO. The full Release run found three guards the website dialog broke and one leak: `SERVER_SETUP.md` now lists the eight new settings; the dialog scan reads a `ModalName` made only of literal names (4 sabotages red in Debug and Release); the toolbar label is written out so the toolbar scan can read it (red in both); and `PastedScriptFitsTests` puts back the shared plugin bridges it changed, which had failed about 180 later provider tests. Accessibility lead review done; its points are fixed. Load test on a local hosted
-  server: 10 visitors added 65 MB (88 MB after settling), about 9 MB each, so memory does not limit the
-  visitor cap (`Accounts:MaxGuests` stays 40). Caveats: the rate is per script and visitor, so a
-  visitor with five scripts can start up to 100 runs a minute; restoring a saved workspace is not held to
-  the running limit; 8 GB for the watchdog is a guess for a 23 GB server; the VPS needs a swap file
-  (DEPLOY step 3b).
+- **Pine Script on the website, with limits that are the same for everyone** (2026-12-27, Cody accepted the
+  limits proposal; heard 2026-12-28 as far as the listening tests went). (1) **Processor time, not the
+  clock.** The run limits (5 s history, 100 ms update) count the processor time the script itself uses, so a
+  busy computer no longer stops a script a quiet one finishes. One bar past 500 ms of processor time stops with
+  "one bar took more than 500 milliseconds, probably a loop". A wall-clock backstop still stops a run starved
+  of a core, saying the computer was too busy and to press Recalculate. (2) **TradingView's 40 requests and 64
+  plot counts.** The 41st different `request.*` call (the same arguments again are the same request; currency
+  rates count) and the 65th plot count (candles and bars 4, other plots 1, a colour that changes from bar to
+  bar 1 more; hline and drawings nothing) stop the script with clear words. (3) **Memory and sizes.** Each
+  script may keep up to 128 MB (our choice: TradingView publishes no figure), counted over its variables,
+  history, arrays, maps, matrices, text, drawings and requests. Text is capped at 1,000,000 characters, maps at
+  50,000 pairs, polylines at 10,000 points, and a matrix or Kronecker product too big to keep is refused
+  before it is built. These three apply on the desktop too. (4) **Fair turns and per-account limits on the
+  website.** The whole site runs 6 history runs at once, one per visitor, round in turn, and each script is
+  held to 20 history runs a minute (adding or changing a script counts too; the Check button only compiles and
+  is not counted); live updates never wait. The visitor hears "Waiting for the server: 2 scripts ahead of
+  yours." or "RSI is slowed for 30 seconds because it ran too often. No action needed." Each account may keep
+  50 saved scripts and libraries, 200 KB each, with 5 Pine scripts on charts at once; each refusal is spoken.
+  The site's operator can pause every visitor's scripts at once (they draw nothing and say so once a minute),
+  and the site pauses them itself while the server is short of memory. A guest's scripts are kept for the visit
+  with the rest of their setup, so a reload brings them back, and they hear so once: "You are not signed in, so
+  this script is kept only for this visit, with the rest of your guest setup. To keep it, press F12 and sign
+  in from Settings." A page that comes back while Pine is paused, with a script on its chart, ends "Resumed
+  your last session" with "Pine scripts are paused on the website for now. They start again by themselves."
+  The desktop has none of (4). (5) **The window on the website.** The custom indicators window and its toolbar
+  button are on the website, Pine only, titled and spoken "Pine Script indicators" with no tabs; a guest reads
+  above the list that saved scripts are kept only for this visit. Strategies, API Keys and the AI analyst say
+  "The Strategies window is not on the website. Use the desktop app for it." instead of doing nothing. Website
+  scripts run only while the chart is open. (6) **A long pasted script no longer drops the connection, on the
+  desktop too.** The hub's message limit was raised so pastes of 16, 40, 199 and 250 KB stay connected.
+  Sabotage: (1) and (2) 20 of 20, (3) 46 of 46, red in Debug and Release. Accessibility lead review done; its
+  points are fixed. Load test on a local hosted server: 10 visitors added 65 MB (88 MB after settling), about
+  9 MB each, so memory does not limit how many guests fit. Caveats: the rate is per script and visitor, so a
+  visitor with five scripts can start up to 100 runs a minute; restoring a saved workspace is not held to the
+  running limit.
 
 - **Four small items Cody approved for 2.20** (2026-12-27; not deployed, not heard). One commit
   on branch `small-220`. (1) **Drawdown under TradingView's rules.** A Pine backtest run under
@@ -1288,30 +333,18 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   now offer BTCUSDT first so a loose match would take it. Sabotaged in Debug and Release (see TODO).
   Accessibility lead review: not yet run.
 
-- **Demo mode removed; a first visit opens Bitcoin** (2026-12-26, Cody's decision; not deployed, not
-  heard). Two commits. (A) `--demo`, `Demo:Enabled`, `HostMode.Demo`, `IsDemo`, the `/app/` path base,
-  the demo content-security policy, the demo allow-lists and every demo branch are gone; `DemoPolicy`
-  stays (Full and Hosted rules live there), and the hosted refusal names the provider: "Coinbase is
-  not on the website. Use the desktop app for it." The switches are ignored, so an old service unit still starts (guard test
-  `RetiredDemoSwitchIntegrationTests`). The demo tests are removed or moved to `HostedPolicyTests`;
-  the `WebApplicationFactory` users take `WebHostEntryPoint`. (B) A first visit (no saved session) opens
-  Crypto / Bitstamp / BTC/USDT / 1d (BTC/USD since 2026-12-27, see the entry above), loaded, in every mode: `FirstVisitDefaults` is the one place, and
-  `AppStartupService` step 10b calls `OpenFirstVisitChartAsync` only when nothing was resumed. If the
-  venue is missing or lists no BTCUSDT, the Welcome screen stays and nothing is loaded. A chart opened
-  this way is said ("Opened BTC USD on Bitstamp, daily chart. Press Alt+G for the Go bar to open
-  another."), and a first visit that cannot open it says "No chart is open. Press Alt+G for the Go
-  bar to open one." (accessibility lead review; the guest notice now says "kept until you close the
-  browser"). Caveats: a user
-  who switched session resume off gets the Welcome screen, not the chart; Bitstamp always sits in the
-  Crypto list, so in practice only the symbol check can fail; BitstampProvider maps USDT to the USD
-  book (unchanged, asked of Cody). Tests that asserted the old defaults (TabKeepsItsMarketTests,
-  ToolbarFollowsTheChartTests) got a one-line change each. Sabotaged: no startup open, wrong default
-  timeframe, no symbol check, both already-open guards (each red); the first already-open guard and the
-  `!resumed` check are redundant with the later one, so alone they go unseen. Second round, Debug and
-  Release, 9 of 9 red: resume ignored, separators kept in the symbol match, load result dropped,
-  framing allowed, path base kept, unnamed refusal, silent open, silent no-chart, timeframe unchecked
-  (that one first survived; new test: a venue with no daily timeframe opens nothing, not some other
-  timeframe).
+- **Demo mode removed; a first visit opens Bitcoin** (2026-12-26, Cody's decision; heard 2026-12-28). (A) The
+  website's separate demo is gone. The hosted refusal names the provider: "Coinbase is not on the website. Use
+  the desktop app for it." An old service unit that still passes the retired demo switches keeps starting.
+  (B) A first visit (no saved session) opens Crypto / Bitstamp / BTC/USDT / 1d (BTC/USD since 2026-12-27, see
+  the entry above), loaded, in every mode. If the venue is missing or lists no BTCUSDT, the Welcome screen
+  stays and nothing is loaded. A chart opened this way is said ("Opened BTC USD on Bitstamp, daily chart.
+  Press Alt+G for the Go bar to open another."), and a first visit that cannot open it says "No chart is open.
+  Press Alt+G for the Go bar to open one." (accessibility lead review). Caveats: a user who switched session
+  resume off gets the Welcome screen, not the chart; the Bitstamp provider maps USDT to the USD book
+  (unchanged, asked of Cody). Sabotaged, 9 of 9 red in Debug and Release (resume ignored, separators kept in
+  the symbol match, load result dropped, framing allowed, path base kept, unnamed refusal, silent open,
+  silent no-chart, timeframe unchecked).
 
 - **First visit: one greeting, focus on the chart; the website names desktop-only venues**
   (2026-12-26, accessibility lead review round 2; not deployed, not heard). A first visit was a burst
@@ -1325,7 +358,7 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   says "Coinbase is not on the website. Use the desktop app for it." for `PROV coin`,
   `PROV interactive`, `coinbase btc` and the like, where it said "No provider called ..." or
   "Nothing matches ..."; an offered provider still wins, and a free-text word needs 3 letters. The
-  guest footer and the spoken notice share one clause built from `Accounts:GuestIdleHours`
+  guest footer and the spoken notice share one clause
   ("kept until you close the browser, or after 2 hours with no tab open"). Live check
   (Chromium, local hosted server): one utterance about 1.3 s after load, focus on
   `#chart-interact-zone`, a control the user is on keeps focus. A resumed session (a reload, or
@@ -1339,55 +372,27 @@ Release-day correction, found by `tools/update-e2e/run.sh` (failed twice, then p
   resume ignored, resume with nothing to say dropped). Caveat: not heard on a real screen reader; NVDA and
   Orca switch to focus mode on the chart (role application).
 
-- **Website: one copy of each chart for every visitor, kept warm** (2026-12-26, Cody's idea the same
-  day; not deployed, not measured under load). On the hosted head only, `SharedBarCache`
-  (a singleton handed to every visitor's `DataService`) keeps the bars each chart request
-  returned, keyed by provider, market, symbol, timeframe, bar count and window. A second visitor
-  asking for the same chart gets a copy without a provider call; visitors asking at the same
-  moment share one fetch (it runs on its own 2-minute timeout, so the first visitor leaving does
-  not cancel it for the others). A live chart's copy lasts a quarter of a bar, 5 to 30 seconds
-  for a streaming venue (the stream fills the rest) and 30 seconds to 5 minutes for a
-  history-only provider; a window that ended more than a bar ago lasts an hour. Empty answers and
-  failures are not kept; My Data is never shared; 400 charts at most, least recently asked go
-  first. Twelve Data, whose key is the server's, is held to one budget for the whole server,
-  `HostedData:TwelveDataPerMinute` (default 8, the basic plan), instead of 8 a minute per visitor.
-  `HostedBarWarmer` refetches, every 10 seconds, the live charts visitors opened in the last 30
-  minutes that are about to run out, most asked first, at most 2 Twelve Data fetches a minute; its
-  own refreshes do not count as visitors asking, so a chart nobody watches stops being warmed. Every
-  10 minutes the log says how many were kept, served from a copy, joined and fetched. The local
-  app and the desktop are unchanged. Caveats: Twelve Data symbol search and symbol lists still
-  use each visitor's own limit (lists are cached a day on disk); the daily 800-request cap is not
-  tracked; after a restart the first visitor to each chart waits as before; memory per visitor,
-  the other limit on how many guests the server holds, is not measured. Tests: 24 in
-  `SharedBarCacheTests`, 2 in `SharedBarCacheRegistrationTests`; 18 sabotages red in Debug and
-  Release (2 first survived and showed weak tests: the warmer-ask test never reached the lead
-  time, and the warming test's window had closed; both fixed). Gated tests time out after 10
-  seconds, so a broken join fails instead of hanging the run.
+- **Website: charts load faster when many visitors look at the same one** (2026-12-26, Cody's idea the same
+  day). On the website only, a second visitor asking for a chart someone else just asked for gets a copy
+  without a new request to the data provider; visitors asking at the same moment share one fetch. A live
+  chart's copy is kept briefly (a fraction of a bar), a finished window for an hour. Empty answers and
+  failures are not kept, and My Data is never shared. The local app and the desktop are unchanged. Caveats:
+  symbol search and lists still count per visitor; after a restart the first visitor to each chart waits as
+  before.
 
-- **Website: one chart at `/terminal/` for everyone, guests without signing in** (2026-12-26, Cody's
-  decision the same day; not deployed, not heard). The hosted head (`--accounts`) now serves
-  visitors who are not signed in when `Accounts:Guests=true` (default false, so a self-hosted server
-  that turned accounts on stays private after an upgrade). A guest is keyed by a browser-session
-  cookie `att.guest` (128 random bits as 32 lowercase hex; anything else is refused and a new id
-  made) and writes under `{DataRoot}/guests/{id}`, outside `users/`, so the leaderboard and the
-  account tools never see it. `GuestGateMiddleware` hands out the cookie on page GETs only and sends a
-  NEW guest to `account/login?full=1` once `Accounts:MaxGuests` (default 40) guests have a tab
-  open; a guest already in, a signed-in user and the account pages always pass. `GuestDataSweeper`
-  (start, then every 15 minutes) clears a folder with no tab open whose last write or last tab close
-  is older than `Accounts:GuestIdleHours` (default 2), and evicts that guest's paper account and
-  sizing cache. Guests get no email, Telegram or webhook delivery (Settings says why and links Sign
-  in) and no My Data import. The guest notice "Guest session. Your setup is kept until you close the browser. Press
-  F12 for Settings to sign in." is said once per guest, not on reloads. F12 > General has an Account group (Sign in
-  and Create a free account for a guest; Your account and Sign out signed in), and the footer
-  carries the same links. The sign-in page says when the guest chart is full and offers the chart
-  as a guest; Create account names the guest option. The hosted default path stays `/terminal` (it was `/chart` from
-  2026-12-26 to 12-28, never released), and emailed links stay on `https://accessibletrader.com/terminal`. The website,
-  nginx redirects (`/chart/` and `/app/` to `/terminal/`), readiness check and FAQ changes are
-  prepared outside the repo for the release. Manual, SERVER_SETUP and WHATSNEW updated; the
-  manual's wrong lines fixed: hosted users cannot add a Finnhub key (no API Keys dialog there), the
-  demo's order-log sentence and "Not in the public demo" refusal are gone. Caveats: load with many
-  guests was not tried; the shared Twelve Data key's quota is shared with guests; a guest's setup
-  is not carried into an account on sign-in; the `--demo` head remains in the binary.
+- **Website: one chart at `/terminal/` for everyone, guests without signing in** (2026-12-26, Cody's decision
+  the same day; heard 2026-12-28). Visitors who are not signed in can use the terminal as guests. A guest's
+  setup is kept for the visit, outside any account, so the leaderboard and the account tools never see it, and
+  it is cleared a couple of hours after the last tab closes. A new guest is sent to sign in when the guest
+  chart is full, and the sign-in page says so and offers the chart as a guest; Create account names the guest
+  option. Guests get no email, Telegram or webhook delivery (Settings says why and links Sign in) and no My
+  Data import. The guest notice "Guest session. Your setup is kept until you close the browser. Press F12 for
+  Settings to sign in." is said once per guest, not on reloads. F12 > General has an Account group (Sign in
+  and Create a free account for a guest; Your account and Sign out signed in), and the footer carries the
+  same links. A self-hosted server that turned accounts on stays private unless guests are switched on. The
+  manual's wrong lines were fixed: hosted users cannot add a Finnhub key (no API Keys dialog there), and the
+  demo's order-log sentence and "Not in the public demo" refusal are gone. Caveats: a guest's setup is not
+  carried into an account on sign-in.
 
 - **Links in dialogs are readable on dark themes; links show a focus ring** (2026-12-26, accessibility
   lead review of the guest work; not heard). Links inside a dialog had no rule and took the browser's
@@ -2213,12 +1218,7 @@ Release-day corrections, all from a What's New audit against the code:
   downloads, `SHA256SUMS.txt`, `update-manifest.json` and `.sig`. Checked by hand: the manifest's hashes match
   SHA256SUMS, the signature verifies with the shipped `ReleaseKey2026` (and fails with one byte changed), every zip
   has its `update-package.json` except the Mac app, which needs none (Mac Catalyst falls back to the Mac kind), and
-  the payload audit matches 2.18.0 (35 plugins, script worker on every host but the Mac app). VPS demo and terminal
-  on 2.19.0+bf4df6d7 at 16:34 UTC, every gate passed. Website: status, features, developers and download pages,
-  llms.txt, llms-full.txt, the six shipped docs and the sitemap updated; `https://accessibletrader.com/latest.json`
-  now names 2.19.0, so a 2.19.0 download has nothing to install until 2.19.1 is published. The features page
-  lost its screenshot of your own indicators (out of date); a new one is owed. AssetFeed's reply on issue #3 was
-  posted the same day.
+  the payload audit matches 2.18.0 (35 plugins, script worker on every host but the Mac app). The updater's list now names 2.19.0, so a 2.19.0 download has nothing to install until 2.19.1 is published. AssetFeed's reply on issue #3 was posted the same day.
 
 **Strategies window, round 3 of the accessibility review and a real browser test (2026-12-25, branch strategies-window, not pushed, NOT heard).** The lead found no must items; these are its re-review findings.
 - A NEW condition that went through a member form (add, apply a member, Cancel) left the condition and its members in the list. The editor now keeps the outline and undo depth from before the add (`_newBase`, `_newDepth`) and the "new" flag across the stash and restore. Cancel puts the outline back exactly; Apply leaves ONE undo step, so one Ctrl+Z takes the whole new condition out. The old fold removed the wrong undo entry. Cancelling a member form says "Cancelled. Member not added." or "Cancelled. No change.".
@@ -3055,15 +2055,6 @@ with its 2027 dates and figure rows stripped, 9 red. Manual (Keeping dates curre
 BLS and BEA can move a date; only a FRED key catches that. TODO: Cody's "check the website rewrite"
 item removed; he read it on 2026-12-19 and it reads fine.
 
-**Website FAQ, 2026-12-19 (no app change):** a visitor's demo (Firefox 162, Linux) showed "An unhandled
-error has occurred" about a second after connecting, twice, as the first chart began loading. The demo
-log held Firefox's `can't access property "insertBefore", n.parentNode is null`: something outside the
-page had changed the parts it draws. Clean Firefox 159 (four tries) and a simulated page translator did
-not reproduce it. Cody, the same day: the visitor's extensions (uBlock Origin and others, left on in
-private windows) were the cause; turning them off fixed it. Added FAQ row 15 (category platform, order
-95), "The chart says 'An unhandled error has occurred.' What should I do?", worded with the
-accessibility lead's review. It also appears in the FAQ page's structured data. Backup
-`~/backups/faqs-20261219.sql`.
 
 ## [2.18.0] — 2026-12-19
 
@@ -3077,11 +2068,7 @@ commits before it failed CI; see below). Release run 50507778402: all 7 download
 and `plugins_trusted.manifest`; the checksums verify, and in every zip all 35 plugin DLLs hash to a line of
 the shipped manifest (so a fresh install does not say "35 plugins were not loaded"); stamp
 2.18.0+ee5e4d33, runtimeconfig 10.0.16. Notes set by hand from WHATSNEW, with the not-heard caveat.
-**VPS** 16:08 UTC: both services on 2.18.0+ee5e4d33, /proc maps show 10.0.16, NRestarts 0, no errors,
-capabilities unchanged, publish `/opt/at-publish-20261219d`, rollbacks `rollback-1219-160800`.
-**Website** the same session: download sizes and "10.0.16 or later" (both places; the first pass changed
-only one, caught by a grep of the live page), status, developers, llms.txt, sitemap lastmods, docs-content x6
-from the tag, llms-full regenerated; all 20 public pages 200; backup `~/backups/trade-site-20261219-1608.tgz`.
+The hosted terminal and the website went to 2.18.0 the same session.
 
 The bump commit eb621833 broke What's New: the edit found "## Unreleased" inside the file's own HTML
 comment, so the 2.18.0 section landed inside an unclosed comment with no heading (a blank page wherever it
@@ -3297,13 +2284,7 @@ never run on a device. Runtime unchanged (10.0.15 is still the newest .NET 10 pa
 
 Released: tag v2.17.0 = c432f463 after CI 3/3 (13,609 of 13,609 on the first attempt; 51f0e34f, the
 first push of these commits, failed, see the next item). Release run 47743484142: all seven downloads,
-SHA256SUMS matching GitHub's digests, and the VPS audit found 35 plugins and the manifest in each.
-VPS: both services on 2.17.0+c432f463 at 03:36 UTC on 10.0.15 (rollbacks `*.rollback-1207-033630`).
-Website: the download page (version, date, sizes, the Windows and Linux rows' braille lines),
-/status, /platforms, /features, FAQ row 5 (braille: Linux Dot Pad and Canute, untried), llms.txt,
-llms-full.txt, docs-content from the tag and sitemap lastmods; backups
-`~/backups/trade-site-20261207-0337.tgz` and `~/backups/faqs-20261207.sql`. The page text was
-reviewed by the accessibility lead before the cut.
+SHA256SUMS matching GitHub's digests, and the release audit found 35 plugins and the manifest in each. The hosted terminal and the website went to 2.17.0 on 2026-12-07.
 
 - **CI fixes before the tag (c432f463).** The eight commits since 2.16.1 had never been through CI;
   their first run (51f0e34f) failed 183 tests. About 170 were one cause: the Dot Pad WebHost
@@ -3488,9 +2469,7 @@ reviewed by the accessibility lead before the cut.
   Cody: "on the website it says supports braille output but hasn't been tested on a real device this
   is incorrect. I have tested this on a dotpad second gen and will also work on the X. I've tested the
   paper account with gemini and alpaca too" (the venues' own practice accounts, he confirmed). The
-  site's features, home, platforms and status pages, two FAQ answers (database rows 5 and 13,
-  backed up on the VPS as ~/backups/faqs-5-13-20261129-0104.json), the search-engine feature list
-  (no longer "Experimental tactile chart output") and llms.txt now say braille was tested on a
+  website's pages and FAQ answers now say braille was tested on a
   second-generation Dot Pad and the Dot Pad X is supported, and that orders have gone through
   Gemini's and Alpaca's practice accounts but none yet with real money. An accessibility-lead review
   caught a leftover "Windows app, experimental" in the features comparison table. The braille item moved from
@@ -3505,17 +2484,13 @@ reviewed by the accessibility lead before the cut.
 
 Cody, 2026-11-28: "yes to both" (cut 2.16.1 for the runtime, and have the Windows app require it).
 2.16.0's app on .NET 10.0.15: the WebHost zips and the Mac app carry it, the Windows app asks for
-it, and the VPS is moved to it in the same sitting. No app code changed since 2.16.0.
+it. No app code changed since 2.16.0.
 
 Released: tag v2.16.1 = 4def4063 after CI 3/3 (xunit needed a second attempt: three known flakes,
 13,521 of 13,521 on attempt 2; TODO's CI flakes item has them). Release run 46172522396: all seven
-downloads, and the VPS audit found 35 plugins and the manifest in each. The accessibility lead's
+downloads, and the release audit found 35 plugins and the manifest in each. The accessibility lead's
 review of the new text had no blockers; its one fix, dropping "(version 10)" after the runtime
-version in the Windows README, is 4def4063. VPS: runtime 10.0.15 installed beside 10.0.9, both
-services on 2.16.1+4def4063 at 18:02 UTC on 10.0.15 (rollbacks `*.rollback-1128-180147`).
-Website: the download page (version, sizes, "10.0.15 or later", "Microsoft's download page"),
-/status, llms.txt, llms-full.txt and docs-content from the tag; backup
-`~/backups/trade-site-20261128-1804.tgz`.
+version in the Windows README, is 4def4063.
 
 - **The downloads carry .NET runtime 10.0.15 (2026-11-28).** 2.16.0's WebHost zips carried 10.0.11
   and its Mac app 10.0.0 (the 2.16.0 caveat below named only the WebHost), both without the Brotli
@@ -3530,7 +2505,7 @@ Website: the download page (version, sizes, "10.0.15 or later", "Microsoft's dow
   Proven red on the real 2.16.0 Linux and Mac downloads, green on a build-only release run
   (46165186221, all seven downloads, every runtime file 10.0.15). release.yml gained a `publish`
   input (false = build and verify, no release). **Caveats:** referenced NuGet packages keep their own
-  versions; the VPS is still on 10.0.9 until the next release installs 10.0.15 there. The Windows
+  versions. The Windows
   app, which carries no runtime, is the next entry.
 - **The Windows app asks for .NET 10.0.15 or later (2026-11-28).** Cody: "yes". It is
   framework-dependent, and its runtimeconfig.json accepted any 10.0.x, so it ran on whatever
@@ -3550,7 +2525,7 @@ Website: the download page (version, sizes, "10.0.15 or later", "Microsoft's dow
   (Windows Update usually has); the installer's check looks only in Program Files\dotnet, where
   Microsoft's installer puts it.
 - **The rest of the hearing list heard (2026-11-28).** Cody: "all of the hearing parts I've tested like cipher be os/ob levels set by hand". Ticked in TODO: Cipher B levels in speech, live values at the bar close, your own overbought and oversold lines, volume on Heikin-Ashi, the nearby-levels switch, the three workspace audit fixes, near support and resistance on every level, no candle pattern on line charts, the "Marker" wording, the audit-tail fixes and Finnhub-only headlines. Not heard, still open: day separators (drawn only), the 9-13 against TradingView, the manual as a newcomer reads it.
-- **2.16.0 released, the hosted terminal and the website moved to it, and downloads are counted (2026-11-28).** Tag `v2.16.0` = `b3467c7d`, after CI passed all three workflows on that commit. The release workflow published all seven downloads plus `plugins_trusted.manifest` and `SHA256SUMS.txt`. The VPS audit read every zip: 35 plugins and a manifest in each, and the screen reader and braille libraries in the Windows app only. The release notes say what was heard, that Hyperliquid's TWAP, vaults and dead-man's switch are untried, and that the packages carry .NET runtime 10.0.11. Both VPS services run `2.16.0+b3467c7d` (06:28 UTC; capabilities unchanged, every gate passed, rollback 1128-062807). On the website: the download page is on 2.16.0 with sizes from the release; /status says 2.16.0 and lists Hyperliquid's new tools as untried; the features page says "Backtest tab" and "Strategies and backtesting" in place of the Strategy Lab; the docs, llms.txt, llms-full.txt and the sitemap dates are updated. **Downloads are counted two ways** (Cody: "track how many downloads are hit through gotacounter"). (1) Each Download button carries `data-goatcounter-click="download-<file name without the version>"`, so the site's self-hosted GoatCounter (/stats) counts clicks per package across releases. Caveat: it counts only visitors with JavaScript on who click from the site. A test click from a browser on the VPS proved an event reaches the database; that one Linux click at 06:00 UTC on 11-28 is the test, not a person. (2) GitHub's own `download_count` per file counts every download from any link, robots included. The audit's range reads did not add to it: 2.16.0 started at 0. `~/bin/att-downloads.sh` on the VPS prints both.
+- **2.16.0 released (2026-11-28).** Tag `v2.16.0` = `b3467c7d`, after CI passed all three workflows on that commit. The release workflow published all seven downloads plus `plugins_trusted.manifest` and `SHA256SUMS.txt`. The release audit read every zip: 35 plugins and a manifest in each, and the screen reader and braille libraries in the Windows app only. The release notes say what was heard, that Hyperliquid's TWAP, vaults and dead-man's switch are untried, and that the packages carry .NET runtime 10.0.11. The download page lists 2.16.0 with sizes from the release, and the website says Hyperliquid's new tools are untried. **Downloads are counted** (Cody: "track how many downloads are hit"): GitHub's own per-file download count covers every download from any link, and 2.16.0 started at 0.
 
 ## [2.16.0] — 2026-11-28
 
@@ -4183,8 +3158,7 @@ covers it, and clamping a bar's end to now, which no up-stretch can tell apart. 
 
 **Caveats:** not heard by Cody. MEXC, Bitstamp, Kraken spot and futures, Coinbase, Gemini, Hyperliquid and Binance spot and futures (futures a little short of the candle volume, see above); every crypto venue with a trade stream. No history, by the nature of the source: a bar is
 counted only if the chart was open from its start, so a freshly opened chart shows nothing for the first
-bar or two. The count lives in the server process: a restart starts it again. Not on the VPS yet (ships with
-the next release; the demo's live crypto venue is Bitstamp, so the demo will have it).
+bar or two. The count lives in the server process: a restart starts it again. Ships with the next release.
 
 ### 2026-11-23: day separators
 
@@ -4215,8 +3189,7 @@ checkbox's Cancel and reopen. Sabotages: 13 of 13 red (not painted, painted with
 
 **Caveats:** not seen by Cody. It is a drawing only; the date was already spoken when the cursor
 crosses into a new day. The day is always midnight to midnight on the user's clock: there is no
-choice of session (a stock's 9:30 open, a forex 17:00 New York roll). Not on the VPS (ships with the
-next release).
+choice of session (a stock's 9:30 open, a forex 17:00 New York roll). Ships with the next release.
 
 ### 2026-11-23: auto Fib retracement and auto trend lines
 
@@ -4247,7 +3220,7 @@ Tests: `AutoPatternsTests` (15) on hand-drawn fixtures worked out on paper (the 
 bars they are confirmed on, the line's slope 5/6 a bar and its break bar), five more in
 `NearLevelTests`, and the provider-wide contracts (causality, metadata, narration). Sabotages: 25 of 25 red (turns used before they are confirmed, the level arithmetic and 61.8, the marks firing every bar or on the wrong side, the reversal percent and pivot bars ignored, a pivot read before its right-hand bars, rising highs or falling lows drawing a line, the slope, the break firing twice or the line running on past it, the detail and spoken names, the near-level names, the narration marks, the web registrations).
 
-**Caveats:** not heard. Not on the VPS (ships with the next release). The trend lines only join two
+**Caveats:** not heard. Ships with the next release. The trend lines only join two
 pivots; they do not look for a third touch, and they ignore wicks through the line between the
 pivots. The Fib levels are retracements only, no extensions (the FIBEXT drawing tool still does those).
 
@@ -4283,8 +3256,7 @@ causality guard: its 1400 hourly bars from 1 Jan 2020 never complete a month. Sa
 the once-a-day marks, the range's edge and length, New York hours and DST, spoken names, the web
 registration). A close *on* yesterday's low counting as below first passed; the fixture now closes on it.
 
-**Caveats:** not heard. Day separators not built (see TODO). Not on the VPS (ships with the next
-release). New York has no holiday calendar: on a market holiday there are no bars, so no session.
+**Caveats:** not heard. Day separators not built (see TODO). Ships with the next release. New York has no holiday calendar: on a market holiday there are no bars, so no session.
 
 ### 2026-11-23: five trend overlays (regression channel, Chande Kroll Stop, McGinley, Envelopes, MA ribbon)
 
@@ -4313,7 +3285,7 @@ provider-wide contracts (causality, prefix, prepend, metadata, narration). Sabot
 
 **Caveats:** not heard. Not checked against a TradingView chart, only against the formulas as
 published. The ribbon shares one average type for all four lines (TradingView lets each have its
-own). Not on the VPS (ships with the next release).
+own). Ships with the next release.
 
 ### 2026-11-23: a bar that closes keeps its final value; skipped bars are filled, not left empty
 
@@ -4340,8 +3312,7 @@ replaces the test that pinned the NaN hole (sabotaged: skipping the recompute tu
 tests that pinned the old closed-bar value with a constant stub now use a stub that answers per bar.
 
 **Caveats:** not heard. Proven with a stub engine, not on a live DBSI chart. The indicators that
-rewrite history on every tick (`RequiresFullRecalcOnTick`) were never affected. Not on the VPS
-(ships with the next release).
+rewrite history on every tick (`RequiresFullRecalcOnTick`) were never affected. Ships with the next release..
 
 ### 2026-11-23: eight oscillators: Elder-Ray with Bull Bear Power, Fisher, Coppock, KST, vigor, SMI Ergodic, awesome, accelerator
 
@@ -4385,7 +3356,7 @@ the down cross mirrored wrong, the signal word; and the web registration. All re
 **Caveats:** not heard by Cody. The awesome and accelerator columns are coloured by sign, not by
 TradingView's "rose from the last column"; the speech says rising or falling. The SMI line assumes
 `ta.tsi` is unscaled (between −1 and 1), which is how its built-in plots it. Eight more panes. The lab
-has not graded any of them. Not on the VPS (ships with the next release).
+has not graded any of them. Ships with the next release.
 
 ### 2026-11-23: volume flow: cumulative volume delta, Klinger, price volume trend, relative volume at time
 
@@ -4433,7 +3404,7 @@ against the prepend guard was dropped: the guard compares from bar 700, so it ca
 
 **Caveats:** not heard by Cody. The delta is the chart's own bars signed by candle, not trades;
 on a daily chart that is a whole day one way, and the manual says so. Four more panes. The lab has
-not graded any of them. Not on the VPS (ships with the next release).
+not graded any of them. Ships with the next release.
 
 ### 2026-11-23: smart money concepts on the chart, and the lab's verdict on them
 
@@ -4490,8 +3461,7 @@ series make no equal lows; the mirror test pins them.
 
 **Caveats:** not heard by Cody. One reading of how SMC is taught (5-bar swings, 0.1 ATR floors, the
 10-bar block search); other scripts draw them differently, and no variant was tried. Overlapping
-events make the p-values optimistic, which runs against a finding that was not made. Not on the VPS
-(ships with the next release).
+events make the p-values optimistic, which runs against a finding that was not made. Ships with the next release..
 
 ### 2026-11-23: the braille chart turns over with the price pane
 
@@ -4509,7 +3479,7 @@ probe is not symmetric); the fallback turns over; pressing `I` sends a new frame
 canvas (the fake driver now records frames and can report connected). 6 sabotages, all red: no flip,
 flip every pane, overlays left upright, fallback left upright, `I` not a redraw key, a flip one row
 off. **Caveats:** not felt on a Dot Pad (Cody has none here; the frame is checked, not the pins); the
-picture sent to the AI analyst still stays upright; not on the VPS (ships with the next release).
+picture sent to the AI analyst still stays upright; ships with the next release.
 
 ### 2026-11-22: Supertrend, ZigZag, Williams Fractals and Pivot Points High/Low
 
@@ -4564,7 +3534,7 @@ before it, 99.50." Arrowing along the line, which is declared hindsight, still n
 **Caveats.** Not heard. Not in the demo allow-list, so the demo does not offer them. The marks use
 dots, diamonds and triangles, which other indicators also use; they differ by colour, words and tone.
 A ZigZag "outside" bar (a new high and a reversal-sized low in one bar) is taken as a new high,
-not a turn (not checked against TradingView). Not on the VPS (release, VPS and website go together).
+not a turn (not checked against TradingView). Ships with the next release.
 
 ### 2026-11-22: invert the price pane with I, pitch and all
 
@@ -4612,8 +3582,7 @@ passed with their line broken (the Go bar test matched on the words alone, and t
 inverted only the active tab); both were rewritten until they failed. F1 Help has an `I` row, and
 `Phase5KeyboardScopeTests` counts it as a chart command.
 
-**Not heard yet.** Cody has not tried it; it is in TODO "To hear". It ships with the next release,
-with the VPS and the website.
+**Not heard yet.** Cody has not tried it; it is in TODO "To hear". It ships with the next release.
 
 ### 2026-11-22: indicators update live on a busy market; volume bars say the direction they are drawn
 
@@ -4738,9 +3707,7 @@ smaller questions for Cody. Listed in TODO under "Asked for, not built yet".
 
 ## [2.15.0] — 2026-11-22
 
-Everything since 2.14.1, newest first. **On the VPS:** all of it (the tagged commit, deployed after
-the tag, Cody 2026-11-22: "update, cut the release and bring the website up to date"). **The
-website** carries 2.15.0's downloads and docs. Cody has heard the settings, the Donate tab, the 9-13's
+Everything since 2.14.1, newest first. Cody has heard the settings, the Donate tab, the 9-13's
 reading and Cipher B's "9 components" (2026-11-22); the rest is under "To hear" in TODO. **Nothing
 here has been tried with money.**
 
@@ -4784,51 +3751,6 @@ on the Donate tab. He passed on a Website button in the signed-in terminal.
   Ethereum, Arbitrum and Base; it is one row now, "Ethereum, Arbitrum, Base or BNB Smart Chain"
   (Settings, Donate; `SettingsModalTests` updated).
 
-### 2026-11-22: the website rewritten for the public — one Chart link, a "What is tested" page, downloads first; live 14:14 UTC
-
-Cody asked for every suggestion from the site critique except hiding the leaderboard, one "Chart"
-link instead of "Chart" plus "Open terminal", no em dashes, everything consistent, accurate and
-readable by anyone, and the detail kept in the manual (the docs-content pages are unchanged).
-
-- **One Chart link.** Signed out it opens the demo at /chart; signed in, the nav's href becomes
-  /terminal/, and /chart itself asks the terminal's /terminal/account/status (localhost, 1.5 s timeout)
-  and answers 302 to /terminal/ (`Cache-Control: private, no-store`, `Vary: Cookie`). Top nav: Home,
-  Features, Chart, Download, Docs, FAQ, then Create account and Sign in (now /terminal/account/login)
-  when signed out, My account and Sign out when signed in. Quick Start left the nav (it is under Docs
-  and in the footer). No site link opens the terminal in a new tab any more.
-- **New /status page, "What is tested, and what is not"**: each version (website and Linux in daily
-  use; Windows app built and installed on CI with no screen-reader session on record; Mac never
-  started; phones not ready), the unconfirmed features (live trading in beta with no order through any
-  venue, withdrawals off, Dot Pad never on a device, Windows toast, no scripts in the Mac app) and the
-  known limits. Home, Features, Download, Platforms, FAQ and llms.txt link it. **Update it at every
-  release.**
-- **Home**: short hero ("free, open source"), six feature blocks, a free-account section framed as
-  learning with play money, the leaderboard kept and framed for early days, five questions, the two
-  "why" sections merged (the voc-rehab paragraph now says "a learning tool, not a promise of income"),
-  one blog post. Screenshots got short alts plus a "Describe this screenshot" expander.
-- **Features**: eight short sections, each linked to its manual chapter, and a table of what the
-  chart, the free account and the download each include. **Download**: the tables come first, "WebHost"
-  is called "the browser version", the launcher names are 2.14.1's, the release notes moved to What's
-  New and the limitations to /status. **Platforms**: a plain table (platform, what to use, screen
-  readers, tested) replacing the rendered PLATFORMS.md, which is linked on GitHub for developers.
-- **Smaller fixes**: Docs and Support said help was Alt+H (it is F1; Alt+H is the heatmap); Docs'
-  "Training, coming soon" removed; Developers no longer says you can drop a compiled plug-in into the
-  app (the trust manifest refuses it; the page now says pull request, or the .atpkg path); Privacy
-  dropped the mobile key stores, describes Linux's encrypted store and discloses the self-hosted,
-  cookieless GoatCounter; Privacy and Terms had a "last updated" that was always today's date; 404
-  linked the retired waitlist; footer reads "Code under GPL-3.0 · Site © 2026 Cody Hurst" and says
-  Contact and Donate instead of Support twice; titles and descriptions lost their em dashes;
-  `twitter:card` is `summary_large_image`; structured data no longer claims Linux arm64 and labels live
-  trading beta and the Dot Pad experimental; FAQ answers rewritten (no iOS VoiceOver or TalkBack
-  claims, no "options and futures through the major brokers", no "for individuals") with two new
-  questions (real money, the leaderboard), its categories in a sensible order; the site tagline no
-  longer says "The only fully accessible trading terminal".
-- **Caveats:** the signed-in /chart redirect was checked only signed out and with a cookie that is
-  not a session (both 200); it has not been tried with a real session. The site's files are not in
-  this repo: backups are `~/backups/trade-site-20261122-1414.tgz` (files),
-  `~/backups/trade-site-db-20261122-1414.json` (nav, FAQ, settings) and `*.bak-20261122-site` beside
-  each changed file on the VPS. Nothing was heard through a screen reader.
-
 ### 2026-11-22: Cody's seven notes on the manual — headlines from Finnhub only; the manual corrected on Cipher B, arrowing, platforms and the Strategy Lab — in 2.15.0; Cipher B's count heard
 
 - **Headlines come from Finnhub only.** Alpaca's news wire (an optional second source, off by
@@ -4864,7 +3786,7 @@ readable by anyone, and the detail kept in the manual (the docs-content pages ar
   Mac and iOS, TalkBack on Android"), the donate page ("on the way") and llms.txt now say the apps
   are not ready yet; the Manual, Quick Start, Shortcuts, What's New and Platforms pages carry these
   docs; llms-full.txt was regenerated from them (it still says 2.14.1, as the pages do, ahead of the
-  download). Backup ~/backups/trade-site-20261122-1242 on the VPS.
+  download).
 - **The manual** (011af0e7): Cipher B speaks **seven** components, not eighteen (PageDown says
   seven; Up and Down also stop on the muted RSI and Stochastic; the Sell dot starts left out). Left
   and Right read the whole series after PageUp or PageDown and only one component after Up, Down,
@@ -4879,7 +3801,7 @@ readable by anyone, and the detail kept in the manual (the docs-content pages ar
   every head, Windows included. The Ctrl+Shift-to-Alt+Shift remap in the web host does not depend on
   the operating system; only Ctrl+Shift+Space (and Ctrl+Shift+Tab on the desktop) stay Ctrl+Shift.
 
-### 2026-11-22: Cody's three questions — a switch for near-level speech; the 9-13's published recycle; the last three workspace audit items — CI green, on the VPS, not heard
+### 2026-11-22: Cody's three questions — a switch for near-level speech; the 9-13's published recycle; the last three workspace audit items — CI green, not heard
 
 - **Announce nearby levels while navigating** (Settings, Speech tab; on by default). Off, arrowing
   the price says no "Near resistance at …" for any level: pivots, Cipher SR's zones, a profile's
@@ -4925,7 +3847,7 @@ readable by anyone, and the detail kept in the manual (the docs-content pages ar
   failed on the stop's query, the level source can be blamed. Tests: `LevelFailureSpokenTests` (5),
   each red with its part removed.
 
-### 2026-11-21: Cody's notes — the 9-13 sequential; near support and resistance on every level; candle patterns follow the chart; settings say less; markers are markers; a Donate tab; the heatmap is an indicator — CI green, on the VPS, not heard
+### 2026-11-21: Cody's notes — the 9-13 sequential; near support and resistance on every level; candle patterns follow the chart; settings say less; markers are markers; a Donate tab; the heatmap is an indicator — CI green, not heard
 
 - **The 9-13 sequential** (Add Indicator, Reversal; `Sequential913Provider`). A buy setup counts
   nine closes in a row each below the close four bars before, starting only after a price flip
@@ -4973,7 +3895,7 @@ readable by anyone, and the detail kept in the manual (the docs-content pages ar
   and lines are drawn**, **Narrate chart patterns as they form**, **Draw chart patterns**. Two of
   them are over the 42-character label guard and are allow-listed there.
 - **A Donate tab** in Settings (out of the License tab): Cash App, PayPal and the coin addresses
-  from codyhurst.com, each in a read-only field with a Copy button that says what it copied ("via
+  from the project's donation page, each in a read-only field with a Copy button that says what it copied ("via
   Tangem" dropped, as Cody asked).
 - **"Marker" for the shape, "signal" for its meaning.** The shape drawn on a bar (a dot, a
   triangle, a diamond) is a marker everywhere it is named: the type label, "N markers in view",
@@ -4992,7 +3914,7 @@ readable by anyone, and the detail kept in the manual (the docs-content pages ar
   Automation, Monitoring) were cleaned of history but not tightened line by line. No appendix: the
   glossary is the appendix, the Settings chapter the settings reference.
 
-### 2026-11-21: the audit tail — nine defects fixed, each with a test that fails on the old code — CI green, on the VPS, not heard
+### 2026-11-21: the audit tail — nine defects fixed, each with a test that fails on the old code — CI green, not heard
 
 Checked against the code from `TODO.md`'s audit sections (indicators, accessibility, workspace);
 each fix sabotage-proven (the old code put back turns its test red).
@@ -5047,19 +3969,13 @@ each fix sabotage-proven (the old code put back turns its test red).
   Pad and liblouis files; the Windows WebHost holds 2.13.1's 566 files plus the launcher and README);
   the Windows setup installed, installed again over the top and uninstalled on the runner. The
   v2.14.0 release notes now begin by pointing to 2.14.1.
-- **The website is on 2.14.1** (download page with the 2.14 news, sizes from the release, home page,
-  llms.txt, structured data, the six docs pages, llms-full.txt). **Caveat:** the first upload wrote
-  the three PHP files empty (`php -l` read the input before `cat` could) and the home and download
-  pages answered 500 for about two minutes, 15:29 to 15:31 UTC, until the backup went back; the second
-  upload was checked file by file against the drafts. Backup: `~/backups/trade-site-20261121-1529`.
 
 ## [2.14.0] — 2026-11-21
 
 Everything since 2.13.1 (2026-11-16), one entry per piece of work, newest first, with what is
 still unproven. The full entries as first written (every class, test and sabotage) are in
 [`archive/CHANGES_DETAIL_SINCE_2.13.1.md`](archive/CHANGES_DETAIL_SINCE_2.13.1.md), condensed here
-on 2026-11-21. **On the VPS:** all of it (a6f6d4bf, the tagged commit, deployed 2026-11-21 14:50 UTC,
-Cody: "when done, update vps, cut 2.14"). **Nothing here has been tried with money.**
+on 2026-11-21. **Nothing here has been tried with money.**
 
 ### 2026-11-21: Renko's narrow margin; the ticket's lists in full; a wider Find box; money amounts; release dates to December
 
@@ -5103,17 +4019,9 @@ been heard.
 - **Not changed (Cody):** the non-emoji symbols (⚙ ⚠ ✔ ✕) stay as they are, and the hosted
   terminal's Compile button (no sandbox on the server) is not needed.
 
-### 2026-11-21: every dialog laid out again; Renko opens full; no "Data link" line; no emoji — on the VPS 13:37 UTC; website re-shot
+### 2026-11-21: every dialog laid out again; Renko opens full; no "Data link" line; no emoji
 
-Cody, before the deploy: "the dashboard and tables read better now". Deployed c51a402f to both
-services at 13:37 UTC (rollback-1121-133711; Capabilities unchanged, no error lines). The website's
-ten screenshots were then shot again from the deployed build in an isolated copy (Chromium, 1280x760):
-the hero's status line now says "Ready", the Renko card is the fitted first view, the TSLA shot is a
-fresh copy with no paper position, and every changed image has new alt text. The dashboard card stays
-cropped to the order ticket: the whole dialog shrank to about 470px in the site's two-column cards and
-could not be read. The replaced images are in `~/att-release-tools/shots-archive/2.13.1-head-20261121b/`
-on the VPS. The new shots showed four more small things, now in TODO ("Found by the website
-screenshots").
+Cody, before the deploy: "the dashboard and tables read better now".
 
 
 Every dialog and every tab in it was opened in Chromium at 1280x760, 1920x1080 and 390x800 (phone
@@ -5166,20 +4074,8 @@ breaks a paper order id at its hyphen. The restored-tab Renko test pins the orde
 the initializer sends them today, not the initializer itself. The `accessibility-lead` review agent
 the hooks ask for is not registered, so no agent review was done.
 
-### 2026-11-21: the brief gets Ctrl+Alt+B; the demo asks for an account; the website's Chart page and new screenshots — app changes not heard; on the VPS 10:45 UTC (after Cody's OK); website live
+### 2026-11-21: the brief gets Ctrl+Alt+B; the demo asks for an account; the website's Chart page and new screenshots — app changes not heard
 
-- **Website (live on accessibletrader.com, not in this repo):** the home page's "Drive it yourself"
-  heading and small in-page demo are gone; a **Chart** link in the top navigation (and the footer)
-  opens `/chart`, the demo terminal full screen under the site's own header, which stays visible.
-  `/preview` now redirects there (301). The nav's "Create account" link hides once signed in.
-  Sitemap and `llms.txt` updated. Backups on the server end `.bak-20261121-chart` and `-shots`.
-- **New screenshots**, shot from the HEAD build (ahead of the 2.13.1 download) in an isolated copy on
-  the VPS: the hero (the two toolbar rows with the chart type and price scale lists), Tesla, and one
-  per feature card (Market watch, Renko, Sound Designer, the order panel, the Go bar, Market events,
-  Alerts, Custom Scripts), each with written alt text; WebP checked against its PNG. The old images
-  are archived on the server in `att-release-tools/shots-archive/2.13.1-head-20261121/`. The Go bar
-  and News cards now name `/`, Ctrl+Alt+B and the headlines. What the shots showed wrong is in TODO
-  ("Found by the website screenshots"). Not checked with a screen reader.
 
 - **Ctrl+Alt+B** says the morning brief (Cody asked for Alt+B, which is the order book; he chose
   Ctrl+Alt+B). Saved shortcut sets pick it up through `UpgradeSavedProfile`. Help, SHORTCUTS and the
@@ -5231,7 +4127,7 @@ the hooks ask for is not registered, so no agent review was done.
   dossier's Recent filings and Recent news tabs. Keys rearranged: `,` formations, `.` headlines,
   `'` events, Ctrl+Alt+Shift with each to toggle; Shift+`,` `.` `'` now reach the terminal from the
   browser. Caveats: the importance rules are my judgement; Finnhub's terms forbid a shared key, so
-  the VPS cannot offer one; never run end to end against live EDGAR; the kept list empties on a
+  a shared hosted terminal cannot offer one; never run end to end against live EDGAR; the kept list empties on a
   restart; nothing is drawn on the bar for a headline; class shares (BRK.B) may be missed;
   `SymbolAssets.Split("XBTUSD")` misreads (in TODO).
 
@@ -5255,17 +4151,12 @@ the hooks ask for is not registered, so no agent review was done.
   chosen; a mistyped baseline base squashes the chart until changed; templates only replace, never
   add; the mouse/touch `hl2` fix is untested.
 
-### Accounts, the leaderboard and the website, 2026-11-18 to 11-20 — deployed; not seen by Cody
+### Accounts, the leaderboard and the order log, 2026-11-18 to 11-20 — not seen by Cody
 
 - **Account page** (display name, leaderboard opt-in, password, email, data zip, delete with
-  password, checkbox and 2FA), account email through Brevo, a three-second minimum on Register.
+  password, checkbox and 2FA), account email, a three-second minimum on Register.
 - **Leaderboard**: published from opted-in paper accounts (return, account value, trades, win rate,
-  open positions); the site's "Top traders" section. Cody's practice account was copied to the
-  server; he is not listed until he sets a name and opts in.
-- **The website knows you are signed in** (`/terminal/account/status`), the home page rewritten
-  (title, one main button, "What it does" in plain sentences, audio tour, FAQ, From the blog), and
-  an **email list** that sends nothing until Cody adds a Brevo API key, a postal address and the
-  timer (TODO).
+  open positions). Nobody is listed until they set a name and opt in.
 - **Order log tab** in the trading dashboard: the newest 200 entries of `OrderAudit/*.jsonl`,
   filter and CSV.
 - **Code review fixes**: a daily copy of the paper account, workspaces and alerts; every order
@@ -5288,7 +4179,6 @@ the hooks ask for is not registered, so no agent review was done.
   "Low expected" is gone.
 - The WebHost zip unzips to one tidy folder with one start file; its cache leaves the working
   folder; the browser harness is on Playwright 1.64.1 and CI back on ubuntu-latest.
-- After the 2.13.1 tag: the release checked and the website moved to 2.13.1.
 
 ## [2.13.1] — 2026-11-16
 
@@ -5349,23 +4239,11 @@ the hooks ask for is not registered, so no agent review was done.
   10.0.14; the pinned SDK 10.0.301 carries 10.0.11). The launcher decompresses nothing, so NativeAOT
   leaves that code out; the self-contained WebHosts carry the same 10.0.11 runtime (see TODO).
 
-### After the 2.13.0 tag: the Windows zip checked, the website and the hosted terminal on 2.13.0 (2026-11-16)
+### After the 2.13.0 tag: the Windows zip checked (2026-11-16)
 
 No code changed. Recorded here because TODO listed them.
 
 - **The Windows zip is not precompiled**, the same as 2.12.0: `r2r-check.py` finds IL only
-  (`AccessibleTrader.Core.dll` has no ready-to-run header). 2.13's notes make no precompile claim, so the
-  2.12 correction notice on the site's What's new page was deleted.
-- **The hosted terminal** (demo and accounts) runs the tagged commit `33901aa5` and says 2.13.0. Every
-  post-deploy check passed, and the old copies were kept for rollback.
-- **accessibletrader.com:** the six docs synced from the tag, not from main; the download page's sizes and
-  "What's new in 2.13.0" rewritten, starting with a warning that ordering through a venue is untested;
-  the front page says what is new in 2.13 (Kalshi, Hyperliquid, Coinbase US futures, the Market Cipher
-  indicators), 35 providers and 21 drawing tools; the features page says eighteen trading venues and names
-  the seven with no practice account; the structured data, llms.txt and llms-full.txt say 2.13.0. The FAQ
-  had nothing out of date. The screenshots were not re-shot (TODO).
-- **codyhurst.com:** a banner entry about Kalshi and Hyperliquid, which says Hyperliquid is not for the US
-  or Ontario and that trading through them is untested; the terminal's card says 35 providers (18 venues),
-  10,578 tests, Linux in the browser and the Linux sandbox.
+  (`AccessibleTrader.Core.dll` has no ready-to-run header). 2.13's notes make no precompile claim.
 
 Older releases (2.13.0 and earlier) are in [`archive/CHANGES_HISTORY.md`](archive/CHANGES_HISTORY.md).

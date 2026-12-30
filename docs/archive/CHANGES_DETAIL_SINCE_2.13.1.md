@@ -6,7 +6,7 @@ The `## [Unreleased]` section of `docs/CHANGES.md` as it stood on 2026-11-21, be
 
 ## Unreleased, 2026-11-16 to 2026-11-21
 
-### The morning brief (stage 5c), 2026-11-20 — not heard, not on the VPS
+### The morning brief (stage 5c), 2026-11-20 — not heard, not on the website
 
 - **Go bar `BRIEF`** (`SystemCommand.MorningBrief`, aliases "brief", "morning brief", "briefing";
   dispatcher case beside `WhatChanged`; **Ctrl+Alt+B** added 2026-11-21 at Cody's ask, Alt+B
@@ -26,7 +26,7 @@ The `## [Unreleased]` section of `docs/CHANGES.md` as it stood on 2026-11-21, be
   `Phase5KeyboardScopeTests` and `GoBarRegistryTests`. Sabotages listed in the commit.
 - **Caveats:** not heard; events-off fallback to important only is my choice.
 
-### Alt+U: position profit and loss since you left (stage 5c), 2026-11-20 — not heard, not on the VPS
+### Alt+U: position profit and loss since you left (stage 5c), 2026-11-20 — not heard, not on the website
 
 - **The away mark keeps the open positions** (`ChangeLogCatchUpService.SetLastPresentAsync` writes
   the mark, then reads `IHeldPositionsReader` without the caller waiting, 30 s limit, into
@@ -42,7 +42,7 @@ The `## [Unreleased]` section of `docs/CHANGES.md` as it stood on 2026-11-21, be
 - **Caveats:** no currency named; the desktop loses the positions (not the mark) if it exits
   within the read; not heard; not tried against a live venue.
 
-### Alt+U: unusual moves and signals on watched charts (stage 5c), 2026-11-20 — not heard, not on the VPS
+### Alt+U: unusual moves and signals on watched charts (stage 5c), 2026-11-20 — not heard, not on the website
 
 - **Unusual moves** (`UnusualMoveRules`, `ChangeLogCategory.Unusual`): at a bar close, the closed
   bar's close-to-close move against the median size of the 46 moves before it on the same chart;
@@ -66,7 +66,7 @@ The `## [Unreleased]` section of `docs/CHANGES.md` as it stood on 2026-11-21, be
 - **Caveats:** the 46 / 5x numbers are not tuned on data; the focused chart's ladder and chart
   formations are not recorded; a poll gap longer than the fetch restarts the monitor's history.
 
-### The market pulse on the Dot Pad's strip, and Ctrl+Alt+P for its detail, 2026-11-20 — not felt or heard, not on the VPS
+### The market pulse on the Dot Pad's strip, and Ctrl+Alt+P for its detail, 2026-11-20 — not felt or heard, not on the website
 
 - **The braille line.** Each Alt+P reading also publishes `TactileStripMessageEvent` with
   `MarketPulseWording.BrailleLine`: "SPX +0.4, BTC -1.2, 10Y 4.31 +3bp, DXY 0.0, Gold +0.2 4m,
@@ -92,7 +92,7 @@ The `## [Unreleased]` section of `docs/CHANGES.md` as it stood on 2026-11-21, be
   the cell count; an item from daily bars only says "daily bars only", not a time; held positions
   appended to the reading get the symbol as their short name.
 
-### Market events: the Fed rate from Kalshi, 2026-11-20 — not heard, not on the VPS
+### Market events: the Fed rate from Kalshi, 2026-11-20 — not heard, not on the website
 
 - **A "Fed rate" figure on Fed decisions** (`MarketEventFigureUnit.Rate`, always two decimals). Kalshi's
   KXFED ladder (FED before 2026; the ticker names the meeting's own month, unlike a release, which
@@ -122,7 +122,7 @@ The `## [Unreleased]` section of `docs/CHANGES.md` as it stood on 2026-11-21, be
   where Kalshi had a market (2022 on); unscheduled meetings get nothing; Kalshi's traders are not the
   fed funds futures the news quotes; about forty past meetings share the forty-a-pass backfill budget.
 
-### Market events stage 4b: company earnings on their own charts, 2026-11-20 — not heard, not on the VPS
+### Market events stage 4b: company earnings on their own charts, 2026-11-20 — not heard, not on the website
 
 Cody: "Last finish up the remaining bloomberg type items." Earnings were the first.
 
@@ -159,14 +159,14 @@ Cody: "Last finish up the remaining bloomberg type items." Earnings were the fir
 - **Tests:** `MarketEventEarningsTests` (parsing, building, placement, speech, the bar map's symbol
   filter and rebuild, the feed's reads, gating and retry, open stock tabs) and a live-notice theory.
   Twelve sabotages, each turned red: the EDGAR minute dropped, any 8-K counted as results, the UTC date used instead of New York's, the 100-day history window removed, an after-close report put on the first bar, the bar map not filtered by symbol, the map key ignoring the feed's version, live countdowns for every company, the session said twice, the earnings tick box ignored, no key waiting six hours, and the calendar dedupe dropped. The window sabotage first stayed green: the only late filing in the test was a 10-Q, which the form filter already drops. A real results 8-K 100+ days past every quarter was added, and it went red.
-- **Caveats:** not heard; not on the VPS; the app's own read has not run against the real Finnhub
+- **Caveats:** not heard; not on the website; the app's own read has not run against the real Finnhub
   (the shapes were checked live with Cody's key the same day); how soon Finnhub fills in the actuals
   after a report was not measured; Finnhub's calendar lists only the latest report and the coming
   ones, so a busy filer's older quarters may be missing (EDGAR's feed holds twenty filings); no
   countdowns for a coming report; dividends and splits not built; each user needs their own key
-  (Finnhub's terms allow no shared key, so the VPS cannot offer one as it does FRED).
+  (Finnhub's terms allow no shared key, so the hosted server cannot offer one as it does FRED).
 
-### Headlines on the bars, the NEWS list, the keys rearranged and Alpaca made optional, 2026-11-20 — not heard, not on the VPS
+### Headlines on the bars, the NEWS list, the keys rearranged and Alpaca made optional, 2026-11-20 — not heard, not on the website
 
 Cody: "finish the last headline items. for the keyboard shortcuts we may need to change them up
 because they're inconsistent … , and shift , should navigate chart patterns, . and shift . navigate
@@ -220,7 +220,7 @@ those settings".
 - **`SymbolAssets.Split` no longer reads XBTUSD as XB priced in TUSD.** The longest quote wins unless
   it leaves a base under three letters: XBT/USD, DOT/USD, BAT/USD; BTCFDUSD stays BTC/FDUSD and OPUSDT
   OP/USDT. Its callers include the sector hint and the COT lookup.
-- **Not done:** the Finnhub key cannot go on the VPS for everyone to share — Finnhub's terms forbid
+- **Not done:** the Finnhub key cannot go on the hosted server for everyone to share — Finnhub's terms forbid
   redistributing its data or sharing a key without its written approval (the hosted site's users can
   enter their own free key; EDGAR filings work for everyone with no key). Nothing is drawn on the bar
   for a headline yet (speech and the detail key only). The kept list is in memory: a restart empties
@@ -233,7 +233,7 @@ those settings".
   fallback handler answers these keys with or without the trap, so the test now pins what only the
   trap gives — the keydown cancelled, and slash working off the chart.
 
-### Headlines, stage 3: Finnhub news for stocks and coins, said once with Alpaca's, 2026-11-20 — not heard, not on the VPS
+### Headlines, stage 3: Finnhub news for stocks and coins, said once with Alpaca's, 2026-11-20 — not heard, not on the website
 
 Cody: "Do C finhub and then assess whether B is needed" (B being companies' press-release feeds),
 with the Finnhub key in his API-keys folder. The key was used read-only for news and was never
@@ -289,7 +289,7 @@ printed, logged or committed.
   with the Finnhub price data; Finnhub's general market news is not used; a class share (BRK.B) is
   asked by its own symbol, unchecked.
 
-### Headlines, stage 2 checked live: Alpaca's stories are fiscal.ai's, half-hourly, stocks only; importance retuned on 688 real headlines, 2026-11-20 — not heard, not on the VPS
+### Headlines, stage 2 checked live: Alpaca's stories are fiscal.ai's, half-hourly, stocks only; importance retuned on 688 real headlines, 2026-11-20 — not heard, not on the website
 
 Cody made a new Alpaca key pair ("try now"), then chose option A: "begin A now". The live pair was
 used read-only for news, never for orders, and its keys were never printed, logged or committed.
@@ -327,7 +327,7 @@ used read-only for news, never for orders, and its keys were never printed, logg
   has no secret, and the app's Alpaca slot also drives the Alpaca trading venue, so it wants the
   PAPER pair, never the live one.
 
-### Headlines, stage 2: the news wire (Alpaca/Benzinga), 2026-11-20 — not heard, not on the VPS (checked live the same evening: see the entry above)
+### Headlines, stage 2: the news wire (Alpaca/Benzinga), 2026-11-20 — not heard, not on the website (checked live the same evening: see the entry above)
 
 Cody: "ok start stage 2 with alpaca." Both Alpaca key pairs in his patches folder were refused
 (401) the same day, so this was built from Alpaca's documented message shapes and has never
@@ -371,7 +371,7 @@ connected; it does nothing until a working key is in API Keys.
   (waits for Finnhub); the Go bar news list is stage 2b. Found on the way, not fixed:
   `SymbolAssets.Split("XBTUSD")` reads XB in TUSD (in TODO).
 
-### Headlines, stage 1: a company's SEC filings said the minute they are public, 2026-11-20 — not yet heard by Cody, not on the VPS
+### Headlines, stage 1: a company's SEC filings said the minute they are public, 2026-11-20 — not yet heard by Cody, not on the website
 
 Cody: "start with EDGAR, then file the headlines plan in TODO ... edgar first step with headlines,
 yes." The whole plan (EDGAR, then Alpaca's Benzinga wire with Cody's key, then Finnhub; CryptoPanic
@@ -411,81 +411,6 @@ only if crypto proves thin, its credit in the manual and never spoken) is in
   shares such as BRK.B may be missed; nothing while the browser is closed (the same gap as market
   events); not heard by Cody; not deployed.
 
-### Website: an email list (sends nothing until Cody adds a Brevo API key) and two FAQ answers brought up to date, 2026-11-20 — not yet seen by Cody
-
-Cody: "fix the FAQ out of date questions", "add the email sign up box. I'll write, you send", "add the
-blog posts section" (the last was already live: "From the blog" at the foot of the home page, only
-posts tagged trading, Accessible Trade Terminal or Accessible Trader).
-
-**FAQ** (`faqs` table, rows backed up to `/home/debian/faqs.bak-20261120-stale.json`): "How much does
-it cost?" now says nothing, links the donate page and drops the old "pricing page" link (that URL
-redirects to Donate). "Where does my data go?" now lists what the free web account keeps (email, a
-one-way hash of the password, settings and sounds, workspaces, indicator templates, strategies, the
-paper record, and a display name and leaderboard place only if chosen) and mentions the email list.
-The /faq page's search-engine data follows the table, so it changed too. The macOS Keychain answer was
-right and is unchanged (the TODO note that said otherwise was my mistake, corrected).
-
-**Email list** (live site files, backups `*.bak-20261120-signup`):
-- The home page ends with "Get the news by email": one Email address field and a "Join the email list"
-  button (also on its own page, /subscribe; listed in the home page's "On this page" links). A hidden
-  field traps bots, the form needs the page's session token, and five signups an hour per network.
-- Double opt-in: the address is saved as pending and gets a confirmation email. Its link opens a page
-  with a Confirm button; only pressing it confirms (mail scanners open links, so a link alone must not
-  sign anyone up). Signing up an address already on the list sends nothing and shows the same page, so
-  the form cannot be used to find out who is on it. Unconfirmed addresses are deleted after 30 days.
-- Every list email carries an unsubscribe link (a page with an Unsubscribe button) and the headers mail
-  apps use for their own one-click Unsubscribe, which work without the button.
-- Sending is Brevo's HTTP API from PHP (`includes/mailer.php`), reading `BREVO_API_KEY` from the site's
-  env file. **The key is not there yet, so nothing is sent**: signups are kept as pending and the
-  after-signup page says the confirmation "will follow shortly".
-- Cody writes, I send: `/home/debian/att-mail/newsletter.php` takes a file whose first line is
-  `Subject: ...` followed by Markdown. `preview` writes the HTML, `test` sends one copy to Cody, `send`
-  is a dry run until `--confirm`. Each address is recorded per issue, so a send that stops (Brevo's
-  free plan allows 300 emails a day) carries on later without sending anyone a copy twice. `send`
-  refuses until a postal address is set (US law for list mail).
-- Privacy page: new bullets for the email list (including that Brevo delivers it) and the free web
-  account; its one-line summary now says "or set up in your free account".
-- Tables `mail_subscribers` and `mail_sends` (`sql/mail_list.sql` on the server).
-
-Checked: a staging copy on the server against a fake Brevo ran signup, the confirmation email's
-contents, repeat signups, confirm by GET (asks only) and POST, a newsletter dry run, send, re-send (no
-repeats), one-click unsubscribe, rejoining (new link), Brevo refusing (pending, sent later by
-`confirm-pending`), no key (nothing sent), bad address, missing session token, the bot trap and the
-rate limit. That run caught one bug, fixed: an issue's subject swallowed the body. Headless Chromium at
-1280 and 390 wide, light and dark: no sideways scroll, the bot field is skipped by Tab, a bad address
-comes back as an alert with the field marked invalid, no duplicate ids. The live site then took one
-test signup through Apache, opened its confirm link and one-click unsubscribed it (row deleted).
-Not done: a real email (no key), the 10-minute timer that sends owed confirmations (installing it
-needs sudo and was refused; unit files and steps in `/home/debian/att-mail/systemd/`).
-
-### Website home page: shorter intro, audio tour moved up, FAQ, From the blog, a line for VR counselors, 2026-11-20 — not yet seen by Cody
-
-Cody's answers to the "what would you add" list, installed on the live site (files in
-`/var/www/html/trade.codyhurst.com`, backups `*.bak-20261120-faq`; the old intro paragraph saved as
-`~/hero_lead.bak-20261120-faq.txt` on the server).
-- **The intro under the why line** (the `hero_lead` setting in the site database) is one sentence:
-  "A free, open-source trading terminal you run entirely by keyboard, and read through speech, sound or
-  braille." The old paragraph listed features "What it does" already covers.
-- **"Take the audio tour" and the live demo moved up** to straight after the page's contents list, so
-  hearing a chart comes before reading about it. The contents list follows the new order.
-- **"Questions people ask first"**: five questions above "Why financial literacy matters" (is it free;
-  does it ever hold my money; where are my exchange keys kept; which screen readers; do I need to know
-  how to trade), with a link to the full FAQ. Answers written from the code: the web account trades play
-  money only (real money is desktop-only), and the desktop app encrypts exchange keys on your own
-  computer. The plus and minus signs on every FAQ question (here and on /faq) are now hidden from
-  screen readers, which read them as part of the question before.
-- **"From the blog"**: up to three newest published posts from the blog's own database, ONLY those
-  tagged "trading", "Accessible Trade Terminal" or "Accessible Trader" (Cody: no unrelated posts). Today
-  that is two posts (16 November update, 12 August). The Market Cipher deep dive (18 November) has no
-  tags, so it is not shown. A post with no matching tag never appears; the section disappears, with its
-  contents link, if none match or the blog database cannot be read.
-- **"For vocational rehabilitation counselors"**: a short paragraph at the end of "Why financial
-  literacy matters" pointing them to the free account and the support page.
-- The section backgrounds alternate again after the move (the account section lost its grey; the
-  leaderboard and the blog have it).
-- Checked headless before installing and live after: desktop and phone, light and dark, no sideways
-  scroll, no page errors, no broken images, headings in order, no repeated ids, Enter opens a question.
-
 ## Leaderboard account value, Market Cipher off the home page, dark-mode button edge, Cody's paper history cleaned, 2026-11-20 — not yet seen by Cody
 
 - **Account value column** (Cody: "add the balance column to the table, yes"). The publisher writes
@@ -502,11 +427,8 @@ Cody's answers to the "what would you add" list, installed on the live site (fil
   them; the other pages were not changed.
 - **Dark mode main buttons** get a gold edge (`--brand-accent`) on every `btn--primary`, hover and
   focus included, so the navy button shows on the near-black page.
-- Site backups on the server: `*.bak-20261120-balance` beside `includes/home.php`,
-  `includes/leaderboard-section.php` and `style.css`. Checked headless before and live after: no
-  "cipher" left on the page, the column filled, light and dark, desktop and phone, no sideways scroll.
 - **Cody's hosted paper history cleaned** (Cody: the losing trades were a terminal bug, "they aren't
-  real trades anyway"). On the VPS, `users/49698e84…/paper_account.json`: the fills grouped into round
+  real trades anyway"). On the hosted server, `users/49698e84…/paper_account.json`: the fills grouped into round
   trips by the position returning to zero; the 10 trips that lost (11 losing closes, one trip closed in
   two halves: 21 fills) removed, the 4 winning trips (+10,995.44, +450.51, +268.35, +10.37; 9 fills)
   and the fill that opened today's short kept. Cash rebuilt as if the removed trips never happened:
@@ -518,69 +440,6 @@ Cody's answers to the "what would you add" list, installed on the live site (fil
   +11,724.67 realized, return about +28% (was 15 trades, 27% won, -968.06, about +15%). Cody expected
   "1 or 2" winners; there were 4. His desktop copy (`~/.local/share/AccessibleTrader/paper_account.json`)
   was NOT changed.
-
-## Website home page: one main button, the why line, one stat, "Top traders" leaderboard, 2026-11-20 — not yet seen by Cody
-
-Cody's answers to the advice on the site's call to action. On the server only (no git there); the
-drafts are in `strategy-lab-data/site-drafts/home-1120b/` beside `.orig` copies of what was live.
-
-- **One main button at the top.** "Start paper trading free — no download" goes straight to the
-  terminal's sign-up page (`/terminal/account/register`, new tab, said in hidden text like the site's
-  other terminal links). "Download the app" is the second button. "Try the live demo" is gone from the
-  top; the demo is still in "On this page" and its own section. Once the header's script hears the
-  browser is signed in, the main button becomes "Open the terminal" (the same `data-account-in/out`
-  swap the account section uses). `.btn` sets `display`, which beat `hidden` and would have shown both
-  buttons, so `.hero__cta [hidden]` hides them; checked headless, one button each way.
-- **The why line** right under the heading, in bold: "Read the same charts sighted traders read, and
-  trade from home on your own schedule. No interview, no commute, no employer deciding what you can do."
-  The heading and the longer description under it are unchanged (both come from the site settings in
-  the database, not the file).
-- **One stat under the buttons**: "Screen-reader users pull information from online charts 61% less
-  accurately than sighted users, and take 211% longer (ACM ASSETS 2021)", with a "Why it matters" link
-  to the full block, which stays where it was at the bottom.
-- **Leaderboard**: the heading is "Top traders: paper trading leaderboard" (Cody: add "top traders";
-  kept "paper trading" so nobody reads it as real money, and the site's one-word "leaderboard" and
-  sentence-case headings); "On this page" says "Top traders leaderboard". Signed-out readers get "Prove
-  your skill before you risk a cent. Create a free account, practice with the same $100,000 as
-  everyone else, and see where you rank." and a "Create your free account" button; the how-to-join
-  sentence now starts "To show your own results" so it reads right signed in too. The empty-board text
-  adds "and prove your skill before you risk a cent".
-- Checked headless before installing: signed out and signed in, desktop and phone, light and dark; no
-  sideways scroll at 390 px; the accessibility tree reads heading, why line, description, button,
-  Download, stat, then the platform lines. Checked again on the live page after installing; `/`,
-  `/download`, `/features` 200, PHP lint clean.
-- Backups on the server: `includes/home.php.bak-20261120-cta`,
-  `includes/leaderboard-section.php.bak-20261120-cta`, `style.css.bak-20261120-cta`.
-- Caveats: nobody sighted has looked at it. Not changed, both older than this: the dark-mode main
-  button is navy on near-black, and the leaderboard caption runs off a phone screen with its table
-  (TODO). The accessibility-lead agent the hooks ask for is not installed, so there was no agent review.
-
-## Website home page: new title, "What it does" in plain sentences, 2026-11-20 — not yet seen by Cody
-
-Cody's notes on accessibletrader.com, installed on the server (`layout.php`, `includes/home.php`,
-`style.css`; each backed up beside itself as `*.bak-20261120-whatitdoes`, drafts in
-`strategy-lab-data/site-drafts/home-1120/`):
-
-- The browser title reads "Accessible Trade Terminal — Making financial markets accessible for
-  everyone" (was "the only fully accessible trading platform").
-- "What it does" is eight cards of two or three plain sentences each, no bullets: Markets and
-  analytics; Charting and analysis; Feedback and accessibility; Live and paper trading; Bloomberg
-  Terminal style commands; News and fundamentals; Alerts and strategies (desktop notifications
-  included); Customization and extensibility (plug-ins, C# and Pine Script indicators, the developer
-  kit, sharing layouts, templates, sounds and strategies).
-- "Why financial literacy matters" moved from the top to just before "Why Accessible Trade Terminal
-  was needed"; the "On this page" list follows the new order.
-- On a phone the cards were 368 pixels wide on a 390-pixel screen, leaving 6 pixels on the right
-  against 16 on the left (the live page did this before today); they now shrink to fit, 16 each side.
-
-Checked headless at 1280 and 390 pixels wide (no sideways scroll, headings in order) and live after
-install (the title, all headings, and /features, /download, /quickstart, /developers still 200).
-
-Caveats: the site does not mention headlines, because the terminal has no headline feed (the
-calendar and the Alt+I dossier are what it has). Cody's note listed speech as a way to drive the
-terminal; it speaks but does not listen, so the card says keyboard or touchscreen in. "Prediction
-markets" was left out: Kalshi is in as perpetual futures, not event contracts. The audio tour is
-unchanged, as asked.
 
 ### Built charts compute their indicators on their own bars; falling wicks are red, 2026-11-20 — found in headless screenshots, not yet seen or heard by Cody
 
@@ -647,27 +506,6 @@ button out of the tab order with nothing said (DisabledButtonScanTests, red on b
 GatedButton: still reachable, read as unavailable, with "No orders recorded yet." or "No orders match
 the filter." read alongside.
 
-### The website knows you are signed in, 2026-11-20 — not yet seen or heard by Cody
-
-Cody, 2026-11-20: he signed in to the terminal, set a display name and joined the leaderboard,
-and accessibletrader.com still offered "Create your free account" as if he were a stranger — "that
-was confusing to me". The site is PHP and could not see the terminal's session. The terminal now
-answers `GET /terminal/account/status` with whether this browser is signed in and its display
-name (never the email; `no-store`; anonymous, so a stranger gets "signed out", not a login page;
-the account is looked up, so a deleted one reads as signed out). When signed in, the site's menu
-link "Sign in" reads "Open the terminal" and is followed by "My account" and "Sign out", and the
-front page's account section becomes "Your paper-trading account" with the same three. The
-site asks again whenever its tab comes back into view, so signing in or out in the terminal's tab
-shows without a reload, and says "You are now signed in" or "signed out" once when it changes.
-Tests: a stranger, signed in with and without a display name, the very next ask after signing
-out, and a deleted account holding its old cookie; sabotages (trust the cookie without the
-lookup, drop `no-store`, send the email, require sign-in) each turned them red. **Caveats:** the
-site files are not in this repository (live on the server, drafts in strategy-lab-data);
-"Sign out" opens the terminal's sign-out page in a new tab, which ends on the terminal's sign-in
-page rather than back on the site; with JavaScript off the menu always says "Sign in". Deployed
-and installed on the site 2026-11-20 13:47 UTC; the signed-out page was checked live in a headless
-browser (no script or security-policy errors), the signed-in page only against a stand-in answer.
-
 ### Code review fixes, 2026-11-20 — not yet seen or heard by Cody
 
 **The ATR trailing stop measures ATR the way the chart does.** Cody, 2026-11-20: "make them
@@ -725,33 +563,12 @@ Cody, 2026-11-20: "from the code review, start on each of the issues you found, 
 
 Caveats: strategies with an ATR-multiple stop will place it at a slightly different distance than before, so replayed results for them can move a little. The ATR trailing stop (`ManagedExitRules.AtrTrailStop`) is still a plain mean on purpose, because the backtester and live trading share it; changing it is a question for Cody (TODO). MEXC's and Tradier's addresses are fixed in code, so their call sites are covered through the shared helper's test, not a provider-level test; Kraken's is tested end to end. The journal test of "UTC off" can only tell the clocks apart on a computer not set to UTC: it does here (Central time), not on CI.
 
-### Cody's practice account copied to the hosted server, 2026-11-20 — not yet seen by Cody
-
-Cody, 2026-11-20: "Yes, copy my trade data including the open short from my open trade to the leader board."
-
-- **His local `paper_account.json` replaced the hosted one** (`/var/lib/accessible-trader-terminal/users/49698e84…/`), with no "imported" label: cash 22,072.93, short 1 BTC/USDT from 75,993.89, 31 fills. The old hosted file (cash 95,019.33, flat, 7 fills) is backed up as `/home/debian/paper_account.vps-bak-1120-120229.json`. Owner and mode kept (debian, 0600); the checksum matches the local copy.
-- **The hosted terminal was restarted** at 12:18 UTC so no account loaded before the copy could be written back over it. Active, no restarts, no error lines, login page 200, the file unchanged after.
-
-Caveats: he is not on the leaderboard yet. His account has no display name and the opt-in is off, and the publisher lists only accounts with both; the name is public, so it is his to choose on the Account page, not written into the login database by hand. Once he is listed, the website still shows the "be one of the first" invitation until 3 people are on the board.
-
-### Deployed to the hosted server with email and the leaderboard switched on, 2026-11-20 — not yet seen by Cody
-
-Server and website work only; no code changed in this entry.
-
-- **`171f3d18` deployed to both VPS services** at 11:14 UTC after CI was green on all three workflows. Gates held: the capability lines matched before and after, no restarts, no error lines, and the login page and demo answered. The `AccountProfileFields` migration (display name, leaderboard opt-in) ran on start.
-- **Email through Brevo is on.** `AccountEmail__User` joined `AccountEmail__Password` in the server's environment file (backed up first). One real password-reset email to Cody's own address was sent; the app logged it as sent at 11:15 UTC.
-- **The leaderboard is on.** `Leaderboard__OutputPath` points at `/var/lib/accessible-trader-public/leaderboard.json` (folder 0750, readable by the web server's group). The first file was written 30 seconds after start, with no rows: no one has opted in yet.
-- **The website section is live** on accessibletrader.com, after the free-account section, with a link in the contents list. Under three entries it shows the "be one of the first" invitation.
-
-Cody confirmed the test email the same day: it arrived, with no Brevo branding he could tell. The table with real rows has not been seen on the live page, only rendered from sample data. Cody's practice P&L is not copied to the server yet; that waits for his yes.
-
 ### Leaderboard shows open positions; two browser tests caught up with this batch, 2026-11-20 — not yet seen by Cody
 
 Cody, 2026-11-20: "if the user has an open position, make that visible in the leaderboard as well be it closed or open position."
 
 - **Each row lists the positions held now.** `PaperAccountStanding` gains `OpenPositions`: per held position its symbol, long or short, the amount, the entry price, the price it was valued at and the profit so far (money and percent of entry, before fees; a winning short is positive). With no price fetched the price and profit are null, "unknown", never zero, and the row is still flagged estimated as before. Zero-quantity rows are not positions. The published JSON carries them as `openPositions` (an empty list, not a missing field, when nothing is held).
 - **Holding a position is enough to be listed.** An opted-in account with no closed trade yet but an open position is now on the board (return counts the position at its price; trades 0, win rate none). An account that never traded is still left off.
-- **The website section** (`strategy-lab-data/site-drafts/leaderboard-section.php`, installed on the VPS by hand) gets an "Open positions" column: "Long 0.5 BTC/USDT from 60,000.00, now 62,000.00: +3.33% (+1,000.00 USD)", "price unavailable" when there is none, "none" when flat; a footnote says return counts open positions and the other columns count closed trades only. The account page hint and the user manual say open positions are shown.
 - **Browser harness, red on CI for d86f0851, fixed.** `RouteCatalogCompletenessTests` found five dialogs from this batch with no route: the Go bar (Alt+G, lands on its text box), the market event calendar (Alt+E and its toolbar button), Save and Apply indicator template (toolbar) are now routed, so every focus, Tab-trap, Escape and accessible-name theory runs on them; Brick settings is recorded as needing a built chart type. `CodysSavedSession_ResumesWithEveryIndicatorOnTheChart` expected the price series to be called "Candles", but that slot's chart is Heikin Ashi and the series is named after the chart type since 2026-11-19; it now expects "Heikin Ashi".
 
 Tests: `PaperAccountStandingTests` +2, `LeaderboardPublisherTests` +2. Four sabotages, all red: listing only accounts with a closed trade, a short's percent without its sign, an unknown profit published as zero, every side "long". The browser harness ran in full locally (Chromium 1248, muted): 274 passed, 1 skipped (the opt-in screen-reader probe), up from 246 because of the new routes.
@@ -2245,7 +2062,7 @@ should be mirrored visually and through sound and speech."*
   the chart each position was traded on, so a venue that is down makes that row stale rather
   than guessing. The website that renders the JSON is not in this repository; only the file is.
 
-### Account page, account email through Brevo, and a minimum fill time on Register, 2026-11-18
+### Account page, account email by SMTP, and a minimum fill time on Register, 2026-11-18
 
 - **A real account page at `/account/manage`**, reached from Settings → General → Account
   on the hosted build (and linked from Account security). Separate forms for display name,
@@ -2254,7 +2071,7 @@ should be mirrored visually and through sound and speech."*
   and unique regardless of case (a `COLLATE NOCASE` partial unique index on `AspNetUsers`,
   added by an EF migration after the initial Identity schema; old `auth.db` files gain the
   columns with leaderboard opt-in false). Empty clears the name and turns the opt-in off.
-- **Account email through Brevo SMTP.** A new `IAccountEmailSender` and
+- **Account email through SMTP.** A new `IAccountEmailSender` and
   `SmtpAccountEmailSender` (STARTTLS on 587, 20-second timeout, plain text) send
   password-reset links, change-email confirmation links to the new address, and
   "your password/email was changed" notices to the old one. Configured by the
@@ -2265,7 +2082,7 @@ should be mirrored visually and through sound and speech."*
   email per address per five minutes, and keeps the same neutral answer for known,
   unknown and throttled addresses. With no email service it keeps the old support-contact
   flow and owner push notice; `--reset-link` is unchanged. Links use the new
-  `Accounts:PublicBaseUrl` (default `https://accessibletrader.com/terminal`).
+  `Accounts:PublicBaseUrl` (default the project's hosted address).
 - **Changing an email needs two steps.** The confirmation link goes to the new address;
   GET shows a **Confirm the new address** button and changes nothing (link scanners), the
   POST changes the address and sign-in name, refreshes a signed-in session, and emails the
@@ -2296,7 +2113,7 @@ should be mirrored visually and through sound and speech."*
   nested inside another. Each fix has a test that was watched to fail with the bug put back.
 - **Caveats.** The leaderboard itself is not built; this release only stores the display
   name and the opt-in. The reset-email throttle is in memory, so a restart forgets the
-  five-minute window. Account email needs Brevo (or any SMTP relay) credentials; without
+  five-minute window. Account email needs SMTP relay credentials; without
   them the old admin-mediated reset is used. Registration does not yet require email
   confirmation.
 
@@ -2431,7 +2248,7 @@ other toolbar button does.
   last position read, which happens only around a notice, so until one has happened this session
   only open charts count as touching (Claude's review note).
 - **Fix found in review: the FRED feed broke hosted-accounts mode.** Stage 2 registered
-  `MarketEventFredFeed` as one-per-process, but in hosted-accounts mode (the VPS) the data-folder
+  `MarketEventFredFeed` as one-per-process, but in hosted-accounts mode (the hosted server) the data-folder
   service is per user, so the service container refused to start: 58 WebHost tests failed, and CI
   would have failed on the push. `AddHostedAccounts` now gives the feed the instance's own folders,
   as it already does for the encrypted key store; the key service is process-wide there anyway.
@@ -2712,7 +2529,7 @@ other toolbar button does.
 
 ### Signals say where they sit, by the number of a level; DBSI's Stoch RSI checked on log prices, 2026-11-17
 
-Not heard in the app; the VPS is not deployed.
+Not heard in the app; the hosted server is not deployed.
 
 - **What Cody asked:** say where every signal sits when "Say what signals look like" is on, for any
   indicator, against "a fixed value on the axis", not another part; then "use the number of the level".
@@ -2738,7 +2555,7 @@ Not heard in the app; the VPS is not deployed.
 
 ### Filled lines said as "area"; TradingView's Stoch RSI probe run, 2026-11-17
 
-Not heard in the app; the VPS is not deployed.
+Not heard in the app; the hosted server is not deployed.
 
 - **What Cody asked:** "I want the speech description to match what is drawn and have it change based
   on whether there is or is not a fill under the line ... if the waves are technically just filled
@@ -2767,7 +2584,7 @@ Not heard in the app; the VPS is not deployed.
 
 ### Line colour said where it changes, two-tone DBSI trend, Cipher A above the candle, 2026-11-17
 
-None of this has been seen or heard in the app, and the VPS is not deployed.
+None of this has been seen or heard in the app, and the hosted server is not deployed.
 
 - **What Cody asked (4):** "Sometimes I may hear 'faint green line' when I'm far away from a transition
   ... I should hear the description as I left and right arrow only when it transitions." The colour was
@@ -2811,7 +2628,7 @@ None of this has been seen or heard in the app, and the VPS is not deployed.
   the same as the last run on 24.04). It builds with no errors and no obsolete-API warnings.
 - **A test now checks the version is the same everywhere it is named** (`PlaywrightVersionPinTests`). A
   workflow line left at 1.55.0 turns it red (checked).
-- **The VPS** has build 1187 (1.55). It needs `npx playwright@1.64.1 install chromium` before its next
+- **The hosted server** has build 1187 (1.55). It needs `npx playwright@1.64.1 install chromium` before its next
   browser-harness run.
 
 ### Tidy WebHost downloads, 2026-11-17
@@ -2985,12 +2802,4 @@ None of this has been seen or heard in the app, and the VPS is not deployed.
   for byte, twice; Start menu entry; uninstall) and the payload check on all seven assets. The downloaded
   setup and zip match SHA256SUMS.txt; the zip's one top folder is `Accessible Trader 2.13.1`. Sizes: setup
   85.1 MB, zip 136.9 MB; the other five are the same size as 2.13.0's to 0.1 MB.
-- **accessibletrader.com:** the download page is on 2.13.1 with a row for the setup and one for the
-  portable zip, says what 2.13.1 changed and how to start the Windows app, and no longer calls the
-  desktop app "traditionally installed"; all eight download links answer 200. The home page's hero line,
-  llms.txt, the Quick Start, PLATFORMS and What's New pages (copied from the tag) and llms-full.txt
-  (regenerated) follow. The structured data reads 2.13.1 from What's New. Backup on the VPS:
-  `~/backups/trade-site-20261116-2131/`.
-- **Not changed:** the hosted terminal is still the 2.13.0 build (2.13.1 changes no app code), and
-  codyhurst.com's card names no version.
 

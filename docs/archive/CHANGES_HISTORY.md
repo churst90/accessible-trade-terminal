@@ -1501,7 +1501,7 @@ about what is now Cycle Position.
 - **Caveats**: none of it seen on screen or heard by Cody. Vertical lines and fib time zones are drawn as marks
   nobody has looked at; the 12-hour axis labels are wider, also not seen. An alert on a drawn level stays at its
   price if the drawing is moved (the confirmation says so); sloped lines are not offered. "This computer's time
-  zone" on the VPS is the server's zone; the hint names the zone id and offset. The mouse fix also moves the hover
+  zone" on the hosted server is the server's zone; the hint names the zone id and offset. The mouse fix also moves the hover
   readout and hairline at the chart's edges. Bars are named by their open, as TradingView labels them; a
   "speak the close time" option was not built. Found, not changed (money path): Shift+Enter for a quick-trade
   limit looks never to be forwarded by `keyboard.js`; unverified. The accessibility-lead agent is not registered
@@ -1531,7 +1531,7 @@ about what is now Cycle Position.
   anything, and the next poll, a minute later, tries again. One new bar is set aside at most twice. After
   that the list is believed: a quiet market can open a bar with no trades, and that bar is real. If the
   forming bar is still missing then, the close is noted and not announced, so the bar before it is never said
-  twice. The hosted monitor (VPS alerts) sets the same lists aside, as an empty list (skipped quietly), not a
+  twice. The hosted monitor (hosted server alerts) sets the same lists aside, as an empty list (skipped quietly), not a
   failed fetch (which reports a dead feed). Its price alerts compare the newest close with the one before, so
   the stale placeholder could have fired a false cross. That was not observed, only reasoned.
 - **Caveats**: a close that lands in the window is now said up to a minute later. The two shapes were seen
@@ -1569,7 +1569,7 @@ about what is now Cycle Position.
   local monitor's dead-feed count is now kept per chart (symbol and timeframe), and its report says
   "Background monitoring stopped for BTCUSDT 24m ... Alerts, bar closes and narration on this chart are not
   being watched." Every browser-closed path is fixed by this: bar closes, narration, alerts, and the hosted
-  monitor's alerts on the VPS.
+  monitor's alerts on the hosted server.
 - **Caveats**: the hosted monitor's dead-feed count is still per user and symbol. The poll loop passing the
   timeframe to the per-chart count is not covered by a test, only the count itself. Not checked against a
   live Bitstamp poll yet: Cody's terminal runs the old build until it is restarted. The in-browser background
@@ -7648,7 +7648,7 @@ renderer on 2026-09-12.
 ### The packaging fixes did not reach the packages — v2.12.0 re-cut (2026-09-22)
 
 **This release was tagged, published, and then re-cut FOUR TIMES the same day — the payload gate refused the first three and nothing was published on any of them.** The first six assets were
-read off the GitHub release from the VPS — central directory over an HTTP range request, no
+read off the GitHub release from the hosted server — central directory over an HTTP range request, no
 downloading, no trusting the green run — and two of the release's headline claims were untrue of
 every one of them. Write-up in `patches/2026-09-22-PACKAGING-AUDIT-AND-HEALTHZ.md` §0 and
 `patches/HOSTED-DEPLOY-NOTES.md` §5t. **The tag and the zips were replaced; SHA256SUMS changed.**
@@ -7780,7 +7780,7 @@ by GitHub Actions, which had neither. **The fix landed on one machine and not on
 
 `BlazorSpeechManager` constructed a real `NvdaControllerClient` on every platform, and that class
 probes by P/Invoking a Windows DLL and catching the failure. The manager is **scoped** — one per
-Blazor circuit, so one per *visitor* on a hosted head — so accessibletrader.com logged, at every
+Blazor circuit, so one per *visitor* on a hosted head — so the website logged, at every
 visitor, an instruction to copy `nvdaControllerClient64.dll` next to
 `AccessibleTrader.BlazorClient.exe`: advice about a Windows DLL and a Windows binary, given to a
 Linux server. `JawsApiClient` three lines above had been gated on `OperatingSystem.IsWindows()`
@@ -15874,7 +15874,7 @@ indicator's marker placement + label speech. 1796 → 1817.
 
 ### The hosted double-speech fix: explicit speech-output choice (2026-07-22)
 
-Cody's report: on accessibletrader.com in Chrome, everything spoke twice —
+Cody's report: on the website in Chrome, everything spoke twice —
 Orca reading the ARIA live region AND Google TTS via window.speechSynthesis.
 Browsers deliberately do not expose whether a screen reader is running
 (privacy), so detection is impossible; the fix is an explicit, accessible,
@@ -16678,7 +16678,7 @@ unchanged; note it stamps at report date, three days earlier than this provider.
 
 ### Branding: application logo everywhere (2026-07-10)
 
-The green-and-gold medallion logo from accessibletrader.com is now the app's identity
+The green-and-gold medallion logo from the website is now the app's identity
 across every surface:
 
 - **App icon (MAUI)**: `Resources/AppIcon/` — flat brand-green background layer
@@ -16932,7 +16932,7 @@ fallback, replace-not-stack). Full suite 1314/1314.
 
 ### Touch input, web-first — Phase C of the finalization plan (2026-07-09)
 
-The web client (hosted terminal + public demo at accessibletrader.com, and the same
+The web client (hosted terminal + public demo at the website, and the same
 Blazor components inside the MAUI apps' WebView) now has a full touch layer. Same
 design rule as Phase B: every gesture lands in the same store state the keyboard
 navigates, so speech + sonification fire identically.

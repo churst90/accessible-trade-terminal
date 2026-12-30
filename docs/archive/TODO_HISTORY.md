@@ -170,7 +170,7 @@ Position" is the more complete one (code CYCLE_POSITION), now shown as **Cipher 
   have no texture, their extreme lines are not overbought/oversold lines, and Fear & Greed's line lost the
   tinge. (3) ANSWERED and built: no line keeps the brown tinge (MACD, Signal lines, Aroon, the price line),
   and the volume bed lost its brown tinge too, on the same rule (noise means a zone). Caveat: an indicator
-  default saved on the VPS with a texture other than the old defaults is kept as the user's choice.
+  default saved on the hosted server with a texture other than the old defaults is kept as the user's choice.
 
 - [ ] **Cipher B's Wave Gap and Money Flow: RSI's voice, zero-only jumps (2026-10-31, built, NOT heard; see CHANGES).**
   Cody to arrow both on a daily chart and say whether they now sound like RSI on each side of zero, and press
@@ -279,7 +279,7 @@ Position" is the more complete one (code CYCLE_POSITION), now shown as **Cipher 
   Caveats: translation letters follow the original's bar-midpoint rule only 82% on untuned blind charts
   (not decoded further); intraday dates past the last bar do not read holidays or clock changes; Cipher B's
   big green dot sits near 21% of daily lows but does not say a low will hold (no change made). Merged and
-  pushed 2026-10-28; deploying to the VPS waits for Cody's go-ahead.
+  pushed 2026-10-28; deploying to the hosted server waits for Cody's go-ahead.
 
 - [ ] **Cipher C, drawn and counted as the original does (2026-10-21 to 2026-10-28, built, NOT seen or heard;
   see CHANGES and `docs/CIPHER_C_DESIGN.md` sections 11 to 37).** Cipher C was rebuilt as a lookalike of the
@@ -466,7 +466,7 @@ Position" is the more complete one (code CYCLE_POSITION), now shown as **Cipher 
 >   Open, mine: the new bar's open is provisional on Bitstamp for its first seconds (the last close until
 >   the first trade), so it can still be a few dollars off; other venues were not polled.
 > - [x] **Browser closed: charts on a timeframe the venue lacks are watched again (2026-10-31, built; Cody
->   2026-11-01: "the 24 minute now reads when the browser is closed, works good"; deployed to the VPS).**
+>   2026-11-01: "the 24 minute now reads when the browser is closed, works good"; deployed to the hosted server).**
 >   Open, mine: the hosted monitor's dead-feed count is still per symbol.
 > - [ ] **Texture only in the extreme zones (2026-10-31, built, NOT heard; see CHANGES).** Cody to arrow Cipher B's
 >   waves on a daily chart: no texture inside ±53, a soft pink noise from ±53 to ±60, the same noise louder past
@@ -475,7 +475,7 @@ Position" is the more complete one (code CYCLE_POSITION), now shown as **Cipher 
 >   have no texture, their extreme lines are not overbought/oversold lines, and Fear & Greed's line lost the
 >   tinge. (3) ANSWERED and built: no line keeps the brown tinge (MACD, Signal lines, Aroon, the price line),
 >   and the volume bed lost its brown tinge too, on the same rule (noise means a zone). Caveat: an indicator
->   default saved on the VPS with a texture other than the old defaults is kept as the user's choice.
+>   default saved on the hosted server with a texture other than the old defaults is kept as the user's choice.
 > - [ ] **Cipher B's Wave Gap and Money Flow: RSI's voice, zero-only jumps (2026-10-31, built, NOT heard; see CHANGES).**
 >   Cody to arrow both on a daily chart and say whether they now sound like RSI on each side of zero, and press
 >   Ctrl+Left/Right on each: it should say "Zero line cross", never overbought or oversold. Question: they now
@@ -611,7 +611,7 @@ Position" is the more complete one (code CYCLE_POSITION), now shown as **Cipher 
 >     real low is mixed (blind daily 88.7 -> 88.3%, weekly 85.8 -> 84.9%); turn them on by default?
 >     That changes the lows the "Low is in" models were fitted on, so they would be refitted.
 >     Caveat: intraday dates past the last bar do not read holidays or clock changes.
->   - Merged to main and pushed (2026-10-28, Cody asked). Deploy to the VPS: Cody's go-ahead.
+>   - Merged to main and pushed (2026-10-28, Cody asked). Deploy to the hosted server: Cody's go-ahead.
 > - [ ] **Cipher C: "Yearly lows found from price" (2026-10-28, built, NOT seen; see CHANGES and
 >   CIPHER_C_DESIGN section 37).** Asked for by Cody so the yearly lows carry on after the original's
 >   hand-entered dates stop. Off by default: a tuned asset draws its dates, an untuned one none. On:
@@ -1027,7 +1027,7 @@ Position" is the more complete one (code CYCLE_POSITION), now shown as **Cipher 
     of 48 real ones; the hourly BTC 60 HA harvest (after cap4) will be a new held-out set. With the
     exact money flow (2026-10-24) the same settings still win: exact 31%, ±2 71.5%, false 17+ 3.
   - **Cipher DBSI's Q value, the bears' EMA(5)/EMA(11) cross, the hidden arm on off-run bars and the zt_c2 rules
-    (2026-10-29, all merged and pushed, VPS not deployed, NOT seen or heard; see
+    (2026-10-29, all merged and pushed, hosted server not deployed, NOT seen or heard; see
     CHANGES).** With all of them, the ten veto sets are 98.5% exact (95.4% before). The off Q bar's worth is
     4 − (slow stochastic + its last bar, latched at the Q start, over 18 bull / 80 bear). Bulls also lose 1 at K > 61
     rising ≤ 6.25, and a bull Q after a 1-2 bar run that followed a Q keeps the old Q's value. The near-zero bound is
@@ -2277,7 +2277,7 @@ The tests-that-should-exist list is now CLOSED — items 5, 6 and 7 went in on 2
 > succeeds in silence, and **the release is built by GitHub Actions, which had neither**. Green
 > run, published release, and two headline claims in WHATSNEW untrue of every asset: NVDA users
 > still got a silent chart, the Braille tab was still inert. Read off the published zips by
-> range request from the VPS — `patches/2026-09-22-PACKAGING-AUDIT-AND-HEALTHZ.md` §0 and
+> range request from the hosted server — `patches/2026-09-22-PACKAGING-AUDIT-AND-HEALTHZ.md` §0 and
 > `patches/HOSTED-DEPLOY-NOTES.md` §5t. My reply, with what each recommendation became, is
 > `patches/2026-09-22-PACKAGING-FIXED-REPLY.md`.
 >
@@ -6819,8 +6819,7 @@ The tests-that-should-exist list is now CLOSED — items 5, 6 and 7 went in on 2
 > first real signal; §6 of `patches/HOSTED-DEPLOY-NOTES.md`). What is still broken is the
 > EVIDENCE: `PrivateTmp=true` on the demo unit destroys every dump seconds after it is written
 > (§7b), and the terminal unit has no dump drop-in at all. **This box cannot reach the host**
-> (`trade.codyhurst.com` is not in `known_hosts`; BatchMode ssh fails on host-key
-> verification), so it is Cody who applies it, or who adds the host key and says so.
+> (the host key was not known to this machine, so ssh failed), so it is Cody who applies it, or who adds the host key and says so.
 > The ready-to-apply drop-in (option 1 of §7d, keeps `PrivateTmp`), for BOTH units:
 >
 > ```ini
@@ -8805,7 +8804,7 @@ The tests-that-should-exist list is now CLOSED — items 5, 6 and 7 went in on 2
 > `FetchOhlcvAsync` and `GetOrderBookAsync` with a 502-answering transport, asserting the same
 > rule; that would also subsume part of `ProviderSilentFailureTests`.
 >
-> **2. Binance is geo-blocked from the VPS — a PRODUCT decision, not a code fix.**
+> **2. Binance is geo-blocked from the hosted server — a PRODUCT decision, not a code fix.**
 > `GET https://api.binance.com/api/v3/ping` → **HTTP 451**, "Service unavailable from a restricted
 > location". The hosted terminal lists Binance in the provider dropdown where it can only ever
 > return nothing, while the same build works perfectly on a desktop in an eligible country. Either
@@ -11718,273 +11717,6 @@ account `<select>` defaulting to the focused chart's venue, populated from the P
   (`AttachProtectiveLegs` reachable twice for one entry — replace, not add, at the same trigger);
   the pre-`ResolveLedgerKeyAsync` `BTC/USD` vs `BTCUSDT` opposing pair needs a user-facing offer
   to net at a stated price — never a silent re-key of stored state.
-
----
-
-## Hosted deployment — notes back from the server (2026-08-24)
-
-Source: `patches/HOSTED-DEPLOY-NOTES.md`, written on the VPS that serves `trade.codyhurst.com`
-(`--demo` on :5145 under `/app/`, `--accounts` on :5150 under `/terminal/`). Each claim below was
-re-checked against this tree before being written down; where the note and the repo disagreed, the
-repo's state is what's recorded. The note was amended the same day after the server deployed `760c49be`
-— both hosted heads now run this branch's HEAD, so anything landing next ships to live users on the next
-deploy.
-
-**Triage rule worth keeping (note §1 + §5d).** Both hosted heads are `HostMode.Demo` / `HostMode.Hosted`,
-so `DemoPolicy` gates off live trading, broker keys, custom scripts, the AI analyst, strategies and
-background monitoring — the entire order-placement tier is desktop-impact only. But the *read* path is
-live for hosted users: `a50ab247`'s TwelveData wall-clock-as-UTC bug put every US intraday bar 4–5 hours
-out of session for signed-in users here, silently. So the useful split when triaging is **read path vs
-order path**, not provider tier vs UI tier: anything under `FetchOhlcvAsync`, timestamp parsing, symbol
-shaping or rate limiting is hosted-facing; anything under `PlaceOrderAsync` is not. Standing constraint,
-restated: never add a path — even behind a flag — that lets a hosted head hold real broker credentials
-or place a live order.
-
-- [x] **Guard the `ServerPublish` publish shape (note §2).** Done 2026-08-26 — and it had already
-  fired before the guard existed. `OutputType=WinExe` drops `_framework/blazor.web.js` from
-  `AccessibleTrader.WebHost.staticwebassets.endpoints.json` on **build**, not just publish, and on
-  **every platform** — the csproj's claim that "WinExe is a no-op on Linux/macOS" was false.
-  Measured on Linux: Debug 12 `_framework` routes, Release 0, Release `-p:ServerPublish=true` 12.
-  That is what took down the entire Chromium harness job on `b157e554` and `e7170b95`: no
-  `blazor.web.js` → no circuit → and since `App.razor` mounts the app tree with `prerender: false`,
-  no `#main-heading` and no element the harness looks for. All 45 tests that ran failed identically
-  at 30s each until GitHub killed the job at its 25-minute cap; because it was *cancelled* rather
-  than failed, the `if: failure()` artifact step never ran either, so no `.trx` survived.
-  **Fix:** the `WinExe` condition is now additionally gated on `IsOSPlatform('Windows')`. Every
-  shipping path already passes `ServerPublish=true` (release.yml for all RIDs, win-x64 included),
-  so the property had stopped protecting any artifact we ship and only caught the builds nobody
-  added the flag to — a developer's `dotnet build -c Release`, and `AccessibleTrader.BrowserTests`.
-  **Guard:** `WebHostStaticAssetManifestTests` reads the endpoints manifest the ordinary build
-  already copies next to the test assembly and asserts it names `_framework/blazor.web.js`. Neither
-  option sketched here was taken: scanning the csproj asserts the incantation rather than the
-  artifact and would have stayed green straight through this regression (the condition it looks for
-  was present and correct the whole time — it simply did not cover the configuration the harness
-  built), and a real publish costs minutes. Proven by sabotage: red under the old condition, green
-  after. Note the companion assertion for the scoped-CSS bundle did **not** go red under the same
-  sabotage — it is recorded in the test as an unproven invariant, not a working guard.
-- [x] **Boot the demo head in the integration harness (note §3).** The hosted head already runs under a
-  path base in tests — `WebHostIntegration.HostedFactory` sets `Accounts:Enabled`, `Program.cs` applies
-  `UsePathBase("/terminal")`, and every request in `WebHostHostedAccountsIntegrationTests` is prefixed,
-  which is why the `UseRouting`/405 bug was caught at all. The **demo** head is not covered:
-  `Program.cs:51` reads `--demo` from `args` only, and a `WebApplicationFactory` cannot pass args, so no
-  test can boot `/app/`. Add a `Demo:Enabled` configuration switch mirroring `Accounts:Enabled` (one
-  line, same shape), a `DemoFactory`, and port the server's acceptance checks into tests: `/app/` → 200,
-  login POST → 400 and never 405 on both prefixes, `_blazor/negotiate` POST → JSON on demo / 401 on
-  hosted pre-login.
-  **CLOSED 2026-09-05.** `Demo:Enabled` mirrors `Accounts:Enabled`; `WebHostIntegration.DemoFactory`
-  and `FullFactoryUnder(pathBase)`; `WebHostPathBaseIntegrationTests` covers `/app/` (shell 200,
-  `<base href="/app/">`, `_blazor/negotiate` 200 with a token), `/terminal/` (login POST 400 not
-  405; negotiate refused pre-login without 405) and a configured `PathBase` in Full mode. The
-  browser harness runs under `/terminal/` on every run. The "login POST → 400 on both prefixes"
-  half of this item was wrong for the demo head: no login page exists there and a POST that
-  matches nothing is a 405 by construction (GET-only static fallback), so the negotiate is the
-  demo's probe.
-- [x] **CA1416 ×2 in `SchwabOAuthService.cs:362` — real, and the "0 warnings on Linux" claim is currently
-  false (note §5a).** Confirmed by building the plugin here on 2026-08-23: `ProtectedData.Unprotect` and
-  `DataProtectionScope.CurrentUser`, 2 warnings, Build succeeded. The server re-verified it on a clean
-  `--no-incremental` Release build at `760c49be` — **third consecutive batch**, so it is not a stale
-  incremental artefact on either machine. `LegacyTokenFilePath()` returns null
-  off Windows and the caller returns early, but the analyzer can't see across the method boundary. Fix by
-  inlining `if (!OperatingSystem.IsWindows()) return;` into the legacy-migration block of
-  `LoadPersistedRefreshToken`, or extract that block and mark it `[SupportedOSPlatform("windows")]`.
-  **Not a pragma** — CA1416 is doing its job in a plugin that ships inside the Linux WebHost build.
-  **CLOSED in `fbfb96fb`**, and taken the way this item asked: real `OperatingSystem.IsWindows()`
-  guards inlined at `SchwabOAuthService.cs:310` and `:350`, no pragma, so CA1416 stays live for the
-  file. Re-verified on the deploy box 2026-08-28 with a clean Release build: 0 warnings.
-- [x] **Test helpers that locate a field by type instead of by name (note §5b).** `d4ebd2e8` fixed
-  `BrokerParityTests.Swap`; the pattern is still repo-wide. `ProviderFetchOhlcvTests.SwapHttpClient`
-  (and its `.Enrollment` partial), `ProviderSymbolNormalisationTests:283`, `OcoPairTests:146`,
-  `PostAuditRegressionTests:294`, plus the single-client ones (SecEdgar, FINRA, CFTC, Wikipedia) all take
-  `.First(f => f.FieldType == typeof(HttpClient))`. Three providers now declare two clients —
-  `TradierProvider` and `OandaProvider` (`_httpClient` + `_streamClient`), MEXC across `MexcProvider` and
-  `MexcRestApi` — so every green run rides CLR declaration order, one reorder away from swapping the
-  wrong client and **making a real API call from a test**. Fix: one shared helper that resolves by name
-  (`_httpClient` / `_http` / `_client`) and throws on ambiguity — `ProviderStreamAndSigningTests:359`
-  already filters by name, copy that — then a scan test that fails any test file doing a bare
-  `FieldType == typeof(HttpClient)` lookup. Widen the scan to any helper locating a handler or service by
-  position/type where the failure mode is an outbound call; that is the only recent defect class whose
-  worst case is a side effect rather than a wrong number.
-  **Update 2026-08-28 (note §5a, renumbered):** the one site whose worst case was an outbound call is
-  closed — `BrokerParityTests.Swap` now matches by name against the two spellings the broker plugins
-  use, with the reasoning in a comment above it. What is still open is exactly the repo-wide half above:
-  25 sites still do `FieldType == typeof(HttpClient)`, and no `*ScanTests` member covers the pattern.
-  **CLOSED 2026-09-05.** `AccessibleTrader.Tests/Fakes/HttpClientSwap.cs` — `ReplaceAll` (every
-  `HttpClient` field the object holds, base types included; throws on none) and `Single` (for the
-  disposal readers; throws unless exactly one). All 17 single-pick sites moved; the "replace all"
-  loops (Tradier, WindowHonesty, Truncation, SilentFailure) and the by-name `BrokerParityTests.Swap`
-  were already safe and are left as they are. `HttpClientSwapScanTests` scans every test file:
-  a paragraph that filters `typeof(HttpClient)` and then takes one match by `First`/`Single`/
-  `Last`/`ElementAt`/`[0]`/`break` without a `.Name` filter fails the build, and the classifier
-  is proven on four caught shapes and two allowed ones. Vacuity floor: ≥3 files must still
-  mention the type filter.
-- [ ] **`AudioEngine.RingBuffer<T>.Enqueue` is single-producer and now has FOUR producers (note §5b).**
-  Verified: `AudioEngine.cs:146` reads `_head` non-atomically, writes `_buffer[_head]`, then
-  `Volatile.Write`s the advance — textbook SPSC, no CAS, no lock. `_commandQueue`'s only writer is
-  `EnqueueCommand` (`AudioEngine.cs:366`), reached from `SetVoice`/`StopVoice`, and **four** paths now
-  call in from a **threadpool** thread via the same `Task.Delay(...).ContinueWith(..., TaskScheduler.Default)`
-  idiom — re-counted on the tree 2026-08-28: `CrossEarcon.cs:40`, `AudioSequencer.cs:328` (the
-  detuned-offset path, **new since this item was filed**), `NavigationSonifier.cs:351` and
-  `NavigationSonifier.cs:542`. Two of them landing together can both write the same slot and
-  both advance — one command lost, and the slot the consumer later reads may hold a stale command that
-  replays. Pre-existing; `760c49be` widened it rather than caused it. **Severity is low and should stay
-  labelled that way**: every index is masked, so no out-of-bounds and no corruption — the worst realistic
-  outcome is an earcon note that goes missing or doubles. (`_eventQueue` is fine: its only producer is the
-  audio thread.) Cheapest correct fix is a producer-side `lock` in `EnqueueCommand` — producers are not
-  real-time, and serialising them keeps the audio thread's `TryDequeue` lock-free and untouched. A CAS
-  loop on `_head` alone is **not** sufficient: reserving a slot before the item is written lets the
-  consumer read an unpublished entry, so that route needs per-slot sequence numbers. Whichever way it
-  goes, record the decision at the ring: the "HARD REAL-TIME: LOCK-FREE" comment reads as a single-writer
-  promise the code no longer keeps, and the drop telemetry doesn't count a command lost this way.
-- [x] **Surface `AuthPasswordResetRequested` instead of leaving it in a log (note §4c).** No SMTP exists;
-  `ForgotPassword` deliberately doesn't look the user up (that would rebuild the enumeration oracle in the
-  audit log) and just records the event for an admin to notice. One request has sat unactioned for ten
-  days. Give the admin a way to see it without reading journals: a `--pending-resets` CLI listing recent
-  events, and/or a push through the VAPID keys already provisioned. The note's second ask — document the
-  reset CLI — is **already done**: `docs/SERVER_SETUP.md` § "Password reset (admin-mediated — no mail
-  server)" carries `--accounts --reset-link <email>`, expiry, and the audit trail. Point the server there.
-  Note this compounds with `a535c744`: before that fix recovery codes could never redeem, so for a 2FA
-  user this admin path was the only way back in.
-  **CLOSED 2026-09-05 — the push half.** `OwnerPushResetRequestNotifier` (WebHost, Push) is
-  handed the request by `ForgotPassword` after the security event is recorded: Warning in the
-  journal (scrape-able by severity) and Web Push to the owner account's subscriptions through the
-  new `IWebPushSender` seam on `HostedWebPushSender`. Owner = `Accounts:OwnerEmail`, else
-  `ACCOUNTS_SEED_EMAIL`; unconfigured logs a second Warning saying the request was NOT pushed.
-  Fire-and-forget, never throws, so the neutral page is unchanged; the requested account is still
-  never looked up. Proven end to end through the real page with a recording sender
-  (`A_reset_request_is_pushed_to_the_owner_account_naming_the_requester_and_the_ip`). The
-  `--pending-resets` CLI listing was not built — the push is what the note asked for and the
-  security-event file remains the record.
-- [ ] **Process, not code: tell the server before the SDK band moves (note §4).** `global.json` pins
-  `10.0.301` with `rollForward: latestPatch`; that box has that SDK and no other, so narrowing to
-  `disable` or bumping to a band it lacks stops deploys dead. Same for `UseRazorSourceGenerator=false`,
-  which is load-bearing there right now. If a guard is wanted, asserting `global.json` keeps a non-`disable`
-  `rollForward` is a few lines.
-
-**New in the 2026-08-28 revision of the note** (the note was renumbered that day, so every `§5x`
-pointer above refers to the *old* lettering except where a line says otherwise; the four below use the
-new one). Each was re-checked against this tree before being written down.
-
-- [x] **The plugin allow-list still does no DNS check (note §5c) — the redirect half is closed, this
-  half is not.** Verified 2026-08-28: `WebHostPluginHttpClientFactory.cs:30` and
-  `MauiPluginHttpClientFactory.cs:40` both construct `new HttpClientHandler { AllowAutoRedirect = false }`,
-  so the 302-off-the-allow-list hole is shut in both heads. Neither sets a `ConnectCallback`, so the
-  allow-list still matches on the **name** and never on what the name resolves to: an allow-listed
-  hostname answering with `169.254.169.254` or an RFC1918 address is still connected to. The stronger
-  version already exists next door and is the thing to reuse —
-  `Core/Services/Alerts/OutboundNetworkGuard.cs` sets `AllowAutoRedirect = false` *and* a
-  `SocketsHttpHandler.ConnectCallback` that re-resolves and refuses private targets, which is also what
-  makes it DNS-rebinding-proof (it connects to the address it resolved). Severity is moderated on
-  purpose: plugins are trust-hashed (33 verified at boot), so the realistic case is a first-party
-  provider's upstream resolving somewhere unexpected, not attacker-supplied code. But the guard to copy
-  is thirty lines away, and the two factories are byte-identical in this respect so it is one fix twice.
-  **CLOSED 2026-09-05.** Exactly as filed: `OutboundNetworkGuard.CreateHandler(blockPrivateNetworks)`
-  is the shared inner handler — `AlertChannelHttpClient` and both plugin factories build on it.
-  The factories take `DemoPolicy` (injected on both heads; `BlockPrivateNetworkTargets` is true
-  off the desktop) and fail CLOSED with no policy. `PluginRedirectAllowListTests` proves it against
-  a real loopback `TcpListener`: with "localhost" ON the allow-list, Hosted throws "not on the
-  public internet" and the listener is never reached; Full reaches it (the desktop's IBKR Client
-  Portal case, which is why it is a policy and not always-on). The source scan now requires both
-  copies to call the shared handler and forbids a bare `HttpClientHandler` in either.
-- [x] **DONE 2026-08-28. `AccessibleTrader.BrowserTests` cannot run on the deployment box, and the defect is invisible on
-  CI (note §5e).** Fixed exactly as filed, and the filing was right about the mechanism: a `Listen`
-  call does not REPLACE a configured endpoint, it ADDS to it. `CreateHost` now overrides
-  `Kestrel:Endpoints:Http:Url` to port 0 with an in-memory configuration source appended after the
-  app's own, and `HarnessSmokeTests.The_harness_binds_exactly_one_port_and_it_is_not_the_demos`
-  asserts the bound-address SET. **Demonstrated both ways.** Before the fix the guard reported
-  `Kestrel bound 2 addresses: http://127.0.0.1:43315, http://localhost:5145`. With 5145 occupied by
-  another process, the sabotaged (old) factory failed with
-  `Failed to bind to address http://127.0.0.1:5145: address already in use` and the fixed one ran
-  the whole suite **129/129 green**. The guard is a plain `[Fact]`, not a `[BrowserFact]`, because
-  the fixture builds the host before it probes for Chromium — so the bind is measurable on a machine
-  with no browser at all, which is half the point.
-
-  The original filing, kept because it names the mechanism: `TerminalServerFactory.CreateHost` bound the Kestrel host with
-  `b.UseKestrel(o => o.Listen(IPAddress.Loopback, 0))` — port 0, as its comment says — but the builder
-  still reads `AccessibleTrader.WebHost/appsettings.json`, whose `Kestrel:Endpoints:Http:Url` is
-  `http://localhost:5145`. Kestrel binds **both**, so the host also takes 5145: the demo's port. On CI
-  nothing owns 5145 and the extra bind succeeds silently; on the box that serves the demo, all 128 cases
-  die with `Failed to bind to address http://127.0.0.1:5145: address already in use`. The server works
-  around it with `Kestrel__Endpoints__Http__Url=http://127.0.0.1:5199`, which is the tell. Fix is one
-  line in the factory — override the configured endpoint to port 0 rather than adding a second listener —
-  and it matters more than its size: this suite is now the only check that proves the deployed commit
-  *renders*, and right now it cannot be run on the machine that serves it. Guard it by asserting the
-  bound address set contains exactly one address and that it is not 5145; a test that merely checks
-  `RootUrl` is non-empty passes today.
-- [x] **DONE 2026-08-28. One `IsResistance(level, price)` chokepoint, before this is got wrong a third time (note §5f).**
-  `AccessibleTrader.Core/Services/Analysis/LevelPolarity.cs` — `IsResistance(level, referencePrice)`
-  plus a `Word()` helper. `NavigationFeedbackManager`, `AutoNarrationService` and
-  `DrawnHorizontalLevelProvider` all call it; `AutoNarrationService`'s name matching is gone.
-  `LevelPolarityScanTests` fails any narration-layer file that decides polarity by name matching or
-  by frequency, and fails any file that names a price and calls it support or resistance without
-  calling the chokepoint — **proved red three ways**: name matching restored, frequency restored, and
-  the chokepoint bypassed by an inline comparison that was still *correct* (that third one is why the
-  guard is a path check and not just a ban list). No allowlist, deliberately, and the docstring says
-  so: both historical bugs would have been allowlisted, because each looked local and reasonable at
-  its own call site.
-
-  **The trap, and it is the reason this took more than one line.** Applying the position rule
-  everywhere INVERTS the break announcement. A break is by definition the moment price crossed the
-  level, so at the instant of announcement the level is on the far side: judged against the current
-  close, every broken resistance becomes "support" and every broken support becomes "resistance" —
-  the same inversion the name-matching bug produced, arrived at from the opposite direction.
-  `ScanZoneLines` now keeps `_lastZoneClose` per zone line and judges a break against the close at
-  the last bar the level still existed on. **This is invisible in any test whose bars all close at
-  the same price**, which is exactly what the pre-existing zone tests did (every bar closed at 105),
-  so the new break tests move the close across the level. Sabotaging `breakRefClose` to
-  `currentClose` turns both of them red.
-
-  Also fixed on the way past: `ASupportLine_IsStillCalledSupport` was vacuous under the new rule —
-  it asserted a component *named* "Support Zone" is called support while placing it ABOVE the price.
-  Under the chokepoint that level is a ceiling and the correct answer is "resistance", so the test
-  now puts it below, and a new theory pins the sharp case directly: a component named
-  `Resistance Zone` sitting below price is announced as support.
-
-  The original filing: it is the recurrence that earned the item — the
-  `887e39c6`-era zone announcement decided support vs resistance by the component's **audio frequency**
-  (`if (freq >= 500f)`), so a level voiced for audibility rather than semantics was announced as the
-  opposite structural level; and `2b55e6fa`'s `AutoNarrationService` decided it by two literal
-  `Contains` calls, `"Resistance"` and `"resistance"`, so a component named `RESISTANCE_1` fell through
-  and its break was announced as *"Support at 61,200 broken."* Two different wrong proxies for the same
-  one-line invariant in three weeks, each fixed only at the site that was found. `grep -rn IsResistance`
-  over the tree returns one hit and it is a **test name** (`LevelProviderTests.cs:175`), so the
-  chokepoint genuinely does not exist. Make it exist — a level is resistance if it sits above the
-  current price and support if it sits below — make every announcer call it, and add a scan guard that
-  fails any speech/narration path deciding the polarity by name matching or by frequency. This is the
-  most consequential single word the app says: "near resistance at X" is a directional claim a trader
-  acts on.
-- [ ] **Run the integration suite a second time under a non-empty `PathBase` (note §3).** Re-checked
-  2026-08-28: `grep PathBase AccessibleTrader.Tests/WebHost/WebHostIntegrationHarness.cs` returns
-  nothing. **Both** hosted heads are served under a prefix (`/app/`, `/terminal/`) behind nginx — that
-  is not one configuration among several on that box, it is the only one — and `a535c744`'s 405 was a
-  prefix-only bug. `WebHostHostedAccountsIntegrationTests` does exercise `/terminal`, which is why that
-  one was caught; what is missing is the *class* closing. The harness boots the real `Program.cs`, so
-  parameterising it and running the whole suite twice would close every prefix-only bug at once. The
-  browser harness added since covers a prefix only for the routes it visits and is not a substitute.
-  Pairs naturally with the demo-head item above — same harness change, one more factory.
-
-**Answered — no work needed:**
-
-- **§5c, `OrderStatus.Triggered` removal vs persisted data: no risk, verified.** `OrderStatus` is never
-  serialized. `PaperTradingProvider`'s `PaperDto`/`OrderDto` store `Side` and `Type` as plain strings and
-  carry no status; `TradeFill` (`ITradingProvider.cs:112`) has no status member; the enum exists only in
-  the live `OrderUpdate` stream. Nothing round-trips it by name, so no desktop workspace, alert, or order
-  history can hold the old value and no upgrade across `bac57f49` can fail to deserialize.
-- **§7, the preserved 2.1.0 secret blobs: the migration neither rotated nor re-encrypted, so the archive
-  is redundant *for decryption*.** `WebHostSecureStorageService` protects with purpose
-  `AccessibleTrader.WebHost.SecureStorage.v1` under application name `AccessibleTrader.WebHost`; both
-  strings are unchanged since `04b49f1f`, and neither that file nor `Program.cs` changed at all between
-  `v2.1.0` and `v2.2.0`. The key ring has lived at `{dataRoot}/dp-keys` since `77dea731` (2026-06-27,
-  before 2.1.0). DataProtection payloads are non-deterministic — same value, same key, different bytes
-  every `Protect` — so identical SHA-256 filenames with different contents means *re-written*, not
-  *re-keyed*; and rotation retains superseded keys in the ring, decrypting by the key id embedded in each
-  payload. The 2.1.0 blobs are readable by the live ring as long as `dp-keys/` is intact, and if it isn't
-  the archive can't help either. Their contents are market-data API keys, re-enterable by hand. Keep the
-  54 KB only if the July security-event logs are wanted.
-- **§5e, `/opt/accessible-trader-demo-staging`:** nothing in the repo expects a third head — no config,
-  service, or doc references :5146. Safe to delete.
-- **§4b:** the `WebHostPathService(dataRoot)` pin and the keyless-provider curation
-  (`DemoPolicy.RestrictsData`, `ProviderForMarket`, `TwelveDataStarterSymbols`) are both current as
-  described. No action.
 
 ---
 
@@ -20589,7 +20321,7 @@ Full detail in `CHANGES.md` [1.6.0]. Suite 1593/1593.
   AlertsModal behind an "Advanced condition" toggle; evaluate via the strategy tree
   evaluator when set (~2-3d, spec in the 2026-07-14 alerts-symbol-routing spec).
 - [ ] **Auth: HaveIBeenPwned password validator** — k-anonymity range API,
-  fail-open, needs outbound-HTTPS egress confirmed from the VPS first (~0.5d).
+  fail-open, needs outbound-HTTPS egress confirmed from the hosted server first (~0.5d).
 - [x] **Auth: optional TOTP 2FA** DONE 2026-07-21 — /account/security hub +
   accessible enrollment (copyable grouped key primary, QR convenience) +
   LoginWith2fa/LoginWithRecovery + 10 single-use recovery codes + 6 audit kinds;
@@ -24300,40 +24032,6 @@ The agreed order, unchanged:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-### Cody to do: turn on the website's email list (filed 2026-11-20)
-
-The list is live at accessibletrader.com (the "Get the news by email" box on the home page) and saves
-signups, but sends nothing until these are done. Only Cody can do steps 1, 2 and 5; the rest I can do
-once he says so.
-
-1. **Make a Brevo API key.** Log in at app.brevo.com, open the menu under your name at the top right,
-   choose **SMTP & API**, then the **API keys** tab, then **Generate a new API key**. Name it
-   `accessibletrader-site`. Copy it straight away; Brevo shows it once. It starts `xkeysib-`. This is
-   NOT the SMTP key the terminal's password emails use.
-2. **Put the key on the server.** `ssh debian@codyhurst.com`, then open
-   `/home/cody/site_env/.env_trade_codyhurst_com` in nano (with `sudo` if it will not save) and add one
-   line at the end: `BREVO_API_KEY=` followed by the key, no quotes, no spaces. Save. No restart is
-   needed: the site reads that file on every page.
-3. **Check it took.** On the server: `php /home/debian/att-mail/newsletter.php status`. The line
-   `sending set up:` should now say `yes`. (It never prints the key.)
-4. **A postal address for the foot of list emails.** US law (CAN-SPAM) requires one in every list
-   email; a PO box or a mailbox service is fine. Tell me what to put and I store it in the site's
-   settings (`site_settings.mail_postal_address`). Until it is set, `send` refuses; signup
-   confirmations still go out without it.
-5. **Install the 10-minute timer** that sends confirmation emails (my install was refused by the
-   permission check because it needs sudo). On the server, run these three lines, or tell me I may:
-   `sudo cp /home/debian/att-mail/systemd/att-mail-confirm.* /etc/systemd/system/`, then
-   `sudo systemctl daemon-reload`, then `sudo systemctl enable --now att-mail-confirm.timer`.
-   Without it, signups wait until I run `newsletter.php confirm-pending` by hand.
-6. **Optional, in Brevo:** turn off open and click tracking for transactional email if you do not want
-   it (it rewrites links and adds a tracking pixel). I have not checked where Brevo keeps that switch
-   today, nor whether `accessibletrader.com` shows as an authenticated domain under **Senders, domains**;
-   the terminal's password emails arrived on 11-20, which suggests it is.
-7. **Tell me.** I run `confirm-pending` (anyone who signed up meanwhile gets their confirmation), send
-   you a test issue with `newsletter.php test`, and once you have read it in your inbox, your first real
-   issue goes out with `send ISSUE.md --confirm`. You write the issue as a Markdown file starting with
-   a `Subject: ...` line and a blank line.
-
 ### Code review findings left (2026-11-20)
 
 Cody, 2026-11-20: "start on each of the issues you found, in the best order or smallest to largest."
@@ -24363,83 +24061,31 @@ The review is in `strategy-lab-data/reviews/att-review-2026-11-20/`; what is fix
   three runs out of three, suite time unchanged (5 to 6.5 minutes). Watch for a repeat before changing the
   waits; if one test keeps showing up, that is the one to look at.
 
-### Website (accessibletrader.com), Cody's notes 2026-11-20
-
-The site's files live on the server (`/var/www/html/trade.codyhurst.com`), drafts in
-`strategy-lab-data/site-drafts/`; what was changed is in CHANGES.
-- [ ] **"Take the audio tour"** needs redoing to show the different kinds of data (Cody: "leave it
-  alone for now but flag for later").
-- [x] Title, "What it does" as eight plain-sentence sections, "Why financial literacy matters" moved
-  down by the story (2026-11-20, CHANGES).
-- [ ] **News headlines** for the News and fundamentals section: the terminal has the events calendar
-  and the asset dossier but no headline feed, so the site does not claim one.
-- [ ] **Speech input**: Cody's note lists speech as a way in; the terminal speaks but does not
-  listen, so the site says keyboard or touchscreen in, speech, sound or braille out.
-- [x] Cody's answers to the advice (2026-11-20): one main button at the top, the why line under the
-  heading, one stat line under the buttons, the leaderboard as a reason to sign up with the heading
-  "Top traders: paper trading leaderboard" (CHANGES). Skipped by Cody: replacing the feature list with
-  three steps (keep the list), testimonials and the YouTube video (coming later), a "coming soon" line
-  (not yet).
-- [ ] **Email list on the website**: BUILT and live 2026-11-20 (CHANGES), but it sends nothing yet.
-  **Step by step for Cody: "Cody to do: turn on the website's email list" at the top of this file.**
-  Waiting on Cody for: (1) a Brevo **API key** (Brevo > SMTP & API > API keys; not the SMTP key the
-  terminal uses) added by him to `/home/cody/site_env/.env_trade_codyhurst_com` as `BREVO_API_KEY=...`;
-  (2) a **postal address** for the foot of list emails (US CAN-SPAM; a PO box is fine), which goes in
-  `site_settings.mail_postal_address`; (3) yes to installing the 10-minute timer, which needs sudo
-  (`/home/debian/att-mail/systemd/INSTALL.txt`; my attempt was refused by the permission check). Until
-  the key is in, signups are saved as pending and get their confirmation email when the key arrives
-  (run `php /home/debian/att-mail/newsletter.php confirm-pending` if the timer is not installed). Not
-  checked: Brevo's sender and domain authentication for `noreply@accessibletrader.com` (the terminal's
-  password emails come from Brevo and arrived 11-20, so likely fine), and whether Brevo's open/click
-  tracking is on for transactional mail (Cody's choice; it is a Brevo setting).
-- [x] The full FAQ at /faq: two answers were out of date and are fixed (2026-11-20, CHANGES): the cost
-  answer pointed at a "pricing page" that now redirects to Donate, and "Where does my data go?" said the
-  web account keeps a login "and nothing more". **Correction:** this item first said the macOS
-  "Keychain" answer was stale too. It was not: the desktop app is MAUI and keeps keys through
-  `SecureStorage`, which is the Keychain on macOS and DPAPI on Windows, as the answer says.
-- [x] **Account value on the leaderboard** and the **gold edge on dark-mode main buttons**: Cody said
-  yes, built 2026-11-20 (CHANGES). Market Cipher taken off the home page (Cody: not to be advertised as
-  clones).
-- [ ] Phone: the leaderboard table's caption runs off the right edge with the table (scrolls with it;
-  true before 2026-11-20).
-
 ### Accounts, leaderboard and charting asks (Cody, 2026-11-18)
 
 Agreed order: the toolbar fixes (done 2026-11-18, CHANGES), then the account page, the leaderboard and
 the P&L seed, then market events stages 4 to 6, then the charting items below "as outlined". The accounts
-stay on the terminal's own ASP.NET Identity (not the PHP sites' logins): different registrable domains,
+stay on the terminal's own ASP.NET Identity (not the website's own logins): different registrable domains,
 and Identity already has 2FA, lockout and rate limits.
 
-- [x] **Email through Brevo (Cody chose it, 2026-11-18).** Free plan, 300 a day. The terminal writes
-  every email itself (password reset, confirm a new address, "your password/email was changed" sent to
-  the old address); Brevo only delivers. Cody: Brevo account, add `accessibletrader.com` under Senders,
-  Domains, copy its records into NameSilo (brevo-code TXT on @, `brevo1._domainkey` and
-  `brevo2._domainkey` CNAMEs, `_dmarc` TXT), make an SMTP key, and put it on the VPS. Sender
-  `no-reply@accessibletrader.com`; the domain has no mailbox, so say "do not reply". Check the first test
-  email for Brevo branding. Self-hosting was checked and NOT chosen: port 25 is open from the VPS
-  (Gmail answered), but a new IP's deliverability and the shared IP of every hosted site are the risk.
-  Done 2026-11-18: server side by Cody and Claude; this run wired the app
-  (`IAccountEmailSender`/`SmtpAccountEmailSender`, ForgotPassword, change-email confirm, notices).
-  Both settings went on the VPS 2026-11-20 and one real password-reset email was sent through Brevo
-  (the app logged it as sent). Cody, 2026-11-20: "Yes i did receive the password reset email. No
-  brevo branding that I could tell." Nothing left.
+- [x] **Account email (2026-11-18).** The terminal writes every email itself (password reset, confirm a new address, "your password/email was changed" sent to the old address) and an SMTP provider only delivers it. Done and tested with a real reset email on 2026-11-20.
 - [x] **Account page.** Display name, change password, change email (needs the email above), leaderboard
   opt-in (OFF by default), download my data (a zip of the user's folder), delete account; and a minimum
   fill time on the register form's honeypot. Built with its tests on 2026-11-18. **Left:** the
   leaderboard itself (next item) reading the stored display name and opt-in.
-- [x] **Leaderboard on the accessibletrader.com front page.** Per `~/ATT-ACCOUNTS-LEADERBOARD-SPEC.md` on
-  the VPS: a pure calculator, a publisher every 5 minutes writing `public/leaderboard.json` atomically,
+- [x] **Leaderboard on the the website front page.** Per `~/ATT-ACCOUNTS-LEADERBOARD-SPEC.md` on
+  the hosted server: a pure calculator, a publisher every 5 minutes writing `public/leaderboard.json` atomically,
   opt-in only, display names never emails, ranked by return %, "be the first" under 3 entries, a real
-  `<table>` with caption and column headers in the PHP page. Paper only (the hosted terminal is paper).
+  `<table>` with caption and column headers on the page. Paper only (the hosted terminal is paper).
   **Server side done 2026-11-18 (`CHANGES.md`):** lifetime stats, the calculator and the publisher.
   Open positions on every row, and an account listed once it holds one, done 2026-11-20 (Cody).
   Deployed 2026-11-20 with `Leaderboard__OutputPath` set; the first file was written (no one has
   opted in yet, so it is empty and the page shows "be the first").
-- [x] **Website leaderboard section (VPS PHP, Claude).** Render the published JSON on the
-  accessibletrader.com front page: a real `<table>` with a caption and column headers, "be the first"
+- [x] **Website leaderboard section.** Render the published JSON on the
+  the front page: a real `<table>` with a caption and column headers, "be the first"
   under 3 entries, no email address anywhere. The file, its 0640 mode and
   `Leaderboard__OutputPath` are documented in `SERVER_SETUP.md`; the publisher is the part this
-  repository owns. Installed 2026-11-20 as `includes/leaderboard-section.php`, after the free-account section,
+  repository owns. Installed 2026-11-20 as in the page after the free-account section,
   with a contents link; the open positions column lists each holding. Not yet seen with real rows:
   it needs three opted-in accounts.
 - [x] **Seed Cody's P&L.** Cody, 2026-11-20: "Yes, copy my trade data including the open short from my
@@ -24621,18 +24267,18 @@ as proposed.
   from Finnhub's calendar (day, before the open / after the close, EPS and revenue against the
   analysts' estimates) and EPS history, timed to the minute by EDGAR's 8-K item 2.02 when it has
   it. The "Company earnings" kind box (Settings and Alt+E, on by default) and the Alt+E status line.
-  **Built 2026-11-20, not yet heard by Cody, not on the VPS.** Caveats: Finnhub's calendar lists
+  **Built 2026-11-20, not yet heard by Cody, not on the website.** Caveats: Finnhub's calendar lists
   only the latest report and the coming ones, so an older quarter appears only where EDGAR's
   twenty newest filings date it (a busy filer loses the older ones); no countdown for a coming
   report (a day and a session, no minute); the shapes were checked live with Cody's key on
   2026-11-20 but the app's own read has not run against the real service; how soon after a report
   Finnhub fills in the actuals was not measured; kept in memory, so a restart reads again; each
-  user needs their own key (Finnhub's terms allow no shared key, so the VPS cannot offer one).
+  user needs their own key (Finnhub's terms allow no shared key, so the hosted server cannot offer one).
 - [ ] **Token unlocks: blocked.** DefiLlama's emissions/unlocks API now answers "Upgrade to the
   paid API plan" (checked 2026-11-18), so it needs a paid source or Cody's decision.
 - [x] **Fed expected rate.** Kalshi's KXFED (FED before 2026) ladder for the meeting's own
   month: the expected upper bound before, the settled one after, the meeting before within 60
-  days as "from". **Built 2026-11-20, not heard, not on the VPS.** Caveats: the decided rate comes
+  days as "from". **Built 2026-11-20, not heard, not on the website.** Caveats: the decided rate comes
   from Kalshi's settlement, not FRED, so it lands minutes after the statement and only where
   Kalshi had a market (2022 on; FED-22MAR and older use another shape and are skipped);
   unscheduled meetings get nothing; Kalshi's traders are not the fed funds futures the news quotes;
@@ -24701,7 +24347,7 @@ as proposed.
 - [x] **Stage 5c: the morning brief.** Go bar `BRIEF` (`SystemCommand.MorningBrief`, Ctrl+Alt+B since 11-21):
   the Alt+U press, the pulse sentence and today's market events as one interface-tier sentence;
   the catch-up items are marked heard after it is said. **Built 2026-11-20, not heard, not on the
-  VPS.** Caveats: Ctrl+Alt+B (Cody asked for Alt+B, which is the order book; he chose Ctrl+Alt+B 11-21); "today" is the
+  hosted server.** Caveats: Ctrl+Alt+B (Cody asked for Alt+B, which is the order book; he chose Ctrl+Alt+B 11-21); "today" is the
   spoken clock's whole day, earlier events included; events with market events off fall back to
   important only (my choice); the brief waits on the slowest pulse quote and up to 5 s on venues.
 - [x] **Stage 6a: the Go bar's registry, matcher and box (Alt+G).** One entry for every
@@ -24735,7 +24381,7 @@ The plan is in `docs/MARKET_EVENTS_PULSE_GOBAR_DESIGN.md`, section 4. One headli
 arrival (own setting, Off by default, Shift+F2 mutes it, own sound), in the Alt+I dossier, and in
 Alt+U under Headlines; only symbols the trader touches.
 
-- [x] **Stage 1: SEC EDGAR filings.** **Built 2026-11-20, not yet heard by Cody, not on the VPS.**
+- [x] **Stage 1: SEC EDGAR filings.** **Built 2026-11-20, not yet heard by Cody, not on the website.**
   "AAPL filed an 8-K: earnings results." within about a minute of EDGAR accepting it, for stocks on
   open chart tabs and held stocks; the Headlines level setting; the Headline sound; the toast; the
   Alt+U Headlines category; the dossier's Recent filings tab. Caveats: never run against live EDGAR
@@ -24744,7 +24390,7 @@ Alt+U under Headlines; only symbols the trader touches.
   things between levels; a stock is only known to EDGAR by its plain ticker (class shares such as
   BRK.B and foreign listings may be missed); nothing while the browser is closed.
 - [x] **Stage 2: Alpaca news websocket.** **Built 2026-11-20, checked live that evening (read
-  only), retuned on real stories; not heard, not on the VPS.** On a free account the stories are
+  only), retuned on real stories; not heard, not on the website.** On a free account the stories are
   fiscal.ai's, in batches about every half hour, stocks only (no coin stories) — a slow second
   source, which is why Finnhub (stage 3) matters. Wire stories for touched stocks and coins on the Headlines level, the "Include
   news wire stories" switch (default on; nothing without an Alpaca key), a 3-second gather and a
@@ -24792,7 +24438,7 @@ Alt+U under Headlines; only symbols the trader touches.
   wire and id, and per symbol a headline sharing 60 percent of its words with one already offered is
   the same story. EDGAR and the wire say different things and both stay.
 - [x] **Stage 3: Finnhub news. Built 2026-11-20, checked live read-only with Cody's key; not heard,
-  not on the VPS.** Polled (the news socket is paid-only): each touched stock's company news and the
+  not on the website.** Polled (the news socket is paid-only): each touched stock's company news and the
   crypto list once for all coins, every minute, at most 15 requests a minute; said only when the
   headline names the stock, company or coin; a baseline first look; the dossier lists both wires.
   Coins are covered here (Alpaca's free feed has none).
@@ -24924,7 +24570,7 @@ venue's public answers or docs. The README and WHATSNEW say so.
 
 - [ ] **Kraken live trading: balances, order minimums, leverage, read pacing (2026-11-10, built, NOT
   tried with money; see CHANGES).** Cody plans to trade BTC, TAO and KAS on Kraken spot.
-  - Cody to try, on the DESKTOP app with a live Kraken key (the VPS is paper only): after a deposit, the
+  - Cody to try, on the DESKTOP app with a live Kraken key (the hosted server is paper only): after a deposit, the
     Balances tab should say USD (not ZUSD) with the amount under Free, and the risk sizer should find the
     cash. Place a resting limit buy: its dollars should move to Locked. Try a 100 KAS order: it should be
     refused with "Kraken's smallest KAS/USD order is 170 KAS". On KAS/USD the leverage field should read
@@ -25071,8 +24717,8 @@ question for Cody; the rest are known limits I wrote down.
   pivots on sessions crossing midnight UTC and on weekly charts are unchecked. A drawing anchored before
   the reachable history is drawn wrong.
 
-- [ ] **The VPS's browser harness is still on Playwright 1.55's Chromium.** CI moved to 1.64.1 on
-  ubuntu-latest (Ubuntu 26.04) on 2026-11-17 and passed there. Before the VPS's next browser-harness
+- [ ] **The hosted server's browser harness is still on Playwright 1.55's Chromium.** CI moved to 1.64.1 on
+  ubuntu-latest (Ubuntu 26.04) on 2026-11-17 and passed there. Before the hosted server's next browser-harness
   run, run `npx playwright@1.64.1 install chromium` there (SERVER_SETUP.md).
 
 - [ ] **Flake, not forced yet (2026-11-04):** `TabKeepsItsMarketTests.A_stock_tab_on_a_provider_that_also_serves_crypto_stays_on_stock`
@@ -25167,7 +24813,7 @@ Seen in the second shoot (c51a402f, after the deploy, 2026-11-21):
 - [ ] **Market events say "Release dates stored up to 30 July 2026"**: without a FRED key no CPI, jobs or
   GDP date shows after that (`MarketEventFredFeed.Describe`). The stored table needs refreshing for 2027
   each release, or the hosted terminal needs a FRED key of its own.
-- [ ] **Custom scripts do not compile on the VPS**: "bwrap binary was not found" (the sandbox is
+- [ ] **Custom scripts do not compile on the hosted server**: "bwrap binary was not found" (the sandbox is
   missing on the server). The hosted terminal's Compile button fails there.
 
 

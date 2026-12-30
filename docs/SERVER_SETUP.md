@@ -12,9 +12,8 @@ The same binary serves two modes, selected by flags/config:
 | **Local** | (none) | one user on their own machine | `/` | none | local single dir |
 | **Hosted** | `--accounts` | signed-in users, and guests when `Accounts__Guests=true` | `/terminal/` | Identity login | per-user (and per-guest) under the data root |
 
-Without `--accounts` it is the plain single-user local app. The public website runs only the
-hosted head, with guests on, at `/terminal/`; `/chart/` and `/app/` are 301 redirects to `/terminal/`
-in nginx. The old `--demo` mode was removed on 2026-12-26: `--demo` and `Demo__Enabled` are ignored
+Without `--accounts` it is the plain single-user local app. A public site can run only the
+hosted head, with guests on, at `/terminal/`. The old `--demo` mode was removed on 2026-12-26: `--demo` and `Demo__Enabled` are ignored
 (they change nothing), so an old service unit still starts, as Local or Hosted. A first visit in
 either mode opens Crypto, Bitstamp, BTC/USDT, 1d, loaded.
 
@@ -26,13 +25,12 @@ the leaderboard and account tools never see it. Guests cannot set up email, Tele
 delivery and cannot import data files. Each guest gets one browser tab (the
 newest wins; the older tab stops and offers a reload), at most two chart tabs, and at most
 `Accounts__MaxGuestsPerAddress` guests (default 3) per network address (an IPv4 address, or an IPv6 /64).
-A fourth guest from one address is sent to `account/login?network=1`. `Accounts__MaxGuests` is only an
+A guest past that limit is sent to `account/login?network=1`. `Accounts__MaxGuests` is only an
 emergency cap on all guests together, off by default (0); a new guest past it is sent to
-`account/login?full=1`. Signing in always works. The address is the client address nginx
-passes in `X-Forwarded-For` (see the forwarded-headers note under the nginx section: Kestrel is on loopback
-and nginx appends the real peer address last, which is the one the app takes). A guest who came in on a live shared chart's link (`/s/<link>`) takes no place;
-each share's 200 viewers bound those instead. With single sign-on on, `full=1` reaches the
-central sign-in as `reason=guest-full` and `network=1` as `reason=guest-network`. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
+`account/login?full=1`. Signing in always works. The address is the client address your reverse proxy
+passes in `X-Forwarded-For` (see the forwarded-headers note under the reverse proxy section: Kestrel is on loopback
+and the proxy appends the real peer address last, which is the one the app takes). A guest who came in on a live shared chart's link (`/s/<link>`) takes no place;
+each share's 200 viewers bound those instead. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
 has been written, or no tab closed, for `Accounts__GuestIdleHours` (default 2), and drops the
 guest's paper account from memory.
 
@@ -57,7 +55,7 @@ whose email address is confirmed, and emails what fires through the account rela
 |---|---|---|
 | `AlertEmail:PerDay` | 10 | Alert emails per account per UTC day. Everything one check finds is one email. Liquidations are always sent. |
 | `HostedAlerts:TwelveDataPerDay` | 200 | Twelve Data requests the alert monitor may spend a day, inside the server's one Twelve Data budget. `0` stops stock alerts while away. |
-| `Accounts:PublicBaseUrl` | `https://accessibletrader.com/terminal` | The address put in emailed links (confirmation, stop this alert). |
+| `Accounts:PublicBaseUrl` | the project's own hosted address (set yours) | The address put in emailed links (confirmation, stop this alert). |
 
 ## Prerequisites
 
@@ -82,7 +80,7 @@ dotnet publish AccessibleTrader.WebHost/AccessibleTrader.WebHost.csproj \
     --runtime linux-x64 --self-contained true \
     -p:ServerPublish=true \
     -p:PublishSingleFile=false -p:PublishTrimmed=false \
-    -o /opt/accessible-trader/app
+    -o /srv/att/app
 ```
 
 - **Keep `-p:ServerPublish=true`.** Under `OutputType=WinExe` the SDK drops `blazor.web.js` from
@@ -97,7 +95,7 @@ dotnet publish AccessibleTrader.WebHost/AccessibleTrader.WebHost.csproj \
 
 Smoke test after publish:
 ```bash
-curl -sf http://127.0.0.1:5150/terminal/_framework/blazor.web.js   # must be 200 (hosted)
+curl -sf http://127.0.0.1:<port>/terminal/_framework/blazor.web.js   # must be 200 (hosted)
 ```
 
 ## Deploy acceptance criteria
@@ -115,8 +113,7 @@ endpoints.json size                  ~107,800   (~93,700 = a WinExe build, will 
 /terminal/_blazor/negotiate    POST →   JSON containing connectionToken
 /terminal/Account/Login         GET →   200
 /terminal/Account/Login        POST →   400, never 405
-/chart/x and /app/               →   301 to /terminal/x and /terminal/
-manifest identical across dirs       md5sum matches on terminal + publish
+manifest identical in each deployed copy  md5sum matches
 systemctl NRestarts                  0
 journalctl -p err since deploy       empty
 browser harness                      128/128
@@ -126,7 +123,7 @@ browser harness                      128/128
 through nginx, so the public cannot read it):
 
 ```
-$ curl -s http://127.0.0.1:5150/healthz/deep
+$ curl -s http://127.0.0.1:<port>/healthz/deep
 version: 2.13.1+bcb6b097
 now: 2026-11-20 12:53:32 UTC
 up: 3 h 12 min
@@ -162,10 +159,10 @@ and logs its 33 "matches trusted hash" lines within a second. A hosted server lo
 the first chart request**, so it logs none until a visitor arrives — historically anywhere from
 27 minutes to 8 hours after a restart. Reading zero on a hosted server just after a restart is not a
 trust failure. The check that holds immediately is that the manifest is byte-identical
-everywhere, since one rsync feeds all three directories:
+everywhere you deployed it:
 
 ```bash
-md5sum /opt/accessible-trader-terminal/plugins_trusted.manifest
+md5sum /srv/att/app/plugins_trusted.manifest
 ```
 
 **The browser harness is the only check that proves the app *renders*** — it drives a real
@@ -181,7 +178,7 @@ dotnet test AccessibleTrader.BrowserTests/AccessibleTrader.BrowserTests.csproj \
 On a machine that is already serving the terminal, add
 `Kestrel__Endpoints__Http__Url=http://127.0.0.1:5199` in front of that command. The harness
 binds port 0 for the host under test but the builder still reads the WebHost's
-`appsettings.json`, which names 5145 — the hosted server's port — so the extra bind collides. That is a
+`appsettings.json`, which names the default port, so the extra bind collides. That is a
 known defect in `TerminalServerFactory`, filed in `TODO.md`; the override is the workaround
 until it is fixed.
 
@@ -189,13 +186,13 @@ until it is fixed.
 
 | Variable | Mode | Purpose |
 |---|---|---|
-| `Kestrel__Endpoints__Http__Url` | all | bind address, e.g. `http://127.0.0.1:5150` (behind nginx) |
+| `Kestrel__Endpoints__Http__Url` | all | bind address, e.g. `http://127.0.0.1:<port>` (behind a reverse proxy) |
 | `ASPNETCORE_ENVIRONMENT` | all | `Production` for deploys |
 | `Accounts__Enabled` | hosted | `true` (equivalent to `--accounts`) |
 | `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The three run modes*). Default `false`. |
 | `Accounts__MaxGuests` | hosted (optional) | emergency cap on all guests together; a new guest past it is sent to sign in. Default `0` (off). |
 | `Accounts__MaxGuestsPerAddress` | hosted (optional) | most guests from one network address (IPv4 address or IPv6 /64); a new guest past it is sent to sign in with its own reason. Default `3`. |
-| `Sso__TerminalSecret` | hosted (optional) | single sign-on with the central accounts at codyhurst.com: the base64 of 32 random bytes, the same secret the PHP side signs with. Unset = the terminal keeps its own sign-in pages. A value that is not valid base64 stops the server starting. `Sso__LoginUrl`, `Sso__RegisterUrl`, `Sso__LogoutUrl`, `Sso__AccountUrl`, `Sso__TerminalUrl` and `Sso__Issuer` override the codyhurst.com defaults. Keep it in the env file, never in git. |
+| `Sso__TerminalSecret` | hosted (optional) | optional single sign-on with an external account site: a base64 secret shared with that site. Unset = the terminal's own sign-in pages. A value that is not valid base64 stops the server starting. `Sso__LoginUrl`, `Sso__RegisterUrl`, `Sso__LogoutUrl`, `Sso__AccountUrl`, `Sso__TerminalUrl` and `Sso__Issuer` point the terminal at that site's pages. Keep it in the env file, never in git. |
 | `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
 | `HostedData__TwelveDataPerMinute` | hosted (optional) | Twelve Data chart fetches a minute for the whole server, shared by every visitor (the hosted head shares one copy of each chart and refreshes the most-viewed ones itself). Default `8`, the basic plan; raise it with the plan. |
 | `Hosted__LiveSettingsFile` | hosted (optional) | a JSON file read again whenever it changes, for the `Pine` settings below without a restart, e.g. `/etc/accessible-trader-terminal.live.json` holding `{ "Pine": { "Enabled": true } }`. A broken file is skipped (every setting in it at its default) and the journal says so. |
@@ -217,16 +214,16 @@ until it is fixed.
 | `FRED_APIKEY` | hosted | server-side FRED key — unlocks the Economic market (CPI, NFP, GDP, unemployment, fed funds, yields). Read-only public research data. Falls back to `FRED_API_KEY`. |
 | `ACCOUNTS_SEED_EMAIL` / `ACCOUNTS_SEED_PASSWORD` | hosted (optional) | provision one owner/admin account at startup, bypassing the public password policy. Idempotent. |
 | `Accounts__OwnerEmail` | hosted (optional) | the account whose Web Push subscriptions receive operator notices (today: password-reset requests when no email service is configured). Defaults to `ACCOUNTS_SEED_EMAIL`. |
-| `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default `https://accessibletrader.com/terminal`. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
-| `AccountEmail__Host` | hosted (optional) | SMTP relay host. Default `smtp-relay.brevo.com`. |
+| `Accounts__PublicBaseUrl` | hosted | public base URL used in emailed links, including the PathBase. Default: the project's own hosted address, so set it. The admin `--reset-link` setting (`Accounts__ResetLinkBaseUrl`) is separate and unchanged. |
+| `AccountEmail__Host` | hosted (optional) | SMTP relay host of your SMTP provider. |
 | `AccountEmail__Port` | hosted (optional) | SMTP submission port. Default `587` with STARTTLS. |
 | `AccountEmail__User` | hosted (optional) | SMTP username. With no user/password the email service is off and account mail is not sent. |
 | `AccountEmail__Password` | hosted (optional) | **SMTP password/key — the only secret in this group.** Set it in the environment file, mode 0600. |
-| `AccountEmail__From` | hosted (optional) | sender address. Default `noreply@accessibletrader.com`. |
+| `AccountEmail__From` | hosted (optional) | sender address, on a domain you control. |
 | `AlertEmail__PerDay` | hosted (optional) | how many alert emails (alerts and paper fills found while the browser is closed) one account gets in a UTC day. Default `10`, at least `1`; later ones are counted and named in the next email, and a paper liquidation is always sent. |
 | `HostedAlerts__TwelveDataPerDay` | hosted (optional) | how many Twelve Data requests a day the alerts-while-away monitor may make for stock alerts, from the server's one Twelve Data budget. Default `200`; `0` stops stock alerts while away. |
 | `AccountEmail__FromName` | hosted (optional) | sender display name. Default `Accessible Trader`. |
-| `Accounts__SupportEmail` | hosted (optional) | the address account emails and the forgot-password page tell people to write to. Default `support@accessibletrader.com`. |
+| `Accounts__SupportEmail` | hosted (optional) | the address account emails and the forgot-password page tell people to write to. Set your own. |
 | `ACCESSIBLETRADER_SECURITY_EVENT_PERSIST` | all (optional) | `0` or `false` keeps security events in memory only. Default: written to disk, per user (instance-wide when no user is signed in). |
 | `ACCESSIBLETRADER_SECURITY_EVENT_DIR` | all (optional) | one directory for every security event file instead of the per-user folders, for operators shipping them to a log collector |
 | `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` | development only | `1` or `true` loads plugin DLLs that are not in `plugins_trusted.manifest`. Never set this on a server. |
@@ -263,24 +260,13 @@ fix the ownership/permissions rather than widening the file.
 The file contains only display names and paper-trading figures. A user appears only after
 opting in and setting a display name; emails and user ids are never written.
 
-### Signed in or not, for the website
-
-`GET {PathBase}/account/status` (hosted only, anonymous) answers
-`{"signedIn": true|false, "displayName": "..."|null}` with `Cache-Control: no-store`. The
-public website uses it to show "My account" and "Sign out" instead of "Create your free
-account". It only works when the website and the chart share a host (accessibletrader.com
-serves the chart under `/terminal/` through `snippets/terminal-proxy.conf`), because the
-session cookie is `__Host-` and goes only to the host that set it; the endpoint sends no CORS
-headers, so another site cannot read it. The user is looked up on every ask, so a deleted
-account reads as signed out. The display name is the only thing it reveals, never the email.
-
-### Account email (Brevo SMTP)
+### Account email (SMTP)
 
 Account mail is optional. It is off unless **both** `AccountEmail__User` and
 `AccountEmail__Password` are non-empty; when it is off, ForgotPassword falls back to the
 admin-mediated flow below and the change-email section on `/account/manage` shows no form.
-When it is on, the server sends plain-text mail through `smtp-relay.brevo.com:587` with
-STARTTLS: password-reset links, change-email confirmation links (to the new address), and
+When it is on, the server sends plain-text mail through your SMTP provider (port 587 with
+STARTTLS by default): password-reset links, change-email confirmation links (to the new address), and
 "your password/email was changed" notices (to the old address). Every message ends with the
 support address from `Accounts__SupportEmail`.
 
@@ -290,9 +276,9 @@ recipient's **domain**, the subject and success/failure — never the password, 
 link that carries a token. The reset-email throttle (one per address per five minutes) is
 in memory, so a restart forgets it.
 
-Brevo setup: verify `accessibletrader.com` as a sender/domain, copy Brevo's DNS records
-into the DNS provider, create an SMTP key, and use the Brevo account's SMTP login as
-`AccountEmail__User` and the key as `AccountEmail__Password`.
+Provider setup: verify your sender domain with your SMTP provider, publish the DNS records it
+gives you, create an SMTP key, and use the provider's SMTP login as `AccountEmail__User` and
+the key as `AccountEmail__Password`.
 
 ### Market data available
 
@@ -448,9 +434,9 @@ Description=Accessible Trader (hosted accounts terminal)
 After=network.target
 
 [Service]
-User=debian
-WorkingDirectory=/opt/accessible-trader/app
-ExecStart=/opt/accessible-trader/app/AccessibleTrader.WebHost --accounts --no-launch
+User=attuser
+WorkingDirectory=/srv/att/app
+ExecStart=/srv/att/app/AccessibleTrader.WebHost --accounts --no-launch
 EnvironmentFile=-/etc/accessible-trader-terminal.env
 Restart=on-failure
 
@@ -460,18 +446,18 @@ WantedBy=multi-user.target
 `/etc/accessible-trader-terminal.env`:
 ```ini
 ASPNETCORE_ENVIRONMENT=Production
-Kestrel__Endpoints__Http__Url=http://127.0.0.1:5150
+Kestrel__Endpoints__Http__Url=http://127.0.0.1:<port>
 Accounts__Enabled=true
 Accounts__DataRoot=/var/lib/accessible-trader-terminal
 TWELVEDATA_APIKEY=xxxxxxxx
 # ACCOUNTS_SEED_EMAIL=owner@example.com
 # ACCOUNTS_SEED_PASSWORD=...
 # Account email (optional; only the Password is secret)
-# AccountEmail__User=your-brevo-smtp-login
-# AccountEmail__Password=your-brevo-smtp-key
-# AccountEmail__From=noreply@accessibletrader.com
-# Accounts__PublicBaseUrl=https://accessibletrader.com/terminal
-# Guests (the public website turns them on)
+# AccountEmail__User=your-smtp-login
+# AccountEmail__Password=your-smtp-key
+# AccountEmail__From=noreply@example.com
+# Accounts__PublicBaseUrl=https://example.com/terminal
+# Guests (turn on for a public site)
 # Accounts__Guests=true
 # Accounts__MaxGuestsPerAddress=3
 # Accounts__MaxGuests=0
@@ -487,10 +473,10 @@ rate limiter sees real client IPs. Proxy the subpath to the app's loopback port,
 the WebSocket upgrade for the `/_blazor` SignalR circuit:
 
 ```nginx
-# in the trade.codyhurst.com server { } block
+# in your site's server { } block
 location = /terminal { return 301 /terminal/; }
 location ^~ /terminal/ {
-    proxy_pass http://127.0.0.1:5150;
+    proxy_pass http://127.0.0.1:<port>;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;   # map: ""→"", "websocket"→"upgrade"
@@ -526,7 +512,7 @@ filled in). Viewers already watching are told "This chart was taken down." at on
 cannot be followed or shared again:
 
 ```bash
-ssh debian@codyhurst.com 'curl -sS -X POST http://127.0.0.1:5150/admin/shares/<link>/takedown'
+curl -sS -X POST http://127.0.0.1:<port>/admin/shares/<link>/takedown
 ```
 
 It answers only a request made on the server, not through nginx: anything carrying

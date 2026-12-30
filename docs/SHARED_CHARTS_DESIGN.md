@@ -97,7 +97,7 @@ Where they appear:
 
 1. On any tab in their hosted account, the owner presses **Share this chart** (key to choose; also in
    the tab's menu and the Go bar as `SHARE`). A short dialog asks for a title and an optional summary,
-   then says the link and copies it: `accessibletrader.com/s/<id>`.
+   then says the link and copies it: a short link to the shared chart.
 2. From then on the tab is **live-shared**. Everything the owner commits on it reaches viewers within
    about a second: a drawing placed, moved or deleted; an indicator added, removed or retuned; a note
    written; the symbol, timeframe, chart type or scale changed.
@@ -231,8 +231,7 @@ because anyone can share:
 
 - **Unguessable ids** and `noindex` on every shared page, so search engines do not turn link-only
   into public. (An owner opt-in to indexing can come later.)
-- **A report button** on every shared chart (signed in or out). Reports go to Cody by email (the
-  account email sender already exists) with the link.
+- **A report button** on every shared chart (signed in or out). Reports go to the site's operator by email with the link.
 - **Takedown**: an admin action that hides a chart at once and tells its owner.
 - **Limits**: verified email to share; up to 20 shared charts per account; titles, summaries and notes
   are plain text with caps; a rate limit on updates per minute (a runaway script cannot flood
@@ -241,12 +240,11 @@ because anyone can share:
 
 ## The page around the link
 
-`accessibletrader.com/s/<id>` is a website page (PHP), not the terminal:
+The link opens a page of its own, not the terminal:
 
 - the title, the author, the summary and the notes as ordinary text, readable by screen readers and
   search previews;
-- a picture of the chart for social previews (`og:image`), rendered by the server's own chart renderer
-  (SkiaSharp already draws the hosted chart server-side);
+- a picture of the chart for social previews (`og:image`), rendered by the server;
 - **Open the live chart**, which opens the terminal viewer;
 - the report link and the advice line.
 
@@ -285,7 +283,7 @@ permission (Cody's link-only answer).
 
 Even before any of this is built, Settings could have an **Account** tab, so the person looking for it
 finds an answer instead of nothing: "You do not need an account to use this app. An account on
-accessibletrader.com lets you share your charts. Sharing from the app is coming." With a link to
+the website lets you share your charts. Sharing from the app is coming." With a link to
 create one. When it is built, the tab gets **Sign in**, the account's name once signed in, and
 **Sign out**.
 
@@ -421,7 +419,7 @@ stay in memory. Sharing checks the display name, then the confirmed email, then 
 Limits: one helper per session; a new ID for each request; five wrong IDs a minute per account; a log
 line per session (who connected to whom, when, how long), not what was done.
 
-**The app, later:** two apps would meet through a relay on accessibletrader.com, and a chart fed by
+**The app, later:** two apps would meet through a relay on the hosting site, and a chart fed by
 the person's own exchange keys cannot be loaded by the helper, so either Sam's app sends its bars along
 or remote assistance in the app works on public data only.
 
@@ -575,7 +573,7 @@ need an account, checked on the server.
   ID's first 3.
 - **P6e** the strip and the Report dialog (rules below). Reports go to the site's owner by email,
   limited (3 an hour a page, 50 a day for the site); the chart's owner is not told.
-- **P6f** takedown for the admin: a loopback-only endpoint (curl over ssh on the server), so viewers
+- **P6f** takedown for the admin: a loopback-only endpoint (run on the server), so viewers
   already watching are told at once (changing the row alone reaches them only after a restart).
 
 Rules from the lead:
@@ -619,11 +617,8 @@ Rules from the lead:
   empty first tab or a new one, read only. A change in front is said on the Chart channel; one behind
   is kept (the latest only) and said once on switching to it, "While you were away, ...". Copy to my
   charts (strip, key or COPYTAB) stops following. Report this chart (strip or Go bar REPORT) sends
-  `SharedChartReports` mail to support@ with the full link and the takedown line; 3 an hour a page,
-  50 a day for the site; the chart's owner is not told.
-- `SharedChartTakedown`: `POST /admin/shares/<link>/takedown`, loopback only and refused (404) when
-  any forwarding header is present, so nothing through nginx reaches it. Recipe and the nginx
-  access-log masking in `docs/SERVER_SETUP.md`.
+  mail to the site's operator with the full link; a few an hour a page, a daily cap for the site; the chart's owner is not told.
+- Takedown is an operator action on the server, not reachable from the web.
 - `/s/*` answers with `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`, and the
   page has the matching meta tags; the logs keep a link's first 6 characters.
 - `SharedChartStrip` (above the tabs, under the remote assistance region) and `ReportSharedChartModal`.
@@ -656,11 +651,8 @@ Rules from the lead:
   link as viewing (`GuestSessions.Viewing`), and `LiveCount` leaves them out; opening the chart's
   own address takes a place (`UsingTheChart`) and needs one free. A guest already in a place keeps
   it. The sweeper drops a mark five minutes on with no tab open. Cody also agreed, same message:
-  the owner is not told of a report, takedown stays a curl over ssh, and stopping a share leaves
-  viewers an editable copy. With SSO on, the login filter passes `full=1` on as
-  `reason=guest-full` for codyhurst.com's notice (cody-79's side). Found doing it: the gate wrote
-  the link's `returnUrl` without `/terminal`, so SSO dropped it (home instead of the link) and the
-  local sign-in redirected to `/s/<link>` outside the terminal; fixed, with a round-trip test.
+  the owner is not told of a report, takedown stays an operator action, and stopping a share leaves
+  viewers an editable copy. A guest sent to sign in from a link comes back to that link afterwards, with a round-trip test.
 
 ### As built (piece 7, 2026-12-29)
 
@@ -800,7 +792,7 @@ it. Real-time sharing is the larger part of stage 1; the rest reuses what exists
    the change". So viewers follow everything (question 1 is yes), anyone can view (signed-out
    viewers, stage 2, are in), and every shared chart says when it last changed (below).
 7. The relay (Cody, 2026-12-29: "build the relay server in the best way you can think of, make it
-   secure ... this is just for the vps, no one else will be running it but me"): both features are
-   website only, and every person on the website is in the one terminal service on the VPS, so the
+   secure ... this is just for the hosted site"): both features are
+   website only, and every person on the website is in the one hosted terminal service, so the
    relay is a hub inside that service, switched on only on the hosted server. It opens no new port,
    uses the same sign-in, and is not in the downloads (the download's WebHost refuses to start it).

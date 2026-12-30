@@ -89,4 +89,4 @@ and broker parity were the gap.
 - developer.schwab.com app approval (Schwab streamer + live verification).
 - Event sound WAVs (factory sound bank).
 - Windows session (tray verify, MAUI title-bar price).
-- VPS egress check for HIBP (`curl https://api.pwnedpasswords.com/range/AAAAA`).
+- hosted server egress check for HIBP (`curl https://api.pwnedpasswords.com/range/AAAAA`).

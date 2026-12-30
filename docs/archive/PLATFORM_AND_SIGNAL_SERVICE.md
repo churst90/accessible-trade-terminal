@@ -48,7 +48,7 @@ strategy-library policy already banned.
 
 ## The signal service
 
-**The concept:** the lab runs on your VPS, keeps doing what it does, and exposes a small read-only
+**The concept:** the lab runs on your server, keeps doing what it does, and exposes a small read-only
 API. The terminal has an optional "connect to signal service" setting taking a URL and an API key.
 When connected, the dossier gains a section: *"Signal service says…"* — clearly attributed, clearly
 separate from the terminal's own measurements.

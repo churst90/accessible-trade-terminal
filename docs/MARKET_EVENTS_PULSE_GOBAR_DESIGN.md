@@ -336,7 +336,7 @@ read-out, and nothing said more than two hours late. Wire sources will add a ded
 3. **Finnhub news — BUILT 2026-11-20, not heard.** Company news per stock and the crypto list,
    polled (the news socket is paid-only), said only when the headline names the symbol, through a
    gate shared with Alpaca so a story is said once. See stage 9 below. On-bar placement with
-   period jumps built the same day. Not on the VPS for everyone: Finnhub's terms forbid sharing a
+   period jumps built the same day. Not on the website: Finnhub's terms forbid sharing a
    key or passing its data on without written approval, so each user brings a free key.
 4. **CryptoPanic — only if crypto coverage proves thin.** Alpaca's free feed turned out to carry no
    coin stories at all (2026-11-20), so this now rests on Finnhub's crypto category. If it is ever added, its credit goes in the
@@ -591,7 +591,7 @@ sabotages, merges locally, and pushes once at the end of a batch (the push is th
    Sound Designer `Headline` patch apply); the settings value is kept out of saved workspaces like
    the other narration preferences. **Not tried against live EDGAR end to end** (the parsers were
    checked against live responses captured the same day, the poller only against a fake source);
-   not heard by Cody; not on the VPS.
+   not heard by Cody; not on the website.
 8. **Headlines, stage 2: the Alpaca news wire — BUILT 2026-11-20 by Claude, checked live that evening; TAKEN OUT 2026-11-22 (Cody: Finnhub only — sooner, and has coins). The shared parts (importance words, gate, wording, touched targets) live on in `NewsStories.cs` and `FinnhubNewsLiveNotices`; what follows is the record.** One
    socket to `wss://stream.data.alpaca.markets/v1beta1/news`: on Alpaca's "connected" the key is
    checked out from API Keys and sent as `auth` (then dropped, never kept or logged); on
@@ -631,7 +631,7 @@ sabotages, merges locally, and pushes once at the end of a batch (the push is th
    hacks and a CEO leaving are High. Known miss: "Take-Two GTA VI $2.36B first-day sales" is Low.
    **Still not verified:** the rule is Claude's judgement; on the WebHost each browser circuit opens its own socket, and Alpaca allows one
    news connection per account, so a second window waits on 406 (a shared per-user socket is the
-   fix if it matters). Not heard by Cody; not on the VPS.
+   fix if it matters). Not heard by Cody; not on the website.
 9. **Headlines, stage 3: Finnhub news — BUILT 2026-11-20 by Claude, checked live (read only).**
    Finnhub's news socket answers a free key with "You don't have access to this resource", so
    `FinnhubNewsLiveNotices` polls REST with the key in the `X-Finnhub-Token` header
@@ -659,4 +659,4 @@ sabotages, merges locally, and pushes once at the end of a batch (the push is th
    **Not verified:** how long Finnhub takes to list a story after its `datetime` (the recorder ran on
    a Friday evening with almost nothing new; Walmart's 8-K was accepted 11:58:52 UTC on 2026-11-19
    and a Yahoo story on it is dated 12:00); many differently worded stories per event each count;
-   a WebHost circuit polls on its own; class shares unchecked. Not heard; not on the VPS.
+   a WebHost circuit polls on its own; class shares unchecked. Not heard; not on the website.

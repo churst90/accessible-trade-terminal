@@ -118,14 +118,7 @@ surgical edit.
 So the live demo is never touched until the change is proven:
 
 - **Build:** `dotnet publish AccessibleTrader.WebHost/...csproj -c Release -p:ServerPublish=true -o <stage>` → `/opt/accessible-trader-demo-staging`, regen `plugins_trusted.manifest`.
-- **systemd:** `accessible-trader-demo-staging.service`, `User=debian`, runs with `--demo --no-launch`.
-- **Port:** `Kestrel__Endpoints__Http__Url=http://127.0.0.1:5146` (the port is pinned in
-  `appsettings.json`, which overrides `ASPNETCORE_URLS`; this env key overrides *that*).
-- **Isolated state:** `XDG_DATA_HOME=/opt/.../xdg-data`, `XDG_CACHE_HOME=/opt/.../xdg-cache`
-  so staging's settings/workspace/secrets never collide with the live demo's `~/.local/share`.
-- **Secret:** `EnvironmentFile=-/etc/accessible-trader-demo-staging.env` (its own copy of `DEMO_TWELVEDATA_APIKEY`).
-- **Access:** localhost only (`127.0.0.1:5146`), **no nginx, not publicly exposed.** Tested
-  directly and via headless Chromium from the box.
+- **Isolation:** a separate service unit, its own port, its own data and cache folders and its own copy of the data key, reachable on localhost only (no reverse proxy, not public).
 
 ## Acceptance test
 
@@ -179,7 +172,7 @@ indicator in A and confirm B's indicator set is unchanged.
   not re-applied per circuit — should move into a WebHost `CircuitHandler` (can't live in the RCL). Arrow
   nav and 3-modifier chords are unaffected; only some 2-modifier Firefox chords regress until added.
 - **Resource note:** per-visitor provider instances mean per-visitor upstream connections (by design,
-  "simplest"). nginx caps the demo at 12 concurrent. Revisit a shared connection pool only if needed.
+  "simplest"). The reverse proxy caps concurrent connections. Revisit a shared connection pool only if needed.
 
 ## Cutover
 

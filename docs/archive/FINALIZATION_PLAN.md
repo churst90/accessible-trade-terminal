@@ -136,7 +136,7 @@ reads it (no live-region races on mobile).
 iOS design; later add virtual child nodes per pane so explore-by-touch (finger sweep
 over the chart) announces pane/region — that variant needs the Phase B hit-test index.
 
-### WebHost + accessibletrader.com demo
+### WebHost + the website demo
 
 1. **Direct touch:** Pointer Events (`pointerdown/move/up/cancel`) alongside the mouse
    handlers in `keyboard.js` — Pointer Events unify mouse and touch so the existing

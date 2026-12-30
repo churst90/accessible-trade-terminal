@@ -29,9 +29,8 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 ## Review fixes: delete everywhere and the verified email (2026-12-29, terminal side done, not heard)
 
-- Deleting on the website goes live at the release. Until then the account page's "Delete your Cody Hurst account" link points at a page that does not exist yet.
 - A deleted user's open tab stays on its page until its next re-check, a few minutes. Cody to decide if that is fast enough.
-- Cody to hear: the account page under single sign-on (link, no form) and that a changed or newly verified central email follows at the next sign-in.
+- Cody to hear: the account page for someone who signs in through the website's own account (a link, no form), and that a changed or newly verified email follows at the next sign-in.
 
 - Deleted account with a tab still open (review D2, 2026-12-29): the folder no longer comes back; the circuit itself still ends at its next 5 minute re-check (there is no way to close it sooner).
 - Helper with several people (review part E, 2026-12-29): Cody to hear two people at once, Ctrl+Alt+R on each tab, Ctrl+Alt+Shift+R, the 5 cap. Not tried with real browsers. An earlier same-name tab keeps the plain name.
@@ -63,14 +62,11 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   (`SharedChartHub`, `RemoteAssistHub`, `RemoteAssistSweeper`).
 - [x] Each page's attachment to the hubs (`LinkedChartsAttachment`; it names the person by the
   server's own user id and moves each call onto the page's circuit), built with the dialogs.
-- [x] Piece 4: shares kept in auth.db (`SharedCharts`, `SharedChartChanges`, migration
-  `20261229000000_SharedCharts`), so a link outlives a restart; a display name and a confirmed email
+- [x] Piece 4: shares are kept, so a link outlives a restart; a display name and a confirmed email
   to share; a display name to ask for or give help; the update log lists every change, newest 300
-  kept; `SharedChartHub.TakeDown` for the admin.
-- [x] Report a shared chart (an email to support@, `SharedChartReports`) and takedown over ssh
-  (`SharedChartTakedown`, recipe in SERVER_SETUP); `noindex` and no-referrer on `/s/*` (piece 6).
-- [ ] At the release: put the nginx access-log masking for `/terminal/s/` (SERVER_SETUP, "Shared
-  charts: the access log and takedown") on the VPS, and try the takedown curl there once.
+  kept; the person who runs the server can take a share down.
+- [x] Report a shared chart (it sends an email to the site's support address) and takedown by the
+  person who runs the server; shared links are kept out of search engines (piece 6).
 - [x] Piece 5, hub side: names with the account id's last four characters, the 1-minute warning to
   the person helped, "Request expired, no access was given." to both sides.
 - [x] Piece 5: the dialogs (Share, the update log, Remote assistance with Allow or Deny and End), the
@@ -123,20 +119,10 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
 - [ ] Someone in by a shared link has the whole terminal (it is a full page, not a viewer), so
   they can open other charts without a guest place. Cody's call was "they're simply viewing";
   watch whether links get used to get round the limit.
-- [ ] At the release, AFTER the /terminal/ deploy from main (d101dbfc or later): run
-  `ssh debian@codyhurst.com sh ~/staged/guest-full/deploy.sh` (cody-79 staged it 2026-12-29; it
-  backs up the three live files, installs, lints, checks the page). codyhurst.com's sign-in then
-  says "The guest chart in Accessible Trade Terminal is full right now. ..." for
-  `reason=guest-full`. Until then the central page says nothing about it.
 - [ ] Cody to hear the guest limits (2026-12-29, not live): the stopped-tab dialog when the guest chart
   is opened in a second tab (it should be read when switching back, focus on Reload this page), and the
   refusal "Guests can have two chart tabs. Sign in for more..." on Ctrl+T and the + button. Also that the
   stopped tab is silent (no speech or sound from it) and that the + button's description ends with Alt+Shift+N.
-- [ ] At the release, with the guest-full deploy: codyhurst.com's central sign-in needs text for
-  `reason=guest-network` (the same place that handles `reason=guest-full`; cody-79's staged
-  guest-full deploy is the pattern). Suggested wording: "Three guests are already using the guest chart in
-  Accessible Trade Terminal from your network. Sign in or create a free account to use it, or try again
-  when one of them closes it." Until then that page says nothing about it. Not done from this repo.
 - [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's
   use of it is not).
 - [ ] Check: if a page's store outlives a reload, a link whose tab is already open says "Tab n: ..."
@@ -217,336 +203,6 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 >
 - [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
 - [x] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
 
-## Website: one chart for everyone, with Pine (Cody 2026-12-26/27; shipped in 2.20.0, deployed 2026-12-28)
-
-Built: guests on the hosted head (`Accounts:Guests`, off by default; cap, sweeper, session cookie),
-the F12 Account group and footer links, the default path `/terminal/` (it was `/chart/` from 2026-12-26 to 12-28), emailed links to `/terminal`. The
-website files, nginx snippets, readiness drop-in and FAQ/nav script are prepared outside the repo with
-a step list (`att-website-prep/2.20.0/DEPLOY.md` next to this repository's folder). See CHANGES.
-
-At the release (with Cody's go, together with the VPS):
-- [x] Deployed 2026-12-28 21:51 UTC by `DEPLOY.md` (CHANGES 2.20.0, "Deployed"). Left from it:
-- [x] **Turn the markets data on**: support@ took mail from 22:33 UTC and `Markets__Refresh=true` went on
-  at 22:33 (CHANGES 2.20.0, "Deployed"). Every feed answered; the live calendar check passed.
-- [ ] Open the five live filings and check that EDGAR's `type=10-Q` list holds only 10-Qs (needs SEC
-  requests; not done on 2026-12-28, whose one request was used). Watch the first trading day's Twelve
-  Data credits (expected 230 to 270 of 800).
-- [x] **The audio tour is removed**, live 2026-12-29 02:23 UTC with the MP3 taken down (CHANGES,
-  Unreleased).
-- [ ] If a download row is ever pinned to an older version (`'ver'` in `includes/download.php`), add a
-  sentence to its "What it is" cell saying it was not rebuilt for this release (accessibility lead,
-  2026-12-28: the small "v2.19.0" tag is easy to miss).
-- [ ] The release workflow's Mac job gives up after 15 minutes without a runner (twice for 2.20.0); a
-  `macos-15` capacity shortage, not our build. Re-run it (`gh run rerun <id> --failed`) before touching
-  the download page.
-- [ ] Delete the demo leftovers after 2.20.0 has run a day: `/opt/accessible-trader-demo*`,
-  `/etc/accessible-trader-demo.env` and `-demo-staging.env`, `/etc/nginx/snippets/demo-app-proxy.conf`.
-- [ ] Cody, signed in before the deploy: still signed in at `/terminal/`; a private window opens Bitcoin
-  with the greeting (DEPLOY.md step 11's browser checks, not run by me: no screen reader here).
-- [x] Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the first-visit greeting (one sentence after load, focus on the chart; does the
-  chart's focus announcement cut it off?), a reload (focus on the chart, no double speech), F12 > General >
-  Account as a guest and signed in, the "guest chart is full" sign-in page, `PROV coinbase` in the Go
-  bar on the website.
-
-Not verified:
-- [x] The status line wraps (Cody 2026-12-27, branch `small-220`): checked in Chromium at 1280x800
-  (two lines) and 390x844 (five lines, the chart gives up the room). Not seen by Cody. The website
-  screenshot of the first visit (`att-website-prep/2.20.0/screenshots/01`) shows the old BTCUSDT
-  chart and the cut-off line: retake it.
-- Load: 40 guests at once was not tried. Chart bars are now shared and warmed (`SharedBarCache`,
-  `HostedBarWarmer`, 2026-12-26) and Twelve Data chart fetches hold to one server-wide budget, so
-  many visitors on the same charts cost the venues little. Still open: memory per circuit (not
-  measured); Twelve Data symbol search and lists still count per visitor; the daily 800 cap is not
-  tracked; no per-visitor limit on venue requests beyond nginx's 10 connections per IP and the
-  app's 200 requests per 10 s.
-- A guest who signs in starts on the account's setup; the guest's setup is not carried over (by
-  design, not asked of Cody).
-- Done 2026-12-26 (not heard): the demo head is removed, and a first visit opens Crypto, Bitstamp,
-  1d, loaded, in every mode (a saved session still wins). Cody 2026-12-27: BTC/USD, named so
-  (branch `small-220`): "Opened BTC USD on Bitstamp, daily chart." Not heard.
-
-Pine Script on the website (Cody 2026-12-27: in 2.20, guests too, with the limits he accepted; built on
-branch `pine-web`, not pushed, not deployed, not heard). See CHANGES. Done: TradingView's limits with
-spoken errors (500 ms of processor time a bar, 40 different requests, 64 plot counts, 1,000,000
-characters of text, 50,000 map pairs, 10,000 polyline points, too-big matrix products refused), 128 MB
-a script, counted, on the desktop too; the shared turns (6 history runs at once, one per visitor, round
-in turn, 20 history runs a minute per script (Cody 2026-12-28: "Pine limit is fine"), live updates never wait); 50 saved, 200 KB each, 5
-running per visitor; `Pine:Enabled` and the memory watchdog (`Pine:PauseAboveMb`), all live from
-`Hosted:LiveSettingsFile`; guests' scripts kept for the visit only; the Pine-only dialog and toolbar
-button; Strategies, API Keys and the AI analyst say they are not on the website. Requests from a
-script go through `DataService`, so on the website they use the shared bar cache. C# never runs on the
-website.
-Full Release run 2026-12-27 after the guard fixes: 16788 of 16789; the one failure, `ReconnectingWebSocketBehaviourTests.A_ping_that_gets_through_resets_the_count`, hit its 20 s limit under load, is untouched by this branch, and passed 5 of 5 alone in Release.
-- [ ] Deploy step 3a (live settings file) and 3b (swap file) in `DEPLOY.md`, at the release.
-- [x] Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the Pine Script indicators window as a guest and signed in, the guest note and the
-  one-time sentence on the first add, Alt+S on the website, and a "Waiting for the server" sentence.
-- [x] Load test and memory per visitor: 10 visitors on a local hosted server added 65 MB (88 MB after
-  settling), about 9 MB each, so `Accounts:MaxGuests` stays 40; memory is not what limits it.
-- [x] A paste of 16 KB or more dropped the connection, desktop and website (SignalR's 32 KB default, the
-  text sent twice); the hub now takes 1 MB. 16, 40, 199 and 250 KB checked by hand.
-- [x] Checked by hand on a local hosted server: the window, a guest's first add, the off switch live
-  (adding refused while paused, back on without a restart, a timeframe change says the pause), turns
-  ("Waiting for the server: 2 scripts ahead of yours." with one slot), and a reload while paused (said
-  nothing, and a guest's reload lost the script its chart named: both fixed, see CHANGES).
-- [x] Sabotage of the follow-ups (Debug): 7 of 7 red (the pause after a resume: never, on any chart, not
-  marked said, not appended; a guest's scripts, libraries and strategies not written). Release, all 85
-  website mutations: 78 red (one by hanging), 4 no longer apply (the code moved: `pool-turn-not-counted`
-  is covered by its newer spelling, and the three "a guest's scripts are written" mutations by their
-  inverses above), and 3 survived. Two are judged equivalent: `pool-jumps-own-queue` (a visitor has one
-  run at a time, so their own queue never has two to reorder) and `modal-close-id-follows-tab` (the
-  website can no longer be on the C# tab). The third, `ui-website-cs-request`, was real: opened by the Go
-  bar's C# request, the website window had no panel in charge, so Close lost typed edits without asking.
-  The code was right; a new test pins it (red in Debug and Release).
-
-Not verified:
-- The rate is per script per visitor (20 history runs a minute for each script), not 20 for the
-  whole account as proposed, so a chart of five scripts can change timeframe as often as a chart of
-  one. Cody to confirm.
-- Restoring a saved layout is not held to 5 running Pine scripts; only adding one is.
-- 128 MB a script is my choice (TradingView does not publish its own); the watchdog's 8 GB is a
-  guess for a 23 GB server and should be set from the load test.
-- `MaxSaved`, `MaxScriptKb` and `MaxRunning` apply to pages opened after a change, not to open pages.
-- The Check button compiles a script of any size, with no rate (only adding and changing are limited).
-  Compiling is quick, but a visitor could send many large scripts; watch the journal.
-- The source field sends the whole script to the server on every keystroke (`oninput`), so typing in a
-  200 KB script on the website is heavy on the connection. Pasting is one message.
-- While paused, only the chart in front of the visitor says so when it comes back; a background tab's
-  script says it when that tab is opened, if a minute has passed.
-
-## Website markets section (Cody 2026-12-27: "write all of this down ... then begin building")
-
-The plan and every decision: `docs/MARKETS_SITE_DESIGN.md`. The big picture of global conditions
-front and centre, five market pages, an accessible calendar with an .ics feed, a credits page, and a
-"Today in the markets" section on the home page; later a custom morning email. Branch `markets-site`.
-Site files prepared in `Github/att-website-prep/markets/`; they go live only at a release.
-
-- [x] Check each data source's reuse terms and endpoint (done 2026-12-27; verdicts in the design doc's
-  Sources section). Not shown until permission: Chicago Fed NFCI, SNB SARON, BoJ TONA, Bitstamp.
-  Never: S&P DJI, ICE, ISM, S&P Global PMIs, Conference Board LEI. Unclear: Kraken, OECD.
-- [x] Core wording (2026-12-27): `MarketsWords`, `BigPictureWording` (three sentences; the third is
-  the US curve's shape until the Chicago Fed agrees), `WhatChanged` (home page items by fixed
-  priority). 22 tests, five sabotages red.
-- [x] Core readers and the daily fetch (2026-12-27): `MacroReaders` (NY Fed, ECB, Bank of England,
-  Bank of Canada, RBA, BIS bulk file, Treasury, Fed H.10) on recorded files; `MarketsSources` (each
-  request, about 400 days back, with its credit line) and `MarketsFetcher` (one request at a time, a
-  32 MB cap, a failed publisher keeps its previous figures). 13 tests, eight sabotages red. Every
-  request was made once by hand on 2026-12-27 and every full file read (the Bank of England's address
-  moved; the ECB deposit rate asks for its last 20 changes because it has rows only on changes).
-  Unverified: the RBA and BIS full files through `MarketsFetcher` (read by the reader tests, not live).
-- [x] The snapshot file, "Coming up" and staleness (2026-12-27): `MarketsSnapshotFile` (saved by a
-  temporary file and a move; a damaged file reads as none; stale after two whole days, "Figures last
-  updated <date>"), `CentralBankMeetings` (2027 decision days for the ECB, Bank of England, Bank of
-  Japan, Bank of Canada, RBA and SNB from each bank's page; a time only where the page states it: the
-  Bank of Canada 9:45 and the SNB 9:30) and `ComingUp` (the US seed's inflation, jobs and Fed with the
-  other banks, soonest first). 9 tests, seven sabotages red. The People's Bank of China is left out
-  (no published list; its date moves with Chinese holidays).
-- [ ] **Before October 2027:** read the 2028 decision days into
-  `Resources/MarketsBrief/central_bank_meetings.json` (and the Fed's into the US seed).
-- [ ] **Cody:** ask the Chicago Fed, the SNB and the Bank of Japan for permission, and Bitstamp for
-  its data licence. Nothing waits on these. (The EIA key: registered 2026-12-27.)
-- [x] WebHost daily refresh, saved snapshot and `/terminal/api/markets` (2026-12-27): `MarketsBriefModel`
-  (every word and table row the pages print: the three sentences, "What changed" over the newest day
-  of figures, the next two events, the stale notice, one credit per publisher with its newest date,
-  and the central bank, overnight and yield curve tables with no empty cell), `MarketsRefreshSchedule`
-  (daily at 22:30 UTC, and at start when the saved fetch is older), `MarketsRefreshService` (a fetch
-  in which every publisher failed is not kept, so the day and the stale notice stay true; retries in
-  an hour) and `MarketsEndpoint` (hosted only, anonymous, 503 `available: false` before the first
-  fetch). 12 tests, 14 sabotages red. **Deploy:** the fetch runs only with `Markets:Refresh=true` in
-  the server's settings (so no test asks the publishers); add it at the release.
-- [ ] "What changed" for a US release (its actual figure) is not built: the site has no source for the
-  actual figures yet (the terminal's come from Kalshi and FRED keys). Decide with the calendar page.
-- [ ] Site pages: home section, `/markets`, `/macro` (was `/big-picture`), `/calendar` + `.ics`, `/sources`, nav row;
-  accessibility lead before and after. In progress in `Github/att-website-prep/markets/prototype/`:
-  `/big-picture` (sections 1 to 4 and the dollar reviewed twice, no must-fix left; sections 5 and 6
-  built 2026-12-27, reviewed before and after: no must-fix; both should-fixes done) and the home band "Today in
-  the markets" (reviewed). `/markets` built with the market pages (below); the nav row is a deploy step. `/sources` built 2026-12-27;
-  `/calendar` built 2026-12-27 with its `.ics` at `/terminal/api/markets/calendar.ics`; both await the
-  lead's after review.
-- [x] Home page's **Markets at a glance** and the new home order (2026-12-27, Cody approved the look):
-  `MarketsGlance` (six cards, the change over the year in words, `Shape` and `MinSpan` for the
-  sparkline), 15 tests, 32 sabotages red in Debug and Release; site files `markets-glance.php`,
-  `markets-svg.php`, a new `home.php` and style.css sections 30 to 34 (`att-website-prep/markets/DEPLOY.md`
-  step 4). Accessibility lead and data-visualization after reviews done, every finding applied (design
-  doc, "After review of the home page and the cards").
-- [x] **Big picture charts and Listen** (2026-12-27): `MarketsCharts` (oil, the yield gap, central
-  bank rates), 13 tests, 28 sabotages red in Debug and Release; site files `markets-svg.php`
-  (`att_mk_chart`, `att_mk_chart_table`), `markets-listen.js` and style.css section 35
-  (`att-website-prep/markets/DEPLOY.md` step 4). Accessibility lead's after review: every major and
-  minor finding applied or recorded (design doc, "After review of the big picture charts").
-- [x] **Market icons and accents** (2026-12-27): `includes/markets-icons.php`, the market pages'
-  heads, the `/markets` cards and Today's followed markets, style.css section 36; `check-icons.php`
-  beside the prototype, 9 sabotages red. Accessibility lead's before and after reviews: pass, both
-  minor notes applied or recorded (design doc, "One design system").
-- [x] **Calendar page, data first** (2026-12-27): the weeks before "What these releases mean", the
-  columns lined up down the page, long words wrap in their cells, a truthful empty-week sentence;
-  `check-calendar-cells.mjs` beside the prototype (both measures shown to fail without their rule).
-  Accessibility lead's before and after reviews: pass. Today for you and the account pages were built
-  today with the shared look and their own reviews, so they need no separate pass.
-- [ ] **Cody: Windows High Contrast check** of the big picture charts and the market icons. Forced colours were only
-  emulated in Chrome here.
-- [ ] **Cody's sighted friend** looks at the home page (Cody said yes 2026-12-27).
-- [x] Deployed 2026-12-28: the nav reads Home, Features, Terminal, Download, Docs, FAQ, Create account,
-  Sign in, and `site_name` is "Accessible Trader" (`site_settings` is key/value rows, so the script's column
-  check skipped it; set by a guarded UPDATE).
-- [ ] The calendar's Actual column after the app's seed date says "See the <publisher>": a figure feed
-  the site may show (FRED's website terms not checked) would fill it.
-- [ ] **Cody: screen reader check of the prototype** before the other pages copy its tables: how
-  "€STR", "4.00% to 4.25%", "19:00 UTC" and the table headers are said; whether the caption said twice
-  (the scroll wrapper and the table share it) grates; whether the yield sentences above the table feel
-  repetitive.
-- [x] **Site-wide focus outline** (2026-12-27, the DeepSeek review, merged): navy in the light
-  theme, gold on the navy header, footer, CTA bands and skip link; every ring 6.18:1 or more,
-  `check-focus-rings.mjs` beside the prototype (8 and 133 failures when sabotaged). Goes live with
-  the release (DEPLOY.md step 4). Cody approved the navy ring in the light theme (2026-12-27).
-- [x] **Home page at 320 px with 200% text scrolls sideways** (454 px in a 305 px window, WCAG
-  1.4.10). Fixed 2026-12-28 without hiding overflow; `check-reflow.mjs` clears 13 pages, both
-  themes, 100% and 200% text.
-- [x] **Account emails' sender name** (Cody, 2026-12-27): stays "Accessible Trader", the domain's
-  name. Cody 2026-12-28: the WEBSITE is "Accessible Trader" too (titles end "- Accessible
-  Trader", the morning email page's home link says it); the software is "Accessible Trade
-  Terminal".
-- [ ] **Website rework, product first** (Cody approved every suggestion 2026-12-28; built in the
-  prototype, reviewed by the accessibility lead): home page order, Global macro metrics, Latest
-  company filings, `/macro` (301 from `/big-picture`), `/accessibility`, five feature groups,
-  titles, the Listen hint. Waiting on:
-  - **Cody's review** on the local preview before any push.
-  - **support@accessibletrader.com is not a mailbox** (Cody 2026-12-28: "I don't have any email
-    boxes set up for accessibletrader.com"). The statement now points to the contact form only. Still
-    named in EDGAR's User-Agent (`MarketsFilings.UserAgent`; the SEC writes there before blocking) and
-    `Accounts:SupportEmail`'s default (account emails, the forgot-password page). DECIDED (Cody
-    2026-12-28: "email, use free forwarding"): **Cody sets up free forwarding** of
-    support@accessibletrader.com to his inbox at the domain's host BEFORE the release (send a test
-    mail to it); the address stays as it is in the code. Set up at NameSilo 2026-12-28, but the domain
-    had NO MX record when checked (20:23 UTC, Google and Cloudflare resolvers, authoritative dnsowl):
-    forwarding cannot work until NameSilo's forwarding MX records are in. **Works from 2026-12-28 22:33
-    UTC** (all three NameSilo servers accept support@; Cody to send a test from a non-Gmail address).
-    The statement can now name it again beside the contact form.
-  - **The filings live**: never fetched for real (the day's one EDGAR request was the fixture).
-    After the release's first hour, check five lines, each opening its filing, and that `type=10-Q`
-    returns only 10-Qs (assumed, not seen).
-  - Screen readers in the statement's testing list: DONE 2026-12-28 (Cody: "I test with NVDA, Orca,
-    voiceover and talkback"); JAWS and Narrator are not named.
-  - `layout.php`'s `<main role="main" aria-label="...">`: the role is redundant and the label
-    repeats the title (accessibility lead, minor, every page; not changed here).
-  - The statement's "Last reviewed" date and gaps list are kept by hand: update them when a gap
-    closes (Windows High Contrast, the Canute and Dot Pad Linux drivers on a device).
-- [ ] **Markets pages, the heading is the news** (Cody approved 2026-12-28; built in the prototype,
-  see CHANGES): the `/markets` board, crypto summary and top ten, Fear and Greed, `/news` and the
-  home page's Latest headlines, the forex dollar table, stock trading sessions, Bonds on the web
-  chart. Waiting on:
-  - The chart's providers: DECIDED by Cody 2026-12-28 ("until it gains traction it will be for
-    personal use, so can we just use that 12 data data? the chart would be broken and useless
-    otherwise"): the free Twelve Data key stays on the website chart, risk accepted. Accounts use the same key
-    (Cody 2026-12-28: "just leave the accounts open to use that same 12 data. I think it is low risk."). CoinGecko's free
-    plan (non-commercial) is taken as the same decision unless he says otherwise. Mempool and
-    DefiLlama: terms unclear.
-  - **The first live answers** (one request each, 2026-12-29 at the earliest; today's were used
-    for the samples): CoinLore and alternative.me (the summary every ten minutes, keeps the old one
-    on failure), the Fed and ECB feeds (hourly), FRED's five Treasury series on the hosted chart.
-  - Heard (Cody 2026-12-28: "I have done the remaining listening tests for 2.20"): the home snapshot, `/crypto` and a market page's Latest news with H and 1 to 6.
-    Still to ask: is Listen's second line better as a sine?
-  - "What changed in the figures": moved to `/macro` when `/news` was retired (2026-12-28).
-  - **Preview only, not a defect:** the home page's broad dollar index (120.00) and `/forex`'s
-    (125.88) differ in the local preview because the sample generator makes up the macro figure;
-    both read the same series in production.
-  - **Unverified:** the 23/5 overnight session on holiday evenings (Nasdaq and NYSE Arca's own
-    holiday lists not read); Treasury auctions in the bonds Coming up (not built).
-  - **Later:** chart deep links (`/terminal/?market=&symbol=`) so each page's link opens that market;
-    trading-style profiles; network figures if a publisher's terms allow them.
-  - **Deploy:** `includes/news.php` and `includes/home-headlines.php` were retired the same day
-    (below); `includes/markets-today.php` is gone; the server makes requests to `api.coinlore.net`,
-    `api.alternative.me`, `www.federalreserve.gov` and `www.ecb.europa.eu` (only with
-    `Markets:Refresh=true`).
-- [ ] **Cody previews the markets site locally** before the release (asked 2026-12-27).
-  - 2026-12-28 notes done (terminal wording, shorter Fear and Greed, credits to `/sources` + footer).
-    "Terminal" everywhere: DONE 2026-12-28 (below).
-- [ ] **Market snapshot, prices on `/stocks` and `/indices`, "terminal"** (Cody agreed 2026-12-28;
-  built, see CHANGES and the design doc's "Market snapshot and terminal"). Waiting on:
-  - **Cody's review** on the local preview (8154 visitor, 8157 signed in).
-  - **The address** (Cody 2026-12-28: "keep /chart for backwards compatibility, if the stats show no
-    use of that url we can get rid of it later"; then: "I want /terminal everywhere and yes you have
-    it correct"). DECIDED: the terminal moves to `/terminal/` everywhere (path base, links, the
-    site's pages, nginx, the 2.20.0 deploy guide) and `/chart/` keeps working by forwarding to it,
-    dropped later if the stats show no use. BUILT 2026-12-28 (local main): the path base and emailed
-    links are back to 2.19.0's `/terminal`; the site, nginx snippets, readiness and deploy guide in
-    `att-website-prep` say `/terminal/`. Signed-in visitors stay signed in (both cookies are `Path=/`).
-    After the release: watch the stats for `/chart/` and drop the forward when nobody uses it.
-  - Which headlines: DECIDED 2026-12-28 (Cody: "use whichever ones fill the requirement"); built,
-    see the next item.
-  - **The first live Twelve Data answer:** DONE locally 2026-12-28 18:30 to 18:37 UTC with Cody's key
-    (from his keys folder, env only, never printed), through `MarketsStocksFetcher` itself, 15 s apart:
-    33 of 33 answered, SPY answered, every field the reader needs was there, and the summary read "2 of
-    12 US companies are up", "0 of 4 US index funds are up", "All 6 commodity funds are down so far on
-    28 December 2026" (the natural gas fund down 11.94%). Still to see on the server after the release:
-    `/terminal/api/markets` has `stocks` with a `headline`, and the day's credits (34 a check).
-  - **Twelve Data's terms:** the free plan is "internal non-display usage"; Cody accepted the risk.
-    A paid plan if Twelve Data objects.
-  - **Deploy:** `TWELVEDATA_APIKEY` in the terminal's env beside `Markets__Refresh=true`; delete
-    `includes/markets.php`, `home-macro.php`, `home-filings.php` on the server; the nav script now
-    only renames Chart to Terminal (DEPLOY.md steps 2, 4 and 5).
-- [ ] **Latest news on every market page, `/stocks` companies, `/news` retired** (Cody 2026-12-28,
-  built; CHANGES, design doc "Latest news on every market page"). Waiting on:
-  - **Cody's review** on the local preview (8154, 8157): every market page's Latest news and the
-    snapshot's one headline per market.
-  - **Ask Cody:** MarketWatch's and CNBC's stories are kept only when they have the market's words;
-    bonds has no bond-only feed (Fed, ECB, CNBC Finance); Yahoo's feeds point half their stories to
-    other sites, which are dropped. Better feeds: Cody knows none (2026-12-28), closed.
-  - **The terms risk** (accepted by Cody): CoinDesk, The Block, Decrypt, FXStreet, MarketWatch, CNBC
-    and Yahoo do not clearly allow this on a commercial site; the excerpt goes beyond a headline. The
-    `/sources` Twelve Data terms link (`twelvedata.com/terms`) was not opened here.
-  - **The first live hourly check** after the release: `/terminal/api/markets` `newsByMarket` has six
-    stories a market; 24 feeds a second apart. Each feed was read from ONE sample on 2026-12-28.
-  - **Deploy:** delete `includes/news.php` and `includes/home-headlines.php` on the server.
-- [ ] **Commodities page** (Cody 2026-12-28: "implement the commodities page"; built, CHANGES and
-  the design doc's "Commodities page"). Waiting on:
-  - Cody's review: DONE 2026-12-28 ("everything looks great now on the site").
-  - Spot gold: BUILT 2026-12-28 (Cody: "Yes to one more 12 data check"; CHANGES), not heard. Silver
-    stays a fund (SLV): the free plan refuses `XAG/USD` ("available starting with the Grow or Venture
-    plan"). Still to see on the server: the first gold sentence from a real check.
-  - **Twelve Data credits:** 34 a check (was 27); watch the day's total after the release.
-  - The FXStreet split reads only the title, from one day's sample (2026-12-28): a gold story whose
-    title says none of the words stays on `/forex`.
-  - Not built: the EIA's weekly oil stocks report in Coming up; wheat, corn, soybeans and coffee each
-    on their own (DBA is farm goods as one fund).
-  - **Deploy:** `includes/commodities.php` and the edited prototype files (DEPLOY.md).
-- [ ] **Members area: FILED by Cody 2026-12-28** ("file the members area away for now"). Talked over,
-  nothing decided: accounts stay free; maybe a paid "Supporter" tier that never puts accessibility
-  behind a paywall; ideas for members: Strategy Lab reports, an audio morning briefing, risk views of
-  what you hold, shared models and workspaces, the AssetFeed sentiment, a community space, courses,
-  early access to builds. Needs payments, tax and terms work first. Do not start until Cody brings it
-  back.
-- [ ] **2026-12-28, once per publisher:** the first live fetch of the BLS and Eurostat requests. The
-  three Eurostat queries (`prc_hicp_minr`, `une_rt_m`, `namq_10_gdp`) have never been answered with
-  figures here; if one reads no series, its rows say "Not available" (never a wrong figure) and the
-  query needs fixing. Record each answer as a fixture in place of the hand-made one.
-- [x] Big picture section 7's oil (2026-12-27): `eia-oil`, WTI and Brent, only with `Markets:EiaKey`;
-  the key hidden in every error text; the site's heading becomes "The dollar and oil" with oil rows.
-- [x] **2026-12-28:** the first live EIA answer (Cody's key, env only, never printed; the answer does not
-  echo it): `MacroReaders.Eia` read 273 WTI and 274 Brent days, latest 22 December 2026 (WTI 86.64,
-  Brent 93.05). Saved outside the repo; still to do: record it as `eia_spot.json` in place of the
-  hand-made fixture, and re-read the EIA's reuse terms.
-- [x] `Markets__EiaKey` is in the server's environment (2026-12-28); it does nothing until
-  `Markets__Refresh=true`, which went on 2026-12-28 22:33 UTC.
-- [ ] The Chicago Fed's index in section 6 if it agrees.
-- [ ] The five market pages and the `/markets` hub: Core (`MarketsMarketPages`, `ecb-exr`) and the
-  site files built 2026-12-27 in `att-website-prep/markets/prototype/` (`includes/market.php`, one
-  file per market, `includes/markets.php`, the shared `markets-coming-up.php`). Rendered at 320 and
-  1280 px and after-reviewed by the accessibility lead (fixes in the design doc, including the
-  site-wide kicker gold, now 5.0:1). To do: on 2026-12-28 the first live `ecb-exr` answer (record it
-  as the fixture in place of the hand-made one); Cody hears one page with his screen reader.
-- [ ] Early closes (1:00 p.m. US Eastern) on the stocks and indices pages: not listed until a rule is
-  checked against the New York Stock Exchange's own list.
-- [x] Account pieces (Follow this market, Today for you, email settings): built 2026-12-27, see
-  CHANGES. Not deployed, not heard.
-- [ ] Cody hears the Follow button round trip (the focused notice) and /today with his screen reader.
-- [ ] At the release: the account pages' navy links (auth.css, fixes a live contrast defect) go out
-  with the WebHost; nothing to do on the PHP side.
-- [ ] The email itself (stage 7). Choices recorded but not built: "major releases only", the big
-  picture's countries, watchlist, paper account, filings, research, the sign-up question.
-  The sender must keep two promises the email page already makes: with no section chosen, no email is
-  sent ("If you choose none, no email is sent."); on a quiet day, "Send nothing" sends nothing.
-- [x] **Cody:** the Brevo API key (added 2026-12-28; the postal address is set on the server).
-
 ## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
 
 - [x] Read `docs/USER_MANUAL.md` and `docs/QUICKSTART.md` against the code as it is now and fix what is out of date or missing (done 2026-12-24, see CHANGES). Original: the updater, every option in Settings, custom indicators (Pine Script and C#), strategies, and anything else that has changed. Cody: "make sure everything is current and accurate according to the current version of the codebase."
@@ -616,31 +272,15 @@ Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. The listening ite
 - [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong). Done 2026-12-25: first-letter type-ahead in the saved list; Escape in Set inputs was already tested to cancel only that dialog.
 - [x] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
 
-- **The website's email list SENDS** (2026-12-28, see CHANGES): key, postal address and Brevo's
-  authorised IPs are in; the 3 waiting signups got their confirmation emails; new signups get theirs at
-  once. Left:
-  1. Watch the 3 confirm (`php /home/debian/att-mail/newsletter.php status`); nobody else can press
-     Confirm for them.
-  2. Optional: the 10-minute retry timer (needs sudo, my install was refused): `sudo cp
-     /home/debian/att-mail/systemd/att-mail-confirm.* /etc/systemd/system/`, `sudo systemctl
-     daemon-reload`, `sudo systemctl enable --now att-mail-confirm.timer`. Only matters when a send fails
-     (Brevo's cap, an outage); without it I run `confirm-pending` by hand.
-  3. First issue: Cody writes it (Markdown, first line `Subject: ...`); I send a `test` to him, then
-     `send ISSUE.md --confirm`.
-  4. The sender name is still "Accessible Trade Terminal" (mailer default, `MAIL_FROM_NAME` in the site
-     env overrides it); change it to "Accessible Trader" with the markets release's rename.
-- **Screen-reader pass of the Windows setup** (NVDA or JAWS). The runner installs, upgrades and
   uninstalls it silently and checks every file; nobody has gone through its screens.
 
-- **Try 2.19.0** (released 2026-12-25; the VPS runs the same build): the Windows setup or zip from
+- **Try 2.19.0** (released 2026-12-25): the Windows setup or zip from
   the download page, or your local server after a restart. What is not yet heard is listed under
   "To hear". 2.19.0 is the first version with the updater; the first update it can install is the next release.
-- **Downloads** (since 2026-11-28): `~/bin/att-downloads.sh` on the VPS prints GitHub's count per
-  release file and the site's GoatCounter Download clicks. Subtract the one Linux test click from 11-28.
 - **Look at the chart's two 2.15.0 fixes** (Cody's 2026-11-22 screenshot): the date under the mouse
   pointer no longer sits beside half a date ("Oc"), and Cipher A's symbols over the highest candles
   are drawn whole below the legend. Neither has been seen by Cody.
-- **Look at the rest of the dialogs** (2026-11-21 layout pass, CHANGES; on the VPS since 13:37 UTC):
+- **Look at the rest of the dialogs** (2026-11-21 layout pass, CHANGES):
   Settings > Keyboard, the Levels report, and anything at a narrow window. The dashboard and tables:
   Cody, 11-21, "read better now".
 
@@ -885,7 +525,7 @@ Open questions kept from the heard items:
 
 ## Found by the website screenshots (2026-11-21)
 
-Seen in the HEAD build shot on the VPS (an isolated copy on port 5199, Chromium, 1280x760). Each one is
+Seen in a screenshot of the build (Chromium, 1280x760). Each one is
 what the screen showed; why is not yet proven unless it says so.
 
 Fixed 2026-11-21 (CHANGES, "every dialog laid out again"): the "Data link: HistoricalFilling" line, the
@@ -1156,17 +796,6 @@ needed: "don't worry about the custom scripts on the hosted vps".
 - [ ] **Profiles**: the buying/selling split is by bar direction; true delta needs lower-timeframe or
   tick data.
 - [x] **Website, at the next release (Strategy Lab, Cody 2026-11-26: "keep it in repository and ...
-  remove mention from the website")**: `includes/features.php` on the server says two false things.
-  Line 166, "test it on years of history in the Strategy Lab", becomes "test it on years of history
-  in the Strategy Manager's Backtest tab". The table row at line 234, "Strategies and the Strategy
-  Lab" (Yes for the download), becomes "Strategies and backtesting". The manual's "The Strategy Lab"
-  section was cut to one sentence (Cody 11-26); the site's /docs and llms-full.txt pick it up when
-  synced at the release. Cody 11-26: the catalogue's strategies are NOT shipped in the terminal.
-  **Done at 2.16.0 (2026-11-28):** both lines changed on the server, docs and llms-full.txt synced
-  from the tag.
-- [ ] **Website**: on a
-  phone the leaderboard's caption scrolls off with the table. The terminal does not listen (speech
-  input), so the site says keyboard or touchscreen in.
 - Not picked for now (Cody, 2026-11-18): several charts on one screen with a linked crosshair;
   extended-hours sessions. Declined (2026-11-20): a "Restore from yesterday" button (the daily copies
   exist; going back is a hand copy). Deferred (2026-10-22, again 2026-11-16): Heatmap and Profile
@@ -1281,11 +910,6 @@ shapes are in the archive (the 2026-11-21 block at its end).
   Caveats: the NuGet packages the app references keep their own versions (MAUI's Blazor WebView
   10.0.0, Microsoft.Extensions 10.0.5 and others); the Windows app is not part of this, it runs on
   the user's installed .NET 10 Desktop Runtime, and its runtimeconfig still accepts 10.0.0.
-- [x] **Runtime 10.0.15 on the VPS** (2026-11-28, with 2.16.1). Installed beside 10.0.9 from
-  Microsoft's tarball (sha512 checked against `release-metadata/10.0/releases.json`); the server
-  publish now pins it (`-p:PinShippedRuntime=true`), and both services' processes map
-  NETCore.App and AspNetCore.App 10.0.15. 10.0.9 is still installed (nothing asks for it now;
-  remove it once 2.16.1 has run a while).
 - [ ] **Raise `ShippedRuntimeVersion` before each release** to the newest 10.0.x patch
   (RELEASING.md says how). The release job warns when it is behind.
 - [x] **The Windows app requires the patched .NET** (Cody 2026-11-28: yes). Its runtimeconfig asks
@@ -1296,8 +920,6 @@ shapes are in the archive (the 2026-11-21 block at its end).
   `%LocalAppData%`).
 - [ ] **Packaging never run**: `packaging/webhost/package.ps1` (no pwsh here), the WebHost launcher's
   message box, the macOS `Accessible Trader.command`.
-- [ ] **The VPS's browser harness is on Playwright 1.55's Chromium**; run
-  `npx playwright@1.64.1 install chromium` there before its next run.
 - [ ] **CI flakes**: c0b44e9e needed three attempts (a WebSocket heartbeat test, then three bUnit waits,
   different each time); `TabKeepsItsMarketTests.A_stock_tab_on_a_provider_that_also_serves_crypto_stays_on_stock`
   failed once locally (2026-11-04). Watch for a repeat; force the one that recurs.
