@@ -604,7 +604,14 @@ public class SharedChartDialogsTests
         page.Publish(cut, new OpenRemoteAssistEvent());
         page.WaitFocus("remote-title");
         int Titles() => page.Calls("accessibleTrader.focusElement").Count(a => (string?)a[0] == "remote-title");
+        // Opening focuses the title more than once; wait until that has stopped before counting.
         int before = Titles();
+        for (int stable = 0; stable < 5; stable++)
+        {
+            Thread.Sleep(50);
+            int now = Titles();
+            if (now != before) { before = now; stable = -1; }
+        }
 
         cut.Find("#remote-typed").Focus();
         cut.Find("#remote-typed").Input("AB12");
