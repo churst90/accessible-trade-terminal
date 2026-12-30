@@ -49,8 +49,9 @@ internal sealed class FakeLinkedChartsPanel : ILinkedChartsPanel
         return Task.FromResult<string?>(null);
     }
     public Task<string> HelpAsync(string typedId) => Task.FromResult(HelpSaid);
-    public void Answer(bool allow) { Answers.Add(allow); Remote = allow ? Remote with { Stage = RemoteStage.Connected } : RemotePanel.Off; }
-    public void EndRemote() { Ended++; Remote = RemotePanel.Off; }
+    // Like the real attachment: the answer or the end notifies Changed, the dialog hears it.
+    public void Answer(bool allow) { Answers.Add(allow); Remote = allow ? Remote with { Stage = RemoteStage.Connected } : RemotePanel.Off; Changed?.Invoke(); }
+    public void EndRemote() { Ended++; Remote = RemotePanel.Off; Changed?.Invoke(); }
     public void Move(RemotePanel to) { Remote = to; Changed?.Invoke(); }
     public void Follow(LinkedFollowPanel? front) { FrontFollowed = front; Changed?.Invoke(); }
     public List<(string Reason, string? Details)> Reports { get; } = new();
@@ -423,6 +424,86 @@ public class SharedChartDialogsTests
 
         Assert.Equal(new[] { false }, page.Linked.Answers);
         Assert.Empty(cut.FindAll(".modal-content"));
+    }
+
+    private static int Closes(Page page, List<ModalStateChangedEvent> events) =>
+        events.Count(e => !e.IsOpen && e.ModalName == "RemoteAssist");
+
+    [Fact]
+    public void Deny_closes_the_dialog_once()
+    {
+        using var page = new Page();
+        var events = new List<ModalStateChangedEvent>();
+        page.Bus.Subscribe<ModalStateChangedEvent>(events.Add);
+        page.Linked!.Remote = AsksToAllow;
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+        cut.Find("#remote-deny").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal-content")));
+        Assert.Equal(1, Closes(page, events));
+    }
+
+    [Fact]
+    public void Escape_on_the_allow_prompt_closes_the_dialog_once()
+    {
+        using var page = new Page();
+        var events = new List<ModalStateChangedEvent>();
+        page.Bus.Subscribe<ModalStateChangedEvent>(events.Add);
+        page.Linked!.Remote = AsksToAllow;
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+        page.Publish(cut, new CloseTopModalEvent("RemoteAssist"));
+
+        Assert.Empty(cut.FindAll(".modal-content"));
+        Assert.Equal(1, Closes(page, events));
+    }
+
+    [Fact]
+    public void Confirmed_end_closes_the_dialog_once()
+    {
+        using var page = new Page();
+        var events = new List<ModalStateChangedEvent>();
+        page.Bus.Subscribe<ModalStateChangedEvent>(events.Add);
+        page.Linked!.Remote = new RemotePanel(RemoteStage.Connected, true, null, null, "Sam (…4b2c)");
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent(ConfirmEnd: true));
+        cut.FindAll(".modal-content button")[1].Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal-content")));
+        Assert.Equal(1, page.Linked.Ended);
+        Assert.Equal(1, Closes(page, events));
+    }
+
+    [Fact]
+    public async Task The_other_side_ending_closes_the_dialog_once()
+    {
+        using var page = new Page();
+        var events = new List<ModalStateChangedEvent>();
+        page.Bus.Subscribe<ModalStateChangedEvent>(events.Add);
+        page.Linked!.Remote = AsksToAllow;
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+        await cut.InvokeAsync(() => page.Linked.Move(RemotePanel.Off));
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal-content")));
+        Assert.Equal(1, Closes(page, events));
+    }
+
+    [Fact]
+    public void Cancelling_a_question_closes_the_dialog_once()
+    {
+        using var page = new Page();
+        var events = new List<ModalStateChangedEvent>();
+        page.Bus.Subscribe<ModalStateChangedEvent>(events.Add);
+        page.Linked!.Remote = new RemotePanel(RemoteStage.WaitingForHelper, false, "K7M4-QP2X", "K 7 M 4, Q P 2 X", null);
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+        cut.Find("#remote-end").Click();
+        cut.FindAll(".modal-content button")[1].Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".modal-content")));
+        Assert.Equal(1, Closes(page, events));
     }
 
     [Fact]

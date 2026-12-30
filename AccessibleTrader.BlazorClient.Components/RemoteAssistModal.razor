@@ -281,7 +281,8 @@
     private void Answer(bool allow)
     {
         Panel?.Answer(allow);
-        CloseModal();
+        // The panel's Changed has usually closed the dialog already (stage None); close once.
+        if (_isVisible) CloseModal();
     }
 
     private async Task AskEndAsync()
@@ -300,7 +301,7 @@
     {
         _confirmEnd = false;
         Panel?.EndRemote();
-        CloseModal();
+        if (_isVisible) CloseModal();
     }
 
     private async Task CopyIdAsync()

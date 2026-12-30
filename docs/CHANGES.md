@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Review fixes (DeepSeek's review of 2.22), 2026-12-29 (website; not live, not heard)
+
+#### C. The remote-assistance dialog closed twice
+
+Deny, Escape on the Allow prompt, "End remote assistance" and "Cancel the request" each called the panel
+(which notifies, and the dialog's own change handler closes it when the stage is None) and then closed the
+dialog again, so the close was published twice: two "closed" sentences and two earcons. The dialog now closes
+only if it is still open after the panel call. `ModalBase` is unchanged.
+
+- Tests: the fake panel in `SharedChartDialogsTests` now raises `Changed` from `Answer` and `EndRemote` like
+  the real attachment; five tests assert exactly one `ModalStateChangedEvent(false)` for Deny, Escape on the
+  prompt, a confirmed end, a cancelled request and the other side ending while the dialog is open. Sabotage
+  (guard removed): the first four go red.
+- Not heard. The other-side-ending test was already green before the fix (that path never closed twice).
+
 ### Website: guest limits, 2026-12-29 (not live, not tested by Cody, not heard)
 
 Cody, 2026-12-29: replace the server-wide guest cap with limits per guest and per network.
