@@ -460,6 +460,26 @@ public sealed class LinkedChartHubTests
     }
 
     [Fact]
+    public void Asking_for_help_ends_only_the_askers_own_earlier_request_not_the_people_they_help()
+    {
+        var (hub, _) = Remote();
+        var helped = new Side();
+        string id = hub.Ask("sam-two", "Sam Two", helped, out _)!;
+        Assert.True(hub.Join(Cody, "Cody", id, new Side()).Waiting);
+        Assert.True(hub.Answer("sam-two", id, allow: true));
+        Assert.True(hub.IsConnected(Cody, id));
+        var earlier = new Side();
+        string mine = hub.Ask(Cody, "Cody", earlier, out _)!;
+
+        string again = hub.Ask(Cody, "Cody", new Side(), out _)!;
+
+        Assert.True(hub.IsConnected(Cody, id));                      // the person Cody helps is not dropped
+        Assert.DoesNotContain(helped.Said, s => s.Contains("ended"));
+        Assert.NotEqual(mine, again);
+        Assert.Contains("Request for help cancelled.", earlier.Said);   // his own earlier request is
+    }
+
+    [Fact]
     public void You_cannot_help_yourself()
     {
         var (hub, _) = Remote();

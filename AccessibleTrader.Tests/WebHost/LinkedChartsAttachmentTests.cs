@@ -1263,7 +1263,8 @@ namespace AccessibleTrader.Tests.WebHost
 
             Assert.Equal("ADAUSDT", Symbol(cody.Tabs.Current));
             var earlier = Assert.Single(cody.Heard(SpeechChannel.Chart).Skip(said));
-            Assert.StartsWith("Earlier, Sam's chart: ", earlier);
+            Assert.StartsWith("Earlier, Sam ", earlier);   // the name once, not "Sam's chart: Sam changed"
+            Assert.DoesNotContain("chart:", earlier);
         }
 
         [Fact]

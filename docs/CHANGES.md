@@ -108,12 +108,16 @@ Cody: the terminal account and the codyhurst.com account are one account. The PH
   "Keep it going" focused) and a field to help one more. The banner has a row and a button per person.
 - Ctrl+Alt+R on a remote tab asks about that person; anywhere else it opens the list. Ctrl+Alt+Shift+R
   goes between the last remote tab and the last own tab.
-- A remote tab in the background keeps only the latest form; coming to it says "Earlier, Sam's chart: ...".
+- A remote tab in the background keeps only the latest form; coming to it says "Earlier, Sam changed ...".
 - Tests: 7 in LinkedChartsAttachmentTests, 4 in SharedChartDialogsTests, each sabotage-proven (cap, person
   id in Ctrl+Alt+R, back to own tab, last remote tab, Earlier prefix, name clash, modal end by person,
   banner id, modal opening on the person). Not heard, not tried with two real browsers.
-- Caveats: Asking for help still ends the person's own helper sessions (the hub's `Ask`). "Earlier, Sam's
-  chart: Sam changed ..." repeats the name.
+- Asking for help yourself now ends only your own earlier request, not the people you are helping
+  (`RemoteAssistHub.EndAsking`; before, `Ask` ended every session you were in, so up to 5 people lost their
+  helper without warning). Test sabotage-proven.
+- New Go bar words from part B: `DEPOSIT` and `WITHDRAW` (open the wallet and withdraw dialogs; refused on a
+  read-only or remote tab).
+- Caveat: when two helped people share a name the earlier tab keeps the plain name.
 
 #### F. Single sign-on keeps the verified email in step
 

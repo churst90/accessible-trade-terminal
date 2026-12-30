@@ -128,7 +128,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 why = "Choose a display name first, on your account page. Your helper is told it.";
                 return null;
             }
-            EndAllOf(samUserId);
+            EndAsking(samUserId);
             var now = _clock.GetUtcNow();
             Session s;
             var later = new List<Action>();
@@ -325,7 +325,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             return true;
         }
 
-        /// <summary>A new request: everything this person had running here ends first (one at a time).</summary>
+        /// <summary>A new request: this person's own earlier request ends first. The people they are
+        /// helping stay: asking for help for themselves must not drop up to five others.</summary>
+        public void EndAsking(string userId) =>
+            EndWhere(s => s.SamUserId == userId, _ => false);
+
+        /// <summary>Everything this person had running here, as asker or helper, ends.</summary>
         public void EndAllOf(string userId) =>
             EndWhere(s => s.SamUserId == userId || s.HelperUserId == userId, s => s.HelperUserId == userId);
 

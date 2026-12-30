@@ -911,7 +911,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 return;
             }
             if (LinkedTabForm.Sentence(x.Plain, outcome.Differences) is { } sentence)
-                Say(away ? $"Earlier, {TabLabel.Possessive(x.Plain)} chart: {sentence}" : sentence, SpeechChannel.Chart);
+                Say(away ? $"Earlier, {sentence}" : sentence, SpeechChannel.Chart);
         }
 
         void IRemoteAssistSide.CursorArrived(DateTime barTimeUtc) { /* the shared cursor is not built yet */ }
