@@ -63,7 +63,9 @@ Ten items from the lead's review of the guest limits.
   before it could draw the dialog, the old tab shows the framework's "session ended" state and the guest
   reloads by hand. The two `WorkspaceInitializer` `Take` trims (restore and load) are not guarded by a
   test of their own: the store's gate also caps tabs, so removing either trim changes nothing a test can
-  see, and they are left as they are.
+  see, and they are left as they are. The stopped circuit's skipped save (`SaveSessionNow` returns early
+  when `VisitorSession.IsStopped`) has no test either: nothing proves the old tab cannot write its layout
+  over the guest's newer one on close.
 
 ### Browser tests: the push of 7062ede6 failed on them, fixed, 2026-12-29
 The full local run before the push covered AccessibleTrader.Tests only, not
