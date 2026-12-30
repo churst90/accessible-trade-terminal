@@ -579,7 +579,7 @@ public class SharedChartDialogsTests
         var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
         page.Publish(cut, new OpenRemoteAssistEvent());
 
-        cut.Find("#remote-end-a").Click();
+        cut.WaitForAssertion(() => cut.Find("#remote-end-a").Click());
         cut.WaitForAssertion(() => Assert.Equal("End remote assistance with Sam?", cut.Find("#remote-title").TextContent));
         page.WaitFocus("remote-confirm-cancel");
         Assert.Empty(page.Linked.EndedPeople);
