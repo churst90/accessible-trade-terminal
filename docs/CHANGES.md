@@ -107,14 +107,19 @@ below has a test that goes red when it is undone.
   tabs opens the first 2 and says how many were not opened. Signed-in users and the desktop app are unchanged.
 - Deleting your account on the website deletes it everywhere: the account page says there is one account,
   not two, and links to the website's delete page. Deleting removes the terminal side too (paper account,
-  saved charts, settings, strategies, alerts, data folder) and stops running shared links; a signed-in browser
-  has to sign in again at its next action, and a tab left open cannot write the deleted account's data back.
+  saved charts, settings, strategies, alerts, data folder) and stops running shared links. A browser signed in
+  elsewhere has to sign in again at its next page load; a terminal tab left open keeps running for up to 5
+  minutes, but cannot write the deleted account's data back.
 - When you sign in through the website's own account, a changed or newly verified email address follows you
   into the terminal at the next sign-in; other browsers signed in earlier are asked to sign in again.
 - Fixed: the remote-assistance dialog said "closed" twice (two sentences and two earcons) after Deny, Escape,
   End or Cancel; it now closes once.
 - Fixed: a guest turned away at a shared link and sent to sign in came back to the terminal's home instead of
   the link; the return address is kept now.
+- Caveats: the read-only guards on adding a drawing and on the remove-focused-series key have no test of their
+  own; the drawing label dialog is reached only through the drawing flow and has no read-only check. A stopped
+  guest tab skipping its last save has no test. The account-deleted call's exemption from form tokens is not
+  proven by a test (the test host does not check form tokens). Nothing here has been tried in two real browsers.
 - Test note: the browser test project's Help tab-stop count now counts sections instead of a written number,
   and its counter looks inside closed sections' headings.
 
