@@ -1028,7 +1028,7 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Single(cody.Tabs.All);
             Assert.Null(cody.Tabs.FrontLink);
             Assert.Contains("Cody ended remote assistance.", sam.Heard(SpeechChannel.Interface));
-            Assert.Contains("Remote assistance ended.", cody.Heard(SpeechChannel.Interface));
+            Assert.Contains("Remote assistance with Sam ended.", cody.Heard(SpeechChannel.Interface));
 
             // Nothing more crosses.
             sam.Tabs.Edit(Form("ADAUSDT"));
@@ -1119,6 +1119,164 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Null(cody.Linked.Remote.SpokenId);
             Assert.StartsWith("Cody (", sam.Linked.Remote.Other);
             Assert.StartsWith("Sam (", cody.Linked.Remote.Other);
+        }
+
+        // ── One helper, several people (review part E) ───────────────────────────
+
+        private const string AnnId = "user-ann";
+
+        /// <summary>The person asks, the helper joins, the person allows.</summary>
+        private async Task<Page> HelpOne(Page helper, string id, string name, string symbol)
+        {
+            var person = Open(id, name, Form(symbol));
+            Assert.Null(await person.Linked.AskForHelpAsync());
+            Assert.StartsWith("Waiting for", await helper.Linked.HelpAsync(person.Linked.Remote.Id!));
+            await Settle();
+            person.Linked.Answer(allow: true);
+            await Settle();
+            return person;
+        }
+
+        [Fact]
+        public async Task A_helper_helps_two_people_at_once_each_in_a_tab_named_for_them()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            var sam = await HelpOne(cody, SamId, "Sam", "ETHUSDT");
+            var ann = await HelpOne(cody, AnnId, "Ann", "SOLUSDT");
+
+            Assert.Equal(3, cody.Tabs.All.Count);
+            Assert.Equal(new[] { "Sam", "Ann" }, cody.Tabs.All.Where(t => t.Link != null).Select(t => t.Link!.PersonName));
+            Assert.Equal(2, cody.Linked.Remote.Helped.Count);
+            Assert.All(cody.Linked.Remote.Helped, h => Assert.Equal(RemoteStage.Connected, h.Stage));
+            Assert.Equal(RemoteStage.Connected, sam.Linked.Remote.Stage);
+            Assert.Equal(RemoteStage.Connected, ann.Linked.Remote.Stage);
+
+            // Each person's changes reach only their own tab.
+            cody.Tabs.Front(cody.Linked.Remote.Helped.First(h => h.Short == "Sam").SessionId);
+            await Settle();
+            sam.Tabs.Edit(Form("LTCUSDT"));
+            await Settle();
+            Assert.Equal("LTCUSDT", Symbol(cody.Tabs.All.First(t => t.Link?.PersonName == "Sam").Form));
+            Assert.Equal("SOLUSDT", Symbol(cody.Tabs.All.First(t => t.Link?.PersonName == "Ann").Form));
+        }
+
+        [Fact]
+        public async Task The_sixth_person_is_refused_and_nothing_is_joined()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            for (int i = 0; i < LinkedChartsAttachment.MaxHelping; i++)
+                await HelpOne(cody, $"user-{i}", $"P{i}", "ETHUSDT");
+            var extra = Open("user-extra", "Extra", Form("ETHUSDT"));
+            Assert.Null(await extra.Linked.AskForHelpAsync());
+
+            string said = await cody.Linked.HelpAsync(extra.Linked.Remote.Id!);
+
+            Assert.Equal("You are already helping 5 people. End one first.", said);
+            Assert.Equal(RemoteStage.WaitingForHelper, extra.Linked.Remote.Stage);
+            Assert.Equal(5, cody.Linked.Remote.Helped.Count);
+        }
+
+        [Fact]
+        public async Task Ending_one_person_leaves_the_other_running_and_names_who_ended()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            var sam = await HelpOne(cody, SamId, "Sam", "ETHUSDT");
+            var ann = await HelpOne(cody, AnnId, "Ann", "SOLUSDT");
+            var samSession = cody.Linked.Remote.Helped.First(h => h.Short == "Sam").SessionId;
+
+            cody.Linked.EndRemote(samSession);
+            await Settle();
+
+            var left = Assert.Single(cody.Linked.Remote.Helped);
+            Assert.Equal("Ann", left.Short);
+            Assert.Equal(2, cody.Tabs.All.Count);
+            Assert.Contains("Remote assistance with Sam ended.", cody.Heard(SpeechChannel.Interface));
+            Assert.Contains("Cody ended remote assistance.", sam.Heard(SpeechChannel.Interface));
+            Assert.Equal(RemoteStage.None, sam.Linked.Remote.Stage);
+            Assert.Equal(RemoteStage.Connected, ann.Linked.Remote.Stage);
+        }
+
+        [Fact]
+        public async Task Ctrl_Alt_R_on_a_remote_tab_asks_about_that_person_and_elsewhere_opens_the_list()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            await HelpOne(cody, SamId, "Sam", "ETHUSDT");
+            await HelpOne(cody, AnnId, "Ann", "SOLUSDT");
+            var annId = cody.Linked.Remote.Helped.First(h => h.Short == "Ann").SessionId;
+
+            cody.Linked.RemoteAssist();   // on Ann's tab, the last one opened
+            var here = Assert.Single(cody.RemoteOpens);
+            Assert.True(here.ConfirmEnd);
+            Assert.Equal(annId, here.SessionId);
+
+            cody.Tabs.FrontAt(0);
+            await Settle();
+            cody.Linked.RemoteAssist();
+            var list = cody.RemoteOpens[1];
+            Assert.False(list.ConfirmEnd);
+            Assert.Null(list.SessionId);
+        }
+
+        [Fact]
+        public async Task Ctrl_Alt_Shift_R_goes_between_the_last_remote_tab_and_the_last_own_tab()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"), Form("XRPUSDT"));
+            cody.Tabs.FrontAt(1);
+            await Settle();
+            await HelpOne(cody, SamId, "Sam", "ETHUSDT");
+            await HelpOne(cody, AnnId, "Ann", "SOLUSDT");
+            Assert.Equal("Ann", cody.Tabs.FrontLink!.PersonName);
+
+            cody.Linked.RemoteSwitch();                       // back to the own tab left for Sam's and Ann's
+            await Settle();
+            Assert.Null(cody.Tabs.FrontLink);
+            Assert.Equal("XRPUSDT", Symbol(cody.Tabs.Current));
+
+            cody.Linked.RemoteSwitch();                       // the last remote tab: Ann's
+            await Settle();
+            Assert.Equal("Ann", cody.Tabs.FrontLink!.PersonName);
+
+            cody.Tabs.Front(cody.Linked.Remote.Helped.First(h => h.Short == "Sam").SessionId);
+            await Settle();
+            cody.Linked.RemoteSwitch();
+            await Settle();
+            cody.Linked.RemoteSwitch();                       // now Sam's is the last remote tab
+            await Settle();
+            Assert.Equal("Sam", cody.Tabs.FrontLink!.PersonName);
+        }
+
+        [Fact]
+        public async Task A_background_remote_tab_keeps_only_the_latest_form_and_says_whose_chart_it_was()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            var sam = await HelpOne(cody, SamId, "Sam", "ETHUSDT");
+            await HelpOne(cody, AnnId, "Ann", "SOLUSDT");   // Ann's tab is in front now
+
+            sam.Tabs.Edit(Form("LTCUSDT"));
+            await Settle();
+            sam.Tabs.Edit(Form("ADAUSDT"));
+            await Settle();
+            var said = cody.Heard(SpeechChannel.Chart).Count();
+
+            cody.Tabs.Front(cody.Linked.Remote.Helped.First(h => h.Short == "Sam").SessionId);
+            await Settle();
+
+            Assert.Equal("ADAUSDT", Symbol(cody.Tabs.Current));
+            var earlier = Assert.Single(cody.Heard(SpeechChannel.Chart).Skip(said));
+            Assert.StartsWith("Earlier, Sam's chart: ", earlier);
+        }
+
+        [Fact]
+        public async Task Two_people_with_the_same_name_keep_their_account_ends_in_the_tab_names()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            await HelpOne(cody, "user-sam-aaaa", "Sam", "ETHUSDT");
+            await HelpOne(cody, "user-sam-bbbb", "Sam", "SOLUSDT");
+
+            var names = cody.Tabs.All.Where(t => t.Link != null).Select(t => t.Link!.PersonName).ToList();
+            Assert.Equal(2, names.Count);
+            Assert.NotEqual(names[0], names[1]);
+            Assert.Contains("(…", names[1]);
         }
 
         [Theory]

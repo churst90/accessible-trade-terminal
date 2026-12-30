@@ -79,10 +79,19 @@ public sealed record RemoteTabList(string Owner, IReadOnlyList<string> Names, in
 /// <param name="Id">The ID as shown ("K7M4-QP2X"), on the side that asked.</param>
 /// <param name="SpokenId">The same, letter by letter ("K 7 M 4, Q P 2 X").</param>
 /// <param name="Other">The other person with the end of their account id ("Cody (…7f3a)").</param>
-public sealed record RemotePanel(RemoteStage Stage, bool Helping, string? Id, string? SpokenId, string? Other)
+/// <param name="People">On the helper's side, each person being helped, in the order they joined.</param>
+public sealed record RemotePanel(RemoteStage Stage, bool Helping, string? Id, string? SpokenId, string? Other,
+    IReadOnlyList<RemotePerson>? People = null)
 {
     public static readonly RemotePanel Off = new(RemoteStage.None, false, null, null, null);
+
+    /// <summary>The people being helped; empty on the side that asked.</summary>
+    public IReadOnlyList<RemotePerson> Helped => People ?? Array.Empty<RemotePerson>();
 }
+
+/// <summary>One person a helper is helping (or waiting to help): <paramref name="Name"/> with the end of
+/// their account id ("Sam (…4b2c)"), <paramref name="Short"/> without it ("Sam").</summary>
+public sealed record RemotePerson(string SessionId, string Name, string Short, RemoteStage Stage);
 
 /// <summary>
 /// What the website's Share, update log and Remote assistance dialogs use
@@ -154,6 +163,9 @@ public interface ILinkedChartsPanel
     /// <summary>Ends remote assistance, or cancels the request or the ID.</summary>
     void EndRemote();
 
+    /// <summary>Ends remote assistance with one person the page is helping.</summary>
+    void EndRemote(string sessionId) => EndRemote();
+
     /// <summary>The other person's tabs while the helper has their chart in front; null otherwise,
     /// and the tab bar shows the helper's own.</summary>
     RemoteTabList? RemoteTabs => null;
@@ -174,4 +186,4 @@ public sealed record OpenReportSharedChartEvent;
 
 /// <summary>Opens the Remote assistance dialog (also when a helper asks to be allowed).</summary>
 /// <param name="ConfirmEnd">Open on "End remote assistance?" (Ctrl+Alt+R or the End button while it runs).</param>
-public sealed record OpenRemoteAssistEvent(bool ConfirmEnd = false);
+public sealed record OpenRemoteAssistEvent(bool ConfirmEnd = false, string? SessionId = null);

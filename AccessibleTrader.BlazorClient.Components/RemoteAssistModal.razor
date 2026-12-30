@@ -8,8 +8,10 @@
       - a helper gave the ID: the Allow or Deny prompt, an alertdialog, Deny first and focused, the
         Allow button named for what it does, so a stray Enter can never grant control;
       - helping, before Allow: who is being waited for, with Cancel;
-      - running: who with, and End remote assistance, which asks first, in place.
-    Ctrl+Alt+R while running opens straight on that question.
+      - running as the person helped: who with, and End remote assistance, which asks first, in place;
+      - running as a helper: a row for each person helped, each with its own "End remote assistance
+        with Sam" button (which asks first), and a field to help one more person (up to five).
+    Ctrl+Alt+R on a helper's remote tab, or while being helped, opens straight on that question.
 
     The download has no ILinkedChartsPanel, and this dialog never opens there.
 *@
@@ -25,13 +27,26 @@
 {
     var r = panel.Remote;
     bool alert = _confirmEnd || r.Stage == RemoteStage.AllowOrDeny;
+    var confirmWho = _confirmId == null ? null : r.Helped.FirstOrDefault(h => h.SessionId == _confirmId);
+    bool listMode = r.Helped.Any(h => h.Stage == RemoteStage.Connected);
     <div class="modal-overlay" role="none" @onclick="OnCloseRequested">
         @* @key: each stage and question is a new element, so the alertdialog is announced as one. *@
-        <div @key="@((r.Stage, _confirmEnd))" class="modal-content" role="@(alert ? "alertdialog" : "dialog")" data-modal-name="RemoteAssist"
+        <div @key="@((r.Stage, _confirmEnd, _confirmId, listMode))" class="modal-content" role="@(alert ? "alertdialog" : "dialog")" data-modal-name="RemoteAssist"
              aria-modal="true" aria-labelledby="remote-title" aria-describedby="remote-about"
              @onclick:stopPropagation="true" style="max-width: 560px;">
 
-            @if (_confirmEnd && r.Stage != RemoteStage.None)
+            @if (_confirmEnd && confirmWho is { } who)
+            {
+                <h2 id="remote-title" tabindex="-1">@(who.Stage == RemoteStage.Connected ? $"End remote assistance with {who.Short}?" : $"Cancel the request to {who.Short}?")</h2>
+                <p id="remote-about">@(who.Stage == RemoteStage.Connected
+                    ? $"You will no longer see or change {who.Name}'s chart. Their tab closes."
+                    : $"Nobody will be connected to {who.Name}.")</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="remote-confirm-cancel" @onclick="CancelConfirm">@(who.Stage == RemoteStage.Connected ? "Keep it going" : "Keep waiting")</button>
+                    <button type="button" @onclick="End">@(who.Stage == RemoteStage.Connected ? $"End remote assistance with {who.Short}" : $"Cancel the request to {who.Short}")</button>
+                </div>
+            }
+            else if (_confirmEnd && r.Stage != RemoteStage.None && !listMode)
             {
                 <h2 id="remote-title" tabindex="-1">@(r.Stage == RemoteStage.Connected ? "End remote assistance?" : "Cancel the request?")</h2>
                 <p id="remote-about">@(r.Stage == RemoteStage.Connected
@@ -40,6 +55,43 @@
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
                     <button type="button" id="remote-confirm-cancel" @onclick="CancelConfirm">@(r.Stage == RemoteStage.Connected ? "Keep it going" : "Keep waiting")</button>
                     <button type="button" @onclick="End">@(r.Stage == RemoteStage.Connected ? "End remote assistance" : "Cancel the request")</button>
+                </div>
+            }
+            else if (listMode)
+            {
+                <h2 id="remote-title" tabindex="-1">Remote assistance</h2>
+                <p id="remote-about">
+                    You are helping @(r.Helped.Count == 1 ? "1 person" : $"{r.Helped.Count} people").
+                    Each person's chart is in its own tab. Ctrl+Alt+Shift+R switches between your chart and theirs.
+                </p>
+                <ul id="remote-people" aria-label="People you are helping" style="list-style:none; padding:0;">
+                    @foreach (var person in r.Helped)
+                    {
+                        <li @key="person.SessionId" class="modal-row">
+                            <span style="flex:1;">@(person.Stage == RemoteStage.Connected ? $"{person.Name}, connected." : $"Waiting for {person.Name} to allow it.")</span>
+                            <button type="button" id="@($"remote-end-{person.SessionId}")" @onclick="() => AskEndFor(person.SessionId)">
+                                @(person.Stage == RemoteStage.Connected ? $"End remote assistance with {person.Short}" : $"Cancel the request to {person.Short}")
+                            </button>
+                        </li>
+                    }
+                </ul>
+                @if (r.Helped.Count < 5)
+                {
+                    <div class="modal-row">
+                        <label for="remote-typed">Help another person: their ID</label>
+                        <input id="remote-typed" type="text" autocomplete="off" spellcheck="false"
+                               @bind="_typed" @bind:event="oninput" @bind:after="ClearProblem" @onkeydown="OnTypedKeyDown"
+                               aria-invalid="@(_problem != null ? "true" : null)"
+                               style="flex:1; min-width:10em; font-family:monospace;" />
+                        <button type="button" @onclick="HelpAsync">Connect</button>
+                    </div>
+                }
+                @if (_problem != null)
+                {
+                    <p>@_problem</p>
+                }
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" aria-label="Close remote assistance dialog" @onclick="CloseModal">Close</button>
                 </div>
             }
             else if (r.Stage == RemoteStage.AllowOrDeny)
@@ -154,6 +206,8 @@
 @code {
     private bool _helpMode;
     private bool _confirmEnd;
+    private string? _confirmId;   // the person a helper is asked about ending
+    private int _shownPeople;
     private string _typed = "";
     private string? _problem;
     private IDisposable? _changedSub;
@@ -171,7 +225,7 @@
     {
         base.OnInitialized();
         if (Panel is not { } panel) return;
-        _eventSub = EventBus.Subscribe<OpenRemoteAssistEvent>(e => InvokeAsync(() => ShowAsync(e.ConfirmEnd)));
+        _eventSub = EventBus.Subscribe<OpenRemoteAssistEvent>(e => InvokeAsync(() => ShowAsync(e.ConfirmEnd, e.SessionId)));
         panel.Changed += OnPanelChanged;
         _changedSub = new Unsubscribe(() => panel.Changed -= OnPanelChanged);
     }
@@ -181,7 +235,7 @@
     private void OnPanelChanged() => InvokeAsync(async () =>
     {
         if (!_isVisible || Panel is not { } panel) return;
-        if (panel.Remote.Stage == _shownStage) { StateHasChanged(); return; }
+        if (panel.Remote.Stage == _shownStage && panel.Remote.Helped.Count == _shownPeople) { StateHasChanged(); return; }
         // Ended, expired, denied or cancelled from the other side: nothing is left to answer here,
         // so the dialog closes and focus goes back where it was (what ended it has been said).
         if (panel.Remote.Stage == RemoteStage.None)
@@ -191,13 +245,16 @@
             return;
         }
         _confirmEnd = false;
+        _confirmId = null;
         _problem = null;
         await FocusStageAsync();
     });
 
-    private async Task ShowAsync(bool confirmEnd)
+    private async Task ShowAsync(bool confirmEnd, string? sessionId)
     {
-        _confirmEnd = confirmEnd && Panel?.Remote.Stage is RemoteStage.Connected;
+        var remote = Panel?.Remote;
+        _confirmId = confirmEnd && remote?.Helped.Any(h => h.SessionId == sessionId) == true ? sessionId : null;
+        _confirmEnd = _confirmId != null || (confirmEnd && remote?.Helped.Count == 0 && remote.Stage is RemoteStage.Connected);
         _problem = null;
         _typed = "";
         await ShowModalAsync("remote-title");
@@ -207,7 +264,9 @@
     private Task FocusStageAsync()
     {
         _shownStage = Panel?.Remote.Stage ?? RemoteStage.None;
+        _shownPeople = Panel?.Remote.Helped.Count ?? 0;
         if (_confirmEnd) return FocusAsync("remote-confirm-cancel");
+        if (_shownPeople > 0 && Panel!.Remote.Helped.Any(h => h.Stage == RemoteStage.Connected)) return FocusAsync("remote-title");
         return _shownStage switch
         {
             RemoteStage.AllowOrDeny => FocusAsync("remote-deny"),
@@ -260,10 +319,12 @@
     private async Task HelpAsync()
     {
         if (Panel is not { } panel) return;
+        int before = panel.Remote.Helped.Count;
         string said = await panel.HelpAsync(_typed);
-        if (panel.Remote.Stage == RemoteStage.WaitingForAllow)
+        if (panel.Remote.Stage == RemoteStage.WaitingForAllow || panel.Remote.Helped.Count > before)
         {
             _problem = null;
+            _typed = "";
             Say(said);
             await FocusStageAsync();
             return;
@@ -291,17 +352,30 @@
         await FocusAsync("remote-confirm-cancel");
     }
 
+    private async Task AskEndFor(string sessionId)
+    {
+        _confirmId = sessionId;
+        _confirmEnd = true;
+        await FocusAsync("remote-confirm-cancel");
+    }
+
     private async Task CancelConfirm()
     {
+        string back = _confirmId is { } id ? $"remote-end-{id}" : "remote-end";
         _confirmEnd = false;
-        await FocusAsync("remote-end");
+        _confirmId = null;
+        await FocusAsync(back);
     }
 
     private void End()
     {
         _confirmEnd = false;
-        Panel?.EndRemote();
-        if (_isVisible) CloseModal();
+        if (_confirmId is { } id) Panel?.EndRemote(id);
+        else Panel?.EndRemote();
+        _confirmId = null;
+        // The other people helped stay: the list stays, and it takes focus on its heading.
+        if (_isVisible && Panel?.Remote.Stage is RemoteStage.None) CloseModal();
+        else if (_isVisible) _ = FocusStageAsync();
     }
 
     private async Task CopyIdAsync()

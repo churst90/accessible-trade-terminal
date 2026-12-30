@@ -83,6 +83,26 @@ Cody: the terminal account and the codyhurst.com account are one account. The PH
   existing delete has no way to end them sooner); the cookie refusal list is in memory, so after a restart
   the stamp re-check does it instead; the central call over the real network; not heard.
 
+#### E. A helper helps several people at once
+
+- A helper can now help up to 5 people at the same time. Each person has their own session, remote tab,
+  tab bar and last form. A sixth is refused: "You are already helping 5 people. End one first." The
+  helper-side "end the old session when joining another" is gone (a page that is itself asking for help
+  still ends that request first).
+- Every remote message names the person: "Remote assistance with Sam ended.", errors begin "Sam: ...".
+- Tabs are named "ETHUSDT 1h, Sam's chart, remote". Two people with the same name show "Sam (...4b2c)" in
+  the second tab's name (the earlier tab keeps "Sam": there is no way to rename a tab already open).
+- The dialog lists a row per person with "End remote assistance with Sam" buttons (each asks first,
+  "Keep it going" focused) and a field to help one more. The banner has a row and a button per person.
+- Ctrl+Alt+R on a remote tab asks about that person; anywhere else it opens the list. Ctrl+Alt+Shift+R
+  goes between the last remote tab and the last own tab.
+- A remote tab in the background keeps only the latest form; coming to it says "Earlier, Sam's chart: ...".
+- Tests: 7 in LinkedChartsAttachmentTests, 4 in SharedChartDialogsTests, each sabotage-proven (cap, person
+  id in Ctrl+Alt+R, back to own tab, last remote tab, Earlier prefix, name clash, modal end by person,
+  banner id, modal opening on the person). Not heard, not tried with two real browsers.
+- Caveats: Asking for help still ends the person's own helper sessions (the hub's `Ask`). "Earlier, Sam's
+  chart: Sam changed ..." repeats the name.
+
 #### F. Single sign-on keeps the verified email in step
 
 Before, a linked user returned early at sign-in, so an address verified later on codyhurst.com, or changed

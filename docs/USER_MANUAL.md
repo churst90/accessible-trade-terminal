@@ -6933,7 +6933,15 @@ the remote tab still work too. **Ctrl+Alt+Shift+R** (Go bar `SWAP`) moves the he
 own chart and the remote one.
 
 A "Remote assistance with Sam (…4b2c)." region sits above the tabs on both sides, with an **End
-remote assistance** button. Ctrl+Alt+R ends it from anywhere, even inside a dialog: it opens on
+remote assistance** button (one row and button per person when you help several: "End remote
+assistance with Sam").
+
+**Helping several people.** You can help up to 5 people at once: connect again with another ID. Each
+person has their own tab, "ETHUSDT 1h, Sam's chart, remote" (two people called Sam show "Sam (…4b2c)").
+At 5 you hear "You are already helping 5 people. End one first." Ctrl+Alt+R on a person's remote tab
+asks about ending that person; anywhere else it opens the list of people. Ctrl+Alt+Shift+R goes between
+the last remote tab and your last own tab. A remote tab you are not on keeps only the latest change, and
+coming to it says "Earlier, Sam's chart: ...". Ctrl+Alt+R ends it from anywhere, even inside a dialog: it opens on
 "End remote assistance?" with **Keep it going** focused, so a stray press changes nothing. Either
 side ending it, either page closing, or 30 minutes with nothing from the helper ends it ("Remote
 assistance ended after 30 minutes with nothing from the helper."); a minute before that, the person

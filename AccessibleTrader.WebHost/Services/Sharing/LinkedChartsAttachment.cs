@@ -85,27 +85,64 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         private SynchronizationContext? _context;
         private bool _disposed;
 
-        // Last text sent or applied, per link key (a share id, or "remote" for the session).
+        // Last text sent or applied, per share id.
         private readonly Dictionary<string, string> _last = new();
-        private const string RemoteKey = "remote";
 
-        // Remote assistance on this page.
-        private RemoteStage _stage = RemoteStage.None;
-        private bool _helping;
-        private string? _sessionId;
-        private string? _other;
-        private string? _pendingRemote;
-        private bool _seeded;   // the helper has the other person's chart; until then it sends nothing
+        /// <summary>How many people one helper helps at once.</summary>
+        public const int MaxHelping = 5;
+
+        /// <summary>Said when a sixth person would be one too many; nothing is joined.</summary>
+        public static readonly string TooManyHelping =
+            $"You are already helping {MaxHelping} people. End one first.";
+
+        // Remote assistance on this page, one per session id: at most one as the person helped, and
+        // up to MaxHelping as the helper, each with its own stage, tab bar and last form.
+        private sealed class Session
+        {
+            public required string Id { get; init; }
+            public required bool Helping { get; init; }
+            public required IRemoteAssistSide Side { get; init; }
+            public RemoteStage Stage { get; set; }
+            public string? Other { get; set; }
+            public string? Pending { get; set; }   // a form that came while the remote tab was behind
+            public bool Seeded { get; set; }       // the helper has the other person's chart; until then it sends nothing
+            public string? Last { get; set; }      // last text sent or applied
+            // The tab bar of the person helped. Their side: the last list sent, and the helper's last
+            // choice answered. The helper's side: their tabs as last heard, and a choice on its way.
+            public string? TabsSent { get; set; }
+            public int ChoiceAnswered { get; set; }
+            public IReadOnlyList<string>? TheirTabs { get; set; }
+            public int TheirFront { get; set; }
+            public int Choices { get; set; }
+            public (int Choice, int Index)? Choosing { get; set; }
+            public string Plain => PlainName(Other ?? "");
+        }
+        private readonly Dictionary<string, Session> _sessions = new();
         private int _ownTab = -1;
+        private string? _lastRemote;   // the remote tab in front last, for Ctrl+Alt+Shift+R
 
-        // The tab bar of the person helped. Their side: the last list sent, and the helper's last
-        // choice answered. The helper's side: their tabs as last heard, and a choice on its way.
-        private string? _tabsSent;
-        private int _choiceAnswered;
-        private IReadOnlyList<string>? _theirTabs;
-        private int _theirFront;
-        private int _choices;
-        private (int Choice, int Index)? _choosing;
+        private Session? Asker => _sessions.Values.FirstOrDefault(x => !x.Helping);
+        private IEnumerable<Session> Helped => _sessions.Values.Where(x => x.Helping);
+        private Session? FrontSession =>
+            _tabs.FrontLink is { Role: TabLinkRole.RemoteHelper } link && _sessions.TryGetValue(link.Key, out var x) ? x : null;
+        private bool AnyConnected => _sessions.Values.Any(x => x.Stage == RemoteStage.Connected);
+
+        // What the page's own side hears when the hub names no session: the asker's, or the only one.
+        private Session? Lone => Asker ?? (_sessions.Count == 1 ? _sessions.Values.First() : null);
+
+        // One per session the page helps in: the hub tells a side what happened, and the side
+        // needs to say which session it was.
+        private sealed class HelperSide(LinkedChartsAttachment owner, string id) : IRemoteAssistSide
+        {
+            public void AskedToAllow(string helperName) { }
+            public void Connected(string otherName) => owner.ConnectedIn(id, otherName);
+            public void Notice(string said) => owner.NoticeIn(id, said);
+            public void FormArrived(string json, string? keyEcho) => owner.FormArrivedIn(id, json);
+            public void CursorArrived(DateTime barTimeUtc) { }
+            public void TabStepAsked(int delta) { }
+            public void TabsArrived(IReadOnlyList<string> names, int front, int answered) => owner.TabsArrivedIn(id, names, front, answered);
+            public void Ended(string why) => owner.EndedIn(id, why);
+        }
 
         // Shared charts this page follows read only, by link: the hub's handle, whose chart it is,
         // when it last changed, and the newest form that came while its tab was behind.
@@ -210,34 +247,36 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
 
             // A form for the helper's remote tab that came while it was in the background.
-            if (link is { Role: TabLinkRole.RemoteHelper } && link.Key == _sessionId && _pendingRemote is { } waiting)
+            if (FrontSession is { Pending: { } waiting } behind2)
             {
-                _pendingRemote = null;
-                await ApplyRemoteAsync(waiting);
+                behind2.Pending = null;
+                await ApplyRemoteAsync(behind2, waiting, away: true);
                 return;
             }
 
             if (link?.Role != TabLinkRole.RemoteHelper) _ownTab = _tabs.FrontIndex;
+            else _lastRemote = link.Key;
 
             if (link is { Role: TabLinkRole.SharedOwner } owned) Publish(owned.Key);
 
-            if (_stage == RemoteStage.Connected && _sessionId != null
-                && (!_helping || (_seeded && link is { Role: TabLinkRole.RemoteHelper } && link.Key == _sessionId)))
-                SendRemote(force: false);
-
-            if (_stage == RemoteStage.Connected && !_helping) SendTabs();
+            foreach (var x in _sessions.Values.Where(x => x.Stage == RemoteStage.Connected).ToList())
+            {
+                if (!x.Helping || (x.Seeded && link is { Role: TabLinkRole.RemoteHelper } && link.Key == x.Id))
+                    SendRemote(x, force: false);
+                if (!x.Helping) SendTabs(x);
+            }
         }
 
         // The person helped: their tab names and the one in front go to the helper's tab bar, each
         // time they change and with each answer to a choice.
-        private void SendTabs()
+        private void SendTabs(Session x)
         {
-            if (_person.UserId is not { } me || _sessionId is not { } id || _helping) return;
+            if (_person.UserId is not { } me || x.Helping) return;
             var names = TabNames();
             int front = _tabs.FrontIndex;
-            string sent = $"{front}|{_choiceAnswered}|{string.Join('\n', names)}";
-            if (sent == _tabsSent) return;
-            if (_remote.Tabs(me, id, names, front, _choiceAnswered)) _tabsSent = sent;
+            string sent = $"{front}|{x.ChoiceAnswered}|{string.Join('\n', names)}";
+            if (sent == x.TabsSent) return;
+            if (_remote.Tabs(me, x.Id, names, front, x.ChoiceAnswered)) x.TabsSent = sent;
         }
 
         private IReadOnlyList<string> TabNames() =>
@@ -340,19 +379,27 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             return Task.CompletedTask;
         }
 
-        private void SendRemote(bool force)
+        private void SendRemote(Session x, bool force)
         {
-            if (_person.UserId is not { } me || _sessionId is not { } id) return;
+            if (_person.UserId is not { } me) return;
             string json = _tabs.CaptureFront();
-            if (!force && _last.TryGetValue(RemoteKey, out var was) && was == json) return;
-            if (_remote.Send(me, id, json, keyEcho: null, out var why)) _last[RemoteKey] = json;
-            else if (why != null && _stage == RemoteStage.Connected) Say(why);
+            if (!force && x.Last == json) return;
+            if (_remote.Send(me, x.Id, json, keyEcho: null, out var why)) x.Last = json;
+            else if (why != null && x.Stage == RemoteStage.Connected) Say(x.Helping ? $"{x.Plain}: {why}" : why);
         }
 
         // ── ILinkedCharts: the keys ────────────────────────────────────────────
 
         // One key connects and disconnects (Cody): while a session runs it opens on "End remote assistance?".
-        public void RemoteAssist() => _bus.Publish(new OpenRemoteAssistEvent(ConfirmEnd: _stage == RemoteStage.Connected));
+        // On a helper's remote tab it asks about that person; the person helped is asked about their one
+        // session; anywhere else it opens the list of the people helped.
+        public void RemoteAssist()
+        {
+            if (FrontSession is { Stage: RemoteStage.Connected } here)
+                _bus.Publish(new OpenRemoteAssistEvent(ConfirmEnd: true, SessionId: here.Id));
+            else
+                _bus.Publish(new OpenRemoteAssistEvent(ConfirmEnd: Asker?.Stage == RemoteStage.Connected));
+        }
 
         public void Share() => _bus.Publish(new OpenShareDialogEvent());
 
@@ -414,36 +461,37 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         public void RemoteSwitch()
         {
-            if (_stage != RemoteStage.Connected || _sessionId == null)
+            if (!AnyConnected)
             {
                 Say("No remote assistance is running. Press Ctrl+Alt+R to start it.");
                 return;
             }
-            if (!_helping)
+            var connected = Helped.Where(x => x.Stage == RemoteStage.Connected).ToList();
+            if (connected.Count == 0)
             {
                 Say("Only the person helping switches charts. Press Ctrl+Alt+R to end remote assistance.");
                 return;
             }
-            if (_tabs.FrontLink?.Key == _sessionId)
+            if (FrontSession != null)
             {
                 if (_ownTab >= 0) _tabs.FrontAt(_ownTab);
                 else _tabs.Step(1);
+                return;
             }
-            else if (!_tabs.Front(_sessionId))
-            {
-                Say("The remote chart's tab is closed. Press Ctrl+Alt+R to end remote assistance.");
-            }
+            // The last remote tab you were on, or the first person's when there has been none.
+            var target = connected.FirstOrDefault(x => x.Id == _lastRemote) ?? connected[0];
+            if (!_tabs.Front(target.Id))
+                Say($"{target.Plain}'s remote chart tab is closed. Press Ctrl+Alt+R to end remote assistance.");
         }
 
         public RemoteTabList? RemoteTabs =>
-            _helping && _stage == RemoteStage.Connected && _theirTabs is { } names
-            && _tabs.FrontLink is { Role: TabLinkRole.RemoteHelper } link && link.Key == _sessionId
-                ? new RemoteTabList(PlainName(_other ?? ""), names, _choosing?.Index ?? _theirFront)
+            FrontSession is { Helping: true, Stage: RemoteStage.Connected, TheirTabs: { } names } x
+                ? new RemoteTabList(x.Plain, names, x.Choosing?.Index ?? x.TheirFront)
                 : null;
 
         public void RemoteTabGo(int index)
         {
-            if (_person.UserId is not { } me || _sessionId is not { } id || RemoteTabs is not { } tabs)
+            if (_person.UserId is not { } me || FrontSession is not { } x || RemoteTabs is not { } tabs)
             {
                 Say("No remote assistance is running.");
                 return;
@@ -458,20 +506,20 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Say(tabs.AlreadyOn(index));
                 return;
             }
-            int choice = ++_choices;
-            if (!_remote.TabGo(me, id, index, tabs.Names[index], choice))
+            int choice = ++x.Choices;
+            if (!_remote.TabGo(me, x.Id, index, tabs.Names[index], choice))
             {
                 Say("That tab was not sent. Try again in a moment.");
                 return;
             }
-            _choosing = (choice, index);   // shown chosen at once; their answer confirms it
+            x.Choosing = (choice, index);   // shown chosen at once; their answer confirms it
             Notify();
         }
 
         public void RemoteTabStep(int delta)
         {
-            if (_person.UserId is not { } me || _sessionId is not { } id || !_helping) return;
-            if (!_remote.TabStep(me, id, delta)) Say("No remote assistance is running.");
+            if (_person.UserId is not { } me || FrontSession is not { Helping: true } x) return;
+            if (!_remote.TabStep(me, x.Id, delta)) Say("No remote assistance is running.");
         }
 
         // ── ILinkedChartsPanel: the dialogs ────────────────────────────────────
@@ -692,23 +740,29 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 ? _shares.Log(link.Key).Select(l => new LinkedLogEntry(l.At, l.Sentence)).ToList()
                 : Array.Empty<LinkedLogEntry>();
 
-        public RemotePanel Remote => _stage == RemoteStage.None
-            ? RemotePanel.Off
-            : new RemotePanel(_stage, _helping,
-                _helping || _sessionId == null ? null : RemoteAssistHub.Shown(_sessionId),
-                _helping || _sessionId == null ? null : RemoteAssistHub.Spoken(_sessionId),
-                _other);
+        public RemotePanel Remote
+        {
+            get
+            {
+                if (_sessions.Count == 0) return RemotePanel.Off;
+                var people = Helped.Select(x => new RemotePerson(x.Id, x.Other ?? "", x.Plain, x.Stage)).ToList();
+                var primary = Asker ?? FrontSession ?? Helped.FirstOrDefault(x => x.Stage == RemoteStage.Connected) ?? Helped.First();
+                bool asking = !primary.Helping;
+                return new RemotePanel(primary.Stage, primary.Helping,
+                    asking ? RemoteAssistHub.Shown(primary.Id) : null,
+                    asking ? RemoteAssistHub.Spoken(primary.Id) : null,
+                    primary.Other, people);
+            }
+        }
 
         public async Task<string?> AskForHelpAsync()
         {
             if (_person.UserId is not { } me) return SignIn;
             string name = await _person.DisplayNameAsync() ?? "";
-            ForgetRemote();
+            if (Asker is { } old) ForgetRemote(old);
             string? id = _remote.Ask(me, name, this, out var why);
             if (id == null) return why;
-            _sessionId = id;
-            _helping = false;
-            _stage = RemoteStage.WaitingForHelper;
+            _sessions[id] = new Session { Id = id, Helping = false, Side = this, Stage = RemoteStage.WaitingForHelper };
             Notify();
             return null;
         }
@@ -716,15 +770,18 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         public async Task<string> HelpAsync(string typedId)
         {
             if (_person.UserId is not { } me) return SignIn;
+            if (Helped.Count() >= MaxHelping) return TooManyHelping;
             string name = await _person.DisplayNameAsync() ?? "";
-            if (_sessionId is { } old) _remote.End(me, old);   // one at a time
-            ForgetRemote();
-            var result = _remote.Join(me, name, typedId, this);
+            // One person is asking OR helping per ask: the page's own request ends first. The people
+            // already being helped carry on.
+            if (Asker is { } mine) { _remote.End(me, mine.Id); ForgetRemote(mine); }
+            string id = RemoteAssistHub.Normalize(typedId);
+            if (_sessions.ContainsKey(id)) return "You are already helping that person.";
+            var side = new HelperSide(this, id);
+            var result = _remote.Join(me, name, typedId, side);
             if (result.Waiting)
             {
-                _sessionId = RemoteAssistHub.Normalize(typedId);
-                _helping = true;
-                _stage = RemoteStage.WaitingForAllow;
+                _sessions[id] = new Session { Id = id, Helping = true, Side = side, Stage = RemoteStage.WaitingForAllow };
                 Notify();
             }
             return result.Said;
@@ -732,54 +789,55 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         public void Answer(bool allow)
         {
-            if (_person.UserId is not { } me || _sessionId is not { } id || _helping || _stage != RemoteStage.AllowOrDeny)
-                return;
-            if (!_remote.Answer(me, id, allow))
+            if (_person.UserId is not { } me || Asker is not { Stage: RemoteStage.AllowOrDeny } x) return;
+            if (!_remote.Answer(me, x.Id, allow))
             {
-                ForgetRemote();
+                ForgetRemote(x);
                 Say(RemoteAssistHub.Expired);
                 Notify();
                 return;
             }
             if (!allow)
             {
-                ForgetRemote();
+                ForgetRemote(x);
                 Say("Request for help declined.");
                 Notify();
             }
         }
 
+        /// <summary>Ends the page's own request or session; a helper with one person ends that one, and
+        /// with several ends the one whose tab is in front.</summary>
         public void EndRemote()
         {
-            if (_sessionId is { } id && _person.UserId is { } me && _remote.End(me, id)) return; // Ended says the rest
-            ForgetRemote();
+            var x = Asker ?? FrontSession ?? (Helped.Count() == 1 ? Helped.First() : null);
+            if (x != null) EndRemote(x.Id);
+        }
+
+        public void EndRemote(string sessionId)
+        {
+            if (!_sessions.TryGetValue(sessionId, out var x)) return;
+            if (_person.UserId is { } me && _remote.End(me, x.Id)) return; // Ended says the rest
+            ForgetRemote(x);
             Notify();
         }
 
-        /// <summary>Clears this page's remote assistance, closing a helper's remote tab.</summary>
-        private void ForgetRemote()
+        /// <summary>Clears one remote session of this page, closing a helper's remote tab.</summary>
+        private void ForgetRemote(Session x)
         {
-            if (_helping && _sessionId != null) _tabs.Close(_sessionId);
-            _stage = RemoteStage.None;
-            _helping = false;
-            _sessionId = null;
-            _other = null;
-            _pendingRemote = null;
-            _seeded = false;
-            _last.Remove(RemoteKey);
-            _tabsSent = null;
-            _choiceAnswered = 0;
-            _theirTabs = null;
-            _choosing = null;
+            if (x.Helping) _tabs.Close(x.Id);
+            _sessions.Remove(x.Id);
+            if (_lastRemote == x.Id) _lastRemote = null;
         }
 
         // ── IRemoteAssistSide: what the hub says, queued onto the page ─────────
+        // The page's own side is the one asking for help (and, for a test, the only session); each
+        // person helped has a HelperSide that names its session.
 
         void IRemoteAssistSide.AskedToAllow(string helperName) => Enqueue(() =>
         {
-            if (_helping || _sessionId == null) return Task.CompletedTask;
-            _stage = RemoteStage.AllowOrDeny;
-            _other = helperName;
+            if (Asker is not { } x) return Task.CompletedTask;
+            x.Stage = RemoteStage.AllowOrDeny;
+            x.Other = helperName;
             // Not said here: the dialog opens as an alertdialog whose description names the helper
             // and what they could do, so saying it too would be heard twice (accessibility lead).
             _bus.Publish(new OpenRemoteAssistEvent());
@@ -787,103 +845,118 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             return Task.CompletedTask;
         });
 
-        void IRemoteAssistSide.Connected(string otherName) => Enqueue(() =>
+        void IRemoteAssistSide.Connected(string otherName) { if (Lone is { } x) ConnectedIn(x.Id, otherName); }
+
+        private void ConnectedIn(string id, string otherName) => Enqueue(() =>
         {
-            if (_sessionId == null) return Task.CompletedTask;
-            _stage = RemoteStage.Connected;
-            _other = otherName;
-            if (_helping)
+            if (!_sessions.TryGetValue(id, out var x)) return Task.CompletedTask;
+            x.Stage = RemoteStage.Connected;
+            x.Other = otherName;
+            if (x.Helping)
             {
-                _ownTab = _tabs.FrontIndex;
+                if (_tabs.FrontLink?.Role != TabLinkRole.RemoteHelper) _ownTab = _tabs.FrontIndex;
+                // "Sam's chart" is the tab's name; two people called Sam keep their account ends.
+                string plain = PlainName(otherName);
+                bool clash = Helped.Any(o => o != x && o.Other != null && PlainName(o.Other) == plain);
                 _tabs.OpenTab();
-                _tabs.SetFrontLink(new TabLink(TabLinkRole.RemoteHelper, _sessionId, PlainName(otherName)));
+                _tabs.SetFrontLink(new TabLink(TabLinkRole.RemoteHelper, id, clash ? otherName : plain));
                 Say($"Connected to {otherName}. Their chart is in a new tab. Press Ctrl+Alt+Shift+R to switch "
                     + "between your chart and theirs. Press Ctrl+Alt+R to end it.");
             }
             else
             {
                 Say($"{otherName} is connected and can control your chart. Press Ctrl+Alt+R to end it at any time.");
-                SendRemote(force: true);
-                SendTabs();
+                SendRemote(x, force: true);
+                SendTabs(x);
             }
             Notify();
             return Task.CompletedTask;
         });
 
-        void IRemoteAssistSide.Notice(string said) => Enqueue(() =>
+        void IRemoteAssistSide.Notice(string said) { if (Lone is { } x) NoticeIn(x.Id, said); }
+
+        private void NoticeIn(string id, string said) => Enqueue(() =>
         {
             Say(said);
             return Task.CompletedTask;
         });
 
-        void IRemoteAssistSide.FormArrived(string json, string? keyEcho) => Enqueue(async () =>
+        void IRemoteAssistSide.FormArrived(string json, string? keyEcho) { if (Lone is { } x) FormArrivedIn(x.Id, json); }
+
+        private void FormArrivedIn(string id, string json) => Enqueue(async () =>
         {
-            if (_stage != RemoteStage.Connected || _sessionId == null) return;
-            if (_helping && _tabs.FrontLink?.Key != _sessionId)
+            if (!_sessions.TryGetValue(id, out var x) || x.Stage != RemoteStage.Connected) return;
+            if (x.Helping && _tabs.FrontLink?.Key != x.Id)
             {
-                _pendingRemote = json;   // applied when the remote tab comes to the front
+                x.Pending = json;   // only the latest form is kept; applied when the remote tab comes to the front
                 return;
             }
-            if (!_helping && _tabs.FrontLink is { Role: TabLinkRole.SharedViewer })
+            if (!x.Helping && _tabs.FrontLink is { Role: TabLinkRole.SharedViewer })
             {
                 // A read-only tab takes only its owner's changes; the helper is shown it as it is.
-                SendRemote(force: true);
+                SendRemote(x, force: true);
                 return;
             }
-            await ApplyRemoteAsync(json);
+            await ApplyRemoteAsync(x, json, away: false);
         });
 
-        private async Task ApplyRemoteAsync(string json)
+        private async Task ApplyRemoteAsync(Session x, string json, bool away)
         {
             var outcome = await _tabs.ApplyAsync(json);
-            _last[RemoteKey] = _tabs.CaptureFront();
-            _seeded = true;
+            x.Last = _tabs.CaptureFront();
+            x.Seeded = true;
             if (!outcome.Applied)
             {
                 if (outcome.Problem != null) Say(outcome.Problem);
                 return;
             }
-            if (LinkedTabForm.Sentence(PlainName(_other ?? ""), outcome.Differences) is { } sentence)
-                Say(sentence, SpeechChannel.Chart);
+            if (LinkedTabForm.Sentence(x.Plain, outcome.Differences) is { } sentence)
+                Say(away ? $"Earlier, {TabLabel.Possessive(x.Plain)} chart: {sentence}" : sentence, SpeechChannel.Chart);
         }
 
         void IRemoteAssistSide.CursorArrived(DateTime barTimeUtc) { /* the shared cursor is not built yet */ }
 
         void IRemoteAssistSide.TabStepAsked(int delta) => Enqueue(() =>
         {
-            if (_helping || _stage != RemoteStage.Connected) return Task.CompletedTask;
+            if (Asker is not { Stage: RemoteStage.Connected }) return Task.CompletedTask;
             _tabs.Step(delta);   // the new front tab's form goes back through SyncFront
             return Task.CompletedTask;
         });
 
         void IRemoteAssistSide.TabGoAsked(int index, string name, int choice) => Enqueue(() =>
         {
-            if (_helping || _stage != RemoteStage.Connected) return Task.CompletedTask;
-            _choiceAnswered = choice;
+            if (Asker is not { Stage: RemoteStage.Connected } x) return Task.CompletedTask;
+            x.ChoiceAnswered = choice;
             // By the name the helper saw: a tab closed or opened in between never brings up another chart.
             var names = TabNames();
             if (index < names.Count && names[index] == name && index != _tabs.FrontIndex) _tabs.FrontAt(index);
-            SendTabs();   // the answer: the new front, or the list as it is now
+            SendTabs(x);   // the answer: the new front, or the list as it is now
             return Task.CompletedTask;
         });
 
-        void IRemoteAssistSide.TabsArrived(IReadOnlyList<string> names, int front, int answered) => Enqueue(() =>
+        void IRemoteAssistSide.TabsArrived(IReadOnlyList<string> names, int front, int answered)
         {
-            if (!_helping || _stage != RemoteStage.Connected || front < 0 || front >= names.Count) return Task.CompletedTask;
-            var was = _theirTabs;
-            int wasFront = _theirFront;
-            _theirTabs = names;
-            _theirFront = front;
-            var now = new RemoteTabList(PlainName(_other ?? ""), names, front);
-            bool looking = _tabs.FrontLink is { Role: TabLinkRole.RemoteHelper } link && link.Key == _sessionId;
-            if (_choosing is { } choosing)
+            if (Lone is { } x) TabsArrivedIn(x.Id, names, front, answered);
+        }
+
+        private void TabsArrivedIn(string id, IReadOnlyList<string> names, int front, int answered) => Enqueue(() =>
+        {
+            if (!_sessions.TryGetValue(id, out var x) || !x.Helping || x.Stage != RemoteStage.Connected
+                || front < 0 || front >= names.Count) return Task.CompletedTask;
+            var was = x.TheirTabs;
+            int wasFront = x.TheirFront;
+            x.TheirTabs = names;
+            x.TheirFront = front;
+            var now = new RemoteTabList(x.Plain, names, front);
+            bool looking = _tabs.FrontLink is { Role: TabLinkRole.RemoteHelper } link && link.Key == x.Id;
+            if (x.Choosing is { } choosing)
             {
                 if (answered < choosing.Choice)
                 {
                     Notify();   // a list from before the choice: it is still on its way
                     return Task.CompletedTask;
                 }
-                _choosing = null;
+                x.Choosing = null;
                 if (answered == choosing.Choice && front != choosing.Index)
                     Say(now.NoLongerOpen(choosing.Index));
             }
@@ -896,22 +969,19 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             return Task.CompletedTask;
         });
 
-        void IRemoteAssistSide.Ended(string why)
-        {
-            // Said about the session this page had when the hub spoke; a page that has since started
-            // another (asking again ends the last one first) does not lose the new one.
-            string? about = _sessionId;
-            Enqueue(() => EndedAsync(about, why));
-        }
+        void IRemoteAssistSide.Ended(string why) { if (Lone is { } x) EndedIn(x.Id, why); }
 
-        private Task EndedAsync(string? about, string why)
+        private void EndedIn(string id, string why) => Enqueue(() =>
         {
-            if (_stage == RemoteStage.None || _sessionId != about) return Task.CompletedTask;
-            ForgetRemote();
-            Say(why);
+            // Said about the session the hub spoke of; a page that has since started another
+            // (asking again ends the last one first) does not lose the new one.
+            if (!_sessions.TryGetValue(id, out var x)) return Task.CompletedTask;
+            ForgetRemote(x);
+            // The helper hears which of the people it was.
+            Say(x.Helping && why == "Remote assistance ended." ? $"Remote assistance with {x.Plain} ended." : why);
             Notify();
             return Task.CompletedTask;
-        }
+        });
 
         /// <summary>"Sam (…4b2c)" without the account suffix, for the tab's name and spoken changes.</summary>
         public static string PlainName(string named)
@@ -930,6 +1000,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
             _watch.Dispose();
             _remote.EndSide(this);
+            foreach (var x in _sessions.Values) _remote.EndSide(x.Side);
             foreach (var f in _follows.Values) f.Handle.Dispose();
             _follows.Clear();
             // The page closed, not the tabs: its shares stay up for the restored tabs.

@@ -12,18 +12,31 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
-@if (_panel?.Remote is { Stage: RemoteStage.Connected } r)
+@if (_panel?.Remote is { } r && Connected(r) is { Count: > 0 } people)
 {
     <section aria-label="Remote assistance" class="remote-assist-banner" data-background-region
-             style="display:flex; align-items:center; gap:12px; padding:4px 8px; border:2px solid var(--accent-color, currentColor);">
-        <p style="margin:0;">Remote assistance with @r.Other.</p>
-        <button type="button" @onclick="AskEnd">End remote assistance</button>
+             style="display:flex; flex-direction:column; gap:4px; padding:4px 8px; border:2px solid var(--accent-color, currentColor);">
+        @foreach (var person in people)
+        {
+            <div @key="person.Id" style="display:flex; align-items:center; gap:12px;">
+                <p style="margin:0;">Remote assistance with @person.Name.</p>
+                <button type="button" @onclick="() => AskEnd(person.IsHelped ? person.Id : null)">End remote assistance@(person.IsHelped ? $" with {person.Short}" : "")</button>
+            </div>
+        }
     </section>
 }
 
 @code {
     private ILinkedChartsPanel? _panel;
     private bool _wasShown;
+
+    private sealed record Row(string Id, string Name, string Short, bool IsHelped);
+
+    // A row per person on the helper's side; the person helped has one.
+    private static List<Row> Connected(RemotePanel r) =>
+        r.Helped.Count > 0
+            ? r.Helped.Where(p => p.Stage == RemoteStage.Connected).Select(p => new Row(p.SessionId, p.Name, p.Short, true)).ToList()
+            : r.Stage == RemoteStage.Connected ? new List<Row> { new("", r.Other ?? "", "", false) } : new List<Row>();
 
     protected override void OnInitialized()
     {
@@ -37,7 +50,7 @@
     // page, so it goes to the chart, and only when nothing else has it (accessibility lead).
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        bool shown = _panel?.Remote.Stage == RemoteStage.Connected;
+        bool shown = _panel?.Remote is { } now && Connected(now).Count > 0;
         if (_wasShown && !shown)
         {
             try { await JS.InvokeAsync<bool>("accessibleTrader.focusElementIfIdle", "chart-interact-zone"); }
@@ -47,7 +60,7 @@
     }
 
     // Asks first, in the Remote assistance dialog, with Cancel focused.
-    private void AskEnd() => EventBus.Publish(new OpenRemoteAssistEvent(ConfirmEnd: true));
+    private void AskEnd(string? sessionId) => EventBus.Publish(new OpenRemoteAssistEvent(ConfirmEnd: true, SessionId: sessionId));
 
     public void Dispose()
     {

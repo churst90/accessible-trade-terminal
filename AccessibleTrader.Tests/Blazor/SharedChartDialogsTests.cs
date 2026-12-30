@@ -52,6 +52,14 @@ internal sealed class FakeLinkedChartsPanel : ILinkedChartsPanel
     // Like the real attachment: the answer or the end notifies Changed, the dialog hears it.
     public void Answer(bool allow) { Answers.Add(allow); Remote = allow ? Remote with { Stage = RemoteStage.Connected } : RemotePanel.Off; Changed?.Invoke(); }
     public void EndRemote() { Ended++; Remote = RemotePanel.Off; Changed?.Invoke(); }
+    public List<string> EndedPeople { get; } = new();
+    public void EndRemote(string sessionId)
+    {
+        EndedPeople.Add(sessionId);
+        var left = Remote.Helped.Where(h => h.SessionId != sessionId).ToList();
+        Remote = left.Count == 0 ? RemotePanel.Off : Remote with { People = left };
+        Changed?.Invoke();
+    }
     public void Move(RemotePanel to) { Remote = to; Changed?.Invoke(); }
     public void Follow(LinkedFollowPanel? front) { FrontFollowed = front; Changed?.Invoke(); }
     public List<(string Reason, string? Details)> Reports { get; } = new();
@@ -540,6 +548,77 @@ public class SharedChartDialogsTests
         cut.FindAll(".modal-content button")[1].Click();
         Assert.Equal(1, page.Linked.Ended);
         Assert.Empty(cut.FindAll(".modal-content"));
+    }
+
+    // ── A helper with several people (review part E) ─────────────────────────
+
+    private static RemotePanel Helping(params (string Id, string Name, string Short)[] people) =>
+        new(RemoteStage.Connected, true, null, null, people[0].Name,
+            people.Select(p => new RemotePerson(p.Id, p.Name, p.Short, RemoteStage.Connected)).ToList());
+
+    [Fact]
+    public void The_dialog_lists_each_person_helped_with_their_own_end_button()
+    {
+        using var page = new Page();
+        page.Linked!.Remote = Helping(("a", "Sam (…4b2c)", "Sam"), ("b", "Ann", "Ann"));
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+
+        Assert.Equal(2, cut.FindAll("#remote-people li").Count);
+        Assert.Contains("You are helping 2 people.", cut.Find("#remote-about").TextContent);
+        var ends = cut.FindAll("#remote-people button").Select(b => b.TextContent.Trim()).ToList();
+        Assert.Equal(new[] { "End remote assistance with Sam", "End remote assistance with Ann" }, ends);
+        page.WaitFocus("remote-title");
+    }
+
+    [Fact]
+    public void Ending_one_person_asks_by_name_and_leaves_the_other_in_the_list()
+    {
+        using var page = new Page();
+        page.Linked!.Remote = Helping(("a", "Sam", "Sam"), ("b", "Ann", "Ann"));
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+
+        cut.Find("#remote-end-a").Click();
+        Assert.Equal("End remote assistance with Sam?", cut.Find("#remote-title").TextContent);
+        page.WaitFocus("remote-confirm-cancel");
+        Assert.Empty(page.Linked.EndedPeople);
+
+        cut.FindAll(".modal-content button").First(b => b.TextContent == "End remote assistance with Sam").Click();
+        Assert.Equal(new[] { "a" }, page.Linked.EndedPeople);
+        Assert.Equal(0, page.Linked.Ended);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("#remote-people li")));
+    }
+
+    [Fact]
+    public void Ctrl_Alt_R_on_a_remote_tab_opens_straight_on_that_persons_question()
+    {
+        using var page = new Page();
+        page.Linked!.Remote = Helping(("a", "Sam", "Sam"), ("b", "Ann", "Ann"));
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent(ConfirmEnd: true, SessionId: "b"));
+
+        Assert.Equal("End remote assistance with Ann?", cut.Find("#remote-title").TextContent);
+        page.WaitFocus("remote-confirm-cancel");
+        cut.Find("#remote-confirm-cancel").Click();
+        Assert.Empty(page.Linked.EndedPeople);
+    }
+
+    [Fact]
+    public async Task The_banner_has_a_row_and_an_end_button_for_each_person_helped()
+    {
+        using var page = new Page();
+        var opens = new List<OpenRemoteAssistEvent>();
+        page.Bus.Subscribe<OpenRemoteAssistEvent>(opens.Add);
+        var cut = page.Ctx.RenderComponent<RemoteAssistBanner>();
+        await cut.InvokeAsync(() => page.Linked!.Move(Helping(("a", "Sam", "Sam"), ("b", "Ann", "Ann"))));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("section button").Count));
+
+        Assert.Equal("End remote assistance with Ann", cut.FindAll("section button")[1].TextContent.Trim());
+        cut.FindAll("section button")[1].Click();
+        var open = Assert.Single(opens);
+        Assert.True(open.ConfirmEnd);
+        Assert.Equal("b", open.SessionId);
     }
 
     [Fact]

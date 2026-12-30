@@ -688,6 +688,15 @@ should no longer work."
 - Starting, stopping or renewing a share saves the session at once, so a reload a moment later
   finds the share on its tab.
 
+### A helper helps several people (review part E, 2026-12-29)
+
+Up to 5 sessions per helper (`LinkedChartsAttachment.MaxHelping`), state per session id, one
+`IRemoteAssistSide` adapter per helped session. The remote tab is "SYMBOL tf, Sam's chart, remote"; a
+same-name clash puts "Sam (...4b2c)" in the later tab's TabLink. Ctrl+Alt+R: on a remote tab it opens the
+end question for that person (`OpenRemoteAssistEvent.SessionId`), else the list. Ctrl+Alt+Shift+R toggles
+the last remote tab and the last own tab. A background remote tab keeps the latest form only.
+`RemotePanel.People` lists the people for the dialog and banner.
+
 ### The helper's tab bar (Cody, 2026-12-29)
 
 Cody: "the remote person should do ctrl alt shift t then press the number of the tab they want or
