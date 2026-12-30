@@ -113,5 +113,79 @@ await test('each different alert gets its own notification; a repeat of one repl
   assert.equal(tags[0], tags[2], 'a repeat of the same alert should replace, not stack');
 });
 
+// ── stopped.js ───────────────────────────────────────────────────────────────
+
+// The stopped-tab dialog (a guest's tab a newer tab replaced). It must cut off speech and end the
+// circuit, once, when the dialog appears; it must put focus back on its button when the person comes
+// back to the tab; and it must do nothing at all on a page that has no such dialog.
+function stoppedHarness() {
+  const calls = [];
+  const listeners = { document: {}, window: {} };
+  const els = {};
+  const button = { id: 'tab-stopped-reload', focus: () => { calls.push('focus'); document.activeElement = button; } };
+  let observerFn = null;
+  const document = {
+    readyState: 'complete', activeElement: null, visibilityState: 'visible', body: {},
+    getElementById: (id) => els[id] || null,
+    addEventListener: (t, fn) => { listeners.document[t] = fn; },
+  };
+  const window = {
+    location: { reload: () => calls.push('reload') },
+    speechSynthesis: { cancel: () => calls.push('cancel') },
+    Blazor: { disconnect: () => calls.push('disconnect') },
+    addEventListener: (t, fn) => { listeners.window[t] = fn; },
+  };
+  const sandbox = { window, document, MutationObserver: class { constructor(fn) { observerFn = fn; } observe() {} } };
+  vm.createContext(sandbox);
+  vm.runInContext(read('js', 'stopped.js'), sandbox);
+  const show = (on) => {
+    if (on) { els['tab-stopped-dialog'] = {}; els['tab-stopped-reload'] = button; }
+    else { delete els['tab-stopped-dialog']; delete els['tab-stopped-reload']; }
+    observerFn();
+  };
+  return { calls, listeners, document, button, show, window };
+}
+
+console.log('stopped.js');
+
+await test('when the dialog appears the circuit is ended and speech is cut off, once', () => {
+  const h = stoppedHarness();
+  h.show(true);
+  assert.ok(h.calls.includes('disconnect'), 'the stopped tab kept its circuit, and its speech, sounds and streams with it');
+  assert.ok(h.calls.includes('cancel'), 'what the browser was saying kept going');
+  h.show(true); h.show(true);
+  assert.equal(h.calls.filter(c => c === 'disconnect').length, 1, 'disconnected more than once');
+});
+
+await test('a page with no stopped dialog is never disconnected', () => {
+  const h = stoppedHarness();
+  h.show(false);
+  h.listeners.window.focus();
+  assert.deepEqual(h.calls, []);
+});
+
+await test('coming back to a stopped tab puts focus on the button, but only when it is not there', () => {
+  const h = stoppedHarness();
+  h.show(true);
+  h.document.activeElement = null; h.calls.length = 0;
+  h.listeners.document.visibilitychange();
+  assert.deepEqual(h.calls, ['focus']);
+  h.calls.length = 0;
+  h.listeners.window.focus();            // already on the button
+  assert.deepEqual(h.calls, []);
+  h.document.activeElement = {};
+  h.listeners.window.focus();
+  assert.deepEqual(h.calls, ['focus']);
+  h.document.visibilityState = 'hidden'; h.document.activeElement = null; h.calls.length = 0;
+  h.listeners.document.visibilitychange();
+  assert.deepEqual(h.calls, [], 'refocused while the tab was hidden');
+});
+
+await test('the reload button reloads in plain script', () => {
+  const h = stoppedHarness();
+  h.listeners.document.click({ target: { closest: (s) => (s === '[data-stopped-reload]' ? {} : null) } });
+  assert.deepEqual(h.calls, ['reload']);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

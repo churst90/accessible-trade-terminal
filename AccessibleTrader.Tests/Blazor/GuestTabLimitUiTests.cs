@@ -54,10 +54,34 @@ public sealed class GuestTabLimitUiTests
         Assert.Contains("data-stopped-reload", js);
         Assert.Contains("window.location.reload()", js);
         Assert.Contains("focus()", js);
-        Assert.DoesNotContain("DotNet", js);       // nothing here talks to the circuit
-        Assert.DoesNotContain("Blazor.", js);              // no call into the framework
+        Assert.DoesNotContain("DotNet", js);       // nothing here calls into a component
+        // It ends the circuit and cuts off speech when the dialog appears (see the JS tests for the behaviour).
+        Assert.Contains("Blazor.disconnect()", js);
+        Assert.Contains("speechSynthesis.cancel()", js);
         // Loaded as a file after the framework (CSP script-src 'self': no inline script).
         Assert.Contains("<script src=\"js/stopped.js\"></script>", Source("AccessibleTrader.WebHost", "Components", "App.razor"));
+    }
+
+    [Fact]
+    public void Escape_and_Tab_on_the_stopped_dialog_change_nothing_the_dialog_stays_and_the_button_is_its_only_stop()
+    {
+        using var ctx = new TestContext();
+        var cut = ctx.RenderComponent<StoppedTabDialog>();
+
+        // No element has a handler for a key press or a click (bUnit throws MissingEventHandlerException
+        // when asked to press a key on one), so nothing can close the dialog or move focus off its button.
+        Assert.Throws<Bunit.MissingEventHandlerException>(() =>
+            cut.Find("#tab-stopped-dialog").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" }));
+        Assert.Throws<Bunit.MissingEventHandlerException>(() =>
+            cut.Find("#tab-stopped-reload").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Tab" }));
+        Assert.Contains("data-modal-name=\"Stopped\"", cut.Markup);
+        // The one button is the only tab stop.
+        Assert.DoesNotContain("blazor:", cut.Markup);
+        Assert.Single(cut.FindAll("button, a, input, select, textarea, [tabindex]"));
+        // The layout puts "Stopped" on the modal stack and never takes it off: a stopped tab does not come back.
+        string layout = Source("AccessibleTrader.BlazorClient.Components", "Layout", "MainLayout.razor");
+        Assert.DoesNotContain("ModalStateChangedEvent(false, \"Stopped\"", layout);
+        Assert.DoesNotContain("_stopped = false", layout);
     }
 
     [Fact]
@@ -82,9 +106,23 @@ public sealed class GuestTabLimitUiTests
     [Fact]
     public void The_reconnect_bar_and_its_announcements_give_way_to_the_stopped_dialog()
     {
-        Assert.Contains("if (node('tab-stopped-dialog')) return;", Source("AccessibleTrader.WebHost", "wwwroot", "js", "reconnect.js"));
+        string reconnect = Source("AccessibleTrader.WebHost", "wwwroot", "js", "reconnect.js");
+        Assert.Contains("function stopped() { return !!node('tab-stopped-dialog'); }", reconnect);
+        Assert.Contains("if (stopped()) return;", reconnect);
         Assert.Contains("body:has(#tab-stopped-dialog) #components-reconnect-modal { display: none !important; }",
             Source("AccessibleTrader.WebHost", "wwwroot", "app.css"));
+    }
+
+    [Fact]
+    public void The_visible_note_may_wrap_so_it_cannot_push_the_plus_button_off_a_narrow_screen()
+    {
+        string css = Source("AccessibleTrader.WebHost", "wwwroot", "app.css");
+        int at = css.IndexOf(".tab-guest-note {", StringComparison.Ordinal);
+        Assert.True(at >= 0, "the note's rule is gone");
+        string rule = css[at..css.IndexOf('}', at)];
+        Assert.DoesNotContain("nowrap", rule);                    // at 320 px or 400% zoom it wraps instead
+        Assert.Contains("overflow-wrap", rule);
+        Assert.Contains("min-width: 0", rule);                    // a flex item may shrink below its text
     }
 
     // ── the + button ────────────────────────────────────────────────────────
@@ -110,13 +148,13 @@ public sealed class GuestTabLimitUiTests
 
         var plus = cut.Find("button.tab-new");
         Assert.Equal("Open new chart tab", plus.GetAttribute("aria-label"));
-        Assert.Equal("Guest: 1 of 2 chart tabs", cut.Find("#" + plus.GetAttribute("aria-describedby")).TextContent);
+        Assert.Equal("Guest: 1 of 2 chart tabs. Alt+Shift+N", cut.Find("#" + plus.GetAttribute("aria-describedby")).TextContent);
         Assert.Null(plus.GetAttribute("aria-disabled"));
         Assert.Null(plus.GetAttribute("disabled"));
 
         await cut.InvokeAsync(() => store.Dispatch(new AddTabAction()));
         cut.WaitForAssertion(() =>
-            Assert.Equal("Guest limit reached. Sign in for more.", cut.Find("#" + cut.Find("button.tab-new").GetAttribute("aria-describedby")).TextContent));
+            Assert.Equal("Guest limit reached. Press for how to sign in. Alt+Shift+N", cut.Find("#" + cut.Find("button.tab-new").GetAttribute("aria-describedby")).TextContent));
     }
 
     [Fact]
@@ -153,7 +191,7 @@ public sealed class GuestTabLimitUiTests
         {
             var visible = cut.Find(".tab-guest-note");
             Assert.Equal("true", visible.GetAttribute("aria-hidden"));
-            Assert.Equal("Guest limit reached. Sign in for more.", visible.TextContent);
+            Assert.Equal("Guest limit reached. Press for how to sign in.", visible.TextContent);
             Assert.Empty(cut.FindAll("[aria-live],[role='status'],[role='alert']"));    // no live region as well
         });
     }
@@ -171,7 +209,7 @@ public sealed class GuestTabLimitUiTests
         cut.WaitForAssertion(() =>
         {
             Assert.Null(cut.Find("button.tab-new").GetAttribute("aria-disabled"));
-            Assert.Equal("Guest: 1 of 2 chart tabs", cut.Find("#tab-new-desc").TextContent);
+            Assert.Equal("Guest: 1 of 2 chart tabs. Alt+Shift+N", cut.Find("#tab-new-desc").TextContent);
         });
     }
 

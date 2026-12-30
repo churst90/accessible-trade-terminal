@@ -131,7 +131,7 @@
     </button>
     @if (guestNote != null)
     {
-        <span id="tab-new-desc" hidden>@guestNote</span>
+        <span id="tab-new-desc" hidden>@GuestTabLimit.ButtonDescription(guestNote)</span>
         <span class="tab-guest-note" aria-hidden="true">@guestNote</span>
     }
     }

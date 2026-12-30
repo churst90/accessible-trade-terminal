@@ -1216,4 +1216,4 @@ body:has(#tab-stopped-dialog) #components-reconnect-modal { display: none !impor
 .app-container.focus-mode .tab-bar-caption { display: none; }
 
 /* A guest's chart-tab count beside the + button (aria-hidden; the button's description says the same). */
-.tab-guest-note { margin-left: 8px; font-size: 0.85rem; color: var(--text-secondary, inherit); align-self: center; white-space: nowrap; }
+.tab-guest-note { margin-left: 8px; font-size: 0.85rem; color: var(--text-secondary, inherit); align-self: center; min-width: 0; overflow-wrap: anywhere; }

@@ -197,6 +197,6 @@ public sealed class GuestTabLimitTests
     {
         Assert.Equal(Refusal, GuestTabLimit.Refusal);
         Assert.Equal("Guest: 1 of 2 chart tabs", GuestTabLimit.CountNote(1));
-        Assert.Equal("Guest limit reached. Sign in for more.", GuestTabLimit.LimitReachedNote);
+        Assert.Equal("Guest limit reached. Press for how to sign in.", GuestTabLimit.LimitReachedNote);
     }
 }

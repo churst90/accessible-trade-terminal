@@ -154,6 +154,9 @@ namespace AccessibleTrader.WebHost.Account
             Options.MaxGuestsPerAddress <= 0 || address == null
             || AtAddress(address, guestId, utcNow) < Options.MaxGuestsPerAddress;
 
+        /// <summary>Address marks held now (tests: the sweep must keep this from growing).</summary>
+        internal int SeenCount => _seen.Count;
+
         /// <summary>A page request from this guest, from this address.</summary>
         public void Seen(string guestId, string? address, DateTime utcNow)
         {
@@ -226,6 +229,13 @@ namespace AccessibleTrader.WebHost.Account
         /// </summary>
         public void ForgetGoneViewers(DateTime utcNow)
         {
+            // An address mark is made by every page load, including ones that never open a
+            // circuit (a crawler, curl), and only Forget removed it. Once nothing is connected and
+            // the grace has run out it cannot count for anything, so it goes.
+            foreach (var (id, seen) in _seen)
+                if (!(_connected.TryGetValue(id, out var c) && c > 0) && utcNow - seen.LastActive >= AddressGrace)
+                    _seen.TryRemove(new KeyValuePair<string, (string Address, DateTime LastActive)>(id, seen));
+
             foreach (var (id, at) in _viewers)
                 if (!IsLive(id) && utcNow - at >= TimeSpan.FromMinutes(5))
                     _viewers.TryRemove(new KeyValuePair<string, DateTime>(id, at));

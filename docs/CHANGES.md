@@ -20,7 +20,7 @@ Cody, 2026-12-29: replace the server-wide guest cap with limits per guest and pe
   guest's last tab disconnects, not after Blazor's 3-minute circuit retention.
 - At most 2 own chart tabs per guest, enforced in `WorkspaceStore.Dispatch` for every way of adding
   one. The refusal is spoken once on the Interface channel. The + button gets a description ("Guest: 1 of
-  2 chart tabs"; at 2, `aria-disabled` and "Guest limit reached. Sign in for more.") and a visible copy.
+  2 chart tabs. Alt+Shift+N"; at 2, `aria-disabled` and "Guest limit reached. Press for how to sign in. Alt+Shift+N") and a visible copy.
   Shared-link tabs are exempt. A restored session or workspace with more than 2 tabs opens the first 2
   and says how many were not opened (they are not kept). Signed-in users and the desktop app are unchanged.
 - `Accounts:MaxGuests` is now only an emergency cap, default 0 (off; it was 40).
@@ -29,6 +29,41 @@ Cody, 2026-12-29: replace the server-wide guest cap with limits per guest and pe
 - Caveats: not heard by Cody; per-address counts use the address nginx forwards, so guests behind one
   shared network (a school, an office) share three places; the codyhurst.com sign-in text for
   `reason=guest-network` is not in this repo (see TODO).
+
+### Website: guest limits, review follow-up, 2026-12-29 (not live)
+
+Ten items from the lead's review of the guest limits.
+
+- **A stopped tab goes quiet and stops using the server.** Before, it kept its circuit: its speech,
+  sounds, sonification, alert speech and market streams carried on next to the new tab's. Now
+  `stopped.js`, when the dialog appears, cancels anything the browser is saying and calls
+  `Blazor.disconnect()`, the same beacon a closing page sends, so the server ends the circuit at once and
+  disposes everything it owned. `reconnect.js` stays quiet for it (nothing said, no overlay, no version
+  polling). A stopped circuit also no longer saves its session over the guest's folder when it closes.
+  Proof: node tests (disconnect once, speech cancelled, nothing on a page without the dialog) and a browser
+  test that sees the `_blazor/disconnect` request.
+- **No reload on a stopped page after a server update.** `askVersion` no longer polls, schedules a
+  reload, or reloads when `#tab-stopped-dialog` is present; a reload would have claimed the place back and
+  stopped the tab the guest is working in.
+- The address marks (`GuestSessions._seen`, one per cookie-less page load) are swept by
+  `ForgetGoneViewers` once nothing is connected and the 60 s grace has run out.
+- The circuit handler's claim wiring is tested (a newer circuit stops the older, a shared link neither
+  claims nor stops, a reconnect of the same handler stops nobody, a closed circuit gives the place up).
+  `OnCircuitOpenedAsync` now calls `OpenedAsync(string circuitId)` because a `Circuit` cannot be made
+  outside the framework.
+- Focus goes back to "Reload this page" when the person returns to the tab (visibility and window focus)
+  and it is not already there. Escape, Tab and Shift+Tab change nothing (pinned in bUnit and in a browser).
+- The + button's hidden description now ends with the shortcut the title hint used to carry ("Guest: 1 of 2
+  chart tabs. Alt+Shift+N"), and the limit text is "Guest limit reached. Press for how to sign in."
+- The visible "two chart tabs" note may wrap (it was `nowrap`) so it cannot push or clip the + button at
+  320 px or 400% zoom. Pinned by a source test only; not looked at in a real narrow window.
+- Caveats: the browser harness has no guests, so the browser tests inject the dialog markup by hand and
+  prove what the page's scripts do with it; the two-real-pages case (a server stopping a real page) is
+  covered only by the handler and `GuestSessions` tests. If a stopped circuit was already disposed
+  before it could draw the dialog, the old tab shows the framework's "session ended" state and the guest
+  reloads by hand. The two `WorkspaceInitializer` `Take` trims (restore and load) are not guarded by a
+  test of their own: the store's gate also caps tabs, so removing either trim changes nothing a test can
+  see, and they are left as they are.
 
 ### Browser tests: the push of 7062ede6 failed on them, fixed, 2026-12-29
 The full local run before the push covered AccessibleTrader.Tests only, not

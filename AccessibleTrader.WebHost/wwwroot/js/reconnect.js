@@ -54,6 +54,11 @@ window.terminalReconnect = (function () {
 
     function node(id) { return document.getElementById(id); }
 
+    // A guest tab a newer tab replaced (stopped.js). Its circuit was ended on purpose: it must not
+    // be announced as lost, watched for an update, or reloaded, because a reload would claim the
+    // guest's place back and stop the tab they are working in.
+    function stopped() { return !!node('tab-stopped-dialog'); }
+
     function attempts() {
         var cur = node('components-reconnect-current-attempt');
         var max = node('components-reconnect-max-retries');
@@ -103,7 +108,7 @@ window.terminalReconnect = (function () {
         if (!n || !text) return;
         // A guest tab that a newer tab replaced says so in its own dialog (stopped.js); a lost
         // connection behind it is not news, and a second voice would talk over it.
-        if (node('tab-stopped-dialog')) return;
+        if (stopped()) return;
         if (n.textContent === text) {
             n.textContent = '';
             (window.requestAnimationFrame || setTimeout)(function () { n.textContent = text; });
@@ -137,22 +142,22 @@ window.terminalReconnect = (function () {
     // Settles once the answer is in; `reloading` then says whether it was a new version.
     function askVersion() {
         var mine = pageVersion();
-        if (reloading || !mine || typeof fetch !== 'function') return Promise.resolve();
+        if (reloading || !mine || stopped() || typeof fetch !== 'function') return Promise.resolve();
         // Relative, so it resolves against <base href>: /terminal/healthz on the hosted site.
         var opts = { cache: 'no-store' };
         if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opts.signal = AbortSignal.timeout(ASK_TIMEOUT_MS);
         return fetch('healthz', opts).then(function (r) {
             var served = r && r.ok && r.headers ? r.headers.get('X-Terminal-Version') : null;
-            if (!served || served === mine || reloading) return;
+            if (!served || served === mine || reloading || stopped()) return;
             reloading = true;
             stopWatching();
             write('reconnect-status', 'Updated to version ' + served + '. Reloading.');
-            setTimeout(function () { window.location.reload(); }, RELOAD_DELAY_MS);
+            setTimeout(function () { if (!stopped()) window.location.reload(); }, RELOAD_DELAY_MS);
         }, function () { /* still down: ask again next time */ });
     }
 
     function startWatching() {
-        if (versionTimer !== null || reloading || !pageVersion()) return;
+        if (versionTimer !== null || reloading || stopped() || !pageVersion()) return;
         versionTimer = setInterval(askVersion, VERSION_POLL_MS);
         askVersion();
     }

@@ -119,7 +119,8 @@ server only, never in the downloads. Nothing pushed or live until Cody says.
   `reason=guest-full`. Until then the central page says nothing about it.
 - [ ] Cody to hear the guest limits (2026-12-29, not live): the stopped-tab dialog when the guest chart
   is opened in a second tab (it should be read when switching back, focus on Reload this page), and the
-  refusal "Guests can have two chart tabs. Sign in for more..." on Ctrl+T and the + button.
+  refusal "Guests can have two chart tabs. Sign in for more..." on Ctrl+T and the + button. Also that the
+  stopped tab is silent (no speech or sound from it) and that the + button's description ends with Alt+Shift+N.
 - [ ] At the release, with the guest-full deploy: codyhurst.com's central sign-in needs text for
   `reason=guest-network` (the same place that handles `reason=guest-full`; cody-79's staged
   guest-full deploy is the pattern). Suggested wording: "Three guests are already using the guest chart in

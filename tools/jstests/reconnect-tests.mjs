@@ -37,6 +37,7 @@ function makeHarness({ pageVersion = '', served = null } = {}) {
   let interval = null;
   const server = { version: served, status: 200 };
   const delays = [];
+  const hold = { on: false, cbs: [] };   // when on, timers wait for runHeld()
   // The browser's AbortSignal.timeout, fired by hand: `timeouts` holds each one's delay.
   const timeouts = [];
   const aborts = [];
@@ -50,7 +51,7 @@ function makeHarness({ pageVersion = '', served = null } = {}) {
     },
     MutationObserver: class { constructor(fn) { observerFn = fn; } observe() {} },
     Date: { now: () => now },
-    setTimeout: (cb, ms) => { delays.push(ms); cb(); },
+    setTimeout: (cb, ms) => { delays.push(ms); if (hold.on) hold.cbs.push(cb); else cb(); },
     setInterval: (cb) => { interval = cb; return 1; },
     clearInterval: () => { interval = null; },
     fetch: (url, opts) => {
@@ -80,7 +81,9 @@ function makeHarness({ pageVersion = '', served = null } = {}) {
   const poll = async () => { if (interval) interval(); await new Promise((r) => setImmediate(r)); };
   const settle = () => new Promise((r) => setImmediate(r));
   const timeOut = () => { for (const s of aborts.splice(0)) if (s.onabort) s.onabort(); };
-  return { setState, tick, advance, spoken, log, asked, reloads, server, poll, settle, delays, timeouts, timeOut,
+  // The stopped-tab dialog (a guest's tab a newer tab replaced) is on the page or it is not.
+  const setStopped = (on) => { if (on) els['tab-stopped-dialog'] = { id: 'tab-stopped-dialog' }; else delete els['tab-stopped-dialog']; };
+  return { hold, runHeld: () => hold.cbs.splice(0).forEach((f) => f()), setStopped, setState, tick, advance, spoken, log, asked, reloads, server, poll, settle, delays, timeouts, timeOut,
            polling: () => interval !== null };
 }
 
@@ -249,6 +252,58 @@ await test('a page with no version (an older page, or no meta) never asks', asyn
   await h.settle();
   assert.ok(!h.polling());
   assert.deepEqual(h.asked, []);
+  assert.deepEqual(h.reloads, []);
+});
+
+await test('a stopped tab (the stopped dialog is up) says nothing about the lost connection', async () => {
+  const h = makeHarness();
+  h.setStopped(true);
+  h.setState('show');
+  h.tick(1);
+  h.setState('failed');
+  h.setState('rejected');
+  assert.deepEqual(h.log, [], 'a stopped tab spoke: ' + JSON.stringify(h.log));
+});
+
+await test('a stopped tab never asks the server for its version and never reloads after an update', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.1' });
+  h.setStopped(true);
+  h.setState('show');
+  await h.settle();
+  await h.poll();
+  await h.settle();
+  assert.deepEqual(h.asked, [], 'a stopped tab polled /healthz');
+  assert.deepEqual(h.reloads, [], 'a stopped tab reloaded, which would claim the guest place back');
+  assert.ok(!h.polling());
+});
+
+await test('a tab that is stopped after the update was noticed does not reload when the delay ends', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.1' });
+  h.hold.on = true;
+  h.setState('show');
+  await h.settle();
+  assert.equal(h.hold.cbs.length, 1, 'the update was not noticed, so this test proves nothing');
+  h.setStopped(true);          // stopped between noticing the update and the reload
+  h.runHeld();
+  assert.deepEqual(h.reloads, []);
+});
+
+await test('a tab stopped while it was already watching stops asking, and ignores an answer already on its way', async () => {
+  const h = makeHarness({ pageVersion: '2.19.0', served: '2.19.0' });
+  h.setState('show');
+  await h.settle();
+  const before = h.asked.length;
+  h.setStopped(true);
+  await h.poll();
+  assert.equal(h.asked.length, before, 'asked the server after it was stopped');
+  // An answer in flight when the tab is stopped must not start a reload.
+  h.setStopped(false);
+  h.server.version = '2.19.1';
+  h.hold.on = true;
+  const p = h.poll();
+  h.setStopped(true);
+  await p; await h.settle();
+  assert.equal(h.hold.cbs.length, 0, 'a reload was scheduled for a stopped tab');
   assert.deepEqual(h.reloads, []);
 });
 

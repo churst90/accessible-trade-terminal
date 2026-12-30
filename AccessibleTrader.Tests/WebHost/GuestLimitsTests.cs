@@ -262,4 +262,32 @@ public class GuestLimitsTests
         guests.ClaimTerminal("g1", new object(), () => { });
         Assert.Equal(0, stopped);
     }
+
+    // ── the address marks do not pile up ─────────────────────────────────────
+
+    [Fact]
+    public void The_sweep_drops_address_marks_nothing_is_connected_to_once_the_grace_has_run_out()
+    {
+        var guests = Sessions();
+        // Page loads that never opened a circuit (a crawler, curl): one mark each, never closed.
+        for (int i = 0; i < 50; i++) guests.Seen("crawler" + i, "203.0.113.9", T0);
+        // A guest with a tab connected, and one that is still inside the grace.
+        guests.Seen("connected", "203.0.113.9", T0); guests.Opened("connected"); guests.ConnectionUp("connected");
+        guests.Seen("recent", "203.0.113.9", T0 + GuestSessions.AddressGrace + TimeSpan.FromSeconds(30));
+        Assert.Equal(52, guests.SeenCount);
+
+        guests.ForgetGoneViewers(T0 + GuestSessions.AddressGrace + TimeSpan.FromSeconds(31));
+
+        Assert.Equal(2, guests.SeenCount);   // the connected one and the recent one
+        Assert.Equal(2, guests.AtAddress("203.0.113.9", null, T0 + GuestSessions.AddressGrace + TimeSpan.FromSeconds(31)));
+    }
+
+    [Fact]
+    public void The_sweep_keeps_a_mark_inside_the_grace()
+    {
+        var guests = Sessions();
+        guests.Seen("g1", "203.0.113.9", T0);
+        guests.ForgetGoneViewers(T0 + GuestSessions.AddressGrace - TimeSpan.FromSeconds(1));
+        Assert.Equal(1, guests.SeenCount);
+    }
 }

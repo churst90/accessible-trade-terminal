@@ -24,10 +24,17 @@ namespace AccessibleTrader.Core.Services
             "Guests can have two chart tabs. Sign in for more: open Settings with F12 and choose Sign in.";
 
         /// <summary>The visible note beside the + button at the limit; the + button's description says the same.</summary>
-        public const string LimitReachedNote = "Guest limit reached. Sign in for more.";
+        public const string LimitReachedNote = "Guest limit reached. Press for how to sign in.";
 
         /// <summary>The + button's description while a slot is free: "Guest: 1 of 2 chart tabs".</summary>
         public static string CountNote(int own) => $"Guest: {own} of {MaxOwnTabs} chart tabs";
+
+        /// <summary>
+        /// What the + button's hidden description says: the note, then the shortcut. The
+        /// description replaces the button's title hint for a screen reader, so the shortcut the
+        /// title carried ("New tab (Alt+Shift+N)") is said here.
+        /// </summary>
+        public static string ButtonDescription(string note) => note.TrimEnd('.') + ". Alt+Shift+N";
 
         /// <summary>
         /// Said after a restore or a load left tabs out. Says only what is true: they were not

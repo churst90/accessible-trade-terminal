@@ -175,7 +175,11 @@ namespace AccessibleTrader.WebHost.Services
             _scope = scope;   // the circuit's scoped provider — resolve optional account services from it
         }
 
-        public override async Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken)
+        public override Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken) =>
+            OpenedAsync(circuit.Id);
+
+        /// <summary>The body of <see cref="OnCircuitOpenedAsync"/> on the circuit's id alone, so a test can run it (a Circuit cannot be made outside the framework).</summary>
+        internal async Task OpenedAsync(string circuitId)
         {
             int now = System.Threading.Interlocked.Increment(ref _activeCircuits);
             _logger.LogInformation("Browser circuit opened ({Active} active).", now);
@@ -275,7 +279,7 @@ namespace AccessibleTrader.WebHost.Services
             {
                 if (_userKey != null && _scope.GetService<IWorkspaceStore>() is { } store)
                 {
-                    _circuitId = circuit.Id;
+                    _circuitId = circuitId;
                     var key = _userKey;
                     var id = _circuitId;
                     RecordOnScreenSymbol(key, id, store.State.SymbolDisplayName,
@@ -293,7 +297,7 @@ namespace AccessibleTrader.WebHost.Services
                 _logger.LogDebug(ex, "On-screen symbol tracking could not start for this circuit.");
             }
 
-            RegisterCoverage(circuit.Id);
+            RegisterCoverage(circuitId);
         }
 
         /// <summary>The id the coverage registrations are filed under; kept so a reconnect can re-file them.</summary>
@@ -382,6 +386,9 @@ namespace AccessibleTrader.WebHost.Services
         {
             try
             {
+                // A tab a newer one replaced must not write its state over the guest's setup: both
+                // share one folder, and the newer tab is the one the guest is using.
+                if (_scope.GetService<VisitorSession>() is { IsStopped: true }) return;
                 (_scope.GetService(typeof(AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService))
                     as AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService)?.SaveNow();
             }
