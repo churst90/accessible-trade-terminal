@@ -214,6 +214,29 @@ namespace AccessibleTrader.Core.Services
         private readonly Dictionary<string, Dictionary<string, Ohlcv>> _lastBar = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
+        /// When the newest bar each stream had been heard from opened, as of the last save, so
+        /// the website's away monitor picks up after a restart where the account left off
+        /// (<see cref="LastBarDate"/>). Only the time is kept, never the bar: what a bar had
+        /// printed is stale by an unknown amount once the server has been down, and
+        /// <see cref="_lastBar"/> stamps new orders with it.
+        ///
+        /// <para>
+        /// <b>Safe to feed from, because placing an order saves.</b> An order is stamped with
+        /// the bar its stream last heard (<see cref="Rest"/>), and the save that records the
+        /// order records that bar's time here, so the saved time is never older than any
+        /// resting order's stamp. Feeding from it re-feeds bars the account had already judged
+        /// before the restart, which fills nothing they did not fill then.
+        /// </para>
+        ///
+        /// <para>
+        /// Without it the monitor's first look after a restart fed the newest bar only, and a
+        /// dip in the bar before it went unseen: a stop price touched while the server came back
+        /// stayed open (Cody, 2026-12-29, "all orders should be respected").
+        /// </para>
+        /// </summary>
+        private readonly Dictionary<string, Dictionary<string, DateTime>> _heardAsSaved = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
         /// Spellings that resolved onto a DIFFERENT existing position's key, mapped to
         /// that key.
         ///
@@ -929,6 +952,7 @@ namespace AccessibleTrader.Core.Services
                 _exposureIdentity.Clear();
                 _lastPrice.Clear();
                 _lastBar.Clear();
+                _heardAsSaved.Clear();
                 _ledgerAlias.Clear();
                 _collateral.Clear();
                 _marginMode.Clear();
@@ -1093,15 +1117,34 @@ namespace AccessibleTrader.Core.Services
 
         /// <summary>
         /// The open time of the newest bar this account has heard for <paramref name="symbol"/>
-        /// from <paramref name="stream"/>, or null when it has heard none since it was built.
-        /// The website's away monitor feeds a stream from here on: a bar older than the one an
-        /// order was stamped with would be judged as if it came after the order.
+        /// from <paramref name="stream"/>, or, before it has heard one since it was built, the
+        /// one it had heard when it was last saved (<see cref="_heardAsSaved"/>); null when
+        /// neither is known. The website's away monitor feeds a stream from here on: a bar older
+        /// than the one an order was stamped with would be judged as if it came after the order.
         /// </summary>
         public DateTime? LastBarDate(string symbol, string stream)
         {
             lock (_lock)
-                return _lastBar.TryGetValue(symbol ?? "", out var streams)
-                       && streams.TryGetValue(stream ?? "", out var bar) ? bar.Date : null;
+            {
+                if (_lastBar.TryGetValue(symbol ?? "", out var streams)
+                    && streams.TryGetValue(stream ?? "", out var bar)) return bar.Date;
+                return _heardAsSaved.TryGetValue(symbol ?? "", out var saved)
+                       && saved.TryGetValue(stream ?? "", out var at) ? at : null;
+            }
+        }
+
+        /// <summary>
+        /// What <see cref="_heardAsSaved"/> holds after this save: the times restored from the
+        /// last file, overwritten by every stream heard since. Caller holds <see cref="_lock"/>.
+        /// </summary>
+        private List<HeardDto> HeardToSave()
+        {
+            var heard = new Dictionary<(string Symbol, string Stream), DateTime>();
+            foreach (var (symbol, streams) in _heardAsSaved)
+                foreach (var (stream, at) in streams) heard[(symbol, stream)] = at;
+            foreach (var (symbol, streams) in _lastBar)
+                foreach (var (stream, bar) in streams) heard[(symbol, stream)] = bar.Date;
+            return heard.Select(kv => new HeardDto { Symbol = kv.Key.Symbol, Stream = kv.Key.Stream, At = kv.Value }).ToList();
         }
 
         private void RememberBar(string symbol, string stream, Ohlcv bar)
@@ -2231,7 +2274,8 @@ namespace AccessibleTrader.Core.Services
                     // Only aliases still pointing at live exposure are worth keeping —
                     // the map would otherwise grow a row per spelling ever typed.
                     Aliases = _ledgerAlias.Where(kv => IsLedgerKey(kv.Value))
-                        .Select(kv => new AliasDto { From = kv.Key, To = kv.Value }).ToList()
+                        .Select(kv => new AliasDto { From = kv.Key, To = kv.Value }).ToList(),
+                    Heard = HeardToSave()
                 };
                 AtomicFile.WriteAllTextKeepingDailyBackup(_statePath, JsonConvert.SerializeObject(dto, Formatting.Indented));
             }
@@ -2316,6 +2360,13 @@ namespace AccessibleTrader.Core.Services
                 foreach (var a in dto.Aliases ?? new List<AliasDto>())
                     if (!string.IsNullOrEmpty(a.From) && !string.IsNullOrEmpty(a.To))
                         _ledgerAlias[a.From] = a.To;
+                foreach (var h in dto.Heard ?? new List<HeardDto>())
+                {
+                    if (string.IsNullOrEmpty(h.Symbol)) continue;
+                    if (!_heardAsSaved.TryGetValue(h.Symbol, out var streams))
+                        _heardAsSaved[h.Symbol] = streams = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                    streams[h.Stream ?? ""] = h.At;
+                }
             }
             catch (Exception ex)
             {
@@ -2496,6 +2547,15 @@ namespace AccessibleTrader.Core.Services
             // a restart loses the venue lookup that produced them, and the fill engine
             // goes back to missing the position it should be filling against.
             public List<AliasDto> Aliases { get; set; } = new();
+            // When each bar stream's newest bar opened, as of this save (_heardAsSaved). Absent
+            // in files written before 2.22; those pick up at the newest bar after a restart.
+            public List<HeardDto>? Heard { get; set; }
+        }
+        private sealed class HeardDto
+        {
+            public string Symbol { get; set; } = "";
+            public string Stream { get; set; } = "";
+            public DateTime At { get; set; }
         }
         private sealed class AliasDto { public string From { get; set; } = ""; public string To { get; set; } = ""; }
         private sealed class PosDto { public string Symbol { get; set; } = ""; public double Qty { get; set; } public double Avg { get; set; } }

@@ -197,7 +197,7 @@ public sealed class AwayAlertsIntegrationTests : IClassFixture<HostedEmailWebHos
     }
 
     [Fact]
-    public async Task A_resting_limit_order_fills_with_the_browser_shut_and_is_emailed_once()
+    public async Task A_resting_limit_order_fills_with_the_browser_shut_and_only_a_confirmed_address_is_emailed()
     {
         const string to = "away-paper-limit@example.test", unconfirmedTo = "away-paper-limit-no@example.test";
         var yes = await SeedAsync(to, confirmed: true, alertId: "away-p1");
@@ -227,8 +227,11 @@ public sealed class AwayAlertsIntegrationTests : IClassFixture<HostedEmailWebHos
         Assert.Contains(await ChangeLogOf(yes.Id),
             e => e.Category == ChangeLogCategory.Money && e.Text.StartsWith("Order filled. Bought 1 PAPERA/USDT at 45", StringComparison.Ordinal));
 
-        // The unconfirmed account is not watched: its order waits for a tab.
-        Assert.Single(await theirs.GetOpenOrdersAsync());
+        // The unconfirmed account's order fills too (Cody, 2026-12-29: "all orders should be
+        // respected"); it goes in that account's change log and is not emailed.
+        Assert.Empty(await theirs.GetOpenOrdersAsync());
+        Assert.Contains(await ChangeLogOf(no.Id),
+            e => e.Text.StartsWith("Order filled. Bought 1 PAPERA/USDT at 45", StringComparison.Ordinal));
 
         // The next look feeds the same bars again; the order is gone, nothing more is sent.
         await monitor.PollOnceAsync(default);
@@ -310,6 +313,69 @@ public sealed class AwayAlertsIntegrationTests : IClassFixture<HostedEmailWebHos
         Assert.Empty(await mine.GetOpenOrdersAsync());
         Assert.DoesNotContain(_host.Email.Snapshot(), m => m.To == to);
         Assert.Contains(await ChangeLogOf(yes.Id), e => e.Text.StartsWith("Order filled. Bought 1 PAPERD/USDT", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task With_watching_switched_off_a_stop_loss_still_fills()
+    {
+        // The watching switch is about alerts. A stop is an order the user already gave.
+        const string to = "away-paper-watchoff@example.test";
+        var yes = await SeedAsync(to, confirmed: true, alertId: "away-p8");
+        using (var scope = _host.Factory.Services.CreateScope())
+        {
+            ((CurrentUser)scope.ServiceProvider.GetRequiredService<ICurrentUser>()).Set(yes.Id);
+            var settings = scope.ServiceProvider.GetRequiredService<ISettingsManager>();
+            settings.SetSetting(HostedAlertMonitor.SettingKey, false);
+            settings.SaveSettings();
+        }
+        var (mine, tab) = PaperFor(yes.Id, "PAPERG/USDT");
+        await mine.PlaceOrderAsync(new TradeSignal("PAPERG/USDT", OrderSide.Buy, 1, OrderType.Market, StopLoss: 45));
+        Assert.Single(await mine.GetOpenOrdersAsync());
+        tab.Dispose();
+
+        var at = DateTime.UtcNow.AddMinutes(2);
+        var monitor = Monitor(sym => sym == "PAPERG/USDT"
+            ? new List<Ohlcv> { new(at, 50, 51, 49, 50, 1), new(at.AddMinutes(1), 50, 50, 44, 46, 1) }
+            : Flat(at));
+
+        await monitor.PollOnceAsync(default);
+        Assert.Empty(await mine.GetOpenOrdersAsync());
+        Assert.Empty(await mine.GetPositionsAsync());
+        Assert.Contains("Paper stop loss hit.", Assert.Single(_host.Email.Snapshot(), m => m.To == to).Body);
+    }
+
+    [Fact]
+    public async Task A_dip_while_the_server_restarted_still_fills_the_stop()
+    {
+        // The tab heard the 10:00 bar and then placed the stop, which saved the account. The
+        // server restarts (the account is dropped from memory and rebuilt from its file), and
+        // its first look finds the dip to 44 in the bar before the newest. Starting at the
+        // newest bar, as it did before the account saved what it had heard, misses it.
+        const string to = "away-paper-restart@example.test";
+        var yes = await SeedAsync(to, confirmed: true, alertId: "away-p9");
+        var (mine, tab) = PaperFor(yes.Id, "PAPERH/USDT");
+        string stream = IPaperTradingProvider.StreamOf(new ChartIdentity("Spot", "AwayTestFeed", "PAPERH/USDT", "1m"));
+        var t0 = DateTime.UtcNow.AddMinutes(1);
+        mine.ProcessBar("PAPERH/USDT", new(t0, 50, 50, 50, 50, 1), stream);
+        await mine.PlaceOrderAsync(new TradeSignal("PAPERH/USDT", OrderSide.Buy, 1, OrderType.Market, StopLoss: 45));
+        Assert.Single(await mine.GetOpenOrdersAsync());
+        tab.Dispose();
+        Assert.True(_host.Factory.Services.GetRequiredService<PaperAccountHub>().Evict(yes.Id));
+
+        var monitor = Monitor(sym => sym == "PAPERH/USDT"
+            ? new List<Ohlcv>
+            {
+                new(t0, 50, 50, 50, 50, 1),
+                new(t0.AddMinutes(1), 50, 50, 44, 48, 1),
+                new(t0.AddMinutes(2), 48, 50, 48, 50, 1),
+            }
+            : Flat(t0));
+
+        await monitor.PollOnceAsync(default);
+        Assert.Contains("Paper stop loss hit.", Assert.Single(_host.Email.Snapshot(), m => m.To == to).Body);
+        var rebuilt = _host.Factory.Services.GetRequiredService<PaperAccountHub>().ForUser(yes.Id,
+            () => throw new InvalidOperationException("The monitor should have rebuilt the account."));
+        Assert.Empty(await rebuilt.GetOpenOrdersAsync());
     }
 
     [Fact]

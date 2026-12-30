@@ -16,7 +16,7 @@ namespace AccessibleTrader.WebHost.Services
     /// only when a bar reaches the account, and only an open tab fetched bars. With the browser
     /// shut, a stop resting since yesterday could not trigger, so there was nothing to email.
     /// Cody, 2026-12-29: "I want liquidation notices and limit fills to be sent to the user by
-    /// email as well." So while none of a watched account's tabs is open, the monitor brings
+    /// email as well." So while none of an account's tabs is open, the monitor brings
     /// the bars for every chart the account has a position or resting order on, and what
     /// fills is emailed with the alerts from the same look.
     /// </para>
@@ -89,7 +89,11 @@ namespace AccessibleTrader.WebHost.Services
         /// <item>When the account has heard this chart before (an open tab fed it, or an earlier
         /// look): from the bar it last heard, fed again as a tab feeds a forming bar on every
         /// tick, to the newest. Never steps backwards.</item>
-        /// <item>Otherwise (the first look since the server started): the newest bar only.</item>
+        /// <item>When it has heard none since the server started but had saved the time of the
+        /// last one (<c>PaperTradingProvider.LastBarDate</c>): from that bar, so a restart
+        /// skips no price.</item>
+        /// <item>Otherwise (a chart it has never heard, or a file saved before 2.22): the newest
+        /// bar only.</item>
         /// </list>
         /// <para>
         /// Why from the account's own last bar and nowhere earlier: an order placed part way

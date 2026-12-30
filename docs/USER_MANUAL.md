@@ -5535,9 +5535,11 @@ turns the whole thing off and on; while it is checked, "Email me what happens wh
 the emails off, and two buttons turn browser notifications on and off for that browser. When the server
 cannot watch an alert without the chart open, the dialog says so as you add it.
 
-Your **paper account** is looked after the same way. While watching is on and none of your
-terminal tabs is open, the site keeps feeding your paper trades the same bars, so a resting limit
-order, a stop loss or a take profit still fills, and the email tells you what filled. A fill can
+Your **paper account** is looked after whatever these settings say. While you are signed in to an
+account and none of your terminal tabs is open, the site keeps feeding your paper trades the same
+bars, so a resting limit order, a stop loss, a take profit or a trailing stop still fills, even if
+your address is not confirmed or watching alerts is switched off. With a confirmed address and the
+email checkbox on, the email tells you what filled. A fill can
 come up to one check later than with the chart open: up to a minute for crypto, and for stocks up
 to 5 minutes while the market is open or an hour while it is shut. The email reads like this:
 "Paper order filled. Bought 1 BTC/USDT at 95000.00." or "Paper stop loss hit. ...". A forced
@@ -6169,8 +6171,9 @@ on a symbol with no tab open is watched by nobody in the Mac app, and the Mac ap
 has no tray and no minimise-to-tray. For browser-closed monitoring, run the local web host.
 
 The website runs none of this and never shows a tray. It is a paper-only terminal; with the
-browser closed, it keeps checking the alerts and paper orders of a signed-in account with a
-confirmed address (see *Alerts*), and everyone else's work only while the chart is open.
+browser closed, it keeps filling the paper orders of every signed-in account and checking the
+alerts of one with a confirmed address (see *Alerts*); a guest's work runs only while the chart is
+open.
 
 ---
 

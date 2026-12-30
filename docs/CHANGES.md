@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Website: paper orders fill for every account while you are away, and across a restart (not heard)
+
+Cody, 2026-12-29: "all orders should be respected and that's because it is a paper account." In 2.21.0 a
+resting paper order (limit, stop loss, take profit, trailing stop) filled with the browser closed only for an
+account with a confirmed email address and "Keep watching my alerts after I close the browser" checked. For
+anyone else it waited until a tab was opened, however far the price had gone through it.
+
+- **Every signed-in account's paper orders now fill while no tab is open**, whatever the alert switches say.
+  The fill goes in the change log (Alt+U) and the browser notifications as before. Only the email still needs
+  a confirmed address and the email checkbox, so the site never mails an address nobody confirmed. Guests
+  are unchanged: their paper account lasts the visit.
+- **A server restart no longer skips a price.** The paper account now saves when the newest bar it had heard
+  on each chart opened, and after a restart the site picks up from there; before, it started at the newest
+  bar, so a stop price touched in the minute around a restart could stay open. A paper account saved before
+  this version starts at the newest bar once, as before.
+- Caveats: a fill can still come up to one check after the price got there (a minute for crypto; 5 minutes
+  for stocks while the market is open, an hour while it is shut). A server that is down longer than the
+  three bars its first look asks for can still miss a dip in the bars before them. Neither change has been
+  tried on the live site. Tests: `AwayAlertsIntegrationTests` (an unconfirmed account's order fills and is not
+  emailed; a stop fills with watching switched off; a dip during a restart fills the stop) and
+  `PaperHeardBarTests`; each goes red when its change is undone.
+
 ### Shared charts and remote assistance (website only; not live, not heard)
 
 Cody, 2026-12-29: "I'd like both to be built at the same time ... website only". The download does not have

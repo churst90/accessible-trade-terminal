@@ -254,22 +254,30 @@ namespace AccessibleTrader.WebHost.Services
 
             var settings = scope.ServiceProvider.GetRequiredService<ISettingsManager>();
             bool serverSideOn = settings.GetSetting(SettingKey)?.ToObject<bool>() ?? true;
-            if (!serverSideOn) return;
 
-            // Signed-in accounts with a confirmed address only (AwayAlertsEligibility). Guests'
-            // folders are not under users/, so they never reach here.
+            // Signed-in accounts only. Guests' folders are not under users/, so they never reach
+            // here; a folder whose account is gone (deleted) is not worked on.
             var users = scope.ServiceProvider.GetService<UserManager<AppUser>>();
             var user = users == null ? null : await users.FindByIdAsync(userKey);
-            if (AwayAlertsEligibility.WhyNot(user, serverSideOn) != null) return;
+            if (user == null) return;
             bool emailOn = settings.GetSetting(EmailSettingKey)?.ToObject<bool>() ?? true;
+            // Alerts need a confirmed address and the watching switch (AwayAlertsEligibility).
+            bool watchAlerts = AwayAlertsEligibility.WhyNot(user, serverSideOn) == null;
 
             // This user's Alt+U log. The scope's path service already points at their folder,
             // so the entry lands in the same change-log.json their circuit writes.
             var changeLog = scope.ServiceProvider.GetService<ChangeLogStore>();
 
             // The paper account first, so its fills go in the same email as this look's alerts.
+            // Every account's, whatever the switches say: a resting order is an instruction the
+            // user already gave, and a stop that waits for the browser to open is not a stop.
+            // Cody, 2026-12-29: "all orders should be respected and that's because it is a
+            // paper account." Only the EMAIL waits on a confirmed address and the email switch,
+            // so the site never mails a stranger.
             await KeepPaperAsync(userKey, scope, data, barsCache, changeLog,
-                emailOn && !string.IsNullOrWhiteSpace(user!.Email) ? user.Email : null, outbox, ct);
+                user.EmailConfirmed && emailOn && !string.IsNullOrWhiteSpace(user.Email) ? user.Email : null,
+                outbox, ct);
+            if (!watchAlerts) return;
 
             var alerts = scope.ServiceProvider.GetRequiredService<IWorkspaceLibraryService>().LoadAlerts();
             // This monitor still evaluates against a BLANK chart (WorkspaceState.Initial below),
@@ -380,7 +388,7 @@ namespace AccessibleTrader.WebHost.Services
 
 
         /// <summary>
-        /// Feeds a watched account's paper trades while none of its tabs is open, and passes on
+        /// Feeds an account's paper trades while none of its tabs is open, and passes on
         /// what filled (<see cref="AwayPaperTrades"/>). The account is the user's one shared
         /// account from <see cref="PaperAccountHub"/>, built from its file if no tab has built it
         /// since the server started, so a tab opening later trades on the same account.

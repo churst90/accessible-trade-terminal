@@ -6,6 +6,14 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
+## Unreleased
+
+- **Every paper order on the website is kept while you are away.** A resting limit order, stop loss,
+  take profit or trailing stop now fills with the browser closed for every signed-in account, not
+  only one with a confirmed email address and alert watching switched on. It goes in the change log
+  (Alt+U) and your browser notifications; the email still needs a confirmed address. A restart of
+  the site no longer skips the price in between, so a stop touched while it came back still fills.
+
 ## 2.21.0: website alerts keep working after you close the browser
 
 Released 2026-12-29. Nothing here has been heard yet; each item passed its tests. The desktop app
