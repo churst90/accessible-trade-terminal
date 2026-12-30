@@ -1146,6 +1146,8 @@ namespace AccessibleTrader.Tests.WebHost
 
             Assert.Equal(3, cody.Tabs.All.Count);
             Assert.Equal(new[] { "Sam", "Ann" }, cody.Tabs.All.Where(t => t.Link != null).Select(t => t.Link!.PersonName));
+            Assert.Contains(cody.Heard(SpeechChannel.Chart).Concat(cody.Heard(SpeechChannel.Interface)),
+                w => w.StartsWith("Connected to Ann") && w.Contains("Ctrl+Alt+Shift+T goes to the tab bar"));
             Assert.Equal(2, cody.Linked.Remote.Helped.Count);
             Assert.All(cody.Linked.Remote.Helped, h => Assert.Equal(RemoteStage.Connected, h.Stage));
             Assert.Equal(RemoteStage.Connected, sam.Linked.Remote.Stage);
@@ -1158,6 +1160,31 @@ namespace AccessibleTrader.Tests.WebHost
             await Settle();
             Assert.Equal("LTCUSDT", Symbol(cody.Tabs.All.First(t => t.Link?.PersonName == "Sam").Form));
             Assert.Equal("SOLUSDT", Symbol(cody.Tabs.All.First(t => t.Link?.PersonName == "Ann").Form));
+        }
+
+        [Fact]
+        public async Task A_helper_of_two_hears_which_person_a_warning_or_an_ending_is_about()
+        {
+            var cody = Open(CodyId, "Cody", Form("BTCUSDT"));
+            var sam = await HelpOne(cody, SamId, "Sam", "ETHUSDT");
+            var ann = await HelpOne(cody, AnnId, "Ann", "SOLUSDT");
+
+            _clock.Now += RemoteAssistHub.IdleLimit - RemoteAssistHub.IdleWarning + TimeSpan.FromSeconds(1);
+            _remote.Sweep();
+            await Settle();
+            var warned = cody.Heard(SpeechChannel.Interface).ToList();
+            Assert.Contains(warned, w => w.StartsWith("Remote assistance with Sam ends in 1 minute."));
+            Assert.Contains(warned, w => w.StartsWith("Remote assistance with Ann ends in 1 minute."));
+            // The people helped hear it about the helper, as before.
+            Assert.Contains(sam.Heard(SpeechChannel.Interface), w => w.StartsWith("Remote assistance ends in 1 minute."));
+
+            _clock.Now += RemoteAssistHub.IdleWarning;
+            _remote.Sweep();
+            await Settle();
+            var ended = cody.Heard(SpeechChannel.Interface).ToList();
+            Assert.Contains(ended, w => w.StartsWith("Remote assistance with Sam ended after 30 minutes"));
+            Assert.Contains(ended, w => w.StartsWith("Remote assistance with Ann ended after 30 minutes"));
+            Assert.Contains(ann.Heard(SpeechChannel.Interface), w => w.StartsWith("Remote assistance ended after 30 minutes"));
         }
 
         [Fact]

@@ -4,6 +4,7 @@
 @inject IWorkspaceStore Store
 @inject IEventBus EventBus
 @inject DemoPolicy Demo
+@inject Microsoft.JSInterop.IJSRuntime JS
 @implements IDisposable
 
 @* A <nav> landmark, not role="toolbar". Every control here is a flat Tab stop with no
@@ -144,6 +145,20 @@
         _stateSub = Store.StateStream.Subscribe(_ => InvokeAsync(StateHasChanged));
 
     public void Dispose() => _stateSub?.Dispose();
+
+    private AccessibleTrader.Sdk.Models.TabLinkRole? _lastRole;
+
+    // Add, Indicators or Drawings go when the tab turns into a helper's remote tab; focus that was on
+    // one fell to the page. This acts only when nothing else holds focus.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var role = Store.State.ActiveTabLink?.Role;
+        bool changed = role != _lastRole;
+        _lastRole = role;
+        if (!changed || firstRender || role == null) return;
+        try { await JS.InvokeAsync<bool>("accessibleTrader.focusElementIfIdle", "chart-interact-zone"); }
+        catch { /* JS bridge may not be ready during early renders or unit tests */ }
+    }
 
     private void OnSeriesChanged(ChangeEventArgs e)
     {

@@ -66,6 +66,27 @@ public sealed class LinkedTabToolbarTests
     }
 
     [Fact]
+    public void Focus_returns_to_the_chart_when_a_tab_turns_remote_and_its_buttons_go()
+    {
+        TabLink? link = null;
+        using var h = new BlazorTestHarness();
+        h.Ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        h.WorkspaceStore.State.Returns(_ => State(link));
+        var toolbar = h.Ctx.RenderComponent<Cmp.Toolbar>();
+        var bar = h.Ctx.RenderComponent<Cmp.IndicatorBar>();
+        Assert.DoesNotContain(h.Ctx.JSInterop.Invocations, i => i.Identifier == "accessibleTrader.focusElementIfIdle");
+        link = Remote;
+        toolbar.Render();
+        bar.Render();
+        // One call from each bar: both lost buttons the user may have been on.
+        Assert.Equal(2, h.Ctx.JSInterop.Invocations.Count(
+            i => i.Identifier == "accessibleTrader.focusElementIfIdle" && (string?)i.Arguments[0] == "chart-interact-zone"));
+        toolbar.Render();
+        bar.Render();
+        Assert.Equal(2, h.Ctx.JSInterop.Invocations.Count(i => i.Identifier == "accessibleTrader.focusElementIfIdle"));
+    }
+
+    [Fact]
     public void The_own_tab_keeps_its_toolbar_and_moves_no_focus()
     {
         using var h = Harness(null);

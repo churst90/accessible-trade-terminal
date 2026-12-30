@@ -379,6 +379,15 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                     string said = $"Remote assistance ends in 1 minute. Nothing has come from {s.HelperName} for "
                                   + $"{(IdleLimit - IdleWarning).TotalMinutes:F0} minutes.";
                     later.Add(() => sam.Notice(said));
+                    // The helper is the one who can stop it ending, so it hears too (naming whom it
+                    // is about is the helper page's job when it helps several people).
+                    var helper = s.Helper;
+                    if (helper != null)
+                    {
+                        string toHelper = $"Remote assistance ends in 1 minute. Nothing has come from you for "
+                                          + $"{(IdleLimit - IdleWarning).TotalMinutes:F0} minutes.";
+                        later.Add(() => helper.Notice(toHelper));
+                    }
                 }
             }
             later.ForEach(Tell);

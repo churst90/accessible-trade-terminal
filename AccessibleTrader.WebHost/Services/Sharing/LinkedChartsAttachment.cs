@@ -861,7 +861,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 _tabs.OpenTab();
                 _tabs.SetFrontLink(new TabLink(TabLinkRole.RemoteHelper, id, clash ? otherName : plain));
                 Say($"Connected to {otherName}. Their chart is in a new tab. Press Ctrl+Alt+Shift+R to switch "
-                    + "between your chart and theirs. Press Ctrl+Alt+R to end it.");
+                    + "between your chart and theirs. Ctrl+Alt+Shift+T goes to the tab bar to reach other people's tabs. Press Ctrl+Alt+R to end it.");
             }
             else
             {
@@ -875,9 +875,21 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         void IRemoteAssistSide.Notice(string said) { if (Lone is { } x) NoticeIn(x.Id, said); }
 
+        /// <summary>What the hub says about a session, with the person named when this page helps several:
+        /// "Remote assistance ends in 1 minute." becomes "Remote assistance with Sam ends in 1 minute."</summary>
+        private static string Named(Session x, string said)
+        {
+            if (!x.Helping || said.Contains(x.Plain, StringComparison.Ordinal)) return said;
+            const string lead = "Remote assistance";
+            return said.StartsWith(lead + " ", StringComparison.Ordinal)
+                ? $"{lead} with {x.Plain}{said[lead.Length..]}"
+                : $"{x.Plain}: {said}";
+        }
+
         private void NoticeIn(string id, string said) => Enqueue(() =>
         {
-            Say(said);
+            if (!_sessions.TryGetValue(id, out var who)) return Task.CompletedTask;
+            Say(Named(who, said));
             return Task.CompletedTask;
         });
 
@@ -978,7 +990,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (!_sessions.TryGetValue(id, out var x)) return Task.CompletedTask;
             ForgetRemote(x);
             // The helper hears which of the people it was.
-            Say(x.Helping && why == "Remote assistance ended." ? $"Remote assistance with {x.Plain} ended." : why);
+            Say(Named(x, why == "Remote assistance ended." ? "Remote assistance ended." : why));
             Notify();
             return Task.CompletedTask;
         });

@@ -6911,8 +6911,8 @@ given."
 
 **While it runs.** The person helped hears "Cody (…7f3a) is connected and can control your chart.
 Press Ctrl+Alt+R to end it at any time." The helper hears "Connected to Sam (…4b2c). Their chart is
-in a new tab. Press Ctrl+Alt+Shift+R to switch between your chart and theirs. Press Ctrl+Alt+R to
-end it." That new tab is named "Sam's chart, remote". Changes go both ways as you make them, each
+in a new tab. Press Ctrl+Alt+Shift+R to switch between your chart and theirs. Ctrl+Alt+Shift+T goes to
+the tab bar to reach other people's tabs. Press Ctrl+Alt+R to end it." That new tab is named "Sam's chart, remote". Changes go both ways as you make them, each
 said in one sentence. On the remote tab the helper can change the chart, and nothing else: orders,
 the dashboard, API keys, settings, alerts, scripts, My Data and sharing all say no. Their buttons are
 simply not on the toolbar of that tab (the Object tree, Market events, Levels, Help, pan and zoom, replay,
@@ -6940,7 +6940,8 @@ assistance with Sam").
 person has their own tab, "ETHUSDT 1h, Sam's chart, remote" (two people called Sam show "Sam (…4b2c)").
 At 5 you hear "You are already helping 5 people. End one first." Ctrl+Alt+R on a person's remote tab
 asks about ending that person; anywhere else it opens the list of people. Ctrl+Alt+Shift+R goes between
-the last remote tab and your last own tab. A remote tab you are not on keeps only the latest change, and
+the last remote tab and your last own tab. Ctrl+Alt+Shift+T goes to the tab bar, where each person's tabs
+are; next and previous tab stay within one person's tabs. A remote tab you are not on keeps only the latest change, and
 coming to it says "Earlier, Sam changed ...". Ctrl+Alt+R ends it from anywhere, even inside a dialog: it opens on
 "End remote assistance?" with **Keep it going** focused, so a stray press changes nothing. Either
 side ending it, either page closing, or 30 minutes with nothing from the helper ends it ("Remote

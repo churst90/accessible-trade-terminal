@@ -62,14 +62,15 @@
                 <h2 id="remote-title" tabindex="-1">Remote assistance</h2>
                 <p id="remote-about">
                     You are helping @(r.Helped.Count == 1 ? "1 person" : $"{r.Helped.Count} people").
-                    Each person's chart is in its own tab. Ctrl+Alt+Shift+R switches between your chart and theirs.
+                    Each person's chart is in its own tab. Ctrl+Alt+Shift+R switches between your chart and theirs. Ctrl+Alt+Shift+T goes to the tab bar, where each person's tabs are; next and previous tab stay within one person's tabs.
                 </p>
-                <ul id="remote-people" aria-label="People you are helping" style="list-style:none; padding:0;">
+                <ul id="remote-people" role="list" aria-label="People you are helping" style="list-style:none; padding:0;">
                     @foreach (var person in r.Helped)
                     {
                         <li @key="person.SessionId" class="modal-row">
                             <span style="flex:1;">@(person.Stage == RemoteStage.Connected ? $"{person.Name}, connected." : $"Waiting for {person.Name} to allow it.")</span>
-                            <button type="button" id="@($"remote-end-{person.SessionId}")" @onclick="() => AskEndFor(person.SessionId)">
+                            <button type="button" id="@($"remote-end-{person.SessionId}")" @onclick="() => AskEndFor(person.SessionId)"
+                                    @onfocus="() => _onPerson = person.SessionId" @onblur="() => _onPerson = null">
                                 @(person.Stage == RemoteStage.Connected ? $"End remote assistance with {person.Short}" : $"Cancel the request to {person.Short}")
                             </button>
                         </li>
@@ -81,10 +82,15 @@
                         <label for="remote-typed">Help another person: their ID</label>
                         <input id="remote-typed" type="text" autocomplete="off" spellcheck="false"
                                @bind="_typed" @bind:event="oninput" @bind:after="ClearProblem" @onkeydown="OnTypedKeyDown"
+                               @onfocus="() => _inTyped = true" @onblur="() => _inTyped = false"
                                aria-invalid="@(_problem != null ? "true" : null)"
                                style="flex:1; min-width:10em; font-family:monospace;" />
                         <button type="button" @onclick="HelpAsync">Connect</button>
                     </div>
+                }
+                else
+                {
+                    <p id="remote-full">You are already helping 5 people. End one first.</p>
                 }
                 @if (_problem != null)
                 {
@@ -208,6 +214,8 @@
     private bool _confirmEnd;
     private string? _confirmId;   // the person a helper is asked about ending
     private int _shownPeople;
+    private bool _inTyped;          // focus is in the ID field
+    private string? _onPerson;      // focus is on this person's end button
     private string _typed = "";
     private string? _problem;
     private IDisposable? _changedSub;
@@ -242,6 +250,16 @@
         {
             _confirmEnd = false;
             CloseModal();
+            return;
+        }
+        // Someone joined or left while the user is typing an ID or is on a person's button that still
+        // exists: the list changes under them and focus stays (WCAG 3.2.2), only a button that went
+        // sends focus to the title.
+        if (!_confirmEnd && panel.Remote.Stage == _shownStage && panel.Remote.Helped.Count > 0
+            && ((_inTyped && panel.Remote.Helped.Count < 5) || (_onPerson != null && panel.Remote.Helped.Any(h => h.SessionId == _onPerson))))
+        {
+            _shownPeople = panel.Remote.Helped.Count;
+            StateHasChanged();
             return;
         }
         _confirmEnd = false;

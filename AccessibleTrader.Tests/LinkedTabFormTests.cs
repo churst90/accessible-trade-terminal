@@ -39,6 +39,7 @@ public sealed class LinkedTabFormTests
         public required LoadingOrchestrator Orchestrator { get; init; }
         public required LinkedTabApplier Applier { get; init; }
         public required List<string> Recomputed { get; init; }
+        public required IEventBus Bus { get; init; }
     }
 
     /// <summary>The Go bar's load, as far as the applier sees it: the identity changes, or it is refused.</summary>
@@ -111,7 +112,7 @@ public sealed class LinkedTabFormTests
         return new Fixture
         {
             Store = store, Series = series, Init = init, Indicators = indicators, Engine = engine, Undo = undo,
-            Orchestrator = orchestrator, Recomputed = recomputed,
+            Orchestrator = orchestrator, Recomputed = recomputed, Bus = bus,
             Applier = new LinkedTabApplier(store, init, orchestrator, engine, bus),
         };
     }
@@ -381,6 +382,46 @@ public sealed class LinkedTabFormTests
         Assert.Equal($"Cody changed EMA 5 to EMA 20, added SMA 50 and removed {rsiName}.",
             LinkedTabForm.Sentence("Cody", outcome.Differences));
         Assert.False(f.Applier.IsApplying);
+    }
+
+    [Fact]
+    public async Task A_viewer_tab_never_refuses_what_the_app_does_by_itself()
+    {
+        var f = Seeded();
+        var said = new List<string>();
+        f.Bus.Subscribe<AnnouncementEvent>(a => said.Add(a.Message));
+        f.Bus.Subscribe<FeedbackRequestEvent>(r => said.Add(r.Message ?? ""));
+        f.Store.Dispatch(new SetTabLinkAction(new TabLink(TabLinkRole.SharedViewer, "abc123", "Cody")));
+
+        // The owner's form arrives: another timeframe, another indicator, another scale.
+        var form = FormOf(f);
+        form.Timeframe = "4h";
+        form.IsLogScale = true;
+        form.Series.Single(x => x.Id == EmaId(f)).Parameters["lookbackPeriods"] = 20;
+        form.Series.Add(new SeriesConfig
+        {
+            Id = "sma-from-cody", Name = "SMA", FriendlyName = "SMA 50", IndicatorCode = "Sma", Pane = "Main",
+            Parameters = { ["lookbackPeriods"] = 50 },
+        });
+        var outcome = await f.Applier.ApplyAsync(LinkedTabForm.Write(form));
+        Assert.True(outcome.Applied, outcome.Problem);
+
+        // What the app does on a viewer tab with nobody asking: the load that follows a timeframe
+        // change reconciles the chart's own series, the indicators recalculate series by series, and
+        // live ticks arrive.
+        f.Init.InitializeDefaultSeries(ProviderDataShape.Ohlcv, "BTCUSDT");
+        foreach (var series in f.Store.State.ActiveSeries.ToList())
+            f.Store.Dispatch(new UpdateSeriesDataAction(series.Id, new SeriesDataBuffer { SeriesId = series.Id }));
+        for (int i = 0; i < 3; i++) f.Store.Dispatch(new LiveTickObservedAction(DateTime.UtcNow));
+
+        Assert.DoesNotContain(said, m => m.Contains("Read only", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("4h", f.Store.State.Identity.Timeframe);
+        Assert.True(f.Store.State.IsLogScale);
+        // The owner's indicators and drawings are all there and nothing else was added or lost; the
+        // chart's own series (price, volume) may come and go with the data.
+        static bool Own(ChartSeries x) => !SeriesManagementService.IsCoreCode(x.Config.IndicatorCode);
+        Assert.Equal(form.Series.Where(x => !SeriesManagementService.IsCoreCode(x.IndicatorCode)).Select(x => x.Id).Order(),
+            f.Store.State.ActiveSeries.Where(Own).Select(x => x.Id).Order());
     }
 
     [Fact]

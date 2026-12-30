@@ -572,6 +572,59 @@ public class SharedChartDialogsTests
     }
 
     [Fact]
+    public void The_list_says_once_how_to_reach_the_other_peoples_tabs_and_stays_a_list()
+    {
+        using var page = new Page();
+        page.Linked!.Remote = Helping(("a", "Sam", "Sam"), ("b", "Ann", "Ann"));
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+
+        Assert.Contains("Ctrl+Alt+Shift+T goes to the tab bar", cut.Find("#remote-about").TextContent);
+        Assert.Equal("list", cut.Find("#remote-people").GetAttribute("role"));
+    }
+
+    [Fact]
+    public void At_five_people_the_ID_field_gives_way_to_the_reason()
+    {
+        using var page = new Page();
+        page.Linked!.Remote = Helping(("a", "A", "A"), ("b", "B", "B"), ("c", "C", "C"), ("d", "D", "D"), ("e", "E", "E"));
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+
+        Assert.Empty(cut.FindAll("#remote-typed"));
+        Assert.Equal("You are already helping 5 people. End one first.", cut.Find("#remote-full").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_person_joining_does_not_pull_focus_out_of_the_ID_field_or_off_a_button_that_stays()
+    {
+        using var page = new Page();
+        page.Linked!.Remote = Helping(("a", "Sam", "Sam"), ("b", "Ann", "Ann"));
+        var cut = page.Ctx.RenderComponent<RemoteAssistModal>();
+        page.Publish(cut, new OpenRemoteAssistEvent());
+        page.WaitFocus("remote-title");
+        int Titles() => page.Calls("accessibleTrader.focusElement").Count(a => (string?)a[0] == "remote-title");
+        int before = Titles();
+
+        cut.Find("#remote-typed").Focus();
+        cut.Find("#remote-typed").Input("AB12");
+        await cut.InvokeAsync(() => page.Linked!.Move(Helping(("a", "Sam", "Sam"), ("b", "Ann", "Ann"), ("c", "Bo", "Bo"))));
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("#remote-people li").Count));
+        Assert.Equal(before, Titles());
+        Assert.Equal("AB12", cut.Find("#remote-typed").GetAttribute("value"));
+
+        cut.Find("#remote-typed").Blur();
+        cut.Find("#remote-end-a").Focus();
+        await cut.InvokeAsync(() => page.Linked!.Move(Helping(("a", "Sam", "Sam"), ("c", "Bo", "Bo"))));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("#remote-people li").Count));
+        Assert.Equal(before, Titles());
+
+        // The button the user was on went: now focus has to move, to the title.
+        await cut.InvokeAsync(() => page.Linked!.Move(Helping(("c", "Bo", "Bo"))));
+        cut.WaitForAssertion(() => Assert.True(Titles() > before));
+    }
+
+    [Fact]
     public void Ending_one_person_asks_by_name_and_leaves_the_other_in_the_list()
     {
         using var page = new Page();

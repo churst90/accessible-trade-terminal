@@ -1201,10 +1201,22 @@
         AccessibleTrader.Core.Services.Sharing.LinkedTabCommands.Refusal(command, Store.State.ActiveTabLink) is null;
 
     private bool _wasReadOnly;
+    private AccessibleTrader.Sdk.Models.TabLinkRole? _lastRole;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         bool readOnly = ReadOnlyTab;
+        // A link-role change (a tab becoming a helper's remote tab) removes buttons the user may have
+        // been on; focus then fell to the page. Only moves when nothing else holds focus.
+        var role = Store.State.ActiveTabLink?.Role;
+        bool roleChanged = role != _lastRole;
+        _lastRole = role;
+        if (roleChanged && !firstRender && role != null && !readOnly && readOnly == _wasReadOnly)
+        {
+            try { await JSRuntime.InvokeAsync<bool>("accessibleTrader.focusElementIfIdle", "chart-interact-zone"); }
+            catch { /* JS bridge may not be ready during early renders or unit tests */ }
+            return;
+        }
         if (readOnly == _wasReadOnly) return;
         _wasReadOnly = readOnly;
         // The bar leaves the page, and with it any focus that was in it. Put focus on the chart

@@ -68,6 +68,9 @@ namespace AccessibleTrader.WebHost.Account
                 return Failure(sso);
             }
 
+            // Order matters: SetEmailAsync rotates the security stamp, so the sync comes BEFORE the cookie
+            // is issued and this sign-in carries the new stamp. Browsers signed in earlier fail their
+            // next re-check (within five minutes) and sign in again; that is accepted.
             await SyncEmailAsync(users, user, claims, log);
             await UpdateProfileAsync(users, user, claims);
 
@@ -107,6 +110,9 @@ namespace AccessibleTrader.WebHost.Account
             string? token = ctx.Request.HasFormContentType
                 ? (await ctx.Request.ReadFormAsync())["token"].FirstOrDefault()
                 : null;
+            // The token's jti is spent by the validator before the deletion below runs. That is fine: if
+            // the delete fails (500) the central side mints a fresh token for each retry, so a retry is
+            // never refused as a replay.
             var claims = validator.ValidateAccountDeleted(token, out string why);
             if (claims == null)
             {

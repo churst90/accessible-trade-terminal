@@ -102,6 +102,28 @@ public sealed class SsoIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sign_in_that_changes_the_email_keeps_its_own_session_and_ends_the_others_at_the_next_check()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "22", email: "sso-stamp-a@example.test"));
+        string before = (await FindAsync("sso-stamp-a@example.test"))!.SecurityStamp!;
+
+        using var again = WebHostIntegration.NewClient(_sso);
+        var resp = await Callback(again, Token(sub: "22", email: "sso-stamp-b@example.test"));
+
+        string after = (await FindAsync("sso-stamp-b@example.test"))!.SecurityStamp!;
+        // The address changing rotates the stamp: a browser signed in earlier fails its next re-check.
+        Assert.NotEqual(before, after);
+        // The cookie this sign-in issued carries the NEW stamp, so it is not signed out by its own change.
+        string cookie = resp.Headers.GetValues("Set-Cookie").First(c => c.StartsWith("__Host-att.auth=", StringComparison.Ordinal));
+        string value = cookie["__Host-att.auth=".Length..].Split(';')[0];
+        var options = _sso.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<
+            Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+        var ticket = options.TicketDataFormat.Unprotect(Uri.UnescapeDataString(value));
+        Assert.Equal(after, ticket!.Principal.FindFirst("AspNet.Identity.SecurityStamp")!.Value);
+    }
+
+    [Fact]
     public async Task A_verified_email_links_an_existing_account_and_keeps_its_data_folder()
     {
         var existing = await WebHostIntegration.SeedUserAsync(_sso, "sso-old@example.test", HostedAccountTestSupport.Password);
