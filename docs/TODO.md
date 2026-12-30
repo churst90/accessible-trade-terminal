@@ -535,7 +535,7 @@ Seen in the second shoot (c51a402f) and answered by Cody, 2026-11-21: Renko's wi
 few bricks, the ticket's clipped lists, the narrow Find box and the release dates ending in July are
 fixed (CHANGES, "Renko's narrow margin"). The symbols drawn as text (⚙ ⚠ ✔ ✕) stay: "text symbols are
 ok / already known". The hosted terminal's Compile button failing (no bwrap on the server) is not
-needed: "don't worry about the custom scripts on the hosted vps".
+needed: Cody said not to worry about custom scripts on the website.
 
 - [ ] **Dialogs in other browsers**: the 2026-11-21 layout pass measured Chromium only. Check Firefox,
   the Windows desktop app's WebView2 and a real phone.
