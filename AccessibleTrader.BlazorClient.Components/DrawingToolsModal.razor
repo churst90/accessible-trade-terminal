@@ -4,6 +4,7 @@
 @using AccessibleTrader.Core.Services.Drawing
 @implements IDisposable
 @inject IEventBus EventBus
+@inject IWorkspaceStore Store
 @inject IJSRuntime JSRuntime
 
 @if (_isVisible)
@@ -73,6 +74,7 @@
 
     private async Task ShowAsync()
     {
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         _isVisible = true;
         EventBus.Publish(new ModalStateChangedEvent(true, "Drawing tools"));
         StateHasChanged();

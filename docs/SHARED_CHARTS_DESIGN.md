@@ -164,7 +164,10 @@ streams and teaching. Off by default, because it takes the viewer's arrows away.
 Hiding keys is not enough. A viewer's circuit gets a `SharedViewer` flag on the shared tab, and
 `WorkspaceStore.Dispatch` refuses every chart-changing action on that tab (with the spoken message
 above) before any reducer runs. View-only actions (cursor, zoom, pane focus, mute, speech) pass,
-because they are the viewer's own and are never sent anywhere. Tests:
+because they are the viewer's own and are never sent anywhere. Callers (menus, dialogs, keys) refuse before
+the store, so the sentence is said once and no "removed" is spoken; edit-only dialogs refuse at open, and the
+toolbar is not rendered on a read-only tab. A remote helper's toolbar renders only the buttons whose
+command `LinkedTabCommands.Refusal` allows. Tests:
 
 - every `WorkspaceAction` type is classified as chart-changing or view-only, and a new action type
   with no classification fails the test (so a future action cannot slip through as editable);

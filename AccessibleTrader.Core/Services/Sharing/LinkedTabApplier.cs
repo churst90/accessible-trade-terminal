@@ -65,6 +65,8 @@ namespace AccessibleTrader.Core.Services.Sharing
 
             var before = FrontForm();
             IsApplying = true;
+            // The store refuses edits on a read-only tab; the owner's chart arriving is no edit.
+            using var scope = _store.BeginLinkedApply();
             try
             {
                 var id = _store.State.Identity;

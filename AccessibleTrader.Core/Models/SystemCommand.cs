@@ -394,6 +394,10 @@ namespace AccessibleTrader.Core.Models
         CopySharedChart,
         /// <summary>Go bar REPORT (website only): report the shared chart you are following to the
         /// site's owner.</summary>
-        ReportSharedChart
+        ReportSharedChart,
+        /// <summary>The toolbar's Deposit and Withdraw buttons (no key of their own): named so a
+        /// helper's remote tab can leave them out, as it leaves out every account command.</summary>
+        OpenWallet,
+        OpenWithdraw
     }
 }

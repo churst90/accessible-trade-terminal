@@ -40,6 +40,8 @@
    purpose: it told assistive tech to expect arrows that do nothing.
    Dropping the role recovers the landmark, withdraws the false promise, and changes
    no runtime behaviour whatsoever. *@
+@if (!ReadOnlyTab)
+{
 <nav class="toolbar" data-background-region style="flex-direction: column; gap: 2px;" aria-label="Main toolbar">
 
     @* ── Row 1: Chart setup | Analysis | Workspace | Meta | Chart view | Toggles ───
@@ -50,9 +52,12 @@
 
         @* ── Chart setup: what you PUT on the chart ─────────────────────── *@
         <div class="toolbar-group">
+            @if (Allows(SystemCommand.OpenObjectTree))
+            {
             <ToolbarIconButton Icon="object-tree" Label="Object tree" Variant="neutral"
                               Tooltip="Open object tree, Alt plus O"
                               OnClick="() => EventBus.Publish(new OpenObjectTreeEvent())" />
+            }
             @* Drawings MOVED to the indicator bar under the chart, 2026-09-06 (Cody's call).
                That bar is the chart-content bar — everything on it acts on what is drawn on
                THIS chart, and its two switches act on the focused series. This bar is the
@@ -62,9 +67,12 @@
                Shift+Arrow nudges it like one. It belongs with Add and Scripts. *@
             @if (Demo.AllowSoundDesigner)
             {
+                @if (Allows(SystemCommand.OpenSoundDesigner))
+                {
                 <ToolbarIconButton Icon="sound-designer" Label="Sound designer" Variant="neutral"
                                   Tooltip="Open sound designer, Alt plus W"
                                   OnClick="() => EventBus.Publish(new OpenSoundDesignerEvent())" />
+                }
             }
         </div>
 
@@ -72,9 +80,12 @@
         <div class="toolbar-group">
             @if (Demo.AllowTrading)
             {
+                @if (Allows(SystemCommand.OpenTradingDashboard))
+                {
                 <ToolbarIconButton Icon="trade" Label="Trade dashboard" Variant="action"
                                   Tooltip="Open trade dashboard, Alt plus T"
                                   OnClick="() => EventBus.Publish(new OpenTradingDashboardEvent())" />
+                }
             }
             @* UNGATED, and deliberately so (Cody, 2026-09-06). It was gated on the current
                provider between 2026-09-05 and now, which left Alt+B opening a dialog that
@@ -91,51 +102,84 @@
 
                Deposit stays gated: it is an ACTION on an account, and offering an action
                that cannot be performed is a different thing from offering a view of data
-               that is not there. *@
+               that is not there.
+
+               The same applies on a LINKED tab, and there the removal is by design: a helper's
+               remote tab drops every button whose command LinkedTabCommands refuses there
+               (Allows below), and a read-only shared tab drops the whole bar. The keys still
+               speak the refusal, so no shortcut is silent. A shortcut with no button is
+               allowed on a linked tab for exactly this reason: the button is what would lie. *@
             @if (Demo.AllowOrderBook)
             {
+                @if (Allows(SystemCommand.OpenOrderBook))
+                {
                 <ToolbarIconButton Icon="order-book" Label="Order book" Variant="neutral"
                                   Tooltip="Open order book, Alt plus B"
                                   OnClick="() => EventBus.Publish(new OpenOrderBookEvent())" />
+                }
             }
             @if (IsTradingTab && Demo.AllowStrategies)
             {
+                @if (Allows(SystemCommand.OpenStrategies))
+                {
                 <ToolbarIconButton Icon="strategies" Label="Strategies" Variant="thought"
                                   Tooltip="Open strategies, Alt plus S"
                                   OnClick="() => EventBus.Publish(new OpenStrategiesEvent())" />
+                }
             }
+            @if (Allows(SystemCommand.OpenWatchlist))
+            {
             <ToolbarIconButton Icon="watchlist" Label="Watch lists" Variant="data"
                               Tooltip="Open watch lists and screener, Alt plus M"
                               OnClick="() => EventBus.Publish(new OpenWatchlistEvent())" />
+            }
             @if (IsTradingTab)
             {
+                @if (Allows(SystemCommand.OpenLevelReport))
+                {
                 <ToolbarIconButton Icon="analytics" Label="Levels" Variant="thought"
                                   Tooltip="Open level respect report, Alt plus R"
                                   OnClick="() => EventBus.Publish(new OpenLevelReportEvent())" />
+                }
             }
+            @if (Allows(SystemCommand.OpenMarketEventCalendar))
+            {
             <ToolbarIconButton Icon="calendar" Label="Market events" Variant="thought"
                               Tooltip="Open the market event calendar, Alt plus E"
                               OnClick="() => EventBus.Publish(new OpenMarketEventCalendarEvent())" />
+            }
+            @if (Allows(SystemCommand.OpenJournal))
+            {
             <ToolbarIconButton Icon="journal" Label="Trade journal" Variant="neutral"
                               Tooltip="Open trade journal, Control plus Alt plus Shift plus J"
                               OnClick="() => EventBus.Publish(new OpenJournalEvent())" />
+            }
             @if (Demo.AllowAiAnalyst)
             {
+                @if (Allows(SystemCommand.OpenAIAnalyst))
+                {
                 <ToolbarIconButton Icon="ai-analyst" Label="AI analyst" Variant="thought"
                                   Tooltip="Open AI analyst, Control plus Alt plus Shift plus A"
                                   OnClick="() => EventBus.Publish(new OpenAIAnalystEvent())" />
+                }
             }
             @if (Demo.AllowAlerts)
             {
+                @if (Allows(SystemCommand.OpenAlerts))
+                {
                 <ToolbarIconButton Icon="alerts" Label="Alerts" Variant="warning"
                                   Tooltip="Open alerts, Alt plus J"
                                   OnClick="() => EventBus.Publish(new OpenAlertsEvent())" />
+                }
             }
             @if (Demo.AllowApiKeysModal)
             {
+                @if (Allows(SystemCommand.OpenApiKeys))
+                {
                 <ToolbarIconButton Icon="api-keys" Label="API keys" Variant="neutral"
                                   Tooltip="Open API keys, Alt plus K"
                                   OnClick="() => EventBus.Publish(new OpenApiKeysEvent())" />
+                }
             }
             @* Present only when the connected provider genuinely has a wallet API.
                That is `provider is IWalletProvider` — a compiler-enforced fact, not
@@ -143,9 +187,12 @@
                brokers are not crypto custodians and never show it. *@
             @if (_hasWallet)
             {
+                @if (Allows(SystemCommand.OpenWallet))
+                {
                 <ToolbarIconButton Icon="api-keys" Label="Deposit" Variant="neutral"
                                   Tooltip="Show a deposit address for this exchange"
                                   OnClick="() => EventBus.Publish(new OpenWalletEvent())" />
+                }
             }
             @* Present only when a withdrawal is actually possible: the provider
                implements IWithdrawalProvider AND a withdrawal-enabled key profile
@@ -153,9 +200,12 @@
                capability alone would open a dialog whose every path is a refusal. *@
             @if (_canWithdraw)
             {
+                @if (Allows(SystemCommand.OpenWithdraw))
+                {
                 <ToolbarIconButton Icon="api-keys" Label="Withdraw" Variant="warning"
                                   Tooltip="Withdraw funds to an address saved at the venue"
                                   OnClick="() => EventBus.Publish(new OpenWithdrawEvent())" />
+                }
             }
         </div>
 
@@ -163,18 +213,30 @@
         @if (Demo.AllowWorkspaceSaveLoad)
         {
             <div class="toolbar-group">
+                @if (Allows(SystemCommand.SaveWorkspace))
+                {
                 <ToolbarIconButton Icon="save-workspace" Label="Save workspace" Variant="neutral"
                                   Tooltip="Save workspace, Control plus Alt plus Shift plus W"
                                   OnClick="() => EventBus.Publish(new OpenSaveWorkspaceEvent())" />
+                }
+                @if (Allows(SystemCommand.LoadWorkspace))
+                {
                 <ToolbarIconButton Icon="load-workspace" Label="Load workspace" Variant="neutral"
                                   Tooltip="Load workspace, Control plus Alt plus W"
                                   OnClick="() => EventBus.Publish(new OpenLoadWorkspaceEvent())" />
+                }
+                @if (Allows(SystemCommand.SaveIndicatorTemplate))
+                {
                 <ToolbarIconButton Icon="save-workspace" Label="Save indicator template" Variant="neutral"
                                   Tooltip="Save this chart's indicators and panes as a template, Go bar TPLS"
                                   OnClick="() => EventBus.Publish(new OpenSaveIndicatorTemplateEvent())" />
+                }
+                @if (Allows(SystemCommand.ApplyIndicatorTemplate))
+                {
                 <ToolbarIconButton Icon="load-workspace" Label="Apply indicator template" Variant="neutral"
                                   Tooltip="Replace this chart's indicators with a saved template, Go bar TPL"
                                   OnClick="() => EventBus.Publish(new OpenApplyIndicatorTemplateEvent())" />
+                }
             </div>
         }
 
@@ -182,13 +244,19 @@
         <div class="toolbar-group">
             @if (Demo.AllowSettingsModal)
             {
+                @if (Allows(SystemCommand.OpenSettings))
+                {
                 <ToolbarIconButton Icon="settings" Label="Settings" Variant="neutral"
                                   Tooltip="Open settings, F12"
                                   OnClick="() => EventBus.Publish(new OpenSettingsEvent())" />
+                }
             }
+            @if (Allows(SystemCommand.OpenHelp))
+            {
             <ToolbarIconButton Icon="help" Label="Help" Variant="neutral"
                               Tooltip="Open help, F1"
                               OnClick="() => EventBus.Publish(new OpenHelpEvent())" />
+            }
         </div>
 
         @* ── Chart view controls (pan / zoom) ──────────────────────────────
@@ -204,22 +272,34 @@
            still by purpose — this row is BUTTONS, the next row is the cascade that builds a
            chart — and Tab order follows: Help, then pan/zoom, then the toggles, then Market. *@
         <div class="toolbar-group" role="group" aria-label="Chart view">
+            @if (Allows(SystemCommand.PanLeft))
+            {
             <ToolbarIconButton Icon="pan-left" Label="Pan left" Variant="neutral"
                               Gate="ChartDataGate"
                               Tooltip="Pan left, back in time, Left arrow"
                               OnClick="PanLeft" />
+            }
+            @if (Allows(SystemCommand.PanRight))
+            {
             <ToolbarIconButton Icon="pan-right" Label="Pan right" Variant="neutral"
                               Gate="ChartDataGate"
                               Tooltip="Pan right, forward in time, Right arrow"
                               OnClick="PanRight" />
+            }
+            @if (Allows(SystemCommand.ZoomIn))
+            {
             <ToolbarIconButton Icon="zoom-in" Label="Zoom in" Variant="neutral"
                               Gate="ChartDataGate"
                               Tooltip="Zoom in, Plus key"
                               OnClick="ZoomIn" />
+            }
+            @if (Allows(SystemCommand.ZoomOut))
+            {
             <ToolbarIconButton Icon="zoom-out" Label="Zoom out" Variant="neutral"
                               Gate="ChartDataGate"
                               Tooltip="Zoom out, Minus key"
                               OnClick="ZoomOut" />
+            }
         </div>
 
         @* ── Visual Toggles (trading-only) ───────────────────────────────── *@
@@ -256,10 +336,13 @@
                 </select>
                 @if (Store.State.ChartStyle.IsBrickStyle())
                 {
+                    @if (Allows(SystemCommand.ShowBrickSettings))
+                    {
                     <ToolbarIconButton Icon="settings" Label="@ChartTypeSettingsModal.TitleFor(Store.State.ChartStyle)" Variant="data"
                                       ElementId="brick-settings-button"
                                       Tooltip="@BuiltChartSettingsTooltip"
                                       OnClick="() => EventBus.Publish(new OpenChartTypeSettingsEvent())" />
+                    }
                 }
                 @* Price scale: Regular, Logarithmic, Percent, Indexed to 100 — one choice,
                    like TradingView's menu. Percent and Indexed are relabels of the same linear
@@ -275,10 +358,13 @@
                     <option value="percent" selected="@(PriceScaleValue == "percent")">Percent</option>
                     <option value="indexed" selected="@(PriceScaleValue == "indexed")">Indexed to 100</option>
                 </select>
+                @if (Allows(SystemCommand.ReplayToggle))
+                {
                 <ToolbarIconButton Icon="replay" Label="Replay" Variant="data"
                                   IsToggleOn="@IsReplayActive"
                                   Tooltip="Toggle bar replay, step forward one bar at a time, Control plus Alt plus Shift plus P"
                                   OnClick="ToggleReplay" />
+                }
             </div>
         }
 
@@ -390,9 +476,12 @@
                dropdown point at with aria-describedby — the dropdown pointed at the button
                itself before, so the select's description was computed from the button's
                name and moved with it. *@
-            <button type="button" class="warning"
-                    aria-describedby="symbol-key-help"
-                    @onclick="() => EventBus.Publish(new OpenApiKeysEvent())">Add key</button>
+            @if (Allows(SystemCommand.OpenApiKeys))
+            {
+                <button type="button" class="warning"
+                        aria-describedby="symbol-key-help"
+                        @onclick="() => EventBus.Publish(new OpenApiKeysEvent())">Add key</button>
+            }
             <span id="symbol-key-help" class="visually-hidden">@AccessibleTrader.Core.Services.MarketOrchestrator.ApiKeyRequiredHelp</span>
         }
 
@@ -434,16 +523,22 @@
            own market is selected (also on Ctrl+Alt+Shift+I from anywhere). *@
         @if (IsMyDataMarketSelected)
         {
+            @if (Allows(SystemCommand.OpenMyData))
+            {
             <ToolbarIconButton Icon="load-workspace" Label="Import" Variant="neutral"
                               Tooltip="Import a CSV data file, Control plus Alt plus Shift plus I"
                               OnClick="() => EventBus.Publish(new OpenMyDataEvent())" />
+            }
         }
 
+        @if (Allows(SystemCommand.LoadChart))
+        {
         <ToolbarIconButton Icon="load" Label="Load chart" Variant="action" Primary="true"
                           ElementId="toolbar-load-btn"
                           Gate="LoadGate"
                           Tooltip="Load chart for the selected symbol"
                           OnClick="LoadChart" />
+        }
 
         @if (_loadError != null)
         {
@@ -479,6 +574,7 @@
     </div>
 
 </nav>
+}
 
 @* ── Shape-change confirmation dialog ─────────────────────────────────────
     Shown when the user clicks Load and the new provider's shape differs from
@@ -1079,6 +1175,9 @@
                 Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
             return;
         }
+        // A read-only tab has no list to focus, so leaving focus mode first would only change the
+        // layout for nothing. (The key itself is refused before the event is sent.)
+        if (ReadOnlyTab) return;
         if (_focusModeOn)
         {
             EventBus.Publish(new ToggleFocusModeEvent());
@@ -1091,6 +1190,30 @@
     }
 
     private bool IsTradingTab => Store.State.CurrentDataShape == ProviderDataShape.Ohlcv;
+
+    /// <summary>True on a tab someone else owns and shares read-only: there is nothing here the
+    /// viewer may change, so the whole bar is left out rather than shown dead.</summary>
+    private bool ReadOnlyTab => AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.IsReadOnly(Store.State);
+
+    /// <summary>True when this tab's link lets <paramref name="command"/> run. A helper's remote
+    /// tab drops the buttons for the other person's account, money and settings.</summary>
+    private bool Allows(SystemCommand command) =>
+        AccessibleTrader.Core.Services.Sharing.LinkedTabCommands.Refusal(command, Store.State.ActiveTabLink) is null;
+
+    private bool _wasReadOnly;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        bool readOnly = ReadOnlyTab;
+        if (readOnly == _wasReadOnly) return;
+        _wasReadOnly = readOnly;
+        // The bar leaves the page, and with it any focus that was in it. Put focus on the chart
+        // when nothing else holds it; the chart announces itself, so nothing extra is said. When
+        // the bar comes back nothing moves.
+        if (!readOnly) return;
+        try { await JSRuntime.InvokeAsync<bool>("accessibleTrader.focusElementIfIdle", "chart-interact-zone"); }
+        catch { /* JS bridge may not be ready during early renders or unit tests */ }
+    }
 
     /// <summary>
     /// Counts non-core series on the current tab — user-added indicators and drawings

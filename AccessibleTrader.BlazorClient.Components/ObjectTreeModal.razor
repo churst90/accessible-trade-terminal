@@ -438,6 +438,7 @@
 
     private void ToggleCompHide(string seriesId, string compName)
     {
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         Store.Dispatch(new ToggleHideAction(seriesId, compName));
     }
 
@@ -480,6 +481,8 @@
     {
         var s = Store.State.ActiveSeries.FirstOrDefault(x => x.Id == id);
         if (s == null) return;
+        // The store refuses this on a read-only tab; asking first keeps "removed" from being said after it.
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
 
         Store.Dispatch(new RemoveSeriesAction(id));
         EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, $"{s.Name} removed", Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));

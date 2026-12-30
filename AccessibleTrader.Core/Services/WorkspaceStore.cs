@@ -16,12 +16,48 @@ namespace AccessibleTrader.Core.Services
         IObservable<WorkspaceState> StateStream { get; }
         void Dispatch(WorkspaceAction action);
 
+        /// <summary>
+        /// While the returned scope is open, the store lets chart changes through on a read-only
+        /// shared tab: the owner's chart arriving is the one thing allowed to change it
+        /// (<c>LinkedTabApplier.ApplyAsync</c>). A store that does not refuse anything has nothing
+        /// to open.
+        /// </summary>
+        IDisposable BeginLinkedApply() => NoScope.Instance;
+
         IObservable<IChangeSet<Ohlcv, DateTime>> DataStream { get; }
         IObservable<IChangeSet<ChartSeries, string>> SeriesStream { get; }
     }
 
+    internal sealed class NoScope : IDisposable
+    {
+        public static readonly NoScope Instance = new();
+        public void Dispose() { }
+    }
+
     public class WorkspaceStore : IWorkspaceStore, IDisposable
     {
+        // Open linked-apply scopes (a count, not a flag: an apply can be waiting on a load while
+        // another begins). Read under no lock; a stale read lets or refuses one change at the edge.
+        private int _linkedApply;
+
+        private sealed class LinkedApplyScope : IDisposable
+        {
+            private WorkspaceStore? _store;
+            public LinkedApplyScope(WorkspaceStore store) => _store = store;
+            public void Dispose()
+            {
+                // Once only, so a second Dispose cannot open someone else's scope.
+                if (Interlocked.Exchange(ref _store, null) is { } store)
+                    Interlocked.Decrement(ref store._linkedApply);
+            }
+        }
+
+        public IDisposable BeginLinkedApply()
+        {
+            Interlocked.Increment(ref _linkedApply);
+            return new LinkedApplyScope(this);
+        }
+
         private readonly BehaviorSubject<WorkspaceState> _stateSubject = new(WorkspaceState.Initial);
         private readonly object _lock = new();
         private readonly IEventBus _eventBus;
@@ -118,6 +154,19 @@ namespace AccessibleTrader.Core.Services
             {
                 _eventBus.Publish(new AnnouncementEvent(GuestTabLimit.Refusal, true,
                     Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+                return;
+            }
+
+            // A read-only shared tab is the owner's chart: nothing the person does edits it. Every
+            // caller that says something about its change checks first (WorkspaceActionRules.
+            // RefuseIfReadOnly) so this is the backstop, and what it says is the same sentence, once.
+            // Only the owner's chart arriving (a linked apply) and what the app does on its own
+            // (loads, ticks, moving the view) get through; WorkspaceActionRules files every action.
+            if (_currentState.ActiveTabLink is { Role: TabLinkRole.SharedViewer } viewerLink
+                && Volatile.Read(ref _linkedApply) == 0
+                && Sharing.WorkspaceActionRules.ChangesChart(action, _currentState))
+            {
+                Sharing.LinkedRefusalVoice.Say(_eventBus, Sharing.LinkedTabCommands.ReadOnlySentence(viewerLink), DateTime.UtcNow);
                 return;
             }
 

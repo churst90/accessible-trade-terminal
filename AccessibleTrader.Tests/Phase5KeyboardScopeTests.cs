@@ -142,6 +142,8 @@ namespace AccessibleTrader.Tests
 
         [Theory]
         // Modal opens (must work from any focus location)
+        [InlineData(SystemCommand.OpenWallet)]
+        [InlineData(SystemCommand.OpenWithdraw)]
         [InlineData(SystemCommand.OpenSettings)]       // F12
         [InlineData(SystemCommand.OpenHelp)]           // F1
         [InlineData(SystemCommand.OpenObjectTree)]
@@ -304,7 +306,7 @@ namespace AccessibleTrader.Tests
                 SystemCommand.DrawGannBox, SystemCommand.DrawPitchfork,
                 SystemCommand.DrawAngleFib, SystemCommand.OpenDrawingContextMenu,
                 // Global
-                SystemCommand.OpenSettings, SystemCommand.OpenHelp,
+                SystemCommand.OpenWallet, SystemCommand.OpenWithdraw, SystemCommand.OpenSettings, SystemCommand.OpenHelp,
                 SystemCommand.OpenObjectTree, SystemCommand.OpenTradingDashboard,
                 SystemCommand.OpenOrderBook, SystemCommand.OpenApiKeys,
                 SystemCommand.OpenAlerts, SystemCommand.OpenIndicators,

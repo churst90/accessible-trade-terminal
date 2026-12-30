@@ -91,6 +91,7 @@
 
     private async Task ShowAsync()
     {
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         _selectedIndex = -1;
         _statusMessage = null;
         _isError = false;

@@ -177,6 +177,7 @@
 
     private async Task ShowAsync()
     {
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         RebuildIndicators();
         _isVisible = true;
         EventBus.Publish(new ModalStateChangedEvent(true, "Add indicator"));

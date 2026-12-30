@@ -351,6 +351,7 @@
     {
         var here = _here;
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (!here.HasBar) return;
         Drawing.AddTextLabelHere(here.BarIndex, here.Price, here.Pane, Store.State.Data.ToList());
     }
@@ -359,6 +360,7 @@
     {
         var here = _here;
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (!here.HasBar) return;
         Drawing.AddHorizontalLineHere(here.BarIndex, here.Price, here.Pane, Store.State.Data.ToList());
     }
@@ -445,6 +447,7 @@
     private void OnAddIndicator()
     {
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         EventBus.Publish(new OpenAddIndicatorEvent());
     }
 
@@ -473,6 +476,7 @@
     private void OnConfirmRemoveAll()
     {
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         EventBus.Publish(new RemoveAllDrawingsEvent());
     }
 
@@ -550,6 +554,7 @@
     {
         var s = _selectedSeries;
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (s == null) return;
         EventBus.Publish(new ToggleHideEvent(Scope: "SERIES", SeriesId: s.Id));
     }
@@ -558,6 +563,7 @@
     {
         var s = _selectedSeries;
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (s == null) return;
         EventBus.Publish(new OpenPropertiesEvent(s.Id));
     }
@@ -585,6 +591,7 @@
         var s = _selectedSeries;
         string name = s?.FriendlyName ?? "";
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (s == null || !CanMovePane(s)) return;
         string pane = SeriesManager.MoveSeriesToPane(s.Id, null);
         if (!string.IsNullOrEmpty(pane))
@@ -596,6 +603,7 @@
         var s = _selectedSeries;
         string name = s?.FriendlyName ?? "";
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (s == null || !CanMovePane(s)) return;
         string pane = SeriesManager.MoveSeriesToPane(s.Id, ChartContextHere.MainPane);
         if (!string.IsNullOrEmpty(pane))
@@ -704,6 +712,7 @@
     {
         var s = _selectedSeries;
         Close();
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         if (s == null || !CanRemove(s)) return;
         var name = s.FriendlyName;
         EventBus.Publish(new DeleteSeriesEvent(s.Id));

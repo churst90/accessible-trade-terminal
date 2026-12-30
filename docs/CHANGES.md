@@ -6,6 +6,38 @@ All notable changes to this project will be documented in this file.
 
 ### Review fixes (DeepSeek's review of 2.22), 2026-12-29 (website; not live, not heard)
 
+### Review fixes, parts A and B: read-only tabs and the remote helper's toolbar, 2026-12-29 (website; not live, not heard)
+
+#### A. A read-only shared tab no longer offers edits
+
+- The store itself refuses every chart-changing action on a read-only tab (`WorkspaceActionRules`, every
+  `WorkspaceAction` filed ChartChange or Allowed, a test fails for an unfiled one). The owner's chart arriving
+  goes through `BeginLinkedApply()`. Spoken once through `LinkedRefusalVoice`: the long sentence, then "Read only."
+  for 10 s.
+- No `<nav class="toolbar">` is rendered; focus held in it moves to the chart. The chart type and price scale
+  focus commands are now ChartChange. IndicatorBar loses Add, Indicators and Drawings; TouchNavBar loses
+  "Place drawing point". Edit-only dialogs (Properties, Add indicator, Drawing tools, brick settings, Apply
+  template, drawing menu) refuse at open; the Object tree opens to read but Delete and Hide refuse without
+  saying "removed". Chart context menu, ChartCommandManager (hide, delete, remove all drawings, undo, redo,
+  add drawing) and the navigation engine's remove-focused-series guard too.
+- "Copied to your charts. This tab is now yours to edit." already matches design P6c; unchanged.
+- Tests: `ReadOnlyTabStoreTests` (9), `LinkedTabToolbarTests` (13). Sabotage: store gate off (4 red), linked
+  scope ignored (1), toolbar shown (1), Allows ignored (1), focus handoff off (1), IndicatorBar Add/Drawings
+  (2/1), touch bar (1), Object tree Delete (1), Add indicator/Properties/Drawing tools/Apply template/brick
+  settings open guards (1 each), chart menu Remove/Hide/Properties (1 each), ChartCommandManager hide/delete/
+  remove-all/undo/redo guards (1 each).
+- Not proven: the AddDrawingEvent guard and the NavigationEngine REMOVE_FOCUSED_SERIES guard have no test.
+  LabelTextModal is unguarded (reached only through the drawing flow). Not heard.
+
+#### B. The remote helper's toolbar offers only what works
+
+- Each toolbar button has a `SystemCommand` and renders only when `LinkedTabCommands.Refusal(cmd, link)` is null.
+  New commands `OpenWallet` and `OpenWithdraw` (Deposit, Withdraw) are filed NotOnRemote; they needed Go bar
+  entries (`DEPOSIT`, `WITHDRAW`) because every command must have exactly one. A source-scan guard requires every
+  toolbar and IndicatorBar button to sit inside an `Allows(SystemCommand.X)` for a filed command. No empty
+  `toolbar-group`. Keys still speak their refusal.
+- Tests in `LinkedTabToolbarTests`. Not heard.
+
 #### C. The remote-assistance dialog closed twice
 
 Deny, Escape on the Allow prompt, "End remote assistance" and "Cancel the request" each called the panel

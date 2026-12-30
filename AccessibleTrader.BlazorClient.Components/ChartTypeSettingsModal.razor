@@ -274,6 +274,7 @@
 
     private async Task ShowAsync()
     {
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         var state = Store.State;
         _style = state.ChartStyle.IsBrickStyle() ? state.ChartStyle : PriceChartStyle.Renko;
         var r = state.Renko;

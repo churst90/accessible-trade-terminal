@@ -173,6 +173,7 @@ namespace AccessibleTrader.Core.Services
             _subscriptions.Add(_eventBus.Subscribe<ToggleHideEvent>(ev => {
                 try
                 {
+                    if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) return;
                     var state = _store.State;
                     var seriesId = ev.SeriesId ?? state.FocusedSeriesId ?? state.PrimarySeriesId;
                     var s = state.ActiveSeries.FirstOrDefault(x => x.Id == seriesId);
@@ -252,6 +253,7 @@ namespace AccessibleTrader.Core.Services
             _subscriptions.Add(_eventBus.Subscribe<DeleteSeriesEvent>(ev => {
                 try
                 {
+                    if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) return;
                     string? id = ev.SeriesId ?? _store.State.FocusedSeriesId;
                     if (string.IsNullOrEmpty(id) || id == CoreSeriesIds.Candles)
                     {
@@ -301,6 +303,7 @@ namespace AccessibleTrader.Core.Services
             _subscriptions.Add(_eventBus.Subscribe<RemoveAllDrawingsEvent>(_ => {
                 try
                 {
+                    if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) return;
                     var drawings = _store.State.ActiveSeries.Where(s => s.IsDrawing).ToList();
                     if (drawings.Count == 0)
                     {
@@ -335,6 +338,7 @@ namespace AccessibleTrader.Core.Services
             _subscriptions.Add(_eventBus.Subscribe<UndoChartEditEvent>(_ => {
                 try
                 {
+                    if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) return;
                     if (_undo == null) return;
                     string? what = _undo.NextUndoDescription;
                     if (_undo.Undo())
@@ -353,6 +357,7 @@ namespace AccessibleTrader.Core.Services
             _subscriptions.Add(_eventBus.Subscribe<RedoChartEditEvent>(_ => {
                 try
                 {
+                    if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) return;
                     if (_undo == null) return;
                     string? what = _undo.NextRedoDescription;
                     if (_undo.Redo())
@@ -400,6 +405,7 @@ namespace AccessibleTrader.Core.Services
             _subscriptions.Add(_eventBus.Subscribe<AddDrawingEvent>(ev => {
                 try
                 {
+                    if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) return;
                     _drawingManager.HandleAddDrawing(ev.DrawingType, _dataManager.Data);
                 }
                 catch (Exception ex)

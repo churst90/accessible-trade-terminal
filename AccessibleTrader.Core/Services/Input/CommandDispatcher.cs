@@ -66,11 +66,6 @@ namespace AccessibleTrader.Core.Services.Input
         private readonly Feeds.FundingNowService? _fundingNow;
         private readonly DemoPolicy? _demo;
         private readonly Sharing.ILinkedCharts? _linkedCharts;
-        // The last refusal on a linked tab and when, so a key held or pressed again says
-        // "Read only" and not the whole sentence each time.
-        private string? _lastLinkedRefusal;
-        private DateTime _lastLinkedRefusalUtc;
-        internal static readonly TimeSpan LinkedRefusalShortFor = TimeSpan.FromSeconds(10);
         internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
         /// <summary>What a website visitor hears for a window only the desktop app has.</summary>
@@ -264,18 +259,9 @@ namespace AccessibleTrader.Core.Services.Input
                 _store.Dispatch(new SetChartStyleAction(PriceChartStyle.Baseline, HeikinAshi: false));
         }
 
-        /// <summary>Says why a key did nothing on a linked tab: the whole sentence the first time,
-        /// "Read only" for the same refusal again within <see cref="LinkedRefusalShortFor"/>.
-        /// On the Interface channel, which neither F2 nor Shift+F2 mutes.</summary>
-        private void RefuseOnLinkedTab(string why)
-        {
-            var now = UtcNow();
-            bool repeat = why == _lastLinkedRefusal && now - _lastLinkedRefusalUtc < LinkedRefusalShortFor;
-            _lastLinkedRefusal = why;
-            _lastLinkedRefusalUtc = now;
-            string said = !repeat ? why : why.StartsWith("Read only", StringComparison.Ordinal) ? "Read only." : "Not on this tab.";
-            _eventBus.Publish(new AnnouncementEvent(said, true, Channel: SpeechChannel.Interface));
-        }
+        /// <summary>Says why a key did nothing on a linked tab (<see cref="Sharing.LinkedRefusalVoice"/>:
+        /// the whole sentence first, a short form for the same refusal again soon after).</summary>
+        private void RefuseOnLinkedTab(string why) => Sharing.LinkedRefusalVoice.Say(_eventBus, why, UtcNow());
 
         private void DispatchCore(SystemCommand command, bool fromGoBar)
         {
@@ -449,6 +435,8 @@ namespace AccessibleTrader.Core.Services.Input
                 case SystemCommand.OpenOrderBook: _eventBus.Publish(new OpenOrderBookEvent()); return;
                 case SystemCommand.OpenHelp: _eventBus.Publish(new OpenHelpEvent()); return;
                 case SystemCommand.OpenApiKeys: _eventBus.Publish(new OpenApiKeysEvent()); return;
+                case SystemCommand.OpenWallet: _eventBus.Publish(new OpenWalletEvent()); return;
+                case SystemCommand.OpenWithdraw: _eventBus.Publish(new OpenWithdrawEvent()); return;
                 case SystemCommand.OpenAlerts: _eventBus.Publish(new OpenAlertsEvent()); return;
                 case SystemCommand.OpenIndicators: _eventBus.Publish(new OpenAddIndicatorEvent()); return;
                 case SystemCommand.OpenDrawingTools: _eventBus.Publish(new OpenDrawingToolsEvent()); return;

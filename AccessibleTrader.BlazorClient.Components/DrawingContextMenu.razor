@@ -154,6 +154,7 @@
     {
         var series = Store.State.ActiveSeries.FirstOrDefault(s => s.Id == seriesId);
         if (series == null) return;
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         _series = series;
 
         // Two open paths: mouse right-click passes real cursor coords; keyboard

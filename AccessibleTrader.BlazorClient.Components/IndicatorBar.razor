@@ -65,22 +65,30 @@
                       Tooltip="Hide the toolbar, tabs and indicator bar so the chart gets the window, Alt plus Z"
                       OnClick="() => EventBus.Publish(new ToggleFocusModeEvent())" />
 
+    @* Add, Indicators and Drawings put things ON the chart: a read-only shared tab has none of
+       them, and a helper's remote tab has only the ones that reach the other person's chart. *@
+    @if (Allows(SystemCommand.OpenIndicators))
+    {
     <ToolbarIconButton Icon="add-indicator" Label="Add" Variant="data" Primary="true"
                       Tooltip="Add indicator to chart"
                       AriaLabel="Add indicator to chart"
                       OnClick="() => EventBus.Publish(new OpenAddIndicatorEvent())" />
+    }
 
+    @if (Allows(SystemCommand.OpenCustomScripts))
+    {
     @* On the website the dialog is Pine only, so the button is named for what it opens. *@
     <ToolbarIconButton Icon="scripts" Label="Indicators" Variant="thought"
                       Tooltip="@(Demo.AllowCustomScripts ? "Custom indicators (Alt+Comma)" : "Pine Script indicators (Alt+Comma)")"
                       AriaLabel="@(Demo.AllowCustomScripts ? "Custom indicators (Alt+Comma)" : "Pine Script indicators (Alt+Comma)")"
                       OnClick="() => EventBus.Publish(new OpenCustomScriptsEvent())" />
+    }
 
     @* Moved down from the top toolbar, 2026-09-06. Reading order is Add → Scripts →
        Drawings: the three things you put ON a chart, in the order they are reached for.
        Gated the same way it was up there — a drawing needs price bars to anchor to, and
        CurrentDataShape says whether this tab has any. *@
-    @if (IsTradingTab)
+    @if (IsTradingTab && Allows(SystemCommand.OpenDrawingTools))
     {
         @* NO AriaLabel, deliberately. The accessible name stays "Drawings" — the visible
            label — for two reasons. WCAG 2.5.3 Label-in-Name wants the visible text contained
@@ -101,6 +109,9 @@
         Store.State.ActiveSeries.FirstOrDefault(s => s.Id == Store.State.FocusedSeriesId);
 
     private IDisposable? _stateSub;
+
+    private bool Allows(SystemCommand command) =>
+        AccessibleTrader.Core.Services.Sharing.LinkedTabCommands.Refusal(command, Store.State.ActiveTabLink) is null;
 
     /// <summary>
     /// Whether this tab is showing price bars. The same test the top toolbar used while

@@ -6799,9 +6799,11 @@ any text editor.
 Two ways to put your chart in front of someone else, both on the website only and both for
 signed-in accounts. The desktop apps have neither; their keys say "Sharing charts and remote
 assistance are on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
-work, read only. **Remote assistance** is one person helping another on their own chart tabs while
-both listen. Neither one can place an order, open a dashboard, or see an account, a key or a
-setting; only the chart itself crosses between you.
+work, read only. On a read-only shared tab there is no toolbar at all, the Add indicator, Indicators and
+Drawings buttons are gone, and every key or menu that would change the chart says "Read only. This is
+Cody's chart." once, then a short "Read only." for ten seconds; the Object tree still opens to read. **Remote assistance** is one person helping another on their own chart tabs while
+both listen. Neither one can place an order, open the other person's dashboard, or see their account, keys or
+settings; only the chart itself crosses between you.
 
 What crosses is the chart as a workspace keeps it: the market, timeframe and chart type, the scale,
 upside down or not, the indicators built into the app, the drawings and the pane heights. Zoom and
@@ -6912,7 +6914,10 @@ Press Ctrl+Alt+R to end it at any time." The helper hears "Connected to Sam (…
 in a new tab. Press Ctrl+Alt+Shift+R to switch between your chart and theirs. Press Ctrl+Alt+R to
 end it." That new tab is named "Sam's chart, remote". Changes go both ways as you make them, each
 said in one sentence. On the remote tab the helper can change the chart, and nothing else: orders,
-the dashboard, API keys, settings, alerts, scripts, My Data and sharing all say no.
+the dashboard, API keys, settings, alerts, scripts, My Data and sharing all say no. Their buttons are
+simply not on the toolbar of that tab (the Object tree, Market events, Levels, Help, pan and zoom, replay,
+the symbol and time frame fields and the template list stay), so nothing opens only to refuse. Their keys
+still speak the refusal. Deposit and Withdraw (Go bar `DEPOSIT`, `WITHDRAW`) are refused there too.
 
 **Moving through their tabs.** On the remote tab, press **Ctrl+Alt+Shift+T** as you would for your
 own tabs (Ctrl+Tab is the browser's). The tab bar now lists the other person's tabs, captioned

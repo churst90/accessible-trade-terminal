@@ -54,10 +54,13 @@
                 @onclick="@(() => Nav.ProcessNavigation("NAV_SERIES_NEXT"))">
             <span aria-hidden="true">▷</span>
         </button>
-        <button class="touch-nav-btn" aria-label="Place drawing point"
+        @if (!AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.IsReadOnly(Store.State))
+        {
+            <button class="touch-nav-btn" aria-label="Place drawing point"
                 @onclick="PlaceDrawingPoint">
             <span aria-hidden="true">✚</span>
         </button>
+        }
         <button class="touch-nav-btn" aria-label="@(IsPlaying ? "Stop playback" : "Play chart")"
                 aria-pressed="@(IsPlaying ? "true" : "false")"
                 @onclick="TogglePlayback">

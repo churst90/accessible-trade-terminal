@@ -33,6 +33,8 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 - Live circuits of a deleted user end at their next 5 minute re-check, and the cookie refusal list is in memory (a restart falls back to the stamp re-check). Cody to decide if that is fast enough.
 - Cody to hear: the account page under single sign-on (link, no form) and that a changed or newly verified central email follows at the next sign-in.
 
+- Read-only tabs and the remote helper's toolbar (review parts A and B, 2026-12-29): Cody to hear a viewer tab (no toolbar, "Read only. This is Cody's chart." once) and a remote tab (no Settings or Deposit buttons). Unproven: AddDrawingEvent and NavigationEngine remove-series guards have no test. The new Go bar words DEPOSIT and WITHDRAW exist only to satisfy the one-entry-per-command rule.
+
 ## Shared charts and remote assistance (Cody, 2026-12-29: "I'd like both to be built at the same time")
 
 Website only, signed in, both at once; design and build plan in

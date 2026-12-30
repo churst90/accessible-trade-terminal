@@ -57,6 +57,9 @@ public static class LinkedTabCommands
         SystemCommand.ChangeProvider, SystemCommand.ChangeSymbol, SystemCommand.ChangeTimeframe,
         SystemCommand.LoadChart, SystemCommand.ApplyIndicatorTemplate,
         SystemCommand.UndoChartEdit, SystemCommand.RedoChartEdit,
+        // Alt+C and Alt+L only move focus to a toolbar list, but a read-only tab has no such list
+        // and the lists exist on a remote tab only to change the other person's chart.
+        SystemCommand.FocusChartTypeSelect, SystemCommand.FocusPriceScaleSelect,
         SystemCommand.NudgeAnchorEarlier, SystemCommand.NudgeAnchorLater, SystemCommand.NudgeAnchorUp,
         SystemCommand.NudgeAnchorDown, SystemCommand.SnapAnchorToBar,
     };
@@ -72,7 +75,7 @@ public static class LinkedTabCommands
         SystemCommand.OpenAlerts, SystemCommand.OpenStrategies, SystemCommand.OpenSoundDesigner, SystemCommand.OpenJournal,
         SystemCommand.OpenMyData, SystemCommand.OpenWatchlist, SystemCommand.OpenAIAnalyst,
         SystemCommand.SaveWorkspace, SystemCommand.LoadWorkspace, SystemCommand.SaveIndicatorTemplate,
-        SystemCommand.ShareChart,
+        SystemCommand.ShareChart, SystemCommand.OpenWallet, SystemCommand.OpenWithdraw,
     };
 
     private static readonly SystemCommand[] NotOnLinkedTab =
@@ -123,8 +126,6 @@ public static class LinkedTabCommands
         SystemCommand.VolChartUp, SystemCommand.VolChartDown,
         // Muting and narrating are how the person LISTENS, not what the chart shows: their own.
         SystemCommand.ToggleIndicatorAudio, SystemCommand.UnmuteAllComponents, SystemCommand.ClearAllNarration,
-        // Moving focus to a toolbar list is not a change; the toolbar refuses the change itself.
-        SystemCommand.FocusChartTypeSelect, SystemCommand.FocusPriceScaleSelect,
         SystemCommand.SelectNextSeries, SystemCommand.SelectPrevSeries, SystemCommand.DetailedPointSummary,
         SystemCommand.CancelDrawing, SystemCommand.CloseModal, SystemCommand.RefreshData,
         // A new tab or the tab bar is the person's own; closing is decided in CommandDispatcher.
@@ -148,6 +149,10 @@ public static class LinkedTabCommands
     /// <summary>Every filed command, for the guard test.</summary>
     public static IReadOnlyDictionary<SystemCommand, LinkedTabAccess> All => Filed;
 
+    /// <summary>What a read-only shared tab says to anything that would change it.</summary>
+    public static string ReadOnlySentence(TabLink link) =>
+        $"Read only. This is {Workspace.TabLabel.Possessive(link.PersonName)} chart. Press Ctrl+Alt+Shift+D to copy it to your charts.";
+
     /// <summary>
     /// Null when <paramref name="command"/> may run on a tab with <paramref name="link"/>,
     /// otherwise what to say instead. A tab with no link, or the owner's own shared tab, refuses
@@ -163,7 +168,7 @@ public static class LinkedTabCommands
             if (command == SystemCommand.ShareChart)
                 return $"This is {who} chart. Copy it to your charts first to share it.";
             return access is LinkedTabAccess.ChartChange or LinkedTabAccess.NotOnLinked or null
-                ? $"Read only. This is {who} chart. Press Ctrl+Alt+Shift+D to copy it to your charts."
+                ? ReadOnlySentence(link)
                 : null;
         }
         // RemoteHelper

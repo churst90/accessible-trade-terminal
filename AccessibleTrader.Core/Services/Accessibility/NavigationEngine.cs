@@ -103,6 +103,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     case "TOGGLE_HIDE": _eventBus.Publish(new ToggleHideEvent()); break;
                     case "TOGGLE_NARRATE": _eventBus.Publish(new ToggleNarrationEvent()); break;
                     case "REMOVE_FOCUSED_SERIES":
+                        if (Sharing.WorkspaceActionRules.RefuseIfReadOnly(_store, _eventBus)) break;
                         string? id = state.FocusedSeriesId;
                         if (!string.IsNullOrEmpty(id) && id != "candles")
                         {

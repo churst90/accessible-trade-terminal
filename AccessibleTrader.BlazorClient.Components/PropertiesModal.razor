@@ -1305,6 +1305,8 @@
 
     private async Task ShowAsync(string? overrideId)
     {
+        // This dialog only edits: a read-only shared tab says why instead of opening it.
+        if (AccessibleTrader.Core.Services.Sharing.WorkspaceActionRules.RefuseIfReadOnly(Store, EventBus)) return;
         var id = overrideId ?? Store.State.FocusedSeriesId;
         var original = Store.State.ActiveSeries.FirstOrDefault(s => s.Id == id);
         if (original == null) return;
