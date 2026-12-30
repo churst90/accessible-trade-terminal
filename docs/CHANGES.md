@@ -19,6 +19,47 @@ only if it is still open after the panel call. `ModalBase` is unchanged.
   (guard removed): the first four go red.
 - Not heard. The other-side-ending test was already green before the fix (that path never closed twice).
 
+#### D. Deleting the account under single sign-on deletes it everywhere (terminal side)
+
+Cody: the terminal account and the codyhurst.com account are one account. The PHP side (codyhurst.com
+`/account/delete`, and its call to us) is built separately and is not live.
+
+- The account page, with single sign-on, has no delete form. "Delete your account" (same h2) says there is
+  one account, not two, and links to "Delete your Cody Hurst account on codyhurst.com" (`Sso__DeleteUrl`,
+  default `https://codyhurst.com/account/delete`, with `return_to` the terminal's account page). Without
+  single sign-on the form is unchanged.
+- `OnPostDeleteAsync` now refuses under single sign-on and deletes nothing (before, a user with no local
+  password could delete with only the checkbox). `AskPassword` is false there.
+- New `POST {PathBase}/sso/account-deleted`, form field `token`. Same token format and secret as sign-in,
+  audience `terminal-account-deleted`, lifetime 120 s at most, a `jti` used once (the sign-in cache). It finds
+  the account only by the `codyhurst` login row and the central `sub`, never by email. 200
+  `{"deleted":true}`, 200 `{"deleted":false}` for no such link, 400 with an empty body for a bad token, 500 if
+  the delete itself failed. No antiforgery, not in the strict rate tier (a test pins both), logged at
+  Information with the user id, no email. The sign-in callback refuses a token with a `purpose` claim, and a
+  deletion token presented there is refused for its audience.
+- One shared `AccountDeletion` does what the form's delete did (evict paper and quick-trade hubs, forget
+  the circuit counts, delete the row, delete the data folder after the safe-folder check). New in both
+  paths: the user's running shared links are stopped. The deleted user's sign-in cookie is refused on its
+  next request (not after the stamp re-check).
+- Tests: good token deletes the account and its folder and leaves a bystander; unknown sub and a repeat
+  give 200 deleted:false; wrong audience, expired, too long a life, bad signature, wrong issuer, no token,
+  reused jti all 400 and delete nothing; an account whose email matches but is not linked is not deleted;
+  the old form posted under single sign-on deletes nothing; the page has the link and no form (and the form
+  without single sign-on); the existing cookie stops working; a PHP-minted token (made by the central
+  side's helper) validates at its own time.
+- Not tested or not done: live circuits of the deleted user end at their next 5 minute re-check (the
+  existing delete has no way to end them sooner); the cookie refusal list is in memory, so after a restart
+  the stamp re-check does it instead; the central call over the real network; not heard.
+
+#### F. Single sign-on keeps the verified email in step
+
+Before, a linked user returned early at sign-in, so an address verified later on codyhurst.com, or changed
+there, never reached the terminal. On every sign-in the central address becomes the local one and the
+confirmed flag follows the central flag both ways (a changed, not yet verified address is unconfirmed). If
+another local account has the address the sign-in goes on, a warning is logged and the address is left. The
+user name is never changed. Tests: unverified then verified; changed address; the collision. USER_MANUAL's
+delete-account and change-email text say so. Not heard.
+
 ### Website: guest limits, 2026-12-29 (not live, not tested by Cody, not heard)
 
 Cody, 2026-12-29: replace the server-wide guest cap with limits per guest and per network.

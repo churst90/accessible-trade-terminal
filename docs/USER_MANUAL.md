@@ -7206,7 +7206,10 @@ another.
   mistyped address cannot take the account with it. The confirmation page changes
   nothing on the first visit (mail scanners follow links); the **Confirm the new
   address** button does the change. The old address is then told the new one. On a
-  server with no email service this section says so and shows no form.
+  server with no email service this section says so and shows no form. With single
+  sign-on your email is managed on codyhurst.com: each time you sign in, the address
+  here and whether it is confirmed are copied from there, so an address you confirm on
+  codyhurst.com counts here at your next sign-in.
 - **Download my data.** A zip named `accessible-trader-data-{date}.zip` containing
   every file in your own data folder at its usual relative path, plus
   `account.json`: your email, display name, leaderboard choice, created and last-seen
@@ -7214,11 +7217,19 @@ another.
   stamp, authenticator key, recovery codes or any token.
 - **Delete your account.** This cannot be undone: it removes the account, the paper
   account and its history, saved charts, settings, strategies, alerts, and everything
-  in your data folder. Download your data first if you might want it. You must enter
-  your current password and tick **I understand this cannot be undone**; if two-factor
-  is on, you must also enter a current authenticator code or a recovery code. On
-  success you are signed out and the sign-in page says **Your account has been
-  deleted.** Another account's files are never touched.
+  in your data folder. Download your data first if you might want it. Another account's
+  files are never touched.
+  - Without single sign-on you must enter your current password and tick **I understand
+    this cannot be undone**; if two-factor is on, you must also enter a current
+    authenticator code or a recovery code. On success you are signed out and the sign-in
+    page says **Your account has been deleted.**
+  - With single sign-on (the website) there is one account, not two: your Cody Hurst
+    account is also your account here. The **Delete your account** section on this page
+    has no form. It has a link, **Delete your Cody Hurst account on codyhurst.com**, and you
+    confirm there. Deleting it removes both: the Cody Hurst account and, here, the paper
+    account, saved charts, settings, strategies, alerts and your data folder. Deleting it
+    on codyhurst.com directly does the same. If you are signed in here when it happens,
+    your next action here asks you to sign in again.
 
 **Forgotten password.** If the server has the email service configured, **Forgot your
 password?** on the sign-in page emails a one-day reset link to the address on file. The

@@ -31,6 +31,13 @@ namespace AccessibleTrader.WebHost.Account
         public string LogoutUrl { get; init; } = "https://codyhurst.com/account/logout";
         public string AccountUrl { get; init; } = "https://codyhurst.com/account/";
 
+        /// <summary>
+        /// Where the account is deleted. The terminal account and the codyhurst.com account are one
+        /// account, so the terminal sends people here instead of deleting its half alone; this site
+        /// then calls <see cref="SsoEndpoints.AccountDeletedPath"/> to have the terminal's half removed.
+        /// </summary>
+        public string DeleteUrl { get; init; } = "https://codyhurst.com/account/delete";
+
         /// <summary>The terminal's own public address, which the central pages send people back to.</summary>
         public string TerminalUrl { get; init; } = "https://trade.codyhurst.com/terminal/";
 
@@ -65,6 +72,7 @@ namespace AccessibleTrader.WebHost.Account
                 RegisterUrl = Pick("RegisterUrl", d.RegisterUrl),
                 LogoutUrl = Pick("LogoutUrl", d.LogoutUrl),
                 AccountUrl = Pick("AccountUrl", d.AccountUrl),
+                DeleteUrl = Pick("DeleteUrl", d.DeleteUrl),
                 TerminalUrl = Pick("TerminalUrl", d.TerminalUrl),
             };
         }
@@ -82,6 +90,10 @@ namespace AccessibleTrader.WebHost.Account
 
         /// <summary>Three guests were already using the chart from the visitor's network: the central sign-in says so.</summary>
         public const string GuestNetworkReason = "guest-network";
+
+        /// <summary>The central delete page, which returns the visitor to the terminal's account page.</summary>
+        public string DeleteRedirect()
+            => Join(DeleteUrl) + "return_to=" + Uri.EscapeDataString(TerminalUrl.TrimEnd('/') + "/account/manage");
 
         public string RegisterRedirect()
             => Join(RegisterUrl) + "return_to=" + Uri.EscapeDataString(TerminalUrl);

@@ -180,6 +180,19 @@
             </form>
 
             <h2>Delete your account</h2>
+            @if (Model.Sso != null)
+            {
+                <p>
+                    This terminal uses your Cody Hurst account, so there is one account, not two.
+                    Deleting it removes both: your Cody Hurst account and, here, the paper account and
+                    its history, saved charts, settings, strategies, alerts, and everything in your data
+                    folder. It cannot be undone. You confirm on codyhurst.com. If you might want a copy,
+                    <a href="#download">download your data first</a>.
+                </p>
+                <p><a href="@Model.Sso.DeleteRedirect()">Delete your Cody Hurst account on codyhurst.com</a></p>
+            }
+            else
+            {
             <p>
                 This deletes the account, the paper account and its history, saved charts,
                 settings, strategies, alerts, and everything in your data folder. It cannot be
@@ -219,6 +232,7 @@
                 <span id="delete-understand-err" class="field-error" asp-validation-for="DeleteInput.Understands"></span>
                 <button class="auth-btn" type="submit">Delete my account</button>
             </form>
+            }
         </div>
     </main>
 </body>

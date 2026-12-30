@@ -75,6 +75,80 @@ public sealed class SsoTokenTests
         Assert.Equal(php, Mint(Claims()));
     }
 
+    // ---- the "central account deleted" token ----
+
+    private static Dictionary<string, object?> DeletedClaims(Action<Dictionary<string, object?>>? tweak = null)
+    {
+        var c = new Dictionary<string, object?>
+        {
+            ["v"] = 1, ["iss"] = "https://codyhurst.com", ["aud"] = "terminal-account-deleted", ["sub"] = "42",
+            ["iat"] = 1767000000L, ["exp"] = 1767000060L, ["jti"] = "0123456789abcdef0123456789abcdee",
+        };
+        tweak?.Invoke(c);
+        return c;
+    }
+
+    [Fact]
+    public void A_deletion_token_gives_its_subject_and_needs_no_username_or_email()
+    {
+        var claims = Validator().ValidateAccountDeleted(Mint(DeletedClaims()), out string why);
+
+        Assert.True(claims != null, why);
+        Assert.Equal("42", claims!.Subject);
+    }
+
+    [Fact]
+    public void A_deletion_token_is_not_a_sign_in_token_and_a_sign_in_token_is_not_a_deletion_token()
+    {
+        Assert.Null(Validator().Validate(Mint(DeletedClaims()), out string a));
+        Assert.Equal("audience", a);
+        Assert.Null(Validator().ValidateAccountDeleted(Mint(Claims()), out string b));
+        Assert.Equal("audience", b);
+    }
+
+    [Fact]
+    public void A_sign_in_token_that_carries_a_purpose_is_refused()
+    {
+        Assert.Null(Validator().Validate(Mint(Claims(c => c["purpose"] = "anything")), out string why));
+        Assert.Equal("purpose", why);
+    }
+
+    [Fact]
+    public void A_deletion_token_has_the_same_lifetime_expiry_and_replay_rules()
+    {
+        Assert.Null(Validator().ValidateAccountDeleted(Mint(DeletedClaims(c => c["exp"] = 1767000300L)), out string life));
+        Assert.Equal("lifetime", life);
+        Assert.Null(Validator(now: 1767000100).ValidateAccountDeleted(Mint(DeletedClaims()), out string old));
+        Assert.Equal("expired", old);
+        var v = Validator();
+        Assert.NotNull(v.ValidateAccountDeleted(Mint(DeletedClaims()), out _));
+        Assert.Null(v.ValidateAccountDeleted(Mint(DeletedClaims()), out string again));
+        Assert.Equal("replayed", again);
+    }
+
+    [Fact]
+    public void A_deletion_token_the_php_helper_minted_is_accepted_at_its_own_time()
+    {
+        // Made by the central side's bin/make-terminal-delete-token.php 42 (Account::signForTerminal)
+        // with the throwaway secret below, never a real one. Validated with the clock at its iat.
+        const string secret = "mwAjcKJmuYmEvpicknkU4k31A4smBarujpQO/WDm+Q4=";
+        const string php =
+            "eyJ2IjoxLCJpc3MiOiJodHRwczovL2NvZHlodXJzdC5jb20iLCJhdWQiOiJ0ZXJtaW5hbC1hY2NvdW50LWRlbGV0ZWQiLCJzdWIiOiI0MiIsImlhdCI6MTc5ODU5MzA1OSwiZXhwIjoxNzk4NTkzMTE5LCJqdGkiOiJmNTkxYjJhMzI0ZDA0ZjA1Mzk5OGYxMTM2NWI4YTFmOCJ9"
+            + ".0nzfPq6F9U6a-CjIo4aPvoAZLcO2eWkubIYAqZDxnWc";
+        var validator = new SsoTokenValidator(Options(secret), new TestTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1798593059)));
+
+        var claims = validator.ValidateAccountDeleted(php, out string why);
+
+        Assert.True(claims != null, why);
+        Assert.Equal("42", claims!.Subject);
+        // The same bytes this test's own minter makes from the documented claims.
+        Assert.Equal(php, Mint(new Dictionary<string, object?>
+        {
+            ["v"] = 1, ["iss"] = "https://codyhurst.com", ["aud"] = "terminal-account-deleted", ["sub"] = "42",
+            ["iat"] = 1798593059L, ["exp"] = 1798593119L, ["jti"] = "f591b2a324d04f053998f11365b8a1f8",
+        }, secret));
+    }
+
     [Fact]
     public void A_null_nick_and_a_missing_ev_are_fine_and_mean_unverified()
     {

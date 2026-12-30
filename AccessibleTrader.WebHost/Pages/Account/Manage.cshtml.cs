@@ -49,6 +49,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
         private readonly TimeProvider _time;
         private readonly ILogger<ManageModel> _logger;
         private readonly AccountEmailConfirmation _confirmation;
+        private readonly AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? _shares;
 
         public ManageModel(
             UserManager<AppUser> users,
@@ -61,8 +62,10 @@ namespace AccessibleTrader.WebHost.Pages.Account
             QuickTradeEquityHub equity,
             TimeProvider time,
             ILogger<ManageModel> logger,
-            AccountEmailConfirmation confirmation)
+            AccountEmailConfirmation confirmation,
+            AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? shares = null)
         {
+            _shares = shares;
             _confirmation = confirmation;
             _users = users;
             _signIn = signIn;
@@ -488,10 +491,19 @@ namespace AccessibleTrader.WebHost.Pages.Account
         {
             var user = await _users.GetUserAsync(User);
             if (user == null) return RedirectToPage("Login");
+
+            // One account, not two: with single sign-on the terminal account is the codyhurst.com
+            // account, so it is deleted there, and the central site then calls us
+            // (SsoEndpoints.AccountDeletedPath). A post of the old form deletes nothing, with or
+            // without a local password.
+            if (Sso != null)
+            {
+                await LoadAsync(user);
+                Error = "This terminal uses your Cody Hurst account. Delete it on codyhurst.com. Nothing was deleted.";
+                return Page();
+            }
+
             KeepModelState(nameof(DeleteInput));
-            bool askPassword = Sso == null || await _users.HasPasswordAsync(user);
-            if (!askPassword)
-                ModelState.Remove(nameof(DeleteInput) + "." + nameof(DeleteInput.CurrentPassword));
 
             if (!DeleteInput.Understands)
             {
@@ -505,13 +517,13 @@ namespace AccessibleTrader.WebHost.Pages.Account
                 return Page();
             }
 
-            if (askPassword && !await ConfirmPasswordAsync(user, DeleteInput.CurrentPassword, nameof(DeleteInput) + "." + nameof(DeleteInput.CurrentPassword)))
+            if (!await ConfirmPasswordAsync(user, DeleteInput.CurrentPassword, nameof(DeleteInput) + "." + nameof(DeleteInput.CurrentPassword)))
             {
                 await LoadAsync(user);
                 return Page();
             }
 
-            if (askPassword && await _users.GetTwoFactorEnabledAsync(user))
+            if (await _users.GetTwoFactorEnabledAsync(user))
             {
                 if (!await ConfirmTwoFactorAsync(user, DeleteInput.TwoFactorCode))
                 {
@@ -524,32 +536,19 @@ namespace AccessibleTrader.WebHost.Pages.Account
                 }
             }
 
-            // Prove the folder is this user's BEFORE touching anything. Refusing here leaves
-            // the account intact, which is the only safe failure: deleting the Identity row
-            // and then discovering the path was wrong would strand the data with no owner.
-            var folder = _paths.AppDataDirectory;
-            var dataRoot = DataRoot;
-            if (!AccountDataFolderGuard.IsSafeUserFolder(dataRoot, folder, out var fullFolder))
+            // Prove the folder is this user's BEFORE touching anything (AccountDeletion).
+            var fullFolder = AccountDeletion.SafeFolder(DataRoot, _paths.AppDataDirectory, _logger);
+            if (fullFolder == null)
             {
-                _logger.LogError(
-                    "Refusing to delete account data at {Folder}: it is not inside {UsersRoot}/users or is the anon folder.",
-                    folder, dataRoot);
                 Error = "We couldn't safely identify your data folder, so the account was not deleted.";
                 await LoadAsync(user);
                 return Page();
             }
 
-            // 1. Stop and drop everything the process holds for this user, so no shared
-            //    account or per-user cache writes their files back after the delete.
-            _paper.Evict(user.Id);
-            _equity.Evict(user.Id);
-            WebHostBrowserCircuitHandler.ForgetUser(user.Id);
-            // The hosted alert monitor is NOT touched from here: its maps are plain
-            // dictionaries owned by its poll loop, and its next poll drops any user whose
-            // folder is gone (PollOnceAsync's stale-user sweep).
-
-            // 2. The Identity row.
-            var deleted = await _users.DeleteAsync(user);
+            // 1 and 2. Stop and drop everything the process holds for this user, so no shared
+            //    account or per-user cache writes their files back after the delete; then the
+            //    Identity row.
+            var deleted = await AccountDeletion.RemoveRowAsync(_users, _paper, _equity, _shares, user);
             if (!deleted.Succeeded)
             {
                 _logger.LogWarning("Account deletion failed for {User}: {Errors}",
@@ -573,21 +572,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
                 "Account deleted: Identity row, in-memory state and data folder removed.");
 
             // 4. The data folder, already proven safe above.
-            try
-            {
-                if (Directory.Exists(fullFolder)) Directory.Delete(fullFolder, recursive: true);
-            }
-            catch (Exception ex)
-            {
-                // The account is gone; this is the one failure we can only report to the
-                // operator, not to the (now signed-out) user.
-                _logger.LogError(ex, "Account {User} was deleted but its data folder {Folder} could not be removed.",
-                    user.Id, fullFolder);
-            }
-
-            // Single sign-on: the central account is untouched, so send them there, not back
-            // through a sign-in that would quietly make a new empty terminal account.
-            if (Sso != null) return Redirect(Sso.AccountUrl);
+            AccountDeletion.RemoveFolder(fullFolder, user.Id, _logger);
 
             TempData["LoginStatus"] = "Your account has been deleted.";
             return RedirectToPage("Login");
@@ -597,9 +582,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
 
         private string PublicBaseUrl => AccountLinks.PublicBaseUrl(_config);
 
-        private string DataRoot => string.IsNullOrWhiteSpace(_config["Accounts:DataRoot"])
-            ? new WebHostPathService().AppDataDirectory
-            : _config["Accounts:DataRoot"]!;
+        private string DataRoot => AccountDeletion.DataRoot(_config);
 
         private async Task<bool> ConfirmPasswordAsync(AppUser user, string? password, string field)
         {
@@ -671,7 +654,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
             NewDisplayName = user.DisplayName ?? "";
             NewLeaderboardOptIn = user.LeaderboardOptIn;
             TwoFactorEnabled = await _users.GetTwoFactorEnabledAsync(user);
-            AskPassword = Sso == null || await _users.HasPasswordAsync(user);
+            AskPassword = Sso == null;
         }
 
         private void Audit(AppUser user, SecurityEventKind kind, string message) =>

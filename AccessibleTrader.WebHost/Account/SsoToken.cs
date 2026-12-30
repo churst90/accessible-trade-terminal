@@ -48,7 +48,21 @@ namespace AccessibleTrader.WebHost.Account
         }
 
         /// <summary>The claims when the token is good (and marks it used); null with a reason otherwise.</summary>
-        public SsoClaims? Validate(string? token, out string failure)
+        public SsoClaims? Validate(string? token, out string failure) =>
+            Check(token, _audience, signIn: true, out failure);
+
+        /// <summary>The audience of the token the central site sends when an account is deleted there.</summary>
+        public const string AccountDeletedAudience = "terminal-account-deleted";
+
+        /// <summary>
+        /// The claims of a "central account deleted" token: same format, secret, issuer, lifetime and
+        /// replay rules, but only the audience <see cref="AccountDeletedAudience"/>, and no username
+        /// or email is needed (only <c>sub</c> is used).
+        /// </summary>
+        public SsoClaims? ValidateAccountDeleted(string? token, out string failure) =>
+            Check(token, AccountDeletedAudience, signIn: false, out failure);
+
+        private SsoClaims? Check(string? token, string audience, bool signIn, out string failure)
         {
             failure = "";
             if (string.IsNullOrEmpty(token) || token.Length > MaxTokenLength) { failure = "malformed"; return null; }
@@ -81,7 +95,9 @@ namespace AccessibleTrader.WebHost.Account
                 if (r.ValueKind != JsonValueKind.Object) { failure = "malformed"; return null; }
 
                 if (!TryInt(r, "v", out long v) || v != 1) { failure = "version"; return null; }
-                if (Str(r, "aud") != _audience) { failure = "audience"; return null; }
+                // A token minted for any other purpose is never a sign-in, whatever its audience says.
+                if (signIn && r.TryGetProperty("purpose", out _)) { failure = "purpose"; return null; }
+                if (Str(r, "aud") != audience) { failure = "audience"; return null; }
                 if (Str(r, "iss") != _issuer) { failure = "issuer"; return null; }
                 if (!TryInt(r, "iat", out long iat) || !TryInt(r, "exp", out long exp)) { failure = "malformed"; return null; }
 
@@ -93,7 +109,7 @@ namespace AccessibleTrader.WebHost.Account
                 string? sub = Str(r, "sub");
                 if (sub is not { Length: > 0 and <= 18 } || !sub.All(char.IsAsciiDigit)) { failure = "subject"; return null; }
                 string? usr = Str(r, "usr");
-                if (string.IsNullOrWhiteSpace(usr)) { failure = "malformed"; return null; }
+                if (signIn && string.IsNullOrWhiteSpace(usr)) { failure = "malformed"; return null; }
                 string? jti = Str(r, "jti");
                 if (jti is not { Length: 32 } || !jti.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f'))
                 { failure = "malformed"; return null; }
@@ -105,7 +121,7 @@ namespace AccessibleTrader.WebHost.Account
                 Sweep(now);
                 if (!_seen.TryAdd(jti, exp)) { failure = "replayed"; return null; }
 
-                return new SsoClaims(sub, usr!, Str(r, "nick"), Str(r, "email"), ev);
+                return new SsoClaims(sub, usr ?? "", Str(r, "nick"), Str(r, "email"), ev);
             }
         }
 

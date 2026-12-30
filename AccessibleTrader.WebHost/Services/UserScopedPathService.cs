@@ -58,9 +58,13 @@ namespace AccessibleTrader.WebHost.Services
 
                 // Per-user: derive the folder from the immutable id (sanitised), never a
                 // user-supplied name — no path traversal, no collisions.
-                return EnsureDir(Path.Combine(_dataRoot, "users", Sanitize(_user.DataKey)));
+                return EnsureDir(UserDirectory(_dataRoot, _user.DataKey));
             }
         }
+
+        /// <summary>One signed-in user's folder: {dataRoot}/users/{sanitised id}. Not created here.</summary>
+        public static string UserDirectory(string dataRoot, string userId) =>
+            Path.Combine(dataRoot, "users", Sanitize(userId));
 
         public string CacheDirectory => _cacheDir;
 

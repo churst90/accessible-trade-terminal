@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -138,6 +139,18 @@ namespace AccessibleTrader.WebHost
                 {
                     o.SlidingExpiration = false;
                     o.ExpireTimeSpan = SsoOptions.SessionLifetime;
+                    // A user the central site just deleted is signed out on the next request.
+                    var stamp = o.Events.OnValidatePrincipal;
+                    o.Events.OnValidatePrincipal = async c =>
+                    {
+                        if (AccountDeletion.WasDeleted(c.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value))
+                        {
+                            c.RejectPrincipal();
+                            await c.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                            return;
+                        }
+                        await stamp(c);
+                    };
                 });
             }
 

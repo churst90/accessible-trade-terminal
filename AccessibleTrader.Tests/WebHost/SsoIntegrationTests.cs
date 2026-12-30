@@ -91,11 +91,12 @@ public sealed class SsoIntegrationTests : IDisposable
         var first = await FindAsync("sso-again@example.test");
 
         using var again = WebHostIntegration.NewClient(_sso);
-        // The email on the central side changed; the link, not the address, identifies the account.
+        // The email on the central side changed; the link, not the address, identifies the account,
+        // and the address follows (SyncEmailAsync).
         await Callback(again, Token(sub: "21", email: "sso-changed@example.test", nick: "Second Name"));
 
-        Assert.Null(await FindAsync("sso-changed@example.test"));
-        var user = await FindAsync("sso-again@example.test");
+        Assert.Null(await FindAsync("sso-again@example.test"));
+        var user = await FindAsync("sso-changed@example.test");
         Assert.Equal(first!.Id, user!.Id);
         Assert.Equal("Second Name", user.DisplayName);
     }
@@ -257,6 +258,274 @@ public sealed class SsoIntegrationTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
         Assert.Equal("https://codyhurst.com/account/", resp.Headers.Location!.OriginalString);
+    }
+
+    // ---- F: the verified email follows the central account on every sign-in ----
+
+    [Fact]
+    public async Task An_address_verified_centrally_after_the_first_sign_in_counts_here()
+    {
+        using var first = WebHostIntegration.NewClient(_sso);
+        await Callback(first, Token(sub: "101", email: "sso-ev@example.test", ev: false));
+        Assert.False((await FindAsync("sso-ev@example.test"))!.EmailConfirmed);
+
+        using var later = WebHostIntegration.NewClient(_sso);
+        await Callback(later, Token(sub: "101", email: "sso-ev@example.test", ev: true));
+
+        Assert.True((await FindAsync("sso-ev@example.test"))!.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task A_changed_central_address_is_copied_and_is_unconfirmed_until_it_is_verified()
+    {
+        using var first = WebHostIntegration.NewClient(_sso);
+        await Callback(first, Token(sub: "102", email: "sso-old-addr@example.test", ev: true));
+        Assert.True((await FindAsync("sso-old-addr@example.test"))!.EmailConfirmed);
+
+        using var second = WebHostIntegration.NewClient(_sso);
+        var resp = await Callback(second, Token(sub: "102", email: "sso-new-addr@example.test", ev: false));
+        Assert.True(WebHostIntegration.SetsAuthCookie(resp));
+        var moved = await FindAsync("sso-new-addr@example.test");
+        Assert.NotNull(moved);
+        Assert.False(moved!.EmailConfirmed);
+        Assert.Null(await FindAsync("sso-old-addr@example.test"));
+
+        using var third = WebHostIntegration.NewClient(_sso);
+        await Callback(third, Token(sub: "102", email: "sso-new-addr@example.test", ev: true));
+        Assert.True((await FindAsync("sso-new-addr@example.test"))!.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task A_central_address_another_local_account_holds_is_not_copied_and_the_sign_in_still_works()
+    {
+        await WebHostIntegration.SeedUserAsync(_sso, "sso-taken@example.test", HostedAccountTestSupport.Password);
+        using var first = WebHostIntegration.NewClient(_sso);
+        await Callback(first, Token(sub: "103", email: "sso-mine@example.test", ev: true));
+
+        using var second = WebHostIntegration.NewClient(_sso);
+        var resp = await Callback(second, Token(sub: "103", email: "sso-taken@example.test", ev: true));
+
+        Assert.True(WebHostIntegration.SetsAuthCookie(resp));
+        Assert.NotNull(await FindAsync("sso-mine@example.test"));
+        Assert.NotEqual((await FindAsync("sso-mine@example.test"))!.Id, (await FindAsync("sso-taken@example.test"))!.Id);
+    }
+
+    // ---- D: deleting the account on codyhurst.com deletes it here ----
+
+    private const string DeletedAud = "terminal-account-deleted";
+
+    private string DeletionToken(string sub, string aud = DeletedAud, long lifetime = 60,
+        Action<Dictionary<string, object?>>? tweak = null, string? jti = null)
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var claims = new Dictionary<string, object?>
+        {
+            ["v"] = 1, ["iss"] = "https://codyhurst.com", ["aud"] = aud, ["sub"] = sub,
+            ["iat"] = now, ["exp"] = now + lifetime, ["jti"] = jti ?? (++_jti).ToString("x32"),
+        };
+        tweak?.Invoke(claims);
+        return SsoTokenTests.Mint(claims, Secret);
+    }
+
+    private static Task<HttpResponseMessage> AccountDeleted(HttpClient c, string? token)
+        => c.PostAsync("/terminal/sso/account-deleted",
+            token == null ? WebHostIntegration.Form() : WebHostIntegration.Form(("token", token)));
+
+    private string Marker(AppUser user)
+    {
+        var folder = HostedAccountTestSupport.UserFolder(Path.Combine(_root, "sso"), user.Id);
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "settings.json");
+        File.WriteAllText(path, "{\"keep\":\"me\"}");
+        return path;
+    }
+
+    [Fact]
+    public async Task A_good_deletion_token_removes_the_linked_account_and_its_data_folder()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "201", email: "sso-del@example.test"));
+        var user = (await FindAsync("sso-del@example.test"))!;
+        string marker = Marker(user);
+        await WebHostIntegration.SeedUserAsync(_sso, "sso-del-bystander@example.test", HostedAccountTestSupport.Password);
+        string bystander = Marker((await FindAsync("sso-del-bystander@example.test"))!);
+
+        using var central = WebHostIntegration.NewClient(_sso);
+        var resp = await AccountDeleted(central, DeletionToken("201"));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("{\"deleted\":true}", await resp.Content.ReadAsStringAsync());
+        Assert.Contains("json", resp.Content.Headers.ContentType!.MediaType);
+        Assert.Null(await FindAsync("sso-del@example.test"));
+        Assert.False(File.Exists(marker));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(marker)));
+        Assert.True(File.Exists(bystander), "another user's folder must stay");
+    }
+
+    [Fact]
+    public async Task The_deleted_users_existing_cookie_stops_working_at_once()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "202", email: "sso-cookie@example.test"));
+        Assert.Contains("\"signedIn\":true", await client.GetStringAsync("/terminal/account/status"));
+
+        using var central = WebHostIntegration.NewClient(_sso);
+        Assert.Equal(HttpStatusCode.OK, (await AccountDeleted(central, DeletionToken("202"))).StatusCode);
+
+        Assert.Contains("\"signedIn\":false", await client.GetStringAsync("/terminal/account/status"));
+        // The status call looks the user up in the database; the page itself trusts the cookie's
+        // principal, which is what has to be refused (it is a guest now, sent to sign in).
+        var page = await client.GetAsync("/terminal/");
+        Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
+        Assert.Contains("/account/login", page.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task An_unknown_sub_is_200_deleted_false_and_a_second_call_is_too()
+    {
+        using var central = WebHostIntegration.NewClient(_sso);
+        var unknown = await AccountDeleted(central, DeletionToken("999"));
+        Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Equal("{\"deleted\":false}", await unknown.Content.ReadAsStringAsync());
+
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "203", email: "sso-twice@example.test"));
+        Assert.Equal("{\"deleted\":true}", await (await AccountDeleted(central, DeletionToken("203"))).Content.ReadAsStringAsync());
+        Assert.Equal("{\"deleted\":false}", await (await AccountDeleted(central, DeletionToken("203"))).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_bad_deletion_token_is_refused_with_no_detail_and_deletes_nothing()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "204", email: "sso-keep@example.test"));
+        string marker = Marker((await FindAsync("sso-keep@example.test"))!);
+        using var central = WebHostIntegration.NewClient(_sso);
+
+        string good = DeletionToken("204");
+        string reused = DeletionToken("204", jti: "00000000000000000000000000000abc");
+        var bad = new Dictionary<string, string?>
+        {
+            ["wrong audience (the sign-in one)"] = DeletionToken("204", aud: "terminal"),
+            ["expired"] = DeletionToken("204", tweak: c => { c["iat"] = 1000L; c["exp"] = 1060L; }),
+            ["too long a life"] = DeletionToken("204", lifetime: 600),
+            ["bad signature"] = good[..^2] + "AA",
+            ["wrong issuer"] = DeletionToken("204", tweak: c => c["iss"] = "https://evil.example"),
+            ["no token"] = null,
+            ["not a token"] = "abc",
+        };
+        foreach (var (what, token) in bad)
+        {
+            var resp = await AccountDeleted(central, token);
+            Assert.True(resp.StatusCode == HttpStatusCode.BadRequest, $"{what}: got {(int)resp.StatusCode}");
+            Assert.Equal("", await resp.Content.ReadAsStringAsync());
+        }
+        Assert.NotNull(await FindAsync("sso-keep@example.test"));
+        Assert.True(File.Exists(marker));
+
+        // A token that was already used is refused the second time, even though it was good once.
+        Assert.Equal(HttpStatusCode.OK, (await AccountDeleted(central, reused)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AccountDeleted(central, reused)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_token_with_a_purpose_or_the_deletion_audience_never_signs_anyone_in()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        // The deletion token presented at the sign-in callback.
+        var asSignIn = await Callback(client, DeletionToken("205"));
+        Assert.Equal(HttpStatusCode.BadRequest, asSignIn.StatusCode);
+        Assert.False(WebHostIntegration.SetsAuthCookie(asSignIn));
+
+        // A sign-in-shaped token that carries a purpose claim.
+        var withPurpose = await Callback(client, SsoTokenTests.Mint(new Dictionary<string, object?>
+        {
+            ["v"] = 1, ["iss"] = "https://codyhurst.com", ["aud"] = "terminal", ["sub"] = "206", ["usr"] = "x",
+            ["email"] = "sso-purpose@example.test", ["ev"] = true, ["purpose"] = "delete",
+            ["iat"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["exp"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60,
+            ["jti"] = (++_jti).ToString("x32"),
+        }, Secret));
+        Assert.Equal(HttpStatusCode.BadRequest, withPurpose.StatusCode);
+        Assert.Null(await FindAsync("sso-purpose@example.test"));
+
+        // And a sign-in token is no deletion order.
+        await Callback(client, Token(sub: "207", email: "sso-notdeleted@example.test"));
+        using var central = WebHostIntegration.NewClient(_sso);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AccountDeleted(central, Token(sub: "207"))).StatusCode);
+        Assert.NotNull(await FindAsync("sso-notdeleted@example.test"));
+    }
+
+    [Fact]
+    public async Task An_account_whose_email_matches_but_has_no_central_link_is_not_deleted()
+    {
+        var local = await WebHostIntegration.SeedUserAsync(_sso, "sso-unlinked@example.test", HostedAccountTestSupport.Password);
+        string marker = Marker(local);
+        using var central = WebHostIntegration.NewClient(_sso);
+
+        // The central account 208 has this very address, but this one was never linked to it.
+        var resp = await AccountDeleted(central, DeletionToken("208", tweak: c => c["email"] = "sso-unlinked@example.test"));
+
+        Assert.Equal("{\"deleted\":false}", await resp.Content.ReadAsStringAsync());
+        Assert.NotNull(await FindAsync("sso-unlinked@example.test"));
+        Assert.True(File.Exists(marker));
+    }
+
+    [Fact]
+    public async Task The_endpoint_is_reached_without_a_form_token_or_cookie_and_is_not_in_the_strict_rate_tier()
+    {
+        // 15 calls from one address: more than the strict tier's 10 per 5 minutes.
+        using var central = WebHostIntegration.NewClient(_sso);
+        for (int i = 0; i < 15; i++)
+            Assert.Equal(HttpStatusCode.OK, (await AccountDeleted(central, DeletionToken("3" + i.ToString("00")))).StatusCode);
+        Assert.False(AccessibleTrader.WebHost.Services.AuthRateLimitPolicy.IsAuthMutation("POST", "/sso/account-deleted"));
+        Assert.True(AccessibleTrader.WebHost.Services.AuthRateLimitPolicy.IsAuthMutation("POST", "/sso/callback"));
+        // Without the secret the endpoint does not exist.
+        using var plain = WebHostIntegration.NewClient(_plain);
+        Assert.NotEqual(HttpStatusCode.OK, (await AccountDeleted(plain, DeletionToken("1"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Posting_the_old_delete_form_under_single_sign_on_deletes_nothing()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "209", email: "sso-oldform@example.test"));
+        string marker = Marker((await FindAsync("sso-oldform@example.test"))!);
+
+        var resp = await HostedAccountTestSupport.PostManageAsync(client, "Delete", ("DeleteInput.Understands", "true"));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Contains("Delete it on codyhurst.com", await resp.Content.ReadAsStringAsync());
+        Assert.NotNull(await FindAsync("sso-oldform@example.test"));
+        Assert.True(File.Exists(marker));
+    }
+
+    [Fact]
+    public async Task The_account_page_under_single_sign_on_links_to_the_central_delete_and_has_no_delete_form()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "210", email: "sso-link@example.test"));
+
+        string html = await client.GetStringAsync("/terminal/account/manage");
+
+        Assert.Contains("<h2>Delete your account</h2>", html);
+        Assert.Contains("This terminal uses your Cody Hurst account, so there is one account, not two.", html);
+        Assert.Contains("href=\"https://codyhurst.com/account/delete?return_to=https%3A%2F%2Ftrade.codyhurst.com%2Fterminal%2Faccount%2Fmanage\"", html);
+        Assert.Contains("Delete your Cody Hurst account on codyhurst.com", html);
+        Assert.Contains("href=\"#download\"", html);
+        Assert.DoesNotContain("Delete my account", html);
+        Assert.DoesNotContain("DeleteInput", html);
+    }
+
+    [Fact]
+    public async Task Without_single_sign_on_the_account_page_keeps_its_delete_form()
+    {
+        using var client = await HostedAccountTestSupport.SeedAndSignInAsync(_plain, "plain-delform@example.test");
+
+        string html = await client.GetStringAsync("/terminal/account/manage");
+
+        Assert.Contains("Delete my account", html);
+        Assert.Contains("DeleteInput.Understands", html);
+        Assert.DoesNotContain("codyhurst.com/account/delete", html);
     }
 
     [Fact]

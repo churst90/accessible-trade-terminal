@@ -16,6 +16,7 @@ namespace AccessibleTrader.WebHost.Account
     {
         public const string CallbackPath = "/sso/callback";
         public const string LogoutPath = "/sso/logout";
+        public const string AccountDeletedPath = "/sso/account-deleted";
 
         public const string FailureText = "Sign-in link expired or invalid. Go back and try again.";
 
@@ -25,6 +26,12 @@ namespace AccessibleTrader.WebHost.Account
             // two-minute token is the protection. Opted out of antiforgery on this endpoint only.
             app.MapPost(CallbackPath, CallbackAsync).AllowAnonymous().DisableAntiforgery();
             app.MapGet(LogoutPath, LogoutAsync).AllowAnonymous();
+            // Server to server: the central site calls this when the account is deleted there. There
+            // is no browser, no cookie and no form of ours to carry an antiforgery token, so it is
+            // exempt; the HMAC-signed, single-use, two-minute token is the authentication. Not in
+            // AuthRateLimitPolicy's strict tier on purpose: the central site's retries must not
+            // be turned away, and a forged token costs one HMAC and is refused.
+            app.MapPost(AccountDeletedPath, AccountDeletedAsync).AllowAnonymous().DisableAntiforgery();
         }
 
         private static async Task<IResult> CallbackAsync(
@@ -61,6 +68,7 @@ namespace AccessibleTrader.WebHost.Account
                 return Failure(sso);
             }
 
+            await SyncEmailAsync(users, user, claims, log);
             await UpdateProfileAsync(users, user, claims);
 
             // Not persistent, and the cookie's lifetime is absolute (AddHostedAccounts), so the
@@ -77,6 +85,62 @@ namespace AccessibleTrader.WebHost.Account
                 }));
 
             return Results.Redirect(SsoReturnPolicy.LocalReturn(returnTo, ctx.Request.PathBase));
+        }
+
+        /// <summary>
+        /// The central site says an account was deleted there. Removes the terminal account linked
+        /// to that central id, and only that: found by the external login row (provider and
+        /// <c>sub</c>), never by email, so an address that merely matches deletes nothing.
+        /// 200 with <c>{"deleted":true}</c> or <c>{"deleted":false}</c> (nothing linked: already gone,
+        /// or never signed in here); 400 with no detail for a bad token; 500 when the delete failed.
+        /// </summary>
+        private static async Task<IResult> AccountDeletedAsync(
+            HttpContext ctx, SsoTokenValidator validator, UserManager<AppUser> users,
+            AccessibleTrader.Core.Services.PaperAccountHub paper,
+            AccessibleTrader.Core.Services.Trading.QuickTradeEquityHub equity,
+            IConfiguration config, ISecurityEventLog audit, ILoggerFactory logs,
+            AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? shares = null)
+        {
+            var log = logs.CreateLogger("AccessibleTrader.WebHost.Account.Sso");
+            ctx.Response.Headers.CacheControl = "no-store";
+
+            string? token = ctx.Request.HasFormContentType
+                ? (await ctx.Request.ReadFormAsync())["token"].FirstOrDefault()
+                : null;
+            var claims = validator.ValidateAccountDeleted(token, out string why);
+            if (claims == null)
+            {
+                log.LogWarning("SSO account-deleted call refused: {Reason}.", why);
+                return Results.StatusCode(StatusCodes.Status400BadRequest);
+            }
+
+            var user = await users.FindByLoginAsync(SsoOptions.LoginProvider, claims.Subject);
+            if (user == null) return Results.Json(new { deleted = false });
+
+            string? folder = AccountDeletion.SafeFolder(
+                AccountDeletion.DataRoot(config),
+                AccessibleTrader.WebHost.Services.UserScopedPathService.UserDirectory(AccountDeletion.DataRoot(config), user.Id),
+                log);
+            if (folder == null) return Results.StatusCode(StatusCodes.Status500InternalServerError);
+
+            var removed = await AccountDeletion.RemoveRowAsync(users, paper, equity, shares, user);
+            if (!removed.Succeeded)
+            {
+                log.LogWarning("Central account deletion failed for {User}: {Errors}", user.Id, Describe(removed));
+                return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            }
+
+            audit.Record(new SecurityEvent(
+                DateTime.UtcNow, SecurityEventKind.AccountDeleted, "auth",
+                "Account deleted from the central site: Identity row, in-memory state and data folder removed.",
+                new Dictionary<string, string>
+                {
+                    ["ip"] = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    ["sub"] = claims.Subject,
+                }));
+            AccountDeletion.RemoveFolder(folder, user.Id, log);
+            log.LogInformation("Central account deleted: terminal account {UserId} removed", user.Id);
+            return Results.Json(new { deleted = true });
         }
 
         private static async Task<IResult> LogoutAsync(
@@ -150,6 +214,44 @@ namespace AccessibleTrader.WebHost.Account
                 return null;
             }
             return fresh;
+        }
+
+        /// <summary>
+        /// Keeps the address and its verified flag in step with the central account on every
+        /// sign-in: the central address (when it sent one) becomes the local one, and the local
+        /// flag becomes the central one in both directions, so an address verified there after the
+        /// first sign-in counts here, and a changed address that is not verified yet does not. If
+        /// another local account already holds the address the sign-in goes on and the address is
+        /// left as it was (a warning in the log); the user name is never touched.
+        /// </summary>
+        internal static async Task SyncEmailAsync(
+            UserManager<AppUser> users, AppUser user, SsoClaims c, ILogger log)
+        {
+            if (string.IsNullOrWhiteSpace(c.Email)) return;
+
+            if (!string.Equals(user.Email, c.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                var holder = await users.FindByEmailAsync(c.Email);
+                if (holder != null && holder.Id != user.Id)
+                {
+                    log.LogWarning("SSO email sync skipped: another local account already has the central address.");
+                    return;
+                }
+                var set = await users.SetEmailAsync(user, c.Email);
+                if (!set.Succeeded)
+                {
+                    log.LogWarning("SSO could not copy the central email address: {Errors}", Describe(set));
+                    return;
+                }
+            }
+
+            if (user.EmailConfirmed != c.EmailVerified)
+            {
+                user.EmailConfirmed = c.EmailVerified;
+                var updated = await users.UpdateAsync(user);
+                if (!updated.Succeeded)
+                    log.LogWarning("SSO could not copy the central email verification: {Errors}", Describe(updated));
+            }
         }
 
         /// <summary>
