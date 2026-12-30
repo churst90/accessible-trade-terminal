@@ -2,7 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.22.0] — 2026-12-30
+
+Cody, 2026-12-30: "prep and cut 2.22 ... update the website when you're done". Shared charts, remote
+assistance, guest limits and delete-everywhere are website features, live with this release; the
+desktop app gains the 401/403 error fix and the SDK fixes. Runtime stays **10.0.16** (still the newest
+10.0 patch on nuget.org on 2026-12-30). The SDK list is `AccessibleTrader.Tests/Fixtures/SdkSurface/2.22.0.txt`.
+Before the tag: the end-to-end update test passed (2.19.0 to 2.19.1).
 
 ### SDK audit fixes: seven defects an independent review showed, and the plugin guides corrected (not heard)
 
@@ -71,7 +77,7 @@ anyone else it waited until a tab was opened, however far the price had gone thr
   emailed; a stop fills with watching switched off; a dip during a restart fills the stop) and
   `PaperHeardBarTests`; each goes red when its change is undone.
 
-### Shared charts and remote assistance (website only; not live, not heard)
+### Shared charts and remote assistance (website only; live with this release, not heard)
 
 Cody, 2026-12-29: "I'd like both to be built at the same time ... website only". The download does not have
 them (it says "Shared charts open on the website only."). The design is in `docs/SHARED_CHARTS_DESIGN.md`.

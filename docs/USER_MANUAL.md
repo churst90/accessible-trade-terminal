@@ -4056,10 +4056,8 @@ should — that is a fault worth reporting, not a place you are standing.
 
 #### Moving an anchor afterwards, from the keyboard
 
-Until version 2.6 an anchor you had already placed could be moved only by dragging its
-handle with a mouse, or by typing an exact price and date into Properties. Typing an exact
-value is a route, but it is not the same thing as "a little to the right", which is what
-the drag was for. Now it has a keyboard equivalent. Focus the drawing with `Page Up` or
+A placed anchor can be moved from the keyboard, the equivalent of dragging its handle ("a little
+to the right"). Typing an exact price and date into Properties also works. Focus the drawing with `Page Up` or
 `Page Down` — or pick it in the Object Tree — and:
 
 - `Shift+Left` and `Shift+Right` move the selected anchor one **bar** earlier or
@@ -5613,21 +5611,17 @@ Cancel. New makes an empty strategy named "New strategy" and opens it.
 open form, then the unsaved-changes question, and only then the window. Nothing in the
 outline uses a live region; everything is spoken once through the interface channel.
 
-**Import and export.** A strategy file can now hold outlines that the older format could not
-(several entries, groups, the other limits). A file written by this version with outlines is
-format 2; a file with only older-style strategies is still written as format 1, and this
-version reads both. Import never replaces a strategy you already have, never starts anything,
-and refuses a file that carries program code. There is no Export button in the window yet.
+**Import and export.** **Export selected strategy** and **Export all strategies** make a strategy
+file you can copy to the clipboard or save, and paste into another copy of the app. A strategy file
+can hold outlines (several entries, groups, the other limits); a file with outlines is format 2, one
+with only simple strategies is format 1, and the app reads both. Import never replaces a strategy
+you already have, never starts anything, and refuses a file that carries program code.
 
 **Your library starts empty, and that is deliberate.** This application ships the
 tools — the chart, the indicators, the condition builder, the backtester — and leaves
 the choice of what to trade to you. It does not pick a strategy for you and it does
-not arrive pre-loaded with someone else's. Earlier versions seeded thirty strategies
-from the project's own research on first launch; that was removed, because a shelf of
-strategies the application put there itself reads as advice, and of those thirty only
-one had ever been tested against a proper control while six had been tested and
-*failed*. If you upgraded, nothing was taken away — your library still holds whatever
-it held before.
+not arrive pre-loaded with someone else's: a shelf of strategies the application put
+there itself would read as advice.
 
 Two ways to fill it. Build one in **Build Setup**, or import a strategy file.
 
@@ -6328,18 +6322,18 @@ the downloads are kept.
 **What you hear.** A short chime, the **Update** sound in the Sound designer. It is an
 interface earcon, so the Interface earcons switch and Shift+F3 silence it.
 
-**The update window.** If the terminal is open, the **Update available** window opens with
-focus on its heading: "Accessible Trader 2.20.0 is available. You have version 2.19.0.", a
-link "Release notes for 2.20.0 (opens in browser)", and three buttons:
+**The update window.** (The version numbers here are examples.) If the terminal is open, the **Update available** window opens with
+focus on its heading: "Accessible Trader 2.22.0 is available. You have version 2.21.0.", a
+link "Release notes for 2.22.0 (opens in browser)", and three buttons:
 
 - **Download update** downloads the new version, checks it, then asks in the same window:
-  "Install Accessible Trader 2.20.0? The terminal will close and open again. Your session and
+  "Install Accessible Trader 2.22.0? The terminal will close and open again. Your session and
   open orders are kept." with **Install now** and **Cancel, do not install**.
 - **Not now** closes the window. That version is not offered again until you restart the
   terminal.
-- **Skip version 2.20.0** stops offering that version. A newer one is offered as usual.
+- **Skip version 2.22.0** stops offering that version. A newer one is offered as usual.
 
-While it downloads you hear "Downloading Accessible Trader 2.20.0." and then 25, 50 and 75
+While it downloads you hear "Downloading Accessible Trader 2.22.0." and then 25, 50 and 75
 percent. **Close update window** closes the window while the download carries on; the Updates tab
 shows it. Escape steps back from the install question, and from the first view it means Not
 now. Keys are ignored for a moment after the window opens, so a key you were already pressing
@@ -6350,7 +6344,7 @@ open, or you pressed a key in the last 2 seconds, it waits and says once "It wil
 close this dialog." or "It will open when you finish typing."
 
 **If no browser is open** (the web host running in the background), you hear the chime and get
-one desktop notification: "Accessible Trader 2.20.0 is available. Open the terminal to install
+one desktop notification: "Accessible Trader 2.22.0 is available. Open the terminal to install
 it." The window opens the next time you open the terminal.
 
 **Safety.** The download is checked against a signed list of release files and its SHA-256
@@ -6363,9 +6357,9 @@ app cannot replace itself, so on a Mac the button is a link, **Open download pag
 browser)**, and you install the new version by hand.
 
 **After the update.** A browser tab you had open says the connection was lost, then "Updated
-to version 2.20.0. Reloading.", and reloads by itself; it does not tell you your session ended.
-When the terminal is back you hear "Accessible Trader 2.20.0 is installed." If the update did
-not finish you hear "The update to version 2.20.0 did not finish. Version 2.19.0 is still
+to version 2.22.0. Reloading.", and reloads by itself; it does not tell you your session ended.
+When the terminal is back you hear "Accessible Trader 2.22.0 is installed." If the update did
+not finish you hear "The update to version 2.22.0 did not finish. Version 2.21.0 is still
 installed. Choose Download update to try again." Other failures are said in plain words, for
 example "There is not enough free disk space for the update. Nothing was installed. Free some
 space, then choose Download update to try again."
@@ -6727,9 +6721,8 @@ BTCUSDT 1 day, with Cipher B, Market Structure and Volume Profile (Visible Range
 That names the chart you were on and the indicators you added to it (more than
 three are counted: "with 5 indicators"; Candles, Volume and Price are not
 mentioned), so you can tell by ear that the right layout came back, and you are
-back where you left off, tabs, drawings, strategies and all. This covers the
-browser-refresh case on the web build too, which previously lost everything
-unsaved. If you prefer a blank start, turn off Settings > Workspace > "Resume
+back where you left off, tabs, drawings, strategies and all. This covers a browser
+refresh on the web build too. If you prefer a blank start, turn off Settings > Workspace > "Resume
 last session at startup"; explicit named workspaces are untouched either way.
 With more than one terminal tab open, the one resumed is the tab you were last
 working in: a tab that is only receiving live prices does not count as a change.
@@ -6837,7 +6830,7 @@ more buttons:
 
 Escape in either question keeps things as they are; a second Escape closes the dialog. Type
 `SHARELOG` in the Go bar for **the update log**: every change to the chart, oldest first, each with
-its time, in the server's words ("Cody changed EMA 5 to EMA 20, added SMA 50 and removed RSI.").
+its time, for example "Cody changed EMA 5 to EMA 20, added SMA 50 and removed RSI."
 You can share up to 20 charts at once, and each can have 200 people watching.
 
 **The link belongs to the tab.** Reload the page, close the browser or sign out, and the link keeps
@@ -6949,8 +6942,8 @@ coming to it says "Earlier, Sam changed ...". Ctrl+Alt+R ends it from anywhere, 
 "End remote assistance?" with **Keep it going** focused, so a stray press changes nothing. Either
 side ending it, either page closing, or 30 minutes with nothing from the helper ends it ("Remote
 assistance ended after 30 minutes with nothing from the helper."); a minute before that, the person
-helped hears "Remote assistance ends in 1 minute." Each session is logged on the server (who, when
-and for how long), never what was done in it.
+helped hears "Remote assistance ends in 1 minute." The site keeps a record that a session
+happened (who, when and for how long), never what was done in it.
 
 ---
 
@@ -7147,7 +7140,7 @@ using, so it self-documents per platform.
 ### The chart on the website, with or without an account
 
 The website's chart is at `accessibletrader.com/terminal/`, the same address whether you are
-signed in or not (the old `/chart/` and `/app/` addresses lead there). It is the same
+signed in or not. It is the same
 terminal as the web host, paper trading only, without the parts that would run your own code
 or hold your keys on a shared server: API Keys, C# indicators, strategies, the AI analyst, plugins and
 updates. Opening one of them says so, for example "The Strategies window is not on the website. Use the
@@ -7162,27 +7155,32 @@ script is kept only for this visit, with the rest of your guest setup. To keep i
 in from Settings." Your scripts run only while the chart is open.
 
 **As a guest**, without signing in, you get the same markets, timeframes, indicators, drawing
-tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin against the US dollar (BTC/USD) on Bitstamp, daily, and puts focus on
-it. You hear one sentence: which chart opened, that Alt+G opens another, that you are a guest,
-how long your setup is kept (until you close the browser, or after 2 hours with no tab open), and that F12 opens Settings, where you can sign in. The Go bar names
-a venue that only the desktop app offers: "Coinbase is not on the website. Use the desktop app
-for it." Your setup is kept
-for that visit: a reload or a second tab keeps it, and a reload puts focus back on the chart. Closing your browser ends the visit, and the
-setup is deleted from the server about two hours after you close the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot
-import data files in My Data, and is not on the leaderboard. A guest gets one browser tab, two chart tabs, and
-a few guests can use it from one network at once. Open the terminal in a second browser tab and the first
-stops: it shows "This tab has stopped" with one button, Reload this page, which brings the chart
-back there and stops the other. A third chart tab is refused with "Guests can have two chart tabs.
-Sign in for more: open Settings with F12 and choose Sign in." A guest who would be one too many from one network is
-taken to the sign-in page and told so, and if the server is very busy a new guest is told the guest
-chart is full. Signing in removes all of these limits.
-A shared chart's link is the exception: it opens even when the guest chart is full (see Shared
-charts and remote assistance).
-Signing in starts with your account's own setup: a guest's setup is not carried over.
+tools, paper trading and spoken alerts as an account. A first visit opens a chart for you, Bitcoin
+against the US dollar (BTC/USD) on Bitstamp, daily, and puts focus on it. You hear one sentence:
+which chart opened, that Alt+G opens another, that you are a guest, how long your setup is kept
+(until you close the browser, or 2 hours after the last tab closes), and that F12 opens Settings,
+where you can sign in. The Go bar names a venue that only the desktop app offers: "Coinbase is not
+on the website. Use the desktop app for it."
 
-Charts on the website are shared: when someone opened the same chart a moment ago, you get the
-same bars at once, and the most-viewed charts are refreshed before anyone asks. Live prices still
-come straight from the venue.
+Your setup is kept for that visit: a reload keeps it and puts focus back on the chart. A guest cannot have alerts sent by email, Telegram or webhook, cannot import data
+files in My Data, and is not on the leaderboard. Signing in starts with your account's own setup:
+a guest's setup is not carried over.
+
+A guest also has limits that an account does not:
+
+- **One browser tab.** Open the terminal in a second browser tab and the first stops. It shows
+  "This tab has stopped" with one button, **Reload this page**, which brings the chart back there
+  and stops the other.
+- **Two chart tabs.** A third is refused with "Guests can have two chart tabs. Sign in for more:
+  open Settings with F12 and choose Sign in."
+- **A few guests per network.** A guest who would be one too many from one network is taken to the
+  sign-in page and told so. If the site is very busy, a new guest is told the guest chart is full.
+
+A shared chart's link is the exception: it opens even when the guest chart is full (see *Shared
+charts and remote assistance*).
+
+When someone opened the same chart a moment ago, you get the same bars at once. Live prices
+still come straight from the venue.
 
 **Settings (F12), General, Account** has **Sign in** and **Create a free account** for a guest,
 and **Your account** and **Sign out** when you are signed in. The same links are at the foot of
@@ -7191,8 +7189,8 @@ the page.
 ### Your account on the website
 
 The website's chart has an account page for signed-in users. Open **Settings** (F12),
-then the **General** tab, then **Your account**; the same page is at
-`/account/manage`, and there is a **Your account** link on the Account security page.
+then the **General** tab, then **Your account**. There is also a **Your account** link on the
+Account security page.
 At the top it offers **Back to the terminal** and **Account security**.
 
 Each section is a separate form, so an error in one never clears what you typed in
@@ -7214,24 +7212,22 @@ another.
   minutes, and nobody appears unless they opt in.
 - **Change password.** Enter your current password, then the new one twice. The new
   password follows the same rule as registration: 10 to 128 characters. You stay
-  signed in here; other browsers are signed out. When the email service is set up,
-  the account's address is also sent a notice with the time in UTC and a link to the
-  reset page in case the change was not you.
+  signed in here; other browsers are signed out. The account's address is also sent a
+  notice with the time in UTC and a link to the reset page, in case the change was not you.
 - **Change email.** Enter the new address and your current password. An address
   already used by another account is refused plainly. Otherwise a confirmation link
   goes to the **new** address, and your email stays as it is until you open it — so a
   mistyped address cannot take the account with it. The confirmation page changes
   nothing on the first visit (mail scanners follow links); the **Confirm the new
-  address** button does the change. The old address is then told the new one. On a
-  server with no email service this section says so and shows no form. If you sign in
-  through the website's own account, your email is managed there: each time you sign in,
-  the address here and whether it is confirmed are copied from the account, so an address
-  you confirm there counts here at your next sign-in.
+  address** button does the change. The old address is then told the new one. Where
+  email is not set up, this section says so and shows no form. If you sign in through the
+  website's own account, your email is managed there, and an address you confirm there counts
+  here at your next sign-in.
 - **Download my data.** A zip named `accessible-trader-data-{date}.zip` containing
   every file in your own data folder at its usual relative path, plus
   `account.json`: your email, display name, leaderboard choice, created and last-seen
-  times, tier, and whether two-factor is on. It never contains your password, security
-  stamp, authenticator key, recovery codes or any token.
+  times, tier, and whether two-factor is on. It never contains your password,
+  authenticator key or recovery codes.
 - **Delete your account.** This cannot be undone: it removes the account, the paper
   account and its history, saved charts, settings, strategies, alerts, and everything
   in your data folder. Download your data first if you might want it. Another account's
@@ -7247,12 +7243,10 @@ another.
     Deleting it on the website directly does the same. If you are signed in here when it happens,
     your next action here asks you to sign in again.
 
-**Forgotten password.** If the server has the email service configured, **Forgot your
-password?** on the sign-in page emails a one-day reset link to the address on file. The
-page gives the same answer whether or not the address is registered, and a repeat
-request for the same address inside five minutes is quietly not sent. Where no email
-service is configured, the page still asks you to contact support and the owner is
-notified, as before.
+**Forgotten password.** **Forgot your password?** on the sign-in page emails a one-day reset
+link to the address on file. The page gives the same answer whether or not the address is
+registered, and a repeat request for the same address inside five minutes is quietly not sent.
+Where email is not set up, the page asks you to contact support.
 
 ---
 

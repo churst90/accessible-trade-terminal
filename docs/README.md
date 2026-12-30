@@ -13,7 +13,7 @@ Diagrams of all of this — architecture, hosting topology, the data/order/feedb
 
 ## Download
 
-Pre-built binaries are on the [Releases page](https://github.com/churst90/accessible-trade-terminal/releases) (latest release: **v2.17.0**, 2026-12-06: the bar-close readout kept together per indicator and never cut short, late signals saying how many bars ago, an opt-in heads-up for signals on the forming bar, Properties colours picked by name and hex, and Linux drivers for the Dot Pad and the Canute 360 (never tried on a device), on top of 2.16's larger indicator library, true buy and sell volume and Hyperliquid TWAP, vaults and dead-man's switch. Venue trading is still untried with money) and [`RELEASE_2.4.0_VERIFICATION.md`](archive/RELEASE_2.4.0_VERIFICATION.md)). The cross-platform **WebHost** — `linux-x64`, `win-x64`, `osx-x64`, `osx-arm64`; run it and it opens in your browser — is the recommended distribution. Native MAUI desktop builds for Windows and macOS are also attached but are **unsigned** (expect a SmartScreen/Gatekeeper prompt). See [`PLATFORMS.md`](PLATFORMS.md#which-version-to-use) for which to choose. Build from source with `dotnet run --project AccessibleTrader.WebHost` (Linux) or the MAUI workloads (Windows/macOS).
+Pre-built binaries are on the [Releases page](https://github.com/churst90/accessible-trade-terminal/releases) (latest release: **v2.22.0**, 2026-12-30; see [`WHATSNEW.md`](WHATSNEW.md)). The cross-platform **WebHost** — `linux-x64`, `win-x64`, `osx-x64`, `osx-arm64`; run it and it opens in your browser — is the recommended distribution. Native MAUI desktop builds for Windows and macOS are also attached but are **unsigned** (expect a SmartScreen/Gatekeeper prompt). See [`PLATFORMS.md`](PLATFORMS.md#which-version-to-use) for which to choose. Build from source with `dotnet run --project AccessibleTrader.WebHost` (Linux) or the MAUI workloads (Windows/macOS).
 
 ## Core Philosophy
 
@@ -106,47 +106,40 @@ Press `F1` in the application to open the full Help dialog. Key bindings:
 
 Every one of these is also a toolbar button — row 1 opens panels, row 2 changes the chart.
 
-## Current Status (2026-12-29)
+## Current Status (2026-12-30)
 
-The latest release is **2.21.0** (2026-12-29): the website keeps watching a signed-in account's
-alerts and paper orders after the browser closes and emails what fires (up to 10 emails a day, a stop
-link on each alert, liquidations always sent), for accounts that confirmed their email address, which
-sign-up now asks for. The desktop app is unchanged; nothing in it was heard before the cut. **2.20.0** (2026-12-28): the website's terminal at one address, `/terminal/`, for
-everyone (guests without signing in, the old demo gone), Pine Script indicators and libraries on the
-website with the same limits as the desktop, Pine strategy backtests in the Strategies window with
-TradingView's statistics, other symbols and currencies, higher and lower timeframes, drawings and
-alerts in Pine scripts, Bonds on the web chart, a first visit opening Bitcoin, and the website's markets
-pages (macro data, a calendar, stocks, crypto, forex, commodities, bonds and indices, each with its news).
-Cody saw the markets pages on a preview; the rest is checked by tests. **2.19.0** (2026-12-25): the terminal updates itself (an hourly check of the
-website, a signed manifest, the update window and Settings, Updates; the first update it can install is
-the release after 2.19.0), the Strategies window with an outline editor and strategy export, daily loss
-and drawdown limits, Pine Script indicators pasted and run on a chart, one Custom indicators window for
-Pine Script and C#, editing keys in text fields, tab rows as one Tab stop, and headline markers. Cody
-heard the Strategies window before the cut; the rest is checked by tests. **2.18.0** (2026-12-19): per-plugin trust in Settings, Plugins (with a startup
-notice of plugins not loaded, and a warning while the unverified-plugins switch is on), a data plugin's
-zone labels kept, forming signals on every tab and restored tabs loading their bars, a mono error tone,
-and .NET 10.0.16. None of it was heard by Cody before the cut. **2.17.0** (2026-12-06): the bar-close readout grouped per indicator and
-uncapped (a notification shows five and "And N more items"), "N bars ago on <date>" for late
-signals, an opt-in "Narrate indicator signals as they form", signal looks on background tabs,
-Properties colours by name and hex (and Bearish Color now drawn), and Linux drivers for the Dot Pad
-and the Canute 360. None of it was heard by Cody before the cut, and the Linux drivers have never
-run on a device. **2.16.1** (2026-11-28) was 2.16.0 on .NET 10.0.15 (the downloads carry it and
-the Windows app asks for it). **2.16.0** (2026-11-28) brought a larger indicator library (Supertrend, ZigZag,
-Fractals, Pivot Points High/Low, four smart money overlays, four volume flow studies, session
-levels, auto Fib and trend lines, five trend overlays, eight oscillators), true buy and sell volume
-from each venue's trades, invert on `I`, live indicators, per-chart alerts, day separators and
-Hyperliquid TWAP, vaults and a dead-man's switch. Cody heard the indicators, invert, live
-indicators, per-chart alerts and true volume before the cut; Hyperliquid's additions are untried
-against Hyperliquid. Before it, **2.15.0** (2026-11-22): Cody's notes of 2026-11-21 and 11-22 (the 9-13
-sequential, near support and resistance on every level with a switch to turn it off, shorter
-settings and a Donate tab, headlines from Finnhub only, indicators counting all their components,
-the hover date and Cipher A's symbols over the top candles fixed); `WHATSNEW.md` lists them and
-CHANGES has the caveats. Cody has heard the settings, the Donate tab, the 9-13 and the component
-count. 2.14.1 (2026-11-21) was 2.14.0, whose Linux and macOS WebHost downloads did not
-build, with all seven. What 2.14 adds since 2.13.1 is below. Cody has heard
-the first market-events stage, the first new chart types, the headlines, the morning brief and
-Alt+U ("work", 2026-11-21); the rest has not been heard yet, and none of it has been tried with
-money.
+The latest release is **2.22.0** (2026-12-30). On the website: shared charts (share a read-only link to
+your chart, or let a helper in to drive it with you), remote assistance, limits for guests, and deleting
+an account everywhere at once, with sign-in through the main site's account and a verified email. Paper
+orders now fill while you are away for every signed-in account, and across a server restart. In the
+desktop app and the plugin SDK: seven defects an independent SDK review showed are fixed (a timestamp
+with a fraction under a decimal-comma language setting, the retry helper repeating errors that never
+change, "401" or "403" inside other numbers read as a refused key, two appends to one older series, a
+plugin's unload, the HTTP helper's allowed-host check outside the app, a wrong heartbeat comment), and
+the plugin guides match the code. The runtime stays .NET 10.0.16. None of it was heard by Cody before
+the cut; `CHANGES.md` has the caveats.
+
+Earlier releases, one line each (`CHANGES.md` and `WHATSNEW.md` have the detail):
+
+- **2.21.0** (2026-12-29): the website watches a signed-in account's alerts and paper orders after the
+  browser closes and emails what fires (confirmed email addresses only, up to 10 a day, a stop link on
+  each alert, liquidations always sent).
+- **2.20.0** (2026-12-28): the website's terminal at `/terminal/` for everyone (guests without signing
+  in), Pine Script indicators, libraries and strategy backtests on the website, other symbols and
+  currencies in Pine, and the website's markets pages.
+- **2.19.0** (2026-12-25): the terminal updates itself, the Strategies window with an outline editor,
+  daily loss and drawdown limits, Pine Script indicators on a chart, one Custom indicators window,
+  and headline markers.
+- **2.18.0** (2026-12-19) and **2.17.0** (2026-12-06): per-plugin trust in Settings, Plugins; the
+  bar-close readout grouped per indicator; forming signals; Properties colours by name and hex; Linux
+  drivers for the Dot Pad and the Canute 360 (never run on a device).
+- **2.16.x** (2026-11-28): a larger indicator library, true buy and sell volume, invert on `I`, live
+  indicators, per-chart alerts and Hyperliquid TWAP, vaults and a dead-man's switch (untried against
+  Hyperliquid).
+- **2.15.0** (2026-11-22) and before: the 9-13 sequential, a Donate tab, headlines from Finnhub, and
+  the market-events, headline and chart-type work described below.
+
+Venue trading has not been tried with money; Cody has heard only some of the 2.14 to 2.16 work.
 
 **A trading terminal is also a news desk.** You cannot make a trade without all the information
 there is, and that includes the headlines, so the terminal now gathers it the way a Bloomberg

@@ -295,7 +295,7 @@ tab. Paste a script, press Check, go through any problems with F8 and Shift+F8, 
 it or Add to chart to use it. A Pine script with inputs asks for them when you add it, and keeps
 an Inputs tab in Properties. Saved scripts are in the Alt+A list from then on, under Pine Script
 or Custom, and come back after a restart. The manual's *Custom indicators* section has the
-details. On the website, custom scripts are off.
+details. On the website, Pine Script works and C# does not.
 
 **Tune it with P (or Shift+F12).** Five tabs: General (parameters), Appearance, Levels,
 Sonification (a sound patch per component, with bullish/bearish or above/below-midline pairs),
@@ -515,6 +515,11 @@ and scripts as `.atpkg` packages. Everything else (settings, shortcuts, workspac
 watchlists, screens, indicator defaults) is a JSON file in the app-data folder you can copy:
 `~/.local/share/AccessibleTrader/` on Linux and macOS, `%LOCALAPPDATA%\AccessibleTrader\` on
 Windows.
+
+**Sharing a chart (website only, signed in).** Ctrl+Alt+Shift+S shares the chart as a read-only
+link. Ctrl+Alt+R asks someone to help on your chart, or helps someone who asked. Both need a display
+name, and sharing needs a confirmed email. The manual's *Shared charts and remote assistance* has
+the details.
 
 ---
 

@@ -6,47 +6,44 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
-## Unreleased
+## 2.22.0: share a chart, and get help with yours
 
-- **An error with a number like 403 in it no longer tells you to check your key.** Only a real refusal
-  from the venue does. Also for plugin authors: a fractional timestamp is read under a decimal-comma
-  language setting, the retry helper stops repeating mistakes that cannot clear, and the plugin guides
-  match the code again.
-- **Every paper order on the website is kept while you are away.** A resting limit order, stop loss,
-  take profit or trailing stop now fills with the browser closed for every signed-in account, not
-  only one with a confirmed email address and alert watching switched on. It goes in the change log
-  (Alt+U) and your browser notifications; the email still needs a confirmed address. A restart of
-  the site no longer skips the price in between, so a stop touched while it came back still fills.
+Released 2026-12-30. Nothing here has been heard yet, and the shared charts and remote assistance have
+not been tried by two people in two browsers; each item passed its tests. Shared charts and remote
+assistance are on the website only. The downloads still carry .NET 10.0.16; on Windows the app still
+asks for the .NET 10 Desktop Runtime 10.0.16 or later. If you have 2.19.0 or later, the app installs
+this one for you: you hear the Update chime within the hour.
 
-## 2.21.0: website alerts keep working after you close the browser
+- **Share a chart.** On the website, press Ctrl+Alt+Shift+S (or type SHARE in the Go bar), then the
+  "Share this chart" button. You get a link to copy. Anyone who opens it gets your chart read only,
+  hears each change you make ("Cody changed EMA 5 to EMA 20 and added SMA 50."), and can copy it to
+  their own charts with Ctrl+Alt+Shift+D. The update log (SHARELOG) lists every change with its time.
+  Only the chart crosses: its symbol, type, scale, indicators, drawings and pane heights. Never an
+  order, a key, a setting or a script. The link belongs to its tab: it survives a reload and signing
+  out, and closing the tab or pressing Stop sharing ends it. Sharing needs a display name and a
+  confirmed email address. A viewer can report a chart (REPORT in the Go bar).
+- **Remote assistance.** Press Ctrl+Alt+R (or REMOTE in the Go bar). The person who wants help chooses
+  Ask for help and reads out an 8-character ID; the helper chooses Help someone and types it. The
+  person asking hears who it is and chooses Allow or Deny, with Deny first. Once allowed, the helper
+  gets a tab with the other person's chart, can move among their tabs (Ctrl+Alt+Shift+T, then a number
+  or the arrows), and chart changes go both ways. Orders, keys, settings, alerts and scripts never
+  cross. Either person can end it, and 30 minutes of nothing from the helper ends it, with a warning a
+  minute before. Both people need a free account with a display name. A helper can help up to 5 people.
+- **Paper orders fill while you are away, for every account.** A resting limit order, stop loss, take
+  profit or trailing stop on the website now fills with the browser closed for every signed-in
+  account, not only one with alert emails switched on. It goes in the change log (Alt+U). A restart of
+  the site no longer skips the price in between. Emails still need a confirmed address.
+- **Guests.** A guest on the website uses one browser tab and up to two chart tabs; opening the terminal
+  in a second browser tab stops the older one, which says so and offers to reload. A few guests can use
+  it from one network at once; past that, you are asked to sign in. A shared link always opens if it
+  has room, and does not count. A free account has none of these limits.
+- **One account.** Deleting your account on the website deletes it everywhere, the terminal's side too:
+  paper account, saved charts, settings, alerts and shared links. A changed email address follows you
+  into the terminal the next time you sign in.
+- **Fewer false "check your key" errors.** An error with a number like 403 in it no longer tells you to
+  check your key's permissions; only a real refusal from the venue does.
+- **For plugin authors:** seven SDK fixes (a fractional timestamp under a decimal-comma language, the
+  retry helper no longer repeats mistakes, the HTTP helper checks allowed hosts in your own tests too,
+  and more), and the plugin guides match the code again. Nothing a plugin calls was removed.
 
-Released 2026-12-29. Nothing here has been heard yet; each item passed its tests. The desktop app
-does not change in this release; it is the website's turn. The downloads still carry .NET 10.0.16;
-on Windows the app still asks for the .NET 10 Desktop Runtime 10.0.16 or later. If you have 2.19.0
-or 2.20.0, the app installs this one for you: you hear the Update chime within the hour.
-
-- **Alerts on the website keep working after you close the browser.** Sign in, set your alerts and
-  close the browser: the site keeps checking them, and when one fires you get an email and, if you
-  turned them on, a browser notification. Crypto charts are checked every minute; stocks every 5
-  minutes while the US market is open and once an hour while it is shut. Everything one check finds
-  comes in one email, up to 10 emails a day; the next email says how many were held back, and they
-  are all in the change log (Alt+U). Browser notifications are not limited. Each alert in an email
-  has a link that turns that one alert off without signing in. In the alerts dialog (Alt+J),
-  Delivery settings has a "While you are away" group: one checkbox keeps the alerts watched after
-  you close the browser, another sends the emails. Alerts in an open chart work for everyone,
-  guests included, as before.
-- **Confirm your email address.** Watching alerts with the browser closed, and emailing you, needs
-  a free account with a confirmed address, so the site never mails a stranger on someone else's
-  say-so. Sign-up now emails you a link to confirm it; if you signed up before, your account page
-  has a "Confirm your email address" section that sends the link. Signing in never waits for it.
-- **Paper trades are looked after while you are away.** With the browser closed, a resting limit
-  order, stop loss or take profit on the website fills when the price gets there, and the email
-  says what filled, for example "Paper order filled. Bought 1 BTC/USDT at 95000.00." A forced close,
-  "Paper position liquidated", is always emailed, even past the day's limit.
-- **A crossing at the edge of a bar is no longer missed.** An alert now reads every high and low
-  traded since the last check, so a price that crossed as one bar closed, or spiked through the
-  level and back between two checks, fires the alert.
-
-Two limits. With the browser closed, an alert or a fill can come up to one check later than with
-the chart open: up to a minute for crypto, longer for stocks. And after the server restarts, an alert
-can fire once more for a crossing it already reported.
+The desktop app gains the error fix and the SDK fixes; everything else here is the website.

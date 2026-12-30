@@ -1,11 +1,11 @@
-# TODO — Accessible Trading Terminal
+# TODO: Accessible Trading Terminal
 
 This file lists only what is LEFT to do. What was done, with its caveats, is in `docs/CHANGES.md`.
 Finished items and the full wording of older ones are in `docs/archive/TODO_HISTORY.md`: the whole file
-as it stood on 2026-11-04 at its top, and this file's top half as it stood on 2026-11-21 (before it was
-condensed) at its end. Line numbers below like "archive 9300" point into that file.
+as it stood on 2026-11-04 at its top, and this file's top half as it stood on 2026-11-21 at its end.
+"archive 9300" below means line 9300 of that file.
 
-## How to work from this file
+## START HERE (after 2.22.0, released 2026-12-30)
 
 The rule that has held since 2026-08-25: **demonstrate the defect, or mark it explicitly unverified.**
 Reading code for bugs filed 283 findings in 2026-08 and about half were wrong; compiling the escape or
@@ -13,19 +13,30 @@ running the sabotage is what found real ones. Test one thing, write down what th
 
 The order:
 
-1. **Heard by Cody.** Everything built since 2.13.1 up to 2.14.1 is heard and verified (Cody,
-   2026-11-21: the leaderboard, Cipher A above the candle, "all of the built but unheard stuff"), and
-   from 2.15.0 the settings, the Donate tab, the 9-13's reading and Cipher B's "9 components" (Cody,
-   2026-11-22). What is left to hear is under "To hear". What he says comes first.
-2. **Trading through the venues** is built but has not been tried on a demo, practice or real account.
+1. **What Cody says comes first.** Everything built up to 2.19.0 is heard (Cody, 2026-12-26). Everything
+   since is built and tested but not heard: see "Not heard yet" below.
+2. **The SDK ideas for the next release** (next section). The seven demonstrated SDK defects are fixed in 2.22.0.
+3. **The open items below, in the order the file gives them**: shared charts and remote assistance leftovers,
+   away alerts, the updater's first real update, the Pine Script phases, then "Asked for, not built yet".
+4. **Trading through the venues** is built but has not been tried on a demo, practice or real account.
    Treat it as unverified until an account answers.
-3. Cody's open questions (**Q**), then the open items below, then the older audit findings at the end.
-   Those were filed in 2026-08 and earlier; the 2026-11-21 pass re-checked the indicator,
-   accessibility and workspace ones (see its note at the head of that tail). The rest have not been
-   re-checked: check CHANGES and the code before taking one.
+5. Cody's open questions (**Q**), then the older audit findings at the end. Those were filed in 2026-08 and
+   earlier and have not been re-checked (the indicator, accessibility and workspace ones were, 2026-11-21):
+   check CHANGES and the code before taking one.
 
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
+
+### Not heard yet (all built and tested; Cody has not tried them with a screen reader)
+
+- **2.22.0**: shared charts, remote assistance (two people in two browsers), guest limits, delete-everywhere and
+  the verified email following a sign-in, the helper's tab bar, read-only tabs.
+- **2.21.0**: alerts while away and paper fills and liquidations by email; the "Confirm your email address" section.
+- **2.19.0 and later, local only**: the first real update (needs a release newer than the one installed);
+  Pine phases 8 to 12 (libraries, requests, drawings and tables, alerts, statistics), `strategy(currency=)`,
+  the `freq_all` spacing, the background tab's "Earlier, ... read" sentence, headline markers (drawn, for a
+  sighted helper), day separators (drawn only).
+- **Checked, not heard**: the Pine probes 9 to 13 against TradingView; the manual read as a newcomer.
 
 ## SDK: next release (the 2026-12-29 SDK review's ideas; Cody, 2026-12-30: "leave the items deep seek suggested for the next release")
 
@@ -44,468 +55,275 @@ shown defects; each says who it helps.
 - **A strategy-plugin trust manifest script** to match `tools/generate-plugin-trust-manifest.sh` for providers. Small.
 - Unverified concerns from the same review, not yet shown: a plugin's own dependency DLLs are not hash-checked (only `AccessibleTrader.Plugins.*.dll` is); every plugin can check out any provider's key by name; SkiaSharp and CommunityToolkit are not in the shared list, so a plugin shipping its own copy gets a second copy of those types.
 
-## Review fixes: delete everywhere and the verified email (2026-12-29, terminal side done, not heard)
 
-- A deleted user's open tab stays on its page until its next re-check, a few minutes. Cody to decide if that is fast enough.
-- Cody to hear: the account page for someone who signs in through the website's own account (a link, no form), and that a changed or newly verified email follows at the next sign-in.
 
-- Deleted account with a tab still open (review D2, 2026-12-29): the folder no longer comes back; the circuit itself still ends at its next 5 minute re-check (there is no way to close it sooner).
-- Helper with several people (review part E, 2026-12-29): Cody to hear two people at once, Ctrl+Alt+R on each tab, Ctrl+Alt+Shift+R, the 5 cap. Not tried with real browsers. An earlier same-name tab keeps the plain name.
-- Helper follow-ups (2026-12-29): Cody to hear that a remote tab turning up while focus was on a removed button puts focus on the chart, the idle warning and ending naming the person, the tab bar hint, and the 5-person sentence in the dialog. Not heard.
-- Read-only tabs and the remote helper's toolbar (review parts A and B, 2026-12-29): Cody to hear a viewer tab (no toolbar, "Read only. This is Cody's chart." once) and a remote tab (no Settings or Deposit buttons). Unproven: AddDrawingEvent and NavigationEngine remove-series guards have no test. The new Go bar words DEPOSIT and WITHDRAW exist only to satisfy the one-entry-per-command rule.
+## Shared charts and remote assistance (released in 2.22.0, website only, not heard)
 
-## Shared charts and remote assistance (Cody, 2026-12-29: "I'd like both to be built at the same time")
+Design: [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md). What was built and its caveats: CHANGES, 2.22.0.
+Nothing in it has been tried by two people in two real browsers.
 
-Website only, signed in, both at once; design and build plan in
-[SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md). Cody's answers: no pause or resume for now; a helper
-moves between all of Sam's tabs; set a display name first; Share opens a dialog with the link to copy,
-anyone can open it and follow live, with a last changed time; the relay is part of the website's
-server only, never in the downloads. Nothing pushed or live until Cody says.
+To hear and check:
+- Shared charts and remote assistance, two people in two browsers.
+- The account page for someone who signs in through the website's own account (a link, no form), and that a
+  changed or newly verified email follows at the next sign-in.
+- A helper with two people at once (Ctrl+Alt+R on each tab, Ctrl+Alt+Shift+R, the cap of 5); an earlier
+  same-name tab keeps the plain name. Not tried with real browsers.
+- Helper follow-ups: a remote tab turning up while focus was on a removed button puts focus on the chart; the
+  idle warning and the ending name the person; the tab bar hint; the 5-person sentence in the dialog.
+- A viewer tab (no toolbar, "Read only. This is Cody's chart." once) and a remote tab (no Settings or Deposit
+  buttons).
+- The helper's tab bar with a screen reader: it is a new element when it changes over and focus is put back
+  on it; check NVDA and VoiceOver say the new tab list and do not go quiet. Whether entering their tabs reads
+  too long in NVDA and JAWS ("Sam's tabs. Tab 2 of 4 selected."); if so, drop the hint and keep the announcement.
+- The guest limits: the stopped-tab dialog when the guest chart is opened in a second tab (read when switching
+  back, focus on Reload this page); the refusal "Guests can have two chart tabs. Sign in for more..." on Ctrl+T
+  and the + button; the stopped tab is silent; the + button's description ends with Alt+Shift+N.
+- A reload keeps the shared tab: the saved tab keeps its share; closing the tab or replacing the tabs stops it.
 
-- [x] Piece 1 (2026-12-29): the tab's link (shared, read only or remote) kept through switching and
-  closing and said in its name; every key filed for linked tabs (`LinkedTabCommands`, guarded by
-  `LinkedTabTests`); spoken refusals; keys Ctrl+Alt+R, Ctrl+Alt+Shift+R, Ctrl+Alt+Shift+S,
-  Ctrl+Alt+Shift+D and Go bar REMOTE, SWAP, SHARE, SHARELOG, COPYTAB (the download says they are on
-  the website only). 10 sabotages red.
-- [x] Piece 2: capture a tab's saved form, diff, apply on the other side, say the difference
-  (`LinkedTabForm`, `LinkedTabApplier`, `WorkspaceInitializer.ApplyLinkedForm`).
-- [ ] Decide whether each person's sound settings for a series (muted, volume, narrated) should cross
-  or stay with each person, like zoom. Today they cross with the form.
-- [ ] Remote assistance follows Sam's tab in front: the helper's tab step switches Sam's tab, Sam's
-  switch moves the helper. A viewer's shared tab in the background keeps only the latest form and
-  applies it on switching to it, saying what changed while away. (Decided while building piece 2;
-  put in the design doc.)
-- [x] Piece 3: the hubs on the server (hosted only), owner and helper checks there
-  (`SharedChartHub`, `RemoteAssistHub`, `RemoteAssistSweeper`).
-- [x] Each page's attachment to the hubs (`LinkedChartsAttachment`; it names the person by the
-  server's own user id and moves each call onto the page's circuit), built with the dialogs.
-- [x] Piece 4: shares are kept, so a link outlives a restart; a display name and a confirmed email
-  to share; a display name to ask for or give help; the update log lists every change, newest 300
-  kept; the person who runs the server can take a share down.
-- [x] Report a shared chart (it sends an email to the site's support address) and takedown by the
-  person who runs the server; shared links are kept out of search engines (piece 6).
-- [x] Piece 5, hub side: names with the account id's last four characters, the 1-minute warning to
-  the person helped, "Request expired, no access was given." to both sides.
-- [x] Piece 5: the dialogs (Share, the update log, Remote assistance with Allow or Deny and End), the
-  running-session region, Last changed; accessibility lead before (findings fixed) and after.
-- [x] Copy to my charts (Ctrl+Alt+Shift+D, COPYTAB, the strip's button) on a followed tab (piece 6).
-- [ ] The helper's list of the other person's tabs in the Remote assistance dialog (lead's rule 8);
-  next and previous tab work meanwhile. Needs the tab names to cross the hub.
-- [ ] Ctrl+Alt+R with another dialog open: close that one and open Remote assistance (lead's rule 7).
-- [ ] The key echo and the shared cursor (the hub carries the cursor; nothing sends it yet).
-- [ ] The 1-minute idle warning is said; it is not shown in the dialog.
-- [ ] "Choose a display name first" is a sentence; the lead asked for a link to the account page in
+Open decisions:
+- Should each person's sound settings for a series (muted, volume, narrated) cross to the other, or stay with
+  each person, like zoom? Today they cross with the form.
+- The same session open on two pages, both with the shared tab: both send to the share. Should the second
+  page's tab be read only?
+- Someone in by a shared link has the whole terminal (a full page, not a viewer), so they can open other
+  charts without a guest place. Cody's call was "they're simply viewing"; watch whether links get used to get
+  round the limit.
+- A link whose tab is already open says "Tab n: ..." (the switch) before the greeting's "Already open." if a
+  page's store outlives a reload. Quiet the switch?
+
+Not built or not proven:
+- The key echo and the shared cursor: the hub carries the cursor; nothing sends it yet.
+- The 1-minute idle warning is said; it is not shown in the dialog.
+- "Choose a display name first" is a sentence; the accessibility lead asked for a link to the account page in
   the dialog (rule 9).
-- [ ] On a Mac with VoiceOver: is the Allow prompt's description (who is asking, what they can do)
-  read when it opens? NVDA and JAWS read it; if VoiceOver does not, put the name in the spoken
-  dialog name ("Allow Cody (…7f3a) remote control dialog opened"). The Allow button names them either
-  way.
-- [ ] AltGr (German layout) and Firefox Reader View on Linux with the new keys: no test yet (rule 10).
-- [ ] Prove the attachment's "applying, do not send" guard by sabotage (`IsApplying`): the fake tabs
-  never apply on another thread, so removing it stays green.
-- [ ] A burst over 30 changes in 10 seconds is refused ("Changes are coming too fast"); the last state
-  then reaches viewers only with the next change. Send the latest form once the window frees.
-- [x] Reloading the page forgets which tab was shared. Cody 2026-12-29: "the link should be tied to
-  the tab ... if the tab or workspace go away then yes the link should no longer work." Done: the
-  saved tab keeps its share; closing the tab or replacing the tabs stops it; a share no restored or
-  open tab carries stops when the page opens. Not heard.
-- [ ] Two open pages of one person after a server restart: the hub's count of which pages hold a
-  share is in memory, so if the page without the shared tab reconnects first, it stops the share
-  the other page's tab still carries. Keep the holds per circuit through a restart, or wait a
-  moment before stopping.
-- [ ] The same session open on two pages, both with the shared tab: both send to the share (each
-  sends its own edits). Decide whether the second page's tab should be read only.
-- [x] Piece 6: the `/terminal/s/<id>` link for signed-in and signed-out viewers, the strip, Report
-  this chart, takedown; accessibility lead before and after.
-- [x] Cody 2026-12-29: "shared links should skip the guest limit." Done: a link that is shared now
-  and has a viewer place free opens past the limit; a made-up, stopped or full link still goes to
-  sign in (and comes back to the link).
-- [x] Cody 2026-12-29: "the remote person should do ctrl alt shift t then press the number of the
-  tab they want or use the arrows." Done: on the remote tab, Ctrl+Alt+Shift+T's tab bar lists the
-  other person's tabs, and a number, the arrows, Home or End bring one up on their screen.
-- [ ] Hear the helper's tab bar with a screen reader: the bar is a new element when it changes over,
-  and focus is put back on it; check NVDA and VoiceOver say the new tab list and do not go quiet.
-- [ ] The helper's tab bar at 320 px wide, and the dashed border's contrast in the light and
-  high-contrast themes (3:1 not computed).
-- [ ] Hear whether entering their tabs reads too long in NVDA and JAWS (the tablist's name and key
-  hint, then "Sam's tabs. Tab 2 of 4 selected."). If so, drop the hint and keep the announcement.
-- [ ] The helper's tab bar lists the first 50 of the other person's tabs, each name cut at 60
-  characters; the number row reaches only 1 to 9 (the arrows reach the rest).
-- [x] Cody 2026-12-29: "shared chart guest viewers should NOT count towards the limit." Done: a
-  guest who opens a live link takes no guest place; the chart's own address still needs one.
-- [ ] Someone in by a shared link has the whole terminal (it is a full page, not a viewer), so
-  they can open other charts without a guest place. Cody's call was "they're simply viewing";
-  watch whether links get used to get round the limit.
-- [ ] Cody to hear the guest limits (2026-12-29, not live): the stopped-tab dialog when the guest chart
-  is opened in a second tab (it should be read when switching back, focus on Reload this page), and the
-  refusal "Guests can have two chart tabs. Sign in for more..." on Ctrl+T and the + button. Also that the
-  stopped tab is silent (no speech or sound from it) and that the + button's description ends with Alt+Shift+N.
-- [ ] Test the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the layout's
-  use of it is not).
-- [ ] Check: if a page's store outlives a reload, a link whose tab is already open says "Tab n: ..."
-  (the switch) before the greeting's "Already open.". Decide whether to quiet the switch.
-- [ ] The Report dialog at 320 px wide (reflow), and the strip's buttons' focus ring in each theme.
-- [ ] Flaky under load: `BinanceVenueRulesTests.Account_reads_are_shared_until_an_order_cancel_or_account_frame`
+- Ctrl+Alt+R with another dialog open should close that one and open Remote assistance (lead's rule 7).
+- On a Mac with VoiceOver: is the Allow prompt's description (who is asking, what they can do) read when it
+  opens? NVDA and JAWS read it; if VoiceOver does not, put the name in the spoken dialog name ("Allow Cody
+  (…7f3a) remote control dialog opened"). The Allow button names them either way.
+- AltGr (German layout) and Firefox Reader View on Linux with the new keys: no test yet (rule 10).
+- The helper's tab bar at 320 px wide, the Report dialog at 320 px (reflow), the strip's buttons' focus ring in
+  each theme, and the helper bar's dashed border contrast in the light and high-contrast themes (3:1 not computed).
+- Only the first 50 of the other person's tabs are listed, names cut at 60 characters; the number row reaches
+  1 to 9 (the arrows reach the rest).
+- A burst over 30 changes in 10 seconds is refused ("Changes are coming too fast"); the last state then
+  reaches viewers only with the next change. Send the latest form once the window frees.
+- A change that came while a followed tab was behind is dropped if the owner stops before the viewer switches
+  to it; the tab then keeps the older form.
+- Two open pages of one person after a server restart: the hub's count of which pages hold a share is in
+  memory, so if the page without the shared tab reconnects first, it stops the share the other page's tab still
+  carries. Keep the holds per circuit through a restart, or wait a moment before stopping.
+- A deleted account's open tab stays on its page until its next re-check (up to 5 minutes; nothing can close it
+  sooner). Cody to decide if that is fast enough.
+- Tests missing: the `IsApplying` guard in the attachment (the fake tabs never apply on another thread, so
+  removing it stays green); the page title's wiring in `MainLayout` (`TabLabel.SharedTitle` is tested; the
+  layout's use of it is not); the `AddDrawingEvent` and `NavigationEngine` remove-series guards on a read-only
+  tab. The Go bar words DEPOSIT and WITHDRAW exist only to satisfy the one-entry-per-command rule.
+- Flaky under load: `BinanceVenueRulesTests.Account_reads_are_shared_until_an_order_cancel_or_account_frame`
   failed once in a 2263-test run on 2026-12-29 and passed 5 of 5 alone. Find the timing it leans on.
-- [ ] A change that came while a followed tab was behind is dropped if the owner stops before the
-  viewer switches to it; the tab then keeps the older form.
-- [x] Piece 7: the manual (Customizing, "Shared charts and remote assistance (website)"; the
-  website section's guest limit), SHORTCUTS (`REPORT`, `TABN`/`TABP` for a helper) and CHANGES.
-- [ ] Cody to hear shared charts and remote assistance, two people in two browsers.
 
-## 2.21.0 release leftovers (2026-12-29)
+## Updater (shipped in 2.19.0; heard as far as 2.19.0 can show it)
 
-- [x] The Mac app's 2.21.0 build landed on the sixth try (18:02 UTC); checked and the download page's pin
-  dropped (CHANGES).
+Design and decisions: `docs/UPDATER_DESIGN.md`. Built and tested (CHANGES, 2.19.0): signed manifest, download
+with hash check, the hand-over for each kind of download, the hourly check, the chime and notification, the
+update window, and Settings > Updates. Run `tools/update-e2e/run.sh` before every tag (`docs/RELEASING.md`).
+
+- [ ] **The first real update**: 2.19.0 or later should chime and offer the next release once it is published.
+  Not yet seen on any download Cody uses; the Windows app, the Windows browser version and the Mac app's "open
+  the download page" have never run an update anywhere. Ask Cody which one he will try first. To hear: the
+  update window (chime, name, version sentence, Download update, confirm question, progress at 25/50/75
+  percent, Not now, Skip version); it waiting while you type, then opening when you stop; with the browser
+  closed, the chime and desktop notification; a real update with Orca ("Connection to the terminal was lost",
+  then "Updated to version X. Reloading.", nothing about a session ending, then "Accessible Trader X is
+  installed." once). None of this has run across a real update (the reload and the installed sentence are
+  tested end to end only on Linux).
 - [ ] An update check where the signed list lacks this download's file says the signature failed
-  (`UpdateChecker`, `SignatureFailure`). It is silent on the hourly check, but the Updates tab shows it.
-  Say instead that this release has no file for this download yet.
-
-## Website alerts while away (Cody, 2026-12-29; released in 2.21.0, not heard)
-
-Alerts keep working after the browser closes for signed-in accounts with a confirmed address, and email
-what fired (10 a day by default, one email per check). What was built and its caveats are in CHANGES.
-- [x] **Paper fills and liquidations by email** (Cody, 2026-12-29: "I want liquidation notices and limit
-  fills to be sent to the user by email as well"): built, see CHANGES. To hear: a resting order filling
-  with the browser closed, and its email.
-- [ ] Paper trades with the browser closed are fed only on charts the account has a position or resting
-  order on, at the alert monitor's pace (a minute; stocks 5 minutes or an hour), so a stop can fill up to
-  a look later than a tab would have filled it, at the price the bar reached. After a server restart the
-  first look feeds only the newest bar, so a dip in the bars before it (while nobody fed the chart) is
-  missed.
-- [ ] To hear and see: the "Confirm your email address" section and email, an alert email arriving with the
-  browser closed, its stop link, the "While you are away" group in Delivery settings, the note after the
-  first alert is added, the day's last email saying so.
-- [ ] After a restart the first look at a chart reads the last two bars, so an alert can fire again for a
-  crossing already reported. Fix: keep `AwayPriceWindow`'s last look on disk.
-- [ ] A browser with the terminal open can save its own copy of the alerts over a stop link's change.
-- [ ] "Only once" alerts (fire, then turn off) are not built.
-- [x] At the release the terminal caps line changed as expected (`AllowHostedAlertsWhileAway=on`; md5 b48b1def to 7c0118fc).
-
-## Updater (shipped in 2.19.0 on 2026-12-25; heard as far as 2.19.0 can show it)
-
-Cody, 2026-12-24: check the website once an hour; a chime when an update is found, whether the browser is open or not; open: an update window with a Download update button; browser closed: a desktop notification; an Updates tab in Settings that downloads, installs and relaunches. Every desktop download installs itself, signed and checksummed. Design and decisions: `docs/UPDATER_DESIGN.md`.
-
-Built and tested: the signed manifest written by the release job (`update-manifest.json` and `.sig` on the GitHub release beside the files; the website's `latest.json` only names the newest version, uploaded by hand last at each release), the version and state rules, download with hash check and staging, the hand-over for each kind (Windows installer, Windows folder via the launcher's `--apply-update`, WebHost starters on exit code 75), the hourly check in the server and the desktop app, the chime and notification with the browser closed, the update window (waits while the user types or another dialog is open), and the Settings > Updates tab (Check now, Download and install with a confirm step, Skip version, automatic checks, privacy sentence).
-
-Left after 2.19.0 (the first real update is 2.19.0 to the next release):
-- [ ] The first real update: when the next release is published (and `latest.json` names it), a 2.19.0 download should chime and offer it. Not yet seen on any download Cody uses; the Windows app, the Windows browser version and the Mac app's "open the download page" have never run an update anywhere. Ask Cody which one he will try first.
-- [ ] The website's features page lost its screenshot of your own indicators at 2.19.0 (it was out of date). Shoot a new one of the Custom indicators window and put it back (`includes/features.php`, the card-yours figure); accessibility lead to review the alt text.
-- [x] `StaleIndicatorOnAssetChangeTests.A_new_brick...` flake: found 2026-12-25, a race in the test, not the app (CHANGES, Unreleased). Watch the next CI runs to confirm it is gone.
-- [ ] Two load flakes from a full Debug run (2026-12-26, web-one-chart): `TradingDashboardMoneyTests.AStaleStopLossIsNamed` (bUnit `UnknownEventHandlerIdException`: an element found before a re-render was changed after it) and `SerialDotPadTests.Driver_TranslatesThePanKeys` (its 17 s wait ran out). Both pass alone 3 of 3. Not looked into; watch CI. The DotPad one failed on GitHub too
-  (push 7062ede6, 2026-12-29) and in a local Release run the same day; 5 of 5 alone.
-- [ ] `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` failed once in a wide Debug run (2026-12-25, Pine phase 9 branch, which does not touch the window); passed 3 of 3 alone and in the Release run. Failed again 2026-12-26 in a wide Pine and strategy run (strategy-currency branch), 5 of 5 alone; the message was not kept. It finds an option and clicks it outside the dispatcher, the race fixed in `StrategiesPineTabTests` the same day (`On`); likely the same, unproven. 2026-12-26: the round-3 and outline-editor tests now find and click in one turn (CHANGES, Unreleased); watch CI.
-- [x] The browser tab reloads itself once the new server answers. Done: `/healthz` names the version, the page's meta names its own, and reconnect.js says "Updated to version X. Reloading." and reloads 4 seconds later. Not seen across a real update yet; part of the end-to-end run below.
-- [x] After the relaunch, say "Accessible Trader X is installed." once, and say so when a swap was rolled back. Done: the hand-over is recorded before it starts, and the first window after the next start says it (`UpdateRules.Started`). Not tried with a real swap yet; part of the end-to-end run below.
-- [x] Failure sentences. The launcher will not start: already said by `UpdateHandOver.NotStarted`. A starter from before 2.19: `PlanRestart` says the version goes in at the next start with the starter. The disk is full: `UpdateInstaller.DiskFullFailure`, recognised from the real exception (a test writes to `/dev/full` on Linux); the Windows codes are taken from the .NET source, not seen on Windows.
-- [x] A local end-to-end run: `tools/update-e2e/run.sh` updates a built 2.19.0 Linux WebHost to 2.19.1 for real through the update window (`docs/UPDATER_DESIGN.md` section 8). It found and fixed four defects (30 second stop with a tab open, "did not close" said during a good update, the installed sentence cut off, "session ended" said during an update). Run it before every tag (`docs/RELEASING.md`). Passed again on 2026-12-25 before the 2.19.0 tag.
-- [ ] The same on Windows (installer and folder): only on the CI runner, not run.
-- [ ] The Mac app only opens the download page (sandboxed, unsigned, never run on a Mac). Section 6.
+  (`UpdateChecker`, `SignatureFailure`). It is silent on the hourly check, but the Updates tab shows it. Say
+  instead that this release has no file for this download yet.
+- [ ] The same end-to-end run on Windows (installer and folder): only on the CI runner, not run.
+- [ ] The Mac app only opens the download page (sandboxed, unsigned, never run on a Mac).
+- [ ] **Cody to try the Windows setup with a screen reader.** The runner installs, upgrades and uninstalls it
+  silently and checks every file; nobody has gone through its screens with NVDA or JAWS. Inno Setup's wizard is
+  standard Windows controls, so it should read, but that is not shown.
+- [ ] Two load flakes from a full Debug run (2026-12-26): `TradingDashboardMoneyTests.AStaleStopLossIsNamed`
+  (bUnit `UnknownEventHandlerIdException`: an element found before a re-render was changed after it) and
+  `SerialDotPadTests.Driver_TranslatesThePanKeys` (its 17 s wait ran out; failed on GitHub too, push 7062ede6,
+  and in a local Release run; 5 of 5 alone). Not looked into; watch CI.
+- [ ] `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` failed twice in wide
+  runs (2026-12-25, 12-26; 5 of 5 alone). It clicks outside the dispatcher, the race fixed in
+  `StrategiesPineTabTests` (`On`); likely the same, unproven. The round-3 and outline-editor tests now find and
+  click in one turn; watch CI.
+- [ ] `StaleIndicatorOnAssetChangeTests.A_new_brick...` flake: a race in the test, fixed 2026-12-25; watch the
+  next CI runs to confirm it is gone.
 
 Not verified:
 - Whether `document.visibilityState` reports hidden when the MAUI window is hidden to the tray; the window-or-notification choice depends on it.
 - "Your session and open orders are kept" in the confirm sentence: open orders are at the venue; the session survives only as far as the workspace autosave does. Not tried across an update.
-- "Startup speech still going" is not one of the conditions the window waits for (the design lists it); only typing, another dialog and a key in the last 2 seconds are.
+- "Startup speech still going" is not one of the conditions the update window waits for (the design lists it); only typing, another dialog and a key in the last 2 seconds are.
 - The chime ignores F2 (the chart's mute). Only the master sound switch and interface sounds turn it off. Cody to say if F2 should silence it too.
 - Escape while a download is running was not tested in the Updates tab.
-- A full disk while unpacking is tested with a stand-in unpack step that throws the Linux disk-full error; no test fills a real disk at that step, and the Windows disk-full codes have not been seen on Windows.
+- A full disk while unpacking is tested with a stand-in step that throws the Linux disk-full error; the Windows disk-full codes are taken from the .NET source, not seen on Windows.
 - Settings that change without an `input` event (buttons such as a theme apply or a key rebind) do not mark Settings unsaved, so Install now is not held for them.
 
-### To hear (updater)
-Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. That covers F12 > Updates and Check now. The items left need a newer release to exist, because 2.19.0 is the newest: the window offering an update, its progress, and a real update.
-- [ ] The update window: chime, name, the version sentence, Download update, the confirm question, progress at 25/50/75 percent, Not now, Skip version.
-- [ ] The window waiting while you type in a field, then opening when you stop.
-- [x] F12 > Updates: the tab order, Check now ("Checking for updates." then the result), Download and install, Cancel, do not install, Escape stepping back, Skip and Stop skipping, the automatic check checkbox and its hint.
-- [ ] With the browser closed: the chime and the desktop notification.
-- [ ] A real update with Orca: the old tab says "Connection to the terminal was lost", then "Updated to version X. Reloading.", nothing about a session ending, and the new page says "Accessible Trader X is installed." once.
-- [x] Exit (or Ctrl+C) with a tab open: the server stops at once instead of after 30 seconds.
+## Website alerts while away (released in 2.21.0 and 2.22.0, not heard)
 
-## Manual and quickstart accuracy pass (Cody, 2026-12-24, after the updater)
+Alerts keep working after the browser closes for signed-in accounts with a confirmed address, and email what
+fired (10 a day by default, one email per check). Paper orders fill while no tab is open for every signed-in
+account; the email needs a confirmed address. What was built and its caveats: CHANGES, 2.21.0 and 2.22.0.
+- [ ] To hear and see: the "Confirm your email address" section and email, an alert email arriving with the
+  browser closed, its stop link, the "While you are away" group in Delivery settings, the note after the first
+  alert is added, the day's last email saying so, and a resting paper order filling with the browser closed,
+  and its email.
+- [ ] Paper trades with the browser closed are fed only on charts the account has a position or resting order
+  on, at the alert monitor's pace (a minute; stocks 5 minutes or an hour), so a stop can fill up to a look later
+  than a tab would have filled it, at the price the bar reached. A server down longer than the three bars its
+  first look asks for can miss a dip in the bars before them.
+- [ ] After a restart the first look at a chart reads the last two bars, so an alert can fire again for a
+  crossing already reported. Fix: keep `AwayPriceWindow`'s last look on disk.
+- [ ] A browser with the terminal open can save its own copy of the alerts over a stop link's change.
+- [ ] "Only once" alerts (fire, then turn off) are not built.
 
-- [x] Read `docs/USER_MANUAL.md` and `docs/QUICKSTART.md` against the code as it is now and fix what is out of date or missing (done 2026-12-24, see CHANGES). Original: the updater, every option in Settings, custom indicators (Pine Script and C#), strategies, and anything else that has changed. Cody: "make sure everything is current and accurate according to the current version of the codebase."
+## Manual and quickstart accuracy pass (Cody, 2026-12-24)
 
-Left from the pass:
-- [x] The ten unchecked items (Backtest tab, Alerts form, Monitoring and tray, Plugins, theme colours, Appearance preview, Pine colour words, profile pitches, quickstart mouse actions, pattern statistics) were checked and fixed on 2026-12-25; see CHANGES.
-- [x] Custom Script refusal wording: the tab is gated and the message names custom scripts (2026-12-25). Not reachable before either: the Strategy Manager is desktop-only.
-- [x] Tab rows, left from the 2026-12-25 roving tabindex fix: B3 done 2026-12-25 (the Dashboard's arrow path says the count, with the shown name; bUnit test added); B4 shown already handled by keyboard.js and guarded in Chromium (`TabRowHomeEndBrowserTests`). Still open from the final review (note N2): if the selected tab is ever not rendered, focus sits on tab 0 with no tab selected, and Home there does nothing, because `TablistNavigator.Target` reads -1 as 0. Not shown to be reachable. None of it heard by Cody on a real screen reader.
-- [ ] The chart-pattern rate (8.1 to 9.2 percent) was measured before range detection; measure again if the manual should keep a number.
-- [x] When 2.19 ships, check the manual's *Settings → Updates* section against what Cody heard. Cody, 2026-12-26: all of 2.19.0 heard; nothing reported wrong.
+Done (CHANGES, 2026-12-24 and 12-25). Left:
+- [ ] The tab rows: if the selected tab is ever not rendered, focus sits on tab 0 with no tab selected, and
+  Home there does nothing, because `TablistNavigator.Target` reads -1 as 0. Not shown to be reachable. None of
+  the tab-row fixes has been heard by Cody on a real screen reader.
+- [ ] The chart-pattern rate (8.1 to 9.2 percent) was measured before range detection; measure again if the
+  manual should keep a number.
+- [ ] The manual: read a chapter or two as a newcomer would; say what still assumes too much.
 
 ## Strategy design (2026-12-22): one system for builder, Pine and C#
 
-Design is in `docs/STRATEGY_DESIGN.md` (status: design, before build). The two gap tests are done and skipped (step 1). The design and the accessibility review of the builder outline (section 14) are done (step 2). Cody accepted every recommendation in sections 12 and 14.9 on 2026-12-24. The golden trade fixtures are on main (25 cases). What is left: steps 4 to 6 (new orders and Pine `strategy.*`, the builder and Strategies window, the live broker). The outline model and migration of saved strategies are built and proven in `AccessibleTrader.Core/Strategies/Outline/` (nothing uses them yet). Step 5 piece 1 is done (2026-12-25): the model holds everything a saved strategy holds, every line reads as its sentence (`OutlineSentences`, signals named from the catalog by `SignalLineNames`, shared with today's builder), and Check names each problem by its place. Step 5 piece 2 is done (2026-12-25): the outline holds the other limits, limit/stop/stop-limit entries, exits on a condition or after N bars, reverse, its own ATR trail, percent of equity, several entries, pyramiding and fill rules, and `OutlineStrategy` runs it as orders (identical trades to today's path on all 18 builder golden cases). The engine half is done (2026-12-25, lane `outline-parity`, not pushed, not heard): `OutlineStrategy` warms higher time frames, publishes the five setup events, says the old sentences, and runs live; the factory gives it for a migrated strategy (registry, auto-loader, Suggestion and Auto go through the factory), and a not-migrated outline, script, edited copy or Lab variant keeps the old engine (Lab runs specs). Left for step 5: the Strategies window should show which engine each strategy runs on; outlines the old spec cannot hold are not reachable from the registry or auto-loader until the window or step 6 brings them; live suggestions cannot apply the fill-based limits. Three of Cody's answers are built (2026-12-25, merged to local main): the market's own clock for trading hours and the day of trades a day and daily loss (14.10 item 18), entries with no stop run with the two new Check problems (item 16), and the opposite side follows the run's reverse setting with the reverse exit kind removed (item 10). Daily loss and drawdown are the broker's risk limits (2026-12-25, lane `risk-limits`): reaching one closes everything; the daily loss counts the open trade, the drawdown counts closed equity only, as TradingView does. Step 5 piece 3 is done (2026-12-25, merged to local main): `strategies.json` is saved in the outline form (format 2) with the one-time `strategies.pre-outline.json` copy, `IOutlineLibrary`, and a lossless spec projection. Bundles (`.atstrat`) are unchanged; the bundle version field and exporting outlines the old spec cannot hold belong with the Strategies window. Until that window exists, a "Not migrated" strategy is invisible in the old Strategy Manager (saved, not lost); the window must show it. Still to build in step 5: the Strategies window; setup events, speech, higher-timeframe warm-up and the live path for `OutlineStrategy`. **Cody answered 2026-12-25: every recommendation accepted, all of step 5 ships in 2.19** (STRATEGY_DESIGN 14.11): the market's own clock for hours and the daily-loss day; daily loss and drawdown count the open trade and close everything, after checking TradingView's rule on a real run; entries with no stop run, Check needs some way out and a risk-sized entry needs a stop; the opposite side's signal follows the run's reverse setting and the reverse exit kind goes; save format and window in 2.19. For the window's accessibility review: a signal on another timeframe crossing a line on a third reads "Price close crosses above SMA (period 50), weekly on the daily chart", which is hard to follow; the " on the daily chart" wording is now used with or without a catalog (2026-12-25) but is still unreviewed; the limit, clock and percent-of-equity sentences now follow STRATEGY_DESIGN section 9 and 14.11 (done, not heard); reading and writing `strategies.json` in the new form, with the one-time `strategies.pre-outline.json` copy, is part of step 5. Small doc fix: the comments on `LogicOperator.Score` and `ConditionGroup.ScoreThreshold` say a missing threshold works as OR, but the evaluator uses "more than 0 points", which differs when a true signal is worth 0 points. **Risk limits (2026-12-25, lane `risk-limits`):** `strategy.risk.max_intraday_loss` and `max_drawdown` are built in the broker and Pine and agree with TradingView on every closed trade of eight probes (STRATEGY_DESIGN 7.2 items 21 to 23). The outline builder is wired (the daily loss on the run's clock). Left: tell Cody the drawdown counts closed equity only (TradingView's rule, not the open-loss count he accepted); run a drawdown probe that stops on a stop or target fill (only reversals at the open are proven); a probe for the zero-equity exit name and for percent sizing without a risk limit; `alert_message` sends nothing; the other `strategy.risk.*` calls (`allow_entry_in`, `max_cons_loss_days`, `max_intraday_filled_orders`, `max_position_size`) are still refused.
+Design: `docs/STRATEGY_DESIGN.md`. Steps 1 to 5 are built and shipped (CHANGES): the runner and
+simulated broker, Pine `strategy.*` on the same broker, TradingView's fill rules, the outline model and its
+engine, risk limits, the Strategies window and the Pine strategy tab. What is left:
 
-**Step 4 status, broker side (2026-12-24, on local main, not pushed, not heard):** done to the contract. The simulated broker takes stop-limit entries, pyramiding to the limit, one-fill reversal, per-entry exits (brackets, rungs, protective stops, distances from each entry's fill, trails with activation and offset, ATR trail), CloseOrder, CancelOrder, OCA Cancel and Reduce for entries, Cancel for exits, CloseAll, RiskToStop, FillOnBarClose, and the new TradeInfo fields (a closed trade is net of its share of the entry commission). `TradingViewFillModel` (path open, near extreme, far extreme, close) is chosen by `StrategyProperties.FillRules`; `Result` says which rules ran. C# script strategies implementing `IRunnableStrategy` compile and backtest through the runner. Gaps: `ExitOrder` has no `OcaType` (exit groups cancel only); the sandboxed worker pipe does not carry orders, so such scripts load on the in-process development path only; the causality probe does not check order streams; live pyramiding is still refused; `Lot.NoExitBar` is read only where the Terminal order of events already makes it dead, and `leg.TrailBest = leg.Activation` (vs the entry price) cannot differ because TrailBest is maxed with a high that already reached the activation (both are equivalent sabotage survivors). Percent-of-equity sizing uses realized equity, not open profit: unverified against TradingView. Pine side (2026-12-24): `strategy.*` runs on this broker end to end (pyramiding, brackets and trails in ticks, stop-limit, OCA cancel and reduce, exits waiting on an entry, both fill rule sets, the commission kinds, close by entry id), and `StrategyLab pine-strategy --rules tradingview` uses the TradingView fill model. Two defects found by running the conformance scripts and fixed: `syminfo.mintick` was na (so `x / syminfo.mintick` dropped the argument) and a trail given again every bar started over. An ATR trail or a stop moved after a target, given again by id, did start over the same way; fixed 2026-12-25 (`KeepEarnedStop`, see CHANGES). Left for step 4: compare against Cody's TradingView trade lists (below). Then step 5 (builder and Strategies window).
-**Step 3 status (2026-12-24, on local main, not pushed, not heard):** done. Runner, simulated broker, adapter; gap B (`OnOrderFilled` called, backtest and live); gap A (resting limit and stop entries, a limit fills on touch with commission only); live refuses Auto for a pyramiding limit above 1; the two gates and the same-side choice on the runner; every result says live stops are sent at bar close. Three golden cases moved on purpose (`plain_limit_order`, `sizer_kelly`, `sizer_risk_percent`, all gap A) and were regenerated after Cody said yes. Left open: a protective stop or target that fires at the venue (`StopHitEvent`, `TakeProfitHitEvent`) does not reach `OnOrderFilled`; the order-owner map is in memory only, so a fill after a restart is not routed; managed-exit fill timing per venue is untested. Live does not go through the runner yet (no gates there, same-side stays re-arm); that is step 6. The higher-timeframe defect in `ConditionEvaluator` is fixed (2026-12-24, its own change, see CHANGES); no Lab number moved. Next: step 4 (C# orders, then Pine `strategy.*`). Pine lane (2026-12-24, not pushed): declaration to properties, `strategy.*` orders and reads on `IStrategyContext`, `PineStrategy` as `IRunnableStrategy`, and `StrategyLab pine-strategy` are built and tested, and every other `strategy.*` name is refused by name; TradingView fill rules and the broker-side features are still open. Open, not scheduled: the Strategy Lab has no timeframe service, so a spec with a higher-timeframe leaf is false in every Lab run; a service that builds the higher timeframe from the Lab's own snapshot would let the Lab test them.
+- [ ] **Step 6, the live broker**: live does not go through the runner (no gates there, same-side stays
+  re-arm); running a Pine strategy live (paper or broker) is not built; live pyramiding is refused; live
+  suggestions cannot apply the fill-based limits.
+- [ ] To hear (Pine strategies, not heard): paste a Pine strategy on the Pine Script tab (Alt+S), Save it, Run
+  backtest on a chart and hear the one sentence; arrow the saved list; edit and choose another to hear the
+  unsaved question; Delete; in a Builder form, type a letter into a number field and Apply (S7).
+- [ ] Accessibility review wording, not heard: a signal on another timeframe crossing a line on a third reads
+  "Price close crosses above SMA (period 50), weekly on the daily chart", which is hard to follow; the limit,
+  clock and percent-of-equity sentences (STRATEGY_DESIGN section 9 and 14.11).
+- [ ] **Tell Cody**: the drawdown limit counts closed equity only (TradingView's rule, not the open-loss count
+  he accepted); the daily loss counts the open trade.
+- [ ] Risk limits: run a drawdown probe that stops on a stop or target fill (only reversals at the open are
+  proven); a probe for the zero-equity exit name and for percent sizing without a risk limit; `alert_message`
+  sends nothing; `strategy.risk.allow_entry_in`, `max_cons_loss_days`, `max_intraday_filled_orders` and
+  `max_position_size` are still refused.
+- [ ] Broker gaps: `ExitOrder` has no `OcaType` (exit groups cancel only); the sandboxed worker pipe does not
+  carry orders, so script strategies run on the in-process development path only; the causality probe does not
+  check order streams; a protective stop or target that fires at the venue (`StopHitEvent`,
+  `TakeProfitHitEvent`) does not reach `OnOrderFilled`; the order-owner map is in memory only, so a fill after
+  a restart is not routed; managed-exit fill timing per venue is untested; `Lot.NoExitBar` is read only where
+  the order of events already makes it dead, and `leg.TrailBest = leg.Activation` cannot differ (both are
+  equivalent sabotage survivors). Percent-of-equity sizing uses realized equity, not open profit: unverified
+  against TradingView.
+- [ ] The Strategy Lab has no timeframe service, so a spec with a higher-timeframe leaf is false in every Lab run;
+  a service that builds the higher timeframe from the Lab's own snapshot would let the Lab test them. Open, not
+  scheduled.
+- [ ] Small doc fix: the comments on `LogicOperator.Score` and `ConditionGroup.ScoreThreshold` say a missing
+  threshold works as OR, but the evaluator uses "more than 0 points", which differs when a true signal is
+  worth 0 points.
 
-**Strategies window (2026-12-25, shipped in 2.19.0; heard, Cody 2026-12-25 "strategies modal works good" and 2026-12-26 all of 2.19.0):** stages A, B and C are built (see CHANGES). The outline sentences' section 9 wording ("on the daily chart" suffix, clock without a leading zero, daily loss and drawdown sentences) was done in 1fd06db0 (2026-12-25, see CHANGES); Export is built. The accessibility review fixes M1 to M5 and the other S items are in (CHANGES). The Pine strategy list and backtest on the Pine Script tab, and S7 (a wrong field marked invalid, described by the error and focused), are done in tests (2026-12-26, local main, CHANGES), not heard. To hear: paste a Pine strategy on the Pine Script tab (Alt+S), Save it, Run backtest on a chart and hear the one sentence; arrow the saved list; edit and choose another to hear the unsaved question; Delete; in a Builder form, type a letter into a number field and Apply. Not built: running a Pine strategy live (paper or broker), which is step 6.
+### AssetFeed plugin in the terminal (2026-12-24)
+- [ ] Hear it: an AssetFeed chart with no key should say "No data for AEP from AssetFeed: <its reason>. The
+  chart is empty." Only if AssetFeed reports the reason on its error stream; if it throws instead, the terminal
+  still says "Failed to load data ... Please check connection." (not changed). Shown by a test, not with
+  AssetFeed itself.
+
+### Strategy step 4: TradingView trade lists
+Done (CHANGES, 2026-12-25); every closed trade of the five scripts and the probes agrees but one label.
+- [ ] Not settled: whether the float closeness is relative or a fixed part of a tick (only tick 1 at BTC prices
+  was probed); a `close_all` beside a same-side entry. A probe on a symbol with tick 0.01 would settle the first.
+- The Bitstamp regression test (`PineStrategyBitstampRegressionTests`) catches change, not error: the lists are ours.
+
+### Pine phase 12: strategy statistics (built 2026-12-26, not heard)
+- [ ] To hear: a Pine strategy that plots `strategy.max_drawdown` and `strategy.closedtrades.max_runup(strategy.closedtrades - 1)`,
+  backtested on the Pine Script tab (nothing new is spoken; the plots are read like any other); any Pine
+  strategy backtested under each fill rule (under TradingView's rules the Results' "Max drawdown" is
+  TradingView's, said "as TradingView measures it", "5.00 percent, or 50.00 in money"; the terminal rules keep
+  "Max drawdown, including open trades"); a Builder backtest sized from notional equity says "Trades were sized
+  from the strategy's own account size, 10,000, not from Starting Capital." under its Results; any published
+  strategy with `currency = currency.USD` backtested on a MEXC USDT chart (a note counts as "1 note.").
+- [ ] Open: TradingView's `max_runup_percent` once the equity is below zero (p7 from 2025-02-10 08:00: 75.83
+  where ours keeps 52.31). Brute-force search found no formula. A probe that falls below zero sooner and
+  climbs back might show it.
+- [ ] Not probed: a trade opening and closing at one open with slippage; whether exit limits round to their
+  price or better as entry limits do; resting entries in a reversal sized when given; a flat position with an
+  opposite entry waiting; s2's trade 395 names its reversal's two entries the other way round from TradingView
+  (same numbers).
+- [ ] Not built: converting a strategy's results to its `strategy(currency=)` (with `strategy.account_currency`
+  giving that currency, as TradingView does; ours gives the chart's); `strategy.convert_to_account` and
+  `convert_to_symbol`; `strategy.order`. `closedtrades.first_index` is always 0 (the terminal keeps every trade,
+  TradingView drops the oldest past 9,000).
+
+### Custom indicators and C# startup (in 2.19.0)
+- [ ] Restart the app with a saved C# indicator on a chart and confirm it runs. The fix is tested through
+  `IndicatorEngine.CalculateWithBandsAsync`, not with the app restarted.
+- [ ] Check the native Mac app for C# compile and import; it was not tried.
+- [ ] Decide: should Delete also act on the indicator selected in the list, not only the open one? Now it says
+  "Open an indicator from the list first.".
+- [ ] Focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong).
 
 ## Cody to do
 
-### AssetFeed plugin in the terminal (2026-12-24)
-- [x] Cody: rebuild and restart, then load an AssetFeed chart. Done 2026-12-24: "it seems to work good now".
-- [x] Listed in the manual (Settings, Plugins) for 2.19.0, Cody 2026-12-25 ("include that"). v0.1.0 was read
-  against the three fixes asked for on issue #3 (all in); its DLL hash matches its release notes and Cody's copy.
-- [x] Angelina asked how to say which day the talk was from. Declined by Cody 2026-12-26: the bar's date is
-  already read, and a plugin should not override the user's own date and time format, so no `{date}` token.
-  Posted on issue #3 the same day. Her README still says word labels are not read aloud; that was fixed in 2.18.0.
-- [x] A plugin's own reason for an empty chart is heard on the first load (2026-12-26, local main, CHANGES). Was
-  "No data for ... The chart is empty." only. Shown by a test before the fix, not with AssetFeed itself.
-- [ ] Hear it: an AssetFeed chart with no key should say "No data for AEP from AssetFeed: <its reason>. The chart
-  is empty." Only if AssetFeed reports the reason on its error stream; if it throws instead, the terminal still
-  says "Failed to load data ... Please check connection." (not changed).
-- [x] Doc fix: `IndicatorMetadata.SpeechTemplate` no longer claims a `{date}` token (2026-12-26).
+- **Look at the chart's two 2.15.0 fixes** (Cody's 2026-11-22 screenshot): the date under the mouse pointer no
+  longer sits beside half a date ("Oc"), and Cipher A's symbols over the highest candles are drawn whole below
+  the legend. Neither has been seen by Cody.
+- **Look at the rest of the dialogs** (2026-11-21 layout pass): Settings > Keyboard, the Levels report, and
+  anything at a narrow window.
 
-### Strategy step 4: TradingView trade lists (built 2026-12-24)
+## To hear, from 2.15.0 to 2.19.0: what is left
 
-- [x] TradingView trade lists for the five scripts: captured by Claude on 2026-12-25 from the Strategy Tester's report in Cody's TradingView session (no CSV export or reader needed), with the 6537 bars TradingView used. Compared trade by trade: six TradingView rules were wrong or missing and are fixed; every closed trade but one now agrees on every field (see CHANGES and each fixture folder's `comparison.txt`). Raw TradingView data stays in `strategy-lab-data/pine-bank/conformance/` (gitignored).
-- [x] Script 3, trade 263 (2026-12-25): TradingView keeps prices as 32-bit floats, so a stop within float precision of a whole tick sits on it. Found with probe p3 (2,256 of 2,257 same-bar trails); it also showed that a trail activates on the price rounded to the tick. All 290 trades of script 3 agree now.
-- [x] The mirrors, probed 2026-12-25 (p3 long and short trails, p4 reversals with `close_all`): the short's trail was right except for the float rule; the reversal commission was WRONG (one order of closing plus opening quantity, split across both), `close_all`'s label was wrong ("Close position order"), and a `close_all` beside a reversing entry does nothing there. All fixed; every closed trade of the four probes agrees.
-- [ ] Not settled: whether the float closeness is relative or a fixed part of a tick (only tick 1 at BTC prices was probed); a `close_all` beside a same-side entry. A probe on a symbol with tick 0.01 would settle the first.
-- [x] A rerunnable conformance test (2026-12-25): the TradingView bars cannot be committed, so a Bitstamp snapshot (5 bars differ from TradingView's, listed in CHANGES) plus our own closed-trade lists guard the five scripts: `PineStrategyBitstampRegressionTests`. The lists are ours, so it catches change, not error.
+Cody, 2026-12-26: "everything by ear has been heard in 2.19". Every listening item from 2.13.1 to 2.19.0 is
+heard and verified. What is left is not by ear, plus caveats he was not asked about:
 
-### Pine phase 12: strategy statistics (built 2026-12-26, local main, not pushed, not heard)
-
-- [x] The rest of `strategy.*`'s values (statistics, trade percents, run-up and drawdown, liquidation price, `default_entry_qty`) and six backtest rules found on the way (`close_entries_rule`, sizing with a percent commission, a modified entry, pyramiding when given, the mark on the tick, closes for entries not yet filled). Probes s1, s2 and p5 agree with TradingView on every bar and every closed trade but one label (CHANGES, STRATEGY_DESIGN 7.2 items 24 to 31).
-- [ ] To hear: a Pine strategy that plots `strategy.max_drawdown` and `strategy.closedtrades.max_runup(strategy.closedtrades - 1)`, backtested on the Pine Script tab. Nothing new is spoken; the plots are read like any other.
-- [x] Decided by Cody 2026-12-27, built on branch `small-220`: under TradingView's rules the Results' "Max drawdown" is TradingView's (`strategy.max_drawdown_percent`, then the amount), said "as TradingView measures it"; terminal rules keep the terminal's. One number per run. To hear: any Pine strategy backtested under each fill rule. A Builder backtest sized from notional equity says "Trades were sized from the strategy's own account size, 10,000, not from Starting Capital." under its Results (to hear too).
-- [x] Sabotage of the `small-220` guards, Debug and Release (2026-12-27): 19 mutations, all red in both, each restored by copy and diffed clean, baseline 74/74 after each run. Drawdown: TV override dropped, amount dropped, summary without "as TradingView measures it", summary ignoring the rules, Results label back to the old one. Sizing: always null, ignores percent of equity, spec ignores the account, coordinator never sets it, Results line dropped. First visit: symbol back to BTC/USDT, loose symbol match. Status line: fixed height, nowrap, overflow hidden, no min-width, no word break, ellipsis. Also fixed a flake in `GuestStartupNoticeTests` (a persistence test running alongside filled the process-wide quarantine reports, so startup's settings-file warning landed in the spy bus; red 3 runs in 4 on a wide filter, green 4 in 4 after); its narrowed check still goes red, Debug and Release, when startup says the greeting itself. Seen once, not fixed, not ours: `StrategiesWindowReviewFixTests.M5_...` bUnit `UnknownEventHandlerIdException`.
-- [x] Accessibility lead review of the `small-220` wording done 2026-12-27; fixes applied on the branch: drawdown value now "5.00 percent, or 50.00 in money", terminal label "Max drawdown, including open trades", sizing line "Trades were sized from the strategy's own account size, 10,000, not from Starting Capital." (manual explains notional equity), stale "BTC USDT" example in CHANGES, manual guest notice names the 2 hour clause, page height: shell 100dvh (100vh fallback) with the chart as the flexible child, guarded by `StatusLineFitsThePageBrowserTests` (page no taller than the window at 390x844 and 1280x800 with the greeting). Not seen by Cody.
-- [x] Probed 2026-12-26 (p6, p7, p8a to p8e, fixtures 10 to 16): a modified entry larger than the position; a cash-per-contract commission in percent sizing; drawdown and run-up with an intrabar entry and `process_orders_on_close`. All agree now; seven rules fixed (CHANGES).
-- [ ] Open: TradingView's `max_runup_percent` once the equity is below zero (p7 from 2025-02-10 08:00: 75.83 where ours keeps 52.31). Brute-force search over run-up, equity, peak and trough found no formula. A probe that falls below zero sooner and climbs back might show it.
-- [ ] Not probed: a trade opening and closing at one open with slippage; whether exit limits round to their price or better as entry limits do; resting entries in a reversal sized when given; a flat position with an opposite entry waiting; s2's trade 395 names its reversal's two entries the other way round from TradingView (same numbers).
-- [x] `strategy(currency=)` read, not converted (2026-12-26, see CHANGES), not heard: a Pine tab backtest notes when the chart's currency is known and differs, and the spoken sentence counts the notes ("1 note."). To hear: any published strategy with `currency = currency.USD` backtested on a MEXC USDT chart.
-- [ ] Not built: converting a strategy's results to its `strategy(currency=)` (with `strategy.account_currency` giving that currency, as TradingView does; ours gives the chart's); `strategy.convert_to_account` and `convert_to_symbol`; `strategy.order`; the other `strategy.risk.*` calls. `closedtrades.first_index` is always 0 (the terminal keeps every trade, TradingView drops the oldest past 9,000).
-
-### Custom indicators and C# startup (built 2026-12-22, in 2.19.0)
-
-Cody, 2026-12-26: everything to hear in 2.19.0 has been heard. The listening items here are ticked; the checks that are not by ear stay open.
-
-- [x] Hear the Custom indicators window with a screen reader: both tabs, the saved list, Open, New, Import, Export, Check, Save, Add to chart, Delete, View log, the unsaved question and the C# spoken results.
-- [ ] Restart the app with a saved C# indicator on a chart and confirm it runs. The fix is tested through `IndicatorEngine.CalculateWithBandsAsync`, not with the app restarted.
-- [ ] Check the native Mac app for C# compile and import; it was not tried.
-- [x] Hear the C# Import question ("Only import code you trust. Import and run it?") and a close with unsaved text only on the other tab ("Closing: the C# tab has unsaved changes.", then the question naming the tab).
-- [ ] Decide: should Delete also act on the indicator selected in the list, not only the open one? Now it says "Open an indicator from the list first.".
-- [ ] Left from the accessibility review: focus stays on Confirm after a delete is confirmed (agreed earlier, revisit if it sounds wrong). Done 2026-12-25: first-letter type-ahead in the saved list; Escape in Set inputs was already tested to cancel only that dialog.
-- [x] Hear the remaining Pine Script work from phase 7 and do the Pine restart check (see the Pine Script import item below).
-
-  uninstalls it silently and checks every file; nobody has gone through its screens.
-
-- **Try 2.19.0** (released 2026-12-25): the Windows setup or zip from
-  the download page, or your local server after a restart. What is not yet heard is listed under
-  "To hear". 2.19.0 is the first version with the updater; the first update it can install is the next release.
-- **Look at the chart's two 2.15.0 fixes** (Cody's 2026-11-22 screenshot): the date under the mouse
-  pointer no longer sits beside half a date ("Oc"), and Cipher A's symbols over the highest candles
-  are drawn whole below the legend. Neither has been seen by Cody.
-- **Look at the rest of the dialogs** (2026-11-21 layout pass, CHANGES):
-  Settings > Keyboard, the Levels report, and anything at a narrow window. The dashboard and tables:
-  Cody, 11-21, "read better now".
-
-## To hear (from 2.15.0 to 2.19.0)
-
-**Cody, 2026-12-26: "everything by ear has been heard in 2.19".** Every listening item below is ticked. Still open, because they are not by ear: headline markers and day separators (drawn only, for a sighted helper), the 9-13 against TradingView, and the manual read as a newcomer. Work after 2.19.0 (Pine phases 8 to 11, the 2026-12-26 small batch) is on local main only and not heard.
-
-Everything before this, from 2.13.1 to 2.14.1, Cody verified on 2026-11-21. On 2026-11-22 he heard the
-settings ("looks good on the short text"), the Donate tab (its BNB Smart Chain row is now one with
-Ethereum, Arbitrum and Base, as he asked), the 9-13 sequential ("reads good") and Cipher B's "9
-components". Caveats for these are in CHANGES (2.15.0).
-
-**Cody, 2026-11-28: "all of the hearing parts I've tested like cipher be os/ob levels set by hand".** Every
-item below that is heard is ticked. Still open, because they are not heard: day separators (drawn only),
-the 9-13 against TradingView (a side-by-side check), and the manual read as a newcomer.
-
-**Cody, 2026-12-19: "the audio listen items have been heard and are fine".** That ticks the 2.17.0 speech
-items below (the ladder, bars ago, forming signals, background looks, colours by name) and the mono error
-sound (2058cbf6). His local server was then the 2026-12-13 build 2.17.0+2058cbf6, which has no plugin
-trust, so that item stays open until he has run 2.18.0.
-
-- [x] **Ctrl editing keys in text fields** (2026-12-22, branch `att-text-keys`, not merged). In the
-  Custom Scripts panel's Pine source field: paste with Ctrl+V, select all with Ctrl+A, undo with Ctrl+Z,
-  move by word with Ctrl+Left and Ctrl+Right, Ctrl+Home to the top. Then Add a script with `confirm=true`
-  inputs, type a new value and press Enter: it should be added with the value you typed. Measured in
-  headless Chromium only.
-- [x] **The NEWS list after a restart** (2026-12-19, local main, not in 2.18.0). Let headlines come in
-  for a few minutes, close the terminal, open it again, and type NEWS in the Go bar: what you had
-  should still be there, including other symbols and filings, with the ones you heard not marked
-  "not said". Up to 30 seconds of the newest can be lost if the terminal crashes rather than closes.
-- [x] **Context menus and the theme editor's colours** (2026-12-19, local main, not in 2.18.0).
-  Open the chart's context menu (Shift+F10 or the Applications key on the chart): it should say
-  "Chart actions menu opened", and on Escape "Chart actions menu closed"; a drawing's menu says
-  "Drawing actions menu". In the theme editor, each colour is now a list of named colours plus a hex
-  field, like the Properties dialog; Tab should never land on the browser's own colour chooser.
-  Settings options and search results no longer read "dash" (the theme list reads "Classic: familiar
-  dark navy (default)").
-- [ ] **Headline markers, for a sighted helper** (2026-12-19, local main, not in 2.18.0; rebuild and
-  restart). On a stock chart with headlines (or a coin with a Finnhub key), each bar with a headline
-  should have a small triangle under it near the bottom of the price pane: filled when a headline on
-  it is important, hollow otherwise. Check it can be seen on your usual theme and on a light one, and
-  that Settings, Appearance, "Draw headline markers" turns them off and says so. Nothing spoken changed.
-- [x] **The focused chart's bar close names its chart** (2026-12-19, local main, not in 2.18.0; rebuild
-  and restart your local server). With two or three tabs open on different timeframes, wait for a close
-  on the tab you are on: it should start like the others, *"BTCUSDT 1h: close ... New bar: Open ..."*,
-  each tab still its own sentence. On a Renko or point and figure tab: *"BTCUSDT 1h: new up brick, ..."*,
-  and a growing point and figure column *"BTCUSDT 1h: X column, 6 boxes, ..."*. A Kagi line's turn
-  (*"Kagi turns thick at ..."*) is NOT led: it is not a close, and background tabs do not say it.
-- [x] **Settings, Plugins: trust one plugin at a time** (2026-12-19, in 2.18.0; restart
-  your local server). Put any third-party `AccessibleTrader.Plugins.*.dll` (AssetFeed's, issue #3, once
-  built) in your plugins folder and restart, with `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` NOT set.
-  Startup should say "1 plugin was not loaded because you have not trusted it: AssetFeed. To trust it,
-  open Settings, Plugins tab." On that tab: does the warning read first and make sense; is the
-  fingerprint row usable; Trust, then Confirm trust (focus should land on Stop trusting); the restart
-  line; restart and check it loads and startup is quiet. Then set the variable once and check the
-  warning at startup names what it let through. Left out, say if you want them: Escape does not cancel a
-  pending trust (only the Cancel button does), and there is no log of trust changes beyond the list
-  file itself.
-- [x] **The ladder, one indicator at a time** (2026-12-02, in 2.17.0; restart your local server):
-  narrate two or three indicators (say DBSI, Cipher A, Cipher B) and wait for a close. Each
-  indicator's clauses should come together, in the order the chart lists them, and none dropped. A
-  background tab's toast (window hidden, or browser closed) should stop at five items and say
-  "And N more items."
-- [x] **Bars ago** (2026-12-02): narrate Market Structure. A swing should say "Swing high ..., 5 bars
-  ago on <date>" (however many bars), not just the date.
-- [x] **Forming signals** (2026-12-02, off by default): Settings > Narration, "Narrate indicator
-  signals as they form". With Cipher B under N on a 1-minute chart, a dot that stays 3 s should say
-  "BTCUSDT 1h, Cipher B forming: ...", one that leaves "BTCUSDT 1h, ... gone.", and at the close
-  "BTCUSDT 1h, ... did not confirm." for one that vanished (chart named first: Cody 12-02).
-  Since 2026-12-07 every open tab speaks them, not only the focused one: leave a background tab
-  with Cipher B under N and listen for "ETHUSDT 4h, Cipher B forming: ..." while on another tab.
-  Switching tabs should no longer give a stray "gone" under the new tab's name.
-  Cody 12-07 heard the 4h from the background; the 30m was silent because tabs not opened since
-  the restart had no bars (fixed 12-07, not heard): after a restart, without visiting the 30m,
-  listen for its forming lines, then find them in the Journal (Ctrl+Alt+Shift+J, Speech filter).
-- [x] **Signal looks on background tabs and forming lines** (2026-12-02): with Settings > Speech
-  "Describe how markers and lines are drawn" on, a background tab's close should end a signal
-  with "Large red X." (or whatever it is), and a forming line too. Say whether 3 s is right and whether "gone" is wanted.
-- [x] **Colours by name in Properties** (2026-12-03): Shift+F12 on the EMA 200, Appearance. Each
-  colour is now a list of named colours (type a letter to jump: "o" for Orange) and a hex field
-  after it, no colour window. Pick Orange, Save: the line should be orange, and with looks
-  described a signal on it says "orange". Type "zz" in the hex field and Enter: it should say it is
-  not a colour and change nothing. On a candle chart's Body, change Bearish Color alone: the red
-  candles should change (they did not before). Not yet tried in Orca.
-- [x] **Cipher B levels in speech** (2026-11-24, not in 2.15.0): set Trigger 1/2 to 60/-60, arrow the fast
-  wave to a bar between -53 and -60. It should say the number alone; past -60, "oversold".
-- [x] **Indicators update live** (2026-11-23, not in 2.15.0; restart the server on main first): leave
-  a chart with Cipher B and an EMA open, arrow to the last bar of each, wait a minute while the price
-  moves, arrow again. The values should have changed without switching tabs. CPU should stay calm on
-  a busy market (passes are capped at four a second). Buy and Sell Volume (trades) should also grow
-  live; that one was not probed. **Heard and confirmed, Cody 2026-11-28.**
-- [x] **Invert the price pane, `I`** (2026-11-22, not in 2.15.0): press `I` on a chart. It should
-  say "Price pane inverted..." and arrowing should sound a rising market FALLING in pitch, while the
-  words still say the real prices and "up". An RSI pane below should sound as before. `I` again says
-  "Price pane upright". Ctrl+Alt+Shift+Y (the chart layout) names it; switch tabs and back, it stays per tab; save and reopen
-  the workspace, it comes back. A line or alert placed with the mouse on the inverted pane should
-  land on the price you clicked. If a Dot Pad is ever connected, `I` should turn the candles over on the pins
-  (the top half when candles are focused) and leave an indicator pane's half as it was. **Heard, Cody 2026-11-28:** "inverted price pane works." Pattern names stay the market's when inverted (his call, same day).
-- [x] **Supertrend, ZigZag, Williams Fractals, Pivot Points High/Low** (2026-11-22, not in 2.15.0):
-  add each from Alt+A, Overlays, on your BTC 4h chart and arrow along it. Supertrend should say
-  "Supertrend up, support ..." and ping at each flip; ZigZag should say the leg ("falling leg, ...
-  down 6.2%") and "still moving, not confirmed" on the last one; the fractal and pivot marks should
-  say their price. Do the tones sit apart from Market Structure's on the same chart? **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Smart money overlays** (2026-11-23, not in 2.15.0): add Fair Value Gaps, Order Blocks,
-  Liquidity and Premium and Discount from Alt+A, Overlays, on BTC 4h. Arrowing over a gap band
-  should say "Open gap up, ... to ...", and a new gap should ping on its third bar. A sweep should
-  say "Swept the high ..., closed back below". Premium and Discount's middle line should say
-  "Equilibrium ..., price in premium". Six marker tones on one chart: can you tell them apart?
-  In the strategy builder, none of them should be offered. **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Volume flow indicators** (2026-11-23, not in 2.15.0): add Cumulative Volume Delta, Klinger,
-  Price Volume Trend and Relative Volume at Time from Alt+A, Volume, on BTC 1h or 4h. The delta
-  should say "Volume delta plus ..., buyers ahead" and start again at zero each day; Klinger should
-  ping when it crosses its signal; relative volume should sit near 1 most of the time and sound when
-  it crosses 2. Are four more panes too many to arrow through, or should some share one? **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Live values at the bar close** (2026-11-23, not in 2.15.0): on a busy 1-minute chart with
-  DBSI, let a few bars close while you arrow the newest ones, then switch tabs and back. The bars
-  should read the same before and after. Your local server was 12 commits behind main; pull and
-  restart it first, or you will hear the old bug.
-- [x] **Your own overbought and oversold lines** (2026-11-24 and 11-26, not in 2.15.0): on Cipher B,
-  set Trigger 1 and 2 to 60 and -60; a wave at -57 should say just the number, and one past -60
-  "oversold". Then add RSI, move its overbought line to 80 in Properties, and turn narration on: a bar
-  closing at 75 should say nothing about overbought, and one closing past 80 "RSI entered overbought".
-- [x] **True buy and sell volume** (2026-11-23, not in 2.15.0): on MEXC BTCUSDT 1-minute, add Buy and
-  Sell Volume (trades) and Volume Delta (trades) from Alt+A, Volume. The bars before you opened it are
-  blank (the detail says since when); after a minute or two the new bars should say *"Buy ..., sell
-  ...: buyers took N percent."* and the two should add up to the Volume pane's bar. Try MEXC futures
-  too, and Bitstamp BTC/USD. Is a minute's wait before the first count acceptable? **Heard and confirmed, Cody 2026-11-28.**
-- [ ] **Day separators** (2026-11-23, not in 2.15.0; for a sighted helper, nothing is spoken): Settings →
-  Appearance → Draw day separators. On a 1-hour chart a dotted line should stand at each midnight on
-  your clock, where the time axis changes date, in every pane; on a daily chart, none. Off again, gone.
-- [x] **Auto Fib and auto trend lines** (2026-11-23, not in 2.15.0): add Auto Fib Retracement
-  (Reference Level) and Auto Trend Lines (Overlays). Arrow near a Fib line or a trend line and hear
-  "Near support at ..., Fib 61.8" or "..., trend line resistance"; hear the mark when a new swing
-  redraws the Fibs and when a close breaks a trend line; read the detail (D) on each. Check that the
-  lines start where the swing or second pivot became known, not back at the pivot itself. **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Session levels** (2026-11-23, not in 2.15.0): add Previous Day, Week and Month Levels and
-  Session High, Low and Opening Range from Alt+A, Reference Level, on BTC 15m. Arrowing near
-  yesterday's high should say "Near resistance at ..., previous day high"; the detail should give
-  yesterday's high, low and close and where the close is; the opening range should appear 30 minutes
-  into the UTC day. Try Session "New York" on a stock: nothing outside 9:30 to 16:00. **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Five trend overlays** (2026-11-23, not in 2.15.0): add the regression channel, Chande Kroll Stop,
-  McGinley Dynamic, Envelopes and the ribbon from Alt+A, Overlays. The regression channel's detail
-  should give the centre, slope, fit R and how many deviations the close is from the centre; the
-  ribbon's should name its order from the top and where the close sits. Too much in one detail? **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Eight oscillators** (2026-11-23, not in 2.15.0): add Elder-Ray, Fisher, Coppock, KST, Relative
-  Vigor, SMI Ergodic, Awesome and Accelerator from Alt+A, Oscillators. Elder-Ray's detail should say
-  where the high and the low were against the average; Fisher should say "stretched high" past 1.5;
-  the signal-line ones should ping on each cross. Can you tell the cross tones from the zero-line tone? **Heard, Cody 2026-11-28:** "the new indicators work good" (said of the new indicators together; the questions in this item were not answered one by one).
-- [x] **Alerts on the chart they were set on** (2026-11-22, not in 2.15.0): your six BTCUSDT tabs,
-  background monitoring on, a "price touches" alert set on the 4h tab at a price only the daily
-  candle reaches. It should stay silent; one at a price the 4h candle reaches should fire once.
-  Switch tabs back and forth with an RSI "crosses" alert set: nothing should fire. Old alerts with no
-  timeframe still fire on every tab of their symbol; set them again. **Heard and confirmed, Cody 2026-11-28.**
-- [x] **Volume on Heikin-Ashi** (2026-11-22): the two BTC 4h bars that sounded up but were said red
-  should now sound down AND say "down", matching their red paint. Every pane below the price pane
-  reads the market's candle; the price pane reads Heikin-Ashi.
-- [x] **Indicators live on a busy market** (2026-11-22): Cipher B on your 15m chart, leave it a few
-  minutes without switching tabs; the waves and money flow at the newest bar should keep changing
-  with the price. Before this, every tick was cancelled by the next one while the price moved fast. **Heard and confirmed, Cody 2026-11-28** (the same check as "Indicators update live").
-- [ ] **The 9-13 against TradingView** (it reads right, Cody 2026-11-22): put a community
-  "Sequential" script on the same chart and compare where the 9s and 13s land; the 9s should match
-  any of them, the 13s only one using the same published recycle. **Q:** should narration as a bar
-  closes say "perfected" too (needs a template word)?
-- [x] **Announce nearby levels while navigating** (Settings, Speech): off, no "Near resistance".
-- [x] **The three workspace audit fixes** (2026-11-22): a stock or currency balance priced on a
-  broker; the heatmap's history on an hour or day chart; a strategy saying a level source failed.
-- [x] **Near support and resistance on every level** (pivots, Cipher A pivots, profile levels, your
-  lines, price alerts), each named after the price.
-- [x] **No candle pattern said unprompted on line-style charts.**
-- [x] **"Marker" wording, the heatmap under Add Indicator.**
-- [x] **The audit-tail fixes you can hear:** Shift+F12 with nothing focused; a tab key with nowhere
-  to go (1 to 9 past the last tab, Delete on the only tab, Home on the first) in the tab bar, whose
-  key handling has no test; Pulse's Alt+Shift+D on its first bars; a quick trade on a euro pair.
+- [ ] **Headline markers, for a sighted helper** (2026-12-19; nothing spoken changed). On a stock chart with
+  headlines (or a coin with a Finnhub key), each bar with a headline should have a small triangle under it near
+  the bottom of the price pane: filled when a headline on it is important, hollow otherwise. Check it can be
+  seen on your usual theme and on a light one, and that Settings, Appearance, "Draw headline markers" turns
+  them off and says so.
+- [ ] **Day separators** (2026-11-23; drawn only): Settings, Appearance, Draw day separators. On a 1-hour chart
+  a dotted line should stand at each midnight on your clock, where the time axis changes date, in every pane;
+  on a daily chart, none. Off again, gone.
+- [ ] **The 9-13 against TradingView** (it reads right, Cody 2026-11-22): put a community "Sequential" script on
+  the same chart and compare where the 9s and 13s land; the 9s should match any of them, the 13s only one using
+  the same published recycle. **Q:** should narration as a bar closes say "perfected" too (needs a template word)?
 - [ ] **The manual:** read a chapter or two as a newcomer would; say what still assumes too much.
-- [x] **Headlines from Finnhub only** (2026-11-22): with the Finnhub key, stock and
-  coin stories still said; the Alpaca checkbox gone from Settings → Narration; the dossier's Recent
-  news footnote names Finnhub alone.
+- [ ] **The Plugins tab**: Escape does not cancel a pending trust (only the Cancel button does), and there is no
+  log of trust changes beyond the list file itself. Say if you want either.
+- [ ] **Forming signals** (off by default; Settings, Narration): the 30m tab, silent in the background after a
+  restart until visited, was fixed 2026-12-07 and not heard: after a restart, without visiting the 30m, listen
+  for its forming lines, then find them in the Journal (Ctrl+Alt+Shift+J, Speech filter).
+- [ ] **Ctrl editing keys in text fields** (2026-12-22): measured in headless Chromium only; try paste,
+  select all, undo, word moves in the Custom Scripts panel's Pine source field with Orca or NVDA.
+- [ ] **The NEWS list after a restart**: up to 30 seconds of the newest headlines can be lost if the terminal
+  crashes rather than closes.
 
-Cody's decision (2026-11-22): **no Website button in the signed-in terminal.** Clicking Chart on the
-website opens the terminal without the site's navigation; he passed on adding a way back.
+Cody's decision (2026-11-22): **no Website button in the signed-in terminal.**
 
-Open questions from Cody's seven notes (2026-11-22):
+Open question (Cody's seven notes, 2026-11-22):
 
-- ~~**Arrowing after Home or End**~~: **answered by Cody 2026-11-26**: keep it; Home and End read
-  only the component in focus, not the whole bar. Nothing to change.
-- ~~**The Strategy Lab:** offer its exported strategy list (a JSON) as a download, or leave it in the
-  repository only?~~ **Answered by Cody 2026-11-26: repository only**, and take it off the website
-  (prepared, see the Website item; it goes out with the release). On shipping the useful strategies
-  in the terminal: the catalogue was checked. One spec is control-tested (the trend baseline,
-  whose own verdict is that its specific numbers carry no information), and two live ones have a
-  plain walk-forward. Cody 2026-11-26: don't ship them (the 2026-08-01 policy stands).
-- **Phones:** to try Android, a CI job building an APK (not built yet); for iOS, a Mac with Xcode and
-  an Apple ID (a free one installs for 7 days; TestFlight needs the paid developer program). Until
-  then, phones use the web version.
+- **Phones:** to try Android, a CI job building an APK (not built yet); for iOS, a Mac with Xcode and an Apple
+  ID (a free one installs for 7 days; TestFlight needs the paid developer program). Until then, phones use the
+  web version.
 
 Open questions kept from the heard items:
 
-- **Headlines Q:** is the importance table right for EDGAR filings (should a Form 4 insider trade be
-  medium for a held stock?) and for the wire (plain "declares quarterly dividend" moved from medium to
-  low; is a minute per symbol the right cap)? Too many Finnhub stories per event (twelve on one AMD
-  short-seller report on 2026-11-20)? If so, a per-symbol cap per quarter hour, or Medium and up only.
-  Should a first look at a stock also say a filing from the last 15 minutes rather than 5?
+- **Headlines Q:** is the importance table right for EDGAR filings (should a Form 4 insider trade be medium for
+  a held stock?) and for the wire (plain "declares quarterly dividend" moved from medium to low; is a minute per
+  symbol the right cap)? Too many Finnhub stories per event (twelve on one AMD short-seller report on
+  2026-11-20)? If so, a per-symbol cap per quarter hour, or Medium and up only. Should a first look at a stock
+  also say a filing from the last 15 minutes rather than 5?
 - **Unusual moves Q:** the 46-bar median and the 5x line are my choice, not tuned on data.
 - **Morning brief:** with market events off it falls back to the important ones (my choice).
 - **Chart types Q:** is a brick's direction right in the type slot? Line break reads as "Block".
-- **Unchecked by anyone:** the Dot Pad's pulse line (no Dot Pad here; Grade 2 may make an item longer
-  or shorter than the 20 cells); slash for the Go bar on a German keyboard (Shift+7); the new keys
-  (`,` `.` `'`) with a screen reader on a real browser other than Chromium.
+- **Unchecked by anyone:** the Dot Pad's pulse line (no Dot Pad here; Grade 2 may make an item longer or
+  shorter than the 20 cells); slash for the Go bar on a German keyboard (Shift+7); the new keys (`,` `.` `'`)
+  with a screen reader on a real browser other than Chromium.
 
 ## News desk: what is left
 
@@ -540,19 +358,10 @@ Open questions kept from the heard items:
 - [ ] **Companies' own press releases (RSS)**: assessed, not needed now; the releases that move a stock
   are 8-Ks, which EDGAR gives within a minute. Revisit only if Finnhub's listing delay proves long.
 
-## Found by the website screenshots (2026-11-21)
+## Dialogs in other browsers (2026-11-21)
 
-Seen in a screenshot of the build (Chromium, 1280x760). Each one is
-what the screen showed; why is not yet proven unless it says so.
-
-Fixed 2026-11-21 (CHANGES, "every dialog laid out again"): the "Data link: HistoricalFilling" line, the
-positions table's one-letter columns, the half-empty Renko first view, the paper banner's emoji box.
-
-Seen in the second shoot (c51a402f) and answered by Cody, 2026-11-21: Renko's wide right margin with
-few bricks, the ticket's clipped lists, the narrow Find box and the release dates ending in July are
-fixed (CHANGES, "Renko's narrow margin"). The symbols drawn as text (⚙ ⚠ ✔ ✕) stay: "text symbols are
-ok / already known". The hosted terminal's Compile button failing (no bwrap on the server) is not
-needed: Cody said not to worry about custom scripts on the website.
+The dialogs were laid out again on 2026-11-21 (CHANGES). The symbols drawn as text (⚙ ⚠ ✔ ✕) stay: Cody,
+"text symbols are ok / already known".
 
 - [ ] **Dialogs in other browsers**: the 2026-11-21 layout pass measured Chromium only. Check Firefox,
   the Windows desktop app's WebView2 and a real phone.
@@ -584,60 +393,14 @@ needed: Cody said not to worry about custom scripts on the website.
   (`SettingsModal.SettingsTabs`, `SettingsRegistry.IsAvailable("s-braille-enabled")`) because a Dot Pad
   could never be on the server's machine; with the Linux driver it can be, in Full mode, so F4 is
   today the only switch there. A UI change: needs the accessibility lead's review. Not started.
-- [ ] **Request remote assistance** and **Shared charts**: being built, see the section near the top,
-  "Shared charts and remote assistance".
-- [x] **Invert chart on `I`**: built 2026-11-22, see CHANGES and "To hear". Left out on purpose:
-  the picture the AI analyst is sent stays upright (it is read as the market, not as the screen);
-  templates do not carry it (it is a way of looking at one tab, not a
-  layout); the status line does not name it (it does not name log scale either). Chart pattern names do not turn over with it (Cody 2026-11-28, "leave patterns as they are"): the formation drawings flip with the pane, the names stay the market's. A whole-chart "mirror the market" mode was offered and declined the same day; not to be filed. The braille chart turns over
-  too (Cody 2026-11-23: "Yes, the braille chart should also invert"), built the same day.
-- [x] **A larger indicator library** (all six groups built 2026-11-22 and 11-23, heard by Cody
-  2026-11-28: "the new indicators work good"; shipped in 2.16.0) (Cody, 2026-11-22: "I really want to expand our indicator library
-  and make it super robust"; then "work through these, adding all of the ones you listed to the
-  inventory that are missing", and for SMC "test and report on the value provided"). Each group is
-  checked against the suite first so nothing is added twice. We have about 50 classic studies (Skender) and 30 of our own. The gaps
-  against TradingView's built-ins, in the order proposed (most useful read aloud first):
-  1. ~~**Supertrend**, **ZigZag**, **Williams Fractals**, **Pivot Points High/Low**~~: **built
-     2026-11-22** (see CHANGES); not heard, not in the demo allow-list yet.
-  2. ~~**Smart money concepts**: fair value gaps, order blocks, equal highs/lows, liquidity sweeps,
-     premium/discount~~: **built and graded 2026-11-23** (see CHANGES, `docs/archive/SMC_FINDINGS.md`).
-     No information in any of the five concepts or three classes. In crypto, sweeps were followed by
-     continuation and premium beat discount. On the chart, withheld from the strategy builder; not
-     heard.
-  3. ~~**Volume and order-flow**: Volume Delta / CVD, Klinger, Price Volume Trend, Net Volume,
-     Relative Volume at Time~~: **built 2026-11-23** (see CHANGES), except **Net Volume**. The bars
-     carry no buy/sell split, so per bar it would be the Volume pane's up/down bars again. CVD signs
-     each bar by its candle. A **true trade-side delta** from MEXC's deals stream (taker buys minus
-     sells) would exist only from when the chart was opened, with no history behind it. It is a
-     separate feature. Cody 2026-11-23: build it only if it serves every exchange, not one.
-     **Built for MEXC, Bitstamp, Kraken spot and futures, Coinbase, Gemini, Hyperliquid and Binance spot
-     and futures 2026-11-23** (Buy and Sell Volume (trades), Volume Delta (trades); see CHANGES), each
-     checked live against its candles; Binance futures runs a little short (why unknown). **Binance futures user-data socket** (fills)
-     still opens on `/ws/`: unchecked whether Binance moved it like the klines (needs a real key; see
-     CHANGES "Binance futures charts update live again"). Stocks and forex feeds carry no side. **Net Volume
-     declined by Cody** 2026-11-23 ("no net volume or woodies cci").
-  4. **Trend/oscillators**: ~~Elder-Ray, Fisher Transform, Coppock, Know Sure Thing, Relative Vigor,
-     SMI Ergodic, Awesome/Accelerator Oscillator, Bull Bear Power~~: **built 2026-11-23** (see
-     CHANGES). Bull Bear Power is Elder-Ray's third line. **Woodies CCI not built**: it is CCI 14 and
-     CCI 6, which the existing CCI draws twice; **declined by Cody** 2026-11-23. ~~Linear Regression channel and slope (with the Least
-     Squares MA as its centre line), Chande Kroll Stop, McGinley Dynamic, Envelopes, Moving Average
-     Ribbon~~: **built 2026-11-23** (see CHANGES). McGinley is capped where TradingView's formula diverges.
-  5. **Session and time tools**: ~~session high/low and opening range, previous day/week/month
-     high-low-close~~: **built 2026-11-23** (see CHANGES), each a level the "Near resistance" speech
-     names. ~~Day separators~~: **built 2026-11-23** as Cody asked ("a visual toggle with a default
-     of off"): Settings → Appearance → Draw day separators (see CHANGES).
-  6. ~~**Auto patterns**: auto Fibonacci retracement from the last swing, auto trend lines~~:
-     **built 2026-11-23** (see CHANGES), each line a level the "Near resistance" speech names. **Chart
-     pattern recognition was already there**: `ChartFormationLayer` draws the formations
-     `ChartPatternDetector` finds (Settings → Appearance, off by default), and they are spoken
-     (Settings → General → Describe chart patterns), so nothing new was added for it.
-  Every one ships with a spoken form, sonification and the usual causality test (no future bars).
-  LuxAlgo is a TradingView vendor: paid toolkits (Signals & Overlays, Price Action Concepts,
-  Oscillator Matrix) and many free open-source scripts (their free "Smart Money Concepts" is one of
-  TradingView's most used). Their paid code is closed; their free scripts are CC BY-NC-SA, so we can
-  learn from them but not copy them into this repo; ours are written from the published definitions.
-- ~~**Social feed and chatter**~~ **DROPPED by Cody 2026-11-26**: "no x or social posting
-  implementation then as it would be expensive and not useful. Headlines may already cover this."
+- [ ] **Indicator library leftovers** (the six groups shipped in 2.16.0 and are heard). The **Binance futures
+  user-data socket** (fills) still opens on `/ws/`: unchecked whether Binance moved it like the klines (needs a
+  real key; see CHANGES "Binance futures charts update live again"). Binance futures buy and sell volume runs a
+  little short (why unknown). Stocks and forex feeds carry no side. Not built, by Cody's word: Net Volume and
+  Woodies CCI (declined 2026-11-23). LuxAlgo's free scripts are CC BY-NC-SA, so we may learn from them but not
+  copy them into this repo; ours are written from the published definitions. McGinley is capped where
+  TradingView's formula diverges. The smart money overlays are withheld from the strategy builder (the study
+  found no information in them).
 - [ ] **Other languages** (Cody, 2026-11-26: "what would it take for this to be done correctly?").
   Under discussion. Today everything is English by design (`CultureInvariantScanTests`).
 - [ ] **Kill switch** (Cody, 2026-11-20). The dead-man's switch half was built 2026-11-26 for
@@ -656,6 +419,7 @@ needed: Cody said not to worry about custom scripts on the website.
 - [ ] **Formula charts** (BTC/ETH, spreads, baskets): a "Formula" source with a builder and a typed form
   (`Bitstamp:"BTC/USD" / Bitstamp:"ETH/USD"`); legs matched by time, last value held when one market is
   closed; high and low approximate; no volume; never tradeable.
+
 - [ ] **Pine phase 11, alerts** (order 11, 9, 10, 8: `docs/PINE_SCRIPT_DESIGN.md`, "The phases"). Part 1,
   `alertcondition`, and part 2, `alert()` calls, are done in tests (2026-12-25, see CHANGES), not heard: hear
   an "Is true" alert fire with its message filled, and an "Any alert() call" alert say a script's message on
@@ -685,123 +449,63 @@ needed: Cody said not to worry about custom scripts on the website.
   Not built: `text.format_*` and the `*_set_text_formatting` setters, `tile.*`. Unverified: `label.new`'s default
   text colour (white, not probed); whether filling the same two lines again takes the new colour (ours does); focus
   returning to the chart after Enter in Script drawings; the dialog's last closed bar on a chart with no forming bar.
-- [ ] **Pine phase 9, requests.** Part 1 is done in tests (2026-12-25, see CHANGES), not heard:
-  `request.security` on the chart's own symbol at its own or a higher timeframe, built from the chart's
-  bars. Checked against three local TradingView captures (BTCUSD 4h and 1h, AEP daily). To hear: a
-  script plotting the daily close on a 4h chart, live, crossing midnight UTC. Unverified: `gaps_on` on
-  live bars; `barstate.*` inside a request (the second runner never has `islast`). Known: live, a week
-  or month ending before a market holiday is only closed when the next starts (no holiday calendar
-  in the request's time check); the app passes no session or exchange time zone
-  (`PineIndicatorProvider.BuildOptions`), so on an intraday stock chart `240` bars count from
-  midnight UTC, not the 09:30 open, and a `D`, `W` or `M` bar's `time` is midnight UTC (daily charts
-  are right: they take the first bar's own time). Part 2 is done in tests (2026-12-25, see CHANGES),
-  not heard: `ticker.*` ids spelled as TradingView spells them, and Heikin Ashi requests on the
-  chart's symbol (checked against a local capture). To hear: a Heikin Ashi strategy that asks for
-  `ticker.heikinashi(syminfo.tickerid)`. Part 3 is done in tests (2026-12-25, see CHANGES), not
-  heard: `request.security_lower_tf` and lower-timeframe `request.security` on the chart's symbol,
-  14 of 14 plots against a local capture. To hear: a script reading the 5-minute closes inside each
-  hour on a 1-hour chart, first while the bars load (empty), then after (recalculated). Requests
-  inside functions and same-timeframe requests inside an `if` are now worked out on every bar, as
-  TradingView does (2026-12-25, checked against a local capture, see CHANGES). Left for part 3: a
-  request in a function that has never run starts when it first runs (TradingView's start is not
-  checked); strategies and backtests have no lower bars (they stop with a sentence); lower bars
-  on a Heikin Ashi chart are plain candles; one 5,000-bar fetch, so a long chart's early bars get
-  `na`. Left: other symbols, being built (Cody, 2026-12-26: the chart's venue first, then any
-  connected venue that lists the symbol, ask only if none does; say which venue answered;
-  `currency_rate` from a pair on those venues). Defaults chosen, to confirm with Cody: "connected" is
-  a venue set up to give bars (so keyless public crypto venues count); a prefix that names a connected
-  venue (`COINBASE:`, `BINANCE:`) goes to that venue, as premium scripts compare two venues; USD and
-  USDT are different currencies; `.P` looks in futures. Part 0 done (2026-12-26, see CHANGES):
-  `syminfo.currency` and `basecurrency` are known on a chart, and `currency.NONE` runs. Part 1 done (2026-12-26): the venue lookup. Part 2 done
-  in tests (2026-12-26, see CHANGES), not heard: `request.security` and `security_lower_tf` read
-  another symbol's bars from the venue found, matched to the chart by time. To hear: on a MEXC
-  BTCUSDT 1-hour chart, a script plotting `request.security("ETHUSDT", "D", close)`: `na` at first,
-  then values once the chart is calculated again. Part 3 done in tests (2026-12-26), not heard: the
-  focused chart says once which venue answered ("Compare reads ETHUSDT from Binance."), other tabs
-  write it to the Journal; to hear, the same script: the sentence once the values arrive. A background tab's reads
-  are said on the switch to it, as "Earlier, ..." (2026-12-26, see CHANGES), not heard. To hear: put
-  the same script on a second tab, switch away before it loads, wait, switch back. Left from part 3:
-  a readout or key to hear them again; the reads are forgotten once the sentence is sent, not once
-  it is heard (speech gives no word back), so switching away before it plays loses it (the
-  accessibility lead asked for "once heard"). Parts 4 and 5 done
-  in tests (2026-12-26, see CHANGES), not heard: `currency=` converts at the previous day's close of a
-  pair found like any symbol, and `request.currency_rate` gives the rate; not compared with
-  TradingView's numbers (different sources). To hear: a script plotting
-  `request.currency_rate("USDT", "EUR")` on a MEXC chart says which venue gave the pair. Part 6 done
-  in tests (2026-12-26), not heard: Check says "reads 2 other symbols, converts to EUR, listed under
-  Other symbols and rates" and the result lists them; to hear, Check a script that reads ETHUSDT.
-  Left from part 6: a symbol chosen by an input is listed as the input's default only. Left from part
-  2: a found venue is kept for the session; strategies and backtests stop on another symbol; a
-  stock's bars are matched in UTC. Then Renko, Kagi, Line Break and Point and Figure requests,
-  `calc_bars_count`. Daily, weekly and monthly requests now reach back before the chart's first
-  bar, as TradingView's do (2026-12-25, checked against local captures, see CHANGES); intraday
-  higher timeframes start at the chart on TradingView too. Left from it: strategies and backtests
-  are not given the venue's bars, so their daily requests still start at the chart; the fetch
-  reaches back 5,000 bars; a chart starting part way through a day is checked only on a capture
-  with its first hours dropped, and `gaps_on` there is not checked.
-- [ ] **Pine Script import: THE NEXT STAGE** (Cody, 2026-12-20: "fully and properly", by copy and
-  paste from TradingView). The plan is `docs/PINE_SCRIPT_DESIGN.md`: a Pine interpreter in Core (not
-  a translation to C#), TradingView's bar-by-bar and rollback model, each script a first-class
-  indicator (heard like a built-in), TradingView's own values as the test, unsupported things
-  refused by name. 13 phases; the first release line is after phase 7. Question 1 is answered: Cody
-  cannot use TradingView with a screen reader, so Claude captures TradingView's values from the
-  chart's memory on a spare free account (proven 2026-12-21, see CHANGES). Questions 2 to 7 go with
-  the plan's recommendations until Cody says otherwise. **Phase 0 done 2026-12-21** (plan, "Phase 0
-  result"): `StrategyLab pine-bank`, 30 local cases (15 new indicators on AEP 1D and BTCUSD 4h),
-  PineTS 99 of 113 plots; captured cases stay local (TradingView's data). **Phase 1 done 2026-12-21**
-  (plan, "Phase 1 result"): the parser in `Core/PineScript/Syntax/`, 241 of 243 local scripts parse,
-  no disagreement with pynescript; not wired to the app yet. **Phase 2 done 2026-12-21** (plan,
-  "Phase 2 result"): the binder in `Core/PineScript/Semantics/`, 64 error fixtures each checked on
-  TradingView's compiler, 237 of 243 local scripts bind clean and the other 4 are real errors.
-  **Phase 3 done 2026-12-21** (plan, "Phase 3 result"): the runtime in `Core/PineScript/Runtime/`,
-  161 of 161 TradingView probe lines match, rollback matches a plain history run, performance under
-  target; the bank's ATT engine matches 6 of 30 cases exactly and refuses the rest by name. Not wired
-  to the app yet. **Phase 4 done 2026-12-22** (plan, "Phase 4 result"): the
-  library (`ta`, `math`, `str`, `color`, `array`, `matrix`, `map`, time and sessions, `syminfo`,
-  `timeframe`, `barstate`); 37 of 37 local bank cases match TradingView (361 plots), 15 probe files
-  (439 lines) committed as fixtures, self-check 12 same and 3 explained; coverage in
-  `docs/PINE_COVERAGE.md`. **Phase 5 in progress (2026-12-22):** part A done (the runtime records
-  every output, checked against 5 TradingView probes; plan, "Phase 5 part A result"); part B1 done
-  (plan, "Phase 5, part B1 result": `PineIndicatorProvider` draws imported indicators through the
-  runtime registry and all four consumers, with per-bar colours, fills, backgrounds, bar colours,
-  script candles and OHLC bars, stopped-state speech, restored-workspace combined notices and a
-  script-panel dev hook); part B2 done and reviewed (plan, "Phase 5, part B2 review result": gates
-  measured per chart, user choice saved, busy markers narrate-off, theme-aware Painted, tint brake,
-  detail key in the script's format, stop dates with the clock, dev hook speaks every outcome once;
-  48 sabotages, all red once one missing test was added). **Phase 5 done in tests, not heard.** B2 itself: (spoken names, Pine colour
-  names and the noise gate, bar-close colour clauses and brake, arrowing, markers and emoji setting,
-  overlay and sub-pane hlines, fills, script candles, the Properties checkboxes and the headless
-  skip notice; 18 sabotages red; filtered suite 4637 tests, 4636 passed plus the known flaky brick test). **Phase 6 part A and part B done 2026-12-22** (plan, "Phase 6 result"): every `input.*` is offered as parameter metadata, and the Inputs tab in Properties is built with validation, reset, grouping, inline rows, opacity and the recalculate announcement; 45 new bUnit cases and 17 sabotages red; the accessibility lead signed it off after four fixes (made, 6 tests, 9 sabotages red). **Remaining for phase 6: Cody hearing it.** Unverified: an input whose default is `na` gets 0 as its metadata default; a bad hex in the colour field is not counted by `Validate()`; `StaleIndicatorOnAssetChangeTests.A_new_brick...` flakes about 1 in 6. **Phase 7 done in tests 2026-12-22** (plan, "Phase 7 result"): the Pine Script tab, Check report and F8 problems, Add with the Set inputs dialog, imported list, Edit/Save, Export, inline Delete keeping chart series not running, log view, "(not running)" text and Go bar PINE are built; 25 sabotages red. Reviewed the same day: Escape closed the whole panel from the log or an armed Delete, F8 ignored a caret moved to the top, the source field could show text that was not what Check and Save used, plus the accessibility lead's colour, focus and speech findings; all fixed, 9 tests, 18 sabotages, all red. **Remaining for phase 7: Cody pasting an indicator and hearing it, a restart check, and the native Mac app.** Deferred from the review: the log does not say when its 500 cap dropped older entries, and redraws the whole table on every change (a chatty live script churns the screen reader's view); closing the panel loses a pasted, unadded script; Edit source on another script drops unsaved text silently; F8 on a Mac laptop may need Fn; a problem at line 1 column 1 is unreachable with F8; the never-shown "Left out" list; Properties' tabs still use fixed #0078d4 (about 3:1 on the default dialog) and #222/#fff fields. Left from part A: plotcandle/plotbar wick and border colours from the first bar only;
-  TradingView's `math.sin` one-ulp difference (one o1 colour). Left from part B1: fill na bands leave gaps;
-  `force_overlay` not mapped (marker top/bottom now sit at the pane edges, and per-plot format and
-  precision are read, since the B2 review). A full recalculation re-runs a stopped script (budget stops may pass the second time; decision 7
-  says stopped scripts stay stopped); only the first price-pane `barcolor` is drawn (TradingView's rule
-  for several or sub-pane `barcolor` calls not captured); live ticks copy whole arrays. Cody took every recommendation 2026-12-22, for questions 1 to 16 and the 10 from the accessibility review (plan, "Open questions for Cody"); still to hear them, and to make a full recalculation leave a stopped script stopped (review decision 7). Left from phase 4: 18
-  `color.from_gradient` values a third of the way along are one lower on TradingView (rounding not
-  found); `ta.lowest` not captured on its own; non-symmetric `matrix.eigenvalues`/`eigenvectors` not
-  captured; US stock early closes only from the captured dates (2019, 2021 onward), not an exchange
-  calendar; unscheduled closures in `time("W")`/`time("M")`; `array.slice` copies rather than views;
-  `matrix.sort` ignores object fields; where a chart gets `syminfo.type`, `currency`, `timezone`,
-  `session`, `mintick` and `pointvalue` (providers give only the symbol, provider and display name;
-  phase 5 decides). Left from phase 3: the binder misses two
-  compile errors TradingView gives (a literal `== na`, a literal division by zero); removing from a
-  map rebuilds its index (slow for large maps); unconfirmed choices (error wording and codes, the
-  step budget's unit, wall-clock time budgets, 1 and 1.0 as one map key, `map.keys` and `map.values`
-  returning new arrays) are listed in the plan's result. Left from phase 2: `simple` on a user-type parameter is not
-  rejected (TradingView says "use series"); v5 duplicate-argument warnings not reported.
-  Left from phase 1: `b = (` at a line end before a new statement loses that statement; pynescript's 2
-  timeouts not compared; a column-0 named argument inside parentheses not confirmed on TradingView.
-  Left from phase 0: the three PineTS-miss cases the plan names (MFI, ADX, Supertrend's
-  first bars) are not captured yet; real community scripts; a second US stock with early closes;
-  confirm the `ta.cci` zero-deviation rule. Sources evaluated 2026-12-21 (plan, "Sources and
-  existing engines"): direction unchanged (own C# runtime); PineTS joins phase 0 as a development-only
-  second reference; pynescript's LGPL grammar is the parser's spec. Not yet tried: PineTS's
-  live-update path.
-- [x] **The Pine transpiler's formulas are not TradingView's** (read from the C# it emits, not run,
-  2026-12-20): RSI with a plain average instead of Wilder's, ATR with a simple average instead of
-  `ta.rma`, every input cast to a whole number, MACD, Bollinger Bands and Stochastic keep only their
-  first line. Resolved 2026-12-22 in phase 7 (D8): the regex transpiler is removed, so the Transpile
-  path and these formula defects are gone.
+- [ ] **Pine phase 9, requests.** Built in tests, in parts 0 to 6 (CHANGES), not heard: `request.security` and
+  `request.security_lower_tf` on the chart's own symbol (own or higher timeframe, checked against local
+  TradingView captures), `ticker.*` ids and Heikin Ashi requests, other symbols (the chart's venue first, then
+  any connected venue that lists the symbol; the venue that answered is said), `currency=` and
+  `request.currency_rate`, and Check's "reads 2 other symbols, converts to EUR, listed under Other symbols and
+  rates". To hear: a script plotting the daily close on a 4h chart, live, crossing midnight UTC; a Heikin Ashi
+  strategy asking for `ticker.heikinashi(syminfo.tickerid)`; a script reading the 5-minute closes inside each
+  hour on a 1-hour chart (empty while the bars load, then recalculated); on a MEXC BTCUSDT 1-hour chart a
+  script plotting `request.security("ETHUSDT", "D", close)` (`na` at first, then values, and the focused chart
+  says once "Compare reads ETHUSDT from Binance."; other tabs write it to the Journal); the same script on a
+  second tab, switched away before it loads, then back ("Earlier, ... read"); `request.currency_rate("USDT",
+  "EUR")` on a MEXC chart says which venue gave the pair; Check on a script that reads ETHUSDT.
+  - Unverified: `gaps_on` on live bars; `barstate.*` inside a request (the second runner never has `islast`);
+    `currency=` conversion against TradingView's numbers (different sources).
+  - Defaults chosen, to confirm with Cody: "connected" is a venue set up to give bars (so keyless public crypto
+    venues count); a prefix that names a connected venue (`COINBASE:`, `BINANCE:`) goes to that venue, as
+    premium scripts compare two venues; USD and USDT are different currencies; `.P` looks in futures.
+  - Known: live, a week or month ending before a market holiday is only closed when the next starts (no
+    holiday calendar); the app passes no session or exchange time zone (`PineIndicatorProvider.BuildOptions`),
+    so on an intraday stock chart `240` bars count from midnight UTC, not the 09:30 open, and a `D`, `W` or `M`
+    bar's `time` is midnight UTC (daily charts are right); a request in a function that has never run starts
+    when it first runs (TradingView's start is not checked); one 5,000-bar fetch, so a long chart's early bars
+    get `na`; lower bars on a Heikin Ashi chart are plain candles; a found venue is kept for the session; a
+    stock's bars are matched in UTC; a symbol chosen by an input is listed as the input's default only; a
+    chart starting part way through a day is checked only on a capture with its first hours dropped.
+  - Strategies and backtests are not given the venue's bars: their daily requests start at the chart, they have
+    no lower bars (they stop with a sentence), and they stop on another symbol.
+  - A background tab's reads are forgotten once the sentence is sent, not once it is heard (speech gives no
+    word back), so switching away before it plays loses it; the accessibility lead asked for "once heard". No
+    readout or key to hear them again.
+  - Not built: Renko, Kagi, Line Break and Point and Figure requests, `calc_bars_count`.
+- [ ] **Pine Script import** (Cody, 2026-12-20: "fully and properly", by copy and paste from TradingView). Plan:
+  `docs/PINE_SCRIPT_DESIGN.md` (a Pine interpreter in Core, TradingView's bar-by-bar and rollback model, each
+  script a first-class indicator, TradingView's own values as the test, unsupported things refused by name).
+  Phases 0 to 7 and the strategy, library, request, drawing, alert and statistics work above are built (CHANGES;
+  coverage in `docs/PINE_COVERAGE.md`); Cody cannot use TradingView with a screen reader, so Claude captures
+  TradingView's values from the chart's memory on a spare free account (captured cases stay local, gitignored).
+  Left, by phase:
+  - Parser (phase 1): `b = (` at a line end before a new statement loses that statement; pynescript's 2
+    timeouts not compared; a column-0 named argument inside parentheses not confirmed on TradingView.
+  - Binder (phase 2): `simple` on a user-type parameter is not rejected (TradingView says "use series"); v5
+    duplicate-argument warnings not reported; the binder misses two compile errors TradingView gives (a
+    literal `== na`, a literal division by zero).
+  - Runtime and library (phases 3 and 4): `color.from_gradient` values a third of the way along are one lower on
+    TradingView (rounding not found); `ta.lowest` not captured on its own; non-symmetric `matrix.eigenvalues`
+    and `eigenvectors` not captured; US stock early closes only from the captured dates (2019, 2021 onward), not
+    an exchange calendar; unscheduled closures in `time("W")` and `time("M")`; `array.slice` copies rather than
+    views; `matrix.sort` ignores object fields; removing from a map rebuilds its index (slow for large maps);
+    unconfirmed choices (error wording and codes, the step budget's unit, wall-clock time budgets, 1 and 1.0 as
+    one map key, `map.keys` and `map.values` returning new arrays) are listed in the plan's results.
+  - Drawing the output (phase 5): fill `na` bands leave gaps; `force_overlay` not mapped (marker top and bottom
+    sit at the pane edges); a full recalculation re-runs a stopped script (budget stops may pass the second
+    time; decision 7 says stopped scripts stay stopped); only the first price-pane `barcolor` is drawn
+    (TradingView's rule for several or sub-pane `barcolor` calls not captured); live ticks copy whole arrays.
+  - Phase 0: the three PineTS-miss cases (MFI, ADX, Supertrend's first bars) are not captured yet; real
+    community scripts; a second US stock with early closes; confirm the `ta.cci` zero-deviation rule; PineTS's
+    live-update path not tried.
 - [ ] **Custom C# scripts may compute nothing after a restart** (inferred 2026-12-20, not seen at
   runtime): the only caller of `CompileIndicatorAsync` is the script panel's Compile button
   (`CustomScriptsModal.razor:372`), and nothing compiles enabled scripts at startup, so a saved custom
@@ -812,7 +516,6 @@ needed: Cody said not to worry about custom scripts on the website.
   included.
 - [ ] **Profiles**: the buying/selling split is by bar direction; true delta needs lower-timeframe or
   tick data.
-- [x] **Website, at the next release (Strategy Lab, Cody 2026-11-26: "keep it in repository and ...
 - Not picked for now (Cody, 2026-11-18): several charts on one screen with a linked crosshair;
   extended-hours sessions. Declined (2026-11-20): a "Restore from yesterday" button (the daily copies
   exist; going back is a hand copy). Deferred (2026-10-22, again 2026-11-16): Heatmap and Profile
@@ -918,20 +621,8 @@ shapes are in the archive (the 2026-11-21 block at its end).
 - Volume bars stay coloured by the market's own candle on Heikin-Ashi charts (Cody 2026-11-26: "if no
   other platform does it, don't implement it"). The order book is now fetched only with a heatmap on
   (2ccfc65a).
-- [x] **The .NET runtime in the downloads** (fixed 2026-11-28, ships in the next release). 2.16.0's
-  WebHost zips carried runtime 10.0.11 and the Mac app 10.0.0, older than the Brotli decoder fix in
-  10.0.14 (GHSA-p3jp-9v83-76w9) and 10.0.15's other security fixes. They now carry
-  `ShippedRuntimeVersion` from `Directory.Build.props` (10.0.15), and the release job refuses any
-  other. Proven on a build-only release run (46165186221, all seven downloads): every runtime file in
-  the WebHost zips and the Mac app is 10.0.15. The SDK did not move, so rzc is as before.
-  Caveats: the NuGet packages the app references keep their own versions (MAUI's Blazor WebView
-  10.0.0, Microsoft.Extensions 10.0.5 and others); the Windows app is not part of this, it runs on
-  the user's installed .NET 10 Desktop Runtime, and its runtimeconfig still accepts 10.0.0.
 - [ ] **Raise `ShippedRuntimeVersion` before each release** to the newest 10.0.x patch
   (RELEASING.md says how). The release job warns when it is behind.
-- [x] **The Windows app requires the patched .NET** (Cody 2026-11-28: yes). Its runtimeconfig asks
-  for 10.0.15 or a later patch, its installer checks for that, and the release job refuses a build
-  that asks for less. Proven on build-only run 46169446615 (see CHANGES).
 - [ ] **Unsigned Windows setup and exe** (SmartScreen warns; signing needs a certificate). An upgrade
   empties `app\` (a Strategies drop-in put there by hand would go; the documented place is under
   `%LocalAppData%`).
@@ -1038,26 +729,6 @@ the 2026-10-17 answers are recorded as DONE in CHANGES); every NEXT list in the 
 2026-09-03 to 2026-09-24 (each repeated the one before it; the work was done, or is carried in the items
 above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
-### 2026-12-15 — Cipher at BTC turns: NO EDGE from hindsight; candidate and top-down stack FAILED pre-registered (`docs/CIPHER_TURNS_FINDINGS.md`)
-- [x] The candidate (1h big red dot with 4h and daily money flow red) was pre-registered and tested 2026-12-15 with
-  Cody's top-down stack: failed on fresh BTC and ETH (`docs/CIPHER_TOPDOWN_FINDINGS.md`).
-- [x] CLOSED by Cody 2026-12-26 ("we're at the end of our road"; he reopens it if he wants). Was: his top-down stack starved as rules (7 BTC and 4 ETH shorts in eight years, no longs), because
-  "where the larger timeframe's cycle is" was read as "the 4h wave points the trade's way". If he can say what he
-  looks for on the larger wave when he takes a 1h green dot (4h wave low and turning? below 0?), that is a new
-  pre-registration. Otherwise leave it: everything that did fire was null.
-
-### 2026-10-30 — the parent strategy: RUN ONCE, NO EDGE (`docs/PARENT_STRATEGY_FINDINGS.md`; merged 2026-12-13)
-- [x] CLOSED by Cody 2026-12-26 (he reopens it if he wants). Was: the pre-registered vote of 13 readings on 1- and 5-minute bars lost after costs in all 12
-  cells and on every held-out asset (gross about 0 R a trade). A new pre-registration on a higher timeframe
-  (1h/4h/daily), or with the trend readings only (the only votes better than random)? Or leave it closed? Nothing
-  built in the app.
-
-### 2026-10-18 — Cosasverdes ("Tim") live-stream calls: CLOSED by Cody 2026-12-26, not finished (material merged 2026-12-13)
-- [x] CLOSED by Cody 2026-12-26 (he reopens it if he wants). It would have needed: score the video calls, fold the frame and video readings
-  into `Corpus/rules/cosasverdes.md`, write up the method and the result. Provisional and not re-verified: 320 hits
-  of 687 scored stream calls, p about 0.09, not distinguishable from the base rate. Frames and downloads are in
-  `strategy-lab-data/tim-work-paused-2026-10-18/`. Do not fetch more from YouTube (bot checks).
-
 ### 2026-10-21 — the hand-drawn trend line study, and text label placement fixed; ...
 - [ ] Cody to look at text labels in the app: one on the newest bar, two on one bar, a long one. (archive 1459)
 - [ ] A label's text in a script no installed font covers (Japanese on this machine) still shows (archive 1461)
@@ -1150,7 +821,6 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
 ### Hosted deployment — notes back from the server (2026-08-24) (status unclear, check)
 - [ ] `AudioEngine.RingBuffer<T>.Enqueue` is single-producer and now has FOUR producers (note §5b). (archive 11820)
-- [ ] Process, not code: tell the server before the SDK band moves (note §4). `global.json` pins (archive 11857)
 - [ ] Run the integration suite a second time under a non-empty `PathBase` (note §3). Re-checked (archive 11955)
 
 ### Money path, batch two — follow-ups filed 2026-08-24 (status unclear, check)
@@ -1288,7 +958,6 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 
 ### Open (status unclear, check)
 - [ ] A script strategy cannot reach the host services a script strategy might want. Filed out (archive 17032)
-- [x] Pine dialect fidelity was not assessed. `Core/PineScript/PineTranspiler.cs` (649 lines) (archive 17132). Closed 2026-12-22: the transpiler is removed (Pine design D8); Pine now runs through the parser, binder and runtime in `Core/PineScript/`, checked against TradingView captures (`docs/PINE_COVERAGE.md`).
 
 ### Still open from the patch's own list (status unclear, check)
 - [ ] The impossible tab. Nothing validates a symbol/provider pair on workspace restore — (archive 17279)
@@ -1639,4 +1308,3 @@ above or below); and all `[x]` items, finished audit write-ups and phase plans.
 Everything else is in `docs/archive/TODO_HISTORY.md`: the 2026-08 audits (A1, A2, A3, B1, B2), the 2026-09
 START HERE passes, the health-assessment write-ups, the phase plans from March and April 2026, and the old
 release sections. Open `docs/CHANGES.md` for what shipped.
-

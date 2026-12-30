@@ -50,11 +50,9 @@ silently.
 ## Documentation is part of the change, not part of the release
 
 **Update the docs with every set of fixes, not once at tag time.** Standing rule, Cody,
-2026-09-04 — and the reason it is written down is that this repo broke it: `CHANGES.md` had
-never been given a `## [2.5.0]` header and **eighteen behaviour-changing commits carried no
-changelog entry at all**, because each session had written itself up in `docs/TODO.md`'s
-START HERE block instead. **A START HERE block is not a changelog entry, and writing the
-first one makes it feel as though the second has been written.**
+2026-09-04. The repo once broke it: eighteen behaviour-changing commits carried no changelog
+entry, because each session had written itself up in `docs/TODO.md`'s START HERE block instead.
+**A START HERE block is not a changelog entry.**
 
 Four files, four different jobs:
 
@@ -66,9 +64,8 @@ Four files, four different jobs:
 | `README.md` | What the terminal is and how to get started | Someone who has never seen it |
 
 An item moves TODO → CHANGES when it lands, carrying any caveat with it — under a `## [Unreleased]`
-heading at the top of CHANGES, so the tag's own section never quietly grows after the tag (that is
-how the 2.6.0 heading came to promise five things the 2.6.0 binaries did not have). At cut time the
-Unreleased heading is renamed to the version and date. `WHATSNEW.md` is
+heading at the top of CHANGES, so the tag's own section never quietly grows after the tag. At cut
+time the Unreleased heading is renamed to the version and date. `WHATSNEW.md` is
 the current release's story, drawn from the CHANGES entries since the last tag; history stays
 in CHANGES. The technical reference is `docs/README.md`, and the root `README.md` is the
 GitHub front page — general reader, no build numbers in it that can drift.
@@ -117,27 +114,19 @@ git push origin v1.0.0
 The push triggers the workflow. When all jobs finish, the release appears at
 `https://github.com/churst90/accessible-trade-terminal/releases`.
 
-## Dry run / first-time validation
+## Trial run
 
-The WebHost jobs are robust. The two MAUI jobs depend on the `maui` workload and
-on publish-output paths that can shift between SDK versions — validate them with
-a throwaway pre-release tag before the first real release:
-
-```bash
-gh workflow run release.yml -f tag=v0.0.1-test
-# ...or push a real tag: git tag v0.0.1-test && git push origin v0.0.1-test
-```
-
-To build and check every download without publishing anything (no tag, nothing on the releases
-page), run it on a branch with `publish` off; the assets stay as the run's artifacts for 7 days:
+The two MAUI jobs depend on the `maui` workload and on publish-output paths that can shift
+between SDK versions, so after an SDK or workload change try them before tagging. To build and
+check every download without publishing anything (no tag, nothing on the releases page), run
+the workflow on a branch with `publish` off; the assets stay as the run's artifacts for 7 days:
 
 ```bash
 gh workflow run release.yml --ref <branch> -f tag=v2.16.1-rc1 -f publish=false
 ```
 
-Watch it with `gh run watch`. If a MAUI job fails on the "Locate + zip" step,
-the publish succeeded but the artifact path differs — adjust the glob in that
-step and re-run.
+Watch it with `gh run watch`. If a MAUI job fails on the "Locate + zip" step, the publish
+succeeded but the artifact path differs: adjust the glob in that step and re-run.
 
 ## Known limitations
 

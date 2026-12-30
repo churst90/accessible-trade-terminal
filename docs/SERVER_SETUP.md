@@ -1,38 +1,45 @@
 # Server setup & deployment (WebHost)
 
-How to build, configure, and run the `AccessibleTrader.WebHost` on a Linux server. The
-desktop/MAUI heads are not covered here — this is the browser/server side only.
+How to build, configure and run the `AccessibleTrader.WebHost` on a Linux server. The
+desktop/MAUI heads are not covered here: this is the browser and server side only. Paths,
+user names and ports below are examples; use your own.
 
-## The three run modes
+## The two run modes
 
-The same binary serves two modes, selected by flags/config:
+The same binary serves two modes, selected by flags or config:
 
 | Mode | Flag | Who | Path base | Auth | Persistence |
 |---|---|---|---|---|---|
 | **Local** | (none) | one user on their own machine | `/` | none | local single dir |
 | **Hosted** | `--accounts` | signed-in users, and guests when `Accounts__Guests=true` | `/terminal/` | Identity login | per-user (and per-guest) under the data root |
 
-Without `--accounts` it is the plain single-user local app. A public site can run only the
-hosted head, with guests on, at `/terminal/`. The old `--demo` mode was removed on 2026-12-26: `--demo` and `Demo__Enabled` are ignored
-(they change nothing), so an old service unit still starts, as Local or Hosted. A first visit in
-either mode opens Crypto, Bitstamp, BTC/USDT, 1d, loaded.
+Without `--accounts` it is the plain single-user local app. A public site runs the hosted head,
+with guests on, at `/terminal/`. The old `--demo` mode is gone: `--demo` and `Demo__Enabled` are
+ignored, so an old service unit still starts, as Local or Hosted. A first visit in either mode
+opens Crypto, Bitstamp, BTC/USDT, 1d, loaded.
 
 **Guests (hosted).** Off unless `Accounts__Guests=true`, so a self-hosted server that turned
 accounts on stays login-only after an upgrade. With it on, a visitor who is not signed in gets
 the same chart as an account, keyed by a browser-session cookie (`att.guest`, 32 hex digits,
 HttpOnly, no expiry), with data under `{Accounts__DataRoot}/guests/{id}`, outside `users/`, so
 the leaderboard and account tools never see it. Guests cannot set up email, Telegram or webhook
-delivery and cannot import data files. Each guest gets one browser tab (the
-newest wins; the older tab stops and offers a reload), at most two chart tabs, and at most
-`Accounts__MaxGuestsPerAddress` guests (default 3) per network address (an IPv4 address, or an IPv6 /64).
-A guest past that limit is sent to `account/login?network=1`. `Accounts__MaxGuests` is only an
-emergency cap on all guests together, off by default (0); a new guest past it is sent to
-`account/login?full=1`. Signing in always works. The address is the client address your reverse proxy
-passes in `X-Forwarded-For` (see the forwarded-headers note under the reverse proxy section: Kestrel is on loopback
-and the proxy appends the real peer address last, which is the one the app takes). A guest who came in on a live shared chart's link (`/s/<link>`) takes no place;
-each share's 200 viewers bound those instead. A sweeper clears a guest folder every 15 minutes once no tab is open and nothing
-has been written, or no tab closed, for `Accounts__GuestIdleHours` (default 2), and drops the
-guest's paper account from memory.
+delivery and cannot import data files.
+
+Guest limits (2.22.0):
+
+- One browser tab per guest: the newest wins, and the older tab stops and offers a reload.
+- At most two chart tabs per guest.
+- At most `Accounts__MaxGuestsPerAddress` guests (default 3) per network address (an IPv4 address,
+  or an IPv6 /64). A guest past that limit is sent to `account/login?network=1`.
+- `Accounts__MaxGuests` is only an emergency cap on all guests together, off by default (0); a new
+  guest past it is sent to `account/login?full=1`. Signing in always works.
+- The address is the client address your reverse proxy passes in `X-Forwarded-For`. Kestrel is on
+  loopback and the proxy appends the real peer address last, which is the one the app takes.
+- A guest who came in on a live shared chart's link (`/s/<link>`) takes no place; each share's 200
+  viewers bound those instead.
+- A sweeper clears a guest folder every 15 minutes once no tab is open and nothing has been written,
+  or no tab closed, for `Accounts__GuestIdleHours` (default 2), and drops the guest's paper account
+  from memory.
 
 The path base follows the mode. A `PathBase` configuration value (`PathBase=/anything`,
 env `PathBase`) overrides it in any mode; it exists so the browser test harness can run the
@@ -46,16 +53,22 @@ the browser closed (see the User Manual). Both are gated to `HostMode.Full` and
 are **never** active under `--accounts` — a hosted server has no
 local user at the box and stays headless.
 
-**Hosted mode: alerts while away** (since 2026-12-29). A hosted server runs its own alert
-monitor (`HostedAlertMonitor`, `DemoPolicy.AllowHostedAlertsWhileAway`) for signed-in accounts
-whose email address is confirmed, and emails what fires through the account relay (the same
-`IAccountEmailSender` as sign-up mail; with no relay set up nothing is emailed). Settings:
+**Hosted mode: alerts and paper orders while away.** A hosted server runs its own alert monitor
+(`HostedAlertMonitor`) for signed-in accounts whose email address is confirmed (sign-up asks for the
+confirmation; sign-in never waits for it). It emails what fires through the account relay, the same one
+as sign-up mail; with no relay set up nothing is emailed. Settings: `AlertEmail__PerDay`,
+`HostedAlerts__TwelveDataPerDay` and `Accounts__PublicBaseUrl` in the table below.
 
-| Key | Default | What it does |
-|---|---|---|
-| `AlertEmail:PerDay` | 10 | Alert emails per account per UTC day. Everything one check finds is one email. Liquidations are always sent. |
-| `HostedAlerts:TwelveDataPerDay` | 200 | Twelve Data requests the alert monitor may spend a day, inside the server's one Twelve Data budget. `0` stops stock alerts while away. |
-| `Accounts:PublicBaseUrl` | the project's own hosted address (set yours) | The address put in emailed links (confirmation, stop this alert). |
+Since 2.22.0 every signed-in account's resting paper orders (limit, stop loss, take profit, trailing
+stop) also fill while no tab is open, whatever the alert settings say, and across a server restart.
+Only the email about a fill needs a confirmed address and the account's email setting. Guests are unchanged: their paper account lasts the visit.
+
+**Hosted mode: shared charts and remote assistance** (2.22.0). Built in, with no settings of their own:
+a signed-in account with a display name and a confirmed email address shares a chart as a read-only
+link (`/terminal/s/<link>`), and a person can let one helper drive their tabs with them. The limits
+are fixed in the code: 20 live shares per owner, 200 viewers per share. They need `--accounts` and
+the proxy rules in *Shared charts: the access log and takedown* below. `SHARED_CHARTS_DESIGN.md` has
+the design.
 
 ## Prerequisites
 
@@ -103,8 +116,7 @@ curl -sf http://127.0.0.1:<port>/terminal/_framework/blazor.web.js   # must be 2
 **HTTP 200 on every page does not prove a deploy.** A `WinExe` build serves the app shell
 happily and never boots a circuit, so the pages render blank. The list below is what
 "it deployed fine" actually means; a deploy that answers 200 everywhere and fails any of
-these is a **failed** deploy, not a partial one. Kept here so the repo carries the criteria
-rather than only the deployment box knowing them.
+these is a **failed** deploy, not a partial one. Run them after every deploy.
 
 ```
 endpoints.json size                  ~107,800   (~93,700 = a WinExe build, will not boot)
@@ -116,7 +128,7 @@ endpoints.json size                  ~107,800   (~93,700 = a WinExe build, will 
 manifest identical in each deployed copy  md5sum matches
 systemctl NRestarts                  0
 journalctl -p err since deploy       empty
-browser harness                      128/128
+browser harness                      every test passes
 ```
 
 **`/healthz/deep`**, asked on the server itself, is the operator's one-screen check (a 404
@@ -155,10 +167,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \
 ```
 
 **Plugin trust lines differ by head, and that is normal.** The terminal loads plugins at boot
-and logs its 33 "matches trusted hash" lines within a second. A hosted server loads them **lazily, on
-the first chart request**, so it logs none until a visitor arrives — historically anywhere from
-27 minutes to 8 hours after a restart. Reading zero on a hosted server just after a restart is not a
-trust failure. The check that holds immediately is that the manifest is byte-identical
+and logs one "matches trusted hash" line per plugin within a second. A hosted server loads them
+**lazily, on the first chart request**, so it logs none until a visitor arrives, which can be hours
+after a restart. Reading zero on a hosted server just after a restart is not a trust failure. The check that holds immediately is that the manifest is byte-identical
 everywhere you deployed it:
 
 ```bash
@@ -189,10 +200,10 @@ until it is fixed.
 | `Kestrel__Endpoints__Http__Url` | all | bind address, e.g. `http://127.0.0.1:<port>` (behind a reverse proxy) |
 | `ASPNETCORE_ENVIRONMENT` | all | `Production` for deploys |
 | `Accounts__Enabled` | hosted | `true` (equivalent to `--accounts`) |
-| `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The three run modes*). Default `false`. |
+| `Accounts__Guests` | hosted (optional) | `true` lets visitors who are not signed in use the chart as guests (see *The two run modes*). Default `false`. |
 | `Accounts__MaxGuests` | hosted (optional) | emergency cap on all guests together; a new guest past it is sent to sign in. Default `0` (off). |
 | `Accounts__MaxGuestsPerAddress` | hosted (optional) | most guests from one network address (IPv4 address or IPv6 /64); a new guest past it is sent to sign in with its own reason. Default `3`. |
-| `Sso__TerminalSecret` | hosted (optional) | optional single sign-on with an external account site: a base64 secret shared with that site. Unset = the terminal's own sign-in pages. A value that is not valid base64 stops the server starting. `Sso__LoginUrl`, `Sso__RegisterUrl`, `Sso__LogoutUrl`, `Sso__AccountUrl`, `Sso__TerminalUrl` and `Sso__Issuer` point the terminal at that site's pages. Keep it in the env file, never in git. |
+| `Sso__TerminalSecret` | hosted (optional) | optional single sign-on with an external account site: a base64 secret shared with that site. Unset = the terminal's own sign-in pages. A value that is not valid base64 stops the server starting. `Sso__LoginUrl`, `Sso__RegisterUrl`, `Sso__LogoutUrl`, `Sso__AccountUrl`, `Sso__DeleteUrl`, `Sso__TerminalUrl` and `Sso__Issuer` point the terminal at that site's pages; the built-in defaults name the project's own site, so set every one you use. Keep it in the env file, never in git. |
 | `Accounts__GuestIdleHours` | hosted (optional) | hours a closed guest's folder is kept before the sweeper clears it. Default `2`. |
 | `HostedData__TwelveDataPerMinute` | hosted (optional) | Twelve Data chart fetches a minute for the whole server, shared by every visitor (the hosted head shares one copy of each chart and refreshes the most-viewed ones itself). Default `8`, the basic plan; raise it with the plan. |
 | `Hosted__LiveSettingsFile` | hosted (optional) | a JSON file read again whenever it changes, for the `Pine` settings below without a restart, e.g. `/etc/accessible-trader-terminal.live.json` holding `{ "Pine": { "Enabled": true } }`. A broken file is skipped (every setting in it at its default) and the journal says so. |
@@ -207,7 +218,7 @@ until it is fixed.
 | `Markets__EiaKey` | hosted (optional) | the US Energy Information Administration's API key, for the oil prices on the big picture. Without it oil is left out and the rest is fetched as usual. Never logged. |
 | `Markets__StocksEveryMinutes` | hosted (optional) | how often the stocks and indices pages' prices are fetched from Twelve Data (with `TWELVEDATA_APIKEY`), only while someone has read `/terminal/api/markets` in the last hour. Default `60`, never under `15`. Needs `Markets__Refresh`. |
 | `Launch__Disabled` | all | `true` (equivalent to `--no-launch`): do not open a browser at start. A server has none to open. |
-| `PathBase` | all (optional) | overrides the mode's path base; see *The three run modes* above |
+| `PathBase` | all (optional) | overrides the mode's path base; see *The two run modes* above |
 | `Accounts__DataRoot` | hosted | where per-user data + `auth.db` + `dp-keys` live, e.g. `/var/lib/accessible-trader-terminal` |
 | `Leaderboard__OutputPath` | hosted (optional) | where the public leaderboard JSON is written. Default `{Accounts__DataRoot}/public/leaderboard.json`; on a real server point it outside the data root — see *Public leaderboard file* below. |
 | `TWELVEDATA_APIKEY` | hosted | server-side stock/forex market-data key (read-only; never a trading credential). Falls back to `DEMO_TWELVEDATA_APIKEY`. |
@@ -227,11 +238,11 @@ until it is fixed.
 | `ACCESSIBLETRADER_SECURITY_EVENT_PERSIST` | all (optional) | `0` or `false` keeps security events in memory only. Default: written to disk, per user (instance-wide when no user is signed in). |
 | `ACCESSIBLETRADER_SECURITY_EVENT_DIR` | all (optional) | one directory for every security event file instead of the per-user folders, for operators shipping them to a log collector |
 | `ACCESSIBLETRADER_ALLOW_UNVERIFIED_PLUGINS` | development only | `1` or `true` loads plugin DLLs that are not in `plugins_trusted.manifest`. Never set this on a server. |
+| `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS` | desktop/local only | `1` opts into running custom scripts when the OS sandbox primitive is missing (bwrap / sandbox-exec / AppContainer). Default: script execution is **refused** without the sandbox. Every launch under the override is recorded to the security event log. Never set this on a server. |
 | `XDG_DATA_HOME` / `XDG_CACHE_HOME` | optional | isolate a staging instance's state from a live one |
 
 Every setting the server reads must have a row here; `ServerSetupDocumentsEverySettingTests` fails the
 build when one is read and not listed.
-| `ACCESSIBLETRADER_ALLOW_UNSANDBOXED_SCRIPTS` | desktop/local only | `1` opts into running custom scripts when the OS sandbox primitive is missing (bwrap / sandbox-exec / AppContainer). Default: script execution is **refused** without the sandbox. Every launch under the override is recorded to the security event log. Never set this on a server. |
 
 Bitstamp crypto needs **no** key. Real broker keys are never held server-side (hosted is
 paper-only; the API-keys modal is gated off).
@@ -352,14 +363,9 @@ reset-links/     0600 files holding admin-minted password-reset URLs, swept afte
 `users/anon/` may appear empty in unauthenticated contexts — harmless (the app gates with
 `RequireAuthorization`, so anonymous requests can't persist anything).
 
-> Until 2026-08-27 that was **not** harmless: every authentication audit event is written
-> from a Razor Page, a Razor Page request is not a Blazor circuit, and `ICurrentUser` was
-> only ever populated by the circuit handler — so all users' sign-ins, failures, lockouts,
-> 2FA changes and password resets pooled into `users/anon/SecurityEvents/`, email
-> addresses and client IPs included, in a directory whose name says it holds no user data
-> (and which `HostedAlertMonitor` skips when pruning). If you have an `anon` directory
-> with a `SecurityEvents/` folder in it, that is the old pooled log: it is PII, it is not
-> attributable to any one account, and it can be deleted once you have read it.
+> An `anon/SecurityEvents/` folder is the old pooled log of builds before 2026-08-27: every
+> sign-in, failure and reset of every account, with email addresses and client IPs. It is personal
+> data, not attributable to one account, and can be deleted once read.
 
 > **Anything under `users/{id}/` is per-user by virtue of going through `IPlatformPathService`.**
 > A service that builds its own path from `Environment.GetFolderPath(LocalApplicationData)`
@@ -588,15 +594,13 @@ whether the send happened, or the throttle swallowed it. Without the email servi
 back to the original support-contact flow described below. Either way the request is logged
 as an `AuthPasswordResetRequested` security event with the client IP.
 
-**Where there is no email service, you are told rather than left to find it.** The request
-is pushed to the owner account's Web Push subscriptions — "Password reset requested:
-user@example.com asked for a reset link from 203.0.113.9. Run --reset-link …" — and written
-to the journal at **Warning**, which a log scrape can key on. The owner account is
-`Accounts__OwnerEmail`, falling back to `ACCOUNTS_SEED_EMAIL`; sign in as it once and enable
-push notifications in the terminal so the subscription exists. Two requests sat unread in
-the security-event file for ten days each before this existed; neither was real, and that
-was luck. The page still never looks up the account that was named, so nothing here leaks
-whether an address is registered.
+**Where there is no email service, the operator is told.** The request is pushed to the owner
+account's Web Push subscriptions ("Password reset requested: user@example.com asked for a reset
+link from 203.0.113.9. Run --reset-link …") and written to the journal at **Warning**, which a log
+scrape can key on. The owner account is `Accounts__OwnerEmail`, falling back to
+`ACCOUNTS_SEED_EMAIL`; sign in as it once and enable push notifications in the terminal so the
+subscription exists. The page still never looks up the account that was named, so nothing here
+leaks whether an address is registered.
 
 You can then mint a reset link out of band (still useful when mail is down or disabled):
 
@@ -625,9 +629,9 @@ same generic CLI output (no enumeration even at the console).
 
 ## Known limitations (current)
 
-- **No registration email confirmation** (`RequireConfirmedAccount=false`): anyone can
-  register any address. Transactional email now exists for password resets and email
-  changes, but registration does not yet send a confirmation.
+- **Sign-in does not wait for email confirmation** (`RequireConfirmedAccount=false`). Sign-up
+  sends a confirmation link, but an unconfirmed account can still sign in; only alert emails,
+  alert watching while away and sharing a chart wait for it.
 - **Per-user OHLCV cache** (first cut); a shared symbol-keyed connection pool is the
   documented efficiency optimisation (see `HOSTED_ACCOUNTS_STRATEGY.md`).
 
