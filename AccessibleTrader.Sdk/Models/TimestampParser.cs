@@ -55,7 +55,11 @@ namespace AccessibleTrader.Sdk.Models
                     : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
             if (timestampObj is DateTimeOffset dto) return dto.UtcDateTime;
 
-            string tsStr = timestampObj.ToString() ?? "";
+            // Invariant, not ToString(): a boxed double such as 1622505600.5 formats as
+            // "1622505600,5" under de-DE, which neither the fractional branch (it looks for '.')
+            // nor the integer branch could read, so the bar came back Invalid. Convert.ToString
+            // also honours IFormattable on a Newtonsoft JValue.
+            string tsStr = Convert.ToString(timestampObj, CultureInfo.InvariantCulture) ?? "";
             
             // Try ISO 8601 parsing first if it looks like a date string
             if (tsStr.Contains("T") || tsStr.Contains("-"))
@@ -78,7 +82,7 @@ namespace AccessibleTrader.Sdk.Models
             }
 
             // Fallback to Unix timestamp heuristic
-            if (long.TryParse(tsStr, out long ts))
+            if (long.TryParse(tsStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out long ts))
             {
                 // If it's less than 10,000,000,000 (Nov 20, 2286), it's highly likely seconds.
                 // Otherwise, it's milliseconds (or microseconds, but ms is the standard high-precision tier).

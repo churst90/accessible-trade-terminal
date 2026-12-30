@@ -4,6 +4,51 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### SDK audit fixes: seven defects an independent review showed, and the plugin guides corrected (not heard)
+
+Cody asked for a thorough review of the plugin SDK ahead of 2.22 (2026-12-29); a second model wrote one with a
+failing probe for each defect, every claim was checked again here, and Cody said to fix the bugs and the small
+items and leave the bigger ideas for the next release (they are in TODO). Each fix has a test that went red with
+the old code put back (27 failures across all seven, then green again).
+
+- **A timestamp given as a number with a fraction is read under any language setting.** Under German (and any
+  setting with a decimal comma) `TimestampParser` turned 1622505600.5 into the text "1622505600,5", could not
+  read it, and the bar had no date. `TimestampParserUnderDeDeTests`.
+- **The retry helper no longer repeats an error that comes out the same every time.** `RateLimiter` tried a bad
+  argument, an unsupported call, a missing key in a dictionary, a refused key and the like four times with
+  backoff before the user heard about it; those now fail at once. A venue refusal thrown as
+  `InvalidOperationException` is still retried on purpose, because Kraken's rate limit and "busy" answers arrive
+  that way and clear by waiting. `RateLimiterDeterministicErrorTests`.
+- **"401" or "403" in an error counts as a refused key only where it reads as a status.** Before, "HTTP 500:
+  position size 403 exceeds the venue limit" (or an order number with those digits in it) told the user to check
+  their key's permissions. Now the digits count at the start of the text, after "HTTP", "status" or "code", or in
+  brackets, and not when another digit follows (401.5, 403,000). The words "Unauthorized", "Forbidden",
+  "permission" and "invalid api key" still count anywhere. `ProviderResultStatusTextTests`.
+- **Two appends to the same older series give two separate answers.** `TimeSeriesBuffer.Append` writes into a
+  shared array, and two appends to one older buffer both wrote the same slot, so the second quietly changed the
+  first result. The first append still writes in place; any later one copies. The app's own charts append in a
+  straight line, so this reached only a plugin that kept an older buffer. `TimeSeriesBufferForkTests`.
+- **Unloading plugins lets them go.** The plugin loader's type cache kept every unloaded plugin assembly alive,
+  and a later load would have handed back the old types. The app itself does not reload plugins today, so this
+  mattered to tools and tests. `PluginLoaderUnloadTests`.
+- **The plugin HTTP helper checks the allowed hosts when no app is around too.** `PluginHostServices.CreateHttpClient`
+  skipped the allow-list in unit tests and the command-line tool, so a plugin's own tests passed against a host the
+  app refuses. It now refuses an unlisted host, and an empty list, the same way the desktop app and the website do.
+  Outside the app it still does not check redirects or private addresses. `PluginHostFallbackHttpClientTests`.
+- **The WebSocket heartbeat comment said the wrong thing.** It said a zero interval turned the heartbeat off; zero
+  is what an omitted value looks like, so it means the 30 second default. To turn it off, pass
+  `Timeout.InfiniteTimeSpan`, as our Binance and Tradier code already do. Only the comment changed.
+  `ReconnectingWebSocketHeartbeatSwitchTests`.
+- **The plugin guides match the code.** `SDK_GUIDE.md`, `PROVIDER_AUTHORING.md` and `PLUGIN_AUTHORING.md`: strategy
+  plugins go in a `Strategies` folder (not `Plugins/Strategies`); indicators in `Plugins/Indicators`; the project
+  templates no longer ship a copy of the SDK beside the plugin; which assemblies the app shares with a plugin (and
+  that a helper DLL must not be named `AccessibleTrader.Something`); the provider sample asks the app for its HTTP
+  client and borrows the key when signing instead of keeping it; a missing `using`; `ReadZoneBands` on the
+  indicator buffer; how plugins are loaded.
+- Caveats: none of this has been tried with an outside plugin. The doc samples are not compiled by any test (that
+  is one of the ideas left for next release). A plugin that throws `InvalidOperationException` for a mistake of its
+  own is still retried.
+
 ### Website: paper orders fill for every account while you are away, and across a restart (not heard)
 
 Cody, 2026-12-29: "all orders should be respected and that's because it is a paper account." In 2.21.0 a

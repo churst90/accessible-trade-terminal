@@ -88,7 +88,12 @@ namespace AccessibleTrader.Sdk.Services
         /// Creates a reconnecting WebSocket.
         /// </summary>
         /// <param name="url">WebSocket endpoint URL.</param>
-        /// <param name="heartbeatInterval">Interval between heartbeat pings. Zero disables heartbeat.</param>
+        /// <param name="heartbeatInterval">Interval between heartbeat pings. Omitted (or
+        /// <see cref="TimeSpan.Zero"/>, which is the same value) means every 30 seconds. To turn
+        /// the heartbeat off, pass <see cref="Timeout.InfiniteTimeSpan"/> (any negative value
+        /// works). This comment used to say "Zero disables heartbeat", which the code never did:
+        /// an omitted parameter and an explicit zero are the same value, so zero cannot mean
+        /// both "the default" and "off".</param>
         /// <param name="reconnectBaseDelay">Base delay for exponential backoff reconnect (default 2s).</param>
         /// <param name="maxReconnectAttempts">Maximum consecutive reconnect attempts (default 10).</param>
         public ReconnectingWebSocket(

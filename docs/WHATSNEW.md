@@ -8,6 +8,10 @@
 
 ## Unreleased
 
+- **An error with a number like 403 in it no longer tells you to check your key.** Only a real refusal
+  from the venue does. Also for plugin authors: a fractional timestamp is read under a decimal-comma
+  language setting, the retry helper stops repeating mistakes that cannot clear, and the plugin guides
+  match the code again.
 - **Every paper order on the website is kept while you are away.** A resting limit order, stop loss,
   take profit or trailing stop now fills with the browser closed for every signed-in account, not
   only one with a confirmed email address and alert watching switched on. It goes in the change log

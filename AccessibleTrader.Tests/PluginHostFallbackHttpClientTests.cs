@@ -7,7 +7,7 @@ namespace AccessibleTrader.Tests
 {
     /// <summary>
     /// <b>With no host bridge, <see cref="PluginHostServices.CreateHttpClient"/> still honours the
-    /// timeout and the response cap the provider asked for.</b>
+    /// timeout, the response cap and the allowed hosts the provider asked for.</b>
     ///
     /// <para>
     /// A2p PH1/PH2: ignoring the caller's timeout, and dropping the response cap, both left the
@@ -71,6 +71,51 @@ namespace AccessibleTrader.Tests
                     "a2p-cap", new[] { "127.0.0.1" }, maxResponseBytes: 1024);
 
                 await Assert.ThrowsAsync<HttpRequestException>(() => http.GetStringAsync(server.Url).WaitAsync(Ceiling));
+            }
+            finally { PluginHostServices.HttpClientFactory = prior; }
+        }
+
+        /// <summary>
+        /// SDK audit 2026-12-29: this path skipped the allow-list, so a plugin's own tests passed
+        /// against a host the desktop app and the website refuse. The server counts requests, so
+        /// "refused" means nothing left the process, not merely that the call threw.
+        /// </summary>
+        [Fact]
+        public async Task A_host_not_on_the_list_is_refused_before_anything_is_sent()
+        {
+            var prior = PluginHostServices.HttpClientFactory;
+            PluginHostServices.HttpClientFactory = null;
+            try
+            {
+                int served = 0;
+                using var server = LoopbackHttp.Start(ctx =>
+                {
+                    Interlocked.Increment(ref served);
+                    ctx.Response.Close();
+                    return Task.CompletedTask;
+                });
+
+                using (var allowed = PluginHostServices.CreateHttpClient("a2p-allow", new[] { "127.0.0.1" }))
+                    await allowed.GetStringAsync(server.Url).WaitAsync(Ceiling);
+                Assert.Equal(1, served);
+
+                using var http = PluginHostServices.CreateHttpClient("a2p-allow", new[] { "api.example.com" });
+                var ex = await Assert.ThrowsAsync<HttpRequestException>(
+                    () => http.GetStringAsync(server.Url).WaitAsync(Ceiling));
+                Assert.Contains("allow-list", ex.Message);
+                Assert.Equal(1, served);
+            }
+            finally { PluginHostServices.HttpClientFactory = prior; }
+        }
+
+        [Fact]
+        public void An_empty_allow_list_is_refused_up_front()
+        {
+            var prior = PluginHostServices.HttpClientFactory;
+            PluginHostServices.HttpClientFactory = null;
+            try
+            {
+                Assert.Throws<ArgumentException>(() => PluginHostServices.CreateHttpClient("a2p-empty", Array.Empty<string>()));
             }
             finally { PluginHostServices.HttpClientFactory = prior; }
         }

@@ -165,7 +165,10 @@ namespace AccessibleTrader.Sdk.Services
         /// error reaching the user — EXCEPT 429 (Too Many Requests) and 408 (Request
         /// Timeout), which are transient. Caller cancellation propagates immediately;
         /// an HttpClient timeout (OperationCanceledException with no cancellation
-        /// requested) is retried. Network errors and 5xx are retried.
+        /// requested) is retried. Network errors and 5xx are retried, and so is any other
+        /// exception EXCEPT the ones that cannot change between attempts (argument, not
+        /// supported, not implemented, null reference, cast, format, missing key, index,
+        /// disposed, unauthorised access).
         /// (Retry-After can't be honoured here — the limiter runs an opaque action
         /// with no access to the response headers; providers that need it must read
         /// it at the call site.)
@@ -174,6 +177,25 @@ namespace AccessibleTrader.Sdk.Services
         {
             if (ex is OperationCanceledException)
                 return !ct.IsCancellationRequested;
+
+            // A failure that comes out the same however often it is asked: a bad argument, a
+            // missing case, a bad cast, an unreadable key, a refused credential. These used to
+            // fall through to "retry", so one plugin bug cost four attempts and seconds of
+            // backoff before the user heard the error. InvalidOperationException is NOT in
+            // this list on purpose: plugins throw it for venue refusals that DO clear by
+            // waiting (Kraken's "EAPI:Rate limit exceeded" and "EService:Busy" arrive as an
+            // HTTP 200 error array and leave as one).
+            if (ex is ArgumentException
+                    or NotSupportedException
+                    or NotImplementedException
+                    or NullReferenceException
+                    or InvalidCastException
+                    or FormatException
+                    or KeyNotFoundException
+                    or IndexOutOfRangeException
+                    or ObjectDisposedException
+                    or UnauthorizedAccessException)
+                return false;
 
             if (ex is System.Net.Http.HttpRequestException hre && hre.StatusCode is { } sc)
             {

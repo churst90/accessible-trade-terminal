@@ -492,6 +492,12 @@ namespace AccessibleTrader.Core.Services
                 try { context.Unload(); } catch { }
             }
             _contexts.Clear();
+            // The cached Types belong to the contexts just unloaded. Kept, they hold every plugin
+            // assembly alive (a collectible context cannot go while one of its Types is reachable)
+            // and the next LoadPlugins for the same folder would hand back the OLD types instead
+            // of scanning again. StrategyPluginRegistry happens to drop the whole loader after
+            // this call, which is why nothing had noticed.
+            lock (_typeCacheLock) _typeCache.Clear();
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }

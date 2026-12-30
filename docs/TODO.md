@@ -27,6 +27,23 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+## SDK: next release (the 2026-12-29 SDK review's ideas; Cody, 2026-12-30: "leave the items deep seek suggested for the next release")
+
+The seven demonstrated defects and the doc errors are fixed (CHANGES, "SDK audit fixes"). These are ideas, not
+shown defects; each says who it helps.
+
+- **Compile the doc samples in CI**, so a sample that stops building (like the missing `using` found this time) fails a test. Helps every new plugin author. Medium.
+- **Widen `SdkReleasedSurfaceTests`** to every public type, constructor and member an outside plugin can call, not only the ones AssetFeed used. Positional records and optional parameters are the risky shapes. Medium.
+- **A NuGet package for the SDK**, so an author need not clone the repo to reference it. Medium; needs a version scheme.
+- **A plugin testing kit**: fake `PluginHostServices` bridges (key checkout, HTTP factory with a canned answer), so a plugin can be tested without the app. Medium.
+- **Logging and speech bridges**: a plugin has no host logger and no way to say something to the user through the app's speech. Medium.
+- **SDK version negotiation**: a plugin cannot say which SDK it needs; a too-new plugin fails at load with a type error, not a sentence. Medium.
+- **CancellationToken overloads** on the provider calls that lack one. Large (every plugin interface); needs default interface members to stay compatible.
+- **`TradeSignal` factory methods** so the two-meaning `StopLoss`/`TakeProfit` fields (price or distance) cannot be mixed up. Small.
+- **Say a plugin that failed to load**, with the reason, instead of only logging it. Small.
+- **A strategy-plugin trust manifest script** to match `tools/generate-plugin-trust-manifest.sh` for providers. Small.
+- Unverified concerns from the same review, not yet shown: a plugin's own dependency DLLs are not hash-checked (only `AccessibleTrader.Plugins.*.dll` is); every plugin can check out any provider's key by name; SkiaSharp and CommunityToolkit are not in the shared list, so a plugin shipping its own copy gets a second copy of those types.
+
 ## Review fixes: delete everywhere and the verified email (2026-12-29, terminal side done, not heard)
 
 - A deleted user's open tab stays on its page until its next re-check, a few minutes. Cody to decide if that is fast enough.

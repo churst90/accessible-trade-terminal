@@ -59,8 +59,9 @@ services.AddSingleton<IIndicatorProvider, CipherSrProvider>();
 1. `{BaseDir}/Plugins/Indicators/` — the built-in indicators plugin directory.
 2. `%LOCALAPPDATA%\AccessibleTrader\Plugins\Indicators\` — the user drop-in folder.
 
-The loader scans for DLLs matching the pattern `AccessibleTrader.Plugins.*.dll` using
-`Assembly.LoadFrom` inside an isolated `AssemblyLoadContext`. Any concrete class in
+The loader scans for DLLs matching the pattern `AccessibleTrader.Plugins.*.dll` and loads
+each with `LoadFromAssemblyPath` into its own collectible `AssemblyLoadContext`
+(`PluginLoadContext`). Any concrete class in
 those DLLs that implements `IIndicatorProvider` is instantiated via
 `Activator.CreateInstance` and registered into the `IIndicatorService` provider list.
 
@@ -666,6 +667,10 @@ public interface IIndicatorResultBuffer
     // series.Config.ZoneBands, replacing any previously-written dynamic bands.
     // Pass an empty list to clear all dynamic zones for this indicator.
     void WriteZoneBands(string indicatorCode, List<ZoneBandConfig> zoneBands);
+
+    // Returns the zone bands written by WriteZoneBands for the given indicator code,
+    // or an empty list if none were written.
+    IReadOnlyList<ZoneBandConfig> ReadZoneBands(string indicatorCode);
 }
 ```
 
@@ -1456,9 +1461,8 @@ namespace MyCompany.AccessibleTrader.Plugins.Momentum
    already has it. Set `<Private>false</Private>` on the SDK reference.
 3. Include all third-party math or data dependencies in the plugin's output folder
    alongside the main DLL.
-4. Drop the DLL (and any dependencies) into one of the three scanned directories:
-   - The app base directory (same folder as `AccessibleTrader.dll`)
-   - `<app-base>/Plugins/`
-   - `%LOCALAPPDATA%\AccessibleTrader\Plugins\` (user drop-in)
+4. Drop the DLL (and any dependencies) into one of the two folders indicators are read from:
+   - `<app-base>/Plugins/Indicators/`
+   - `%LOCALAPPDATA%\AccessibleTrader\Plugins\Indicators\` (user drop-in)
 5. Restart the application. The provider will be discovered, instantiated, and added
    to the indicator catalogue automatically.

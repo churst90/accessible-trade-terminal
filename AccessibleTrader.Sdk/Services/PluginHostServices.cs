@@ -168,12 +168,16 @@ namespace AccessibleTrader.Sdk.Services
         /// <summary>
         /// Convenience helper for provider plugins: get a capped, allow-listed
         /// <see cref="HttpClient"/> using the host factory if available, or a
-        /// plain capped client otherwise (for unit tests / CLI scenarios
+        /// capped client of its own otherwise (for unit tests / CLI scenarios
         /// where the host bridge hasn't been wired).
         ///
-        /// The fallback path still applies <paramref name="maxResponseBytes"/>
-        /// and <paramref name="timeout"/> so tests don't accidentally allow
-        /// unbounded responses.
+        /// The fallback path applies <paramref name="maxResponseBytes"/>,
+        /// <paramref name="timeout"/> AND <paramref name="allowedHosts"/>, matched the way the
+        /// desktop app and the website match them (host name only, any case, each subdomain
+        /// listed on its own). It used to skip the allow-list, so a plugin's own tests passed
+        /// against a host the app would refuse, and the author found out only once it was
+        /// loaded. What the fallback does not do is the app's extra network guard (redirects
+        /// and private addresses); that stays the host's job.
         /// </summary>
         public static HttpClient CreateHttpClient(
             string providerId,
@@ -189,7 +193,11 @@ namespace AccessibleTrader.Sdk.Services
                     providerId, allowedHosts, maxResponseBytes, timeout, userAgent));
             }
 
-            var http = new HttpClient
+            if (allowedHosts == null || allowedHosts.Count == 0)
+                throw new ArgumentException(
+                    $"'{providerId}' must declare at least one allowed host.", nameof(allowedHosts));
+
+            var http = new HttpClient(new FallbackAllowList(providerId, allowedHosts, new HttpClientHandler()))
             {
                 MaxResponseContentBufferSize = maxResponseBytes,
                 Timeout = timeout ?? TimeSpan.FromSeconds(60),
@@ -199,6 +207,31 @@ namespace AccessibleTrader.Sdk.Services
             else
                 http.DefaultRequestHeaders.Add("User-Agent", "AccessibleTrader/1.0");
             return http;
+        }
+
+        /// <summary>The fallback's allow-list, worded like the hosts' refusal.</summary>
+        private sealed class FallbackAllowList : DelegatingHandler
+        {
+            private readonly HashSet<string> _allowedHosts;
+            private readonly string _providerId;
+
+            public FallbackAllowList(string providerId, IReadOnlyList<string> allowedHosts, HttpMessageHandler inner)
+                : base(inner)
+            {
+                _allowedHosts = new HashSet<string>(allowedHosts, StringComparer.OrdinalIgnoreCase);
+                _providerId = providerId;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                var host = request.RequestUri?.Host;
+                if (string.IsNullOrEmpty(host) || !_allowedHosts.Contains(host))
+                    throw new HttpRequestException(
+                        $"Plugin '{_providerId}' attempted request to '{host ?? "<null>"}' which is not in its outbound allow-list. " +
+                        $"Declared hosts: {string.Join(", ", _allowedHosts)}.");
+                return base.SendAsync(request, cancellationToken);
+            }
         }
     }
 }

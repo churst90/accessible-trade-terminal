@@ -88,7 +88,7 @@ Start here. Find what you want to add, and go to the matching section.
 | Deliver alerts somewhere (webhook, SMS…) | `IAlertChannel` | DI registration (`IEnumerable<IAlertChannel>`) | §5.7 below |
 | Add a drawing tool's maths | `IDrawingCalculator` | DI registration per `DrawingType` | §5.8 below |
 | Add a chart theme | a `ChartTheme` via `IThemeService` | host theme set | §5.9 below |
-| Add an automated strategy (ships in a DLL) | `IStrategyPlugin` → `ITradingStrategy` | `AccessibleTrader.Plugins.Strategy.*.dll` in `Plugins/Strategies/` | §5.10 below |
+| Add an automated strategy (ships in a DLL) | `IStrategyPlugin` → `ITradingStrategy` | `AccessibleTrader.Plugins.Strategy.*.dll` in a `Strategies/` folder | §5.10 below |
 
 A handful of SDK interfaces are **internal host services**, not extension points —
 you consume them, you do not implement them: `IViewportNavigationService`,
@@ -134,7 +134,13 @@ startup warns about it and names each plugin it let through. Section 7 covers th
 dependencies do not collide with the host's or with another plugin's. The SDK and the
 framework assemblies are shared from the default context (so the *types you exchange*
 with the host are the same types); everything else resolves from the plugin's own
-folder.
+folder. "Shared" means every assembly whose name starts with `System.` or `Microsoft.`,
+`netstandard`, `Newtonsoft.Json`, and every `AccessibleTrader.*` assembly whose name does
+not contain `.Plugins.`. Two things follow: your copy of any of those is never loaded (you
+get the app's version, so build against a version no newer than the app's), and a helper
+DLL of your own must not be named `AccessibleTrader.Something`, because the loader would
+look for it in the app instead of your folder and not find it. Name helpers
+`AccessibleTrader.Plugins.YourName.Helpers` or anything outside `AccessibleTrader.`.
 
 > **Gotcha — shared output directory.** Although each plugin gets an isolated load
 > context, the build copies every plugin and its dependencies into **one** output
@@ -164,14 +170,23 @@ references the SDK by project (or by the SDK DLL) and copies its dependencies:
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj" />
+    <!-- Private=false: the app already has the SDK, so do not ship a copy beside your DLL. -->
+    <ProjectReference Include="..\..\..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj">
+      <Private>false</Private>
+    </ProjectReference>
   </ItemGroup>
 </Project>
 ```
 
-The DLL's file name **must** match `AccessibleTrader.Plugins.*` to be discovered. Put
-it under `Plugins/Providers/`, `Plugins/Analytics/`, `Plugins/Indicators/`, or
-`Plugins/Strategies/` by kind.
+The DLL's file name **must** match `AccessibleTrader.Plugins.*` to be discovered. Where
+it goes depends on the kind:
+
+- providers and analytics feeds: the `Plugins/` folder next to the app, or the user's
+  `AccessibleTrader\Plugins\` drop-in folder;
+- indicators: `Plugins/Indicators/` next to the app, or the user's
+  `AccessibleTrader\Plugins\Indicators\`;
+- strategies (`AccessibleTrader.Plugins.Strategy.*.dll`): `Strategies/` next to the app,
+  or the user's `AccessibleTrader\Strategies\` (not under `Plugins`).
 
 The non-DLL extension points — `ICustomIndicator` (compiled in-app from `.atpkg` or
 PineScript), and the DI-registered ones (`ILLMProvider`, `IAlertChannel`,
@@ -199,7 +214,12 @@ private HttpClient Http => _http ??= PluginHostServices.CreateHttpClient(
 
 The returned client caps response size and rejects any request to a host you did not
 list — so a bug (or a malicious package) that interpolates user input into a URL can
-never redirect traffic to an attacker's host.
+never redirect traffic to an attacker's host. Hosts match by name only, in any case, and
+each subdomain must be listed on its own (`api.example.com` does not cover
+`ws.example.com`). The same check runs when there is no app around (your unit tests, the
+command-line tool), so a test that reaches an unlisted host fails the same way the plugin
+would in the app. Inside the app the client also refuses redirects and private network
+addresses; outside it, only the list, the size cap and the timeout apply.
 
 **Credentials — `IApiKeyCheckout`.** Do not store API keys in long-lived fields. Check
 them out at each signing site and let them go out of scope:
@@ -648,7 +668,9 @@ load it immediately.
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj">
+      <Private>false</Private>
+    </ProjectReference>
   </ItemGroup>
 </Project>
 ```
@@ -657,6 +679,7 @@ load it immediately.
 
 ```csharp
 using AccessibleTrader.Sdk.Enums;
+using AccessibleTrader.Sdk.Interfaces;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Plugins;
 

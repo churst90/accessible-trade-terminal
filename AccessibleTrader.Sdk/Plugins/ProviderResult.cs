@@ -92,13 +92,25 @@ namespace AccessibleTrader.Sdk.Plugins
                     || code == System.Net.HttpStatusCode.Forbidden;
 
             // Several plugins surface the venue's own wording without a typed status.
+            //
+            // The digits count only where they read as a STATUS: at the start ("401 {body}"),
+            // after "HTTP", "status" or "code", or in brackets. A bare Contains("403") read
+            // "HTTP 500: position size 403 exceeds the venue limit" as a refused key and told
+            // the user to check permissions that were fine. A dot or comma right after the
+            // digits still counts ('{"code":401,...}', "HTTP 403."); one followed by another
+            // digit is a number (401.5, 403,000).
             string m = ex.Message;
-            return m.Contains("401") || m.Contains("403")
+            return StatusInText.IsMatch(m)
                 || m.Contains("Unauthorized", System.StringComparison.OrdinalIgnoreCase)
                 || m.Contains("Forbidden", System.StringComparison.OrdinalIgnoreCase)
                 || m.Contains("permission", System.StringComparison.OrdinalIgnoreCase)
                 || m.Contains("invalid api key", System.StringComparison.OrdinalIgnoreCase);
         }
+
+        private static readonly System.Text.RegularExpressions.Regex StatusInText = new(
+            @"(?:^\s*|\bHTTP(?:/[\d.]+)?\s*|\bstatus(?:\s*code)?[""']?\s*[:=]?\s*|\bcode[""']?\s*[:=]?\s*|\(\s*)40[13](?!\d|[.,]\d)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+                | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         /// <summary>Turns a caught exception into the right kind of failure.</summary>
         public static ProviderResult<T> FromException<T>(System.Exception ex, string what) =>

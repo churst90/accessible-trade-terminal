@@ -86,8 +86,11 @@ Create a new .NET class library:
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Reference the SDK — adjust path for your project location -->
-    <ProjectReference Include="..\..\..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj" />
+    <!-- Reference the SDK (adjust the path for your project). Private=false: the app
+         already has the SDK, so do not ship a copy beside your DLL. -->
+    <ProjectReference Include="..\..\..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj">
+      <Private>false</Private>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>
@@ -99,7 +102,11 @@ Create a new .NET class library:
 
 **Key:** `CopyLocalLockFileAssemblies` must be `true` so NuGet dependencies are copied
 alongside your DLL. The plugin loader uses an isolated `AssemblyLoadContext` that resolves
-dependencies from your DLL's folder.
+dependencies from your DLL's folder, except the ones it shares with the app: `System.*`,
+`Microsoft.*`, `Newtonsoft.Json` and the app's own `AccessibleTrader.*` assemblies always
+come from the app, whatever version you ship. Build against a `Newtonsoft.Json` no newer
+than the app's, and do not name a helper DLL `AccessibleTrader.Something` (see the SDK
+guide, section 3).
 
 **Constructor:** Must be **parameterless** — plugins are instantiated via
 `Activator.CreateInstance()`, not DI.
@@ -411,11 +418,36 @@ has no push channel, declare `=> false` statically (Schwab) so the poller always
 
 ## 10. API Key Integration
 
-If `RequiresApiKey => true`, the `Configure` method receives credentials from the
-user's saved API key profiles:
+If `RequiresApiKey => true`, borrow the key from the app at the moment you sign a
+request, and let it go out of scope afterwards. `PluginHostServices.ApiKeys` hands out the
+user's active key for your provider; it is `null` only when no app is around (unit tests,
+the command-line tool), and that is the only time to fall back to what `Configure` gave
+you:
 
 ```csharp
-private string? _apiKey;
+using AccessibleTrader.Sdk.Services;
+
+private async Task<(string Key, string Secret)> CheckoutCredentialsAsync()
+{
+    var host = PluginHostServices.ApiKeys;
+    if (host != null)
+    {
+        var c = await host.CheckoutAsync(Name).ConfigureAwait(false);
+        if (!c.HasCredentials) throw new InvalidOperationException($"{Name}: no active API key.");
+        return (c.Key, c.Secret);
+    }
+    // No app (tests, command line): use the values Configure received.
+    if (string.IsNullOrEmpty(_apiKey) || string.IsNullOrEmpty(_apiSecret))
+        throw new InvalidOperationException($"{Name}: no API credentials configured.");
+    return (_apiKey!, _apiSecret!);
+}
+```
+
+`Configure` still receives the saved credentials. Keep them only as that fallback, never
+as the key you sign with when the app is present:
+
+```csharp
+private string? _apiKey;      // fallback for tests and the command line only
 private string? _apiSecret;
 
 public override void Configure(Dictionary<string, string> config)
@@ -486,13 +518,17 @@ A minimal free analytics provider:
 using AccessibleTrader.Sdk.Enums;
 using AccessibleTrader.Sdk.Models;
 using AccessibleTrader.Sdk.Plugins;
+using AccessibleTrader.Sdk.Services;
 using Newtonsoft.Json.Linq;
 
 namespace AccessibleTrader.Plugins.MyMetric
 {
     public class MyMetricProvider : BaseMarketDataProvider
     {
-        private readonly HttpClient _http = new();
+        // Ask the app for the client, naming the one host this plugin talks to. A request
+        // anywhere else is refused, in the app and in your own tests alike.
+        private readonly HttpClient _http = PluginHostServices.CreateHttpClient(
+            providerId: "MyMetric", allowedHosts: new[] { "api.example.com" });
 
         public override string Name        => "MyMetric";
         public override string Description => "My custom on-chain metric";

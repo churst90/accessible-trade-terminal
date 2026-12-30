@@ -12,16 +12,29 @@ namespace AccessibleTrader.Sdk.Models
         private readonly T[] _data;
         public int Count { get; }
 
-        private TimeSeriesBuffer(T[] data, int count)
+        /// <summary>
+        /// How many slots of <see cref="_data"/> have been written, shared by every buffer over
+        /// the same array. <see cref="Append"/> writes in place only when it can claim the next
+        /// slot here, which is what makes two appends to the SAME older buffer safe: the first
+        /// claims slot <c>Count</c>, the second finds it taken and copies.
+        /// </summary>
+        private sealed class Written { public int Length; public Written(int length) => Length = length; }
+        private readonly Written _written;
+
+        private TimeSeriesBuffer(T[] data, int count) : this(data, count, new Written(count)) { }
+
+        private TimeSeriesBuffer(T[] data, int count, Written written)
         {
             _data = data;
             Count = count;
+            _written = written;
         }
 
         public TimeSeriesBuffer()
         {
             _data = new T[1024];
             Count = 0;
+            _written = new Written(0);
         }
 
         public TimeSeriesBuffer(params T[] items) : this((IEnumerable<T>)items)
@@ -43,6 +56,7 @@ namespace AccessibleTrader.Sdk.Models
                 _data = new T[Math.Max(1024, Count * 2)];
                 l.CopyTo(_data);
             }
+            _written = new Written(Count);
         }
 
         public T this[int index]
@@ -66,22 +80,32 @@ namespace AccessibleTrader.Sdk.Models
 
         public static TimeSeriesBuffer<T> Empty { get; } = new TimeSeriesBuffer<T>(Array.Empty<T>(), 0);
 
+        /// <summary>
+        /// A buffer one element longer, leaving this one untouched.
+        ///
+        /// <para>The common case writes in place, into slot <c>Count</c> of the shared array, and
+        /// returns a new wrapper; nothing is copied. That is safe only while slot <c>Count</c> is
+        /// unused, so the slot is CLAIMED first. Appending twice to the same older buffer used to
+        /// write both items into the same slot, and the second changed the first result under
+        /// whoever held it (<c>older.Append(3)</c> then <c>older.Append(4)</c> left the first
+        /// answer reading 1, 2, 4). Now the second append finds the slot taken and copies.</para>
+        /// </summary>
         public TimeSeriesBuffer<T> Append(T item)
         {
-            if (Count < _data.Length)
+            if (Count < _data.Length
+                && Interlocked.CompareExchange(ref _written.Length, Count + 1, Count) == Count)
             {
                 _data[Count] = item;
-                return new TimeSeriesBuffer<T>(_data, Count + 1);
+                return new TimeSeriesBuffer<T>(_data, Count + 1, _written);
             }
-            else
-            {
-                // Math.Max guards the Empty singleton: its backing array is
-                // zero-length, and 0 * 2 == 0 made the first Append overflow.
-                var newArray = new T[Math.Max(1024, _data.Length * 2)];
-                Array.Copy(_data, newArray, _data.Length);
-                newArray[Count] = item;
-                return new TimeSeriesBuffer<T>(newArray, Count + 1);
-            }
+
+            // Full, or the next slot already belongs to another buffer. Math.Max guards the
+            // Empty singleton: its backing array is zero-length, and 0 * 2 == 0 made the first
+            // Append overflow.
+            var newArray = new T[Count < _data.Length ? _data.Length : Math.Max(1024, _data.Length * 2)];
+            Array.Copy(_data, newArray, Count);
+            newArray[Count] = item;
+            return new TimeSeriesBuffer<T>(newArray, Count + 1);
         }
 
         /// <summary>
@@ -99,10 +123,9 @@ namespace AccessibleTrader.Sdk.Models
         /// asserting this type is immutable, and readers deliberately do not take
         /// <c>_cacheLock</c> on the strength of it. The assertion is true now.</para>
         ///
-        /// <para><c>Append</c> is deliberately NOT changed: its in-place write targets index
-        /// <c>Count</c>, which is one past the end of every published buffer, so no reader can
-        /// see it. Copying there would cost an allocation on the common path for no
-        /// correctness gain.</para>
+        /// <para><c>Append</c> still writes in place on the common path: its write targets index
+        /// <c>Count</c>, one past the end of this buffer, and it claims that slot first so a
+        /// second append to the same buffer copies instead of overwriting the first.</para>
         ///
         /// <para>The cost here is one array copy per intra-bar tick. At the 5000-bar cache
         /// ceiling that is ~240 KB; a torn OHLC bar reaching the fill engine is worse.</para>
