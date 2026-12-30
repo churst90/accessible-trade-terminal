@@ -580,11 +580,11 @@ public class SharedChartDialogsTests
         page.Publish(cut, new OpenRemoteAssistEvent());
 
         cut.Find("#remote-end-a").Click();
-        Assert.Equal("End remote assistance with Sam?", cut.Find("#remote-title").TextContent);
+        cut.WaitForAssertion(() => Assert.Equal("End remote assistance with Sam?", cut.Find("#remote-title").TextContent));
         page.WaitFocus("remote-confirm-cancel");
         Assert.Empty(page.Linked.EndedPeople);
 
-        cut.FindAll(".modal-content button").First(b => b.TextContent == "End remote assistance with Sam").Click();
+        cut.WaitForAssertion(() => cut.FindAll(".modal-content button").First(b => b.TextContent == "End remote assistance with Sam").Click());
         Assert.Equal(new[] { "a" }, page.Linked.EndedPeople);
         Assert.Equal(0, page.Linked.Ended);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("#remote-people li")));
