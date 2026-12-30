@@ -29,7 +29,8 @@ public class GuestLimitsTests
     private static async Task<bool> Run(GuestSessions guests, HttpContext ctx)
     {
         bool reached = false;
-        await new GuestGateMiddleware(_ => { reached = true; return Task.CompletedTask; }, guests).InvokeAsync(ctx);
+        var gate = new GuestGateMiddleware(_ => { reached = true; return Task.CompletedTask; }, guests);
+        await gate.InvokeAsync(ctx);
         return reached;
     }
 

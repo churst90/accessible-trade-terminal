@@ -136,7 +136,12 @@ namespace AccessibleTrader.Tests
                 var declaredNames = Regex.Matches(text, @"override\s+string\s+ModalName\s*=>\s*""([^""]+)""")
                     .Select(m => m.Groups[1].Value).Distinct().ToList();
 
-                if (!inheritsModalBase)
+                // The stopped-tab dialog (2026-12-29) never closes and is never Escaped: a stopped
+                // tab can only be reloaded. MainLayout puts it on the modal stack directly (so the
+                // Tab trap finds it) without publishing, which would SPEAK it over the dialog the
+                // tab already shows. Only the open/close/Escape plumbing is waived; its name is still checked.
+                bool neverCloses = name == "StoppedTabDialog.razor";
+                if (!inheritsModalBase && !neverCloses)
                 {
                     // Self-implemented path: the base class is not doing any of this for it.
                     if (openNames.Count == 0)
