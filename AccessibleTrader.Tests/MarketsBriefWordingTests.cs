@@ -3,7 +3,7 @@ using AccessibleTrader.Core.Services.MarketsBrief;
 namespace AccessibleTrader.Tests;
 
 /// <summary>
-/// The markets pages' words (docs/MARKETS_SITE_DESIGN.md): numbers said without bare signs, the big
+/// The markets pages' words (the markets design notes): numbers said without bare signs, the big
 /// picture's three sentences by fixed rules, the yield curve, and the home page's "What changed".
 /// </summary>
 public class MarketsBriefWordingTests

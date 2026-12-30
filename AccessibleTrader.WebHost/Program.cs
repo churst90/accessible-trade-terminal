@@ -459,7 +459,7 @@ if (hostMode == HostMode.Hosted)
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>
         sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment>());
 
-    // The public markets pages' figures (docs/MARKETS_SITE_DESIGN.md): one saved fetch for everyone, served
+    // The public markets pages' figures (the markets design notes): one saved fetch for everyone, served
     // at /api/markets. The daily fetch runs only where Markets:Refresh is set (the server), so no test asks
     // the publishers; without it the endpoint serves whatever was saved.
     builder.Services.TryAddSingleton(TimeProvider.System);

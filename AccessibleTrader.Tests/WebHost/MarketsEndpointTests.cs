@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AccessibleTrader.Tests.WebHost;
 
 /// <summary>
-/// <c>/terminal/api/markets</c>, which the public markets pages read (docs/MARKETS_SITE_DESIGN.md): hosted
+/// <c>/terminal/api/markets</c>, which the public markets pages read (the markets design notes): hosted
 /// only, anonymous, 503 before the first fetch, the saved fetch's words after; and the daily refresh,
 /// which is off unless <c>Markets:Refresh</c> is set and never replaces good figures with a fetch in
 /// which every publisher failed.

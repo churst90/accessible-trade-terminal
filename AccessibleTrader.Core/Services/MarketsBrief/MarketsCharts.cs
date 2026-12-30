@@ -13,7 +13,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record MarketsChartSeries(string Name, IReadOnlyList<MarketsChartValue> Values);
 
     /// <summary>
-    /// One chart on the big picture page (docs/MARKETS_SITE_DESIGN.md, "Big picture charts"). The
+    /// One chart on the big picture page (the markets design notes, "Big picture charts"). The
     /// picture is hidden from screen readers: <see cref="Caption"/> says what it shows and the table
     /// beside it holds every figure. <see cref="Kind"/> is "line" (dated values) or "bars".
     /// <see cref="MinSpan"/> is the smallest range of values its height stands for, and

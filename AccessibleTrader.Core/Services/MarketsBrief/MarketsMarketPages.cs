@@ -8,7 +8,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record MarketsClosedDay(string Date, string Day, string Holiday);
 
     /// <summary>
-    /// What one market page prints that changes (docs/MARKETS_SITE_DESIGN.md, "How the five pages are
+    /// What one market page prints that changes (the markets design notes, "How the five pages are
     /// built"): its "Today, in words" sentences, its "Coming up" items, its hours, the next days it is
     /// closed, and the credits for the figures in those sentences. The words that never change are in
     /// the page itself.

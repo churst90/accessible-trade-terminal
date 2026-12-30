@@ -20,7 +20,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record YieldCurveRow(string Economy, string TwoYear, string TenYear, string Gap, string Shape, string? AsOf, string AsOfText, string? Sentence);
 
     /// <summary>
-    /// The big picture page's tables (docs/MARKETS_SITE_DESIGN.md, "Accessibility decisions": no empty
+    /// The big picture page's tables (the markets design notes, "Accessibility decisions": no empty
     /// cells, an "As of" column where rows update on different days, units in words).
     /// </summary>
     public static class MarketsTables

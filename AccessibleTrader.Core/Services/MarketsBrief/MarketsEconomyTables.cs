@@ -15,7 +15,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// The big picture's sections 5 (inflation, jobs and growth) and 6 (leading indicators), as decided in
-    /// docs/MARKETS_SITE_DESIGN.md ("Sections 5 and 6 as built"). US prices and jobs come from the Bureau of
+    /// the markets design notes ("Sections 5 and 6 as built"). US prices and jobs come from the Bureau of
     /// Labor Statistics, the euro area's from Eurostat, US growth from the shipped US events seed (the same
     /// rule as the calendar). A figure that needs a month nobody published says "Not available for" that
     /// month, never a figure from another month.

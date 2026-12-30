@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace AccessibleTrader.Core.Services.MarketsBrief
 {
     /// <summary>
-    /// What the morning email holds and when it comes (docs/MARKETS_SITE_DESIGN.md, "For signed-in
+    /// What the morning email holds and when it comes (the markets design notes, "For signed-in
     /// people"). <see cref="Send"/> starts as false: nobody gets email without choosing it (lead's
     /// review 2026-12-27). The content choices start on, so nobody starts with an empty email, except
     /// the big picture, which is long.

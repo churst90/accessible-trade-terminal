@@ -4,7 +4,7 @@ using Xunit;
 
 namespace AccessibleTrader.Tests;
 
-/// <summary>The calendar page's weeks, days and cells (docs/MARKETS_SITE_DESIGN.md, "Calendar").</summary>
+/// <summary>The calendar page's weeks, days and cells (the markets design notes, "Calendar").</summary>
 public class MarketsBriefCalendarTests
 {
     private static DateTime Utc(int y, int m, int d, int h = 0, int min = 0) => new(y, m, d, h, min, 0, DateTimeKind.Utc);

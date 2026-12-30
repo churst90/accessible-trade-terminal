@@ -46,7 +46,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// Twelve Data's free Basic plan is "Internal non-display usage" on its pricing page
     /// (https://twelvedata.com/pricing, read 2026-12-28); showing its prices to the public needs a
     /// business plan. Cody chose to use the free key anyway (2026-12-28, the site's traffic being small);
-    /// see docs/MARKETS_SITE_DESIGN.md, "Sources and their terms".
+    /// see the markets design notes, "Sources and their terms".
     /// </para>
     /// </summary>
     public static class MarketsStocks

@@ -21,7 +21,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
         string Shape, double MinSpan);
 
     /// <summary>
-    /// The home page's six "At a glance" cards (docs/MARKETS_SITE_DESIGN.md, "Look and feel"): each
+    /// The home page's six "At a glance" cards (the markets design notes, "Look and feel"): each
     /// figure, a year of its history for the sparkline, and the change from the line's first point to
     /// its last in words, so what is heard is what the picture shows.
     /// </summary>

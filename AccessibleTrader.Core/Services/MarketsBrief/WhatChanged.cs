@@ -12,7 +12,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
     /// <summary>
     /// The home page's "What changed": up to three items dated after a given day, by fixed rules in a
-    /// fixed priority order (docs/MARKETS_SITE_DESIGN.md): a central bank's rate, a US release (worded
+    /// fixed priority order (the markets design notes): a central bank's rate, a US release (worded
     /// by the calendar and passed in), a yield curve turning, an overnight rate moving 0.10 percentage
     /// points or more, the Chicago Fed's index crossing zero, oil moving 5% or more, the broad dollar
     /// index moving 1% or more.

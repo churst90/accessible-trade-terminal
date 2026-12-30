@@ -3,7 +3,7 @@ using AccessibleTrader.Core.Services.MarketsBrief;
 namespace AccessibleTrader.WebHost.Services
 {
     /// <summary>
-    /// The hosted site's markets figures (docs/MARKETS_SITE_DESIGN.md): the last good fetch, read from
+    /// The hosted site's markets figures (the markets design notes): the last good fetch, read from
     /// <c>Markets/markets.json</c> in the data folder at start, so a restart shows the last figures
     /// rather than nothing until the next refresh. One copy for every visitor.
     /// </summary>

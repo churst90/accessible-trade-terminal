@@ -5,7 +5,7 @@ using Xunit;
 
 namespace AccessibleTrader.Tests;
 
-/// <summary>The calendar file a calendar app follows (docs/MARKETS_SITE_DESIGN.md, "Calendar").</summary>
+/// <summary>The calendar file a calendar app follows (the markets design notes, "Calendar").</summary>
 public class MarketsBriefCalendarIcsTests
 {
     private static DateTime Utc(int y, int m, int d, int h = 0, int min = 0) => new(y, m, d, h, min, 0, DateTimeKind.Utc);

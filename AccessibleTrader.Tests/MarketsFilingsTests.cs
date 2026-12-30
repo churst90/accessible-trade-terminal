@@ -5,7 +5,7 @@ using AccessibleTrader.Core.Services.MarketsBrief;
 namespace AccessibleTrader.Tests;
 
 /// <summary>
-/// The home page's "Latest company filings" (docs/MARKETS_SITE_DESIGN.md): which filings get a line and in
+/// The home page's "Latest company filings" (the markets design notes): which filings get a line and in
 /// what words, one line per company, New York's date, and a fetch that never asks EDGAR in a test, never
 /// trusts a feed under another company's name, and keeps a company's old line when its requests fail.
 /// </summary>

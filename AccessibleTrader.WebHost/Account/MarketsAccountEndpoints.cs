@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Identity;
 namespace AccessibleTrader.WebHost.Account
 {
     /// <summary>
-    /// The website's signed-in markets pieces (docs/MARKETS_SITE_DESIGN.md, "For signed-in people"):
+    /// The website's signed-in markets pieces (the markets design notes, "For signed-in people"):
     /// what a visitor follows, their "Today for you", and the market pages' Follow button. The PHP site
     /// on the same machine reads the first two with the visitor's own cookie; the button is a plain
     /// form on the PHP page that posts here.

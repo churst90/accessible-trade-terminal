@@ -5,7 +5,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// <summary>
     /// One request to one publisher, the reader for what comes back, and the credit line printed under
     /// its figures. Only publishers whose terms allow showing their figures are here (the checks and the
-    /// ones waiting for permission are in docs/MARKETS_SITE_DESIGN.md, "Sources").
+    /// ones waiting for permission are in the markets design notes, "Sources").
     /// </summary>
     public sealed record MacroSource(string Id, string Publisher, string Credit, Uri Url, Func<Stream, IReadOnlyList<MacroSeries>> Read);
 
@@ -75,7 +75,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
 
         /// <summary>
         /// Every publisher <see cref="For"/> asks, in the order the credits page lists them. Terms pages as
-        /// read on 2026-12-27 (docs/MARKETS_SITE_DESIGN.md, "Sources").
+        /// read on 2026-12-27 (the markets design notes, "Sources").
         /// </summary>
         public static readonly IReadOnlyList<MarketsPublisher> Publishers = new MarketsPublisher[]
         {

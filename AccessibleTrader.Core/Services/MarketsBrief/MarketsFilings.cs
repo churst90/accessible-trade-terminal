@@ -18,7 +18,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record MarketsFiling(string Ticker, string Company, string Link, string Url, DateTime AcceptedUtc, string Filed, string FiledWords);
 
     /// <summary>
-    /// The home page's newest important filings by large, well-known companies (docs/MARKETS_SITE_DESIGN.md,
+    /// The home page's newest important filings by large, well-known companies (the markets design notes,
     /// "Latest company filings"): annual and quarterly reports, and the 8-Ks that carry news (earnings,
     /// leadership changes, deals, restatements). One per company, so the five lines name five companies.
     /// A static list rebuilt every hour on the server: nothing on the page moves.

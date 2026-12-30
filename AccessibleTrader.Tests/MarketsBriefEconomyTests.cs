@@ -6,7 +6,7 @@ namespace AccessibleTrader.Tests;
 
 /// <summary>
 /// The big picture's sections 5 (inflation, jobs and growth) and 6 (leading indicators), and the home
-/// page's release items (docs/MARKETS_SITE_DESIGN.md, "Sections 5 and 6 as built").
+/// page's release items (the markets design notes, "Sections 5 and 6 as built").
 /// bls_unemployment.json is BLS's answer as recorded on 2026-12-27 (October 2025 is "-"). The files
 /// named *_handmade.json are made by hand in the shape of the real answers and are unverified against
 /// a live response until the first fetch: Eurostat's queries were never answered with figures here.

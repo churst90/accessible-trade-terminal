@@ -13,7 +13,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     public sealed record MarketsCalendarWeek(string Monday, string Id, string Heading, IReadOnlyList<MarketsCalendarDay> Days);
 
     /// <summary>
-    /// The economic calendar page (docs/MARKETS_SITE_DESIGN.md, "Calendar"): this week from its Monday
+    /// The economic calendar page (the markets design notes, "Calendar"): this week from its Monday
     /// and the three after: US inflation, jobs, growth and producer prices, the Fed and the other
     /// central banks' decisions. "Coming up" on the home page keeps to the major ones (the seed's High
     /// importance), so growth and producer prices are on this page only.

@@ -7,7 +7,7 @@ namespace AccessibleTrader.Core.Services.MarketsBrief
     /// <summary>
     /// Turns each source's own published format into <see cref="MacroSeries"/>: pure parsing, no
     /// network, so every reader is tested on a recorded copy of the real file. Which source supplies
-    /// which figure, and why, is in docs/MARKETS_SITE_DESIGN.md ("Sources"). A blank, "ND" or "NaN"
+    /// which figure, and why, is in the markets design notes ("Sources"). A blank, "ND" or "NaN"
     /// value is a day with no figure, never zero.
     /// </summary>
     public static class MacroReaders
