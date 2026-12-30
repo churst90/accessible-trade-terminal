@@ -56,6 +56,13 @@ namespace AccessibleTrader.WebHost.Services
                 if (_user.IsGuest)
                     return EnsureDir(GuestDirectory(_dataRoot, _user.DataKey));
 
+                // A deleted account's folder must never come back: a tab still open after the
+                // deletion would otherwise recreate users/{id} on its next save and write the
+                // person's charts to disk again. It gets a throwaway folder in the temp area, which
+                // nothing else reads, until its circuit ends.
+                if (AccountDeletion.WasDeleted(_user.UserId))
+                    return Throwaway;
+
                 // Per-user: derive the folder from the immutable id (sanitised), never a
                 // user-supplied name — no path traversal, no collisions.
                 return EnsureDir(UserDirectory(_dataRoot, _user.DataKey));
@@ -79,6 +86,11 @@ namespace AccessibleTrader.WebHost.Services
                 : guestDataKey;
             return Path.Combine(GuestsRoot(dataRoot), Sanitize(id));
         }
+
+        // One folder per process for every deleted account's last writes; the OS clears the temp area.
+        private static readonly Lazy<string> _throwaway = new(() =>
+            EnsureDir(Path.Combine(Path.GetTempPath(), "att-deleted-" + Guid.NewGuid().ToString("N"))));
+        private static string Throwaway => _throwaway.Value;
 
         private static string Sanitize(string s)
         {

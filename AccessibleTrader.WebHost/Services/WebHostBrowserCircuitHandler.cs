@@ -389,6 +389,9 @@ namespace AccessibleTrader.WebHost.Services
                 // A tab a newer one replaced must not write its state over the guest's setup: both
                 // share one folder, and the newer tab is the one the guest is using.
                 if (_scope.GetService<VisitorSession>() is { IsStopped: true }) return;
+                // The account was deleted while this tab stayed open (the circuit ends at its next
+                // re-check, up to five minutes on): nothing of theirs may be written again.
+                if (_scope.GetService<ICurrentUser>() is { IsGuest: false } who && AccountDeletion.WasDeleted(who.UserId)) return;
                 (_scope.GetService(typeof(AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService))
                     as AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService)?.SaveNow();
             }

@@ -83,6 +83,18 @@ Cody: the terminal account and the codyhurst.com account are one account. The PH
   existing delete has no way to end them sooner); the cookie refusal list is in memory, so after a restart
   the stamp re-check does it instead; the central call over the real network; not heard.
 
+#### D2. A tab left open cannot write a deleted account's data back
+
+- Once an account is deleted (the central site's call, or the Manage page), `UserScopedPathService` hands
+  that id a throwaway folder in the temp area instead of creating `users/{id}` again, so the session
+  autosave, settings and shortcuts of a tab still open write nowhere that matters. The session save on
+  connection down and on circuit close skips a deleted user.
+- Ending those circuits at once is not practical: Blazor gives a circuit handler no way to close a
+  circuit, so they still end at their next 5 minute re-check. The folder and the alert monitor's stale-user
+  sweep are now safe in that time.
+- Tests: 2 in SsoIntegrationTests, both sabotage-proven. The throwaway folder is one per process and the
+  operating system clears it. Not heard, no real deleted account with an open tab tried.
+
 #### E. A helper helps several people at once
 
 - A helper can now help up to 5 people at the same time. Each person has their own session, remote tab,

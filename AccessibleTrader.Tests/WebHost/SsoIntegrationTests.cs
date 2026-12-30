@@ -362,6 +362,64 @@ public sealed class SsoIntegrationTests : IDisposable
         Assert.True(File.Exists(bystander), "another user's folder must stay");
     }
 
+    private sealed class OpenCircuitUser(string id) : AccessibleTrader.WebHost.Account.ICurrentUser
+    {
+        public bool IsAuthenticated => true;
+        public string? UserId => id;
+        public string DataKey => id;
+    }
+
+    [Fact]
+    public async Task A_tab_still_open_after_the_deletion_cannot_bring_the_folder_back()
+    {
+        using var client = WebHostIntegration.NewClient(_sso);
+        await Callback(client, Token(sub: "208", email: "sso-open-tab@example.test"));
+        var user = (await FindAsync("sso-open-tab@example.test"))!;
+        string marker = Marker(user);
+        string root = Path.Combine(_root, "sso");
+        // The open tab's own path service, built before the deletion like a live circuit's.
+        var circuitPaths = new AccessibleTrader.WebHost.Services.UserScopedPathService(new OpenCircuitUser(user.Id), true, root);
+
+        using var central = WebHostIntegration.NewClient(_sso);
+        Assert.Equal(HttpStatusCode.OK, (await AccountDeleted(central, DeletionToken("208"))).StatusCode);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(marker)));
+
+        // The circuit saves its session (and anything else) after the deletion.
+        File.WriteAllText(Path.Combine(circuitPaths.AppDataDirectory, "last-session.json"), "{}");
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(marker)), "the deleted user's folder came back");
+        Assert.DoesNotContain(user.Id, circuitPaths.AppDataDirectory);
+    }
+
+    [Fact]
+    public async Task The_closing_save_of_a_deleted_users_tab_is_skipped()
+    {
+        string id = "deleted-open-" + Guid.NewGuid().ToString("N");
+        var saver = new CountingAutosave();
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        services.AddSingleton<AccessibleTrader.WebHost.Account.ICurrentUser>(new OpenCircuitUser(id));
+        services.AddSingleton<AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService>(saver);
+        var handler = new AccessibleTrader.WebHost.Services.WebHostBrowserCircuitHandler(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AccessibleTrader.WebHost.Services.WebHostBrowserCircuitHandler>.Instance,
+            services.BuildServiceProvider());
+
+        await handler.OnConnectionDownAsync(null!, CancellationToken.None);
+        Assert.Equal(1, saver.Saves);   // alive: it saves
+
+        AccessibleTrader.WebHost.Account.AccountDeletion.MarkDeleted(id);
+        await handler.OnConnectionDownAsync(null!, CancellationToken.None);
+        Assert.Equal(1, saver.Saves);   // deleted: it does not
+    }
+
+    private sealed class CountingAutosave : AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService
+    {
+        public int Saves;
+        public void SaveNow() => Saves++;
+        public bool TryResumeAtStartup() => false;
+        public bool IsEnabled => true;
+        public void Dispose() { }
+    }
+
     [Fact]
     public async Task The_deleted_users_existing_cookie_stops_working_at_once()
     {

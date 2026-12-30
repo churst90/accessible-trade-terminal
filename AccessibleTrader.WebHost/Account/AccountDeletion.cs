@@ -23,7 +23,7 @@ namespace AccessibleTrader.WebHost.Account
 
         public static bool WasDeleted(string? userId) => userId != null && _deleted.ContainsKey(userId);
 
-        private static void MarkDeleted(string userId)
+        internal static void MarkDeleted(string userId)
         {
             var cutoff = DateTime.UtcNow.AddDays(-1);
             foreach (var kv in _deleted) if (kv.Value < cutoff) _deleted.TryRemove(kv.Key, out _);
