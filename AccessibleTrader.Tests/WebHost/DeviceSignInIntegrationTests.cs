@@ -654,6 +654,7 @@ public sealed class DeviceSignInIntegrationTests : IDisposable
         Assert.DoesNotContain("autofocus", H1Tag(html));
         Assert.Equal(1, Focuses(html));
         Assert.DoesNotContain("name=\"UserCode\"", html);   // no form while locked
+        Assert.DoesNotContain("Type it here", html);         // nor the line inviting a code
 
         // The right code during the lock is refused the same way.
         var (late, lateHtml) = await TypeCodeAsync(owner, userCode);

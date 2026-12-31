@@ -41,7 +41,7 @@
                     <dt>Device</dt>
                     <dd>@Model.Approval.DeviceName</dd>
                     <dt>Requested</dt>
-                    <dd><time datetime="@Model.Approval.Created.UtcDateTime.ToString("u")">@Model.Approval.Created.UtcDateTime.ToString("d MMM yyyy, HH:mm") UTC</time></dd>
+                    <dd><time datetime="@Model.Approval.Created.UtcDateTime.ToString("u")">@Model.Approval.Created.UtcDateTime.ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC</time></dd>
                 </dl>
                 <p>It will be signed in to your account. You can sign it out at any time under <a href="@Url.Content("~/account/manage")#devices">Signed-in devices on your account page</a>.</p>
                 <p id="allow-warning" class="auth-note"><strong>Only allow this if you started signing in from the app just now.</strong></p>
@@ -65,9 +65,9 @@
             else
             {
                 <h1 tabindex="-1" autofocus="@(h1Focus ? "autofocus" : null)">Enter the code from the app</h1>
-                <p>The app shows an 8-letter code. Type it here to sign in on this computer.</p>
                 @if (!locked)
                 {
+                    <p>The app shows an 8-letter code. Type it here to sign in on this computer.</p>
                     <form method="post" asp-page-handler="Code">
                         <div class="auth-field">
                             <label for="UserCode">Code from the app</label>
