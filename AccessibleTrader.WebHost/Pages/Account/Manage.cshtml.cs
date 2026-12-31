@@ -50,6 +50,8 @@ namespace AccessibleTrader.WebHost.Pages.Account
         private readonly ILogger<ManageModel> _logger;
         private readonly AccountEmailConfirmation _confirmation;
         private readonly AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? _shares;
+        private readonly DeviceSessionStore _devices;
+        private readonly AuthDbContext _authDb;
 
         public ManageModel(
             UserManager<AppUser> users,
@@ -63,8 +65,12 @@ namespace AccessibleTrader.WebHost.Pages.Account
             TimeProvider time,
             ILogger<ManageModel> logger,
             AccountEmailConfirmation confirmation,
+            DeviceSessionStore devices,
+            AuthDbContext authDb,
             AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? shares = null)
         {
+            _devices = devices;
+            _authDb = authDb;
             _shares = shares;
             _confirmation = confirmation;
             _users = users;
@@ -86,6 +92,17 @@ namespace AccessibleTrader.WebHost.Pages.Account
         public bool EmailConfirmed { get; private set; }
         public string? Status { get; private set; }
         public string? Error { get; private set; }
+
+        /// <summary>One signed-in desktop app as the page lists it.</summary>
+        public sealed record DeviceRow(string Id, string Name, string Platform, DateTime SignedIn, string LastUsed);
+
+        /// <summary>The desktop apps signed in to this account, most recently used first.</summary>
+        public IReadOnlyList<DeviceRow> Devices { get; private set; } = Array.Empty<DeviceRow>();
+        /// <summary>The answer to the last devices action, shown inside the devices section (not the page's Status).</summary>
+        public string? DeviceStatus { get; private set; }
+        public string? DeviceError { get; private set; }
+        /// <summary>True when the page is asking "Sign out all N devices?" and waiting for the yes.</summary>
+        public bool ConfirmSignOutAll { get; private set; }
 
         /// <summary>Set when single sign-on is on: password, email and 2FA live in the central account.</summary>
         public SsoOptions? Sso => HttpContext.RequestServices.GetService<SsoOptions>();
@@ -485,6 +502,65 @@ namespace AccessibleTrader.WebHost.Pages.Account
             return File(buffer.ToArray(), "application/zip", name);
         }
 
+        // ── Signed-in devices ────────────────────────────────────────────────
+
+        private IActionResult DevicesBack() => RedirectToPage("Manage", null, null, "devices");
+
+        public async Task<IActionResult> OnPostSignOutDeviceAsync(string? deviceId)
+        {
+            var user = await _users.GetUserAsync(User);
+            if (user == null) return RedirectToPage("Login");
+            KeepModelState();
+
+            // Only this account's own devices: an unknown id and another account's get the same answer.
+            var found = string.IsNullOrEmpty(deviceId) ? null : _devices.Lookup(user.Id, deviceId);
+            if (found == null)
+            {
+                TempData["DeviceError"] = "We could not sign out that device. Try again.";
+                return DevicesBack();
+            }
+            var (name, alreadyOut) = found.Value;
+            if (alreadyOut || !_devices.Revoke(user.Id, deviceId!))
+            {
+                TempData["DeviceStatus"] = $"{name} was already signed out.";
+                return DevicesBack();
+            }
+
+            _logger.LogInformation("A desktop device was signed out from the account page.");
+            TempData["DeviceStatus"] = $"Signed out {name}. It stops working within 10 minutes.";
+            return DevicesBack();
+        }
+
+        public async Task<IActionResult> OnPostAskSignOutAllAsync()
+        {
+            var user = await _users.GetUserAsync(User);
+            if (user == null) return RedirectToPage("Login");
+            KeepModelState();
+
+            // The button only shows with two or more; a stale page that posts anyway just goes back.
+            if (_devices.List(user.Id).Count < 2) return DevicesBack();
+            await LoadAsync(user);
+            ConfirmSignOutAll = true;
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostSignOutAllDevicesAsync()
+        {
+            var user = await _users.GetUserAsync(User);
+            if (user == null) return RedirectToPage("Login");
+            KeepModelState();
+
+            int count = _devices.RevokeAll(user.Id);
+            if (count > 0) _logger.LogInformation("{Count} desktop devices were signed out from the account page.", count);
+            TempData["DeviceStatus"] = count switch
+            {
+                0 => "No devices were signed in.",
+                1 => "Signed out your 1 device. It stops working within 10 minutes.",
+                _ => $"Signed out all {count} devices. They stop working within 10 minutes.",
+            };
+            return DevicesBack();
+        }
+
         // ── Delete account ───────────────────────────────────────────────────
 
         public async Task<IActionResult> OnPostDeleteAsync()
@@ -548,7 +624,7 @@ namespace AccessibleTrader.WebHost.Pages.Account
             // 1 and 2. Stop and drop everything the process holds for this user, so no shared
             //    account or per-user cache writes their files back after the delete; then the
             //    Identity row.
-            var deleted = await AccountDeletion.RemoveRowAsync(_users, _paper, _equity, _shares, user);
+            var deleted = await AccountDeletion.RemoveRowAsync(_users, _paper, _equity, _shares, user, _authDb, _time);
             if (!deleted.Succeeded)
             {
                 _logger.LogWarning("Account deletion failed for {User}: {Errors}",
@@ -655,6 +731,22 @@ namespace AccessibleTrader.WebHost.Pages.Account
             NewLeaderboardOptIn = user.LeaderboardOptIn;
             TwoFactorEnabled = await _users.GetTwoFactorEnabledAsync(user);
             AskPassword = Sso == null;
+
+            var today = _time.GetUtcNow().UtcDateTime.Date;
+            Devices = _devices.List(user.Id).Select((d, _) => new DeviceRow(
+                d.Id, d.DeviceName, d.Platform, d.CreatedUtc.UtcDateTime.Date, LastUsedText(d, today))).ToList();
+            DeviceStatus = TempData["DeviceStatus"] as string;
+            DeviceError = TempData["DeviceError"] as string;
+        }
+
+        private static string LastUsedText(DeviceSessionInfo d, DateTime today)
+        {
+            // Never refreshed since it was signed in: the app has not used the account yet.
+            if (d.LastUsedUtc <= d.CreatedUtc) return "not used yet";
+            var day = d.LastUsedUtc.UtcDateTime.Date;
+            if (day >= today) return "last used today";
+            if (day == today.AddDays(-1)) return "last used yesterday";
+            return "last used " + day.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private void Audit(AppUser user, SecurityEventKind kind, string message) =>

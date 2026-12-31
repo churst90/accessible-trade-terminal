@@ -186,6 +186,11 @@ body {
 }
 .auth-btn--ghost:hover { background: var(--surface-alt); }
 .auth-btn + .auth-btn { margin-top: 0.6rem; }
+a.auth-btn { box-sizing: border-box; text-align: center; text-decoration: none; }
+.auth-devices { list-style: none; padding: 0; margin: 0 0 1.25rem; }
+.auth-devices li { margin: 0 0 1rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.auth-devices .auth-btn { margin-top: 0.6rem; }
+.auth-device-detail { display: block; color: var(--text-muted, var(--text)); }
 
 /* ── Messages ── */
 .auth-error {

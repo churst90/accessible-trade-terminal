@@ -502,7 +502,49 @@ public sealed class DeviceSignInIntegrationTests : IDisposable
         Assert.Contains("aria-describedby=\"code-hint code-err\"", input);
         Assert.DoesNotContain("type=\"password\"", input);
         Assert.Contains("<label for=\"UserCode\">Code from the app</label>", html);
-        Assert.Contains("8 letters, like BCDF-GHJK. The dash is optional. Capital or small letters both work.", html);
+        Assert.Contains("8 letters with no vowels or numbers, like BCDF-GHJK. The dash is optional. Capital or small letters both work.", html);
+    }
+
+    [Fact]
+    public async Task The_Allowed_page_has_its_title_one_focus_on_the_heading_and_no_alert()
+    {
+        // The page that says "Allowed" is the one the typed-code flow ends on (the loopback flow redirects).
+        using var app = WebHostIntegration.NewClient(_host);
+        var (_, userCode) = await StartDeviceAsync(app);
+        using var owner = await SignedInAsync();
+        var (resp, _) = await TypeCodeAsync(owner, userCode);
+        string request = Location(resp)["/terminal/device?request=".Length..];
+
+        var done = await DecideAsync(owner, request, "allow");
+        string html = await done.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        Assert.Equal("Allowed", H1(html));
+        Assert.Contains("<title>Allowed - Accessible Trade Terminal</title>", html);
+        Assert.Contains("autofocus", H1Tag(html));
+        Assert.Contains("tabindex=\"-1\"", H1Tag(html));
+        Assert.Equal(1, Focuses(html));
+        Assert.DoesNotContain("role=\"alert\"", html);
+    }
+
+    [Fact]
+    public async Task The_Sign_in_cancelled_page_has_its_title_one_focus_on_the_heading_and_no_alert()
+    {
+        using var app = WebHostIntegration.NewClient(_host);
+        var (_, userCode) = await StartDeviceAsync(app);
+        using var owner = await SignedInAsync();
+        var (resp, _) = await TypeCodeAsync(owner, userCode);
+        string request = Location(resp)["/terminal/device?request=".Length..];
+
+        var denied = await DecideAsync(owner, request, "deny");
+        string html = await denied.Content.ReadAsStringAsync();
+
+        Assert.Equal("Sign-in cancelled", H1(html));
+        Assert.Contains("<title>Sign-in cancelled - Accessible Trade Terminal</title>", html);
+        Assert.Contains("autofocus", H1Tag(html));
+        Assert.Contains("tabindex=\"-1\"", H1Tag(html));
+        Assert.Equal(1, Focuses(html));
+        Assert.DoesNotContain("role=\"alert\"", html);
     }
 
     [Fact]
@@ -605,7 +647,7 @@ public sealed class DeviceSignInIntegrationTests : IDisposable
         Assert.Contains("aria-invalid=\"true\"", input);
         Assert.DoesNotContain("role=\"alert\"", html);
         Assert.Contains("id=\"code-err\"", html);
-        Assert.Contains("<title", html);
+        Assert.Contains("<title>Error: Enter your sign-in code - Accessible Trade Terminal</title>", html);
     }
 
     [Fact]
@@ -655,6 +697,7 @@ public sealed class DeviceSignInIntegrationTests : IDisposable
         Assert.Equal(1, Focuses(html));
         Assert.DoesNotContain("name=\"UserCode\"", html);   // no form while locked
         Assert.DoesNotContain("Type it here", html);         // nor the line inviting a code
+        Assert.Contains("<title>Error: ", html);              // the locked page is an error page: its title says so
 
         // The right code during the lock is refused the same way.
         var (late, lateHtml) = await TypeCodeAsync(owner, userCode);

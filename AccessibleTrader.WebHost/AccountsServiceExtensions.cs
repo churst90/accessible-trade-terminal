@@ -195,6 +195,8 @@ namespace AccessibleTrader.WebHost
                 authDbDir, sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<ILogger<DeviceSigningKeys>>()));
             services.AddSingleton(sp => new DeviceSessionStore(
                 sp.GetRequiredService<IServiceScopeFactory>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
+            // Notices for the relay (devices revoked, account deleted), delivered once a relay is configured.
+            services.AddHostedService<RelayOutboxService>();
             services.AddSingleton(sp => new DeviceAuthorizations(sp.GetService<TimeProvider>() ?? TimeProvider.System));
             services.AddSingleton(sp => new DeviceLimiters(sp.GetService<TimeProvider>() ?? TimeProvider.System));
 

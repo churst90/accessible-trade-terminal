@@ -101,7 +101,7 @@ namespace AccessibleTrader.WebHost.Account
             HttpContext ctx, SsoTokenValidator validator, UserManager<AppUser> users,
             AccessibleTrader.Core.Services.PaperAccountHub paper,
             AccessibleTrader.Core.Services.Trading.QuickTradeEquityHub equity,
-            IConfiguration config, ISecurityEventLog audit, ILoggerFactory logs,
+            IConfiguration config, ISecurityEventLog audit, ILoggerFactory logs, AuthDbContext authDb,
             AccessibleTrader.WebHost.Services.Sharing.SharedChartHub? shares = null)
         {
             var log = logs.CreateLogger("AccessibleTrader.WebHost.Account.Sso");
@@ -129,7 +129,8 @@ namespace AccessibleTrader.WebHost.Account
                 log);
             if (folder == null) return Results.StatusCode(StatusCodes.Status500InternalServerError);
 
-            var removed = await AccountDeletion.RemoveRowAsync(users, paper, equity, shares, user);
+            var removed = await AccountDeletion.RemoveRowAsync(
+                users, paper, equity, shares, user, authDb, ctx.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
             if (!removed.Succeeded)
             {
                 log.LogWarning("Central account deletion failed for {User}: {Errors}", user.Id, Describe(removed));

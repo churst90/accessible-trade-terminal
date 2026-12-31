@@ -179,6 +179,54 @@
                 <button class="auth-btn" type="submit">Download my data</button>
             </form>
 
+            <h2 id="devices">Signed-in devices</h2>
+            @if (!string.IsNullOrEmpty(Model.DeviceError))
+            {
+                <div class="auth-error" auth-announce role="alert" aria-live="assertive">@Model.DeviceError</div>
+            }
+            @if (!string.IsNullOrEmpty(Model.DeviceStatus))
+            {
+                <div class="auth-note" auth-announce role="status" aria-live="polite">@Model.DeviceStatus</div>
+            }
+            @if (Model.Devices.Count == 0)
+            {
+                <p>No devices are signed in. When you sign in on the Accessible Trade Terminal desktop app, it appears here.</p>
+            }
+            else
+            {
+                <p>These are signed in to your account through the desktop app. Sign out any you no longer use or do not recognise.</p>
+                <ul class="auth-devices">
+                    @for (int i = 0; i < Model.Devices.Count; i++)
+                    {
+                        var d = Model.Devices[i];
+                        <li>
+                            <strong>@d.Name</strong>
+                            <span id="dev-@(i + 1)-detail" class="auth-device-detail">@d.Platform, signed in <time datetime="@d.SignedIn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@d.SignedIn.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</time>, @d.LastUsed</span>
+                            <form method="post" asp-page-handler="SignOutDevice">
+                                <input type="hidden" name="deviceId" value="@d.Id" />
+                                <button class="auth-btn auth-btn--ghost" type="submit" aria-describedby="dev-@(i + 1)-detail">Sign out @d.Name</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+                @if (Model.ConfirmSignOutAll)
+                {
+                    <div class="auth-note" role="group" aria-labelledby="signout-all-q" auth-announce>
+                        <p id="signout-all-q">Sign out all @Model.Devices.Count devices? Each one will need to be allowed again from the app.</p>
+                        <form method="post" asp-page-handler="SignOutAllDevices">
+                            <button class="auth-btn" type="submit">Yes, sign out every device</button>
+                        </form>
+                        <a class="auth-btn auth-btn--ghost" href="@Url.Content("~/account/manage")#devices">Cancel</a>
+                    </div>
+                }
+                else if (Model.Devices.Count >= 2)
+                {
+                    <form method="post" asp-page-handler="AskSignOutAll">
+                        <button class="auth-btn" type="submit">Sign out every device</button>
+                    </form>
+                }
+            }
+
             <h2>Delete your account</h2>
             @if (Model.Sso != null)
             {

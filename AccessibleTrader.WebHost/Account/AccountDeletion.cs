@@ -3,6 +3,7 @@ using AccessibleTrader.Core.Services.Trading;
 using AccessibleTrader.WebHost.Services;
 using AccessibleTrader.WebHost.Services.Sharing;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace AccessibleTrader.WebHost.Account
 {
@@ -57,7 +58,7 @@ namespace AccessibleTrader.WebHost.Account
         /// </summary>
         public static async Task<IdentityResult> RemoveRowAsync(
             UserManager<AppUser> users, PaperAccountHub paper, QuickTradeEquityHub equity,
-            SharedChartHub? shares, AppUser user)
+            SharedChartHub? shares, AppUser user, AuthDbContext authDb, TimeProvider time)
         {
             paper.Evict(user.Id);
             equity.Evict(user.Id);
@@ -68,8 +69,36 @@ namespace AccessibleTrader.WebHost.Account
             // The hosted alert monitor is NOT touched from here: its maps are plain
             // dictionaries owned by its poll loop, and its next poll drops any user whose
             // folder is gone (PollOnceAsync's stale-user sweep).
+
+            // Every signed-in desktop app is signed out and the relay is told to drop this user's shares,
+            // in one transaction with the delete (the user store shares this context): either the account
+            // goes with its notice and its devices signed out, or none of it is written. The sign-out is
+            // a direct update, because EF turns a tracked device's change into nothing once the row is
+            // deleted. The delivery service sends the notice later.
+            var now = time.GetUtcNow();
+            await using var tx = await authDb.Database.BeginTransactionAsync();
+            await authDb.DeviceSessions.Where(d => d.UserId == user.Id && d.RevokedUtc == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.RevokedUtc, now));
+            var notice = new RelayOutboxRow
+            {
+                Kind = RelayOutboxService.RevokeUserKind,
+                Payload = System.Text.Json.JsonSerializer.Serialize(new { userId = user.Id, deleteShares = true }),
+                CreatedUtc = now,
+            };
+            authDb.RelayOutbox.Add(notice);
+
             var result = await users.DeleteAsync(user);
-            if (result.Succeeded) MarkDeleted(user.Id);
+            if (result.Succeeded)
+            {
+                await tx.CommitAsync();
+                MarkDeleted(user.Id);
+            }
+            else
+            {
+                // Nothing is kept; do not let a later save on this context write the notice.
+                await tx.RollbackAsync();
+                authDb.Entry(notice).State = EntityState.Detached;
+            }
             return result;
         }
 

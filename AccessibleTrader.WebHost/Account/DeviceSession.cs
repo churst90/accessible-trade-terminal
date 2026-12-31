@@ -208,6 +208,18 @@ namespace AccessibleTrader.WebHost.Account
             return live.Count;
         });
 
+        /// <summary>
+        /// The name and whether it is signed out already, for a device of <paramref name="userId"/>;
+        /// null when this account has no such device (an unknown id and another account's look the same).
+        /// </summary>
+        public (string Name, bool SignedOut)? Lookup(string userId, string sessionId) => With(db =>
+        {
+            var row = db.DeviceSessions.AsNoTracking()
+                .Where(s => s.Id == sessionId && s.UserId == userId)
+                .Select(s => new { s.DeviceName, s.RevokedUtc }).FirstOrDefault();
+            return row == null ? ((string, bool)?)null : (row.DeviceName, row.RevokedUtc != null);
+        });
+
         /// <summary>The devices still signed in, most recently used first.</summary>
         public IReadOnlyList<DeviceSessionInfo> List(string userId) => With(db =>
         {
