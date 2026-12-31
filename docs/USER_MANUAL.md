@@ -6307,6 +6307,15 @@ character by character with your screen reader's review cursor or a braille disp
 a **Copy** button beside it, so you never have to type one. Send only the coin named on a row,
 on the network named there.
 
+**Account** (on the desktop terminal only) signs this computer in to your accessibletrader.com
+account. **Sign in** opens your browser to finish; **Sign in with a code** speaks a short code,
+letter by letter, that you type at the address shown, on any device where you are already signed
+in, and **Copy code** puts it on the clipboard. **Cancel sign-in**, Escape, or closing Settings
+stops a sign-in that is waiting and says "Sign-in cancelled." Once signed in, **Sign out** takes
+this computer off your account. If you sign out while offline, the device stays listed on your
+account page until you sign it out there. This tab only signs in for now; sharing a chart from
+the desktop comes later.
+
 #### Updates
 
 A copy of Accessible Trader you downloaded from the website or GitHub keeps itself current.

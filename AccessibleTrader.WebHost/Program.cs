@@ -178,16 +178,7 @@ if (hostMode == HostMode.Full)
     // Signing in to the website account from the desktop app (Settings, Account): the browser flow
     // comes back to this server's own loopback address, see WebHostLoopbackReceiver and the route
     // below. Full only: the hosted site has its own account pages.
-    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver>();
-    builder.Services.AddSingleton<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>(sp =>
-        sp.GetRequiredService<AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver>());
-    builder.Services.AddSingleton<AccessibleTrader.Core.Services.Account.IBrowserOpener, AccessibleTrader.Core.Services.Account.SystemBrowserOpener>();
-    builder.Services.AddSingleton(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
-        AccessibleTrader.Core.Services.Account.AccountSite.Default, new HttpClient(),
-        sp.GetRequiredService<AccessibleTrader.Core.Services.ISecureStorageService>(),
-        sp.GetRequiredService<AccessibleTrader.Core.Services.IEventBus>(),
-        sp.GetRequiredService<AccessibleTrader.Core.Services.Account.IBrowserOpener>(),
-        sp.GetRequiredService<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>()));
+    builder.Services.AddDesktopAccountSignIn();
     // In-session desktop notifications for events the trader cannot see — another open tab, a
     // market with no tab open — through the same presenter the monitor uses, so on Linux the
     // MATE notification daemon shows them and Orca can present them, on macOS they land in

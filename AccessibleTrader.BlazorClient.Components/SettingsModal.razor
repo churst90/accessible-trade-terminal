@@ -1659,7 +1659,7 @@
                             case AccountPhase.ShowingCode:
                                 <p id="s-account-state">Type this code at @AccountSite.CodeAddress on any device where you are signed in.</p>
                                 <p id="s-account-code-line" tabindex="-1">Your code is <span id="s-account-code-text" aria-label="@DeviceSignIn.Spell(acct.UserCode ?? "")" style="letter-spacing:.15em;">@acct.UserCode</span></p>
-                                <p id="s-account-code-expiry">It lasts @acct.CodeMinutes minutes.</p>
+                                <p id="s-account-code-expiry">It lasts @acct.CodeMinutes @(acct.CodeMinutes == 1 ? "minute" : "minutes").</p>
                                 <div class="modal-row">
                                     <button type="button" id="s-account-copy" @onclick="AccountCopyCodeAsync">Copy code</button>
                                     <button type="button" id="s-account-cancel" @onclick="AccountCancel">Cancel sign-in</button>
@@ -3414,12 +3414,14 @@
         _pendingFactoryReset = false;
         _pendingThemeDelete = null;
         _isVisible = false;
-        Account?.Cancel();   // a sign-in still waiting stops with the dialog, and says so once
         EventBus.Publish(new ModalStateChangedEvent(false, "Settings"));
         EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
             previewsChanged
                 ? "Settings discarded. Appearance restored."
                 : "Settings discarded.", true, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface));
+        // After the discard line, not before: that one interrupts, and a sign-in still waiting
+        // says "Sign-in cancelled." without interrupting, so it queues behind it and is heard.
+        Account?.Cancel();
         StateHasChanged();
     }
 

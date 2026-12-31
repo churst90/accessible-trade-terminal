@@ -29,7 +29,7 @@ public sealed class AccountSettingsTabTests : IDisposable
 
     public AccountSettingsTabTests()
     {
-        _h.EventBus.Subscribe<FeedbackRequestEvent>(e => { lock (_said) _said.Add(e.Message ?? ""); });
+        _h.EventBus.Subscribe<FeedbackRequestEvent>(e => { lock (_said) { _said.Add(e.Message ?? ""); _saidFull.Add((e.Message ?? "", e.Interrupt)); } });
         _h.Ctx.JSInterop.SetupVoid("accessibleTrader.focusIfLost", _ => true).SetVoidResult();
         _h.Ctx.JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetVoidResult();
         _account = new DeviceSignIn(new Uri("https://accessibletrader.example/terminal"), new HttpClient(_web), _secrets,
@@ -42,12 +42,13 @@ public sealed class AccountSettingsTabTests : IDisposable
 
     private sealed class Web : HttpMessageHandler
     {
+        public int CodeSeconds = 600;
         public string Token = """{"access_token":"a","token_type":"Bearer","expires_in":600,"refresh_token":"r","device_id":"d","scope":"x","display_name":"Cody"}""";
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             string path = request.RequestUri!.AbsolutePath;
             string json = path.EndsWith("/api/device/code")
-                ? """{"device_code":"dc","user_code":"BCDF-GHJK","verification_uri":"https://x","expires_in":600,"interval":5}"""
+                ? "{\"device_code\":\"dc\",\"user_code\":\"BCDF-GHJK\",\"verification_uri\":\"https://x\",\"expires_in\":" + CodeSeconds + ",\"interval\":5}"
                 : path.EndsWith("/api/device/token") && request.Content!.ReadAsStringAsync(ct).Result.Contains("authorization_code") ? Token
                 : path.EndsWith("/api/device/token") ? """{"error":"authorization_pending"}"""
                 : "{}";
@@ -91,6 +92,8 @@ public sealed class AccountSettingsTabTests : IDisposable
 
     private static void Click(IRenderedComponent<SettingsModal> cut, string selector) =>
         cut.InvokeAsync(() => cut.Find(selector).Click()).GetAwaiter().GetResult();
+
+    private readonly List<(string Text, bool Interrupt)> _saidFull = new();
 
     private int Said(string text) { lock (_said) return _said.Count(s => s == text); }
 
@@ -191,6 +194,7 @@ public sealed class AccountSettingsTabTests : IDisposable
         WaitForFocus("s-account-cancel");
         Assert.Single(_browser.Opened);
         Assert.Equal(1, Said("Opening your browser to sign in."));
+        Assert.Equal("Waiting for your browser. Finish signing in there, then come back.", cut.Find("#s-account-state").TextContent.Trim());
         // Removed, not disabled: neither start button exists, so nothing is left to walk past.
         Assert.Empty(cut.FindAll("#s-account-signin"));
         Assert.Empty(cut.FindAll("#s-account-code"));
@@ -287,11 +291,25 @@ public sealed class AccountSettingsTabTests : IDisposable
         var panel = cut.Find("#tabpanel-account");
         Assert.Empty(panel.QuerySelectorAll("input, textarea, select, [contenteditable]"));
         Assert.Equal(new[] { "Copy code", "Cancel sign-in" }, ButtonNames(cut));
-        Assert.Contains("accessibletrader.com/terminal/device", cut.Find("#s-account-state").TextContent);
+        Assert.Equal("Type this code at accessibletrader.com/terminal/device on any device where you are signed in.", cut.Find("#s-account-state").TextContent.Trim());
+        Assert.Equal("It lasts 10 minutes.", cut.Find("#s-account-code-expiry").TextContent.Trim());
         Assert.Empty(panel.QuerySelectorAll("a[href]"));
         Assert.Equal(1, Said("Your code is B C D F, G H J K. It lasts 10 minutes."));
         // The code itself, as written, is never what is spoken.
         lock (_said) Assert.DoesNotContain(_said, s => s.Contains("BCDF-GHJK") || s.Contains("dc"));
+    }
+
+    [Fact]
+    public void A_code_that_lasts_one_minute_says_minute_not_minutes_on_screen_and_aloud()
+    {
+        _web.CodeSeconds = 60;
+        var cut = Open();
+
+        Click(cut, "#s-account-code");
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("#s-account-code-expiry")));
+        Assert.Equal("It lasts 1 minute.", cut.Find("#s-account-code-expiry").TextContent.Trim());
+        Assert.Equal(1, Said("Your code is B C D F, G H J K. It lasts 1 minute."));
     }
 
     [Fact]
@@ -348,6 +366,26 @@ public sealed class AccountSettingsTabTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => Said("Sign-in cancelled.") >= 1, TimeSpan.FromSeconds(10)));
         Assert.Equal(1, Said("Sign-in cancelled."));
         Assert.Equal(AccountPhase.SignedOut, _account.Phase);
+    }
+
+    [Fact]
+    public void Closing_Settings_while_waiting_speaks_the_discard_first_so_the_cancel_line_is_not_cut_off()
+    {
+        var cut = Open();
+        Click(cut, "#s-account-signin");
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("#s-account-cancel")));
+        lock (_said) _saidFull.Clear();
+
+        Click(cut, "#settings-close");
+
+        Assert.True(SpinWait.SpinUntil(() => { lock (_said) return _saidFull.Any(s => s.Text == "Sign-in cancelled."); }, TimeSpan.FromSeconds(10)));
+        (string Text, bool Interrupt)[] spoken;
+        lock (_said) spoken = _saidFull.ToArray();
+        int discard = Array.FindIndex(spoken, s => s.Text == "Settings discarded.");
+        int cancelled = Array.FindIndex(spoken, s => s.Text == "Sign-in cancelled.");
+        Assert.True(discard >= 0 && cancelled > discard, "The discard line must come first; it interrupts, and the cancel line would be cut off if it came before.");
+        Assert.True(spoken[discard].Interrupt);
+        Assert.False(spoken[cancelled].Interrupt);
     }
 
     [Fact]

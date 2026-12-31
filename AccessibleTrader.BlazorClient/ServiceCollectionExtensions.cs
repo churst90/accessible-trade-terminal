@@ -670,7 +670,7 @@ namespace AccessibleTrader.BlazorClient
             // return on its own one-shot loopback listener (127.0.0.1 only) and opens the default browser.
             services.AddSingleton<AccessibleTrader.Core.Services.Account.ILoopbackReceiver, AccessibleTrader.Core.Services.Account.TcpLoopbackReceiver>();
             services.AddSingleton<AccessibleTrader.Core.Services.Account.IBrowserOpener, MauiBrowserOpener>();
-            services.AddSingleton(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
+            services.AddSingleton<AccessibleTrader.Core.Services.Account.DeviceSignIn>(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
                 AccessibleTrader.Core.Services.Account.AccountSite.Default, new HttpClient(),
                 sp.GetRequiredService<ISecureStorageService>(),
                 sp.GetRequiredService<IEventBus>(),

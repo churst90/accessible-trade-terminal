@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Settings has an Account tab for signing in to your accessibletrader.com account (not heard)
 
 - **Settings, Account** lets the desktop app sign in to your accessibletrader.com account, in your browser (Sign in) or with a short code you type on the website (Sign in with a code). Sign out is on the same tab.
+- If you sign out while offline, the device stays listed on your account page until you sign it out there.
 - It is sign-in only for now. Sharing a chart from the desktop comes later.
 - Everything it does is spoken once: opening the browser, the code letter by letter, who you are signed in as, cancelling, and signing out. Escape while a sign-in is waiting cancels it and keeps Settings open. Closing Settings also cancels it.
 - If the website signs this computer out (from your account page, or after a password change), the app says "You were signed out on the website. Sign in again in Settings, Account." A dropped connection never signs you out.

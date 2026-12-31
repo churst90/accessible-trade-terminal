@@ -107,6 +107,10 @@ public class HostParityTests
             "The updater's head is per process. The desktop app hands over to the update helper "
           + "and quits through its tray; the WebHost registers its own WebHostUpdateHead in "
           + "Program.cs (beside UpdateHub and UpdateService) because the server stops itself.",
+        ["WebHostLoopbackReceiver"] =
+            "The WebHost catches the browser's return on its own server's loopback address, through "
+          + "the /account/callback route it maps. The MAUI head has no HTTP surface, so it registers "
+          + "TcpLoopbackReceiver as the same ILoopbackReceiver.",
         ["DesktopUpdateRunner"] =
             "The desktop app's hourly check. The WebHost runs the same check as a hosted "
           + "service, UpdateBackgroundService, registered in Program.cs.",
@@ -135,6 +139,20 @@ public class HostParityTests
             "Registered on the MAUI head but NOT on the WebHost: " + string.Join(", ", mauiOnly)
           + ". Add it to WebHost/ServiceCollectionExtensions.cs, or list it in "
           + nameof(IntendedDifferences) + " with the reason.");
+    }
+
+    /// <summary>
+    /// The sign-in service and its two seams must be seen by the scan on both heads, so a head that
+    /// loses one fails here and not at startup.
+    /// </summary>
+    [Fact]
+    public void BothHeadsRegisterTheAccountSignInServices()
+    {
+        foreach (var name in new[] { "DeviceSignIn", "ILoopbackReceiver", "IBrowserOpener" })
+        {
+            Assert.Contains(name, Registrations(WebHostFile));
+            Assert.Contains(name, Registrations(MauiFile));
+        }
     }
 
     /// <summary>

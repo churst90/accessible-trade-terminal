@@ -58,6 +58,26 @@ namespace AccessibleTrader.WebHost
             return services;
         }
 
+        /// <summary>
+        /// Sign-in to the website account from the desktop app (Settings, Account). Full mode only,
+        /// so Program.cs calls it inside the Full block; it lives here so HostParityTests, which
+        /// scans this file, sees the same services the MAUI head registers.
+        /// </summary>
+        public static IServiceCollection AddDesktopAccountSignIn(this IServiceCollection services)
+        {
+            services.AddSingleton<AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>(sp =>
+                sp.GetRequiredService<AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver>());
+            services.AddSingleton<AccessibleTrader.Core.Services.Account.IBrowserOpener, AccessibleTrader.Core.Services.Account.SystemBrowserOpener>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Account.DeviceSignIn>(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
+                AccessibleTrader.Core.Services.Account.AccountSite.Default, new HttpClient(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.ISecureStorageService>(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.IEventBus>(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Account.IBrowserOpener>(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>()));
+            return services;
+        }
+
         // ── Core Infrastructure ───────────────────────────────────────────────
 
         private static IServiceCollection AddCoreInfrastructure(this IServiceCollection services)
