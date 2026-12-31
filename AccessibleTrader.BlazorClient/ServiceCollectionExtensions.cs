@@ -666,6 +666,16 @@ namespace AccessibleTrader.BlazorClient
                 sp.GetRequiredService<AccessibleTrader.Core.Services.Updates.UpdateHub>(),
                 new HttpClient { Timeout = TimeSpan.FromMinutes(30) }));
             services.AddSingleton<AccessibleTrader.Core.Services.Updates.DesktopUpdateRunner>();
+            // Signing in to the website account (Settings, Account). The MAUI head catches the browser's
+            // return on its own one-shot loopback listener (127.0.0.1 only) and opens the default browser.
+            services.AddSingleton<AccessibleTrader.Core.Services.Account.ILoopbackReceiver, AccessibleTrader.Core.Services.Account.TcpLoopbackReceiver>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Account.IBrowserOpener, MauiBrowserOpener>();
+            services.AddSingleton(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
+                AccessibleTrader.Core.Services.Account.AccountSite.Default, new HttpClient(),
+                sp.GetRequiredService<ISecureStorageService>(),
+                sp.GetRequiredService<IEventBus>(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Account.IBrowserOpener>(),
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>()));
             // Part C — bridges strategy setup events into AlertFiredEvent (default-off,
             // gated by the "alerts.setups.enabled" setting) so setups can reach webhooks.
             services.AddSingleton<AccessibleTrader.Core.Services.Alerts.SetupAlertBridge>();

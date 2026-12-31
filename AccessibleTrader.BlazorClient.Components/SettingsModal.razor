@@ -10,6 +10,7 @@
 @using Newtonsoft.Json.Linq
 @using System.Reflection
 @using AccessibleTrader.Core.Services.Updates
+@using AccessibleTrader.Core.Services.Account
 @inject IWorkspaceStore Store
 @inject IEventBus EventBus
 @inject IJSRuntime JSRuntime
@@ -1627,6 +1628,64 @@
                 </div>
             }
 
+            @* ── Account tab (sharing plan S5; docs/PAGE_DESIGN_BRIEF.md section D) ──────────
+               Signs the desktop app in to the person's website account. Only where the app can: the
+               desktop (Full) head with DeviceSignIn registered, never the hosted or demo site. No live
+               region: every change is spoken once, on the Interface channel, by DeviceSignIn itself.
+               Controls that do not apply are REMOVED, never disabled. The actions are immediate and
+               outside Save and Cancel. The code is text with a spelled-out label, never an input, so a
+               typed or pasted code is never read back. *@
+            @if (AccountTabShown && Account is { } acct)
+            {
+                <div role="tabpanel" id="tabpanel-account"
+                     aria-labelledby="tab-account"
+                     hidden="@(_activeTab != "Account")">
+                    <h3 id="s-account-heading" tabindex="-1">Account</h3>
+                    <section aria-labelledby="s-account-heading">
+                        @switch (acct.Phase)
+                        {
+                            case AccountPhase.SignedIn:
+                                <p id="s-account-state">@(acct.DisplayName == null ? "Signed in." : $"Signed in as {acct.DisplayName}.")</p>
+                                <div class="modal-row">
+                                    <button type="button" id="s-account-signout" @onclick="AccountSignOutAsync">Sign out</button>
+                                </div>
+                                break;
+                            case AccountPhase.WaitingForBrowser:
+                                <p id="s-account-state">Waiting for your browser. Finish signing in there, then come back.</p>
+                                <div class="modal-row">
+                                    <button type="button" id="s-account-cancel" @onclick="AccountCancel">Cancel sign-in</button>
+                                </div>
+                                break;
+                            case AccountPhase.ShowingCode:
+                                <p id="s-account-state">Type this code at @AccountSite.CodeAddress on any device where you are signed in.</p>
+                                <p id="s-account-code-line" tabindex="-1">Your code is <span id="s-account-code-text" aria-label="@DeviceSignIn.Spell(acct.UserCode ?? "")" style="letter-spacing:.15em;">@acct.UserCode</span></p>
+                                <p id="s-account-code-expiry">It lasts @acct.CodeMinutes minutes.</p>
+                                <div class="modal-row">
+                                    <button type="button" id="s-account-copy" @onclick="AccountCopyCodeAsync">Copy code</button>
+                                    <button type="button" id="s-account-cancel" @onclick="AccountCancel">Cancel sign-in</button>
+                                </div>
+                                break;
+                            default:
+                                <p id="s-account-state">Not signed in.</p>
+                                @if (acct.Error is { } accountError)
+                                {
+                                    <p id="s-account-error" style="margin:0 0 8px;">@accountError</p>
+                                }
+                                <div class="modal-row">
+                                    <button type="button" id="s-account-signin"
+                                            aria-describedby="@(acct.Error != null && acct.LastMethod == SignInMethod.Browser ? "s-account-error" : null)"
+                                            @onclick="AccountSignInAsync">Sign in</button>
+                                    <button type="button" id="s-account-code"
+                                            aria-describedby="@(acct.Error != null && acct.LastMethod == SignInMethod.Code ? "s-account-error" : null)"
+                                            @onclick="AccountSignInWithCodeAsync">Sign in with a code</button>
+                                </div>
+                                <p id="s-account-hint" style="margin:8px 0 0; font-size:0.9em;">Sign in opens your browser. With a code, you type a short code on the website instead. This is sign-in only for now.</p>
+                                break;
+                        }
+                    </section>
+                </div>
+            }
+
             @* ── License tab ───────────────────────────────────────────────── *@
             <div role="tabpanel" id="tabpanel-license"
                  aria-labelledby="tab-license"
@@ -1857,7 +1916,7 @@
     // handler indexes into it. Two lists would drift, and a drifted list here means an
     // arrow key that lands on a tab that is not there.
     private static readonly string[] AllSettingsTabs =
-        { "General", "Speech", "Narration", "Sonification", "Braille", "Appearance", "Keyboard", "Plugins", "License", "Donate", "Updates", "About" };
+        { "General", "Speech", "Narration", "Sonification", "Braille", "Appearance", "Keyboard", "Plugins", "Account", "License", "Donate", "Updates", "About" };
 
     /// <summary>
     /// Braille sits with the other output channels — Speech, Narration, Sonification, Braille —
@@ -1870,6 +1929,7 @@
     private string[] SettingsTabs => AllSettingsTabs
         .Where(t => t != "Braille" || !Platform.IsBrowserHost)
         .Where(t => t != "Plugins" || PluginsTabShown)
+        .Where(t => t != "Account" || AccountTabShown)
         .Where(t => t != "Updates" || UpdatesTabShown)
         .ToArray();
 
@@ -1895,6 +1955,76 @@
     };
 
     private string _donateStatus = "";
+
+    // ── Account tab ───────────────────────────────────────────────────────
+
+    private DeviceSignIn? Account => ServiceProvider.GetService(typeof(DeviceSignIn)) as DeviceSignIn;
+
+    /// <summary>The desktop (Full) head only, and only where sign-in is registered. The hosted site has its own account pages.</summary>
+    private bool AccountTabShown => Demo.Mode == HostMode.Full && Account != null;
+
+    private bool _accountHooked;
+
+    private void HookAccount()
+    {
+        if (_accountHooked || Account is not { } a) return;
+        a.Changed += OnAccountChanged;
+        _accountHooked = true;
+        _ = a.RestoreAsync();
+    }
+
+    private void OnAccountChanged(AccountChange change) => _ = InvokeAsync(async () =>
+    {
+        if (!_isVisible) { StateHasChanged(); return; }
+        var a = Account;
+        switch (change)
+        {
+            case AccountChange.Started:
+                await FocusUpdatesAsync(a?.Phase == AccountPhase.ShowingCode ? "s-account-code-line" : "s-account-cancel");
+                break;
+            case AccountChange.Cancelled:
+            case AccountChange.SignedOut:
+                await FocusUpdatesAsync("s-account-signin");
+                break;
+            case AccountChange.SignedIn:
+                await AccountFocusIfLostAsync("s-account-signout");
+                break;
+            case AccountChange.Failed when a?.ErrorKind == AccountError.BrowserFailed:
+                await FocusUpdatesAsync("s-account-code");
+                break;
+            case AccountChange.Failed:
+                await AccountFocusIfLostAsync(a?.LastMethod == SignInMethod.Code ? "s-account-code" : "s-account-signin");
+                break;
+            default:
+                await AccountFocusIfLostAsync("s-account-signin");
+                break;
+        }
+    });
+
+    /// <summary>Background results move focus only when it was on the control that just went away.</summary>
+    private async Task AccountFocusIfLostAsync(string elementId)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JSRuntime.InvokeVoidAsync("accessibleTrader.focusIfLost", elementId); }
+        catch { /* best-effort */ }
+    }
+
+    private async Task AccountSignInAsync() { if (Account is { } a) await a.StartBrowserAsync(); }
+    private async Task AccountSignInWithCodeAsync() { if (Account is { } a) await a.StartCodeAsync(); }
+    private void AccountCancel() => Account?.Cancel();
+    private async Task AccountSignOutAsync() { if (Account is { } a) await a.SignOutAsync(); }
+
+    private async Task AccountCopyCodeAsync()
+    {
+        if (Account?.UserCode is not { } code) return;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", code);
+            SpeakUpdates("Code copied.");
+        }
+        catch { SpeakUpdates("The code could not be copied. Read it from the screen."); }
+    }
 
     // ── Updates tab ───────────────────────────────────────────────────────
 
@@ -2332,6 +2462,9 @@
             // the account they were just asked about — and "no" is the answer they were
             // reaching for. One more Escape closes the dialog as usual. Same rule as
             // ApiKeysModal's armed removal.
+            // A sign-in that is waiting is backed out of FIRST, for the same reason: the person is
+            // reaching for "stop this", not "leave Settings". The next Escape closes as usual.
+            if (Account is { IsWaiting: true } waiting) { waiting.Cancel(); return; }
             if (_pendingPaperReset) InvokeAsync(CancelPaperReset);
             else if (_pendingFactoryReset) InvokeAsync(CancelFactoryReset);
             else if (_pendingThemeDelete != null) InvokeAsync(CancelDeleteTheme);
@@ -3013,6 +3146,7 @@
         // values the dialog OPENED with, which are the pre-reset ones — it would hand back the
         // theme and text size the reset just cleared.
         _isVisible = false;
+        Account?.Cancel();
         EventBus.Publish(new ModalStateChangedEvent(false, "Settings"));
         StateHasChanged();
     }
@@ -3024,6 +3158,7 @@
         _updateInstallArmed = false;
         _updatesSeenFor = null;
         HookUpdates();
+        HookAccount();
         _speakTimestamps = Store.State.SpeakTimestamps;
         _dateEveryBar    = Store.State.SpeakDateOnEveryBar;
         _describeLooks   = Store.State.DescribeSignalLooks;
@@ -3279,6 +3414,7 @@
         _pendingFactoryReset = false;
         _pendingThemeDelete = null;
         _isVisible = false;
+        Account?.Cancel();   // a sign-in still waiting stops with the dialog, and says so once
         EventBus.Publish(new ModalStateChangedEvent(false, "Settings"));
         EventBus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange,
             previewsChanged
@@ -3535,6 +3671,7 @@
         _pendingFactoryReset = false;
         _pendingThemeDelete = null;
         _isVisible = false;
+        Account?.Cancel();
         EventBus.Publish(new ModalStateChangedEvent(false, "Settings"));
         StateHasChanged();
     }
@@ -3725,5 +3862,6 @@
         _closeSub?.Dispose();
         ThemeService.ThemeChanged -= OnThemeServiceChanged;
         if (_updatesHooked && Updates is { } u) u.Changed -= OnUpdatesChanged;
+        if (_accountHooked && Account is { } acct) acct.Changed -= OnAccountChanged;
     }
 }

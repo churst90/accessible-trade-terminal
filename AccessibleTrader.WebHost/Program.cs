@@ -175,6 +175,19 @@ if (hostMode == HostMode.Full)
         sp.GetRequiredService<AccessibleTrader.Core.Services.Updates.UpdateHub>(),
         new HttpClient { Timeout = TimeSpan.FromMinutes(30) }));
     builder.Services.AddHostedService<AccessibleTrader.WebHost.Services.UpdateBackgroundService>();
+    // Signing in to the website account from the desktop app (Settings, Account): the browser flow
+    // comes back to this server's own loopback address, see WebHostLoopbackReceiver and the route
+    // below. Full only: the hosted site has its own account pages.
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver>();
+    builder.Services.AddSingleton<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>(sp =>
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver>());
+    builder.Services.AddSingleton<AccessibleTrader.Core.Services.Account.IBrowserOpener, AccessibleTrader.Core.Services.Account.SystemBrowserOpener>();
+    builder.Services.AddSingleton(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
+        AccessibleTrader.Core.Services.Account.AccountSite.Default, new HttpClient(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.ISecureStorageService>(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.IEventBus>(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.Account.IBrowserOpener>(),
+        sp.GetRequiredService<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>()));
     // In-session desktop notifications for events the trader cannot see — another open tab, a
     // market with no tab open — through the same presenter the monitor uses, so on Linux the
     // MATE notification daemon shows them and Orca can present them, on macOS they land in
@@ -1012,6 +1025,17 @@ if (args.Contains("--enable-diag") || app.Environment.IsDevelopment())
 // crash. Antiforgery is disabled on the POSTs: local, single-user, same-origin only.
 if (hostMode == HostMode.Full)
 {
+    // The browser's return from signing in to the website account (one callback, then closed).
+    app.MapGet(AccessibleTrader.Core.Services.Account.LoopbackPages.CallbackPath, async (HttpContext ctx,
+        AccessibleTrader.WebHost.Services.WebHostLoopbackReceiver receiver) =>
+    {
+        var (status, html) = await receiver.HandleAsync(ctx.Connection.RemoteIpAddress, ctx.Request.QueryString.Value);
+        foreach (var h in AccessibleTrader.Core.Services.Account.LoopbackPages.Headers) ctx.Response.Headers[h.Key] = h.Value;
+        ctx.Response.StatusCode = status;
+        if (status != 200) return;
+        ctx.Response.ContentType = "text/html; charset=utf-8";
+        await ctx.Response.WriteAsync(html);
+    }).ExcludeFromDescription();
     static string RenderAlertsPage(AccessibleTrader.WebHost.Services.RecentAlertsBuffer buffer)
     {
         var enc = System.Text.Encodings.Web.HtmlEncoder.Default;
