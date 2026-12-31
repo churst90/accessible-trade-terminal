@@ -82,9 +82,11 @@ namespace AccessibleTrader.Core.Services.GoBar
             IWorkspaceInitializer? workspaceInit = null,
             Headlines.HeadlineHistory? headlines = null,
             Headlines.HeadlineNavigator? headlineNavigator = null,
-            Updates.UpdateService? updates = null)
+            Updates.UpdateService? updates = null,
+            Account.DeviceSignIn? account = null)
         {
             _updates = updates;
+            _account = account;
             _dispatcher = dispatcher;
             _shortcuts = shortcuts;
             _bus = bus;
@@ -225,8 +227,9 @@ namespace AccessibleTrader.Core.Services.GoBar
 
         // ── Settings by name (stage 6c) ────────────────────────────────────────
 
-        private SettingsHost Host => SettingsHost.From(_demo, _platform, _browserSpeech, _updates);
+        private SettingsHost Host => SettingsHost.From(_demo, _platform, _browserSpeech, _updates, _account);
         private readonly Updates.UpdateService? _updates;
+        private readonly Account.DeviceSignIn? _account;
 
         private IEnumerable<GoBarOption> SettingOptions(string typed)
             => GoBarSettingsSearch.Find(typed, Host).Select(m => SettingOption(m.Entry));

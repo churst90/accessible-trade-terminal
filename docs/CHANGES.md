@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Settings has an Account tab for signing in to your accessibletrader.com account (not heard)
+
+- **Settings, Account** lets the desktop app sign in to your accessibletrader.com account, in your browser (Sign in) or with a short code you type on the website (Sign in with a code). Sign out is on the same tab.
+- It is sign-in only for now. Sharing a chart from the desktop comes later.
+- Everything it does is spoken once: opening the browser, the code letter by letter, who you are signed in as, cancelling, and signing out. Escape while a sign-in is waiting cancels it and keeps Settings open. Closing Settings also cancels it.
+- If the website signs this computer out (from your account page, or after a password change), the app says "You were signed out on the website. Sign in again in Settings, Account." A dropped connection never signs you out.
+- The tab is only on the desktop terminal, not on the website's terminal.
+- Caveats: none of this has been heard with a screen reader, and the Windows and Mac apps have not run the sign-in yet.
+
 ### Saved passwords and keys: Windows uses DPAPI, Linux and macOS can use the system keyring (not heard)
 
 - **Windows now protects your saved passwords and keys with DPAPI**, tied to your Windows account. Secrets you saved earlier are found and copied over the first time they are read; the old files stay as a fallback. Nothing looks different.

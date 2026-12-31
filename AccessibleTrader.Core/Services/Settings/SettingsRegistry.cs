@@ -21,11 +21,13 @@ namespace AccessibleTrader.Core.Services.Settings
         bool IsWindows,
         bool IsHosted,
         bool IsBrowserTtsBackend,
-        bool HasUpdater = false)
+        bool HasUpdater = false,
+        bool HasAccount = false)
     {
         public static SettingsHost From(
             DemoPolicy? demo, IRuntimePlatform? platform, IBrowserSpeechOutput? speechOutput,
-            Updates.UpdateService? updates = null) =>
+            Updates.UpdateService? updates = null,
+            Account.DeviceSignIn? account = null) =>
             new(
                 AllowLiveTrading: demo?.AllowLiveTrading ?? false,
                 AllowBackgroundMonitoring: demo?.AllowBackgroundMonitoring ?? false,
@@ -33,7 +35,8 @@ namespace AccessibleTrader.Core.Services.Settings
                 IsWindows: platform?.IsWindows ?? false,
                 IsHosted: demo?.IsHosted ?? false,
                 IsBrowserTtsBackend: speechOutput?.IsBrowserTtsBackend ?? false,
-                HasUpdater: updates?.Enabled ?? false);
+                HasUpdater: updates?.Enabled ?? false,
+                HasAccount: account != null && (demo?.Mode == HostMode.Full));
     }
 
     /// <summary>
@@ -122,6 +125,9 @@ namespace AccessibleTrader.Core.Services.Settings
             new("Keyboard shortcuts", "Keyboard", "tab-keyboard", "rebind keys hotkey remap reference"),
             new("Plugins", "Plugins", "tab-plugins", "plugin trust trusted unverified third party add-on extension fingerprint sha-256 hash"),
             new("Your plugins folder", "Plugins", "s-plugins-folder", "plugin folder directory install drop add-on extension path"),
+            new("Account", "Account", "tab-account", "account sign in sign out log in login website accessibletrader code device password"),
+            new("Sign in", "Account", "s-account-signin", "account sign in log in login browser website"),
+            new("Sign in with a code", "Account", "s-account-code", "account sign in code device type code another computer"),
             new("License", "License", "tab-license", "gpl copyright free software"),
             new("Donate", "Donate", "tab-donate", "donate donation support cash app paypal crypto bitcoin ethereum solana xrp kaspa bnb bittensor tip"),
             new("Updates", "Updates", "tab-updates", "update upgrade new version download install release latest updater"),
@@ -150,6 +156,8 @@ namespace AccessibleTrader.Core.Services.Settings
             // A local install only: the hosted site has no user plugin trust list.
             "tab-plugins" or "s-plugins-folder" => !host.IsHosted,
             // Only a copy from a release download has the updater (docs/UPDATER_DESIGN.md section 1).
+            // The desktop (Full) head with sign-in registered: the hosted site has its own account pages.
+            "tab-account" or "s-account-signin" or "s-account-code" => host.HasAccount,
             "tab-updates" or "s-updates-check" or "s-updates-auto" => host.HasUpdater && !host.IsHosted,
             _ => true,
         };

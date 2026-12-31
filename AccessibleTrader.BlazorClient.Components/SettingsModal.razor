@@ -2397,7 +2397,7 @@
     /// </summary>
     private bool IsRendered(string controlId) => SettingsRegistry.IsAvailable(controlId, Host);
 
-    private SettingsHost Host => SettingsHost.From(Demo, Platform, _speechOutput, Updates);
+    private SettingsHost Host => SettingsHost.From(Demo, Platform, _speechOutput, Updates, Account);
 
     private async Task GoToSetting(SettingEntry entry)
     {
