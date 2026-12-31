@@ -128,6 +128,7 @@
     <ProjectReference Include="..\AccessibleTrader.BlazorClient.Components\AccessibleTrader.BlazorClient.Components.csproj" />
     <ProjectReference Include="..\AccessibleTrader.Core\AccessibleTrader.Core.csproj" />
     <ProjectReference Include="..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj" />
+    <ProjectReference Include="..\AccessibleTrader.Sharing.Contracts\AccessibleTrader.Sharing.Contracts.csproj" />
     <ProjectReference Include="..\AccessibleTrader.ScriptSandbox\AccessibleTrader.ScriptSandbox.csproj" />
     <!--
       The script worker, and this head went without it for its entire life.

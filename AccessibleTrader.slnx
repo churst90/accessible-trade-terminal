@@ -47,6 +47,7 @@
   <Project Path="AccessibleTrader.Core/AccessibleTrader.Core.csproj" />
   <Project Path="AccessibleTrader.WebHost/AccessibleTrader.WebHost.csproj" />
   <Project Path="AccessibleTrader.Sdk/AccessibleTrader.Sdk.csproj" />
+  <Project Path="AccessibleTrader.Sharing.Contracts/AccessibleTrader.Sharing.Contracts.csproj" />
   <Project Path="AccessibleTrader.ScriptSandbox/AccessibleTrader.ScriptSandbox.csproj" />
   <Project Path="AccessibleTrader.ScriptWorker/AccessibleTrader.ScriptWorker.csproj" />
   <Project Path="AccessibleTrader.StrategyLab/AccessibleTrader.StrategyLab.csproj" />
