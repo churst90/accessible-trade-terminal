@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Account page: Signed-in devices, and deleting an account signs them out (not heard)
 
 - **New section on the account page, between Download my data and Delete your account.** It lists the desktop apps signed in to your account, each with its name, platform, when it signed in and when it was last used. Each has a button named after it ("Sign out CODY-PC"). With two or more, "Sign out every device" asks first and moves focus to the question. After a sign-out the page returns to the section and the result is announced once. A device you sign out stops working within 10 minutes (desktop sign-in itself comes in a later update). Signing out a device that is already signed out says so as a plain message, not an error.
-- **Deleting your account, here or on the main site, now signs out every device** and queues a notice for the sharing relay to drop your shares. The notice is kept and retried until the relay confirms it. There is no relay yet, so nothing is sent for now.
+- **Deleting your account, here or on the main site, now signs out every device.** Once desktop sharing arrives, it will also end any charts you are sharing from the app.
 - The device-code page's hint now reads "8 letters with no vowels or numbers, like BCDF-GHJK."
 - Caveat: nothing here has been heard in a screen reader. The messages use the same status and alert boxes as the rest of the account page.
 
