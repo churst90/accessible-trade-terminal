@@ -68,6 +68,8 @@ Later (Cody, 2026-12-31: "later we will probably [do] sharing and remote assista
 - Sharing and remote assistance in the desktop app, with the same two toolbar buttons. When the server
   cannot be reached it should say so plainly, something like "Sharing and remote assistance are
   unavailable right now", rather than fail silently. Not designed yet.
+- The indicator template buttons borrow the Save and Load workspace icons, so the two pairs look the same
+  (accessibility lead, 2026-12-31): give the templates their own icons.
 
 To hear and check:
 - Shared charts and remote assistance, two people in two browsers.
