@@ -21,8 +21,9 @@ namespace AccessibleTrader.WebHost.Services
     ///
     /// When an operating-system secret store is available (Windows DPAPI, macOS Keychain, Linux
     /// Secret Service; see <see cref="SecretStoreSelector"/>) secrets go there instead of the files.
+    /// Windows DPAPI is on by default; Linux and macOS only with ACCESSIBLETRADER_SECRET_STORE=os.
     /// A value found only in an old file is migrated on read: it is written to the store, read
-    /// back and compared, and only then is the file deleted. Without a store, or if the store
+    /// back and compared. Only DPAPI then deletes the file; the opt-in stores keep it as a fallback. Without a store, or if the store
     /// refuses, the files are used exactly as before.
     ///
     /// NOT for high-stakes credentials. This is "encrypt at rest with a
@@ -54,8 +55,10 @@ namespace AccessibleTrader.WebHost.Services
         {
             if (_backend != null && _backend.TrySet(key, value))
             {
-                // The store has it; an old file would only be a stale second copy.
-                DeleteFile(PathFor(key));
+                // A file kept as the fallback must not go stale: a proven store drops it, an opt-in
+                // store (Linux, macOS) refreshes it with the new value.
+                if (_backend.DeleteOldFileAfterMigration) DeleteFile(PathFor(key));
+                else if (File.Exists(PathFor(key))) File.WriteAllBytes(PathFor(key), _protector.Protect(Encoding.UTF8.GetBytes(value)));
                 return Task.CompletedTask;
             }
             if (_backend != null)
@@ -77,7 +80,9 @@ namespace AccessibleTrader.WebHost.Services
             }
             var fromFile = ReadFile(key);
             if (fromFile != null && _backend != null && _backend.TrySet(key, fromFile) && _backend.Get(key) == fromFile)
-                DeleteFile(PathFor(key));   // migrated and verified: no second copy left behind
+                // Migrated and verified. Only a proven store (DPAPI) removes the old file; the opt-in
+                // Linux and macOS stores keep it, so a locked keyring or an older build loses nothing.
+                if (_backend.DeleteOldFileAfterMigration) DeleteFile(PathFor(key));
             return Task.FromResult(fromFile);
         }
 

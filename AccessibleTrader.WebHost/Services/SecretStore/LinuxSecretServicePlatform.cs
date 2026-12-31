@@ -11,6 +11,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
         private string? _tool;
 
         public string Name => "secret-service";
+        public bool RequiresOptIn => true;
 
         public bool IsAvailable()
         {
@@ -38,6 +39,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
             private readonly string _tool;
             public LinuxSecretServiceBackend(string tool) { _tool = tool; }
             public string Name => "secret-service";
+            public bool DeleteOldFileAfterMigration => false;
 
             public bool TrySet(string key, string value)
             {

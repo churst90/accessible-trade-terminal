@@ -4,10 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Saved passwords and keys use your computer's secret store when there is one (not heard)
+### Saved passwords and keys: Windows uses DPAPI, Linux and macOS can use the system keyring (not heard)
 
-- **Windows uses DPAPI, macOS uses the Keychain, Linux uses the Secret Service** (GNOME Keyring or KWallet, through the `secret-tool` program). Secrets you saved earlier are still found and move over the first time they are read. Nothing looks different.
-- **No keyring, or you would rather not use it?** The app quietly keeps its old encrypted files. To force that, set the environment variable `ACCESSIBLETRADER_SECRET_STORE` to `file` before starting the app. Caveat: the Mac and Windows paths have not been run on those systems yet, and a locked Linux keyring may ask you to unlock it.
+- **Windows now protects your saved passwords and keys with DPAPI**, tied to your Windows account. Secrets you saved earlier are found and moved over the first time they are read. Nothing looks different.
+- **On Linux and macOS nothing changes by default.** The system keyring (Secret Service on Linux, the Keychain on macOS) is optional: set the environment variable `ACCESSIBLETRADER_SECRET_STORE` to `os` before starting the app to try it. Saved secrets are copied there, not moved, so the old files stay as the fallback if the keyring is locked or missing. A locked keyring may ask you to unlock it.
+- To force the old files everywhere, set `ACCESSIBLETRADER_SECRET_STORE` to `file`.
+- Caveat: none of this has been run on Windows, a Mac or a Linux keyring yet.
 
 ### Account page: Signed-in devices, and deleting an account signs them out (not heard)
 

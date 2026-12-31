@@ -8,11 +8,12 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
     /// Windows DPAPI, CurrentUser scope. DPAPI encrypts but does not store, so each secret is a
     /// <c>{hash}.dpapi</c> file beside the old <c>.bin</c> files; only this Windows user can decrypt it.
     /// </summary>
-    internal sealed class DpapiSecretStorePlatform : ISecretStorePlatform
+    public sealed class DpapiSecretStorePlatform : ISecretStorePlatform
     {
         private readonly string _dir;
         public DpapiSecretStorePlatform(string secretsDir) { _dir = secretsDir; }
         public string Name => "dpapi";
+        public bool RequiresOptIn => false;
 
         public bool IsAvailable()
         {
@@ -36,6 +37,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
             private readonly string _dir;
             public DpapiBackend(string dir) { _dir = dir; }
             public string Name => "dpapi";
+            public bool DeleteOldFileAfterMigration => true;
 
             private string PathFor(string key) => Path.Combine(_dir, SecretToolCommands.Account(key) + ".dpapi");
 

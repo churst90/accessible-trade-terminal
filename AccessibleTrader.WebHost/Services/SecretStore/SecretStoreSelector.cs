@@ -7,8 +7,9 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
     public static class SecretStoreSelector
     {
         /// <summary>
-        /// Set to <c>file</c> to force the DataProtection-file fallback (a Linux machine with no
-        /// keyring, or a user who wants the old behaviour). The test assembly sets it.
+        /// <c>file</c> forces the DataProtection files everywhere (the test assembly sets it).
+        /// <c>os</c> turns on the opt-in stores (Linux Secret Service, macOS Keychain). Unset: Windows
+        /// DPAPI is used, Linux and macOS use the files.
         /// </summary>
         public const string EnvVariable = "ACCESSIBLETRADER_SECRET_STORE";
 
@@ -16,8 +17,9 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
         public static ISecretStoreBackend? Select(IEnumerable<ISecretStorePlatform> candidates,
             Func<string, string?> getEnv, ILogger? logger = null)
         {
-            var forced = getEnv(EnvVariable);
-            if (string.Equals(forced?.Trim(), "file", StringComparison.OrdinalIgnoreCase))
+            var forced = getEnv(EnvVariable)?.Trim();
+            var optIn = string.Equals(forced, "os", StringComparison.OrdinalIgnoreCase);
+            if (string.Equals(forced, "file", StringComparison.OrdinalIgnoreCase))
             {
                 logger?.LogInformation("Secret store: {Variable}=file, using the DataProtection files.", EnvVariable);
                 return null;
@@ -27,6 +29,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
             {
                 try
                 {
+                    if (candidate.RequiresOptIn && !optIn) continue;   // never probed: no prompt, no canary
                     if (!candidate.IsAvailable()) continue;
                     var backend = candidate.Create();
                     logger?.LogInformation("Secret store: using {Backend}.", backend.Name);
@@ -39,7 +42,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
                         candidate.Name, ex.GetType().Name);
                 }
             }
-            logger?.LogInformation("Secret store: none available, using the DataProtection files.");
+            logger?.LogInformation("Secret store: none in use, using the DataProtection files.");
             return null;
         }
 

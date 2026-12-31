@@ -34,6 +34,7 @@ public class SecretStoreBackendTests : IDisposable
     {
         public Dictionary<string, string> Items { get; } = new();
         public bool RefuseWrites { get; set; }
+        public bool DeleteOldFileAfterMigration { get; set; } = true;
         public string Name => "fake";
         public bool TrySet(string key, string value) { if (RefuseWrites) return false; Items[key] = value; return true; }
         public string? Get(string key) => Items.TryGetValue(key, out var v) ? v : null;
@@ -44,10 +45,12 @@ public class SecretStoreBackendTests : IDisposable
     {
         public bool Available { get; set; }
         public bool Throws { get; set; }
+        public bool RequiresOptIn { get; set; }
+        public int ProbeCalls { get; private set; }
         public int CreateCalls { get; private set; }
         public readonly FakeBackend Backend = new();
         public string Name => "fake-platform";
-        public bool IsAvailable() => Throws ? throw new InvalidOperationException("probe blew up") : Available;
+        public bool IsAvailable() { ProbeCalls++; return Throws ? throw new InvalidOperationException("probe blew up") : Available; }
         public ISecretStoreBackend Create() { CreateCalls++; return Backend; }
     }
 
@@ -139,7 +142,94 @@ public class SecretStoreBackendTests : IDisposable
         Assert.Empty(Directory.GetFiles(SecretsDir));
     }
 
+    [Fact]
+    public async Task OptInStore_KeepsTheOldFileAfterCopying_SoLockedKeyringOrOlderBuildLosesNothing()
+    {
+        await Make(null).SetAsync("k", "old-secret");
+        var backend = new FakeBackend { DeleteOldFileAfterMigration = false };
+        var sut = Make(backend);
+
+        Assert.Equal("old-secret", await sut.GetAsync("k"));
+        Assert.Equal("old-secret", backend.Items["k"]);                       // copied
+        Assert.Single(Directory.GetFiles(SecretsDir, "*.bin"));               // and kept
+
+        // keyring now unavailable: the file still answers
+        Assert.Equal("old-secret", await Make(null).GetAsync("k"));
+
+        // a newer value must not leave the kept file stale
+        await sut.SetAsync("k", "newer");
+        Assert.Equal("newer", await Make(null).GetAsync("k"));
+    }
+
     // ---- selector ----
+
+    private static Func<string, string?> Env(string? v) => n => n == SecretStoreSelector.EnvVariable ? v : null;
+
+    [Fact]
+    public void OptInPlatform_WithNoVariable_GivesTheFiles_AndTheProbeIsNeverCalled()
+    {
+        var p = new FakePlatform { Available = true, RequiresOptIn = true };
+        Assert.Null(SecretStoreSelector.Select(new[] { p }, Env(null)));
+        Assert.Null(SecretStoreSelector.Select(new[] { p }, Env("")));
+        Assert.Equal(0, p.ProbeCalls);
+        Assert.Equal(0, p.CreateCalls);
+    }
+
+    [Theory]
+    [InlineData("os")]
+    [InlineData("OS")]
+    [InlineData("  Os ")]
+    public void OptInPlatform_IsUsedWhenTheVariableIsOs_AndTheProbeAgrees(string v)
+    {
+        var p = new FakePlatform { Available = true, RequiresOptIn = true };
+        Assert.Same(p.Backend, SecretStoreSelector.Select(new[] { p }, Env(v)));
+        var unavailable = new FakePlatform { Available = false, RequiresOptIn = true };
+        Assert.Null(SecretStoreSelector.Select(new[] { unavailable }, Env(v)));
+    }
+
+    [Fact]
+    public void NonOptInPlatform_IsOnByDefault_AndFileStillForcesItOff()
+    {
+        var p = new FakePlatform { Available = true, RequiresOptIn = false };
+        Assert.Same(p.Backend, SecretStoreSelector.Select(new[] { p }, Env(null)));
+        Assert.Null(SecretStoreSelector.Select(new[] { p }, Env("file")));
+        var q = new FakePlatform { Available = true, RequiresOptIn = true };
+        Assert.Null(SecretStoreSelector.Select(new[] { q }, Env("file")));
+    }
+
+    [Fact]
+    public void RealPlatforms_DeclareTheirOptInRule_WithoutBeingProbed()
+    {
+        // Only the static candidate list is read; no probe, no Create. The list holds the current OS's one platform.
+        foreach (var c in SecretStoreSelector.DefaultCandidates(_dir))
+            Assert.Equal(!OperatingSystem.IsWindows(), c.RequiresOptIn);
+    }
+
+    // ---- Windows only: the real DPAPI backend, on a temp folder ----
+
+    [Fact]
+    public void Dpapi_RealBackend_RoundTrips_AndTheFileHoldsNoPlainText()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // runs on the windows-latest CI job only
+
+        var platform = new DpapiSecretStorePlatform(_dir);
+        Assert.True(platform.IsAvailable());
+        var backend = platform.Create();
+        const string secret = "plain-dpapi-secret-value-12345";
+
+        Assert.True(backend.TrySet("k/1", secret));
+        Assert.Equal(secret, backend.Get("k/1"));
+
+        var files = Directory.GetFiles(_dir, "*.dpapi");
+        Assert.Single(files);
+        var bytes = File.ReadAllBytes(files[0]);
+        Assert.DoesNotContain(secret, System.Text.Encoding.UTF8.GetString(bytes));
+        Assert.DoesNotContain(secret, System.Text.Encoding.Unicode.GetString(bytes));
+
+        backend.Remove("k/1");
+        Assert.Null(backend.Get("k/1"));
+        Assert.Empty(Directory.GetFiles(_dir, "*.dpapi"));
+    }
 
     [Fact]
     public void Selector_PicksThePlatformBackend_OnlyWhenTheProbeSaysAvailable()

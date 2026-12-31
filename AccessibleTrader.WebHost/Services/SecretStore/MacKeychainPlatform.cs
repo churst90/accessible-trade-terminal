@@ -13,6 +13,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
         private const int MaxEncodedLength = 2000;
 
         public string Name => "keychain";
+        public bool RequiresOptIn => true;
 
         public bool IsAvailable()
         {
@@ -35,6 +36,7 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
         private sealed class MacKeychainBackend : ISecretStoreBackend
         {
             public string Name => "keychain";
+            public bool DeleteOldFileAfterMigration => false;
 
             public bool TrySet(string key, string value)
             {
