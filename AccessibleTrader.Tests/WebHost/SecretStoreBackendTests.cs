@@ -200,15 +200,17 @@ public class SecretStoreBackendTests : IDisposable
     [Fact]
     public void RealPlatforms_DeclareTheirOptInRule_WithoutBeingProbed()
     {
-        // Only the static candidate list is read; no probe, no Create. The list holds the current OS's one platform.
-        foreach (var c in SecretStoreSelector.DefaultCandidates(_dir))
-            Assert.Equal(!OperatingSystem.IsWindows(), c.RequiresOptIn);
+        // Constructing a platform does no probe and runs no process (no constructor body at all),
+        // so the Mac and Linux platforms can be checked on any OS.
+        Assert.True(new MacKeychainPlatform().RequiresOptIn);
+        Assert.True(new LinuxSecretServicePlatform().RequiresOptIn);
+        Assert.False(new DpapiSecretStorePlatform(_dir).RequiresOptIn);
     }
 
     // ---- Windows only: the real DPAPI backend, on a temp folder ----
 
     [Fact]
-    public void Dpapi_RealBackend_RoundTrips_AndTheFileHoldsNoPlainText()
+    public async Task Dpapi_RealBackend_RoundTrips_AndTheFileHoldsNoPlainText()
     {
         if (!OperatingSystem.IsWindows()) return;   // runs on the windows-latest CI job only
 
@@ -229,6 +231,12 @@ public class SecretStoreBackendTests : IDisposable
         backend.Remove("k/1");
         Assert.Null(backend.Get("k/1"));
         Assert.Empty(Directory.GetFiles(_dir, "*.dpapi"));
+
+        // Migration copies and KEEPS the old DataProtection file.
+        Assert.False(backend.DeleteOldFileAfterMigration);
+        await Make(null).SetAsync("m", "old-win");
+        Assert.Equal("old-win", await Make(backend).GetAsync("m"));
+        Assert.Single(Directory.GetFiles(SecretsDir, "*.bin"));
     }
 
     [Fact]

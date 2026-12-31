@@ -23,7 +23,7 @@ namespace AccessibleTrader.WebHost.Services
     /// Secret Service; see <see cref="SecretStoreSelector"/>) secrets go there instead of the files.
     /// Windows DPAPI is on by default; Linux and macOS only with ACCESSIBLETRADER_SECRET_STORE=os.
     /// A value found only in an old file is migrated on read: it is written to the store, read
-    /// back and compared. Only DPAPI then deletes the file; the opt-in stores keep it as a fallback. Without a store, or if the store
+    /// back and compared. Every real store keeps the old file as a fallback for now. Without a store, or if the store
     /// refuses, the files are used exactly as before.
     ///
     /// NOT for high-stakes credentials. This is "encrypt at rest with a
@@ -80,8 +80,7 @@ namespace AccessibleTrader.WebHost.Services
             }
             var fromFile = ReadFile(key);
             if (fromFile != null && _backend != null && _backend.TrySet(key, fromFile) && _backend.Get(key) == fromFile)
-                // Migrated and verified. Only a proven store (DPAPI) removes the old file; the opt-in
-                // Linux and macOS stores keep it, so a locked keyring or an older build loses nothing.
+                // Migrated and verified. A backend that opts in removes the old file; the real stores keep it, so a locked keyring or an older build loses nothing.
                 if (_backend.DeleteOldFileAfterMigration) DeleteFile(PathFor(key));
             return Task.FromResult(fromFile);
         }

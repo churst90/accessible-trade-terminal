@@ -37,7 +37,8 @@ namespace AccessibleTrader.WebHost.Services.SecretStore
             private readonly string _dir;
             public DpapiBackend(string dir) { _dir = dir; }
             public string Name => "dpapi";
-            public bool DeleteOldFileAfterMigration => true;
+            // Keep the old file for now (rollback safety); turn deletion on once Windows has been heard.
+            public bool DeleteOldFileAfterMigration => false;
 
             private string PathFor(string key) => Path.Combine(_dir, SecretToolCommands.Account(key) + ".dpapi");
 
