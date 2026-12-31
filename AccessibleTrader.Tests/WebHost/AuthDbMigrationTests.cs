@@ -187,6 +187,48 @@ namespace AccessibleTrader.Tests.WebHost
         }
 
         [Fact]
+        public void A_2_22_database_gains_the_device_tables_and_keeps_its_data()
+        {
+            // 2.22.0's auth.db: migrations up to SharedCharts (2026-12-29), a real account, a shared chart.
+            using (var old = NewContext("v222.db"))
+            {
+                old.Database.Migrate("20261229000000_SharedCharts");
+                Assert.False(TableExists(old, "DeviceSessions"));
+                Assert.False(TableExists(old, "RelayOutbox"));
+                old.Database.ExecuteSqlRaw(
+                    "INSERT INTO \"AspNetUsers\" (\"Id\", \"CreatedUtc\", \"Tier\", \"UserName\", \"EmailConfirmed\", "
+                    + "\"SecurityStamp\", \"PhoneNumberConfirmed\", \"TwoFactorEnabled\", \"LockoutEnabled\", "
+                    + "\"AccessFailedCount\", \"LeaderboardOptIn\") VALUES "
+                    + "('u1', '2026-12-01 00:00:00', 'free', 'old@example.com', 1, 'stamp', 0, 0, 1, 0, 0);");
+                old.Database.ExecuteSqlRaw(
+                    "INSERT INTO \"SharedCharts\" (\"Id\", \"OwnerId\", \"OwnerName\", \"FormJson\", \"CreatedUtc\", "
+                    + "\"ChangedUtc\", \"TakenDown\") VALUES ('s1', 'u1', 'Old Timer', '{{}}', "
+                    + "'2026-12-30 00:00:00+00:00', '2026-12-30 00:00:00+00:00', 0);");
+            }
+
+            using var db = NewContext("v222.db");
+            AuthDbSchema.BringUpToDate(db);
+
+            Assert.Contains("20261231000000_DeviceSessions", db.Database.GetAppliedMigrations());
+            Assert.Empty(db.Database.GetPendingMigrations());
+            Assert.Equal("old@example.com", Assert.Single(db.Users).UserName);
+            Assert.Equal("s1", Assert.Single(db.SharedCharts).Id);
+            // The new tables work, and are tied to the account.
+            db.DeviceSessions.Add(new DeviceSessionRow
+            {
+                Id = "d1", UserId = "u1", DeviceName = "PC", Platform = "Linux", RefreshHash = "h", SecurityStamp = "stamp",
+            });
+            db.RelayOutbox.Add(new RelayOutboxRow { Kind = "revoke-user", Payload = "{}" });
+            db.SaveChanges();
+            Assert.Equal(1, db.DeviceSessions.Count());
+            Assert.Equal(1, db.RelayOutbox.Count());
+        }
+
+        private static bool TableExists(AuthDbContext db, string table) =>
+            db.Database.SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name = {0}", table).AsEnumerable().Single() == 1;
+
+        [Fact]
         public void Display_names_are_unique_regardless_of_case_but_nulls_are_allowed()
         {
             using var db = NewContext("names.db");
