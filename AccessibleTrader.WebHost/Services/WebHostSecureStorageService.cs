@@ -1,6 +1,7 @@
 using System.Text;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Sdk.Services;
+using AccessibleTrader.WebHost.Services.SecretStore;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace AccessibleTrader.WebHost.Services
@@ -18,6 +19,12 @@ namespace AccessibleTrader.WebHost.Services
     /// other; the directory creation in <see cref="WebHostPathService"/>
     /// guarantees the parent exists.
     ///
+    /// When an operating-system secret store is available (Windows DPAPI, macOS Keychain, Linux
+    /// Secret Service; see <see cref="SecretStoreSelector"/>) secrets go there instead of the files.
+    /// A value found only in an old file is migrated on read: it is written to the store, read
+    /// back and compared, and only then is the file deleted. Without a store, or if the store
+    /// refuses, the files are used exactly as before.
+    ///
     /// NOT for high-stakes credentials. This is "encrypt at rest with a
     /// machine-bound key", not "hardware-isolated keystore". Good enough
     /// for v1; upgrade path is libsecret on Linux desktop and CredMan on
@@ -30,10 +37,13 @@ namespace AccessibleTrader.WebHost.Services
         private readonly IDataProtector _protector;
         private readonly string _secretsDir;
         private readonly ILogger<WebHostSecureStorageService>? _logger;
+        private readonly ISecretStoreBackend? _backend;
 
         public WebHostSecureStorageService(IDataProtectionProvider provider, IPlatformPathService paths,
-                                           ILogger<WebHostSecureStorageService>? logger = null)
+                                           ILogger<WebHostSecureStorageService>? logger = null,
+                                           ISecretStoreBackend? backend = null)
         {
+            _backend = backend;
             _protector = provider.CreateProtector(Purpose);
             _secretsDir = Path.Combine(paths.AppDataDirectory, "secrets");
             _logger = logger;
@@ -42,6 +52,17 @@ namespace AccessibleTrader.WebHost.Services
 
         public Task SetAsync(string key, string value)
         {
+            if (_backend != null && _backend.TrySet(key, value))
+            {
+                // The store has it; an old file would only be a stale second copy.
+                DeleteFile(PathFor(key));
+                return Task.CompletedTask;
+            }
+            if (_backend != null)
+            {
+                _backend.Remove(key);   // never leave an older store value to shadow the newer file
+                _logger?.LogWarning("Secret store {Backend} refused a write; this secret is kept in the DataProtection file instead.", _backend.Name);
+            }
             var cipher = _protector.Protect(Encoding.UTF8.GetBytes(value));
             File.WriteAllBytes(PathFor(key), cipher);
             return Task.CompletedTask;
@@ -49,13 +70,26 @@ namespace AccessibleTrader.WebHost.Services
 
         public Task<string?> GetAsync(string key)
         {
+            if (_backend != null)
+            {
+                var fromStore = _backend.Get(key);
+                if (fromStore != null) return Task.FromResult<string?>(fromStore);
+            }
+            var fromFile = ReadFile(key);
+            if (fromFile != null && _backend != null && _backend.TrySet(key, fromFile) && _backend.Get(key) == fromFile)
+                DeleteFile(PathFor(key));   // migrated and verified: no second copy left behind
+            return Task.FromResult(fromFile);
+        }
+
+        private string? ReadFile(string key)
+        {
             var path = PathFor(key);
-            if (!File.Exists(path)) return Task.FromResult<string?>(null);
+            if (!File.Exists(path)) return null;
             try
             {
                 var cipher = File.ReadAllBytes(path);
                 var plain = _protector.Unprotect(cipher);
-                return Task.FromResult<string?>(Encoding.UTF8.GetString(plain));
+                return Encoding.UTF8.GetString(plain);
             }
             catch (Exception ex)
             {
@@ -77,13 +111,18 @@ namespace AccessibleTrader.WebHost.Services
                     + "DataProtection key ring was lost or replaced, in which case EVERY stored secret on this "
                     + "instance is unreadable and will present as 'not configured'. Restore the key ring, or "
                     + "re-enter the affected secrets.", path);
-                return Task.FromResult<string?>(null);
+                return null;
             }
         }
 
         public void Remove(string key)
         {
-            var path = PathFor(key);
+            _backend?.Remove(key);
+            DeleteFile(PathFor(key));
+        }
+
+        private static void DeleteFile(string path)
+        {
             if (File.Exists(path)) File.Delete(path);
         }
 

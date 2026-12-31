@@ -121,7 +121,17 @@ namespace AccessibleTrader.WebHost
             services.AddScoped<IAudioDriver, WebHostAudioDriver>();
 
             // Single instance backing both interfaces, mirroring the MAUI head's pattern.
-            services.AddSingleton<WebHostSecureStorageService>();
+            // Desktop head: the OS secret store when there is one, else the DataProtection files.
+            // (The hosted head replaces this registration in AccountsServiceExtensions with files only.)
+            services.AddSingleton<WebHostSecureStorageService>(sp =>
+            {
+                var paths = sp.GetRequiredService<IPlatformPathService>();
+                var logger = sp.GetService<ILogger<WebHostSecureStorageService>>();
+                return new WebHostSecureStorageService(
+                    sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), paths, logger,
+                    AccessibleTrader.WebHost.Services.SecretStore.SecretStoreSelector.SelectForCurrentPlatform(
+                        Path.Combine(paths.AppDataDirectory, "secrets"), logger));
+            });
             services.AddSingleton<ISecureStorageService>(sp => sp.GetRequiredService<WebHostSecureStorageService>());
             services.AddScoped<AccessibleTrader.Sdk.Services.IPluginSecureStorage>(sp => sp.GetRequiredService<WebHostSecureStorageService>());
 

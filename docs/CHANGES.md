@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Saved passwords and keys use your computer's secret store when there is one (not heard)
+
+- **Windows uses DPAPI, macOS uses the Keychain, Linux uses the Secret Service** (GNOME Keyring or KWallet, through the `secret-tool` program). Secrets you saved earlier are still found and move over the first time they are read. Nothing looks different.
+- **No keyring, or you would rather not use it?** The app quietly keeps its old encrypted files. To force that, set the environment variable `ACCESSIBLETRADER_SECRET_STORE` to `file` before starting the app. Caveat: the Mac and Windows paths have not been run on those systems yet, and a locked Linux keyring may ask you to unlock it.
+
 ### Account page: Signed-in devices, and deleting an account signs them out (not heard)
 
 - **New section on the account page, between Download my data and Delete your account.** It lists the desktop apps signed in to your account, each with its name, platform, when it signed in and when it was last used. Each has a button named after it ("Sign out CODY-PC"). With two or more, "Sign out every device" asks first and moves focus to the question. After a sign-out the page returns to the section and the result is announced once. A device you sign out stops working within 10 minutes (desktop sign-in itself comes in a later update). Signing out a device that is already signed out says so as a plain message, not an error.
