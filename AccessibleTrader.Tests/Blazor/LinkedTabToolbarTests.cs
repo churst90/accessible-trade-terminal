@@ -108,8 +108,12 @@ public sealed class LinkedTabToolbarTests
                                      "Save workspace", "Load workspace", "Save indicator template" })
             Assert.DoesNotContain(names, n => n.Contains(gone, StringComparison.OrdinalIgnoreCase));
         foreach (var kept in new[] { "Object tree", "Market events", "Levels", "Help", "Pan left", "Zoom in", "Replay",
-                                     "Apply indicator template", "Load chart" })
+                                     "Load chart" })
             Assert.Contains(names, n => n.Contains(kept, StringComparison.OrdinalIgnoreCase));
+        // The templates live on the indicator bar: Apply reaches the other person's chart, Save is theirs.
+        var bar = h.Ctx.RenderComponent<Cmp.IndicatorBar>().FindAll("button").Select(b => b.TextContent.Trim()).ToArray();
+        Assert.Contains(bar, n => n.Contains("Apply indicator template"));
+        Assert.DoesNotContain(bar, n => n.Contains("Save indicator template"));
         // The chart type and scale lists and the symbol cascade stay: they change the other person's chart.
         Assert.NotEmpty(cut.FindAll("#chart-type-select"));
         Assert.NotEmpty(cut.FindAll("#price-scale-select"));

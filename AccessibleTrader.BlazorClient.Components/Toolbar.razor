@@ -210,7 +210,10 @@
         </div>
 
         @* ── Workspace persistence ──────────────────────────────────────── *@
-        @if (Demo.AllowWorkspaceSaveLoad)
+        @* A helper's remote tab may use neither (the workspace is the other person's), so the
+           group goes with them rather than leaving an empty one behind. *@
+        @if (Demo.AllowWorkspaceSaveLoad
+             && (Allows(SystemCommand.SaveWorkspace) || Allows(SystemCommand.LoadWorkspace)))
         {
             <div class="toolbar-group">
                 @if (Allows(SystemCommand.SaveWorkspace))
@@ -225,17 +228,29 @@
                                   Tooltip="Load workspace, Control plus Alt plus W"
                                   OnClick="() => EventBus.Publish(new OpenLoadWorkspaceEvent())" />
                 }
-                @if (Allows(SystemCommand.SaveIndicatorTemplate))
+            </div>
+        }
+
+        @* ── People: sharing this chart and remote assistance (website only) ──
+           Cody, 2026-12-31: "without seeing a button no one will know how to share a chart".
+           Shown only where the sharing service exists (the website); the desktop app has the
+           keys, which say these are on the website only. Each sits in the tab's Allows check,
+           so a helper's remote tab has no Share chart. *@
+        @if (_linkedCharts is { } linked
+             && (Allows(SystemCommand.ShareChart) || Allows(SystemCommand.RemoteAssist)))
+        {
+            <div class="toolbar-group">
+                @if (Allows(SystemCommand.ShareChart))
                 {
-                <ToolbarIconButton Icon="save-workspace" Label="Save indicator template" Variant="neutral"
-                                  Tooltip="Save this chart's indicators and panes as a template, Go bar TPLS"
-                                  OnClick="() => EventBus.Publish(new OpenSaveIndicatorTemplateEvent())" />
+                <ToolbarIconButton Icon="share" Label="Share chart" Variant="neutral"
+                                  Tooltip="Share this chart, Control plus Alt plus Shift plus S"
+                                  OnClick="() => linked.Share()" />
                 }
-                @if (Allows(SystemCommand.ApplyIndicatorTemplate))
+                @if (Allows(SystemCommand.RemoteAssist))
                 {
-                <ToolbarIconButton Icon="load-workspace" Label="Apply indicator template" Variant="neutral"
-                                  Tooltip="Replace this chart's indicators with a saved template, Go bar TPL"
-                                  OnClick="() => EventBus.Publish(new OpenApplyIndicatorTemplateEvent())" />
+                <ToolbarIconButton Icon="remote-assist" Label="Remote assistance" Variant="neutral"
+                                  Tooltip="Open remote assistance, Control plus Alt plus R"
+                                  OnClick="() => linked.RemoteAssist()" />
                 }
             </div>
         }
@@ -653,6 +668,11 @@
     // a missing service leaves the button present but inert rather than throwing at
     // component-initialisation time and taking the whole toolbar with it.
     private IReplayService? Replay => Services.GetService<IReplayService>();
+
+    /// <summary>Sharing and remote assistance: registered on the website only, so the desktop app
+    /// shows neither button.</summary>
+    private AccessibleTrader.Core.Services.Sharing.ILinkedCharts? _linkedCharts =>
+        Services.GetService<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>();
 
     // ── Deposit button ───────────────────────────────────────────────────
     // Whether the CURRENT provider implements IWalletProvider. Recomputed on every

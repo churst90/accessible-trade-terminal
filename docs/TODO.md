@@ -29,6 +29,8 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
 
 ### Not heard yet (all built and tested; Cody has not tried them with a screen reader)
 
+- **Unreleased**: the toolbar's **Share chart** and **Remote assistance** buttons (website), and the indicator
+  template buttons on the bar under the chart.
 - **2.22.0**: shared charts, remote assistance (two people in two browsers), guest limits, delete-everywhere and
   the verified email following a sign-in, the helper's tab bar, read-only tabs.
 - **2.21.0**: alerts while away and paper fills and liquidations by email; the "Confirm your email address" section.
@@ -61,6 +63,11 @@ shown defects; each says who it helps.
 
 Design: [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md). What was built and its caveats: CHANGES, 2.22.0.
 Nothing in it has been tried by two people in two real browsers.
+
+Later (Cody, 2026-12-31: "later we will probably [do] sharing and remote assistance on the desktop as well"):
+- Sharing and remote assistance in the desktop app, with the same two toolbar buttons. When the server
+  cannot be reached it should say so plainly, something like "Sharing and remote assistance are
+  unavailable right now", rather than fail silently. Not designed yet.
 
 To hear and check:
 - Shared charts and remote assistance, two people in two browsers.

@@ -204,18 +204,20 @@ public sealed class IndicatorTemplateDialogTests
     [Theory]
     [InlineData(HostMode.Full)]
     [InlineData(HostMode.Hosted)]
-    public void The_template_buttons_are_shown_with_the_workspace_buttons(HostMode mode)
+    public void The_template_buttons_are_on_the_indicator_bar_and_the_workspace_buttons_on_the_toolbar(HostMode mode)
     {
-        const bool expected = true;
         using var h = new BlazorTestHarness();
         h.With(new DemoPolicy(mode));
 
-        var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
-        var labels = cut.FindAll(".icon-btn-label").Select(l => l.TextContent.Trim()).ToList();
+        var top = h.Ctx.RenderComponent<Cmp.Toolbar>().FindAll(".icon-btn-label").Select(l => l.TextContent.Trim()).ToList();
+        var bottom = h.Ctx.RenderComponent<Cmp.IndicatorBar>().FindAll(".icon-btn-label").Select(l => l.TextContent.Trim()).ToList();
 
-        Assert.Equal(expected, labels.Contains("Save workspace"));
-        Assert.Equal(expected, labels.Contains("Load workspace"));
-        Assert.Equal(expected, labels.Contains("Save indicator template"));
-        Assert.Equal(expected, labels.Contains("Apply indicator template"));
+        Assert.Contains("Save workspace", top);
+        Assert.Contains("Load workspace", top);
+        Assert.Contains("Save indicator template", bottom);
+        Assert.Contains("Apply indicator template", bottom);
+        // Moved, not copied (Cody, 2026-12-31).
+        Assert.DoesNotContain("Save indicator template", top);
+        Assert.DoesNotContain("Apply indicator template", top);
     }
 }

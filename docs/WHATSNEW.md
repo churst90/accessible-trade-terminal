@@ -6,6 +6,16 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
+## Unreleased
+
+- **Share chart and Remote assistance have buttons.** On the website the toolbar now has a **Share chart**
+  and a **Remote assistance** button, just before Settings and Help, so you can find them by tabbing along
+  the top. They do what Ctrl+Alt+Shift+S and Ctrl+Alt+R do. A helper on someone else's chart has only
+  Remote assistance. The desktop app has neither button, since both features are on the website only.
+- **The indicator template buttons moved to the bar under the chart.** **Save indicator template** and
+  **Apply indicator template** now come after Drawings, with the other things you put on a chart. Save
+  workspace and Load workspace stay on the top toolbar.
+
 ## 2.22.0: share a chart, and get help with yours
 
 Released 2026-12-30. Nothing here has been heard yet, and the shared charts and remote assistance have

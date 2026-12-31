@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Share chart and Remote assistance on the toolbar; indicator templates on the bar under the chart (not heard)
+
+Cody, 2026-12-31: "the share and request assistance features aren't buttons on the main screen ... without
+seeing a button no one will know how to share a chart". The accessibility lead approved the plan with changes
+(label "Share chart" rather than "Share"; Share first; Save template before Apply), all taken.
+
+- `Toolbar.razor`: a new group just before Settings and Help, **Share chart** and **Remote assistance**, each
+  calling `ILinkedCharts` as its key does. Shown only where `ILinkedCharts` is registered (the website), and
+  each sits in the tab's `Allows` check, so a helper's remote tab has Remote assistance only. New sprite icons
+  `share` and `remote-assist`.
+- `IndicatorBar.razor`: **Save indicator template** and **Apply indicator template** moved here from the
+  toolbar's workspace group, after Drawings, with the same gates. The workspace group is now left out on a
+  helper's remote tab instead of rendering empty (Apply template had been its only button there).
+- Tests: `SharingToolbarButtonsTests` (website shows both and each click runs the command; desktop shows
+  neither; remote tab drops Share; order; tooltips spell the default chords; template order after Drawings),
+  red with each defect put back (3 failures), then green. `IndicatorTemplateDialogTests`,
+  `LinkedTabToolbarTests` and `DrawingsButtonPlacementTests` updated for the move.
+- Not heard. Not built: a state-aware "End remote assistance" label (the session banner has its own End
+  button); `aria-haspopup` (no other toolbar button carries it).
+
 ## [2.22.0] — 2026-12-30
 
 Cody, 2026-12-30: "prep and cut 2.22 ... update the website when you're done". Shared charts, remote

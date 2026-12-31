@@ -86,6 +86,8 @@ public class DrawingsButtonPlacementTests
         {
             var labels = cut.FindAll("button")
                 .Select(b => b.GetAttribute("aria-label") ?? "")
+                // The indicator templates follow Drawings (2026-12-31); this is about the three before them.
+                .Where(l => !l.Contains("template", StringComparison.OrdinalIgnoreCase))
                 .Where(l => l.Contains("indicator", StringComparison.OrdinalIgnoreCase)
                          || l.Contains("Scripts", StringComparison.OrdinalIgnoreCase)
                          || l.Equals("Drawings", StringComparison.OrdinalIgnoreCase))

@@ -378,14 +378,15 @@ The **first row is the buttons.** Left to right it holds the object tree and the
 designer; then the trading dashboard, order book, strategies, **Watch lists** (and
 the screener), **Levels** (the respect report), **Market events**, **Trade journal** and
 **AI analyst**; then alerts and API keys (with **Deposit** when the
-connected exchange gives deposit addresses; Withdraw is switched off in this release); then save and load workspace and the indicator
-templates; then settings and help. After those come the controls that change how the
+connected exchange gives deposit addresses; Withdraw is switched off in this release); then save and load workspace;
+on the website, **Share chart** and **Remote assistance**; then settings and help. After those come the controls that change how the
 chart is shown: pan left and right, zoom in and out, the **Chart type** list (candles,
 Heikin Ashi, line, Renko and the rest), the settings button for a brick chart (named after
 it: **Brick settings** on Renko, **Kagi settings** on Kagi, and so on), the **Price
 scale** list (regular, logarithmic, percent, indexed to 100), and **Replay**, a pressed-state toggle your
 screen reader announces as on or off. The things you put *on* a chart — **Add indicator**,
-**Drawing tools** and **Scripts** — sit on the bar under the chart instead. Every
+**Drawing tools**, **Scripts** and the two indicator template buttons — sit on the bar under the
+chart instead. Every
 button that opens a dialog has a keyboard shortcut named in its tooltip, so the
 toolbar is how you *find* a feature and the shortcut is how you reach it once you
 know it is there.
@@ -6729,8 +6730,8 @@ working in: a tab that is only receiving live prices does not count as a change.
 
 **Indicator templates.** When you want the indicators from one chart on another without
 changing that chart's symbol or timeframe, save them as an indicator template rather than a
-whole workspace. The toolbar's workspace group has **Save indicator template** and **Apply
-indicator template**; from the keyboard, type in the Go bar (Alt+G) `TPLS` to save and `TPL`
+whole workspace. The bar under the chart has **Save indicator template** and **Apply
+indicator template**, after Drawings; from the keyboard, type in the Go bar (Alt+G) `TPLS` to save and `TPL`
 to open the apply list, or `TPL name` to apply a named template directly.
 
 A template holds the chart's indicators and pane heights with all their settings — parameters,
@@ -6793,8 +6794,9 @@ any text editor.
 ### Shared charts and remote assistance (website)
 
 Two ways to put your chart in front of someone else, both on the website only and both for
-signed-in accounts. The desktop apps have neither; their keys say "Sharing charts and remote
-assistance are on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
+signed-in accounts. On the website the toolbar has a **Share chart** and a **Remote assistance**
+button, just before Settings; each does what its key does. The desktop apps have neither button, and
+their keys say "Sharing charts and remote assistance are on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
 work, read only. On a read-only shared tab there is no toolbar at all, the Add indicator, Indicators and
 Drawings buttons are gone, and every key or menu that would change the chart says "Read only. This is
 Cody's chart." once, then a short "Read only." for ten seconds; the Object tree still opens to read. **Remote assistance** is one person helping another on their own chart tabs while

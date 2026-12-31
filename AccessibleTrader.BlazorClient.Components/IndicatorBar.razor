@@ -103,6 +103,22 @@
                           OnClick="() => EventBus.Publish(new OpenDrawingToolsEvent())" />
     }
 
+    @* Moved down from the top toolbar's workspace group, 2026-12-31 (Cody): a template is this
+       chart's indicators and panes, so it sits with Add, Indicators and Drawings. Gated as it
+       was up there; a helper's remote tab keeps Apply and loses Save. *@
+    @if (Demo.AllowWorkspaceSaveLoad && Allows(SystemCommand.SaveIndicatorTemplate))
+    {
+    <ToolbarIconButton Icon="save-workspace" Label="Save indicator template" Variant="neutral"
+                      Tooltip="Save this chart's indicators and panes as a template, Go bar TPLS"
+                      OnClick="() => EventBus.Publish(new OpenSaveIndicatorTemplateEvent())" />
+    }
+    @if (Demo.AllowWorkspaceSaveLoad && Allows(SystemCommand.ApplyIndicatorTemplate))
+    {
+    <ToolbarIconButton Icon="load-workspace" Label="Apply indicator template" Variant="neutral"
+                      Tooltip="Replace this chart's indicators with a saved template, Go bar TPL"
+                      OnClick="() => EventBus.Publish(new OpenApplyIndicatorTemplateEvent())" />
+    }
+
 </nav>
 
 @code {
