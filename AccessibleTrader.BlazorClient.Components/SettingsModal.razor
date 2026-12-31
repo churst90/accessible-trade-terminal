@@ -1964,12 +1964,25 @@
     private bool AccountTabShown => Demo.Mode == HostMode.Full && Account != null;
 
     private bool _accountHooked;
+    private DeviceSignIn.Speaker? _accountSpeaker;
+
+    // The WebHost's sign-in is one per machine and has no event bus (the bus is per browser window), so
+    // this window puts the lines on its own bus. This component is always mounted, so background results
+    // such as "You were signed out on the website" are heard with Settings closed. The desktop head's
+    // sign-in speaks on its single bus itself and needs nothing here.
+    private void AttachAccountSpeaker()
+    {
+        if (Account is not { SpeaksDirectly: false } a) return;
+        _accountSpeaker = a.AttachSpeaker(text => EventBus.Publish(new FeedbackRequestEvent(
+            FeedbackType.StateChange, text, Interrupt: false, Channel: AccessibleTrader.Core.Services.Accessibility.SpeechChannel.Interface)));
+    }
 
     private void HookAccount()
     {
         if (_accountHooked || Account is not { } a) return;
         a.Changed += OnAccountChanged;
         _accountHooked = true;
+        _accountSpeaker?.Claim();
         _ = a.RestoreAsync();
     }
 
@@ -2010,10 +2023,10 @@
         catch { /* best-effort */ }
     }
 
-    private async Task AccountSignInAsync() { if (Account is { } a) await a.StartBrowserAsync(); }
-    private async Task AccountSignInWithCodeAsync() { if (Account is { } a) await a.StartCodeAsync(); }
-    private void AccountCancel() => Account?.Cancel();
-    private async Task AccountSignOutAsync() { if (Account is { } a) await a.SignOutAsync(); }
+    private async Task AccountSignInAsync() { if (Account is { } a) { _accountSpeaker?.Claim(); await a.StartBrowserAsync(); } }
+    private async Task AccountSignInWithCodeAsync() { if (Account is { } a) { _accountSpeaker?.Claim(); await a.StartCodeAsync(); } }
+    private void AccountCancel() { _accountSpeaker?.Claim(); Account?.Cancel(); }
+    private async Task AccountSignOutAsync() { if (Account is { } a) { _accountSpeaker?.Claim(); await a.SignOutAsync(); } }
 
     private async Task AccountCopyCodeAsync()
     {
@@ -2451,6 +2464,7 @@
 
     protected override void OnInitialized()
     {
+        AttachAccountSpeaker();
         _eventSub = EventBus.Subscribe<OpenSettingsEvent>(
             e => InvokeAsync(() => ShowAsync(e.Tab, e.ControlId)));
         _closeSub = EventBus.Subscribe<CloseTopModalEvent>(e =>
@@ -3865,5 +3879,6 @@
         ThemeService.ThemeChanged -= OnThemeServiceChanged;
         if (_updatesHooked && Updates is { } u) u.Changed -= OnUpdatesChanged;
         if (_accountHooked && Account is { } acct) acct.Changed -= OnAccountChanged;
+        _accountSpeaker?.Dispose();
     }
 }

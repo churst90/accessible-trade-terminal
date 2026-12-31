@@ -71,7 +71,9 @@ namespace AccessibleTrader.Tests
         /// </summary>
         private static string MethodBody(string src, string name)
         {
-            var m = Regex.Match(src, @"(?:private|protected)[^\n]*\b" + Regex.Escape(name) + @"\s*\(");
+            // [^\n(]* stops at the first "(", so only the declared name matches, never a call on the same
+            // line ("private void AccountCancel() => Account?.Cancel();" is not Cancel).
+            var m = Regex.Match(src, @"(?:private|protected)[^\n(]*\s" + Regex.Escape(name) + @"\s*\(");
             Assert.True(m.Success, $"No method named {name} in SettingsModal.razor — the scan is aimed at a method that no longer exists.");
 
             int i = src.IndexOf('{', m.Index);

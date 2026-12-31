@@ -11,10 +11,14 @@ namespace AccessibleTrader.Tests
     /// </summary>
     public class ServerSetupDocumentsEverySettingTests
     {
-        // Operating-system variables the host passes through to the desktop session; not settings.
+        // Operating-system variables the host passes through to the desktop session, and settings kept out of
+        // the public guide on purpose; neither needs a row.
         private static readonly HashSet<string> NotSettings = new(StringComparer.Ordinal)
         {
-            "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR",
+            "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "PATH",
+            // The sharing relay's link from the website: its setup notes are kept private (Cody, 2026-12-31),
+            // so they are deliberately not in the public deploy guide.
+            "Relay__InternalUrl", "Relay__InternalSecret",
         };
 
         private static readonly Regex SectionKey = new(@"""([A-Z][A-Za-z0-9]*(?::[A-Z][A-Za-z0-9]*)+)""");
@@ -41,7 +45,8 @@ namespace AccessibleTrader.Tests
             {
                 string text = File.ReadAllText(file);
                 foreach (Match m in SectionKey.Matches(text))
-                    if (!m.Groups[1].Value.StartsWith("Sqlite:")) found.Add(m.Groups[1].Value.Replace(":", "__"));
+                    if (!m.Groups[1].Value.StartsWith("Sqlite:") && !NotSettings.Contains(m.Groups[1].Value.Replace(":", "__")))
+                        found.Add(m.Groups[1].Value.Replace(":", "__"));
                 foreach (Match m in BareKey.Matches(text)) found.Add(m.Groups[1].Value);
                 foreach (Match m in EnvVar.Matches(text))
                     if (!NotSettings.Contains(m.Groups[1].Value)) found.Add(m.Groups[1].Value);

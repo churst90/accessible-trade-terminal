@@ -104,6 +104,7 @@ public class WebHostServiceLifetimeTests
         services.AddDataProtection();
         services.AddSingleton(new DemoPolicy(HostMode.Full));   // Program.cs registers it
         services.AddAccessibleTraderWebHostServices();
+        services.AddDesktopAccountSignIn();   // Program.cs adds it in Full mode, so the Go bar can find Settings, Account
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var circuit = provider.CreateScope();
 
@@ -119,6 +120,75 @@ public class WebHostServiceLifetimeTests
             .ToList();
 
         Assert.True(empty.Count == 0, "The Go bar was built without: " + string.Join(", ", empty));
+    }
+
+    private sealed class NoBrowser : AccessibleTrader.Core.Services.Account.IBrowserOpener
+    {
+        public Task<bool> OpenAsync(Uri address) => Task.FromResult(false);
+    }
+
+    private sealed class NoListener : AccessibleTrader.Core.Services.Account.ILoopbackReceiver
+    {
+        private sealed class L : AccessibleTrader.Core.Services.Account.ILoopbackListener
+        {
+            public int Port => 1;
+            public void Dispose() { }
+        }
+        public AccessibleTrader.Core.Services.Account.ILoopbackListener Listen(AccessibleTrader.Core.Services.Account.LoopbackHandler handler) => new L();
+    }
+
+    private sealed class MemorySecrets : ISecureStorageService
+    {
+        public Task<string?> GetAsync(string key) => Task.FromResult<string?>(null);
+        public Task SetAsync(string key, string value) => Task.CompletedTask;
+        public void Remove(string key) { }
+    }
+
+    /// <summary>
+    /// The account sign-in is one object per machine but the event bus is one per browser window, so
+    /// a singleton that took the bus would fail scope validation (or speak onto a bus nobody hears).
+    /// This resolves it from a real WebHost container with scopes validated, then checks that a line
+    /// reaches the window that claimed it, and only that one.
+    /// </summary>
+    [Fact]
+    public async Task TheAccountSignInResolvesWithScopesValidatedAndSpeaksOnOneWindowsBus()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDataProtection();
+        services.AddSingleton(new DemoPolicy(HostMode.Full));
+        services.AddAccessibleTraderWebHostServices();
+        services.AddDesktopAccountSignIn();
+        services.AddSingleton<ISecureStorageService>(new MemorySecrets());   // never the real keyring or files
+        services.AddSingleton<AccessibleTrader.Core.Services.Account.IBrowserOpener>(new NoBrowser());   // never a real browser
+        services.AddSingleton<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>(new NoListener());
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+
+        var account = provider.GetRequiredService<AccessibleTrader.Core.Services.Account.DeviceSignIn>();
+        Assert.False(account.SpeaksDirectly);
+
+        using var one = provider.CreateScope();
+        using var two = provider.CreateScope();
+        var heardOne = new List<string>();
+        var heardTwo = new List<string>();
+        var busOne = one.ServiceProvider.GetRequiredService<IEventBus>();
+        var busTwo = two.ServiceProvider.GetRequiredService<IEventBus>();
+        busOne.Subscribe<AccessibleTrader.Core.Models.FeedbackRequestEvent>(e => { lock (heardOne) heardOne.Add(e.Message ?? ""); });
+        busTwo.Subscribe<AccessibleTrader.Core.Models.FeedbackRequestEvent>(e => { lock (heardTwo) heardTwo.Add(e.Message ?? ""); });
+        using var speakerOne = account.AttachSpeaker(t => busOne.Publish(new AccessibleTrader.Core.Models.FeedbackRequestEvent(AccessibleTrader.Core.Models.FeedbackType.StateChange, t, false)));
+        using var speakerTwo = account.AttachSpeaker(t => busTwo.Publish(new AccessibleTrader.Core.Models.FeedbackRequestEvent(AccessibleTrader.Core.Models.FeedbackType.StateChange, t, false)));
+
+        const string Failed = "Could not open your browser. Use Sign in with a code instead.";
+        speakerOne.Claim();
+        await account.StartBrowserAsync();
+        lock (heardOne) Assert.Contains(Failed, heardOne);
+        Assert.Empty(heardTwo);
+
+        int before; lock (heardOne) before = heardOne.Count;
+        speakerTwo.Claim();
+        await account.StartBrowserAsync();
+        lock (heardTwo) Assert.Contains(Failed, heardTwo);
+        lock (heardOne) Assert.Equal(before, heardOne.Count);
     }
 
     private sealed class SevenIndicator : AccessibleTrader.Sdk.Interfaces.ICustomIndicator

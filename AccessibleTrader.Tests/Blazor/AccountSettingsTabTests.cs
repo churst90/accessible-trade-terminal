@@ -213,6 +213,23 @@ public sealed class AccountSettingsTabTests : IDisposable
     }
 
     [Fact]
+    public void A_sign_in_without_its_own_bus_speaks_through_the_window_that_has_Settings_open()
+    {
+        // The WebHost builds the one-per-machine sign-in with no bus; the window attaches a speaker.
+        using var busless = new DeviceSignIn(new Uri("https://accessibletrader.example/terminal"), new HttpClient(_web), _secrets,
+            null, _browser, _listener, (span, ct) => Task.Delay(Timeout.Infinite, ct), deviceName: "Test PC", platform: "Linux");
+        Assert.False(busless.SpeaksDirectly);
+        _h.Ctx.Services.AddSingleton(busless);
+        var cut = _h.OpenModal<SettingsModal>(bus => bus.Publish(new OpenSettingsEvent("Account")));
+
+        Click(cut, "#s-account-signin");
+
+        cut.WaitForAssertion(() => Assert.Equal(1, Said("Opening your browser to sign in.")));
+        Click(cut, "#s-account-cancel");
+        cut.WaitForAssertion(() => Assert.Equal(1, Said("Sign-in cancelled.")));
+    }
+
+    [Fact]
     public void Cancel_sign_in_says_so_once_and_returns_focus_to_Sign_in()
     {
         var cut = Open();

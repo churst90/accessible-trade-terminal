@@ -71,7 +71,9 @@ public sealed class DeviceSignIn : IDisposable
     private readonly Uri _site;
     private readonly HttpClient _http;
     private readonly ISecureStorageService _secrets;
-    private readonly IEventBus _bus;
+    private readonly IEventBus? _bus;
+    private readonly List<Speaker> _speakers = new();
+    private Speaker? _active;
     private readonly IBrowserOpener _opener;
     private readonly ILoopbackReceiver _receiver;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
@@ -89,7 +91,7 @@ public sealed class DeviceSignIn : IDisposable
     private DateTimeOffset _accessExpires;
 
     public DeviceSignIn(
-        Uri site, HttpClient http, ISecureStorageService secrets, IEventBus bus,
+        Uri site, HttpClient http, ISecureStorageService secrets, IEventBus? bus,
         IBrowserOpener opener, ILoopbackReceiver receiver,
         Func<TimeSpan, CancellationToken, Task>? delay = null, Func<DateTimeOffset>? now = null,
         string? deviceName = null, string? platform = null)
@@ -555,8 +557,53 @@ public sealed class DeviceSignIn : IDisposable
         _accessExpires = _now() + TimeSpan.FromSeconds(expiresIn is > 0 ? expiresIn.Value : 600);
     }
 
-    private void Speak(string text) => _bus.Publish(new FeedbackRequestEvent(
-        FeedbackType.StateChange, text, Interrupt: false, Channel: SpeechChannel.Interface));
+    /// <summary>
+    /// True when this instance speaks straight onto one event bus (the desktop head, which has a single
+    /// bus). On the WebHost the bus is per browser window and this object is one per machine, so it is
+    /// built without a bus and each window attaches a <see cref="Speaker"/> that puts the line on its own bus.
+    /// </summary>
+    public bool SpeaksDirectly => _bus != null;
+
+    /// <summary>
+    /// A window's way of hearing this account. Rule: a line is delivered to ONE speaker so it is spoken
+    /// once with two windows open. That is the window whose Settings last called <see cref="Speaker.Claim"/>
+    /// (opening Settings or pressing one of the account buttons), or else the newest window attached.
+    /// </summary>
+    public sealed class Speaker : IDisposable
+    {
+        private readonly DeviceSignIn _owner;
+        internal readonly Action<string> Say;
+        internal Speaker(DeviceSignIn owner, Action<string> say) { _owner = owner; Say = say; }
+        public void Claim() { lock (_owner._gate) _owner._active = this; }
+        public void Dispose()
+        {
+            lock (_owner._gate)
+            {
+                _owner._speakers.Remove(this);
+                if (ReferenceEquals(_owner._active, this)) _owner._active = null;
+            }
+        }
+    }
+
+    public Speaker AttachSpeaker(Action<string> say)
+    {
+        var s = new Speaker(this, say);
+        lock (_gate) _speakers.Add(s);
+        return s;
+    }
+
+    private void Speak(string text)
+    {
+        if (_bus != null)
+        {
+            _bus.Publish(new FeedbackRequestEvent(FeedbackType.StateChange, text, Interrupt: false, Channel: SpeechChannel.Interface));
+            return;
+        }
+        Speaker? target;
+        lock (_gate) target = _active != null && _speakers.Contains(_active) ? _active : _speakers.LastOrDefault();
+        try { target?.Say(text); }
+        catch { /* a window that is going away must not break signing in */ }
+    }
 
     private void Raise(AccountChange change)
     {

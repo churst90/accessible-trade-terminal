@@ -72,7 +72,7 @@ namespace AccessibleTrader.WebHost
             services.AddSingleton<AccessibleTrader.Core.Services.Account.DeviceSignIn>(sp => new AccessibleTrader.Core.Services.Account.DeviceSignIn(
                 AccessibleTrader.Core.Services.Account.AccountSite.Default, new HttpClient(),
                 sp.GetRequiredService<AccessibleTrader.Core.Services.ISecureStorageService>(),
-                sp.GetRequiredService<AccessibleTrader.Core.Services.IEventBus>(),
+                null,   // IEventBus is per browser window here; each window attaches a speaker, see DeviceSignIn.AttachSpeaker
                 sp.GetRequiredService<AccessibleTrader.Core.Services.Account.IBrowserOpener>(),
                 sp.GetRequiredService<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>()));
             return services;
