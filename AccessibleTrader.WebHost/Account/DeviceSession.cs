@@ -179,6 +179,25 @@ namespace AccessibleTrader.WebHost.Account
             return true;
         });
 
+        /// <summary>
+        /// Signs out the device that holds <paramref name="refreshToken"/> (the app signing itself out).
+        /// True when the token was this device's current or previous one and it was live; a wrong
+        /// secret changes nothing.
+        /// </summary>
+        public bool RevokeByToken(string? refreshToken) => With(db =>
+        {
+            if (!TryId(refreshToken, out string id)) return false;
+            var row = db.DeviceSessions.FirstOrDefault(s => s.Id == id);
+            if (row == null || row.RevokedUtc != null) return false;
+            string presented = Hash(refreshToken!);
+            if (!SameHash(presented, row.RefreshHash)
+                && !(row.PreviousRefreshHash != null && SameHash(presented, row.PreviousRefreshHash)))
+                return false;
+            row.RevokedUtc = time.GetUtcNow();
+            db.SaveChanges();
+            return true;
+        });
+
         /// <summary>Signs every device of <paramref name="userId"/> out; how many were live.</summary>
         public int RevokeAll(string userId) => With(db =>
         {

@@ -366,6 +366,7 @@ namespace AccessibleTrader.WebHost.Account
             string path = ctx.Request.Path.Value ?? "/";
             if (path.StartsWith("/account", StringComparison.OrdinalIgnoreCase)) return false;
             if (path.StartsWith("/sso", StringComparison.OrdinalIgnoreCase)) return false;
+            if (path.StartsWith("/device", StringComparison.OrdinalIgnoreCase)) return false;   // desktop sign-in: the owner signs in, never a guest
             if (path.StartsWith("/_", StringComparison.Ordinal)) return false;          // _blazor, _framework, _content
             if (path.StartsWith("/push", StringComparison.OrdinalIgnoreCase)) return false;
             if (path.StartsWith("/healthz", StringComparison.OrdinalIgnoreCase)) return false;

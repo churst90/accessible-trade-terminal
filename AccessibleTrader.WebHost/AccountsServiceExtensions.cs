@@ -189,6 +189,15 @@ namespace AccessibleTrader.WebHost
             services.AddSingleton<AlertStopLinks>();
             services.AddScoped<AccessibleTrader.Core.Services.Alerts.IAlertsWhileAway, HostedAlertsWhileAway>();
 
+            // Desktop sign-in: the signing key (a file under the data root, protected by the DataProtection
+            // ring), the device sessions in auth.db, and the short-lived in-memory sign-in state.
+            services.AddSingleton(sp => new DeviceSigningKeys(
+                authDbDir, sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<ILogger<DeviceSigningKeys>>()));
+            services.AddSingleton(sp => new DeviceSessionStore(
+                sp.GetRequiredService<IServiceScopeFactory>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
+            services.AddSingleton(sp => new DeviceAuthorizations(sp.GetService<TimeProvider>() ?? TimeProvider.System));
+            services.AddSingleton(sp => new DeviceLimiters(sp.GetService<TimeProvider>() ?? TimeProvider.System));
+
             return services;
         }
     }

@@ -1,0 +1,88 @@
+@page "/device"
+@model AccessibleTrader.WebHost.Pages.Account.DeviceModel
+@{
+    Layout = null;
+    bool locked = Model.IsLocked;
+    string pageTitle = Model.Approval != null ? "Allow sign-in"
+        : Model.Gone != null ? Model.Gone.Value.Heading
+        : Model.Result != null ? Model.Result.Value.Heading
+        : "Enter your sign-in code";
+    // The h1 takes the opening focus unless an error box or a field error owns it.
+    bool h1Focus = string.IsNullOrEmpty(Model.Error) && ViewData.ModelState.IsValid;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title auth-error="@(!string.IsNullOrEmpty(Model.Error) || !ViewData.ModelState.IsValid)">@pageTitle - Accessible Trade Terminal</title>
+    <link rel="stylesheet" href="~/auth.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/icons/favicon-32.png" />
+</head>
+<body>
+    <header class="auth-header">
+        <a href="/" aria-label="Accessible Trade Terminal home">
+            <img class="mark" src="~/icons/icon-192.png" alt="" aria-hidden="true" />
+            <span>Accessible Trade Terminal</span>
+        </a>
+    </header>
+    <main role="main" class="auth-wrap">
+        <div class="auth-card">
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="auth-error" auth-announce role="alert" aria-live="assertive">@Model.Error</div>
+            }
+
+            @if (Model.Approval != null)
+            {
+                <h1 tabindex="-1" autofocus="@(h1Focus ? "autofocus" : null)">Allow Accessible Trade Terminal on @Model.Approval.DeviceName to use your account?</h1>
+                <p class="auth-sub">Signed in as @Model.SignedInAs</p>
+                <dl>
+                    <dt>Device</dt>
+                    <dd>@Model.Approval.DeviceName</dd>
+                    <dt>Requested</dt>
+                    <dd><time datetime="@Model.Approval.Created.UtcDateTime.ToString("u")">@Model.Approval.Created.UtcDateTime.ToString("d MMM yyyy, HH:mm") UTC</time></dd>
+                </dl>
+                <p>It will be signed in to your account. You can sign it out at any time under <a href="@Url.Content("~/account/manage")#devices">Signed-in devices on your account page</a>.</p>
+                <p id="allow-warning" class="auth-note"><strong>Only allow this if you started signing in from the app just now.</strong></p>
+                <form method="post">
+                    <input type="hidden" name="request" value="@Model.Approval.Id" />
+                    <button class="auth-btn" type="submit" name="decision" value="allow" aria-describedby="allow-warning">Allow</button>
+                    <button class="auth-btn" type="submit" name="decision" value="deny">Deny</button>
+                </form>
+                <p class="auth-hint">Nothing happens after you press Allow? Go back to the app and choose the code option.</p>
+            }
+            else if (Model.Gone != null)
+            {
+                <h1 tabindex="-1" autofocus="@(h1Focus ? "autofocus" : null)">@Model.Gone.Value.Heading</h1>
+                <p>@Model.Gone.Value.Line</p>
+            }
+            else if (Model.Result != null)
+            {
+                <h1 tabindex="-1" autofocus="@(h1Focus ? "autofocus" : null)">@Model.Result.Value.Heading</h1>
+                <p>@Model.Result.Value.Line</p>
+            }
+            else
+            {
+                <h1 tabindex="-1" autofocus="@(h1Focus ? "autofocus" : null)">Enter the code from the app</h1>
+                <p>The app shows an 8-letter code. Type it here to sign in on this computer.</p>
+                @if (!locked)
+                {
+                    <form method="post" asp-page-handler="Code">
+                        <div class="auth-field">
+                            <label for="UserCode">Code from the app</label>
+                            <input class="auth-input" asp-for="UserCode" type="text" autocomplete="off" autocapitalize="characters"
+                                   autocorrect="off" spellcheck="false" aria-required="true" maxlength="16"
+                                   aria-describedby="code-hint code-err" />
+                            <span id="code-hint" class="auth-hint">8 letters, like BCDF-GHJK. The dash is optional. Capital or small letters both work.</span>
+                            <span id="code-err" class="field-error" asp-validation-for="UserCode"></span>
+                        </div>
+                        <button class="auth-btn" type="submit">Continue</button>
+                    </form>
+                }
+            }
+            <p class="auth-alt"><a href="@Url.Content("~/")">Back to the terminal</a></p>
+        </div>
+    </main>
+</body>
+</html>

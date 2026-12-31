@@ -889,6 +889,9 @@ if (accountsEnabled)
     if (app.Services.GetService<AccessibleTrader.WebHost.Account.SsoOptions>() != null)
         AccessibleTrader.WebHost.Account.SsoEndpoints.Map(app);
 
+    // Desktop sign-in: /device/authorize, /api/device/{code,token,revoke}; the Allow page is Pages/Account/Device.
+    AccessibleTrader.WebHost.Account.DeviceEndpoints.Map(app);
+
     // ── Web Push endpoints (hosted only, authenticated) ──────────────────────
     // JSON POSTs from webPush.js ride the same auth cookie as the circuit;
     // subscriptions are stored per user, keyed by the Identity user id.
