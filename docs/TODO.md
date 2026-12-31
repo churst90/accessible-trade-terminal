@@ -157,6 +157,8 @@ update window, and Settings > Updates. Run `tools/update-e2e/run.sh` before ever
   (bUnit `UnknownEventHandlerIdException`: an element found before a re-render was changed after it) and
   `SerialDotPadTests.Driver_TranslatesThePanKeys` (its 17 s wait ran out; failed on GitHub too, push 7062ede6,
   and in a local Release run; 5 of 5 alone). Not looked into; watch CI.
+- [ ] Load flake, full local Release run 2026-12-31: `PineMemoryLimitTests.A_matrix_raised_to_a_large_power_stops_at_the_bar_limit`
+  failed once in 17,665; its class passed 3 of 3 alone. Not looked into; watch CI.
 - [ ] `StrategiesWindowRound3Tests.The_export_box_goes_away_when_another_strategy_is_chosen` failed twice in wide
   runs (2026-12-25, 12-26; 5 of 5 alone). It clicks outside the dispatcher, the race fixed in
   `StrategiesPineTabTests` (`On`); likely the same, unproven. The round-3 and outline-editor tests now find and
