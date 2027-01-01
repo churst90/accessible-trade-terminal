@@ -57,6 +57,8 @@
     <ProjectReference Include="..\AccessibleTrader.Sdk\AccessibleTrader.Sdk.csproj" />
     <ProjectReference Include="..\AccessibleTrader.Sharing.Contracts\AccessibleTrader.Sharing.Contracts.csproj" />
     <ProjectReference Include="..\AccessibleTrader.ScriptSandbox\AccessibleTrader.ScriptSandbox.csproj" />
+    <!-- The relay is a server-only project; tests may start it in-process, nothing that ships may reference it. -->
+    <ProjectReference Include="..\AccessibleTrader.Relay\AccessibleTrader.Relay.csproj" />
     <!-- WebHost ProjectReference: lets tests reach `internal` helpers
          (PickPlayer / SelectBackend / FindOnPath / internal ctor on
          WebHostSpeechManager) granted via InternalsVisibleTo in

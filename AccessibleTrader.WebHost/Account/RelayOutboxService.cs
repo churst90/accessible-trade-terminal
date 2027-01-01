@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using System.Text;
+using AccessibleTrader.Sharing.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace AccessibleTrader.WebHost.Account
@@ -11,9 +11,8 @@ namespace AccessibleTrader.WebHost.Account
     ///
     /// <para>
     /// Each notice is one POST to <c>{InternalUrl}/internal/{kind}</c> with the row's JSON as the body.
-    /// It carries <c>X-Att-Notice</c> (the row id, so the relay can ignore a repeat), <c>X-Att-Timestamp</c>
-    /// (unix seconds) and <c>X-Att-Signature</c>, the lower-case hex HMAC-SHA256 of
-    /// <see cref="SignedText"/> under the secret. Any 2xx answer marks the row <c>SentUtc</c>. Anything else,
+    /// The headers and the signature are defined once, in <see cref="RelayNotice"/>, which the relay
+    /// uses to check them. Any 2xx answer marks the row <c>SentUtc</c>. Anything else,
     /// or no answer, leaves it and tries again later: 30 seconds, doubling each time, never more than an hour
     /// apart. The attempt counts live in memory; a restart tries every waiting row again at once.
     /// </para>
@@ -22,7 +21,7 @@ namespace AccessibleTrader.WebHost.Account
     /// </summary>
     public sealed class RelayOutboxService : BackgroundService
     {
-        public const string RevokeUserKind = "revoke-user";
+        public const string RevokeUserKind = RelayNotice.RevokeUser;
         public static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(30);
         public static readonly TimeSpan LongestRetry = TimeSpan.FromHours(1);
         private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(15);
@@ -44,13 +43,6 @@ namespace AccessibleTrader.WebHost.Account
             _http = handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
             _http.Timeout = TimeSpan.FromSeconds(10);
         }
-
-        /// <summary>What the signature covers: the timestamp, the kind and the body, one to a line.</summary>
-        public static string SignedText(string timestamp, string kind, string body) => timestamp + "\n" + kind + "\n" + body;
-
-        public static string Sign(string secret, string timestamp, string kind, string body) =>
-            Convert.ToHexString(HMACSHA256.HashData(
-                Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(SignedText(timestamp, kind, body)))).ToLowerInvariant();
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
@@ -108,13 +100,14 @@ namespace AccessibleTrader.WebHost.Account
         private async Task<bool> SendAsync(string baseUrl, string secret, RelayOutboxRow row, DateTimeOffset now, CancellationToken ct)
         {
             string stamp = now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
-            using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/internal/{row.Kind}")
+            using var req = new HttpRequestMessage(HttpMethod.Post, baseUrl + RelayNotice.PathFor(row.Kind))
             {
                 Content = new StringContent(row.Payload, Encoding.UTF8, "application/json"),
             };
-            req.Headers.Add("X-Att-Notice", row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            req.Headers.Add("X-Att-Timestamp", stamp);
-            req.Headers.Add("X-Att-Signature", Sign(secret, stamp, row.Kind, row.Payload));
+            string noticeId = row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            req.Headers.Add(RelayNotice.NoticeHeader, noticeId);
+            req.Headers.Add(RelayNotice.TimestampHeader, stamp);
+            req.Headers.Add(RelayNotice.SignatureHeader, RelayNotice.Sign(secret, noticeId, stamp, row.Kind, row.Payload));
             try
             {
                 using var resp = await _http.SendAsync(req, ct);

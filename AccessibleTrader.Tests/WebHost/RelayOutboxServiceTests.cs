@@ -10,8 +10,8 @@ using Microsoft.Extensions.Logging;
 namespace AccessibleTrader.Tests.WebHost
 {
     /// <summary>
-    /// The notices for the relay (a user's devices signed out, an account deleted). The relay does not
-    /// exist yet, so a fake handler stands in: what is checked is that a notice is sent once it can be,
+    /// The notices for the relay (a user's devices signed out, an account deleted). A fake handler stands in for the relay (the
+    /// round trip to the real relay is in RelaySkeletonTests): what is checked is that a notice is sent once it can be,
     /// signed, kept until accepted, retried with a growing wait, and that nothing secret is logged.
     /// </summary>
     public sealed class RelayOutboxServiceTests : IDisposable
@@ -136,7 +136,7 @@ namespace AccessibleTrader.Tests.WebHost
             string stamp = req.Headers.GetValues("X-Att-Timestamp").Single();
             Assert.Equal(_clock.Now.ToUnixTimeSeconds().ToString(), stamp);
             string expected = Convert.ToHexString(HMACSHA256.HashData(
-                Encoding.UTF8.GetBytes(Secret), Encoding.UTF8.GetBytes(stamp + "\nrevoke-user\n" + payload))).ToLowerInvariant();
+                Encoding.UTF8.GetBytes(Secret), Encoding.UTF8.GetBytes("att-notice-v1\n" + id + "\n" + stamp + "\nrevoke-user\n" + payload))).ToLowerInvariant();
             Assert.Equal(expected, req.Headers.GetValues("X-Att-Signature").Single());
             Assert.Equal(_clock.Now, SentOf(id));
         }
