@@ -22,8 +22,6 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         bool TryGet(string key, out SharedFeedEntry entry);
         /// <summary>Every share held, for the spacings they use.</summary>
         IReadOnlyList<SharedFeedEntry> All();
-        /// <summary>Every key in use with the share it opens, for the series lists.</summary>
-        IReadOnlyList<(string Key, SharedFeedEntry Entry)> Granted();
     }
 
     public sealed class SharedFeedStore : ISharedFeedStore
@@ -72,9 +70,8 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             return want.Length == 0 ? DefaultAlias : want;
         }
 
-        /// <summary>Makes a key for one page's chart of a share: <paramref name="display"/>, "~", 128
-        /// the venue, "~" and 128
-        /// random bits. The key is never the share's id and is never shared between pages.</summary>
+        /// <summary>Makes a key for one page's chart of a share: <paramref name="display"/>, "~", the
+        /// venue, "~", then 128 random bits. The key is never the share's id and is never shared between pages.</summary>
         public string Grant(string shareId, string display, string venue = "")
         {
             string name = (display ?? "").Replace("~", "").Trim();
@@ -105,14 +102,6 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             if (shareId != null && _items.TryGetValue(shareId, out var hit)) { entry = hit.Entry; return true; }
             entry = null!;
             return false;
-        }
-
-        public IReadOnlyList<(string Key, SharedFeedEntry Entry)> Granted()
-        {
-            var list = new List<(string, SharedFeedEntry)>();
-            foreach (var kv in _keys)
-                if (_items.TryGetValue(kv.Value, out var hit)) list.Add((kv.Key, hit.Entry));
-            return list;
         }
 
         public IReadOnlyList<SharedFeedEntry> All() => _items.Values.Select(v => v.Entry).ToList();

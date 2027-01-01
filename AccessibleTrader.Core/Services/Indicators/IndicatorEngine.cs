@@ -58,6 +58,8 @@ namespace AccessibleTrader.Core.Services.Indicators
         public IIndicatorProvider? GetProvider(string indicatorCode)
         {
             if (string.IsNullOrEmpty(indicatorCode)) return null;
+            if (Sharing.Feed.SharedFeedSeriesProvider.IsFeedCode(indicatorCode))
+                return _providers.OfType<Sharing.Feed.SharedFeedSeriesProvider>().FirstOrDefault();
             if (_runtimeIndicators != null && _runtimeIndicators.TryGet(indicatorCode, out var added) && added != null)
                 return added;
             return _providers.FirstOrDefault(p =>

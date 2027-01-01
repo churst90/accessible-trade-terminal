@@ -1328,9 +1328,7 @@
         _indicatorMeta = null;
         if (!string.IsNullOrEmpty(_series.Config?.IndicatorCode))
         {
-            var allMeta = IndicatorService.GetAvailableIndicators();
-            var meta = allMeta.FirstOrDefault(m =>
-                m.Code.Equals(_series.Config.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+            var meta = AccessibleTrader.Core.Services.Indicators.IndicatorMetadataLookup.Of(IndicatorService).Find(_series.Config.IndicatorCode);
             if (meta?.Parameters != null)
                 _paramMeta = meta.Parameters;
             if (meta?.Components != null)
@@ -1616,8 +1614,7 @@
         var indicatorCode = _series.Config?.IndicatorCode;
         if (string.IsNullOrEmpty(indicatorCode)) return;
 
-        var meta = IndicatorService.GetAvailableIndicators()
-            .FirstOrDefault(m => m.Code == indicatorCode);
+        var meta = AccessibleTrader.Core.Services.Indicators.IndicatorMetadataLookup.Of(IndicatorService).Find(indicatorCode);
         if (meta == null) return;
 
         SeriesManager.ResetToIndicatorDefaults(_series, meta);
@@ -1795,8 +1792,7 @@
     {
         var code = _series?.Config?.IndicatorCode;
         if (string.IsNullOrEmpty(code)) return (null, null);
-        var meta = IndicatorService.GetAvailableIndicators()
-            .FirstOrDefault(m => m.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+        var meta = AccessibleTrader.Core.Services.Indicators.IndicatorMetadataLookup.Of(IndicatorService).Find(code);
         var compMeta = meta?.Components?.FirstOrDefault(c =>
             c.Name.Equals(componentName, StringComparison.OrdinalIgnoreCase));
         return (compMeta?.SpeechTemplate, compMeta?.DefaultSignalSpeechTemplate);

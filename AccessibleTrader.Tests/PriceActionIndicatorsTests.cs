@@ -325,6 +325,9 @@ public class PriceActionIndicatorsTests
 
         var core = typeof(SupertrendProvider).Assembly.GetTypes()
             .Where(t => typeof(IIndicatorProvider).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface && t.IsPublic)
+            // The website's viewer of a desktop share only: registered in WebHost's Program.cs, and
+            // the desktop has nothing to view it with (it is never in any picker).
+            .Where(t => t.Name != "SharedFeedSeriesProvider")
             .Select(t => t.Name).ToList();
         Assert.True(core.Count > 30, $"only {core.Count} provider types found");
         Assert.Contains(nameof(ZigZagProvider), core);

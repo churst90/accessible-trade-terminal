@@ -149,7 +149,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 catch (Exception ex) { _logger?.LogWarning(ex, "Headless chart could not load indicator plugins."); }
             }
 
-            var allMeta = _indicators.GetAvailableIndicators();
+            var allMeta = new Indicators.IndicatorMetadataLookup(_indicators.GetAvailableIndicators(), _indicators.GetMetadata);
             var template = new List<ChartSeries>();
             var builtIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var missing = new List<string>();
@@ -200,7 +200,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     && string.Equals(s.IndicatorCode, code, StringComparison.OrdinalIgnoreCase));
                 if (config == null)
                 {
-                    var meta = allMeta.FirstOrDefault(m => m.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+                    var meta = allMeta.Find(code);
                     if (meta == null) { missing.Add(code); continue; }
                     // The indicator's defaults, written onto the config the way the Add
                     // Indicator dialog writes its pre-filled fields: MaterializeSaved restores
@@ -258,7 +258,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                     && ConditionEvaluator.ParametersMatch(s.Parameters, parameters));
                 if (config == null)
                 {
-                    var meta = allMeta.FirstOrDefault(m => m.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+                    var meta = allMeta.Find(code);
                     if (meta == null) { missing.Add(code); continue; }
                     config = new SeriesConfig
                     {
@@ -391,14 +391,13 @@ namespace AccessibleTrader.Core.Services.Accessibility
         }
 
         /// <summary>One saved config, rebuilt as a workspace load rebuilds it. Null when it cannot be.</summary>
-        private ChartSeries? Build(ChartIdentity identity, SeriesConfig original, IReadOnlyList<SeriesConfig> saved, List<IndicatorMetadata> allMeta)
+        private ChartSeries? Build(ChartIdentity identity, SeriesConfig original, IReadOnlyList<SeriesConfig> saved, Indicators.IndicatorMetadataLookup allMeta)
         {
             try
             {
                 var config = original.Clone();
                 WorkspaceInitializer.MigrateSeriesConfig(config, allMeta);
-                var meta = allMeta.FirstOrDefault(m =>
-                    m.Code.Equals(config.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+                var meta = allMeta.Find(config.IndicatorCode);
 
                 if (meta == null || IsCoreCode(config.IndicatorCode))
                     return SeriesManagementService.MaterializeVerbatim(config);

@@ -248,9 +248,9 @@ namespace AccessibleTrader.Core.Services
 
             // 3. Add any desired core series that are missing. Metadata lookup cached
             //    per call to avoid scanning the indicator list more than once.
-            var allMeta = _indicatorService.GetAvailableIndicators();
+            var allMeta = new Indicators.IndicatorMetadataLookup(_indicatorService.GetAvailableIndicators(), _indicatorService.GetMetadata);
             IndicatorMetadata? MetaFor(string code) =>
-                allMeta.FirstOrDefault(m => m.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+                allMeta.Find(code);
 
             foreach (var id in desired)
             {
@@ -418,7 +418,7 @@ namespace AccessibleTrader.Core.Services
             LastRestoreNotice = null;
             if (config == null) return;
 
-            var allMeta = _indicatorService.GetAvailableIndicators();
+            var allMeta = new Indicators.IndicatorMetadataLookup(_indicatorService.GetAvailableIndicators(), _indicatorService.GetMetadata);
 
             if (config.IsMultiTab)
             {
@@ -452,7 +452,7 @@ namespace AccessibleTrader.Core.Services
             LastRestoreNotice = null;
             if (config == null) return;
 
-            var allMeta = _indicatorService.GetAvailableIndicators();
+            var allMeta = new Indicators.IndicatorMetadataLookup(_indicatorService.GetAvailableIndicators(), _indicatorService.GetMetadata);
             var tabs = config.IsMultiTab
                 ? config.Tabs
                 : new List<TabConfiguration> { new()
@@ -509,7 +509,7 @@ namespace AccessibleTrader.Core.Services
             LastRestoreNotice = null;
             if (template == null) return 0;
 
-            var allMeta = _indicatorService.GetAvailableIndicators();
+            var allMeta = new Indicators.IndicatorMetadataLookup(_indicatorService.GetAvailableIndicators(), _indicatorService.GetMetadata);
             string? focusedBefore = _store.State.FocusedSeriesId;
 
             // Rule one: what a template would SAVE is what applying REMOVES. Candles, price,
@@ -534,8 +534,7 @@ namespace AccessibleTrader.Core.Services
                 config.Id = Guid.NewGuid().ToString();
                 if (SkipRetired(config)) continue;
                 MigrateSeriesConfig(config, allMeta);
-                var meta = allMeta.FirstOrDefault(m =>
-                    m.Code.Equals(config.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+                var meta = allMeta.Find(config.IndicatorCode);
                 _seriesService.RestoreSeriesFromSaved(config, meta);
                 var restored = _store.State.ActiveSeries.FirstOrDefault(s => s.Id == config.Id);
                 if (restored != null) added.Add(restored);
@@ -572,7 +571,7 @@ namespace AccessibleTrader.Core.Services
         public IReadOnlyList<string> ApplyLinkedForm(TabConfiguration form)
         {
             _retiredSkipped.Clear();
-            var allMeta = _indicatorService.GetAvailableIndicators();
+            var allMeta = new Indicators.IndicatorMetadataLookup(_indicatorService.GetAvailableIndicators(), _indicatorService.GetMetadata);
             var st = _store.State;
 
             // The toggles exactly as a restore puts them back (RestoreTabInto), each only if it differs.
@@ -612,8 +611,7 @@ namespace AccessibleTrader.Core.Services
                     continue;
                 }
 
-                var meta = allMeta.FirstOrDefault(m =>
-                    m.Code.Equals(config.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+                var meta = allMeta.Find(config.IndicatorCode);
                 var siblings = incoming
                     .Where(o => !ReferenceEquals(o, config) && o.Drawing is not { Type: not DrawingType.None }
                                 && string.Equals(o.IndicatorCode, config.IndicatorCode, StringComparison.OrdinalIgnoreCase))
@@ -714,7 +712,7 @@ namespace AccessibleTrader.Core.Services
             }
         }
 
-        private void RestoreMultiTabWorkspace(WorkspaceConfiguration config, List<IndicatorMetadata> allMeta)
+        private void RestoreMultiTabWorkspace(WorkspaceConfiguration config, Indicators.IndicatorMetadataLookup allMeta)
         {
             // Restore the first tab's series into the active workspace state.
             // Additional tabs are added via AddTabAction + SwitchTabAction.
@@ -767,7 +765,7 @@ namespace AccessibleTrader.Core.Services
         }
 
         /// <summary>One saved tab into the tab in front: chart, toggles, series, panes, zoom.</summary>
-        private void RestoreTabInto(TabConfiguration tab, List<IndicatorMetadata> allMeta)
+        private void RestoreTabInto(TabConfiguration tab, Indicators.IndicatorMetadataLookup allMeta)
         {
             if (!string.IsNullOrEmpty(tab.Symbol))
             {
@@ -850,7 +848,7 @@ namespace AccessibleTrader.Core.Services
             return earliest;
         }
 
-        private void RestoreLegacySingleTab(WorkspaceConfiguration config, List<IndicatorMetadata> allMeta)
+        private void RestoreLegacySingleTab(WorkspaceConfiguration config, Indicators.IndicatorMetadataLookup allMeta)
         {
             if (config.Series?.Count > 0)
             {
@@ -858,8 +856,7 @@ namespace AccessibleTrader.Core.Services
                 {
                     if (SkipRetired(seriesConfig)) continue;
                     MigrateSeriesConfig(seriesConfig, allMeta);
-                    var meta = allMeta.FirstOrDefault(m =>
-                        m.Code.Equals(seriesConfig.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+                    var meta = allMeta.Find(seriesConfig.IndicatorCode);
                     _seriesService.RestoreSeriesFromSaved(seriesConfig, meta);
                 }
 
@@ -891,7 +888,7 @@ namespace AccessibleTrader.Core.Services
             _store.Dispatch(new SetInteractionContextAction(InteractionContext.Series));
         }
 
-        private void RestoreSeriesFromTab(TabConfiguration tab, List<IndicatorMetadata> allMeta)
+        private void RestoreSeriesFromTab(TabConfiguration tab, Indicators.IndicatorMetadataLookup allMeta)
         {
             if (tab.Series?.Count > 0)
             {
@@ -899,8 +896,7 @@ namespace AccessibleTrader.Core.Services
                 {
                     if (SkipRetired(seriesConfig)) continue;
                     MigrateSeriesConfig(seriesConfig, allMeta);
-                    var meta = allMeta.FirstOrDefault(m =>
-                        m.Code.Equals(seriesConfig.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+                    var meta = allMeta.Find(seriesConfig.IndicatorCode);
                     _seriesService.RestoreSeriesFromSaved(seriesConfig, meta);
                 }
             }
@@ -948,7 +944,7 @@ namespace AccessibleTrader.Core.Services
         /// <remarks>Public because the background monitor restores a saved tab's series with the
         /// browser closed (<c>HeadlessChart</c>) and must migrate the same way this
         /// restore does — a saved "Candle Body" is "body" in both places or in neither.</remarks>
-        public static void MigrateSeriesConfig(SeriesConfig config, List<IndicatorMetadata> allMeta)
+        public static void MigrateSeriesConfig(SeriesConfig config, Indicators.IndicatorMetadataLookup allMeta)
         {
             // ── Heal a price pane poisoned by a zero level ──────────────────────────────
             //
@@ -1005,8 +1001,7 @@ namespace AccessibleTrader.Core.Services
             foreach (var c in cloudComps) config.Components.Remove(c);
 
             // Merge missing cloud fills from current metadata defaults.
-            var meta = allMeta.FirstOrDefault(m =>
-                m.Code.Equals(config.IndicatorCode, StringComparison.OrdinalIgnoreCase));
+            var meta = allMeta.Find(config.IndicatorCode);
             if (meta == null) return;
 
             if (codeUp == "CIPHER_B") MigrateCipherBSettings(config, meta);

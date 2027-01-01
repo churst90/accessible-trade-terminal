@@ -14,6 +14,12 @@ namespace AccessibleTrader.Core.Services
         void LoadIndicatorPlugins(IPluginLoaderService pluginLoader);
 
         List<IndicatorMetadata> GetAvailableIndicators();
+
+        /// <summary>The metadata of one indicator by its code, including a desktop share's series
+        /// (which are never in <see cref="GetAvailableIndicators"/>).</summary>
+        IndicatorMetadata? GetMetadata(string code)
+            => GetAvailableIndicators().FirstOrDefault(m => m.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+
         void CalculateIndicator(string code, ReadOnlySpan<Ohlcv> data, Dictionary<string, object> parameters, IIndicatorResultBuffer buffer);
         void UpdateLast(string code, ReadOnlySpan<Ohlcv> data, Dictionary<string, object> parameters, IIndicatorResultBuffer buffer);
         int GetStabilityWindow(string code, Dictionary<string, object> parameters);
@@ -42,8 +48,20 @@ namespace AccessibleTrader.Core.Services
             _runtimeIndicators = runtimeIndicators;
         }
 
+        public IndicatorMetadata? GetMetadata(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return null;
+            if (Sharing.Feed.SharedFeedSeriesProvider.IsFeedCode(code))
+                return _providers.OfType<Sharing.Feed.SharedFeedSeriesProvider>().FirstOrDefault()?.TryGetMetadata(code);
+            return GetAvailableIndicators().FirstOrDefault(m => m.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+        }
+
         private IIndicatorProvider? FindProvider(string code)
         {
+            // A shared series' code holds a viewer's private key: go straight to its provider, which
+            // answers only for a key it was given. Never ask it to list.
+            if (Sharing.Feed.SharedFeedSeriesProvider.IsFeedCode(code))
+                return _providers.OfType<Sharing.Feed.SharedFeedSeriesProvider>().FirstOrDefault();
             if (_runtimeIndicators != null && _runtimeIndicators.TryGet(code, out var added) && added != null)
                 return added;
             foreach (var provider in _providers)

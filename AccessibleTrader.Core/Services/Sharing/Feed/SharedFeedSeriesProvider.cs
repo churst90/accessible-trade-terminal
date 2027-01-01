@@ -41,35 +41,39 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             return true;
         }
 
-        public List<IndicatorMetadata> GetIndicators()
+        /// <summary>Never lists anything. A shared series' code holds a viewer's private key, so the
+        /// codes are not enumerable by anyone; a code is answered only by <see cref="TryGetMetadata"/>.</summary>
+        public List<IndicatorMetadata> GetIndicators() => new();
+
+        /// <summary>The metadata of one shared series, from its code. Null unless the code's key is
+        /// a live one (the caller must already know it).</summary>
+        public IndicatorMetadata? TryGetMetadata(string code)
         {
-            var list = new List<IndicatorMetadata>();
-            foreach (var (key, entry) in _store.Granted())
+            if (!Decode(code, out var key, out var seriesId) || !_store.TryGet(key, out var entry)) return null;
+            var paneOf = new Dictionary<int, string> { [0] = "Main" };
+            foreach (var s in entry.Document.Series ?? new())
             {
-                var paneOf = new Dictionary<int, string> { [0] = "Main" };
-                foreach (var s in entry.Document.Series ?? new())
+                if (!paneOf.ContainsKey(s.Pane)) paneOf[s.Pane] = SharedFeedForm.Display(s);
+                if (s.Id != seriesId) continue;
+                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var components = new List<IndicatorComponentMetadata>();
+                foreach (var o in s.Outputs ?? new())
                 {
-                    if (!paneOf.ContainsKey(s.Pane)) paneOf[s.Pane] = SharedFeedForm.Display(s);
-                    var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var components = new List<IndicatorComponentMetadata>();
-                    foreach (var o in s.Outputs ?? new())
-                    {
-                        string name = string.IsNullOrWhiteSpace(o.Name) ? "Value" : o.Name;
-                        while (!names.Add(name)) name += " ";
-                        components.Add(Component(name, o));
-                    }
-                    list.Add(new IndicatorMetadata
-                    {
-                        Code = CodeFor(key, s.Id),
-                        Causality = ComponentCausality.Causal,
-                        Name = SharedFeedForm.Display(s),
-                        Category = "Shared chart",
-                        DefaultPane = s.Pane <= 0 ? "Main" : paneOf[s.Pane],
-                        Components = components,
-                    });
+                    string name = string.IsNullOrWhiteSpace(o.Name) ? "Value" : o.Name;
+                    while (!names.Add(name)) name += " ";
+                    components.Add(Component(name, o));
                 }
+                return new IndicatorMetadata
+                {
+                    Code = code,
+                    Causality = ComponentCausality.Causal,
+                    Name = SharedFeedForm.Display(s),
+                    Category = "Shared chart",
+                    DefaultPane = s.Pane <= 0 ? "Main" : paneOf[s.Pane],
+                    Components = components,
+                };
             }
-            return list;
+            return null;
         }
 
         private static IndicatorComponentMetadata Component(string name, ShareOutput o) => new()
