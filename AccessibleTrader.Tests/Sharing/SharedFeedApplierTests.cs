@@ -59,8 +59,8 @@ namespace AccessibleTrader.Tests.Sharing
                 Id = "custom-1", Name = "My score", Kind = "custom", Pane = 1,
                 Outputs = [new ShareOutput { Name = "Score", Style = "line", Values = [1.5, null, 3.25, 4] }],
             });
-            feed.Set(Id, doc);
-            var form = SharedFeedForm.Build(Id, doc);
+            var alias = feed.Set(Id, doc).Alias;
+            var form = SharedFeedForm.Build(alias, doc);
 
             var outcome = await applier.ApplyAsync(LinkedTabForm.Write(form));
 
@@ -72,7 +72,7 @@ namespace AccessibleTrader.Tests.Sharing
             Assert.DoesNotContain("custom-1", applier.FrontForm().Series.Select(s => s.Id));
             Assert.Contains(indicators.GetAvailableIndicators(), i => SharedFeedSeriesProvider.IsFeedCode(i.Code));   // it does exist as an indicator
             Assert.DoesNotContain(IndicatorCatalog.Available(indicators, new DemoPolicy(HostMode.Full)), i => SharedFeedSeriesProvider.IsFeedCode(i.Code));
-            Assert.True(engine.IsBuiltIn(SharedFeedSeriesProvider.CodeFor(Id, "custom-1")) == false);
+            Assert.True(engine.IsBuiltIn(SharedFeedSeriesProvider.CodeFor(alias, "custom-1")) == false);
         }
     }
 }

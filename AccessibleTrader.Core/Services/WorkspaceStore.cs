@@ -178,7 +178,10 @@ namespace AccessibleTrader.Core.Services
             int prevDataCount = _currentState.Data?.Count ?? 0;
             Ohlcv? prevLastBar  = (prevDataCount > 0) ? _currentState.Data![^1] : (Ohlcv?)null;
             Ohlcv? prevPrevBar  = (prevDataCount > 1) ? _currentState.Data![^2] : (Ohlcv?)null;
-            bool isLiveDataAction = action is UpdateDataAction uda && !uda.IsInitialLoad;
+            // Bars that arrive because the owner of a shared chart changed it are not a live feed of
+            // this person's own: no "new bar" or "bar updated" event, so nothing is said or played.
+            bool isLiveDataAction = action is UpdateDataAction uda && !uda.IsInitialLoad
+                                    && Volatile.Read(ref _linkedApply) == 0;
             bool isTabSwitchAction = action is SwitchTabAction or AddTabAction or OpenLinkedTabAction;
 
             lock (_lock)

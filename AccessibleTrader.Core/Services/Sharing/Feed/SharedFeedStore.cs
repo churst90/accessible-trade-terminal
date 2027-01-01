@@ -7,14 +7,15 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
     /// <summary>One share the website is following: the document as last read, and a number that
     /// goes up only when something a chart draws has changed (not when the owner merely goes
     /// offline, and not when the same snapshot arrives again).</summary>
-    public sealed record SharedFeedEntry(string ShareId, ShareDocument Document, long Version);
+    public sealed record SharedFeedEntry(string ShareId, ShareDocument Document, long Version, string Alias = "");
 
     /// <summary>The shares' latest documents, by share id. The website's relay follower writes
     /// here; the shared-chart data provider and series provider read from here, so a chart opened
     /// from a desktop share draws the owner's own values and computes nothing.</summary>
     public interface ISharedFeedStore
     {
-        bool TryGet(string shareId, out SharedFeedEntry entry);
+        /// <summary>Finds a share by the name a chart calls it (its alias).</summary>
+        bool TryGet(string alias, out SharedFeedEntry entry);
         IReadOnlyList<SharedFeedEntry> All();
     }
 
@@ -22,13 +23,58 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
     {
         private readonly ConcurrentDictionary<string, (SharedFeedEntry Entry, string Print)> _items =
             new(StringComparer.Ordinal);
+        // The name a chart calls a share. A share's id is the secret its link carries, so a chart
+        // never holds it: its symbol is the owner's instrument (or "Shared chart"), kept unique here.
+        private readonly Dictionary<string, string> _alias = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _aliasOf = new(StringComparer.Ordinal);
+        private readonly object _aliasGate = new();
         private long _version;
 
-        public bool TryGet(string shareId, out SharedFeedEntry entry)
+        public const string DefaultAlias = "Shared chart";
+
+        public bool TryGet(string alias, out SharedFeedEntry entry)
+        {
+            string? id = null;
+            if (alias != null) lock (_aliasGate) _alias.TryGetValue(alias, out id);
+            if (id != null && _items.TryGetValue(id, out var hit)) { entry = hit.Entry; return true; }
+            entry = null!;
+            return false;
+        }
+
+        /// <summary>Finds a share by its id (for the follower and for tests; a chart never has the id).</summary>
+        public bool TryGetById(string shareId, out SharedFeedEntry entry)
         {
             if (shareId != null && _items.TryGetValue(shareId, out var hit)) { entry = hit.Entry; return true; }
             entry = null!;
             return false;
+        }
+
+        /// <summary>The name the chart of this share goes by, or null when the share is not held.</summary>
+        public string? AliasOf(string shareId)
+        {
+            lock (_aliasGate) return _aliasOf.TryGetValue(shareId, out var a) ? a : null;
+        }
+
+        private string Claim(string shareId, ShareDocument doc)
+        {
+            string want = (doc.Instrument?.Symbol ?? "").Replace("~", "").Trim();
+            if (want.Length > 40) want = want[..40];
+            if (want.Length == 0) want = DefaultAlias;
+            lock (_aliasGate)
+            {
+                if (_aliasOf.TryGetValue(shareId, out var had))
+                {
+                    if (string.Equals(had, want, StringComparison.OrdinalIgnoreCase)
+                        || (had.StartsWith(want + " ", StringComparison.OrdinalIgnoreCase) && int.TryParse(had[(want.Length + 1)..], out _)))
+                        return had;
+                    _alias.Remove(had);
+                }
+                string name = want;
+                for (int n = 2; _alias.TryGetValue(name, out var owner) && owner != shareId; n++) name = $"{want} {n}";
+                _alias[name] = shareId;
+                _aliasOf[shareId] = name;
+                return name;
+            }
         }
 
         public IReadOnlyList<SharedFeedEntry> All() => _items.Values.Select(v => v.Entry).ToList();
@@ -38,26 +84,32 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         public SharedFeedEntry Set(string shareId, ShareDocument doc)
         {
             string print = Fingerprint(doc);
+            string alias = Claim(shareId, doc);
             while (true)
             {
                 if (_items.TryGetValue(shareId, out var old))
                 {
                     if (old.Print == print)
                     {
-                        var same = (new SharedFeedEntry(shareId, doc, old.Entry.Version), print);
+                        var same = (new SharedFeedEntry(shareId, doc, old.Entry.Version, alias), print);
                         if (_items.TryUpdate(shareId, same, old)) return same.Item1;
                         continue;
                     }
-                    var next = (new SharedFeedEntry(shareId, doc, Interlocked.Increment(ref _version)), print);
+                    var next = (new SharedFeedEntry(shareId, doc, Interlocked.Increment(ref _version), alias), print);
                     if (_items.TryUpdate(shareId, next, old)) return next.Item1;
                     continue;
                 }
-                var first = (new SharedFeedEntry(shareId, doc, Interlocked.Increment(ref _version)), print);
+                var first = (new SharedFeedEntry(shareId, doc, Interlocked.Increment(ref _version), alias), print);
                 if (_items.TryAdd(shareId, first)) return first.Item1;
             }
         }
 
-        public void Remove(string shareId) => _items.TryRemove(shareId, out _);
+        public void Remove(string shareId)
+        {
+            _items.TryRemove(shareId, out _);
+            lock (_aliasGate)
+                if (_aliasOf.Remove(shareId, out var a)) _alias.Remove(a);
+        }
 
         /// <summary>A short description of what a chart draws from the document: the view, every
         /// bar's time and prices, and every output's values. Two documents with the same print draw

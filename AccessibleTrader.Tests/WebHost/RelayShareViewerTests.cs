@@ -197,16 +197,17 @@ namespace AccessibleTrader.Tests.WebHost
             // The chart's form names the shared feed, not the owner's provider.
             Assert.True(LinkedTabForm.TryRead(r.Current!.Json, out var form, out var why), why);
             Assert.Equal("Shared chart", form.Provider);
-            Assert.Equal(RelayShare, form.Symbol);
+            Assert.Equal(doc.Instrument!.Symbol, form.Symbol);   // the owner's instrument, never the share's id
+            Assert.DoesNotContain(RelayShare, r.Current.Json);
 
             // The bars come back as the owner had them, and the custom series as the owner's values.
             var provider = new SharedFeedProvider(_store);
-            var (bars, _) = await provider.FetchOhlcvAsync(new MarketDataRequest("MyData", RelayShare, "1h", 500, null, null));
+            var (bars, _) = await provider.FetchOhlcvAsync(new MarketDataRequest("MyData", form.Symbol, "1h", 500, null, null));
             Assert.Equal(doc.Bars!.Close, bars.Select(b => b.Close).ToArray());
 
             var series = new SharedFeedSeriesProvider(_store);
             var buf = new Buf(bars.Count);
-            series.Calculate(SharedFeedSeriesProvider.CodeFor(RelayShare, "custom-1"), bars.ToArray(), new(), buf);
+            series.Calculate(SharedFeedSeriesProvider.CodeFor(form.Symbol, "custom-1"), bars.ToArray(), new(), buf);
             Assert.Equal(1.5, buf.Data["Score"][0]);
             Assert.True(double.IsNaN(buf.Data["Score"][1]));
             Assert.Equal(3.25, buf.Data["Score"][2]);
@@ -236,7 +237,7 @@ namespace AccessibleTrader.Tests.WebHost
             var v = new Viewer();
             var r = await feed.FollowAsync(RelayShare, v.Hooks);
             Assert.NotNull(r.Handle);
-            Assert.True(_store.TryGet(RelayShare, out var before));
+            Assert.True(_store.TryGetById(RelayShare, out var before));
             long lastT = doc.Bars!.Time![^1];
 
             // The last bar moves, and one new bar starts.
@@ -246,7 +247,7 @@ namespace AccessibleTrader.Tests.WebHost
             link.Push(Update(2, payload));
 
             await Until(() => v.Updates.Count == 1);
-            Assert.True(_store.TryGet(RelayShare, out var after));
+            Assert.True(_store.TryGetById(RelayShare, out var after));
             Assert.NotEqual(before.Version, after.Version);
             Assert.Equal(4, after.Document.Bars!.Time!.Length);
             Assert.Equal(7, after.Document.Bars.Close![2]);
@@ -275,7 +276,7 @@ namespace AccessibleTrader.Tests.WebHost
             var r = await Feed(link).FollowAsync(RelayShare, new Viewer().Hooks);
             Assert.Null(r.Handle);
             Assert.Equal(RelayShareFeed.Unreadable, r.Why);
-            Assert.False(_store.TryGet(RelayShare, out _));
+            Assert.False(_store.TryGetById(RelayShare, out _));
         }
 
         [Fact]
@@ -286,13 +287,13 @@ namespace AccessibleTrader.Tests.WebHost
             var v = new Viewer();
             var feed = Feed(link);
             Assert.NotNull((await feed.FollowAsync(RelayShare, v.Hooks)).Handle);
-            Assert.True(_store.TryGet(RelayShare, out var before));
+            Assert.True(_store.TryGetById(RelayShare, out var before));
 
             link.Push(Snapshot(Json(ShareDocumentTests.Good(3)).Replace("\"close\":[", "\"close\":[7,"), 2));
             link.Push(Owner(3, false));   // a later frame, so the bad one has been handled first
             await Until(() => v.Owner.Count == 1);
 
-            Assert.True(_store.TryGet(RelayShare, out var after));
+            Assert.True(_store.TryGetById(RelayShare, out var after));
             Assert.Equal(before.Version, after.Version);
             Assert.Equal(3, after.Document.Bars!.Time!.Length);
             Assert.Empty(v.Updates);
@@ -328,7 +329,7 @@ namespace AccessibleTrader.Tests.WebHost
             rc.Handle!.Dispose();
             await Until(() => link.Closed == 1);
             Assert.Equal(0, feed.OpenFollows);
-            Assert.False(_store.TryGet(RelayShare, out _));
+            Assert.False(_store.TryGetById(RelayShare, out _));
         }
 
         [Fact]
@@ -349,7 +350,7 @@ namespace AccessibleTrader.Tests.WebHost
             link.Body = Snapshot(Json(fresh), 5);
             link.Push(Update(5, "{\"kind\":\"bars.upsert\",\"bars\":[]}"));
             await Until(() => link.Reads == 1);
-            await Until(() => _store.TryGet(RelayShare, out var e) && e.Document.Bars!.Time!.Length == 5);
+            await Until(() => _store.TryGetById(RelayShare, out var e) && e.Document.Bars!.Time!.Length == 5);
         }
 
         [Fact]
@@ -426,7 +427,7 @@ namespace AccessibleTrader.Tests.WebHost
             await page.Linked.Settled();
             Assert.Contains(page.Said, s => s.Message == "Cody stopped sharing this chart. The tab stays, as your own chart.");
             Assert.Null(page.Tabs.FrontLink);
-            Assert.False(_store.TryGet(RelayShare, out _));
+            Assert.False(_store.TryGetById(RelayShare, out _));
         }
 
         [Fact]
@@ -498,7 +499,7 @@ namespace AccessibleTrader.Tests.WebHost
             var r = await feed.FollowAsync(id, v.Hooks);
             Assert.True(r.Handle != null, r.Why);
             Assert.Equal("Cody", r.Current!.OwnerName);
-            Assert.True(_store.TryGet(id, out var first));
+            Assert.True(_store.TryGetById(id, out var first));
             Assert.Equal(3, first.Document.Bars!.Time!.Length);
 
             long t = doc.Bars!.Time![^1];
@@ -508,7 +509,7 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Equal("ack", ack["type"]!.GetValue<string>());
 
             await Until(() => v.Updates.Count == 1);
-            Assert.True(_store.TryGet(id, out var second));
+            Assert.True(_store.TryGetById(id, out var second));
             Assert.Equal(4, second.Document.Bars!.Time!.Length);
             Assert.Equal(5.5, second.Document.Bars.Close![3]);
 

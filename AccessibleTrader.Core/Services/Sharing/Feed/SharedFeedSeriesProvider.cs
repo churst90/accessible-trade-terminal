@@ -55,7 +55,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
                     }
                     list.Add(new IndicatorMetadata
                     {
-                        Code = CodeFor(entry.ShareId, s.Id),
+                        Code = CodeFor(entry.Alias, s.Id),
                         Causality = ComponentCausality.Causal,
                         Name = SharedFeedForm.Display(s),
                         Category = "Shared chart",

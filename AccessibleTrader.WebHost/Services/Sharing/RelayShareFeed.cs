@@ -426,7 +426,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 changed = room.Entry == null || room.Entry.Version != entry.Version;
                 room.Doc = doc;
                 room.Entry = entry;
-                if (changed) room.Json = LinkedTabForm.Write(SharedFeedForm.Build(id, doc));
+                if (changed) room.Json = LinkedTabForm.Write(SharedFeedForm.Build(entry.Alias, doc));
                 json = room.Json;
                 heard = room.Viewers.ToArray();
             }

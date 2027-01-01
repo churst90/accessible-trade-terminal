@@ -15,7 +15,8 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
     {
         private static readonly Regex SafeId = new("^[A-Za-z0-9._:-]{1,40}$", RegexOptions.CultureInvariant);
 
-        public static TabConfiguration Build(string shareId, ShareDocument doc)
+        /// <param name="alias">The name the chart goes by (the owner's instrument), never the share's id.</param>
+        public static TabConfiguration Build(string alias, ShareDocument doc)
         {
             var view = doc.View ?? new ShareView();
             var style = StyleOf(view.ChartType);
@@ -23,7 +24,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             {
                 Market = nameof(MarketType.MyData),
                 Provider = SharedFeedProvider.ProviderName,
-                Symbol = shareId,
+                Symbol = alias,
                 Timeframe = string.IsNullOrWhiteSpace(doc.Instrument?.Timeframe) ? "1d" : doc.Instrument!.Timeframe,
                 IsHeikinAshi = view.HeikinAshi,
                 ChartStyle = style,
@@ -53,7 +54,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
                     Id = id,
                     Name = Display(s),
                     FriendlyName = Display(s),
-                    IndicatorCode = SharedFeedSeriesProvider.CodeFor(shareId, s.Id ?? id),
+                    IndicatorCode = SharedFeedSeriesProvider.CodeFor(alias, s.Id ?? id),
                     Pane = pane,
                     IsVisible = true,
                 });

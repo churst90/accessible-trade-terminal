@@ -194,6 +194,20 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
                 // dispatches an empty update today, but the cost of being wrong about that is
                 // an exception inside Dispatch.
                 newIdx = list.Count == 0 ? 0 : Math.Clamp(newIdx, 0, list.Count - 1);
+
+                // The FRONT of the list moved without older bars being added (the list was cut
+                // at the front, or replaced by a longer or shorter window of the same chart):
+                // an index would now point at another bar. Keep the cursor and the view on the
+                // same bar TIMES, or on the nearest bar when that time is gone.
+                if (list.Count > 0 && previousData.Count > 0 && list[0].Date != previousData[0].Date)
+                {
+                    int was = Math.Clamp(state.CurrentDataIndex, 0, previousData.Count - 1);
+                    newIdx = NearestIndex(list, previousData[was].Date);
+                    int wasStart = Math.Clamp(state.ViewportStartIndex, 0, previousData.Count - 1);
+                    newStart = NearestIndex(list, previousData[wasStart].Date);
+                    if (viewportWasAtLive && isAppend) newStart = Math.Max(0, list.Count - effectiveWindow);
+                    newStart = Math.Clamp(newStart, 0, Math.Max(0, list.Count - 1));
+                }
             }
 
             var updated = state with
@@ -212,6 +226,20 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
 
             // CRITICAL: Clamp viewport length after every data update.
             return navService.ClampViewportToData(updated);
+        }
+
+        /// <summary>The index of the bar at this time, or of the closest bar when there is none.</summary>
+        private static int NearestIndex(TimeSeriesBuffer<Ohlcv> list, DateTime date)
+        {
+            int lo = 0, hi = list.Count - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (list[mid].Date < date) lo = mid + 1; else hi = mid;
+            }
+            if (lo > 0 && list[lo].Date != date
+                && (date - list[lo - 1].Date) <= (list[lo].Date - date)) lo--;
+            return lo;
         }
 
         private static ImmutableList<ChartSeries> SyncMappedComponentData(

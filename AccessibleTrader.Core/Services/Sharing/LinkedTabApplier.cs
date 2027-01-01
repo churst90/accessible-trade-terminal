@@ -3,6 +3,7 @@ using AccessibleTrader.Core.Services.GoBar;
 using AccessibleTrader.Core.Services.Indicators;
 using AccessibleTrader.Sdk.Enums;
 using AccessibleTrader.Sdk.Models;
+using AccessibleTrader.Sharing.Contracts;
 
 namespace AccessibleTrader.Core.Services.Sharing
 {
@@ -70,11 +71,13 @@ namespace AccessibleTrader.Core.Services.Sharing
             // built from an indicator here, so they do not go through the list below.
             var feedSeries = new List<SeriesConfig>();
             long feedVersion = -1;
+            ShareDocument? entryDoc = null;
             if (Core.Services.DemoPolicy.IsSharedFeed(form.Provider))
             {
                 if (_feed == null || !_feed.TryGet(form.Symbol, out var entry))
                     return new(false, Array.Empty<string>(), "That shared chart is not available here.");
                 feedVersion = entry.Version;
+                entryDoc = entry.Document;
                 string mine = Feed.SharedFeedSeriesProvider.Prefix + form.Symbol + "~";
                 feedSeries = (form.Series ?? new())
                     .Where(x => x.IndicatorCode.StartsWith(mine, StringComparison.Ordinal)).ToList();
@@ -93,8 +96,14 @@ namespace AccessibleTrader.Core.Services.Sharing
                 bool otherChart = !string.Equals(id.Provider, form.Provider, StringComparison.OrdinalIgnoreCase)
                                   || !string.Equals(id.Symbol, form.Symbol, StringComparison.OrdinalIgnoreCase)
                                   || !string.Equals(id.Timeframe, form.Timeframe, StringComparison.Ordinal);
+                // A chart is loaded again ONLY when it is another chart (provider, symbol or
+                // timeframe) or there is nothing on it yet. The owner's bars changing is not that:
+                // the new bars replace the old in place, so the cursor, the view and the chart's
+                // readiness stay as they are and nothing is said.
                 bool reload = otherChart
-                    || (feedVersion >= 0 && (!_drawn.TryGetValue(form.Symbol, out var was) || was != feedVersion));
+                    || (feedVersion >= 0 && _store.State.Data.Count == 0);
+                bool replaceBars = !reload && feedVersion >= 0 && entryDoc != null
+                    && (!_drawn.TryGetValue(form.Symbol, out var was) || was != feedVersion);
                 if (reload)
                 {
                     MarketType? market = Enum.TryParse<MarketType>(MarketKey.Category(form.Market), ignoreCase: true, out var m)
@@ -106,6 +115,13 @@ namespace AccessibleTrader.Core.Services.Sharing
                     if (loaded.Kind != GoBarLoadOutcomeKind.Loaded)
                         return new(false, Array.Empty<string>(),
                             $"Could not open {form.Symbol} on {form.Provider} here.");
+                }
+
+                if (replaceBars)
+                {
+                    var bars = Feed.SharedFeedProvider.BarsOf(entryDoc!);
+                    if (bars.Count > 0)
+                        _store.Dispatch(new UpdateDataAction(new TimeSeriesBuffer<Ohlcv>(bars), IsInitialLoad: false));
                 }
 
                 if (feedVersion >= 0)

@@ -39,7 +39,8 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             Common.Concat(_store.All().Select(e => e.Document.Instrument?.Timeframe ?? ""))
                 .Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 
-        public override string GetSymbolDisplayName(string symbol) => "Shared chart";
+        public override string GetSymbolDisplayName(string symbol) =>
+            string.IsNullOrWhiteSpace(symbol) ? SharedFeedStore.DefaultAlias : symbol;
 
         public override void Configure(Dictionary<string, string> config) { }
         public override Task EnsureConnectedAsync()
@@ -67,13 +68,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         public override Task<(List<Ohlcv> Ohlcv, List<(long Timestamp, double Volume)> Volume)>
             FetchOhlcvAsync(MarketDataRequest request)
         {
-            var bars = new List<Ohlcv>();
-            if (_store.TryGet(request.Symbol, out var entry) && entry.Document.Bars is { Time: { } t } b)
-            {
-                for (int i = 0; i < t.Length; i++)
-                    bars.Add(new Ohlcv(DateTimeOffset.FromUnixTimeMilliseconds(t[i]).UtcDateTime,
-                        b.Open![i], b.High![i], b.Low![i], b.Close![i], b.Volume![i]));
-            }
+            var bars = _store.TryGet(request.Symbol, out var entry) ? BarsOf(entry.Document) : new List<Ohlcv>();
             if (request.Since is long since)
             {
                 var d = DateTimeOffset.FromUnixTimeMilliseconds(since).UtcDateTime;
@@ -87,6 +82,17 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             if (request.Limit > 0 && bars.Count > request.Limit) bars = bars.TakeLast(request.Limit).ToList();
             var volume = bars.Select(x => (new DateTimeOffset(x.Date).ToUnixTimeMilliseconds(), x.Volume)).ToList();
             return Task.FromResult((bars, volume));
+        }
+
+        /// <summary>The owner's bars of a document, oldest first.</summary>
+        public static List<Ohlcv> BarsOf(AccessibleTrader.Sharing.Contracts.ShareDocument doc)
+        {
+            var bars = new List<Ohlcv>();
+            if (doc.Bars is { Time: { } t } b)
+                for (int i = 0; i < t.Length; i++)
+                    bars.Add(new Ohlcv(DateTimeOffset.FromUnixTimeMilliseconds(t[i]).UtcDateTime,
+                        b.Open![i], b.High![i], b.Low![i], b.Close![i], b.Volume![i]));
+            return bars;
         }
 
         public override Task<(List<OrderBookEntry> Bids, List<OrderBookEntry> Asks)>
