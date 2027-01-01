@@ -1,7 +1,12 @@
 # What's New
 
 <!-- This file holds the CURRENT RELEASE ONLY. The section below belongs to the tag named in
-     its heading; anything written after that tag goes under a NEW `## 2.23.0: share a chart from the desktop app
+     its heading; anything written after that tag goes under a NEW `## Unreleased` heading above
+     it, and the previous release's section moves out (its history is already in CHANGES.md).
+     Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
+     accumulated post-tag entries under an old heading before. -->
+
+## 2.23.0: share a chart from the desktop app
 
 Released 2026-12-31. Nothing here has been heard with a screen reader yet, and the Windows and Mac
 apps have not run the sign-in or a share; each item passed its tests. The downloads still carry
