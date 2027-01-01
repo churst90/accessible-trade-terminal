@@ -40,7 +40,7 @@ It is free, donation-supported, and developed in the open by a blind trader who 
   an OS-level sandbox.
 - **On the website too.** The same terminal runs in your browser at accessibletrader.com/terminal,
   with no install: paper trading only, as a guest or with a free account. You can share a chart
-  as a read-only link, or ask someone to help you on your own chart while you both listen.
+  as a read-only link, from the website or the desktop app, or ask someone to help you on your own chart while you both listen.
 - **Strategies and backtesting** in the terminal, with a first-half / last-half walk-forward
   check. The research **Strategy Lab**, with the statistical controls that stop a backtest from
   flattering itself, lives in this repository and is not in the downloads.

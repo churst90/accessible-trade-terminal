@@ -5,7 +5,7 @@ Finished items and the full wording of older ones are in `docs/archive/TODO_HIST
 as it stood on 2026-11-04 at its top, and this file's top half as it stood on 2026-11-21 at its end.
 "archive 9300" below means line 9300 of that file.
 
-## START HERE (after 2.22.0, released 2026-12-30)
+## START HERE (after 2.23.0, released 2026-12-31)
 
 The rule that has held since 2026-08-25: **demonstrate the defect, or mark it explicitly unverified.**
 Reading code for bugs filed 283 findings in 2026-08 and about half were wrong; compiling the escape or
@@ -27,9 +27,9 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-### Desktop sharing (built 2026-12-31, slices S1 to S12 on local main; not heard, not released)
+### Desktop sharing (released in 2.23.0, not heard)
 
-What was built, with its caveats: CHANGES, Unreleased. How it works: [DESKTOP_SHARING_DESIGN.md](DESKTOP_SHARING_DESIGN.md).
+What was built, with its caveats: CHANGES, 2.23.0. How it works: [DESKTOP_SHARING_DESIGN.md](DESKTOP_SHARING_DESIGN.md).
 What is left:
 
 - **Levels** (for example the 30 and 70 lines of the RSI) are sent in the share document but not drawn on a desktop share.
@@ -49,12 +49,10 @@ What is left:
 - **Windows and Mac** have never run the sign-in, the OS secret store (opt-in on Linux and Mac; DPAPI on Windows) or the
   share. The Windows-only store test first runs on the next push.
 - **A workspace export** imported while its exporter's private key is live still resolves (the exporter's own hand-over).
-- **Release steps.** Ship the sharing service, the website and the desktop app together at the release: nothing in the
-  desktop sharing works for users until then. Run the screen reader pass first, or mark the release notes "not heard".
 
 ### Not heard yet (all built and tested; Cody has not tried them with a screen reader)
 
-- **Unreleased**: sharing a chart from the desktop app (Settings, Account; Share chart; Check before you share; the
+- **2.23.0**: sharing a chart from the desktop app (Settings, Account; Share chart; Check before you share; the
   website viewer), the **Signed-in devices** section, the toolbar's **Share chart** and **Remote assistance** buttons
   (website), and the indicator template buttons on the bar under the chart.
 - **2.22.0**: shared charts, remote assistance (two people in two browsers), guest limits, delete-everywhere and

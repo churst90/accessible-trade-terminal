@@ -2,12 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.23.0] — 2026-12-31
 
-### Sharing a chart from the desktop app: the whole set (not heard, not released)
+### Sharing a chart from the desktop app: the whole set (not heard)
 
 Cody, 2026-12-31: "sharing and remote assistance on the desktop as well". Built in slices S1 to S12 and
-merged on local main. The design for contributors is `docs/DESKTOP_SHARING_DESIGN.md`; the user's path is in the manual
+released in 2.23.0 with the sharing service. The design for contributors is `docs/DESKTOP_SHARING_DESIGN.md`; the user's path is in the manual
 under "Sharing from the desktop app". In the order a person meets it:
 
 1. **Sign the desktop app in** to your accessibletrader.com account: Settings, Account (below), with the
@@ -34,25 +34,25 @@ The same set, for a contributor:
 - **ViewportReducer** (general, every chart, see "The website shows charts shared from the desktop app" below): the cursor and view keep their bar by its time when
   the front of the list moves.
 - Caveats that hold for all of it: nothing has been heard with a screen reader or seen in a browser; the Windows and Mac
-  apps and the MAUI head have never run or built with these changes; the sharing service is not deployed, so desktop sharing
-  does not work for users until a release; levels are not drawn on a desktop share; indicator values of an updated bar lag up to
+  apps and the MAUI head have never run or built with these changes; the sharing service
+  ships with this release and had not run on a real server before it; levels are not drawn on a desktop share; indicator values of an updated bar lag up to
   about 15 seconds; the desktop has no viewer count, and Show log, Copy to my charts and Report are on the website for now.
   The full list of what is still open is in `TODO.md`, "Desktop sharing".
 
-### The website shows charts shared from the desktop app (not heard, not live until a release)
+### The website shows charts shared from the desktop app (not heard)
 
 - A link to a chart shared from the desktop app opens on the website like any shared chart: read only, with the strip "Read only. Shared by ...", the update log and Report. Bars and the owner's own indicator lines are drawn from the owner's numbers as sent, not worked out again, so what you hear is what the owner has.
 - An update that only moves the last bar or adds a new one changes the chart in place. Your cursor stays on the same bar by its time, nothing is said, and nothing is read out again as if the chart had just opened. The chart reloads, and says its name, only when the owner really switches to another symbol or timeframe.
 - The chart goes by the owner's instrument and venue, as an ordinary chart does ("BTCUSDT on Kraken, 1h. Ready."), or "Shared chart, 1d. Ready." when the owner's chart names none; the tab name and the opening line say the same, and it is never "Shared chart on Shared chart". The share's link is never spoken or shown as a name.
 - What a page can read of a shared chart: only the share it opened through its own link. Each page is given its own private key for each share it follows, kept out of everything spoken and shown; another person's page, a saved or restored tab, or a typed name cannot reach the chart's bars or values, and two people sharing the same instrument never see each other's. The key ends when you close the tab, the page, or the owner stops. The shared bars are never written to the website's history store on disk. A shared chart's series are never in any list of indicators (not the Add indicator list, not Properties, not a plugin's or the API's list); they are found only by the code a page holds.
-- **General change, every chart (`ViewportReducer`):** when a data update moves the front of the list, the cursor and the view keep their bar by its time. A rolling window (the oldest bar dropped as a new one closes) keeps a viewer at the live edge at the live edge. Older bars loaded at the front (a prepend), even in the same update as new bars at the end, keep the cursor on its bar; it used to land on another bar.
+- **General change, every chart (`ViewportReducer`):** when a data update moves the front of the list, the cursor and the view keep their bar by its time. A rolling window (the oldest bar dropped as a new one closes) keeps a viewer who is at the live edge at the live edge. Older bars loaded at the front (a prepend), even in the same update as new bars at the end, keep the cursor on its bar; it used to land on another bar.
 - If the owner's name is only "Guest" or is missing you hear "Someone", for example "Someone's app is offline."; after a refused update is followed by a good one you hear "The shared chart is up to date again." once; a chart the owner stops while its tab is behind says "Cody stopped sharing a chart you have open in another tab." at once.
 - If the owner's app goes offline you hear "Cody's app is offline. This chart updates when it is back." once for each time it happens, and the strip says the same. When it is back you hear "Cody's app is back online." Both are ordinary announcements, not chart speech. If it happens while that tab is behind, you hear the current state when you come back to the tab.
 - If the website loses its connection to the shared chart you hear "Lost the connection to the shared chart. Reconnecting." once and the strip says it; then "Shared chart reconnected." If an update cannot be used after the chart was shown you hear "The shared chart could not be updated. It shows the last good version." once, and the strip says it until a good update arrives.
 - When the owner stops sharing, or you press Copy to my charts: if the website can load the owner's instrument itself, the tab becomes that real chart (same symbol and timeframe, with the owner's built-in indicators) and you hear "Cody stopped sharing this chart. The tab stays, as your own chart." If it cannot (it needs the owner's own key), the tab keeps the bars you have seen and you hear "Cody stopped sharing this chart. The tab keeps what you have seen, but it cannot update." A tab that was behind when the owner stopped is finished when you come back to it.
 - A session brought back after a restart does not keep a copy of a desktop share: that tab is closed and you hear "This shared chart is no longer available." A copy that could not update is closed the same way.
 - A chart that was stopped or taken down says "This chart is no longer shared." as before. If the website cannot reach desktop shares you hear "Charts shared from the desktop app cannot be opened right now."; if a chart's data is unusable, "This shared chart could not be shown." and nothing is drawn.
-- Caveats: none of this has been heard with a screen reader or seen in a browser. Desktop sharing does not work for users until a release, because the sharing service is not deployed yet. Lines for levels are not drawn yet, and a bar that arrives as an update has no indicator values until the owner's next full update (within about 15 seconds). Indicators you add to a kept copy come from the owner's first snapshot of the chart, so one the owner added later is not in it.
+- Caveats: none of this has been heard with a screen reader or seen in a browser. Lines for levels are not drawn yet, and a bar that arrives as an update has no indicator values until the owner's next full update (within about 15 seconds). Indicators you add to a kept copy come from the owner's first snapshot of the chart, so one the owner added later is not in it.
 
 ### Share chart works from the desktop app, with a check before anything goes public (not heard)
 
@@ -64,7 +64,7 @@ The same set, for a contributor:
 - What can make the **Check before you share** step appear: prices from a provider the website cannot load (your own feed), your own Pine, C# or plugin indicators (their numbers go, never the code), and My Data when **Include My Data** is on. **Include custom indicators** is on by default, **Include My Data** off. The boxes are not remembered across a restart.
 - Restoring a session with a shared tab carries the share on when you are signed in; signed out, the tab stops being shared.
 - After a first review: a chart that cannot be shared is said once, not twice. A chart shared from the app no longer stops right after it starts (the app took its own new share for one that had been stopped elsewhere). "Sharing paused" is said again on a later outage after you stopped sharing during one. A failed **New link** shows its reason in the dialog, and after a failed **Share anyway** focus is on **Share this chart** before the reason is said.
-- Caveats: not yet heard with a screen reader. The sharing service is not deployed, so desktop sharing does not work for users until a release. The desktop dialog does not yet show how many people are watching; the update log, Copy to my charts and Report are on the website for now.
+- Caveats: not yet heard with a screen reader. The desktop dialog does not yet show how many people are watching; the update log, Copy to my charts and Report are on the website for now.
 
 ### Settings has an Account tab for signing in to your accessibletrader.com account (not heard)
 
