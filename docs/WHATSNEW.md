@@ -6,9 +6,10 @@
      Check with `git diff <lasttag> HEAD -- docs/WHATSNEW.md` before every cut — this file has
      accumulated post-tag entries under an old heading before. -->
 
-## 2.23.0: share a chart from the desktop app
+## 2.23.1: share a chart from the desktop app
 
-Released 2026-12-31. Nothing here has been heard with a screen reader yet, and the Windows and Mac
+Released 2026-12-31. 2.23.1 is 2.23.0 with the Mac app: 2.23.0's Mac download did not build, so
+nobody was offered 2.23.0. Everything below is new since 2.22.0. Nothing here has been heard with a screen reader yet, and the Windows and Mac
 apps have not run the sign-in or a share; each item passed its tests. The downloads still carry
 .NET 10.0.16; on Windows the app still asks for the .NET 10 Desktop Runtime 10.0.16 or later. If you
 have 2.19.0 or later, the app installs this one for you: you hear the Update chime within the hour.

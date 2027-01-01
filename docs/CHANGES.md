@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.23.1] - 2026-12-31
+
+### The Mac app builds again
+
+2.23.0 was published without its Mac app: the Mac release job failed on `ShareChartModal.razor`, where
+a line in the `@code` block began with `< 0 => "",` (a switch arm). The Mac job's Razor compiler read
+the line as markup (RZ1006, RZ1025); every other build, local and on CI, accepted it, so only the
+release found it. The arm is now `_ when viewers < 0 => ""`, with the same result.
+`RazorMarkupHazardTests.NoLineStartsWithALessThanThatIsNotATag` fails on any `.razor` line that starts
+with `<` but not a tag (proven: the old line puts it red). Why only the Mac job reads it this way is not
+known (no setting was found that differs); the guard covers the pattern, not the cause. Nothing else changed.
+
 ## [2.23.0] — 2026-12-31
 
 ### Sharing a chart from the desktop app: the whole set (not heard)

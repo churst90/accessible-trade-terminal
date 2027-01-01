@@ -5,7 +5,7 @@ Finished items and the full wording of older ones are in `docs/archive/TODO_HIST
 as it stood on 2026-11-04 at its top, and this file's top half as it stood on 2026-11-21 at its end.
 "archive 9300" below means line 9300 of that file.
 
-## START HERE (after 2.23.0, released 2026-12-31)
+## START HERE (after 2.23.1, released 2026-12-31)
 
 The rule that has held since 2026-08-25: **demonstrate the defect, or mark it explicitly unverified.**
 Reading code for bugs filed 283 findings in 2026-08 and about half were wrong; compiling the escape or
@@ -39,7 +39,7 @@ never in the main checkout under a running server; the DBSI study is closed (Cod
   a reconnect came out reconnect first). Each entry is appended fire-and-forget. Whether the Changes list then reads them
   in the wrong order is unverified.
 
-### Desktop sharing (released in 2.23.0, not heard)
+### Desktop sharing (released in 2.23.0 and 2.23.1, not heard)
 
 What was built, with its caveats: CHANGES, 2.23.0. How it works: [DESKTOP_SHARING_DESIGN.md](DESKTOP_SHARING_DESIGN.md).
 What is left:
@@ -64,7 +64,7 @@ What is left:
 
 ### Not heard yet (all built and tested; Cody has not tried them with a screen reader)
 
-- **2.23.0**: sharing a chart from the desktop app (Settings, Account; Share chart; Check before you share; the
+- **2.23.0 and 2.23.1**: sharing a chart from the desktop app (Settings, Account; Share chart; Check before you share; the
   website viewer), the **Signed-in devices** section, the toolbar's **Share chart** and **Remote assistance** buttons
   (website), and the indicator template buttons on the bar under the chart.
 - **2.22.0**: shared charts, remote assistance (two people in two browsers), guest limits, delete-everywhere and

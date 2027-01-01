@@ -402,7 +402,7 @@
 
     private static string Watching(int viewers) => viewers switch
     {
-        < 0 => "",   // not known (the desktop app is not told who is watching)
+        _ when viewers < 0 => "",   // not known (the desktop app is not told who is watching)
         0 => "Nobody is watching now.",
         1 => "1 person is watching now.",
         _ => $"{viewers} people are watching now.",

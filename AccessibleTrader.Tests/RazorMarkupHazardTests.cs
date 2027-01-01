@@ -67,6 +67,33 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void NoLineStartsWithALessThanThatIsNotATag()
+        {
+            // 2.23.0's Mac app did not build: a switch arm `< 0 => "",` at the start of a line in an
+            // @code block. The Mac release job's pinned MAUI workload parses it as markup (RZ1006,
+            // RZ1025) while every other build accepts it, so only the release found it. A line that
+            // starts with "<" must start a tag: write `_ when x < 0 =>` or keep the "<" off the start.
+            var offenders = new List<string>();
+            int files = 0;
+
+            foreach (var (path, text) in RazorFiles())
+            {
+                files++;
+                var lines = text.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (Regex.IsMatch(lines[i], @"^\s*<(?![a-zA-Z/!])"))
+                        offenders.Add($"{Path.GetFileName(path)}:{i + 1}: {lines[i].Trim()}");
+                }
+            }
+
+            Assert.True(files > 50, $"Only {files} .razor files found under {ComponentsDir()}: the scan is looking in the wrong place.");
+            Assert.True(offenders.Count == 0,
+                "Lines that start with \"<\" but are not a tag. The Mac release build reads them as " +
+                "markup and fails; nothing else does:\n  " + string.Join("\n  ", offenders));
+        }
+
+        [Fact]
         public void EveryDialogStillHasItsClosingTag()
         {
             // Cheap structural canary. An unbalanced <div> inside a dialog renders as a dialog

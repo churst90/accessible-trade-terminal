@@ -6338,17 +6338,17 @@ the downloads are kept.
 interface earcon, so the Interface earcons switch and Shift+F3 silence it.
 
 **The update window.** (The version numbers here are examples.) If the terminal is open, the **Update available** window opens with
-focus on its heading: "Accessible Trader 2.23.0 is available. You have version 2.22.0.", a
-link "Release notes for 2.23.0 (opens in browser)", and three buttons:
+focus on its heading: "Accessible Trader 2.23.1 is available. You have version 2.22.0.", a
+link "Release notes for 2.23.1 (opens in browser)", and three buttons:
 
 - **Download update** downloads the new version, checks it, then asks in the same window:
-  "Install Accessible Trader 2.23.0? The terminal will close and open again. Your session and
+  "Install Accessible Trader 2.23.1? The terminal will close and open again. Your session and
   open orders are kept." with **Install now** and **Cancel, do not install**.
 - **Not now** closes the window. That version is not offered again until you restart the
   terminal.
-- **Skip version 2.23.0** stops offering that version. A newer one is offered as usual.
+- **Skip version 2.23.1** stops offering that version. A newer one is offered as usual.
 
-While it downloads you hear "Downloading Accessible Trader 2.23.0." and then 25, 50 and 75
+While it downloads you hear "Downloading Accessible Trader 2.23.1." and then 25, 50 and 75
 percent. **Close update window** closes the window while the download carries on; the Updates tab
 shows it. Escape steps back from the install question, and from the first view it means Not
 now. Keys are ignored for a moment after the window opens, so a key you were already pressing
@@ -6359,7 +6359,7 @@ open, or you pressed a key in the last 2 seconds, it waits and says once "It wil
 close this dialog." or "It will open when you finish typing."
 
 **If no browser is open** (the web host running in the background), you hear the chime and get
-one desktop notification: "Accessible Trader 2.23.0 is available. Open the terminal to install
+one desktop notification: "Accessible Trader 2.23.1 is available. Open the terminal to install
 it." The window opens the next time you open the terminal.
 
 **Safety.** The download is checked against a signed list of release files and its SHA-256
@@ -6372,9 +6372,9 @@ app cannot replace itself, so on a Mac the button is a link, **Open download pag
 browser)**, and you install the new version by hand.
 
 **After the update.** A browser tab you had open says the connection was lost, then "Updated
-to version 2.23.0. Reloading.", and reloads by itself; it does not tell you your session ended.
-When the terminal is back you hear "Accessible Trader 2.23.0 is installed." If the update did
-not finish you hear "The update to version 2.23.0 did not finish. Version 2.22.0 is still
+to version 2.23.1. Reloading.", and reloads by itself; it does not tell you your session ended.
+When the terminal is back you hear "Accessible Trader 2.23.1 is installed." If the update did
+not finish you hear "The update to version 2.23.1 did not finish. Version 2.22.0 is still
 installed. Choose Download update to try again." Other failures are said in plain words, for
 example "There is not enough free disk space for the update. Nothing was installed. Free some
 space, then choose Download update to try again."
