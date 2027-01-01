@@ -20,6 +20,10 @@
         <h2 id="shared-strip-title" class="visually-hidden">Shared chart</h2>
         <p style="margin:0;">Read only. Shared by @followed.OwnerName. Not investment advice.</p>
         <p style="margin:0;">Last changed <time datetime="@LinkedTime.Machine(followed.ChangedAt)">@LinkedTime.Said(followed.ChangedAt, DateTimeOffset.UtcNow)</time>.</p>
+        @if (followed.OwnerOffline)
+        {
+            <p style="margin:0;">@followed.OwnerName is offline. This chart updates when they are back.</p>
+        }
         <span style="display:flex; gap:8px;">
             <button type="button" id="shared-strip-copy" @onclick="CopyAsync">Copy to my charts</button>
             <button type="button" id="shared-strip-report" @onclick="Report">Report this chart</button>

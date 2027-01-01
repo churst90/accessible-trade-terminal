@@ -9,7 +9,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
     /// changed, and the update log's sentence for it (null when nothing a person would notice changed).
     /// </summary>
     public sealed record SharedChartUpdate(string ShareId, string Json, string OwnerName, DateTimeOffset ChangedAt,
-        string? Sentence = null);
+        string? Sentence = null, bool OwnerOnline = true);
 
     /// <summary>
     /// <b>The server's side of shared charts: one owner writes, anyone with the link reads.</b>

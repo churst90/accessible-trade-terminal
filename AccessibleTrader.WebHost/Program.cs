@@ -371,7 +371,8 @@ if (hostMode == HostMode.Hosted)
     var twelveDataBudget = new AccessibleTrader.Sdk.Services.RateLimiter(twelveDataPerMinute, TimeSpan.FromMinutes(1));
     builder.Services.AddKeyedSingleton(AccessibleTrader.WebHost.Services.MarketsStocksService.BudgetKey, twelveDataBudget);
     builder.Services.AddSingleton(sp => new AccessibleTrader.Core.Services.SharedBarCache(
-        shares: p => demoPolicy.IsProviderAllowed(p) && !string.Equals(p, "My Data", StringComparison.OrdinalIgnoreCase),
+        shares: p => demoPolicy.IsProviderAllowed(p) && !string.Equals(p, "My Data", StringComparison.OrdinalIgnoreCase)
+            && !AccessibleTrader.Core.Services.DemoPolicy.IsSharedFeed(p),
         streams: demoPolicy.AllowsLiveStream,
         budgets: new Dictionary<string, AccessibleTrader.Sdk.Services.RateLimiter>
         {
@@ -433,6 +434,16 @@ if (hostMode == HostMode.Hosted)
         AccessibleTrader.WebHost.Services.Sharing.AuthDbSharedChartStore>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.SharedChartHub>();
     builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.RemoteAssistHub>();
+    // Charts shared from the desktop app: the relay's documents are kept here and drawn from their
+    // values by the "Shared chart" data and series providers (RelayShareFeed, SharedFeedStore).
+    builder.Services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Feed.SharedFeedStore>();
+    builder.Services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Feed.ISharedFeedStore>(sp =>
+        sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Feed.SharedFeedStore>());
+    builder.Services.AddSingleton<AccessibleTrader.Core.Services.MyData.IBuiltInDataProvider,
+        AccessibleTrader.Core.Services.Sharing.Feed.SharedFeedProvider>();
+    builder.Services.AddSingleton<AccessibleTrader.Sdk.Interfaces.IIndicatorProvider,
+        AccessibleTrader.Core.Services.Sharing.Feed.SharedFeedSeriesProvider>();
+    builder.Services.AddSingleton<AccessibleTrader.WebHost.Services.Sharing.RelayShareFeed>();
     // Reports of shared charts mail the site's owner; only where account mail exists.
     builder.Services.AddSingleton(sp => new AccessibleTrader.WebHost.Services.Sharing.SharedChartReports(
         sp.GetRequiredService<AccessibleTrader.WebHost.Account.IAccountEmailSender>(),
@@ -459,7 +470,8 @@ if (hostMode == HostMode.Hosted)
         TimeProvider.System,
         sp.GetService<AccessibleTrader.WebHost.Account.IAccountEmailSender>() != null
             ? sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.SharedChartReports>() : null,
-        () => sp.GetService<AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService>()?.SaveNow()));
+        () => sp.GetService<AccessibleTrader.Core.Services.Workspace.ISessionAutosaveService>()?.SaveNow(),
+        sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.RelayShareFeed>()));
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>(sp =>
         sp.GetRequiredService<AccessibleTrader.WebHost.Services.Sharing.LinkedChartsAttachment>());
     builder.Services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>

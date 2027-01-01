@@ -103,4 +103,39 @@ public sealed class SharedChartTakedownTests : IClassFixture<SharedChartTakedown
         Assert.Equal(StatusCodes.Status404NotFound, unknown.Response.StatusCode);
         Assert.NotNull(hub.OwnerOf(id));
     }
+
+    private static string RelayId() => Convert.ToHexString(Guid.NewGuid().ToByteArray()).ToLowerInvariant()[..24];
+
+    private List<AccessibleTrader.WebHost.Account.RelayOutboxRow> Outbox()
+    {
+        using var scope = _host.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccessibleTrader.WebHost.Account.AuthDbContext>();
+        return db.RelayOutbox.ToList();
+    }
+
+    [Fact]
+    public async Task A_desktop_shared_chart_is_taken_down_by_a_signed_notice_through_the_outbox()
+    {
+        string id = RelayId();
+        Assert.Equal(24, id.Length);
+
+        var done = await Post($"/admin/shares/{id}/takedown", IPAddress.Loopback);
+
+        Assert.Equal(StatusCodes.Status200OK, done.Response.StatusCode);
+        var row = Assert.Single(Outbox(), r => r.Payload.Contains(id));
+        Assert.Equal("takedown", row.Kind);
+        Assert.Equal("{\"shareId\":\"" + id + "\"}", row.Payload);
+        Assert.Null(row.SentUtc);   // the outbox sends it, and keeps it until the relay has it
+    }
+
+    [Fact]
+    public async Task A_desktop_shared_chart_is_not_forwarded_for_a_request_through_the_proxy()
+    {
+        string id = RelayId();
+
+        var refused = await Post($"/admin/shares/{id}/takedown", IPAddress.Loopback, ("X-Forwarded-For", "203.0.113.9"));
+
+        Assert.Equal(StatusCodes.Status404NotFound, refused.Response.StatusCode);
+        Assert.DoesNotContain(Outbox(), r => r.Payload.Contains(id));
+    }
 }

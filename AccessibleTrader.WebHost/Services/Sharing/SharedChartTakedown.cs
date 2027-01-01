@@ -21,13 +21,33 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             && !ctx.Request.Headers.ContainsKey("X-Original-For")
             && !ctx.Request.Headers.ContainsKey("Forwarded");
 
-        public static IResult Handle(string shareId, HttpContext ctx, SharedChartHub hub)
+        public static async Task<IResult> Handle(string shareId, HttpContext ctx, SharedChartHub hub,
+            AccessibleTrader.WebHost.Account.AuthDbContext db, TimeProvider clock)
         {
             // Not found rather than forbidden: from outside, the endpoint does not exist.
             if (!IsLocal(ctx)) return Results.NotFound();
+            if (AccessibleTrader.Core.Services.Sharing.SharedChartAddress.IsRelayId(shareId))
+            {
+                // A chart shared from the desktop app lives on the relay: the notice goes out through
+                // the outbox, which keeps it until the relay has it. The relay tells its viewers.
+                await QueueForRelayAsync(db, clock, shareId);
+                return Results.Text("Taken down. The notice is on its way to the relay.\n");
+            }
             return hub.TakeDown(shareId)
                 ? Results.Text("Taken down. Its viewers were told.\n")
                 : Results.NotFound("No chart is shared under that link.\n");
+        }
+
+        /// <summary>Queues the signed takedown notice for a relay share (body <c>{"shareId":"..."}</c>).</summary>
+        public static async Task QueueForRelayAsync(AccessibleTrader.WebHost.Account.AuthDbContext db, TimeProvider clock, string shareId)
+        {
+            db.RelayOutbox.Add(new AccessibleTrader.WebHost.Account.RelayOutboxRow
+            {
+                Kind = AccessibleTrader.Sharing.Contracts.RelayNotice.Takedown,
+                Payload = System.Text.Json.JsonSerializer.Serialize(new { shareId }),
+                CreatedUtc = clock.GetUtcNow(),
+            });
+            await db.SaveChangesAsync();
         }
     }
 }
