@@ -6,6 +6,7 @@ using AccessibleTrader.Core.Services.Audio;
 using AccessibleTrader.Core.Services.GoBar;
 using AccessibleTrader.Core.Services.Indicators;
 using AccessibleTrader.Core.Services.Sharing;
+using AccessibleTrader.Core.Services.Workspace;
 using AccessibleTrader.Core.Services.Workspace.Reducers;
 using AccessibleTrader.Core.Services.Sharing.Feed;
 using AccessibleTrader.Sdk.Interfaces;
@@ -40,12 +41,20 @@ namespace AccessibleTrader.Tests.Sharing
             public List<string> Announced { get; } = new();
             public List<InitializationStatus> InitStatuses { get; } = new();
             public int NewBars, IntraBars, Loads;
-            public string Alias { get; set; } = "";
+            public string Key { get; set; } = "";
 
             public async Task<LinkedApplyOutcome> Show(ShareDocument doc)
             {
-                Alias = Feed.Set(Id, doc).Alias;
-                return await Applier.ApplyAsync(LinkedTabForm.Write(SharedFeedForm.Build(Alias, doc)));
+                Feed.Set(Id, doc);
+                string display = SharedFeedStore.DisplayOf(doc), venue = SharedFeedStore.VenueName(doc);
+                if (Key.Length == 0 || SharedFeedStore.Shown(Key) != display || SharedFeedStore.VenueOf(Key) != venue)
+                {
+                    Feed.Revoke(Key);
+                    Key = Feed.Grant(Id, display, venue);
+                }
+                var form = SharedFeedForm.Build(display, doc);
+                SharedFeedForm.Retarget(form, Key);
+                return await Applier.ApplyAsync(LinkedTabForm.Write(form));
             }
         }
 
@@ -231,7 +240,14 @@ namespace AccessibleTrader.Tests.Sharing
             Assert.All(r.Announced, a => Assert.DoesNotContain(Id, a));
             Assert.DoesNotContain(Id, TabReducer.GetTabLabel(s));
             Assert.All(s.ActiveSeries, x => Assert.DoesNotContain(Id, x.Config.IndicatorCode));
-            Assert.Equal("BTCUSDT", s.Identity.Symbol);
+            Assert.Equal("BTCUSDT", SharedFeedStore.Shown(s.Identity.Symbol));
+
+            // The handle this page reads by is in nothing that is heard or shown either.
+            string handle = s.Identity.Symbol.Split('~')[2];
+            Assert.All(r.Speech.Utterances, u => Assert.DoesNotContain(handle, u.Text));
+            Assert.All(r.Announced, a => Assert.DoesNotContain(handle, a));
+            Assert.DoesNotContain(handle, TabReducer.GetTabLabel(s));
+            Assert.DoesNotContain(handle, TabLabel.For(s.Identity));
         }
 
         [Fact]
@@ -240,15 +256,132 @@ namespace AccessibleTrader.Tests.Sharing
             var feed = new SharedFeedStore();
             var none = Window(0, 3);
             none.Instrument!.Symbol = "";
-            Assert.Equal("Shared chart", feed.Set("aaaaaaaaaaaaaaaaaaaaaaaa", none).Alias);
-            var other = feed.Set("bbbbbbbbbbbbbbbbbbbbbbbb", Window(0, 3));
-            var same = feed.Set("cccccccccccccccccccccccc", Window(0, 3));
-            Assert.Equal("BTCUSDT", other.Alias);
-            Assert.NotEqual(other.Alias, same.Alias);
-            Assert.True(feed.TryGet(same.Alias, out var hit));
+            feed.Set("aaaaaaaaaaaaaaaaaaaaaaaa", none);
+            Assert.Equal("Shared chart", SharedFeedStore.Shown(feed.Grant("aaaaaaaaaaaaaaaaaaaaaaaa", SharedFeedStore.DisplayOf(none))));
+            feed.Set("bbbbbbbbbbbbbbbbbbbbbbbb", Window(0, 3));
+            feed.Set("cccccccccccccccccccccccc", Window(0, 3));
+            string kb = feed.Grant("bbbbbbbbbbbbbbbbbbbbbbbb", "BTCUSDT"), kc = feed.Grant("cccccccccccccccccccccccc", "BTCUSDT");
+            Assert.NotEqual(kb, kc);
+            Assert.Equal("BTCUSDT", SharedFeedStore.Shown(kb));
+            Assert.True(feed.TryGet(kc, out var hit));
             Assert.Equal("cccccccccccccccccccccccc", hit.ShareId);
             feed.Remove("bbbbbbbbbbbbbbbbbbbbbbbb");
+            Assert.False(feed.TryGet(kb, out _));
             Assert.False(feed.TryGet("BTCUSDT", out _));
+        }
+
+        // ---- Privacy: a visitor reads a share's bars and values only through the key their own page was given ----
+
+        private sealed class Buf(int n) : IIndicatorResultBuffer
+        {
+            public readonly Dictionary<string, double[]> Data = new();
+            public Span<double> GetComponentSpan(string name)
+            {
+                if (!Data.TryGetValue(name, out var a)) { a = new double[n]; Data[name] = a; }
+                return a;
+            }
+            public void SetValue(string name, int i, double v) => GetComponentSpan(name)[i] = v;
+            public void WriteZoneBands(string code, List<ZoneBandConfig> z) { }
+            public IReadOnlyList<ZoneBandConfig> ReadZoneBands(string code) => Array.Empty<ZoneBandConfig>();
+        }
+
+        private static async Task<int> BarCount(SharedFeedStore feed, string symbol)
+        {
+            var (bars, _) = await new SharedFeedProvider(feed).FetchOhlcvAsync(new MarketDataRequest("MyData", symbol, "1h", 500, null, null));
+            return bars.Count;
+        }
+
+        [Fact]
+        public async Task A_visitor_who_never_opened_the_link_gets_no_bars_and_no_values_by_alias_handle_or_id()
+        {
+            var r = Make();
+            var doc = Window(0, 9);
+            await r.Show(doc);
+            Assert.Equal(10, await BarCount(r.Feed, r.Key));           // the page that opened it reads it
+
+            string sid = doc.Series![0].Id!;
+            foreach (string guess in new[]
+                     { "BTCUSDT", "BTCUSDT~Kraken", "BTCUSDT~Kraken~", "BTCUSDT~Kraken~AAAAAAAAAAAAAAAAAAAAAA", "Shared chart", Id, r.Key.ToUpperInvariant(), r.Key + "x" })
+            {
+                Assert.Equal(0, await BarCount(r.Feed, guess));
+                var buf = new Buf(10);
+                new SharedFeedSeriesProvider(r.Feed).Calculate(SharedFeedSeriesProvider.CodeFor(guess, sid), SharedFeedProvider.BarsOf(doc).ToArray(), new(), buf);
+                Assert.Empty(buf.Data);
+            }
+            var good = new Buf(10);
+            new SharedFeedSeriesProvider(r.Feed).Calculate(SharedFeedSeriesProvider.CodeFor(r.Key, sid), SharedFeedProvider.BarsOf(doc).ToArray(), new(), good);
+            Assert.NotEmpty(good.Data);                                  // control: the key itself does read
+        }
+
+        [Fact]
+        public async Task Two_shares_of_the_same_instrument_never_swap_bars_and_a_second_grant_is_a_different_key()
+        {
+            var feed = new SharedFeedStore();
+            var a = Window(0, 4); var b = Window(0, 6);
+            feed.Set("aaaaaaaaaaaaaaaaaaaaaaaa", a);
+            feed.Set("bbbbbbbbbbbbbbbbbbbbbbbb", b);
+            string ka = feed.Grant("aaaaaaaaaaaaaaaaaaaaaaaa", "BTCUSDT", "Kraken"), kb = feed.Grant("bbbbbbbbbbbbbbbbbbbbbbbb", "BTCUSDT", "Kraken");
+            Assert.NotEqual(ka, kb);
+            Assert.Equal(5, await BarCount(feed, ka));
+            Assert.Equal(7, await BarCount(feed, kb));
+            // The same person reopening a page gets a new key; the old one stops working once taken back.
+            string ka2 = feed.Grant("aaaaaaaaaaaaaaaaaaaaaaaa", "BTCUSDT", "Kraken");
+            Assert.NotEqual(ka, ka2);
+            feed.Revoke(ka);
+            Assert.Equal(0, await BarCount(feed, ka));
+            Assert.Equal(5, await BarCount(feed, ka2));
+        }
+
+        [Fact]
+        public async Task A_saved_or_restored_tab_naming_the_alias_or_another_visitors_key_opens_nothing_and_a_share_that_ends_takes_its_keys()
+        {
+            var r = Make();
+            var doc = Window(0, 9);
+            await r.Show(doc);
+            int loads = r.Loads;
+            string theirs = r.Key;
+            Quiet(r);
+
+            // Another page: a tab restored or imported that names the alias, or a key copied from someone else.
+            foreach (string sym in new[] { "BTCUSDT", "BTCUSDT~Kraken~AAAAAAAAAAAAAAAAAAAAAA" })
+            {
+                var form = SharedFeedForm.Build("BTCUSDT", doc);
+                form.Symbol = sym;
+                var outcome = await r.Applier.ApplyAsync(LinkedTabForm.Write(form));
+                Assert.False(outcome.Applied && sym != theirs);
+            }
+            Assert.Equal(loads, r.Loads);
+
+            r.Feed.Remove(Id);
+            Assert.False(r.Feed.TryGet(theirs, out _));
+            Assert.Equal(0, await BarCount(r.Feed, theirs));
+
+            // The same share coming back (the owner shares again, the relay reconnects) does not bring a
+            // page's old key back to life: the page that still holds it must ask for a new one.
+            r.Feed.Set(Id, doc);
+            Assert.False(r.Feed.TryGet(theirs, out _));
+        }
+
+        // ---- What is shown and said names the owner's venue, never "Shared chart", and never the key ----
+
+        [Fact]
+        public async Task The_Ready_line_and_tab_label_name_the_owners_venue_and_a_share_with_no_instrument_is_just_Shared_chart()
+        {
+            var r = Make();
+            await r.Show(Window(0, 9));
+            var said = r.Speech.Utterances.Select(u => u.Text).Where(t => t.Contains("Ready")).ToList();
+            Assert.Contains("BTCUSDT on Kraken, 1h. Ready.", said);
+            Assert.Equal("BTCUSDT 1h on Kraken", TabLabel.For(r.Store.State.Identity));
+            Assert.Equal("opened BTCUSDT on Kraken, 1 hour", LinkedTabForm.Differences(new TabConfiguration(), new TabConfiguration { Provider = "Shared chart", Symbol = r.Key, Timeframe = "1h" })[0]);
+
+            var bare = Make();
+            var none = Window(0, 9);
+            none.Instrument = null;
+            await bare.Show(none);
+            var bareSaid = bare.Speech.Utterances.Select(u => u.Text).Where(t => t.Contains("Ready")).ToList();
+            Assert.Contains("Shared chart, 1d. Ready.", bareSaid);
+            Assert.DoesNotContain(bareSaid, t => t.Contains("on Shared chart"));
+            Assert.Equal("Shared chart 1d", TabLabel.For(bare.Store.State.Identity));
         }
     }
 }

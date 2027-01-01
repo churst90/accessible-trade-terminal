@@ -6,10 +6,29 @@ namespace AccessibleTrader.Core.Services.Workspace;
 /// names the charts a script is on says them the way the tab bar does.</summary>
 public static class TabLabel
 {
-    public static string For(ChartIdentity identity) =>
-        string.IsNullOrEmpty(identity.Symbol)   ? "New Tab" :
-        string.IsNullOrEmpty(identity.Provider) ? $"{identity.Symbol} {identity.Timeframe}" :
-        $"{identity.Symbol} {identity.Timeframe} on {identity.Provider}";
+    public static string For(ChartIdentity identity)
+    {
+        if (string.IsNullOrEmpty(identity.Symbol)) return "New Tab";
+        string symbol = SymbolShown(identity), provider = ProviderShown(identity);
+        return provider.Length == 0 ? $"{symbol} {identity.Timeframe}" : $"{symbol} {identity.Timeframe} on {provider}";
+    }
+
+    /// <summary>The symbol as a person hears and reads it. A chart opened from a desktop share holds a
+    /// key after its name ("BTCUSDT~Kraken~..."); only the name is ever said or shown.</summary>
+    public static string SymbolShown(ChartIdentity identity) =>
+        DemoPolicy.IsSharedFeed(identity.Provider) ? Sharing.Feed.SharedFeedStore.Shown(identity.Symbol) : identity.Symbol;
+
+    /// <summary>The provider as a person hears and reads it. For a desktop share it is the owner's venue
+    /// ("Kraken"), and nothing when the share names none: it is never "Shared chart".</summary>
+    public static string ProviderShown(ChartIdentity identity) =>
+        DemoPolicy.IsSharedFeed(identity.Provider) ? Sharing.Feed.SharedFeedStore.VenueOf(identity.Symbol) : (identity.Provider ?? "");
+
+    /// <summary>"BTCUSDT on Kraken" or, with no venue, "BTCUSDT".</summary>
+    public static string SymbolOnProvider(ChartIdentity identity)
+    {
+        string provider = ProviderShown(identity);
+        return provider.Length == 0 ? SymbolShown(identity) : $"{SymbolShown(identity)} on {provider}";
+    }
 
     /// <summary>The name with whose chart it is when the tab is linked: "BTCUSDT 1h on binance,
     /// Cody's chart, read only", "..., shared", "Sam's chart, remote". The link's part is what a

@@ -172,7 +172,7 @@ namespace AccessibleTrader.Core.Services.Sharing
 
         private static string Name(ChartIdentity identity, TabLink? link)
         {
-            string name = string.IsNullOrEmpty(identity.Symbol) ? "New Tab" : $"{identity.Symbol} {identity.Timeframe}";
+            string name = string.IsNullOrEmpty(identity.Symbol) ? "New Tab" : $"{Workspace.TabLabel.SymbolShown(identity)} {identity.Timeframe}";
             return link?.Role switch
             {
                 TabLinkRole.SharedOwner => name + ", shared",

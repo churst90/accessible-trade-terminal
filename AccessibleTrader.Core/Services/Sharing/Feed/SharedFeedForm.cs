@@ -8,7 +8,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
 {
     /// <summary>
     /// Turns a desktop share's document into the chart form the tab applier reads: the provider
-    /// "Shared chart", the share id as the symbol, the owner's chart type and scale, and one series
+    /// "Shared chart", the chart's name as the symbol (a page swaps in its own key, see Retarget), the owner's chart type and scale, and one series
     /// per shared indicator that draws the owner's own values (no indicator is worked out here).
     /// </summary>
     public static class SharedFeedForm
@@ -66,6 +66,17 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
                 for (int k = 0; k < heights.Count; k++)
                     form.PaneHeightRatios[ordered[k]] = (float)heights[k];
             return form;
+        }
+
+        /// <summary>Points a form built from a share at one page's key: the symbol becomes the key and each
+        /// shared series' code names it. The form from the follower carries only the chart's name.</summary>
+        public static void Retarget(TabConfiguration form, string key)
+        {
+            string old = SharedFeedSeriesProvider.Prefix + form.Symbol + "~";
+            foreach (var s in form.Series ?? new())
+                if (s.IndicatorCode.StartsWith(old, StringComparison.Ordinal))
+                    s.IndicatorCode = SharedFeedSeriesProvider.Prefix + key + "~" + s.IndicatorCode[old.Length..];
+            form.Symbol = key;
         }
 
         internal static string Display(ShareSeries s) =>

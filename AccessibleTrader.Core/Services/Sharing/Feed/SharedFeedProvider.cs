@@ -6,8 +6,8 @@ using AccessibleTrader.Sdk.Plugins;
 namespace AccessibleTrader.Core.Services.Sharing.Feed
 {
     /// <summary>
-    /// "Shared chart": the data behind a chart opened from a desktop share. The symbol is the share's
-    /// id and the bars are the owner's own, read from the feed store. It has no symbol list (a share
+    /// "Shared chart": the data behind a chart opened from a desktop share. The symbol is a key this page was
+    /// given for the share and the bars are the owner's own, read from the feed store. It has no symbol list (a share
     /// is reached by its link and by nothing else), no live stream and no history to fetch; the
     /// website's relay follower keeps the bars current.
     /// </summary>
@@ -40,7 +40,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
                 .Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 
         public override string GetSymbolDisplayName(string symbol) =>
-            string.IsNullOrWhiteSpace(symbol) ? SharedFeedStore.DefaultAlias : symbol;
+            string.IsNullOrWhiteSpace(symbol) ? SharedFeedStore.DefaultAlias : SharedFeedStore.Shown(symbol);
 
         public override void Configure(Dictionary<string, string> config) { }
         public override Task EnsureConnectedAsync()

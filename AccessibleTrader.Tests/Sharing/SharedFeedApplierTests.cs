@@ -59,8 +59,10 @@ namespace AccessibleTrader.Tests.Sharing
                 Id = "custom-1", Name = "My score", Kind = "custom", Pane = 1,
                 Outputs = [new ShareOutput { Name = "Score", Style = "line", Values = [1.5, null, 3.25, 4] }],
             });
-            var alias = feed.Set(Id, doc).Alias;
-            var form = SharedFeedForm.Build(alias, doc);
+            feed.Set(Id, doc);
+            var alias = feed.Grant(Id, SharedFeedStore.DisplayOf(doc));
+            var form = SharedFeedForm.Build(SharedFeedStore.DisplayOf(doc), doc);
+            SharedFeedForm.Retarget(form, alias);
 
             var outcome = await applier.ApplyAsync(LinkedTabForm.Write(form));
 

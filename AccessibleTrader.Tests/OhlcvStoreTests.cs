@@ -3,6 +3,7 @@ using AccessibleTrader.Core.Services;
 using AccessibleTrader.Sdk.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace AccessibleTrader.Tests
 {
@@ -328,6 +329,34 @@ namespace AccessibleTrader.Tests
         // ── Helpers ──────────────────────────────────────────────────────────
 
         /// <summary>`count` consecutive bars, the last of which closed `endingHoursAgo` ago.</summary>
+        [Fact]
+        public async Task ADesktopSharesBars_AreNeverWrittenToDisk_NorServedBackFromIt()
+        {
+            // The store is keyed by provider and symbol, and a desktop share's symbol is a name two
+            // people can have in common: what the owner sent must stay with the share.
+            string shared = AccessibleTrader.Core.Services.Sharing.Feed.SharedFeedProvider.ProviderName;
+            var bars = ClosedBars(count: 50, endingHoursAgo: 5);
+            var provider = NSubstitute.Substitute.For<AccessibleTrader.Sdk.Plugins.IMarketDataProvider>();
+            provider.NativelySupportedTimeframes.Returns(new List<string> { Hourly });
+            provider.MaxBarsPerRequest.Returns(1000);
+            var data = NSubstitute.Substitute.For<IDataService>();
+            data.GetProviderAsync(shared).Returns(provider);
+            data.FetchOhlcvAsync(shared, Arg.Any<MarketDataRequest>(), Arg.Any<CancellationToken>())
+                .Returns((bars, new List<(long, double)>()));
+            var fetcher = new HistoricalDataFetcher(data, new ResamplerService(), NullLogger<HistoricalDataFetcher>.Instance, _store);
+
+            var got = await fetcher.FetchOhlcvAsync("MyData", shared, "BTCUSDT~Kraken~abc", Hourly, until: Ms(bars[^1].Date), limit: 50);
+
+            Assert.NotEmpty(got);
+            Assert.Empty(await _store.TryReadClosedWindowAsync("MyData", shared, "BTCUSDT~Kraken~abc", Hourly, Ms(bars[^1].Date), 50));   // nothing written
+
+            // And nothing already on disk under the same names is served in its place.
+            await _store.SaveAsync("MyData", shared, "BTCUSDT~Kraken~abc", Hourly, bars);
+            data.ClearReceivedCalls();
+            await fetcher.FetchOhlcvAsync("MyData", shared, "BTCUSDT~Kraken~abc", Hourly, until: Ms(bars[^1].Date), limit: 50);
+            await data.Received(1).FetchOhlcvAsync(shared, Arg.Any<MarketDataRequest>(), Arg.Any<CancellationToken>());
+        }
+
         private static List<Ohlcv> ClosedBars(int count, int endingHoursAgo, long? stepMs = null)
         {
             long step = stepMs ?? HourMs;

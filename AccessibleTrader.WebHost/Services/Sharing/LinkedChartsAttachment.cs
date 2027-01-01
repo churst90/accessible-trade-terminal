@@ -171,6 +171,24 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             public string? Recipe { get; set; }
             /// <summary>The share ended while this tab was behind; finished when it comes to the front.</summary>
             public string? EndedSaid { get; set; }
+            /// <summary>The key this page draws the share by (never the share's id); given back when the follow ends.</summary>
+            public string? Key { get; set; }
+        }
+
+        /// <summary>The owner's chart as this page draws it: its symbol and series name this page's own key,
+        /// so the bars and values are read only through what this page opened.</summary>
+        private string Mine(string shareId, Followed f, string json)
+        {
+            if (_relay == null || !SharedChartAddress.IsRelayId(shareId)) return json;
+            f.Key = _relay.KeyFor(shareId, f.Key);
+            if (f.Key == null || !LinkedTabForm.TryRead(json, out var form, out _)) return json;
+            SharedFeedForm.Retarget(form, f.Key);
+            return LinkedTabForm.Write(form);
+        }
+
+        private void Release(Followed f)
+        {
+            if (f.Key != null) _relay?.Release(f.Key);
         }
 
         private void Remember(string shareId, Followed f)
@@ -748,7 +766,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             Remember(shareId, followed);
             _follows[shareId] = followed;
 
-            var outcome = await _tabs.ApplyAsync(current.Json);
+            var outcome = await _tabs.ApplyAsync(Mine(shareId, followed, current.Json));
             _last[shareId] = _tabs.CaptureFront();
             if (!outcome.Applied)
             {
@@ -849,7 +867,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         private void Unfollow(string shareId)
         {
-            if (_follows.Remove(shareId, out var f)) f.Handle.Dispose();
+            if (_follows.Remove(shareId, out var f)) { f.Handle.Dispose(); Release(f); }
             _last.Remove(shareId);
         }
 
@@ -877,7 +895,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         /// </summary>
         private async Task ApplyShareAsync(string shareId, Followed followed, string json, bool away)
         {
-            var outcome = await _tabs.ApplyAsync(json);
+            var outcome = await _tabs.ApplyAsync(Mine(shareId, followed, json));
             _last[shareId] = _tabs.CaptureFront();
             Notify();
             if (!outcome.Applied)
@@ -914,6 +932,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             // which is gone now, so it becomes the real chart when the website can load it, and
             // otherwise keeps what it has and cannot update. A tab behind is done when it comes to the front.
             f.Handle.Dispose();
+            Release(f);
             _last.Remove(shareId);
             f.EndedSaid = said;
             if (_tabs.FrontLink?.Key == shareId) await FinishEndedAsync(shareId, f);
@@ -1207,7 +1226,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _watch.Dispose();
             _remote.EndSide(this);
             foreach (var x in _sessions.Values) _remote.EndSide(x.Side);
-            foreach (var f in _follows.Values) f.Handle.Dispose();
+            foreach (var f in _follows.Values) { f.Handle.Dispose(); Release(f); }
             _follows.Clear();
             // The page closed, not the tabs: its shares stay up for the restored tabs.
             lock (_owned)

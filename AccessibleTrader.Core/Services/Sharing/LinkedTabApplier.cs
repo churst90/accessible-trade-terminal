@@ -114,7 +114,7 @@ namespace AccessibleTrader.Core.Services.Sharing
                         string.IsNullOrEmpty(subType) ? null : subType).ConfigureAwait(false);
                     if (loaded.Kind != GoBarLoadOutcomeKind.Loaded)
                         return new(false, Array.Empty<string>(),
-                            $"Could not open {form.Symbol} on {form.Provider} here.");
+                            $"Could not open {Workspace.TabLabel.SymbolOnProvider(new ChartIdentity { Provider = form.Provider, Symbol = form.Symbol })} here.");
                 }
 
                 if (replaceBars)

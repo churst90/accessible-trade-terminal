@@ -9,34 +9,92 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
     /// offline, and not when the same snapshot arrives again).</summary>
     public sealed record SharedFeedEntry(string ShareId, ShareDocument Document, long Version, string Alias = "");
 
-    /// <summary>The shares' latest documents, by share id. The website's relay follower writes
-    /// here; the shared-chart data provider and series provider read from here, so a chart opened
-    /// from a desktop share draws the owner's own values and computes nothing.</summary>
+    /// <summary>The shares' latest documents. The website's relay follower writes here; the
+    /// shared-chart data provider and series provider read from here, so a chart opened from a
+    /// desktop share draws the owner's own values and computes nothing.
+    /// A share is read only through a key that this person's page was given when it opened the
+    /// share (see <see cref="SharedFeedStore.Grant"/>): the chart's symbol is "BTCUSDT~" and a long
+    /// random part. No name a visitor can type, save, import or restore reaches another person's
+    /// share, and two shares of the same instrument never share bars.</summary>
     public interface ISharedFeedStore
     {
-        /// <summary>Finds a share by the name a chart calls it (its alias).</summary>
-        bool TryGet(string alias, out SharedFeedEntry entry);
+        /// <summary>Finds a share by the key a page was given for it.</summary>
+        bool TryGet(string key, out SharedFeedEntry entry);
+        /// <summary>Every share held, for the spacings they use.</summary>
         IReadOnlyList<SharedFeedEntry> All();
+        /// <summary>Every key in use with the share it opens, for the series lists.</summary>
+        IReadOnlyList<(string Key, SharedFeedEntry Entry)> Granted();
     }
 
     public sealed class SharedFeedStore : ISharedFeedStore
     {
         private readonly ConcurrentDictionary<string, (SharedFeedEntry Entry, string Print)> _items =
             new(StringComparer.Ordinal);
-        // The name a chart calls a share. A share's id is the secret its link carries, so a chart
-        // never holds it: its symbol is the owner's instrument (or "Shared chart"), kept unique here.
-        private readonly Dictionary<string, string> _alias = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, string> _aliasOf = new(StringComparer.Ordinal);
-        private readonly object _aliasGate = new();
+        // key -> share id. A share's id is the secret its link carries, so a chart never holds it;
+        // it holds a key made for this page alone, which is worth nothing once released.
+        private readonly ConcurrentDictionary<string, string> _keys = new(StringComparer.Ordinal);
         private long _version;
 
         public const string DefaultAlias = "Shared chart";
+        private const char Mark = '~';
 
-        public bool TryGet(string alias, out SharedFeedEntry entry)
+        /// <summary>The name a chart shows and says for <paramref name="symbol"/>: what comes before the
+        /// key's "~". A symbol with no key is itself.</summary>
+        public static string Shown(string? symbol)
         {
-            string? id = null;
-            if (alias != null) lock (_aliasGate) _alias.TryGetValue(alias, out id);
-            if (id != null && _items.TryGetValue(id, out var hit)) { entry = hit.Entry; return true; }
+            if (symbol == null) return "";
+            int cut = symbol.IndexOf(Mark);
+            return cut < 0 ? symbol : symbol[..cut];
+        }
+
+        /// <summary>The owner's venue a key carries ("Kraken"), or "" when the share names none.</summary>
+        public static string VenueOf(string? symbol)
+        {
+            if (symbol == null) return "";
+            int a = symbol.IndexOf(Mark);
+            if (a < 0) return "";
+            int b = symbol.IndexOf(Mark, a + 1);
+            return b < 0 ? "" : symbol[(a + 1)..b];
+        }
+
+        /// <summary>The owner's venue as a key carries it: no "~", cut to 30 characters.</summary>
+        public static string VenueName(ShareDocument doc)
+        {
+            string v = (doc.Instrument?.Provider ?? "").Replace("~", "").Trim();
+            return v.Length > 30 ? v[..30].TrimEnd() : v;
+        }
+
+        /// <summary>The name a share's chart goes by: the owner's instrument, or "Shared chart".</summary>
+        public static string DisplayOf(ShareDocument doc)
+        {
+            string want = (doc.Instrument?.Symbol ?? "").Replace("~", "").Trim();
+            if (want.Length > 40) want = want[..40];
+            return want.Length == 0 ? DefaultAlias : want;
+        }
+
+        /// <summary>Makes a key for one page's chart of a share: <paramref name="display"/>, "~", 128
+        /// the venue, "~" and 128
+        /// random bits. The key is never the share's id and is never shared between pages.</summary>
+        public string Grant(string shareId, string display, string venue = "")
+        {
+            string name = (display ?? "").Replace("~", "").Trim();
+            if (name.Length == 0) name = DefaultAlias;
+            var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+            string key = name + Mark + (venue ?? "").Replace("~", "") + Mark + Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            _keys[key] = shareId;
+            return key;
+        }
+
+        /// <summary>Takes a key back: it opens nothing from now on.</summary>
+        public void Revoke(string? key)
+        {
+            if (key != null) _keys.TryRemove(key, out _);
+        }
+
+        public bool TryGet(string key, out SharedFeedEntry entry)
+        {
+            if (key != null && _keys.TryGetValue(key, out var id) && _items.TryGetValue(id, out var hit))
+            { entry = hit.Entry; return true; }
             entry = null!;
             return false;
         }
@@ -49,32 +107,12 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
             return false;
         }
 
-        /// <summary>The name the chart of this share goes by, or null when the share is not held.</summary>
-        public string? AliasOf(string shareId)
+        public IReadOnlyList<(string Key, SharedFeedEntry Entry)> Granted()
         {
-            lock (_aliasGate) return _aliasOf.TryGetValue(shareId, out var a) ? a : null;
-        }
-
-        private string Claim(string shareId, ShareDocument doc)
-        {
-            string want = (doc.Instrument?.Symbol ?? "").Replace("~", "").Trim();
-            if (want.Length > 40) want = want[..40];
-            if (want.Length == 0) want = DefaultAlias;
-            lock (_aliasGate)
-            {
-                if (_aliasOf.TryGetValue(shareId, out var had))
-                {
-                    if (string.Equals(had, want, StringComparison.OrdinalIgnoreCase)
-                        || (had.StartsWith(want + " ", StringComparison.OrdinalIgnoreCase) && int.TryParse(had[(want.Length + 1)..], out _)))
-                        return had;
-                    _alias.Remove(had);
-                }
-                string name = want;
-                for (int n = 2; _alias.TryGetValue(name, out var owner) && owner != shareId; n++) name = $"{want} {n}";
-                _alias[name] = shareId;
-                _aliasOf[shareId] = name;
-                return name;
-            }
+            var list = new List<(string, SharedFeedEntry)>();
+            foreach (var kv in _keys)
+                if (_items.TryGetValue(kv.Value, out var hit)) list.Add((kv.Key, hit.Entry));
+            return list;
         }
 
         public IReadOnlyList<SharedFeedEntry> All() => _items.Values.Select(v => v.Entry).ToList();
@@ -84,7 +122,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         public SharedFeedEntry Set(string shareId, ShareDocument doc)
         {
             string print = Fingerprint(doc);
-            string alias = Claim(shareId, doc);
+            string alias = DisplayOf(doc);
             while (true)
             {
                 if (_items.TryGetValue(shareId, out var old))
@@ -107,8 +145,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         public void Remove(string shareId)
         {
             _items.TryRemove(shareId, out _);
-            lock (_aliasGate)
-                if (_aliasOf.Remove(shareId, out var a)) _alias.Remove(a);
+            foreach (var kv in _keys.Where(k => k.Value == shareId).ToList()) _keys.TryRemove(kv.Key, out _);
         }
 
         /// <summary>A short description of what a chart draws from the document: the view, every

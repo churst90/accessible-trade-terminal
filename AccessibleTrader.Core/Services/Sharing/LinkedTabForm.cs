@@ -55,6 +55,8 @@ namespace AccessibleTrader.Core.Services.Sharing
 
         /// <summary>The longest symbol, provider, timeframe, market, pane or series id.</summary>
         public const int MaxKey = 64;
+        /// <summary>A symbol is longer than other keys: a chart opened from a desktop share holds a key after its name.</summary>
+        public const int MaxSymbol = 128;
 
         private static readonly Regex Colour = new(
             "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[A-Za-z]{1,30})?$",
@@ -224,7 +226,7 @@ namespace AccessibleTrader.Core.Services.Sharing
             why = null;
             form.Market = Plain(form.Market, MaxKey);
             form.Provider = Plain(form.Provider, MaxKey);
-            form.Symbol = Plain(form.Symbol, MaxKey);
+            form.Symbol = Plain(form.Symbol, MaxSymbol);
             form.Timeframe = Plain(form.Timeframe, MaxKey);
             if (form.Symbol.Length == 0 || form.Provider.Length == 0 || form.Timeframe.Length == 0)
             {
@@ -308,7 +310,7 @@ namespace AccessibleTrader.Core.Services.Sharing
             bool chartChanged = !string.Equals(before.Symbol, after.Symbol, StringComparison.OrdinalIgnoreCase)
                                 || !string.Equals(before.Provider, after.Provider, StringComparison.OrdinalIgnoreCase);
             if (chartChanged)
-                d.Add($"opened {after.Symbol} on {after.Provider}, {ChartLayoutDescriber.SpokenTimeframe(after.Timeframe)}");
+                d.Add($"opened {Workspace.TabLabel.SymbolOnProvider(new ChartIdentity { Provider = after.Provider, Symbol = after.Symbol })}, {ChartLayoutDescriber.SpokenTimeframe(after.Timeframe)}");
             else if (!string.Equals(before.Timeframe, after.Timeframe, StringComparison.Ordinal))
                 d.Add($"changed the timeframe to {ChartLayoutDescriber.SpokenTimeframe(after.Timeframe)}");
 

@@ -8,7 +8,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
     /// <summary>
     /// The indicators of a desktop share, drawn from the values the owner's app worked out. Nothing
     /// is recomputed: a Pine, C# or plugin series is only numbers here, and so is a built-in one.
-    /// There is one entry per shared series, under the code <c>SHARED_SR_{shareId}~{seriesId}</c>,
+    /// There is one entry per shared series, under the code <c>SHARED_SR_{key}~{seriesId}, where the key is the page's own (never the share's id)</c>,
     /// and it is never listed in the indicator dialog (<see cref="IsFeedCode"/>).
     /// </summary>
     public sealed class SharedFeedSeriesProvider : IIndicatorProvider
@@ -29,8 +29,13 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         {
             shareId = seriesId = "";
             if (!IsFeedCode(code)) return false;
-            int cut = code.IndexOf(Split, Prefix.Length);
-            if (cut < 0) return false;
+            // The share part is a key, "Name~Venue~random", so the series id follows the THIRD "~".
+            int cut = Prefix.Length - 1;
+            for (int n = 0; n < 3; n++)
+            {
+                cut = code.IndexOf(Split, cut + 1);
+                if (cut < 0) return false;
+            }
             shareId = code[Prefix.Length..cut];
             seriesId = code[(cut + 1)..];
             return true;
@@ -39,7 +44,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
         public List<IndicatorMetadata> GetIndicators()
         {
             var list = new List<IndicatorMetadata>();
-            foreach (var entry in _store.All())
+            foreach (var (key, entry) in _store.Granted())
             {
                 var paneOf = new Dictionary<int, string> { [0] = "Main" };
                 foreach (var s in entry.Document.Series ?? new())
@@ -55,7 +60,7 @@ namespace AccessibleTrader.Core.Services.Sharing.Feed
                     }
                     list.Add(new IndicatorMetadata
                     {
-                        Code = CodeFor(entry.Alias, s.Id),
+                        Code = CodeFor(key, s.Id),
                         Causality = ComponentCausality.Causal,
                         Name = SharedFeedForm.Display(s),
                         Category = "Shared chart",

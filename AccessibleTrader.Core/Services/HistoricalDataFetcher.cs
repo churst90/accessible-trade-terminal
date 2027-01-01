@@ -50,7 +50,7 @@ namespace AccessibleTrader.Core.Services
             // freshness. A live-edge request always goes to the provider: its newest bar is still
             // forming, and a stale last price is a worse failure than a slow chart because
             // nothing about it looks wrong. See OhlcvStore.
-            if (_store != null && until.HasValue && IsClosedWindow(until.Value, timeframe))
+            if (_store != null && !DemoPolicy.IsSharedFeed(providerName) && until.HasValue && IsClosedWindow(until.Value, timeframe))
             {
                 // Guarded on its own: a local disk fault must not be reported as, or
                 // counted as, a network failure — the network is right there and can
@@ -132,7 +132,8 @@ namespace AccessibleTrader.Core.Services
                     ? ApplyFinalFilters(DropShortOldest(_resampler.Resample(nativeBars, timeframe), nativeBars), since, until, limit ?? 200)
                     : ApplyFinalFilters(nativeBars, since, until, limit ?? 200);
 
-                if (_store != null && finalBars.Count > 0)
+                // A desktop share's bars are the owner's and belong to the share: never written to disk.
+                if (_store != null && !DemoPolicy.IsSharedFeed(providerName) && finalBars.Count > 0)
                 {
                     // Fire-and-forget would race the next read; awaiting costs a few ms of
                     // local I/O against a network fetch we just paid for. Guarded for the

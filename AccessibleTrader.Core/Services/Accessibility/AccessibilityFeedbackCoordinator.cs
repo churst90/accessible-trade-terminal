@@ -693,7 +693,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
             {
                 var id = state.Identity;
                 string readyMsg = (!string.IsNullOrEmpty(id.Symbol) && !string.IsNullOrEmpty(id.Provider))
-                    ? $"{id.Symbol} on {id.Provider}, {id.Timeframe}. Ready."
+                    ? $"{Workspace.TabLabel.SymbolOnProvider(id)}, {id.Timeframe}. Ready."
                     : "Chart ready.";
                 _speechRouter.Speak(readyMsg, interrupt: true);
             }
@@ -709,7 +709,7 @@ namespace AccessibleTrader.Core.Services.Accessibility
                 // announcement; FeedbackRouters' contract forbids a silent failure outright.
                 var failedId = state.Identity;
                 string failMsg = !string.IsNullOrEmpty(failedId.Symbol)
-                    ? $"{failedId.Symbol} on {failedId.Provider} failed to load."
+                    ? $"{Workspace.TabLabel.SymbolOnProvider(failedId)} failed to load."
                     : "Chart failed to load.";
                 _audioRouter.PlayEarcon(FeedbackType.Error, ErrorSeverity.High);
                 _speechRouter.Speak(failMsg, interrupt: true, channel: SpeechChannel.Critical);
@@ -1388,8 +1388,8 @@ namespace AccessibleTrader.Core.Services.Accessibility
             var state = _store.State;
             var id = state.Identity;
             string timeframe = string.IsNullOrEmpty(id.Timeframe) ? "unknown timeframe" : id.Timeframe;
-            string symbol = string.IsNullOrEmpty(id.Symbol) ? "no symbol" : id.Symbol;
-            string provider = string.IsNullOrEmpty(id.Provider) ? "" : $" on {id.Provider}";
+            string symbol = string.IsNullOrEmpty(id.Symbol) ? "no symbol" : Workspace.TabLabel.SymbolShown(id);
+            string provider = Workspace.TabLabel.ProviderShown(id) is { Length: > 0 } shownProvider ? $" on {shownProvider}" : "";
             string msg = $"{symbol}{provider}, {timeframe}";
 
             // WHERE YOU ARE IS NOT CONDITIONAL ON HOW YOU GOT THERE.

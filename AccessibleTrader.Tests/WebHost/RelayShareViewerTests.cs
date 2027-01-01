@@ -195,7 +195,8 @@ namespace AccessibleTrader.Tests.WebHost
             });
             var link = new ScriptLink();
             link.Push(Snapshot(Json(doc), 1));
-            var r = await Feed(link).FollowAsync(RelayShare, new Viewer().Hooks);
+            var relay = Feed(link);
+            var r = await relay.FollowAsync(RelayShare, new Viewer().Hooks);
             Assert.NotNull(r.Handle);
 
             // The chart's form names the shared feed, not the owner's provider.
@@ -203,6 +204,9 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Equal("Shared chart", form.Provider);
             Assert.Equal(doc.Instrument!.Symbol, form.Symbol);   // the owner's instrument, never the share's id
             Assert.DoesNotContain(RelayShare, r.Current.Json);
+
+            // This page's own key is what reads the bars (the attachment swaps it in before opening).
+            SharedFeedForm.Retarget(form, relay.KeyFor(RelayShare, null)!);
 
             // The bars come back as the owner had them, and the custom series as the owner's values.
             var provider = new SharedFeedProvider(_store);
@@ -216,6 +220,75 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.True(double.IsNaN(buf.Data["Score"][1]));
             Assert.Equal(3.25, buf.Data["Score"][2]);
             Assert.Equal(4, buf.Data["Score"][3]);
+        }
+
+        [Fact]
+        public async Task Two_pages_on_one_share_each_get_their_own_key_and_neither_reads_by_the_others_or_by_the_name()
+        {
+            var link = new ScriptLink();
+            var doc = ShareDocumentTests.Good(4);
+            link.Push(Snapshot(Json(doc), 1));
+            var relay = Feed(link);
+            using var one = new Page(this, relay);
+            using var two = new Page(this, relay);
+            Assert.True((await one.Linked.OpenShareAsync(RelayShare)).Opened);
+            Assert.True((await two.Linked.OpenShareAsync(RelayShare)).Opened);
+
+            LinkedTabForm.TryRead(one.Tabs.All[one.Tabs.Index].Form, out var f1, out _);
+            LinkedTabForm.TryRead(two.Tabs.All[two.Tabs.Index].Form, out var f2, out _);
+            Assert.NotEqual(f1.Symbol, f2.Symbol);                        // a key each
+            Assert.NotEqual(RelayShare, f1.Symbol);
+            Assert.Equal(doc.Instrument!.Symbol, SharedFeedStore.Shown(f1.Symbol));
+            Assert.True(_store.TryGet(f1.Symbol, out _));
+            Assert.True(_store.TryGet(f2.Symbol, out _));
+            Assert.False(_store.TryGet(doc.Instrument.Symbol, out _));    // the name alone opens nothing
+            Assert.False(_store.TryGet(RelayShare, out _));
+
+            // The key's secret part is in nothing either page said or showed.
+            foreach (var (page, form) in new[] { (one, f1), (two, f2) })
+            {
+                string handle = form.Symbol.Split('~')[2];
+                lock (page.Said) Assert.All(page.Said, e => Assert.DoesNotContain(handle, e.Message));
+                Assert.DoesNotContain(handle, page.Tabs.FrontLabel);
+            }
+        }
+
+        [Fact]
+        public async Task A_key_is_taken_back_when_the_follow_ends_the_share_stops_or_the_page_closes()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(4)), 1));
+            var relay = Feed(link);
+            string Key(Page p) { LinkedTabForm.TryRead(p.Tabs.All[p.Tabs.Index].Form, out var f, out _); return f.Symbol; }
+
+            var closing = new Page(this, relay);
+            Assert.True((await closing.Linked.OpenShareAsync(RelayShare)).Opened);
+            string k1 = Key(closing);
+            Assert.True(_store.TryGet(k1, out _));
+            closing.Dispose();                                             // the page (circuit) closes
+            Assert.False(_store.TryGet(k1, out _));
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(4)), 1));
+
+            // One page leaving while another still follows the same share takes back only its own key.
+            using var stays = new Page(this, relay);
+            Assert.True((await stays.Linked.OpenShareAsync(RelayShare)).Opened);
+            string kStay = Key(stays);
+            var leaves = new Page(this, relay);
+            Assert.True((await leaves.Linked.OpenShareAsync(RelayShare)).Opened);
+            string kLeave = Key(leaves);
+            Assert.NotEqual(kStay, kLeave);
+            leaves.Dispose();
+            Assert.False(_store.TryGet(kLeave, out _));
+            Assert.True(_store.TryGet(kStay, out _));
+            stays.Dispose();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(4)), 1));
+
+            using var stopping = new Page(this, relay);
+            Assert.True((await stopping.Linked.OpenShareAsync(RelayShare)).Opened);
+            string k2 = Key(stopping);
+            Assert.NotEqual(k1, k2);
+            link.Push("{\"type\":\"stopped\",\"seq\":2,\"takenDown\":false}");
+            await Until(() => !_store.TryGet(k2, out _));                  // the owner stopped sharing
         }
 
         private sealed class Buf(int n) : IIndicatorResultBuffer

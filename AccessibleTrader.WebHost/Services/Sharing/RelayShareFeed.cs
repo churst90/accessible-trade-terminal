@@ -197,6 +197,22 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             lock (_gate) return _rooms.TryGetValue(shareId, out var r) ? (r.Doc, r.Recipe) : (null, null);
         }
 
+        /// <summary>The key one page draws this share's bars and values by: the one it has when that still
+        /// fits the owner's chart, otherwise a new one made for it (the old one is taken back). It is never
+        /// the share's id, and another page's key opens nothing of this page's.</summary>
+        public string? KeyFor(string shareId, string? have)
+        {
+            var (doc, _) = Keep(shareId);
+            if (doc == null) return have;
+            string display = SharedFeedStore.DisplayOf(doc), venue = SharedFeedStore.VenueName(doc);
+            if (have != null && SharedFeedStore.Shown(have) == display && SharedFeedStore.VenueOf(have) == venue) return have;
+            _store.Revoke(have);
+            return _store.Grant(shareId, display, venue);
+        }
+
+        /// <summary>Takes a page's key back: it opens nothing from now on.</summary>
+        public void Release(string? key) => _store.Revoke(key);
+
         /// <summary>Follows a desktop share. The handle's disposal is the viewer leaving.</summary>
         public async Task<RelayFollowResult> FollowAsync(string shareId, RelayViewer viewer, CancellationToken ct = default)
         {
