@@ -345,6 +345,21 @@ namespace AccessibleTrader.Tests.Sharing
         }
 
         [Fact]
+        public void A_chart_too_large_to_share_gives_that_reason_not_a_generic_one()
+        {
+            var tab = Tab("Kraken", Enumerable.Range(0, 30).Select(i => Indicator("s" + i, "RSI", "RSI " + i)).ToArray());
+            var (bars, data) = Market(ShareWords.MaxBars, Enumerable.Range(0, 30).Select(i => "s" + i).ToArray());
+            foreach (var d in data.Values)
+                d.ComponentData["Value"] = Enumerable.Range(0, ShareWords.MaxBars).Select(i => 1234.56789 + i * 1.000123).ToArray();
+            foreach (var s in tab.Series)
+                for (int k = 1; k < 16; k++) s.Components.Add(new ComponentConfig { Name = "V" + k, DisplayName = "V" + k, ColorHex = "#7e57c2", DisplayType = ComponentDisplayType.Line });
+            foreach (var kv in data)
+                for (int k = 1; k < 16; k++) kv.Value.ComponentData["V" + k] = kv.Value.ComponentData["Value"];
+            Assert.False(ShareDocumentWriter.TryWrite(Input(tab, Check(tab), bars, data), out var json, out var why, out _));
+            Assert.Equal("The chart is too large to share.", why);
+        }
+
+        [Fact]
         public void A_blocked_chart_is_not_built()
         {
             var tab = Tab("My Data");

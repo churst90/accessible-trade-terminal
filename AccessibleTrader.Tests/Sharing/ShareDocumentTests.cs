@@ -64,6 +64,32 @@ namespace AccessibleTrader.Tests.Sharing
             return json;
         }
 
+        /// <summary>Valid under every count cap, yet far over the byte cap.</summary>
+        internal static ShareDocument Heavy()
+        {
+            var d = Good(ShareWords.MaxBars);
+            d.Series = Enumerable.Range(0, 30).Select(s => new ShareSeries
+            {
+                Id = "s" + s, Name = "Series " + s, Kind = "builtin", Pane = 1,
+                Outputs = Enumerable.Range(0, ShareWords.MaxOutputsPerSeries).Select(o => new ShareOutput
+                {
+                    Name = "Out" + o, Style = "line",
+                    Values = Enumerable.Range(0, ShareWords.MaxBars).Select(i => (double?)(1234.56789 + i * 1.000123 + s + o)).ToArray(),
+                }).ToList(),
+            }).ToList();
+            return d;
+        }
+
+        [Fact]
+        public void A_document_within_every_count_cap_but_over_the_byte_cap_is_refused_on_write()
+        {
+            var d = Heavy();
+            Assert.True(ShareDocumentValidator.Validate(d, out var counted), counted);
+            Assert.False(ShareDocumentCodec.TryWrite(d, out var json, out var why));
+            Assert.Equal("The chart is too large to share.", why);
+            Assert.Equal("", json);
+        }
+
         private static bool Reads(string json, out string why) => ShareDocumentCodec.TryRead(json, out _, out why);
 
         private static string Edit(Action<JsonObject> change)
