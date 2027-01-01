@@ -1,6 +1,8 @@
 using AccessibleTrader.Core.Models;
 using AccessibleTrader.Core.Services;
 using AccessibleTrader.Core.Services.Accessibility;
+using AccessibleTrader.Core.Services.Sharing.Feed;
+using AccessibleTrader.Sharing.Contracts;
 using AccessibleTrader.Core.Services.Sharing;
 using AccessibleTrader.Core.Services.Workspace;
 using AccessibleTrader.Sdk.Models;
@@ -163,6 +165,20 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             /// <summary>An update was refused after a good chart; the tab shows the last good one.</summary>
             public bool Refused { get; set; }
             public bool RefusedSaid { get; set; }
+            /// <summary>The newest good document and the owner's recipe, kept so the tab can become a
+            /// real chart when the share ends or is copied (desktop shares only).</summary>
+            public ShareDocument? Doc { get; set; }
+            public string? Recipe { get; set; }
+            /// <summary>The share ended while this tab was behind; finished when it comes to the front.</summary>
+            public string? EndedSaid { get; set; }
+        }
+
+        private void Remember(string shareId, Followed f)
+        {
+            if (_relay == null || !SharedChartAddress.IsRelayId(shareId)) return;
+            var (doc, recipe) = _relay.Keep(shareId);
+            if (doc != null) f.Doc = doc;
+            if (recipe != null) f.Recipe = recipe;
         }
         private readonly Dictionary<string, Followed> _follows = new();
 
@@ -243,7 +259,10 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Notify();
                 // What changed about a shared chart while its tab was behind is said as it comes to the front.
                 if (link is { Role: TabLinkRole.SharedViewer } && _follows.TryGetValue(link.Key, out var came))
+                {
+                    if (came.EndedSaid != null) { await FinishEndedAsync(link.Key, came); return; }
                     SayStates(came);
+                }
             }
 
             // A followed tab closed: stop following it.
@@ -367,6 +386,16 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         private Task CheckRestoredAsync()
         {
+            // A copy of a desktop share that a saved session brought back: the shared feed it drew
+            // from is gone, so the tab would be empty. It is closed and said once.
+            var gone = _tabs.KeptSharedFeedTabs().OrderByDescending(i => i).ToList();
+            foreach (var i in gone) _tabs.CloseAt(i);
+            if (gone.Count > 0)
+            {
+                Say(gone.Count == 1 ? SharedChartLines.NoLongerAvailable : $"{gone.Count} shared charts are no longer available.");
+                Notify();
+            }
+
             if (_person.UserId is not { } me) return Task.CompletedTask;
 
             // A restored shared tab whose share ended (stopped elsewhere, taken down, someone
@@ -468,12 +497,62 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Say("This is already your own chart.");
                 return;
             }
+            if (SharedChartAddress.IsRelayId(link.Key) && _follows.TryGetValue(link.Key, out var kept))
+            {
+                Enqueue(() => CopyDesktopShareAsync(link.Key, kept));
+                return;
+            }
             Unfollow(link.Key);
             _tabs.SetFrontLink(null);
             Say(_person.UserId == null
                 ? "Copied for this visit. Sign in to keep it."
                 : "Copied to your charts. This tab is now yours to edit.");
             Notify();
+        }
+
+        private async Task CopyDesktopShareAsync(string shareId, Followed f)
+        {
+            if (!_follows.ContainsKey(shareId) || _tabs.FrontLink?.Key != shareId) return;
+            Remember(shareId, f);
+            Unfollow(shareId);
+            _tabs.Unlink(shareId);
+            bool real = await RewriteToRealChartAsync(f);
+            string said = _person.UserId == null
+                ? "Copied for this visit. Sign in to keep it."
+                : "Copied to your charts. This tab is now yours to edit.";
+            Say(real ? said : said + " " + SharedChartLines.CannotUpdate);
+            Notify();
+        }
+
+        /// <summary>
+        /// Turns the front tab, which draws the owner's bars from the shared feed, into a chart of the
+        /// owner's real instrument with the owner's built-in indicators, when the website can load that
+        /// instrument itself. False when it cannot (a key of the owner's, or no instrument): the tab
+        /// then keeps the bars it has and cannot update.
+        /// </summary>
+        private async Task<bool> RewriteToRealChartAsync(Followed f)
+        {
+            if (f.Doc?.Instrument is not { WebsiteLoadable: true } ins
+                || string.IsNullOrWhiteSpace(ins.Provider) || string.IsNullOrWhiteSpace(ins.Symbol)) return false;
+            var ids = (f.Doc.Series ?? new()).Where(x => x.Kind == ShareWords.KindBuiltIn).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            TabConfiguration form;
+            if (f.Recipe != null && LinkedTabForm.TryRead(f.Recipe, out var fromRecipe, out _))
+            {
+                form = fromRecipe;
+                form.Series = (form.Series ?? new()).Where(x => ids.Contains(x.Id)).ToList();
+            }
+            else
+            {
+                form = SharedFeedForm.Build(SharedFeedStore.DefaultAlias, f.Doc);
+                form.Series = new();
+                form.PaneHeightRatios.Clear();
+            }
+            form.Market = ins.Market;
+            form.Provider = ins.Provider;
+            form.Symbol = ins.Symbol;
+            if (!string.IsNullOrWhiteSpace(ins.Timeframe)) form.Timeframe = ins.Timeframe;
+            var outcome = await _tabs.ApplyAsync(LinkedTabForm.Write(form));
+            return outcome.Applied;
         }
 
         public void RemoteSwitch()
@@ -666,6 +745,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (!blank) _tabs.OpenTab();
             _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedViewer, shareId, PlainName(current!.OwnerName)));
             var followed = new Followed { Handle = handle, Owner = current.OwnerName, ChangedAt = current.ChangedAt, OwnerOffline = !current.OwnerOnline, OfflineSaid = !current.OwnerOnline };
+            Remember(shareId, followed);
             _follows[shareId] = followed;
 
             var outcome = await _tabs.ApplyAsync(current.Json);
@@ -778,6 +858,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (!_follows.TryGetValue(update.ShareId, out var followed)) return;
             followed.Owner = update.OwnerName;
             followed.ChangedAt = update.ChangedAt;
+            Remember(update.ShareId, followed);
             if (followed.Refused) { followed.Refused = false; followed.RefusedSaid = false; Notify(); }
             if (_tabs.FrontLink?.Key != update.ShareId)
             {
@@ -808,23 +889,44 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 Say(away ? $"While you were away, {sentence}" : sentence, SpeechChannel.Chart);
         }
 
-        private Task ShareEndedAsync(string shareId, string said)
+        private async Task ShareEndedAsync(string shareId, string said)
         {
-            if (!_follows.ContainsKey(shareId)) return Task.CompletedTask;
-            Unfollow(shareId);
-            if (said == SharedChartHub.TakenDownSaid)
+            if (!_follows.TryGetValue(shareId, out var f)) return;
+            if (said == SharedChartHub.TakenDownSaid || !SharedChartAddress.IsRelayId(shareId))
             {
-                // Closed first: closing says the tab now in front, and would cut this off.
-                _tabs.Remove(shareId);
-                Say($"{said} Its tab is closed.");
+                Unfollow(shareId);
+                if (said == SharedChartHub.TakenDownSaid)
+                {
+                    // Closed first: closing says the tab now in front, and would cut this off.
+                    _tabs.Remove(shareId);
+                    Say($"{said} Its tab is closed.");
+                }
+                else
+                {
+                    _tabs.Unlink(shareId);
+                    Say($"{said} The tab stays, as your own chart.");
+                }
+                Notify();
+                return;
             }
-            else
-            {
-                _tabs.Unlink(shareId);
-                Say($"{said} The tab stays, as your own chart.");
-            }
+
+            // A share from the desktop app: the tab keeps the chart. Its bars came from the shared feed,
+            // which is gone now, so it becomes the real chart when the website can load it, and
+            // otherwise keeps what it has and cannot update. A tab behind is done when it comes to the front.
+            f.Handle.Dispose();
+            _last.Remove(shareId);
+            f.EndedSaid = said;
+            if (_tabs.FrontLink?.Key == shareId) await FinishEndedAsync(shareId, f);
+        }
+
+        private async Task FinishEndedAsync(string shareId, Followed f)
+        {
+            string said = f.EndedSaid ?? RelayShareFeed.NotShared;
+            _follows.Remove(shareId);
+            _tabs.Unlink(shareId);
+            bool real = await RewriteToRealChartAsync(f);
+            Say(real ? $"{said} The tab stays, as your own chart." : $"{said} {SharedChartLines.KeptNoUpdate}");
             Notify();
-            return Task.CompletedTask;
         }
 
         public IReadOnlyList<LinkedLogEntry> FrontLog() =>

@@ -72,10 +72,10 @@ namespace AccessibleTrader.Tests.WebHost
             return json;
         }
 
-        private static string Snapshot(string docJson, long seq, string owner = "Cody", bool online = true) =>
+        private static string Snapshot(string docJson, long seq, string owner = "Cody", bool online = true, string recipe = "{}") =>
             "{\"type\":\"snapshot\",\"seq\":" + seq + ",\"id\":\"" + RelayShare + "\",\"ownerName\":\"" + owner
             + "\",\"ownerOnline\":" + (online ? "true" : "false") + ",\"createdAt\":1798718400000,\"changedAt\":1798725900000,\"snapshot\":"
-            + docJson + ",\"recipe\":{},\"log\":[{\"at\":1798725900000,\"line\":\"Cody started sharing.\"}]}";
+            + docJson + ",\"recipe\":" + recipe + ",\"log\":[{\"at\":1798725900000,\"line\":\"Cody started sharing.\"}]}";
 
         private static string Owner(long seq, bool online) =>
             "{\"type\":\"owner\",\"seq\":" + seq + ",\"online\":" + (online ? "true" : "false") + ",\"since\":1798725900000}";
@@ -637,6 +637,161 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.False(_store.TryGetById(RelayShare, out _));
         }
 
+        // ── the kept copy when a desktop share ends (F3) ─────────────────────────
+
+        private static string RecipeJson()
+        {
+            var form = new TabConfiguration
+            {
+                Market = "Crypto", Provider = "Kraken", Symbol = "BTCUSDT", Timeframe = "1h",
+                Series = new()
+                {
+                    new SeriesConfig { Id = "rsi-1", Name = "RSI 14", FriendlyName = "RSI 14", IndicatorCode = "RSI", Pane = "RSI", IsVisible = true },
+                    new SeriesConfig { Id = "old-2", Name = "SMA 20", FriendlyName = "SMA 20", IndicatorCode = "SMA", Pane = "Main", IsVisible = true },
+                },
+            };
+            return LinkedTabForm.Write(form);
+        }
+
+        private static string DocJson(bool loadable)
+        {
+            var d = ShareDocumentTests.Good(3);
+            d.Instrument!.WebsiteLoadable = loadable;
+            return Json(d);
+        }
+
+        [Fact]
+        public async Task A_stopped_share_of_a_loadable_instrument_becomes_the_real_chart_with_the_owners_built_in_indicators()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(DocJson(true), 1, recipe: RecipeJson()));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            Assert.True(LinkedTabForm.TryRead(page.Tabs.Current, out var before, out _));
+            Assert.Equal("Shared chart", before.Provider);
+
+            link.Push("{\"type\":\"stopped\",\"seq\":2,\"takenDown\":false}");
+            await Until(() => page.Said.Any(s => s.Message.Contains("stopped sharing")));
+            await page.Linked.Settled();
+
+            Assert.Contains(page.Said, s => s.Message == "Cody stopped sharing this chart. The tab stays, as your own chart.");
+            Assert.Null(page.Tabs.FrontLink);
+            Assert.True(LinkedTabForm.TryRead(page.Tabs.Current, out var after, out _));
+            Assert.Equal(("Kraken", "BTCUSDT", "1h"), (after.Provider, after.Symbol, after.Timeframe));
+            Assert.Equal(new[] { "rsi-1" }, after.Series!.Select(x => x.Id).ToArray());   // the one the owner still has
+            Assert.DoesNotContain("Shared chart", page.Tabs.Current);
+        }
+
+        [Fact]
+        public async Task A_stopped_share_of_an_instrument_the_website_cannot_load_keeps_its_bars_and_says_it_cannot_update()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(DocJson(false), 1, recipe: RecipeJson()));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            string was = page.Tabs.Current;
+
+            link.Push("{\"type\":\"stopped\",\"seq\":2,\"takenDown\":false}");
+            await Until(() => page.Said.Any(s => s.Message.Contains("stopped sharing")));
+            await page.Linked.Settled();
+
+            Assert.Contains(page.Said, s => s.Message == "Cody stopped sharing this chart. The tab keeps what you have seen, but it cannot update.");
+            Assert.Null(page.Tabs.FrontLink);
+            Assert.Equal(was, page.Tabs.Current);   // the last bars stay as they were
+        }
+
+        [Fact]
+        public async Task A_share_that_stops_while_its_tab_is_behind_is_finished_when_the_tab_comes_to_the_front()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(DocJson(true), 1, recipe: RecipeJson()));
+            var feed = Feed(link);
+            using var page = new Page(this, feed);
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            var spy = new Viewer();
+            Assert.NotNull((await feed.FollowAsync(RelayShare, spy.Hooks)).Handle);
+            page.Tabs.OpenTab();
+            await page.Linked.Settled();
+
+            link.Push("{\"type\":\"stopped\",\"seq\":2,\"takenDown\":false}");
+            await Until(() => spy.Ended.Count == 1);
+            await page.Linked.Settled();
+            Assert.DoesNotContain(page.Said, s => s.Message.Contains("stopped sharing"));
+
+            Assert.True(page.Tabs.Front(RelayShare));
+            await Until(() => page.Said.Any(s => s.Message == "Cody stopped sharing this chart. The tab stays, as your own chart."));
+            Assert.Null(page.Tabs.FrontLink);
+            Assert.True(LinkedTabForm.TryRead(page.Tabs.Current, out var after, out _));
+            Assert.Equal("Kraken", after.Provider);
+        }
+
+        [Fact]
+        public async Task Copy_to_my_charts_of_a_loadable_desktop_share_makes_the_real_chart()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(DocJson(true), 1, recipe: RecipeJson()));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+
+            page.Linked.CopyToMyCharts();
+            await page.Linked.Settled();
+
+            Assert.Null(page.Tabs.FrontLink);
+            Assert.True(LinkedTabForm.TryRead(page.Tabs.Current, out var after, out _));
+            Assert.Equal(("Kraken", "BTCUSDT", "1h"), (after.Provider, after.Symbol, after.Timeframe));
+            Assert.Equal(new[] { "rsi-1" }, after.Series!.Select(x => x.Id).ToArray());
+            Assert.Contains(page.Said, s => s.Message == "Copied for this visit. Sign in to keep it.");
+        }
+
+        [Fact]
+        public async Task Copy_to_my_charts_of_an_instrument_the_website_cannot_load_keeps_the_bars_and_says_so()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(DocJson(false), 1, recipe: RecipeJson()));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            string was = page.Tabs.Current;
+
+            page.Linked.CopyToMyCharts();
+            await page.Linked.Settled();
+
+            Assert.Null(page.Tabs.FrontLink);
+            Assert.Equal(was, page.Tabs.Current);
+            Assert.Contains(page.Said, s => s.Message == "Copied for this visit. Sign in to keep it. It keeps what you have seen, but it cannot update.");
+        }
+
+        [Fact]
+        public async Task A_restored_tab_that_drew_from_a_share_is_closed_and_the_person_is_told()
+        {
+            var link = new ScriptLink();
+            var other = LinkedTabForm.Write(new TabConfiguration { Market = "Crypto", Provider = "Kraken", Symbol = "ETHUSDT", Timeframe = "1h" });
+            string kept = LinkedTabForm.Write(SharedFeedForm.Build("BTCUSDT", ShareDocumentTests.Good(3)));
+            using var page = new Page(this, Feed(link), other, kept);
+            page.Tabs.Index = 1;
+
+            page.Linked.TabsRestored();
+            await page.Linked.Settled();
+
+            Assert.Single(page.Tabs.All);
+            Assert.Equal(other, page.Tabs.Current);
+            Assert.Single(page.Said, s => s.Message == "This shared chart is no longer available.");
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == "This shared chart is no longer available.").Channel);
+        }
+
+        [Fact]
+        public async Task A_restored_session_with_no_kept_share_copy_says_nothing_about_shared_charts()
+        {
+            var link = new ScriptLink();
+            var other = LinkedTabForm.Write(new TabConfiguration { Market = "Crypto", Provider = "Kraken", Symbol = "ETHUSDT", Timeframe = "1h" });
+            using var page = new Page(this, Feed(link), other);
+
+            page.Linked.TabsRestored();
+            await page.Linked.Settled();
+
+            Assert.Single(page.Tabs.All);
+            Assert.DoesNotContain(page.Said, s => s.Message.Contains("no longer available"));
+        }
+
         [Fact]
         public async Task A_taken_down_share_closes_its_tab()
         {
@@ -742,13 +897,14 @@ namespace AccessibleTrader.Tests.WebHost
 
         private sealed class Page : IDisposable
         {
-            public Tabs Tabs { get; } = new("");
+            public Tabs Tabs { get; private set; } = null!;
             public LinkedChartsAttachment Linked { get; }
             public List<AnnouncementEvent> Said { get; } = new();
             private readonly EventBus _bus = new();
 
-            public Page(RelayShareViewerTests t, RelayShareFeed? feed)
+            public Page(RelayShareViewerTests t, RelayShareFeed? feed, params string[] forms)
             {
+                Tabs = forms.Length == 0 ? new Tabs("") : new Tabs(forms);
                 _bus.Subscribe<AnnouncementEvent>(e => { lock (Said) Said.Add(e); });
                 var clock = TimeProvider.System;
                 Linked = new LinkedChartsAttachment(
@@ -821,6 +977,17 @@ namespace AccessibleTrader.Tests.WebHost
                 return Task.FromResult(new LinkedApplyOutcome(true, LinkedTabForm.Differences(before, after)));
             }
             public IObservable<object?> Changes(TimeSpan quiet) => _changes;
+            public IReadOnlyList<int> KeptSharedFeedTabs() =>
+                Enumerable.Range(0, All.Count).Where(i => All[i].Link == null && All[i].Form.Length > 0
+                    && LinkedTabForm.TryRead(All[i].Form, out var f, out _) && f.Provider == "Shared chart").ToList();
+            public void CloseAt(int index)
+            {
+                if (index < 0 || index >= All.Count) return;
+                All.RemoveAt(index);
+                if (All.Count == 0) All.Add(("", null));
+                if (Index >= All.Count) Index = All.Count - 1;
+                Touch();
+            }
         }
     }
 }

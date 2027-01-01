@@ -40,6 +40,11 @@ namespace AccessibleTrader.Core.Services.Sharing
         void Remove(string key);
         /// <summary>True when a tab carries this link key.</summary>
         bool Has(string key);
+        /// <summary>The positions of tabs (front or behind) that carry no link but draw a chart from the
+        /// "Shared chart" feed: copies of a desktop share that a saved session brought back.</summary>
+        IReadOnlyList<int> KeptSharedFeedTabs() => Array.Empty<int>();
+        /// <summary>Closes the tab at this position; the last tab is replaced by an empty one.</summary>
+        void CloseAt(int index) { }
         /// <summary>The share ids this page's own shared tabs send to, front and behind.</summary>
         IReadOnlyList<string> OwnedKeys();
         /// <summary>Every tab's name in order, as a helper is shown them: "ETHUSDT 4h", "New Tab",
@@ -118,6 +123,24 @@ namespace AccessibleTrader.Core.Services.Sharing
             if (!Has(key)) return;
             if (_store.State.TabCount <= 1) _store.Dispatch(new OpenLinkedTabAction());
             Close(key);
+        }
+
+        public IReadOnlyList<int> KeptSharedFeedTabs()
+        {
+            var state = _store.State;
+            var found = new List<int>();
+            if (state.ActiveTabLink == null && DemoPolicy.IsSharedFeed(state.Identity.Provider)) found.Add(state.ActiveTabIndex);
+            foreach (var t in state.TabSnapshots ?? System.Collections.Immutable.ImmutableList<TabSnapshot>.Empty)
+                if (t.Link == null && DemoPolicy.IsSharedFeed(t.Identity.Provider) && !found.Contains(t.TabIndex)) found.Add(t.TabIndex);
+            return found;
+        }
+
+        public void CloseAt(int index)
+        {
+            var state = _store.State;
+            if (index < 0 || index >= state.TabCount) return;
+            if (state.TabCount <= 1) _store.Dispatch(new OpenLinkedTabAction());
+            _store.Dispatch(new CloseTabAction(index));
         }
 
         public bool Has(string key)

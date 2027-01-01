@@ -186,6 +186,15 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             public bool Ended { get; set; }
             public bool ConnectionLost { get; set; }
             public bool RefusedSaid { get; set; }
+            /// <summary>The owner's recipe (their tab's form) as the relay sent it with a snapshot.</summary>
+            public string? Recipe { get; set; }
+        }
+
+        /// <summary>The newest good document of a followed share and the owner's recipe, for a viewer
+        /// that keeps a copy when the share ends.</summary>
+        public (ShareDocument? Document, string? Recipe) Keep(string shareId)
+        {
+            lock (_gate) return _rooms.TryGetValue(shareId, out var r) ? (r.Doc, r.Recipe) : (null, null);
         }
 
         /// <summary>Follows a desktop share. The handle's disposal is the viewer leaving.</summary>
@@ -434,6 +443,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 return Frame.Ignored;
             }
             if (seq >= 0) room.Seq = seq;
+            if (root.TryGetProperty("recipe", out var rcp) && rcp.ValueKind == JsonValueKind.Object)
+                lock (_gate) room.Recipe = rcp.GetRawText();
             string name = root.TryGetProperty("ownerName", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : doc.Owner?.Name ?? "";
             bool online = !root.TryGetProperty("ownerOnline", out var o) || o.ValueKind != JsonValueKind.False;
             DateTimeOffset at = root.TryGetProperty("changedAt", out var ca) && ca.ValueKind == JsonValueKind.Number && ca.TryGetInt64(out long ms)
