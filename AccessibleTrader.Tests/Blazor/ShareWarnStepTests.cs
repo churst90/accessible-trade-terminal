@@ -190,7 +190,7 @@ public sealed class ShareWarnStepTests
         cut.Find("#share-start").Click();
         page.WaitFocus("share-title");
 
-        page.WaitSaid("5 things to check. One. Two. Three. and 2 more in the dialog.");
+        page.WaitSaid("5 things to check. One. Two. Three. And 2 more in the dialog.");
         Assert.Equal(5, cut.FindAll("ul#share-reasons li").Count);   // the screen keeps them all
     }
 
@@ -246,7 +246,7 @@ public sealed class ShareWarnStepTests
     // ── Blocked ─────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void A_blocked_chart_stays_on_the_first_step_with_the_reason_as_an_alert_and_no_way_to_share()
+    public void A_blocked_chart_stays_on_the_first_step_with_the_reason_in_the_dialog_and_no_way_to_share()
     {
         const string reason = "This chart is your own imported data. Turn on Include My Data to share it.";
         using var page = new Page(o => o.IncludeMyData ? Result() : Blocked(reason));
@@ -254,7 +254,7 @@ public sealed class ShareWarnStepTests
 
         page.WaitFocus("share-title");
         var p = cut.Find("p#share-blocked");
-        Assert.Equal("alert", p.GetAttribute("role"));
+        Assert.Null(p.GetAttribute("role"));
         Assert.Equal(reason, p.TextContent);
         Assert.Empty(cut.FindAll("#share-start"));
         Assert.Empty(cut.FindAll("#share-anyway"));
@@ -312,6 +312,122 @@ public sealed class ShareWarnStepTests
         Assert.True(one.Interrupt);
         Assert.Equal(SpeechChannel.Interface, one.Channel);
         Assert.Equal(focusCalls, page.Calls("accessibleTrader.focusElement").Count);
+    }
+
+    // ── Follow-up rules (accessibility lead, blocked reasons and problems) ───────
+
+    private const string Reason = "This chart is your own imported data. Turn on Include My Data to share it.";
+
+    private static int TimesSaid(Page page, string text) => page.Heard().Count(a => a.Message == text);
+
+    private static void NoAlertOrLive(IRenderedFragment cut)
+    {
+        Assert.Empty(cut.FindAll("[role=alert]"));
+        Assert.Empty(cut.FindAll("[role=status]"));
+        Assert.DoesNotContain("aria-live", cut.Markup);
+    }
+
+    [Fact]
+    public void The_blocked_reason_is_said_once_when_the_dialog_opens()
+    {
+        using var page = new Page(_ => Blocked(Reason));
+        var cut = Open(page);
+        page.WaitFocus("share-title");
+        page.WaitSaid(Reason);
+        Thread.Sleep(500);
+        Assert.Equal(1, TimesSaid(page, Reason));
+        NoAlertOrLive(cut);
+    }
+
+    [Fact]
+    public void The_blocked_reason_is_said_once_when_Share_is_pressed_on_a_chart_that_changed()
+    {
+        bool blocked = false;
+        using var page = new Page(_ => blocked ? Blocked(Reason) : Result());
+        var cut = Open(page);
+        page.WaitFocus("share-start");
+        blocked = true;   // the chart changed between opening and pressing Share
+        cut.Find("#share-start").Click();
+        page.WaitFocus("share-title");
+        page.WaitSaid(Reason);
+        Thread.Sleep(500);
+        Assert.Equal(1, TimesSaid(page, Reason));
+        NoAlertOrLive(cut);
+        // Guard for the service's last line: nothing was shared, and the reason is on screen.
+        Assert.Empty(page.Started);
+        Assert.Equal(Reason, cut.Find("#share-blocked").TextContent);
+        Assert.Empty(cut.FindAll("#share-start"));
+        Assert.Equal("share-title", page.LastFocus);
+    }
+
+    [Fact]
+    public void The_blocked_reason_is_said_once_when_a_box_change_blocks_the_chart()
+    {
+        bool blocked = false;
+        using var page = new Page(_ => blocked ? Blocked(Reason) : Result());
+        var cut = Open(page);
+        page.WaitFocus("share-start");
+        blocked = true;
+        cut.Find("#share-opt-custom").Change(false);
+        page.WaitSaid(Reason);
+        Thread.Sleep(600);
+        Assert.Equal(1, TimesSaid(page, Reason));
+        NoAlertOrLive(cut);
+    }
+
+    [Fact]
+    public void A_problem_left_from_an_earlier_press_does_not_come_back_after_Cancel_from_the_warning()
+    {
+        using var page = new Page(TwoThings);
+        page.Panel.PrepareShareAsync(Arg.Any<ShareOptions>()).Returns(
+            _ => Task.FromResult(new SharePrepared("Sign in to share.", null)),
+            _ => Task.FromResult(new SharePrepared(null, TwoThings(new ShareOptions()))));
+        var cut = Open(page);
+        cut.Find("#share-start").Click();
+        page.Wait(() => cut.FindAll("#share-problem").Count == 1, "the problem is shown");
+        cut.Find("#share-start").Click();
+        page.WaitFocus("share-title");
+        cut.Find("#share-confirm-cancel").Click();
+        page.WaitFocus("share-start");
+        Assert.Empty(cut.FindAll("#share-problem"));
+    }
+
+    [Fact]
+    public void A_failed_new_link_is_shown_on_the_shared_step_and_said_only_by_the_panel()
+    {
+        using var page = new Page(TwoThings);
+        page.Front = new LinkedSharePanel("https://example.test/terminal/s/abc", DateTimeOffset.UtcNow, -1, []);
+        page.Panel.NewLinkAsync().Returns(_ => Task.FromResult<string?>("The sharing service is not reachable."));
+        var cut = Open(page);
+        page.WaitFocus("share-link");
+        cut.Find("#share-new").Click();
+        page.WaitFocus("share-confirm-cancel");
+        cut.FindAll(".modal-content button").Single(b => b.TextContent == "Make a new link").Click();
+        page.Wait(() => cut.FindAll("#share-problem").Count == 1, "the problem is shown");
+        Assert.Equal("The sharing service is not reachable.", cut.Find("#share-problem").TextContent);
+        Thread.Sleep(300);
+        Assert.DoesNotContain(page.Heard(), a => a.Message.Contains("not reachable"));   // the panel says it, not the dialog
+    }
+
+    [Fact]
+    public void A_failed_Share_anyway_moves_focus_to_Share_before_the_panel_speaks()
+    {
+        using var page = new Page(TwoThings);
+        string? focusAtStart = null;
+        page.Panel.StartSharingAsync(Arg.Any<ShareOptions>()).Returns(_ =>
+        {
+            focusAtStart = page.LastFocus;
+            return Task.FromResult<string?>("The sharing service is not reachable.");
+        });
+        var cut = Open(page);
+        cut.Find("#share-start").Click();
+        page.WaitFocus("share-title");
+        cut.Find("#share-anyway").Click();
+        page.Wait(() => focusAtStart != null, "the panel was asked to share");
+        Assert.Equal("share-start", focusAtStart);
+        page.Wait(() => cut.FindAll("#share-problem").Count == 1, "the problem is shown");
+        Assert.Equal("The sharing service is not reachable.", cut.Find("#share-problem").TextContent);
+        Assert.Equal("share-start", page.LastFocus);
     }
 
     // ── Markup rules ────────────────────────────────────────────────────────────

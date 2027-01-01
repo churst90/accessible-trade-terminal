@@ -130,6 +130,30 @@ public sealed class RelayShareClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Giving_up_a_share_during_an_outage_does_not_make_the_next_outage_silent()
+    {
+        using var c = Client();
+        var first = await c.StartAsync(Recipe, Snap("A"), () => Snap("A"));
+        _down = true;
+        Cut();
+        Assert.True(Until(() => _account.Said().Contains(RelayShareClient.Paused)), "paused said");
+        c.Release(first.Id!);                         // nothing is shared any more while the service is away
+        Thread.Sleep(300);                            // the reconnect loop sees nothing is left and ends
+        _down = false;
+        Assert.Empty(c.LiveIds);
+
+        var second = await c.StartAsync(Recipe, Snap("B"), () => Snap("B"));
+        Assert.True(second.Ok, second.Code);
+        lock (_account.Lines) _account.Lines.Clear();
+        _down = true;
+        Cut();
+        Assert.True(Until(() => _account.Said().Contains(RelayShareClient.Paused)), "paused said again");
+        _down = false;
+        Assert.True(Until(() => _account.Said().Contains(RelayShareClient.Resumed)), "resumed said");
+        Assert.Equal([RelayShareClient.Paused, RelayShareClient.Resumed], _account.Said().ToArray());
+    }
+
+    [Fact]
     public async Task A_second_drop_before_the_share_is_back_does_not_say_paused_again()
     {
         using var c = Client();

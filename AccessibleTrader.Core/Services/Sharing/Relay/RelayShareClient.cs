@@ -123,7 +123,7 @@ public sealed class RelayShareClient : IDisposable
         if (!await EnsureConnectedAsync(ct).ConfigureAwait(false)) return Failed();
         var r = await CallAsync(seq => "{\"type\":\"start\",\"seq\":" + seq + ",\"recipe\":" + recipe + ",\"snapshot\":" + snapshot + "}", ct)
             .ConfigureAwait(false);
-        if (r.Ok && r.Id != null) Keep(r.Id, provider);
+        if (r.Ok && r.Id != null) { Keep(r.Id, provider); lock (_gate) _relayLive.Add(r.Id); }
         return r;
     }
 
@@ -136,6 +136,7 @@ public sealed class RelayShareClient : IDisposable
         {
             Drop(id);
             Keep(r.Id, provider);
+            lock (_gate) { _relayLive.Remove(id); _relayLive.Add(r.Id); }
         }
         return r;
     }
@@ -160,7 +161,10 @@ public sealed class RelayShareClient : IDisposable
     public void Adopt(string id, Func<string?> provider)
     {
         Keep(id, provider);
-        StartLoopIfNeeded();
+        // A share made on this connection is already known to the service: no pass to check it is needed.
+        bool known;
+        lock (_gate) known = _connected && _relayLive.Contains(id);
+        if (!known) StartLoopIfNeeded();
     }
 
     /// <summary>Forgets a share here without stopping it (the window that owned it closed).</summary>
@@ -379,7 +383,15 @@ public sealed class RelayShareClient : IDisposable
             }
         }
         catch (Exception) { /* cancelled */ }
-        finally { lock (_gate) _looping = false; }
+        finally
+        {
+            lock (_gate)
+            {
+                _looping = false;
+                // Nothing is shared any more (the person stopped during the outage): the next outage is a new one.
+                if (_live.Count == 0) _pausedSaid = false;
+            }
+        }
     }
 
     /// <summary>After a connection: send the stops that were waiting, then each live share's chart again. True when done.</summary>

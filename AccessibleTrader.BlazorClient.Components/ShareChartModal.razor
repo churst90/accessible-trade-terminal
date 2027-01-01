@@ -84,7 +84,7 @@
                     </fieldset>
                     @if (_check.Blocked)
                     {
-                        <p id="share-blocked" role="alert">@_check.Reasons[0].Text</p>
+                        <p id="share-blocked">@_check.Reasons[0].Text</p>
                     }
                     else
                     {
@@ -118,6 +118,10 @@
                     <input id="share-link" type="text" readonly value="@share.Link" style="flex:1; min-width:18em;" />
                     <button type="button" id="share-copy" @onclick="CopyAsync">Copy link</button>
                 </div>
+                @if (_problem != null)
+                {
+                    <p id="share-problem">@_problem</p>
+                }
                 <p>
                     Last changed <time datetime="@LinkedTime.Machine(share.ChangedAt)">@LinkedTime.Said(share.ChangedAt, _now)</time>.
                     @Watching(share.Viewers)
@@ -218,6 +222,7 @@
     private async Task StartAsync()
     {
         if (Panel is not { } panel) return;
+        _problem = null;
         if (panel.HasShareOptions)
         {
             // Signed out, the sharing service down, or a chart that cannot be shared: each is said by the
@@ -252,6 +257,8 @@
     {
         if (Panel is not { } panel) return;
         _confirm = Confirm.None;
+        // The focused button is gone: move focus first so a problem line said next is not cut off by it.
+        await FocusAsync("share-start");
         await ShareNowAsync(panel);
     }
 
@@ -309,8 +316,12 @@
         var reasons = check.Reasons.Where(r => r.NeedsConfirmation).ToList();
         string head = reasons.Count == 1 ? "1 thing to check." : $"{reasons.Count} things to check.";
         var line = new System.Text.StringBuilder(head);
-        foreach (var r in reasons.Take(3)) line.Append(' ').Append(r.SpokenText);
-        if (reasons.Count > 3) line.Append(" and ").Append(reasons.Count - 3).Append(" more in the dialog.");
+        foreach (var r in reasons.Take(3))
+        {
+            string t = r.SpokenText.TrimEnd();
+            line.Append(' ').Append(t).Append(t.EndsWith('.') ? "" : ".");
+        }
+        if (reasons.Count > 3) line.Append(" And ").Append(reasons.Count - 3).Append(" more in the dialog.");
         return line.ToString();
     }
 
@@ -340,10 +351,12 @@
     {
         if (Panel is not { } panel) return;
         _confirm = Confirm.None;
+        _problem = null;
         var why = await panel.NewLinkAsync();
         if (why != null)
         {
             if (!panel.HasShareOptions) Say(why);
+            else _problem = why;
             await FocusFirstAsync();
             return;
         }
