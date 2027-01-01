@@ -283,6 +283,38 @@ public sealed class RelayShareRoomsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_change_log_is_trimmed_in_the_file_not_only_when_read()
+    {
+        using var o = await Owner();
+        string id = await o.Start();
+        string other = await o.Start();
+        int total = SharedChartHub.LogLinesKept + 40;
+        for (int i = 1; i <= total; i++)
+        {
+            if (i % SharedChartHub.MaxChangesPerWindow == 0) _h.Time.Now += SharedChartHub.ChangeWindow;
+            Assert.Equal("ack", (await o.PublishUpdate(id, line: $"line {i}"))["type"]!.GetValue<string>());
+        }
+
+        // Count the rows in relay.db itself: a read that caps at 300 would hide a file that grows for ever.
+        var cs = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_h.Dir, "data", "relay.db"), Pooling = false,
+        }.ToString();
+        using var conn = new Microsoft.Data.Sqlite.SqliteConnection(cs);
+        conn.Open();
+        long Rows(string share)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM RelayShareChanges WHERE ShareId=$i";
+            cmd.Parameters.AddWithValue("$i", share);
+            return (long)cmd.ExecuteScalar()!;
+        }
+        Assert.True(Rows(id) <= SharedChartHub.LogLinesKept, $"{Rows(id)} rows kept");
+        Assert.True(Rows(id) >= SharedChartHub.LogLinesKept - 1, "the newest lines are kept, not everything cleared");
+        Assert.Equal(1, Rows(other));   // trimming one share leaves another's log alone
+    }
+
+    [Fact]
     public async Task A_log_line_has_no_control_characters_and_is_cut_to_the_websites_length()
     {
         using var o = await Owner();
