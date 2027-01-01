@@ -207,7 +207,8 @@ public sealed class RelaySkeletonTests : IDisposable
         Assert.Equal("{\"status\":\"recorded\"}", await resp.Content.ReadAsStringAsync());
         Assert.True(_h.Db.IsRevoked("user-9"));
         Assert.False(_h.Db.IsRevoked("user-8"));
-        Assert.Contains("user-9", _h.Db.RevokedUsersAwaitingShareDeletion());
+        // S8 deletes the shares at once, so nothing is left waiting.
+        Assert.DoesNotContain("user-9", _h.Db.RevokedUsersAwaitingShareDeletion());
     }
 
     [Fact]

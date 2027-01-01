@@ -18,9 +18,9 @@ namespace AccessibleTrader.Relay
     /// <c>PRAGMA user_version</c>; a file from a newer relay is refused rather than guessed at.
     /// </para>
     /// </summary>
-    public sealed class RelayDb
+    public sealed partial class RelayDb
     {
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
         private readonly string _connectionString;
 
         public RelayDb(RelayOptions options)
@@ -70,6 +70,10 @@ namespace AccessibleTrader.Relay
                     NoticeId TEXT NOT NULL,
                     DeleteShares INTEGER NOT NULL,
                     SharesDeleted INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS RelayRevokedDevices (
+                    DeviceId TEXT NOT NULL PRIMARY KEY,
+                    UserId TEXT NOT NULL,
+                    RevokedUtc INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS RelayShares (
                     Id TEXT NOT NULL PRIMARY KEY,
                     OwnerUserId TEXT NOT NULL,

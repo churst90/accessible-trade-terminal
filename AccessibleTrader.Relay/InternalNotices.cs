@@ -45,9 +45,12 @@ namespace AccessibleTrader.Relay
 
             string path = ctx.Request.Path.Value ?? "";
             string kind = path.StartsWith("/internal/", StringComparison.Ordinal) ? path["/internal/".Length..] : "";
-            if (!HttpMethods.IsPost(ctx.Request.Method)) { await Reply(ctx, 401, "unauthorized"); return; }
+            // A read of a share (its snapshot, or the follow socket) is a GET signed with an empty body; a
+            // notice is a POST. Nothing else is accepted.
+            bool shareRead = HttpMethods.IsGet(ctx.Request.Method) && IsShareRead(kind);
+            if (!shareRead && !HttpMethods.IsPost(ctx.Request.Method)) { await Reply(ctx, 401, "unauthorized"); return; }
 
-            string? body = await ReadBody(ctx.Request);
+            string? body = shareRead ? "" : await ReadBody(ctx.Request);
             if (body == null) { await Reply(ctx, 413, "too large"); return; }
 
             var time = ctx.RequestServices.GetRequiredService<TimeProvider>();
@@ -61,30 +64,59 @@ namespace AccessibleTrader.Relay
                 return;
             }
 
+            var db = ctx.RequestServices.GetRequiredService<RelayDb>();
+            var now = time.GetUtcNow();
+            if (shareRead)
+            {
+                if (!db.RememberSignature(sig!, now))
+                {
+                    log.LogWarning("Internal request refused: replay.");
+                    await Reply(ctx, 409, "replay");
+                    return;
+                }
+                ctx.Items[VerifiedKey] = true;
+                await next();
+                return;
+            }
+
             // Signed by the website, so the kind and body can be trusted to be what it meant.
             if (!RelayNotice.Kinds.Contains(kind)) { await Reply(ctx, 404, "not found"); return; }
 
-            string? userId = null; bool deleteShares = false;
-            try
-            {
-                using var doc = JsonDocument.Parse(body);
-                var r = doc.RootElement;
-                if (r.ValueKind == JsonValueKind.Object
-                    && r.TryGetProperty("userId", out var u) && u.ValueKind == JsonValueKind.String
-                    && r.TryGetProperty("deleteShares", out var d) && d.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                { userId = u.GetString(); deleteShares = d.GetBoolean(); }
-            }
-            catch (JsonException) { }
-            if (userId is not { Length: > 0 and <= 64 } || !userId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            var rooms = ctx.RequestServices.GetRequiredService<ShareRooms>();
+            if (!TryParse(kind, body, out string? userId, out bool deleteShares, out string? deviceId, out string? shareId))
             {
                 await Reply(ctx, 400, "bad notice");
                 return;
             }
 
-            var db = ctx.RequestServices.GetRequiredService<RelayDb>();
-            var now = time.GetUtcNow();
-            var outcome = db.Accept(sig!, id!, kind, body, now,
-                (c, tx) => RelayDb.RecordRevokedUser(c, tx, userId, id!, deleteShares, now));
+            // What happens after the notice is recorded (sockets and followers are told once it is safe).
+            Action? after = null;
+            IReadOnlyList<string> deleted = Array.Empty<string>();
+            string? shareOwner = null;
+            bool wasLive = false;
+            if (kind == RelayNotice.Takedown)
+            {
+                var row = db.FindLive(shareId!);
+                shareOwner = row?.OwnerUserId;
+                wasLive = row != null;
+            }
+
+            var outcome = db.Accept(sig!, id!, kind, body, now, (c, tx) =>
+            {
+                switch (kind)
+                {
+                    case RelayNotice.RevokeUser:
+                        RelayDb.RecordRevokedUser(c, tx, userId!, id!, deleteShares, now);
+                        if (deleteShares) deleted = RelayDb.DeleteSharesOf(c, tx, userId!);
+                        break;
+                    case RelayNotice.RevokeDevice:
+                        RelayDb.RecordRevokedDevice(c, tx, userId!, deviceId!, now);
+                        break;
+                    case RelayNotice.Takedown:
+                        RelayDb.End(c, tx, shareId!, now, takenDown: true);
+                        break;
+                }
+            });
             switch (outcome)
             {
                 case RelayDb.NoticeOutcome.Replay:
@@ -95,10 +127,64 @@ namespace AccessibleTrader.Relay
                     await Reply(ctx, 200, "duplicate");
                     break;
                 default:
+                    switch (kind)
+                    {
+                        case RelayNotice.RevokeUser: after = () => rooms.UserRevoked(userId!, deleted); break;
+                        case RelayNotice.RevokeDevice: after = () => rooms.DeviceRevoked(userId!, deviceId!); break;
+                        case RelayNotice.Takedown: if (wasLive) after = () => rooms.Ended(shareId!, shareOwner, takenDown: true); break;
+                    }
+                    after?.Invoke();
                     log.LogInformation("Notice {Kind} recorded.", kind);
                     await Reply(ctx, 200, "recorded");
                     break;
             }
+        }
+
+        /// <summary>Set on a request whose signature was checked; the share endpoints refuse one without it.</summary>
+        public static readonly object VerifiedKey = new();
+
+        public static bool IsVerified(HttpContext ctx) => ctx.Items[VerifiedKey] is true;
+
+        /// <summary><c>shares/{id}</c> or <c>shares/{id}/follow</c>, with an id of the shape the relay makes.</summary>
+        public static bool IsShareRead(string kind)
+        {
+            if (!kind.StartsWith("shares/", StringComparison.Ordinal)) return false;
+            string rest = kind["shares/".Length..];
+            if (rest.EndsWith("/follow", StringComparison.Ordinal)) rest = rest[..^"/follow".Length];
+            return ShareRooms.IsShareId(rest);
+        }
+
+        private static bool ValidId(string? s) =>
+            s is { Length: > 0 and <= 64 } && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+        /// <summary>Reads the body of a notice of this kind. False when it is not the shape the kind needs.</summary>
+        private static bool TryParse(string kind, string body, out string? userId, out bool deleteShares, out string? deviceId, out string? shareId)
+        {
+            userId = null; deleteShares = false; deviceId = null; shareId = null;
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                var r = doc.RootElement;
+                if (r.ValueKind != JsonValueKind.Object) return false;
+                string? Str(string n) => r.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                switch (kind)
+                {
+                    case RelayNotice.RevokeUser:
+                        userId = Str("userId");
+                        if (!r.TryGetProperty("deleteShares", out var d) || d.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+                        deleteShares = d.GetBoolean();
+                        return ValidId(userId);
+                    case RelayNotice.RevokeDevice:
+                        userId = Str("userId"); deviceId = Str("deviceId");
+                        return ValidId(userId) && ValidId(deviceId);
+                    case RelayNotice.Takedown:
+                        shareId = Str("shareId");
+                        return ShareRooms.IsShareId(shareId);
+                    default:
+                        return false;
+                }
+            }
+            catch (JsonException) { return false; }
         }
 
         private static async Task<string?> ReadBody(HttpRequest req)

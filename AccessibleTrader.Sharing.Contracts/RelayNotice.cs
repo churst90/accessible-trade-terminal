@@ -37,11 +37,25 @@ namespace AccessibleTrader.Sharing.Contracts
         /// <summary>The kind for an account deleted: body <c>{"userId":"...","deleteShares":true}</c>.</summary>
         public const string RevokeUser = "revoke-user";
 
-        /// <summary>Every kind the relay accepts. Later slices add device sign-out and take-down here.</summary>
-        public static readonly IReadOnlyList<string> Kinds = [RevokeUser];
+        /// <summary>A device signed out: body <c>{"userId":"...","deviceId":"..."}</c>. Its sockets close and its tokens are refused.</summary>
+        public const string RevokeDevice = "revoke-device";
+
+        /// <summary>A share taken down by the site's admin: body <c>{"shareId":"..."}</c>. It is never live again.</summary>
+        public const string Takedown = "takedown";
+
+        /// <summary>Every kind the relay accepts as a POST.</summary>
+        public static readonly IReadOnlyList<string> Kinds = [RevokeUser, RevokeDevice, Takedown];
 
         /// <summary>How far the timestamp may be from the receiver's clock, either way.</summary>
         public static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
+
+        /// <summary>
+        /// A read of a share (<c>GET /internal/shares/{id}</c>, or the follow socket at
+        /// <c>/internal/shares/{id}/follow</c>) is signed the same way with an empty body and the path after
+        /// <c>/internal/</c> as its kind, so a signature for one path is no good for another. Each request
+        /// needs its own notice number (a counter will do): a signature is good once.
+        /// </summary>
+        public static string ShareReadKind(string shareId, bool follow) => "shares/" + shareId + (follow ? "/follow" : "");
 
         /// <summary>The largest body the receiver reads.</summary>
         public const int MaxBodyBytes = 4096;
