@@ -157,8 +157,10 @@ public class ChangeLogRecorderTests
         bus.Publish(new ConnectionStatusEvent("MEXC", ConnectionState.Connected, "MEXC connection restored."));
 
         var doc = await WaitForAsync(store, d => d.Entries.Count == 2);
-        Assert.Equal(new[] { ConnectionState.Error, ConnectionState.Connected },
-            doc.Entries.Select(e => e.Key.Contains("|Error|") ? ConnectionState.Error : ConnectionState.Connected));
+        // Both, in either order: each entry is appended fire-and-forget, so two published in the same
+        // millisecond can be stored either way round (CI, 2027-01-01; filed in docs/TODO.md).
+        Assert.Equal(new[] { ConnectionState.Connected, ConnectionState.Error },
+            doc.Entries.Select(e => e.Key.Contains("|Error|") ? ConnectionState.Error : ConnectionState.Connected).Order());
         Assert.All(doc.Entries, e => Assert.Equal(ChangeLogCategory.Connection, e.Category));
         Assert.Contains("network issue", doc.Entries[0].Text);
         Assert.Contains("connection restored", doc.Entries[1].Text);

@@ -27,6 +27,18 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+### Found while building the web chart library (2027-01-01)
+
+- **Zoom throws on a chart of fewer than ten bars** (demonstrated on `ViewportReducer` with the real
+  `ViewportNavigationService`: `Math.Clamp` is given a minimum, margin + 10, above its maximum, bars + margin). What the
+  app does with it is unverified: the zoom keys run through `InvokeOnMainThread`, so it may end the connection or be
+  swallowed. Try "-" or "=" on a new listing with a few bars before fixing. The web library keeps the view unchanged instead.
+- **Zoom in on a chart shorter than the view may leave one bar in view** (suspected, not checked by ear): with 60 bars,
+  four zoom-ins put the first visible bar at the newest one, and the next Left snaps back to the start.
+- **Change log entries published in the same moment can be stored in either order** (seen in CI: an error followed by
+  a reconnect came out reconnect first). Each entry is appended fire-and-forget. Whether the Changes list then reads them
+  in the wrong order is unverified.
+
 ### Desktop sharing (released in 2.23.0, not heard)
 
 What was built, with its caveats: CHANGES, 2.23.0. How it works: [DESKTOP_SHARING_DESIGN.md](DESKTOP_SHARING_DESIGN.md).

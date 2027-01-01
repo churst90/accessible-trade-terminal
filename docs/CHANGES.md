@@ -40,6 +40,12 @@ The same set, for a contributor:
   button and clicked it in two steps, and the render left over from opening the window could land in between, so the
   click hit a handler that was gone. Every find-and-click in that file now runs in one turn of the renderer, the
   way `StrategiesOutlineEditorTests.On` already did. 9 runs of the file green; a race cannot be made to fail on demand.
+- **Three more test races, not product changes** (CI on the 2.23.0 docs commit, 3 of 18138, in code that did not change):
+  the sign-in timeout test waited for the signed-out state, which is set a moment before the timeout is spoken, so it now
+  waits for the speech (removing the spoken timeout still turns it red); the change log reconnect test now accepts its
+  two entries in either order, since each is stored fire-and-forget (the order itself is filed in TODO); the Canute
+  refresh-key test now holds the key until the driver has read the keys once, instead of a fixed 30 ms. 5 runs of the
+  three classes green.
 - **ViewportReducer** (general, every chart, see "The website shows charts shared from the desktop app" below): the cursor and view keep their bar by its time when
   the front of the list moves.
 - Caveats that hold for all of it: nothing has been heard with a screen reader or seen in a browser; the Windows and Mac

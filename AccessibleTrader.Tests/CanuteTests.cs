@@ -392,7 +392,11 @@ namespace AccessibleTrader.Tests
             await rig.Driver.RenderViewportAsync(canvas, 0, 0);
             await WaitUntil(() => Matches(rig.Canute, canvas));
 
+            // Held until the driver has polled the keys at least once since the press: a fixed 30 ms
+            // was missed whenever the driver's loop stalled longer than that (CI, 2027-01-01).
+            int pollsBefore = rig.Canute.Received.Count(p => p.Command == CanuteProtocol.PressedKeys);
             rig.Canute.PressKeys(CanuteProtocol.KeyRefresh);
+            await WaitUntil(() => rig.Canute.Received.Count(p => p.Command == CanuteProtocol.PressedKeys) > pollsBefore);
             await Task.Delay(30);
             rig.Canute.ReleaseKeys();
             await WaitUntil(() => rig.Canute.Received.Any(p => p.Command == CanuteProtocol.ResetCells));

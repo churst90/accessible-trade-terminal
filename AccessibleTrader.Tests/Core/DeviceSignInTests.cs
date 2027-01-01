@@ -265,7 +265,10 @@ public sealed class DeviceSignInTests
 
         release.SetResult();
 
-        Assert.True(Wait(() => account.Phase == AccountPhase.SignedOut));
+        // The phase turns SignedOut inside EndFlow, a moment BEFORE Fail() sets the error and speaks,
+        // so wait for the speech, the last thing the timeout does (CI, 2027-01-01: said 0 times).
+        Assert.True(Wait(() => r.SaidCount(DeviceSignIn.MsgTimedOut) > 0));
+        Assert.Equal(AccountPhase.SignedOut, account.Phase);
         Assert.Equal(AccountError.TimedOut, account.ErrorKind);
         Assert.Equal(1, r.SaidCount(DeviceSignIn.MsgTimedOut));
         Assert.True(r.Listener.Disposed);
