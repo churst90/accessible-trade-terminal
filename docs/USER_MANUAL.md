@@ -6804,8 +6804,9 @@ any text editor.
 
 Two ways to put your chart in front of someone else, both on the website only and both for
 signed-in accounts. On the website the toolbar has a **Share chart** and a **Remote assistance**
-button, just before Settings; each does what its key does. The desktop apps have neither button, and
-their keys say "Sharing charts and remote assistance are on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
+button, just before Settings; each does what its key does. The desktop apps have the **Share chart**
+button and key too (see "Sharing from the desktop app" below), but not remote assistance: its keys
+say "Remote assistance is on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
 work, read only. On a read-only shared tab there is no toolbar at all, the Add indicator, Indicators and
 Drawings buttons are gone, and every key or menu that would change the chart says "Read only. This is
 Cody's chart." once, then a short "Read only." for ten seconds; the Object tree still opens to read. **Remote assistance** is one person helping another on their own chart tabs while
@@ -6820,6 +6821,28 @@ and the Share dialog says what it left out.
 **Before you start.** Both need a display name, which the other person hears: Settings (F12),
 General, **Your account**. Sharing also needs a confirmed email address. Without them you hear
 where to fix it, for example "Choose a display name first, on your account page."
+
+#### Sharing from the desktop app
+
+The desktop app shares the same way, with a few differences. You must be signed in under Settings
+(F12), Account; if you are not, pressing **Share this chart** says "Sharing needs an account. Sign in
+under Settings, then Account." and nothing else happens. If the sharing service cannot be reached you
+hear "Sharing is unavailable right now."
+
+- **What to include.** Before the **Share this chart** button there is a group, **What to include**,
+  with two checkboxes: **Include custom indicators** (on) and **Include My Data** (off). Changing
+  one says once how many things need checking, for example "2 things to check." or "Nothing to check."
+- **Check before you share.** If anything needs your say-so (for example a market whose provider does
+  not allow public display, or your own scripts), pressing **Share this chart** opens a second step
+  first. Focus lands on its heading, and one line says how many things to check and the first three.
+  **Cancel** is first in the Tab order and goes back; **Share anyway** shares. Escape goes back
+  first, then closes. If the chart cannot be shared at all, the dialog says why and offers only Close.
+- **When it works** you hear "Shared. The link is selected."
+- **If the connection drops** while a chart is shared you hear "Sharing paused, reconnecting." once;
+  the chart is sent again when it is back, and you hear "Sharing resumed." once. The link keeps
+  showing the last chart meanwhile.
+- The dialog does not show how many people are watching, and the update log, Copy to my charts and
+  Report are on the website for now.
 
 #### Sharing a chart (Ctrl+Alt+Shift+S)
 

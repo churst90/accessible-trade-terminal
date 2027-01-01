@@ -27,6 +27,14 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
+### Desktop sharing (slice S10 built 2026-12-31; S11, S12 and a listening pass left)
+
+- S10 is built: the desktop Share chart button, **What to include**, the **Check before you share** step and the relay client (status lines, reconnect, change budget). It runs against the relay in tests only; the relay is not deployed and the MAUI head build has not been tried.
+- **S11**, the viewer: following a share from the desktop app. **S12**: whatever the plan files after it.
+- **The real screen reader pass** on the warn step, the options and the three status lines (each is said once; heard by nobody yet).
+- The desktop dialog shows no viewer count (the relay does not report one yet), and the update log, Copy to my charts and Report still say "on the website for now".
+- Options (custom indicators, My Data) are not remembered across a restart.
+
 ### Not heard yet (all built and tested; Cody has not tried them with a screen reader)
 
 - **Unreleased**: the toolbar's **Share chart** and **Remote assistance** buttons (website), and the indicator

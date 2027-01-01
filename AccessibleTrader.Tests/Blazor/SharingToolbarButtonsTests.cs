@@ -26,6 +26,22 @@ public sealed class SharingToolbarButtonsTests
     private const string Share = "button[aria-label='Share chart']";
     private const string Remote = "button[aria-label='Remote assistance']";
 
+    /// <summary>The website's: sharing and remote assistance both exist.</summary>
+    private static ILinkedCharts Website()
+    {
+        var linked = Substitute.For<ILinkedCharts>();
+        linked.CanRemoteAssist.Returns(true);
+        return linked;
+    }
+
+    /// <summary>The desktop app's: sharing through the sharing service, no remote assistance.</summary>
+    private static ILinkedCharts Desktop()
+    {
+        var linked = Substitute.For<ILinkedCharts>();
+        linked.CanRemoteAssist.Returns(false);
+        return linked;
+    }
+
     private static BlazorTestHarness Harness(TabLink? link, ILinkedCharts? linked)
     {
         var h = new BlazorTestHarness();
@@ -46,7 +62,7 @@ public sealed class SharingToolbarButtonsTests
     [Fact]
     public void On_the_website_both_buttons_are_on_the_toolbar_and_run_the_same_thing_as_the_keys()
     {
-        var linked = Substitute.For<ILinkedCharts>();
+        var linked = Website();
         using var h = Harness(null, linked);
         var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
 
@@ -57,7 +73,32 @@ public sealed class SharingToolbarButtonsTests
     }
 
     [Fact]
-    public void The_desktop_app_has_neither_button()
+    public void The_desktop_app_shows_Share_chart_and_hides_Remote_assistance()
+    {
+        var linked = Desktop();
+        using var h = Harness(null, linked);
+        var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
+
+        cut.Find(Share).Click();
+        linked.Received(1).Share();
+        Assert.Empty(cut.FindAll(Remote));
+    }
+
+    [Fact]
+    public void The_group_is_gone_when_neither_button_shows()
+    {
+        // A helper's remote tab on a build with no remote assistance: Share chart is not allowed there
+        // and Remote assistance does not exist, so no empty group is left in the tab order.
+        using var h = Harness(new TabLink(TabLinkRole.RemoteHelper, "sess1", "Sam"), Desktop());
+        var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
+
+        Assert.Empty(cut.FindAll(Share));
+        Assert.Empty(cut.FindAll(Remote));
+        Assert.DoesNotContain(cut.FindAll("div.toolbar-group"), g => g.QuerySelector("button[aria-label='Share chart'], button[aria-label='Remote assistance']") != null);
+    }
+
+    [Fact]
+    public void The_desktop_app_has_neither_button_without_the_sharing_service()
     {
         using var h = Harness(null, null);
         var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
@@ -70,7 +111,7 @@ public sealed class SharingToolbarButtonsTests
     [Fact]
     public void A_helpers_remote_tab_keeps_Remote_assistance_and_drops_Share_chart()
     {
-        using var h = Harness(new TabLink(TabLinkRole.RemoteHelper, "sess1", "Sam"), Substitute.For<ILinkedCharts>());
+        using var h = Harness(new TabLink(TabLinkRole.RemoteHelper, "sess1", "Sam"), Website());
         var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
 
         Assert.Empty(cut.FindAll(Share));
@@ -80,7 +121,7 @@ public sealed class SharingToolbarButtonsTests
     [Fact]
     public void They_sit_together_just_before_Settings_and_Help_Share_first()
     {
-        using var h = Harness(null, Substitute.For<ILinkedCharts>());
+        using var h = Harness(null, Website());
         var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
 
         var names = cut.FindAll("nav.toolbar button")
@@ -97,7 +138,7 @@ public sealed class SharingToolbarButtonsTests
     [InlineData(Remote, SystemCommand.RemoteAssist)]
     public void Each_tooltip_says_its_key_in_words(string selector, SystemCommand command)
     {
-        using var h = Harness(null, Substitute.For<ILinkedCharts>());
+        using var h = Harness(null, Website());
         var cut = h.Ctx.RenderComponent<Cmp.Toolbar>();
 
         var s = new AccessibleTrader.Core.Services.ShortcutManager(new TempPaths()).CurrentProfile.Shortcuts

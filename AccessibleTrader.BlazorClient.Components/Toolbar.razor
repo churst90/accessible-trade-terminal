@@ -231,13 +231,14 @@
             </div>
         }
 
-        @* ── People: sharing this chart and remote assistance (website only) ──
+        @* ── People: sharing this chart, and remote assistance where it exists ──
            Cody, 2026-12-31: "without seeing a button no one will know how to share a chart".
-           Shown only where the sharing service exists (the website); the desktop app has the
-           keys, which say these are on the website only. Each sits in the tab's Allows check,
-           so a helper's remote tab has no Share chart. *@
+           Share chart shows wherever sharing exists (the website, and the desktop app through the
+           sharing service). Remote assistance shows only where the app can do it (the website:
+           CanRemoteAssist), so the desktop has no dead button. The group is hidden when neither
+           shows. Each sits in the tab's Allows check, so a helper's remote tab has no Share chart. *@
         @if (_linkedCharts is { } linked
-             && (Allows(SystemCommand.ShareChart) || Allows(SystemCommand.RemoteAssist)))
+             && (Allows(SystemCommand.ShareChart) || (linked.CanRemoteAssist && Allows(SystemCommand.RemoteAssist))))
         {
             <div class="toolbar-group">
                 @if (Allows(SystemCommand.ShareChart))
@@ -246,7 +247,7 @@
                                   Tooltip="Share this chart, Control plus Alt plus Shift plus S"
                                   OnClick="() => linked.Share()" />
                 }
-                @if (Allows(SystemCommand.RemoteAssist))
+                @if (linked.CanRemoteAssist && Allows(SystemCommand.RemoteAssist))
                 {
                 <ToolbarIconButton Icon="remote-assist" Label="Remote assistance" Variant="neutral"
                                   Tooltip="Open remote assistance, Control plus Alt plus R"

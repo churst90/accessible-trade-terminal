@@ -245,7 +245,7 @@ window.accessibleTrader = {
      * was, not to the chart (CommandDispatcher leaves these to this; ModalStack.ReturnsFocusItself
      * names the same ones).
      */
-    _returnsFocusItself: ['Update available', 'ReportSharedChart'],
+    _returnsFocusItself: ['Update available', 'ReportSharedChart', 'Share'],
 
     /** Back to the element that had focus when the dialog opened, or to the chart if it is gone. */
     _returnFocusToPage: function (removed) {

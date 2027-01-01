@@ -157,6 +157,20 @@ namespace AccessibleTrader.Tests
         }
 
         [Fact]
+        public void ChartFocus_IsNotRequested_WhenShareClosesLast()
+        {
+            // Opened from the toolbar's Share chart button or the key; closing goes back to where it
+            // was opened from (keyboard.js), not to the chart. On the website too.
+            var (_, bus, _) = BuildDispatcher();
+            var focusRequests = new List<RequestChartFocusEvent>();
+            bus.Subscribe<RequestChartFocusEvent>(focusRequests.Add);
+
+            bus.Publish(new ModalStateChangedEvent(true, "Share"));
+            bus.Publish(new ModalStateChangedEvent(false, "Share"));
+            Assert.Empty(focusRequests);
+        }
+
+        [Fact]
         public void The_dialogs_that_return_focus_themselves_are_the_same_in_keyboard_js()
         {
             string js = File.ReadAllText(Path.Combine(RepoPaths.RepoRoot(), "AccessibleTrader.BlazorClient.Components",

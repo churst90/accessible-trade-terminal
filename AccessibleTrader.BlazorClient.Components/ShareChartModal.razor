@@ -1,5 +1,5 @@
 @*
-    Share this chart (website only; docs/SHARED_CHARTS_DESIGN.md, piece 5, rules 1, 2, 6 and 9).
+    Share this chart (docs/SHARED_CHARTS_DESIGN.md, piece 5, rules 1, 2, 6 and 9).
 
     The Share key opens this dialog; it never shares by itself. A tab not yet shared opens on a
     focused "Share this chart" button, so a stray key press while arrowing can never make a chart
@@ -7,7 +7,12 @@
     works straight away. Stop sharing and New link ask first, in place: the heading and the buttons
     change, Cancel is first and focused, Escape cancels and a second Escape closes.
 
-    The download has no ILinkedChartsPanel, and this dialog never opens there.
+    The desktop app's panel (HasShareOptions) adds two things the website does not have. "What to include"
+    on the first step, with a summary line that is re-worked when a box changes (one spoken line after a
+    short pause, never one per press). And a second step, "Check before you share", reached only when the
+    check found something the person must confirm: the heading gets focus (not Cancel, so the reasons are
+    heard first), Cancel is the first button, "Share anyway" the second. Nothing in this dialog is an
+    aria-live region; what is spoken goes through the app's speech.
 *@
 @inherits ModalBase
 @using AccessibleTrader.Core.Models
@@ -45,6 +50,22 @@
                     <button type="button" @onclick="NewLinkAsync">Make a new link</button>
                 </div>
             }
+            else if (_confirm == Confirm.Warn && _check is { } warn)
+            {
+                <h2 id="share-title" tabindex="-1">Check before you share</h2>
+                <p id="share-about">Anyone with the link will see this chart. Please check these first.</p>
+                <ul id="share-reasons" aria-label="Things to check">
+                    @foreach (var reason in warn.Reasons.Where(r => r.NeedsConfirmation))
+                    {
+                        <li>@reason.Text</li>
+                    }
+                </ul>
+                @Notes(warn)
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button type="button" id="share-confirm-cancel" aria-label="Cancel and go back" @onclick="CancelConfirm">Cancel</button>
+                    <button type="button" id="share-anyway" @onclick="ShareAnywayAsync">Share anyway</button>
+                </div>
+            }
             else if (share == null)
             {
                 <h2 id="share-title" tabindex="-1">Share this chart</h2>
@@ -52,14 +73,39 @@
                     Anyone with the link can watch @panel.FrontLabel as you change it. They cannot change it.
                     Your orders, accounts, keys and alerts are never shared.
                 </p>
-                @LeftOut(panel.FrontLeftOut)
+                @if (_check != null)
+                {
+                    <fieldset>
+                        <legend>What to include</legend>
+                        <label><input type="checkbox" id="share-opt-custom" checked="@_options.IncludeCustomIndicators"
+                                      @onchange="OnCustomChanged" /> Include custom indicators</label>
+                        <label><input type="checkbox" id="share-opt-mydata" checked="@_options.IncludeMyData"
+                                      @onchange="OnMyDataChanged" /> Include My Data</label>
+                    </fieldset>
+                    @if (_check.Blocked)
+                    {
+                        <p id="share-blocked" role="alert">@_check.Reasons[0].Text</p>
+                    }
+                    else
+                    {
+                        <p id="share-summary">@Summary(_check)</p>
+                    }
+                    @Notes(_check)
+                }
+                else
+                {
+                    @LeftOut(panel.FrontLeftOut)
+                }
                 @if (_problem != null)
                 {
                     <p id="share-problem">@_problem</p>
                 }
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
-                    <button type="button" id="share-start" class="primary" @onclick="StartAsync">Share this chart</button>
-                    <button type="button" aria-label="Close share dialog" @onclick="CloseModal">Close</button>
+                    @if (_check is not { Blocked: true })
+                    {
+                        <button type="button" id="share-start" class="primary" @onclick="StartAsync">Share this chart</button>
+                    }
+                    <button type="button" id="share-close" aria-label="Close share dialog" @onclick="CloseModal">Close</button>
                 </div>
                 <p style="margin:12px 0 0; color:var(--text-muted); font-size:0.9em;">Ctrl+Alt+Shift+S opens this dialog. On a Mac with VoiceOver, type SHARE in the Go bar.</p>
             }
@@ -76,7 +122,14 @@
                     Last changed <time datetime="@LinkedTime.Machine(share.ChangedAt)">@LinkedTime.Said(share.ChangedAt, _now)</time>.
                     @Watching(share.Viewers)
                 </p>
-                @LeftOut(share.LeftOut)
+                @if (panel.HasShareOptions)
+                {
+                    @NoteList(share.LeftOut)
+                }
+                else
+                {
+                    @LeftOut(share.LeftOut)
+                }
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
                     <button type="button" id="share-new" @onclick="() => AskAsync(Confirm.NewLink)">New link</button>
                     <button type="button" id="share-stop" @onclick="() => AskAsync(Confirm.Stop)">Stop sharing</button>
@@ -89,7 +142,14 @@
 }
 
 @code {
-    private enum Confirm { None, Stop, NewLink }
+    private enum Confirm { None, Stop, NewLink, Warn }
+
+    /// <summary>The pause after the last change to "What to include" before the result is spoken.</summary>
+    protected virtual TimeSpan OptionsPause => TimeSpan.FromMilliseconds(250);
+
+    private ShareOptions _options = new();
+    private ShareCheckResult? _check;
+    private CancellationTokenSource? _pause;
 
     private Confirm _confirm;
     private DateTimeOffset _now;   // fixed while the dialog is open, so text does not change under the reader
@@ -122,7 +182,17 @@
         _confirm = Confirm.None;
         _problem = null;
         _now = DateTimeOffset.UtcNow;
+        CancelPause();
+        _options = new ShareOptions();
+        _check = Panel is { HasShareOptions: true, FrontShare: null } p ? p.CheckShare(_options) : null;
         await ShowModalAsync("share-title");
+        if (_check is { Blocked: true })
+        {
+            // Nothing can be pressed to share, so the heading is the place to start, and the reason is heard once.
+            await FocusAsync("share-title");
+            Say(_check.Reasons[0].Text);
+            return;
+        }
         await FocusFirstAsync();
     }
 
@@ -148,16 +218,100 @@
     private async Task StartAsync()
     {
         if (Panel is not { } panel) return;
-        _problem = await panel.StartSharingAsync();
+        if (panel.HasShareOptions)
+        {
+            // Signed out, the sharing service down, or a chart that cannot be shared: each is said by the
+            // panel itself, so it is shown here and not said a second time.
+            var prepared = await panel.PrepareShareAsync(_options);
+            if (prepared.Problem != null)
+            {
+                _problem = prepared.Problem;
+                await FocusAsync("share-start");
+                return;
+            }
+            _check = prepared.Check;
+            if (_check is { Blocked: true })
+            {
+                Say(_check.Reasons[0].Text);
+                await FocusAsync("share-title");
+                return;
+            }
+            if (_check is { NeedsConfirmation: true })
+            {
+                _askedBy = "share-start";
+                _confirm = Confirm.Warn;
+                await FocusAsync("share-title");
+                Say(WarnLine(_check));
+                return;
+            }
+        }
+        await ShareNowAsync(panel);
+    }
+
+    private async Task ShareAnywayAsync()
+    {
+        if (Panel is not { } panel) return;
+        _confirm = Confirm.None;
+        await ShareNowAsync(panel);
+    }
+
+    private async Task ShareNowAsync(ILinkedChartsPanel panel)
+    {
+        _problem = panel.HasShareOptions ? await panel.StartSharingAsync(_options) : await panel.StartSharingAsync();
         if (_problem != null)
         {
-            Say(_problem);
+            if (!panel.HasShareOptions) Say(_problem);
             await FocusAsync("share-start");
             return;
         }
         _now = DateTimeOffset.UtcNow;
         Say("Shared. The link is selected.");
         await FocusLinkAsync();
+    }
+
+    // ── What to include ────────────────────────────────────────────────────────
+
+    private Task OnCustomChanged(ChangeEventArgs e) =>
+        OptionsChanged(_options with { IncludeCustomIndicators = e.Value is true });
+
+    private Task OnMyDataChanged(ChangeEventArgs e) =>
+        OptionsChanged(_options with { IncludeMyData = e.Value is true });
+
+    /// <summary>The boxes changed: the summary follows at once, the spoken result once after a pause. Focus stays where it is.</summary>
+    private async Task OptionsChanged(ShareOptions options)
+    {
+        _options = options;
+        if (Panel is { HasShareOptions: true } panel) _check = panel.CheckShare(_options);
+        CancelPause();
+        var cts = _pause = new CancellationTokenSource();
+        try { await Task.Delay(OptionsPause, cts.Token); }
+        catch (OperationCanceledException) { return; }
+        if (_isVisible && _check != null && !cts.IsCancellationRequested)
+            Say(_check.Blocked ? _check.Reasons[0].Text : Summary(_check), interrupt: true);
+    }
+
+    private void CancelPause()
+    {
+        try { _pause?.Cancel(); } catch (ObjectDisposedException) { }
+        _pause = null;
+    }
+
+    private static string Summary(ShareCheckResult check) => check.Reasons.Count(r => r.NeedsConfirmation) switch
+    {
+        0 => "Nothing to check.",
+        1 => "1 thing to check.",
+        var n => $"{n} things to check.",
+    };
+
+    /// <summary>The one line said on entering the warning: the count, up to three reasons, then how many more are on screen.</summary>
+    private static string WarnLine(ShareCheckResult check)
+    {
+        var reasons = check.Reasons.Where(r => r.NeedsConfirmation).ToList();
+        string head = reasons.Count == 1 ? "1 thing to check." : $"{reasons.Count} things to check.";
+        var line = new System.Text.StringBuilder(head);
+        foreach (var r in reasons.Take(3)) line.Append(' ').Append(r.SpokenText);
+        if (reasons.Count > 3) line.Append(" and ").Append(reasons.Count - 3).Append(" more in the dialog.");
+        return line.ToString();
     }
 
     private async Task AskAsync(Confirm which)
@@ -189,7 +343,7 @@
         var why = await panel.NewLinkAsync();
         if (why != null)
         {
-            Say(why);
+            if (!panel.HasShareOptions) Say(why);
             await FocusFirstAsync();
             return;
         }
@@ -220,6 +374,7 @@
     // Escape on a confirm is its Cancel; a second Escape closes the dialog.
     protected override void OnCloseRequested()
     {
+        CancelPause();
         if (_confirm != Confirm.None)
         {
             _ = CancelConfirm();
@@ -229,21 +384,35 @@
     }
 
     // Each message is said once, by the app's speech, on the channel neither mute key silences.
-    private void Say(string message) =>
-        EventBus.Publish(new AnnouncementEvent(message, Interrupt: false, Channel: SpeechChannel.Interface));
+    private void Say(string message, bool interrupt = false) =>
+        EventBus.Publish(new AnnouncementEvent(message, Interrupt: interrupt, Channel: SpeechChannel.Interface));
 
     private static string Watching(int viewers) => viewers switch
     {
+        < 0 => "",   // not known (the desktop app is not told who is watching)
         0 => "Nobody is watching now.",
         1 => "1 person is watching now.",
         _ => $"{viewers} people are watching now.",
     };
+
+    /// <summary>What was left out or changed, as plain notes that need no answer.</summary>
+    private static RenderFragment? Notes(ShareCheckResult check) =>
+        NoteList(check.Reasons.Where(r => !r.NeedsConfirmation).Select(r => r.Text).ToList());
+
+    private static RenderFragment? NoteList(IReadOnlyList<string> notes) => notes.Count == 0 ? null :
+        @<ul id="share-notes" aria-label="Left out">
+            @foreach (var note in notes)
+            {
+                <li>@note</li>
+            }
+        </ul>;
 
     private static RenderFragment? LeftOut(IReadOnlyList<string> leftOut) => leftOut.Count == 0 ? null :
         @<p>Left out: @string.Join(", ", leftOut) (scripts are not shared).</p>;
 
     public override void Dispose()
     {
+        CancelPause();
         _changedSub?.Dispose();
         base.Dispose();
     }

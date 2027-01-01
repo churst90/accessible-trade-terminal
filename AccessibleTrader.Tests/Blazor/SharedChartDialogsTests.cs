@@ -76,6 +76,7 @@ internal sealed class FakeLinkedCharts : ILinkedCharts
 {
     public int Copies { get; private set; }
     public int Reports { get; private set; }
+    public bool CanRemoteAssist => true;
     public void RemoteAssist() { }
     public void RemoteSwitch() { }
     public void Share() { }

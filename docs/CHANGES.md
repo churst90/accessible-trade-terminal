@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Share chart works from the desktop app, with a check before anything goes public (not heard)
+
+- **Share chart** is now on the desktop toolbar and key (Ctrl+Alt+Shift+S), with **What to include** (custom indicators, My Data) before the Share button. Remote assistance stays website-only, and its toolbar button is not shown on the desktop.
+- If anything needs checking (your own scripts, My Data, a market whose provider does not allow public display), **Share this chart** opens a **Check before you share** step. Focus is on its heading, one line says how many things to check and the first three, **Cancel** comes first and **Share anyway** second. A chart that cannot be shared says why and offers only Close.
+- Not signed in: "Sharing needs an account. Sign in under Settings, then Account." Service unreachable: "Sharing is unavailable right now." While a chart is shared: "Sharing paused, reconnecting." once per outage and "Sharing resumed." once after it. The chart is sent again on reconnect.
+- The Share dialog now returns focus to where you opened it, on the website too (it used to land on the chart).
+- Caveats: not yet heard with a screen reader. The sharing service is not deployed, so desktop sharing does not work for users until a release. The desktop dialog does not yet show how many people are watching; the update log, Copy to my charts and Report are on the website for now.
+
 ### Settings has an Account tab for signing in to your accessibletrader.com account (not heard)
 
 - **Settings, Account** lets the desktop app sign in to your accessibletrader.com account, in your browser (Sign in) or with a short code you type on the website (Sign in with a code). Sign out is on the same tab.
