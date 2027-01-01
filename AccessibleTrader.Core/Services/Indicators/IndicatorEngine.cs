@@ -21,6 +21,14 @@ namespace AccessibleTrader.Core.Services.Indicators
         bool IsBuiltIn(string indicatorCode) => false;
 
         /// <summary>
+        /// Where an indicator came from, for a share: the app's own, a Pine script, a C# script, a
+        /// plugin's, or the person's own data. The default says plugin (the cautious answer: it is
+        /// warned about), so an engine that cannot tell never calls something built in.
+        /// </summary>
+        Sharing.IndicatorOrigin OriginOf(string indicatorCode) =>
+            IsBuiltIn(indicatorCode) ? Sharing.IndicatorOrigin.BuiltIn : Sharing.IndicatorOrigin.Plugin;
+
+        /// <summary>
         /// Full calculation that also surfaces dynamic zone bands written by the provider via
         /// <see cref="IIndicatorResultBuffer.WriteZoneBands"/>. The second element of the tuple is
         /// empty when the provider wrote no zone bands (most providers).
@@ -69,6 +77,18 @@ namespace AccessibleTrader.Core.Services.Indicators
                     and not MyDataSeriesProvider
                     and not MyDataEventsProvider
                 && p.GetIndicators().Any(m => m.Code.Equals(indicatorCode, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        public Sharing.IndicatorOrigin OriginOf(string indicatorCode)
+        {
+            if (string.IsNullOrEmpty(indicatorCode)) return Sharing.IndicatorOrigin.Plugin;
+            if (indicatorCode.StartsWith(PineScript.Host.PineIndicatorProvider.CodePrefix, StringComparison.OrdinalIgnoreCase))
+                return Sharing.IndicatorOrigin.Pine;
+            if (indicatorCode.StartsWith("MYDATA_", StringComparison.OrdinalIgnoreCase))
+                return Sharing.IndicatorOrigin.MyData;
+            if (_customRegistry.TryGet(indicatorCode, out _)) return Sharing.IndicatorOrigin.CSharp;
+            if (_runtimeIndicators != null && _runtimeIndicators.TryGet(indicatorCode, out _)) return Sharing.IndicatorOrigin.Plugin;
+            return IsBuiltIn(indicatorCode) ? Sharing.IndicatorOrigin.BuiltIn : Sharing.IndicatorOrigin.Plugin;
         }
 
         public async Task<Dictionary<string, double[]>> CalculateAsync(string code, IReadOnlyList<Ohlcv> data, Dictionary<string, object> parameters, CancellationToken ct)
