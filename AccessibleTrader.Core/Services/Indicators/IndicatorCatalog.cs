@@ -18,7 +18,7 @@ namespace AccessibleTrader.Core.Services.Indicators
         public static IReadOnlyList<IndicatorMetadata> Available(
             IIndicatorService indicators, DemoPolicy demo)
             => indicators.GetAvailableIndicators()
-                .Where(i => !i.IsDeprecated)
+                .Where(i => !i.IsDeprecated && !Sharing.Feed.SharedFeedSeriesProvider.IsFeedCode(i.Code))
                 .ToList();
 
         /// <summary>

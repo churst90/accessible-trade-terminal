@@ -29,10 +29,16 @@ namespace AccessibleTrader.Core.Services.Sharing
         private readonly IMarketOrchestrator _orchestrator;
         private readonly IIndicatorEngine _engine;
         private readonly IEventBus _bus;
+        private readonly Feed.ISharedFeedStore? _feed;
+        // The version of each followed desktop share this applier last drew, so a chart is loaded
+        // again when the owner's bars changed and left alone when nothing did.
+        private readonly Dictionary<string, long> _drawn = new(StringComparer.Ordinal);
 
         public LinkedTabApplier(IWorkspaceStore store, IWorkspaceInitializer initializer,
-            IMarketOrchestrator orchestrator, IIndicatorEngine engine, IEventBus bus)
+            IMarketOrchestrator orchestrator, IIndicatorEngine engine, IEventBus bus,
+            Feed.ISharedFeedStore? feed = null)
         {
+            _feed = feed;
             _store = store;
             _initializer = initializer;
             _orchestrator = orchestrator;
@@ -60,6 +66,20 @@ namespace AccessibleTrader.Core.Services.Sharing
         {
             if (!LinkedTabForm.TryRead(json, out var form, out var why))
                 return new(false, Array.Empty<string>(), why);
+            // A desktop share's series are its owner's values, held in the feed store; they are not
+            // built from an indicator here, so they do not go through the list below.
+            var feedSeries = new List<SeriesConfig>();
+            long feedVersion = -1;
+            if (Core.Services.DemoPolicy.IsSharedFeed(form.Provider))
+            {
+                if (_feed == null || !_feed.TryGet(form.Symbol, out var entry))
+                    return new(false, Array.Empty<string>(), "That shared chart is not available here.");
+                feedVersion = entry.Version;
+                string mine = Feed.SharedFeedSeriesProvider.Prefix + form.Symbol + "~";
+                feedSeries = (form.Series ?? new())
+                    .Where(x => x.IndicatorCode.StartsWith(mine, StringComparison.Ordinal)).ToList();
+                form.Series = (form.Series ?? new()).Where(x => !feedSeries.Contains(x)).ToList();
+            }
             // This side's own list decides what it will build, whatever the sender's said.
             form = LinkedTabForm.KeepCrossing(form, _engine.IsBuiltIn, out _);
 
@@ -73,7 +93,9 @@ namespace AccessibleTrader.Core.Services.Sharing
                 bool otherChart = !string.Equals(id.Provider, form.Provider, StringComparison.OrdinalIgnoreCase)
                                   || !string.Equals(id.Symbol, form.Symbol, StringComparison.OrdinalIgnoreCase)
                                   || !string.Equals(id.Timeframe, form.Timeframe, StringComparison.Ordinal);
-                if (otherChart)
+                bool reload = otherChart
+                    || (feedVersion >= 0 && (!_drawn.TryGetValue(form.Symbol, out var was) || was != feedVersion));
+                if (reload)
                 {
                     MarketType? market = Enum.TryParse<MarketType>(MarketKey.Category(form.Market), ignoreCase: true, out var m)
                         ? m : null;
@@ -86,7 +108,23 @@ namespace AccessibleTrader.Core.Services.Sharing
                             $"Could not open {form.Symbol} on {form.Provider} here.");
                 }
 
-                foreach (var seriesId in _initializer.ApplyLinkedForm(form))
+                if (feedVersion >= 0)
+                {
+                    // The chart's own series (candles, volume, price) as the load left them, then the
+                    // owner's series after them.
+                    var core = WorkspaceLibraryService.CreateTabConfig(_store.State).Series
+                        .Where(x => SeriesManagementService.IsCoreCode(x.IndicatorCode)
+                                    || x.Id is CoreSeriesIds.VolumeProfile or CoreSeriesIds.MarketProfile).ToList();
+                    form.Series = core.Concat(form.Series ?? new()).Concat(feedSeries).ToList();
+                    _drawn[form.Symbol] = feedVersion;
+                }
+
+                var fresh = _initializer.ApplyLinkedForm(form).ToList();
+                // A series that is the same as before keeps its old numbers unless told otherwise;
+                // the owner's numbers may have changed under the same name.
+                if (feedVersion >= 0)
+                    foreach (var f in feedSeries) if (!fresh.Contains(f.Id)) fresh.Add(f.Id);
+                foreach (var seriesId in fresh)
                     _bus.Publish(new IndicatorUpdatedEvent(seriesId));
             }
             finally

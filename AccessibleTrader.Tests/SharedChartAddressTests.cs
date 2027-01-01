@@ -30,6 +30,16 @@ public class SharedChartAddressTests
         Assert.Equal(link, SharedChartAddress.Read(path));
 
     [Fact]
+    public void A_24_character_id_is_the_relays_and_a_22_character_one_is_not()
+    {
+        Assert.True(SharedChartAddress.IsRelayId(new string('a', 24)));
+        Assert.False(SharedChartAddress.IsRelayId(new string('a', 22)));
+        Assert.False(SharedChartAddress.IsRelayId(new string('a', 25)));
+        Assert.False(SharedChartAddress.IsRelayId(new string('a', 23) + "!"));
+        Assert.False(SharedChartAddress.IsRelayId(null));
+    }
+
+    [Fact]
     public void A_link_longer_than_the_limit_is_not_one() =>
         Assert.Null(SharedChartAddress.Read("s/" + new string('a', SharedChartAddress.MaxLength + 1)));
 

@@ -157,14 +157,20 @@ namespace AccessibleTrader.Core.Services
         private IReadOnlyList<string> MarketWhitelist => HostedMarkets;
 
         public bool IsProviderAllowed(string provider) =>
-            !RestrictsData || ProviderWhitelist.Contains(provider, StringComparer.OrdinalIgnoreCase);
+            !RestrictsData || ProviderWhitelist.Contains(provider, StringComparer.OrdinalIgnoreCase)
+            || IsSharedFeed(provider);
+
+        /// <summary>The provider a shared chart from the desktop app is opened through. It can be
+        /// loaded by a link but is never listed: there is nothing in it to pick.</summary>
+        public static bool IsSharedFeed(string? provider) =>
+            string.Equals(provider, Sharing.Feed.SharedFeedProvider.ProviderName, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Intersect the discovered provider list with the whitelist.
         /// Call from MarketOrchestrator.RefreshProvidersAsync.</summary>
         public IReadOnlyList<string> FilterProviders(IReadOnlyList<string> providers)
         {
             if (!RestrictsData) return providers;
-            return providers.Where(IsProviderAllowed).ToList();
+            return providers.Where(p => IsProviderAllowed(p) && !IsSharedFeed(p)).ToList();
         }
 
         /// <summary>Intersect the discovered market list with the whitelist.

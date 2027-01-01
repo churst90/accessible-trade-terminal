@@ -25,6 +25,12 @@ public static class SharedChartAddress
         return IsId(id) ? id : null;
     }
 
+    /// <summary>The length of a relay share's id (the desktop app's shares). The website's own are 22.</summary>
+    public const int RelayIdLength = 24;
+
+    /// <summary>True for an id the relay issued: a well-formed id of exactly <see cref="RelayIdLength"/> characters.</summary>
+    public static bool IsRelayId(string? id) => id != null && id.Length == RelayIdLength && IsId(id);
+
     /// <summary>A share id as links carry them: 1 to <see cref="MaxLength"/> letters, digits, '-' or '_'.</summary>
     public static bool IsId(string? id)
     {

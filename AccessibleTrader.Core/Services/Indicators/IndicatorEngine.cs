@@ -76,6 +76,7 @@ namespace AccessibleTrader.Core.Services.Indicators
                     and not CSharpIndicatorProvider
                     and not MyDataSeriesProvider
                     and not MyDataEventsProvider
+                    and not Sharing.Feed.SharedFeedSeriesProvider
                 && p.GetIndicators().Any(m => m.Code.Equals(indicatorCode, StringComparison.OrdinalIgnoreCase)));
         }
 

@@ -13,7 +13,7 @@ public sealed record LinkedSharePanel(string Link, DateTimeOffset ChangedAt, int
 /// <summary>The outcome of <see cref="ILinkedChartsPanel.PrepareShareAsync"/>: a sentence that stopped it, or the check to act on.</summary>
 public sealed record SharePrepared(string? Problem, ShareCheckResult? Check);
 
-public sealed record LinkedFollowPanel(string OwnerName, DateTimeOffset ChangedAt);
+public sealed record LinkedFollowPanel(string OwnerName, DateTimeOffset ChangedAt, bool OwnerOffline = false);
 
 /// <summary>What opening a shared chart's link did, and the sentence to say about it.</summary>
 /// <param name="Opened">True when a read-only tab follows it now (or one already did).</param>
