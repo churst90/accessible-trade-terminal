@@ -26,6 +26,12 @@ public class StrategiesWindowReviewFixTests
     private static StrategiesModalTests.StubCoordinator Coord(StrategiesOutlineEditorTests.Rig r) =>
         (StrategiesModalTests.StubCoordinator)r.Ctx.Services.GetRequiredService<IStrategyModalCoordinator>();
 
+    // Find and click in one dispatcher turn (StrategiesOutlineEditorTests.On): the render after the
+    // saved-list click in Open() awaits a focus move and can land between a Find and its Click
+    // ("no event handler with ID '52'", M5 on CI, 2027-01-01).
+    private static void FindAndClick(StrategiesOutlineEditorTests.Rig r, string selector) =>
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find(selector).Click());
+
     private static ActiveStrategy Running(string instance, string id, string name)
     {
         var s = Substitute.For<ITradingStrategy>();
@@ -45,7 +51,7 @@ public class StrategiesWindowReviewFixTests
         Key(r, "#outline-list-Properties", "Enter");
         Assert.NotEmpty(r.Cut.FindAll("#outline-form"));
 
-        r.Cut.Find("#outline-f-equity").KeyDown(new KeyboardEventArgs { Key = "z", CtrlKey = true });
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-equity").KeyDown(new KeyboardEventArgs { Key = "z", CtrlKey = true }));
 
         Assert.NotEmpty(r.Cut.FindAll("#outline-form"));                       // the form is still open
         Assert.Contains("Pullback", Texts(r, "outline-list-Conditions")[0]);   // the committed edit is still there
@@ -71,10 +77,10 @@ public class StrategiesWindowReviewFixTests
     {
         var r = StrategiesOutlineEditorTests.OpenWithSignals();
         Key(r, "#outline-list-Conditions", "Enter");
-        r.Cut.Find("#outline-f-name").Change("Renamed trend");
-        r.Cut.Find("#outline-member-add-signal").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-name").Change("Renamed trend"));
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-member-add-signal").Click());
         Assert.NotEmpty(r.Cut.FindAll("#outline-f-signal"));                   // the member form is open
-        r.Cut.Find("#outline-form-cancel").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-form-cancel").Click());
         Assert.Equal("Renamed trend", r.Cut.Find("#outline-f-name").GetAttribute("value"));
     }
 
@@ -83,9 +89,9 @@ public class StrategiesWindowReviewFixTests
     {
         var r = StrategiesOutlineEditorTests.OpenWithSignals();
         Key(r, "#outline-list-Conditions", "Enter");
-        r.Cut.Find("#outline-f-note").Change("my note");
-        r.Cut.Find("#outline-member-add-signal").Click();
-        r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-note").Change("my note"));
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-member-add-signal").Click());
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-signal").Change("EMA.Fast"));
         r.Cut.Find("#outline-form").Submit();
         Assert.Equal("my note", r.Cut.Find("#outline-f-note").GetAttribute("value"));
     }
@@ -97,9 +103,9 @@ public class StrategiesWindowReviewFixTests
     {
         var r = Open();
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);           // dirty
-        r.Cut.Find("#strategies-delete").Click();
-        r.Cut.Find("#strategies-delete-confirm").Click();
-        r.Cut.Find("#strategies-close").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete").Click());
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete-confirm").Click());
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-close").Click());
         Assert.Empty(r.Cut.FindAll("#strategies-unsaved-question"));
         Assert.Empty(r.Cut.FindAll("[role=dialog]"));
         Assert.Empty(r.Outlines.Saved);                                         // nothing was written back
@@ -111,7 +117,7 @@ public class StrategiesWindowReviewFixTests
     public void M4_Asking_to_delete_a_strategy_says_so_and_ties_the_sentence_to_Cancel()
     {
         var r = Open();
-        r.Cut.Find("#strategies-delete").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Delete Outline one for good? This cannot be undone.", r.Spoken));
         string describedBy = r.Cut.Find("#strategies-delete-cancel").GetAttribute("aria-describedby")!;
         Assert.Contains("Outline one", r.Cut.Find("#" + describedBy).TextContent);
@@ -123,7 +129,7 @@ public class StrategiesWindowReviewFixTests
         var r = Open();
         Coord(r).Active.Add(Running("i1", "o.one", "Outline one"));
         r.Cut.Render();
-        r.Cut.Find("#strategies-delete").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete").Click());
         r.Cut.WaitForAssertion(() => Assert.Contains("Delete Outline one for good? This cannot be undone. It is running and will be stopped.", r.Spoken));
     }
 
@@ -133,8 +139,8 @@ public class StrategiesWindowReviewFixTests
     public void M5_Deleting_the_last_strategy_puts_focus_on_a_real_control_and_says_none_are_left()
     {
         var r = Open();
-        r.Cut.Find("#strategies-delete").Click();
-        r.Cut.Find("#strategies-delete-confirm").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete").Click());
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete-confirm").Click());
         r.Cut.WaitForAssertion(() => Assert.Equal("strategies-new", StrategiesOutlineEditorTests.Focused(r).Last()));
         r.Cut.WaitForAssertion(() => Assert.Contains("Deleted Outline one. There are no saved strategies.", r.Spoken));
     }
@@ -145,8 +151,8 @@ public class StrategiesWindowReviewFixTests
         var r = Open();
         var c = Coord(r);
         c.Active.Add(Running("i1", "a", "Alpha")); c.Active.Add(Running("i2", "b", "Beta"));
-        r.Cut.Find("#strategies-tab-running").Click();
-        r.Cut.Find("button[aria-label='Remove Alpha strategy']").Click();
+        FindAndClick(r, "#strategies-tab-running");
+        FindAndClick(r, "button[aria-label='Remove Alpha strategy']");
         r.Cut.WaitForAssertion(() => Assert.Contains("Removed Alpha.", r.Spoken));
         r.Cut.WaitForAssertion(() => Assert.Equal("strategies-pause-i2", StrategiesOutlineEditorTests.Focused(r).Last()));
     }
@@ -156,8 +162,8 @@ public class StrategiesWindowReviewFixTests
     {
         var r = Open();
         Coord(r).Active.Add(Running("i1", "a", "Alpha"));
-        r.Cut.Find("#strategies-tab-running").Click();
-        r.Cut.Find("button[aria-label='Remove Alpha strategy']").Click();
+        FindAndClick(r, "#strategies-tab-running");
+        FindAndClick(r, "button[aria-label='Remove Alpha strategy']");
         r.Cut.WaitForAssertion(() => Assert.Equal("strategies-running-heading", StrategiesOutlineEditorTests.Focused(r).Last()));
         Assert.Equal("-1", r.Cut.Find("#strategies-running-heading").GetAttribute("tabindex"));
     }
@@ -178,8 +184,8 @@ public class StrategiesWindowReviewFixTests
         Key(r, "#outline-list-Conditions", "Enter");
         Assert.Empty(r.Cut.FindAll("#outline-members-list"));
         Assert.Equal("No members yet.", r.Cut.Find("#outline-members-empty").TextContent.Trim());
-        r.Cut.Find("#outline-member-add-signal").Click();
-        r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-member-add-signal").Click());
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-signal").Change("EMA.Fast"));
         r.Cut.Find("#outline-form").Submit();
         Assert.Null(r.Cut.Find("#outline-members-list").GetAttribute("tabindex"));
         Assert.Equal("0", r.Cut.Find("#outline-member-0").GetAttribute("tabindex"));
@@ -192,14 +198,14 @@ public class StrategiesWindowReviewFixTests
         Key(r, "#outline-list-Conditions", "Enter");
         for (int i = 0; i < 2; i++)
         {
-            r.Cut.Find("#outline-member-add-signal").Click();
-            r.Cut.Find("#outline-f-signal").Change("EMA.Fast");
+            StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-member-add-signal").Click());
+            StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-signal").Change("EMA.Fast"));
             r.Cut.Find("#outline-form").Submit();
         }
         r.Cut.WaitForAssertion(() => Assert.Equal("outline-member-1", StrategiesOutlineEditorTests.Focused(r).Last()));
-        r.Cut.Find("#outline-member-1").KeyDown(new KeyboardEventArgs { Key = "Home" });
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-member-1").KeyDown(new KeyboardEventArgs { Key = "Home" }));
         r.Cut.WaitForAssertion(() => Assert.Equal("outline-member-0", StrategiesOutlineEditorTests.Focused(r).Last()));
-        r.Cut.Find("#outline-member-0").KeyDown(new KeyboardEventArgs { Key = "End" });
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-member-0").KeyDown(new KeyboardEventArgs { Key = "End" }));
         r.Cut.WaitForAssertion(() => Assert.Equal("outline-member-1", StrategiesOutlineEditorTests.Focused(r).Last()));
     }
 
@@ -230,7 +236,7 @@ public class StrategiesWindowReviewFixTests
     {
         var r = Open();
         Key(r, "#outline-list-Conditions", "Enter");
-        r.Cut.Find("#outline-f-kind").Change("AtLeastPoints");
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-f-kind").Change("AtLeastPoints"));
         Assert.Contains("Now 1 more field: Points needed.", r.Spoken);
     }
 
@@ -239,8 +245,8 @@ public class StrategiesWindowReviewFixTests
     {
         var r = Open();
         Key(r, "#outline-list-Exits", "Delete");                              // an entry with no stop is a problem
-        r.Cut.Find("#outline-delete-confirm").Click();
-        r.Cut.Find("#outline-check").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-delete-confirm").Click());
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-check").Click());
         var said = r.Spoken.First(x => x.Contains("problem") && !x.StartsWith("Checked. No"));
         Assert.Matches(@"^(Checked\. No problems\.|1 problem\. It is .+\. Press F8 to go to it\.|\d+ problems\. The first is .+\. Press F8 to go to it\.)$", said);
     }
@@ -250,7 +256,7 @@ public class StrategiesWindowReviewFixTests
     {
         var r = Open();
         Key(r, "#outline-list-Conditions", "ArrowDown", alt: true);
-        r.Cut.Find("#outline-undo").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#outline-undo").Click());
         Assert.Contains("Undone. Move reverted.", r.Spoken);
         Key(r, "#outline-list-Conditions", "Delete");
         Assert.Equal("Delete this line", r.Cut.Find("#outline-delete-confirm").TextContent.Trim());
@@ -315,7 +321,7 @@ public class StrategiesWindowReviewFixTests
     public void S5_An_open_question_sits_with_the_actions_above_the_editor()
     {
         var r = Open();
-        r.Cut.Find("#strategies-delete").Click();
+        StrategiesOutlineEditorTests.On(r, () => r.Cut.Find("#strategies-delete").Click());
         string html = r.Cut.Find("#strategies-panel-builder").InnerHtml;
         Assert.True(html.IndexOf("id=\"strategies-delete-question\"", StringComparison.Ordinal) < html.IndexOf("id=\"outline-root\"", StringComparison.Ordinal));
     }

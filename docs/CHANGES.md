@@ -36,6 +36,10 @@ The same set, for a contributor:
   for its own shared charts. Before, only a takedown cleared the chart, and the log stayed until the account was
   deleted. Nobody could read a stopped share either way. Pinned by reading the service's file after a stop and a
   new link; proven by putting each half back.
+- **A test race, not a product change** (CI on the 2.23.0 commit, 1 of 18138): `StrategiesWindowReviewFixTests` found a
+  button and clicked it in two steps, and the render left over from opening the window could land in between, so the
+  click hit a handler that was gone. Every find-and-click in that file now runs in one turn of the renderer, the
+  way `StrategiesOutlineEditorTests.On` already did. 9 runs of the file green; a race cannot be made to fail on demand.
 - **ViewportReducer** (general, every chart, see "The website shows charts shared from the desktop app" below): the cursor and view keep their bar by its time when
   the front of the list moves.
 - Caveats that hold for all of it: nothing has been heard with a screen reader or seen in a browser; the Windows and Mac
