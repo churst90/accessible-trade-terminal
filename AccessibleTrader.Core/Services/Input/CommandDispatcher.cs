@@ -419,6 +419,13 @@ namespace AccessibleTrader.Core.Services.Input
                             Channel: SpeechChannel.Interface));
                         return;
                     }
+                    if (!_linkedCharts.CanRemoteAssist
+                        && command is SystemCommand.RemoteAssist or SystemCommand.RemoteSwitch)
+                    {
+                        _eventBus.Publish(new AnnouncementEvent(
+                            "Remote assistance is on the website only.", true, Channel: SpeechChannel.Interface));
+                        return;
+                    }
                     switch (command)
                     {
                         case SystemCommand.RemoteAssist: _linkedCharts.RemoteAssist(); break;

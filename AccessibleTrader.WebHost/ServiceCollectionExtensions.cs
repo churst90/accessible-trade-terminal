@@ -78,6 +78,34 @@ namespace AccessibleTrader.WebHost
             return services;
         }
 
+        /// <summary>
+        /// Sharing a chart from the desktop app: the app's one connection to the sharing service, and the
+        /// per-window Share panel that feeds it. Full mode only (the website has its own in-process sharing,
+        /// registered in Program.cs); it lives here so HostParityTests sees the same services the MAUI head
+        /// registers. Needs <see cref="AddDesktopAccountSignIn"/>.
+        /// </summary>
+        public static IServiceCollection AddDesktopSharing(this IServiceCollection services)
+        {
+            services.AddScoped<AccessibleTrader.Core.Services.Sharing.LinkedTabApplier>();
+            services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedTabSurface,
+                AccessibleTrader.Core.Services.Sharing.WorkspaceLinkedTabSurface>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Relay.IRelayAccount>(sp =>
+                new AccessibleTrader.Core.Services.Sharing.Relay.DeviceSignInRelayAccount(
+                    sp.GetRequiredService<AccessibleTrader.Core.Services.Account.DeviceSignIn>()));
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Relay.RelayShareClient>(sp =>
+            {
+                var account = sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Relay.IRelayAccount>();
+                return new AccessibleTrader.Core.Services.Sharing.Relay.RelayShareClient(account,
+                    AccessibleTrader.Core.Services.Sharing.Relay.RelayEndpoint.Resolve(account.Site));
+            });
+            services.AddScoped<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>();
+            services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>(sp =>
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>());
+            services.AddScoped<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>());
+            return services;
+        }
+
         // ── Core Infrastructure ───────────────────────────────────────────────
 
         private static IServiceCollection AddCoreInfrastructure(this IServiceCollection services)

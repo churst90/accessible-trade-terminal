@@ -26,7 +26,11 @@ namespace AccessibleTrader.Core.Services.Sharing
     /// One line for the share dialog. <see cref="NeedsConfirmation"/> is true for a warning the
     /// sharer must accept ("Share anyway"); false for a plain note about what was left out.
     /// </summary>
-    public sealed record ShareReason(ShareReasonKind Kind, string Text, bool NeedsConfirmation);
+    public sealed record ShareReason(ShareReasonKind Kind, string Text, bool NeedsConfirmation, string? Spoken = null)
+    {
+        /// <summary>The line read aloud: the same sentence with at most three names.</summary>
+        public string SpokenText => Spoken ?? Text;
+    }
 
     /// <summary>What <see cref="ShareCheck.Evaluate"/> decided for one tab.</summary>
     public sealed class ShareCheckResult
@@ -61,13 +65,16 @@ namespace AccessibleTrader.Core.Services.Sharing
         public const string MyDataProvider = "My Data";
 
         private const int NamesShown = 5;
+        private const int SpokenNames = 3;
 
         public static ShareCheckResult Evaluate(
             TabConfiguration tab,
             ShareOptions options,
             Func<string, IndicatorOrigin> originOf,
-            Func<string, bool> isWebsiteLoadable)
+            Func<string, bool> isWebsiteLoadable,
+            Func<string, string>? providerName = null)
         {
+            string provider = providerName?.Invoke(tab.Provider) ?? tab.Provider;
             var reasons = new List<ShareReason>();
             bool myDataChart = string.Equals(tab.Provider, MyDataProvider, StringComparison.OrdinalIgnoreCase);
             bool loadable = !myDataChart && isWebsiteLoadable(tab.Provider);
@@ -80,17 +87,17 @@ namespace AccessibleTrader.Core.Services.Sharing
                     {
                         Blocked = true,
                         Reasons = [new(ShareReasonKind.MyDataChart,
-                            "This chart is your own imported data, which is not shared unless you turn that on.", false)],
+                            "This chart is your own imported data. Turn on Include My Data to share it.", false)],
                     };
                 }
                 reasons.Add(new(ShareReasonKind.MyDataChart,
-                    "The prices are your own imported data. Everyone with the link will see them.", true));
+                    "This chart is your own imported data. Everyone with the link sees it.", true));
             }
             else if (!loadable)
             {
                 reasons.Add(new(ShareReasonKind.NonHostedProvider,
-                    $"The prices come from {tab.Provider}, which the website cannot load itself. "
-                    + $"Everyone with the link will see them, so check that {tab.Provider} allows that.", true));
+                    $"Prices come from {provider}, your own feed. Everyone with the link sees them. "
+                    + $"Check that {provider} allows this.", true));
             }
 
             var included = new List<string>();
@@ -142,25 +149,29 @@ namespace AccessibleTrader.Core.Services.Sharing
 
             if (pine.Count > 0)
                 reasons.Add(new(ShareReasonKind.Pine,
-                    $"Shared from your Pine scripts: {Names(pine)}. Only the drawn values go, never the scripts.", true));
+                    $"Your Pine scripts will be shared: {Names(pine)}. Only their values go, not the code.", true,
+                    $"Your Pine scripts will be shared: {Names(pine, SpokenNames)}. Only their values go, not the code."));
             if (csharp.Count > 0)
                 reasons.Add(new(ShareReasonKind.CSharp,
-                    $"Shared from your C# scripts: {Names(csharp)}. Only the drawn values go, never the scripts.", true));
+                    $"Your C# scripts will be shared: {Names(csharp)}. Only their values go, not the code.", true,
+                    $"Your C# scripts will be shared: {Names(csharp, SpokenNames)}. Only their values go, not the code."));
             if (plugin.Count > 0)
                 reasons.Add(new(ShareReasonKind.Plugin,
-                    $"Shared from plugins: {Names(plugin)}. Only the drawn values go, never the plugins.", true));
+                    $"Plugins will be shared: {Names(plugin)}. Only their values go, not the plugins.", true,
+                    $"Plugins will be shared: {Names(plugin, SpokenNames)}. Only their values go, not the plugins."));
             if (myData.Count > 0)
                 reasons.Add(new(ShareReasonKind.MyData,
-                    $"Shared from your My Data: {Names(myData)}. Everyone with the link will see these numbers.", true));
+                    $"Your My Data will be shared: {Names(myData)}. Everyone with the link sees these numbers.", true,
+                    $"Your My Data will be shared: {Names(myData, SpokenNames)}. Everyone with the link sees these numbers."));
             if (leftCustom.Count > 0)
                 reasons.Add(new(ShareReasonKind.LeftOutCustom,
-                    $"Left out, because custom indicators are off: {Names(leftCustom)}.", false));
+                    $"Left out, custom indicators are off: {Names(leftCustom)}.", false));
             if (leftMyData.Count > 0)
                 reasons.Add(new(ShareReasonKind.LeftOutMyData,
-                    $"Left out, because My Data is off: {Names(leftMyData)}.", false));
+                    $"Left out, My Data is off: {Names(leftMyData)}.", false));
             if (leftOther.Count > 0)
                 reasons.Add(new(ShareReasonKind.LeftOutUnsupported,
-                    $"Left out, not shared yet: {Names(leftOther)}.", false));
+                    $"Left out, not shareable yet: {Names(leftOther)}.", false));
 
             return new ShareCheckResult
             {
@@ -176,9 +187,11 @@ namespace AccessibleTrader.Core.Services.Sharing
             : !string.IsNullOrWhiteSpace(s.Name) ? s.Name
             : s.IndicatorCode;
 
-        private static string Names(List<string> names) =>
-            names.Count <= NamesShown
+        private static string Names(List<string> names, int shown = NamesShown) =>
+            names.Count <= shown
                 ? string.Join(", ", names)
-                : string.Join(", ", names.Take(NamesShown)) + $" and {names.Count - NamesShown} more";
+                : names.Count - shown == 1 && shown == NamesShown
+                    ? string.Join(", ", names.Take(shown)) + " and 1 more"
+                    : string.Join(", ", names.Take(shown)) + $" and {names.Count - shown} more";
     }
 }

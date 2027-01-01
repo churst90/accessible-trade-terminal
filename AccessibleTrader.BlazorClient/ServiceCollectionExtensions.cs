@@ -676,6 +676,25 @@ namespace AccessibleTrader.BlazorClient
                 sp.GetRequiredService<IEventBus>(),
                 sp.GetRequiredService<AccessibleTrader.Core.Services.Account.IBrowserOpener>(),
                 sp.GetRequiredService<AccessibleTrader.Core.Services.Account.ILoopbackReceiver>()));
+            // Sharing a chart from the app, through the sharing service: the one connection, and the
+            // Share panel that feeds it. This head has one window, so all of it is a singleton.
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.LinkedTabApplier>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.ILinkedTabSurface,
+                AccessibleTrader.Core.Services.Sharing.WorkspaceLinkedTabSurface>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Relay.IRelayAccount>(sp =>
+                new AccessibleTrader.Core.Services.Sharing.Relay.DeviceSignInRelayAccount(
+                    sp.GetRequiredService<AccessibleTrader.Core.Services.Account.DeviceSignIn>()));
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Relay.RelayShareClient>(sp =>
+            {
+                var account = sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Relay.IRelayAccount>();
+                return new AccessibleTrader.Core.Services.Sharing.Relay.RelayShareClient(account,
+                    AccessibleTrader.Core.Services.Sharing.Relay.RelayEndpoint.Resolve(account.Site));
+            });
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>();
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>(sp =>
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>());
+            services.AddSingleton<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>(sp =>
+                sp.GetRequiredService<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>());
             // Part C — bridges strategy setup events into AlertFiredEvent (default-off,
             // gated by the "alerts.setups.enabled" setting) so setups can reach webhooks.
             services.AddSingleton<AccessibleTrader.Core.Services.Alerts.SetupAlertBridge>();

@@ -8,6 +8,12 @@ namespace AccessibleTrader.Core.Services.Sharing;
 public interface ILinkedCharts
 {
     /// <summary>Ctrl+Alt+R: open remote assistance, or end the session that is running.</summary>
+    /// <summary>
+    /// True where remote assistance exists (the website). The desktop app shares charts but has no remote
+    /// assistance, so its toolbar and commands leave it out.
+    /// </summary>
+    bool CanRemoteAssist { get; }
+
     void RemoteAssist();
     /// <summary>Ctrl+Alt+Shift+R: between your own chart and the remote one.</summary>
     void RemoteSwitch();

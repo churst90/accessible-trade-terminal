@@ -585,6 +585,16 @@ public sealed class DeviceSignIn : IDisposable
         }
     }
 
+    /// <summary>The address of the website this account is signed in to (the relay is found from it).</summary>
+    public Uri Site => _site;
+
+    /// <summary>
+    /// Says a line that is not about signing in (the sharing service's "Sharing paused, reconnecting."),
+    /// the same way account lines are said: on the desktop head's one bus, or to the one window that
+    /// <see cref="Speaker.Claim"/>ed, or else the newest.
+    /// </summary>
+    public void Announce(string text) => Speak(text);
+
     public Speaker AttachSpeaker(Action<string> say)
     {
         var s = new Speaker(this, say);

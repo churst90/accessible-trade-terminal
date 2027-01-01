@@ -393,6 +393,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         // One key connects and disconnects (Cody): while a session runs it opens on "End remote assistance?".
         // On a helper's remote tab it asks about that person; the person helped is asked about their one
         // session; anywhere else it opens the list of the people helped.
+        public bool CanRemoteAssist => true;
+
         public void RemoteAssist()
         {
             if (FrontSession is { Stage: RemoteStage.Connected } here)

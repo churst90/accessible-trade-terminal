@@ -71,12 +71,13 @@ namespace AccessibleTrader.Core.Services.Input
         /// <summary>
         /// Dialogs that, when the last one closes, put focus back where the user was, not on the
         /// chart: the update window, which opens unasked, and Report this chart, whose opener is the
-        /// strip's Report button (lead rule 11). keyboard.js does that (its
+        /// strip's Report button (lead rule 11), and Share, whose opener is the toolbar's Share chart button or
+        /// the key that opened it (so the website's Share now returns there too, not to the chart). keyboard.js does that (its
         /// <c>_returnsFocusItself</c> names the same ones) and <see cref="CommandDispatcher"/>
         /// does not send focus to the chart for them; when the opener is gone, keyboard.js falls
         /// back to the chart.
         /// </summary>
-        public static readonly IReadOnlySet<string> ReturnsFocusItself = new HashSet<string> { UpdateWindow, ReportSharedChart };
+        public static readonly IReadOnlySet<string> ReturnsFocusItself = new HashSet<string> { UpdateWindow, ReportSharedChart, "Share" };
 
         /// <summary>Number of open modals.</summary>
         public int Count { get { lock (_lock) return _open.Count; } }

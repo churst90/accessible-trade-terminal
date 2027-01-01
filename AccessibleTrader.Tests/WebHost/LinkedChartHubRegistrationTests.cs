@@ -62,8 +62,11 @@ public sealed class LinkedChartHubRegistrationTests : IDisposable
         Assert.Null(full.Services.GetService<SharedChartHub>());
         Assert.Null(full.Services.GetService<RemoteAssistHub>());
         using var page = full.Services.CreateScope();
-        Assert.Null(page.ServiceProvider.GetService<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>());
-        Assert.Null(page.ServiceProvider.GetService<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>());
+        // The download does share, through the relay (sharing slice S10), and cannot do remote assistance.
+        var linked = page.ServiceProvider.GetRequiredService<AccessibleTrader.Core.Services.Sharing.ILinkedCharts>();
+        Assert.IsType<AccessibleTrader.Core.Services.Sharing.Relay.RelayLinkedCharts>(linked);
+        Assert.False(linked.CanRemoteAssist);
+        Assert.Same(linked, page.ServiceProvider.GetRequiredService<AccessibleTrader.Core.Services.Sharing.ILinkedChartsPanel>());
         Assert.DoesNotContain(full.Services.GetServices<IHostedService>(), s => s is RemoteAssistSweeper);
     }
 }

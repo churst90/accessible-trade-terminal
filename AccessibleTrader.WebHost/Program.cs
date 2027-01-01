@@ -179,6 +179,8 @@ if (hostMode == HostMode.Full)
     // comes back to this server's own loopback address, see WebHostLoopbackReceiver and the route
     // below. Full only: the hosted site has its own account pages.
     builder.Services.AddDesktopAccountSignIn();
+    // Sharing a chart from the desktop app, through the sharing service (the website shares in-process, below).
+    builder.Services.AddDesktopSharing();
     // In-session desktop notifications for events the trader cannot see — another open tab, a
     // market with no tab open — through the same presenter the monitor uses, so on Linux the
     // MATE notification daemon shows them and Orca can present them, on macOS they land in

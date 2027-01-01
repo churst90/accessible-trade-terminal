@@ -10,6 +10,9 @@ public sealed record LinkedSharePanel(string Link, DateTimeOffset ChangedAt, int
 /// <summary>The front tab's shared chart when this page follows it, as the viewer strip shows it.</summary>
 /// <param name="OwnerName">Who shares it.</param>
 /// <param name="ChangedAt">When it last changed.</param>
+/// <summary>The outcome of <see cref="ILinkedChartsPanel.PrepareShareAsync"/>: a sentence that stopped it, or the check to act on.</summary>
+public sealed record SharePrepared(string? Problem, ShareCheckResult? Check);
+
 public sealed record LinkedFollowPanel(string OwnerName, DateTimeOffset ChangedAt);
 
 /// <summary>What opening a shared chart's link did, and the sentence to say about it.</summary>
@@ -115,6 +118,24 @@ public interface ILinkedChartsPanel
 
     /// <summary>Starts sharing the front tab. Null when it worked, otherwise why not.</summary>
     Task<string?> StartSharingAsync();
+
+    /// <summary>
+    /// True when the Share dialog offers "What to include" and a warning step before sharing (the desktop
+    /// app). The website shares as it always did and leaves this false.
+    /// </summary>
+    bool HasShareOptions => false;
+
+    /// <summary>What sharing the front chart would include and warn about, for these options. Pure: says nothing, changes nothing.</summary>
+    ShareCheckResult? CheckShare(ShareOptions options) => null;
+
+    /// <summary>
+    /// Everything that can stop a share before the warning step, in order: nobody signed in, the sharing
+    /// service unreachable, then the chart check. A problem is shown and said by the panel itself.
+    /// </summary>
+    Task<SharePrepared> PrepareShareAsync(ShareOptions options) => Task.FromResult(new SharePrepared(null, null));
+
+    /// <summary>Starts sharing with these options (after any warning was confirmed).</summary>
+    Task<string?> StartSharingAsync(ShareOptions options) => StartSharingAsync();
 
     /// <summary>Stops sharing the front tab: the link stops working.</summary>
     void StopSharing();

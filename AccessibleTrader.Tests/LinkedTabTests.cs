@@ -281,6 +281,7 @@ namespace AccessibleTrader.Tests
         public void CtrlAltREndsASessionFromInsideADialog()
         {
             var linked = Substitute.For<ILinkedCharts>();
+            linked.CanRemoteAssist.Returns(true);
             var bus = new EventBus();
             var store = new WorkspaceStore(bus, new MockViewportRangeCalculator(),
                 new MockViewportNavigationService(), new MockVolumeStateService());

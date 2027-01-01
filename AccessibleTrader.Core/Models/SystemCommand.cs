@@ -384,7 +384,7 @@ namespace AccessibleTrader.Core.Models
         /// <summary>Ctrl+Alt+Shift+R (website only): switch between your own chart and the
         /// remote one while helping someone.</summary>
         RemoteSwitch,
-        /// <summary>Ctrl+Alt+Shift+S (website only): share this chart under a link anyone can
+        /// <summary>Ctrl+Alt+Shift+S (website and desktop app): share this chart under a link anyone can
         /// open, read only; on a shared chart, the link and Stop sharing.</summary>
         ShareChart,
         /// <summary>Go bar CHANGES (website only): who changed a shared chart, what, and when.</summary>

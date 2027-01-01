@@ -68,6 +68,23 @@ namespace AccessibleTrader.Tests.Sharing
         // ── Each warn branch ────────────────────────────────────────────────────────
 
         [Fact]
+        public void The_spoken_line_names_three_and_counts_the_rest_but_the_screen_keeps_five()
+        {
+            var tab = Tab("Kraken", Enumerable.Range(1, 7).Select(i => Indicator("p" + i, "PINE_" + i, "S" + i)).ToArray());
+            var why = Reason(Check(tab), ShareReasonKind.Pine)!;
+            Assert.Contains("S1, S2, S3, S4, S5 and 2 more.", why.Text);
+            Assert.Contains("S1, S2, S3 and 4 more.", why.SpokenText);
+            Assert.DoesNotContain("S4", why.SpokenText);
+        }
+
+        [Fact]
+        public void The_provider_is_named_by_its_display_name_when_a_mapper_is_given()
+        {
+            var r = ShareCheck.Evaluate(Tab("poly"), new ShareOptions(), Origin, Hosted, k => k == "poly" ? "Polygon" : k);
+            Assert.Contains("Prices come from Polygon, your own feed.", Reason(r, ShareReasonKind.NonHostedProvider)!.Text);
+        }
+
+        [Fact]
         public void A_provider_the_website_cannot_load_warns_and_still_shares()
         {
             var r = Check(Tab("Polygon", Indicator("rsi-1", "RSI", "RSI 14")));
@@ -78,7 +95,7 @@ namespace AccessibleTrader.Tests.Sharing
             Assert.False(r.Blocked);
             Assert.False(r.WebsiteLoadable);
             Assert.Equal(
-                "The prices come from Polygon, which the website cannot load itself. Everyone with the link will see them, so check that Polygon allows that.",
+                "Prices come from Polygon, your own feed. Everyone with the link sees them. Check that Polygon allows this.",
                 why.Text);
             Assert.Contains("rsi-1", r.IncludedSeriesIds);
         }
@@ -90,7 +107,7 @@ namespace AccessibleTrader.Tests.Sharing
             var why = Reason(r, ShareReasonKind.Pine);
             Assert.NotNull(why);
             Assert.True(why!.NeedsConfirmation);
-            Assert.Equal("Shared from your Pine scripts: My Divergence. Only the drawn values go, never the scripts.", why.Text);
+            Assert.Equal("Your Pine scripts will be shared: My Divergence. Only their values go, not the code.", why.Text);
             Assert.Contains("p1", r.IncludedSeriesIds);
             Assert.Equal(IndicatorOrigin.Pine, r.Origins["p1"]);
         }
@@ -102,7 +119,7 @@ namespace AccessibleTrader.Tests.Sharing
             var why = Reason(r, ShareReasonKind.CSharp);
             Assert.NotNull(why);
             Assert.True(why!.NeedsConfirmation);
-            Assert.Equal("Shared from your C# scripts: Echo Close. Only the drawn values go, never the scripts.", why.Text);
+            Assert.Equal("Your C# scripts will be shared: Echo Close. Only their values go, not the code.", why.Text);
             Assert.Contains("c1", r.IncludedSeriesIds);
         }
 
@@ -113,7 +130,7 @@ namespace AccessibleTrader.Tests.Sharing
             var why = Reason(r, ShareReasonKind.Plugin);
             Assert.NotNull(why);
             Assert.True(why!.NeedsConfirmation);
-            Assert.Equal("Shared from plugins: Their Thing. Only the drawn values go, never the plugins.", why.Text);
+            Assert.Equal("Plugins will be shared: Their Thing. Only their values go, not the plugins.", why.Text);
             Assert.Contains("g1", r.IncludedSeriesIds);
         }
 
@@ -124,7 +141,7 @@ namespace AccessibleTrader.Tests.Sharing
             var why = Reason(r, ShareReasonKind.MyData);
             Assert.NotNull(why);
             Assert.True(why!.NeedsConfirmation);
-            Assert.Equal("Shared from your My Data: Company sales. Everyone with the link will see these numbers.", why.Text);
+            Assert.Equal("Your My Data will be shared: Company sales. Everyone with the link sees these numbers.", why.Text);
             Assert.Contains("m1", r.IncludedSeriesIds);
         }
 
@@ -137,7 +154,7 @@ namespace AccessibleTrader.Tests.Sharing
             var note = Reason(r, ShareReasonKind.LeftOutMyData);
             Assert.NotNull(note);
             Assert.False(note!.NeedsConfirmation);
-            Assert.Equal("Left out, because My Data is off: Company sales.", note.Text);
+            Assert.Equal("Left out, My Data is off: Company sales.", note.Text);
             Assert.False(r.NeedsConfirmation);
         }
 
@@ -148,7 +165,7 @@ namespace AccessibleTrader.Tests.Sharing
                 new ShareOptions { IncludeCustomIndicators = false });
             Assert.Empty(r.IncludedSeriesIds);
             var note = Reason(r, ShareReasonKind.LeftOutCustom);
-            Assert.Equal("Left out, because custom indicators are off: Alpha, Beta, Gamma.", note!.Text);
+            Assert.Equal("Left out, custom indicators are off: Alpha, Beta, Gamma.", note!.Text);
             Assert.False(note.NeedsConfirmation);
             Assert.False(r.NeedsConfirmation);
         }
@@ -159,13 +176,13 @@ namespace AccessibleTrader.Tests.Sharing
             var off = Check(Tab("My Data"));
             Assert.True(off.Blocked);
             Assert.False(off.NeedsConfirmation);
-            Assert.Equal("This chart is your own imported data, which is not shared unless you turn that on.", off.Reasons.Single().Text);
+            Assert.Equal("This chart is your own imported data. Turn on Include My Data to share it.", off.Reasons.Single().Text);
 
             var on = Check(Tab("My Data"), new ShareOptions { IncludeMyData = true });
             Assert.False(on.Blocked);
             Assert.True(on.NeedsConfirmation);
             Assert.False(on.WebsiteLoadable);
-            Assert.Equal("The prices are your own imported data. Everyone with the link will see them.", Reason(on, ShareReasonKind.MyDataChart)!.Text);
+            Assert.Equal("This chart is your own imported data. Everyone with the link sees it.", Reason(on, ShareReasonKind.MyDataChart)!.Text);
         }
 
         [Fact]
@@ -176,7 +193,7 @@ namespace AccessibleTrader.Tests.Sharing
             var profile = new SeriesConfig { Id = CoreSeriesIds.VolumeProfile, IndicatorCode = "VPFR", Name = "Volume profile" };
             var r = Check(Tab("Kraken", drawing, volume, profile));
             Assert.Equal(new[] { "d1" }, r.IncludedSeriesIds);
-            Assert.Equal("Left out, not shared yet: Volume profile.", Reason(r, ShareReasonKind.LeftOutUnsupported)!.Text);
+            Assert.Equal("Left out, not shareable yet: Volume profile.", Reason(r, ShareReasonKind.LeftOutUnsupported)!.Text);
             Assert.False(r.NeedsConfirmation);
         }
 
