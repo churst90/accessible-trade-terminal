@@ -27,20 +27,36 @@ The order:
 Standing facts: the full test suite runs on GitHub Actions at the push, not locally; build in a worktree,
 never in the main checkout under a running server; the DBSI study is closed (Cody, 2026-11-17).
 
-### Desktop sharing (slices S10 and S11 built 2026-12-31; S12 and a listening pass left)
+### Desktop sharing (built 2026-12-31, slices S1 to S12 on local main; not heard, not released)
 
-- S10 is built: the desktop Share chart button, **What to include**, the **Check before you share** step and the relay client (status lines, reconnect, change budget). It runs against the relay in tests only; the relay is not deployed and the MAUI head build has not been tried.
-- S11 is built: the website opens a desktop share (24-character id) through the relay, read only, with the owner offline line, takedown and Report. Tested in process against the real relay code; no real browser run (the Playwright test was skipped as too heavy), not heard.
-- S11 loose ends: levels are not drawn on a desktop share; an upserted bar has no indicator values until the next full snapshot; the kept copy's indicators come from the first snapshot's recipe, not later changes; none of the new lines (offline, back online, lost connection, refused update, cannot update) has been heard or seen in a browser.
-- **S12**: whatever the plan files after it.
-- **The real screen reader pass** on the warn step, the options and the three status lines (each is said once; heard by nobody yet).
-- The desktop dialog shows no viewer count (the relay does not report one yet), and the update log, Copy to my charts and Report still say "on the website for now".
-- Options (custom indicators, My Data) are not remembered across a restart.
+What was built, with its caveats: CHANGES, Unreleased. How it works: [DESKTOP_SHARING_DESIGN.md](DESKTOP_SHARING_DESIGN.md).
+What is left:
+
+- **Levels** (for example the 30 and 70 lines of the RSI) are sent in the share document but not drawn on a desktop share.
+- **Indicator values for updated bars.** A bar that arrives as a small update has no indicator values until the owner's
+  next full copy, up to 15 seconds later. The kept copy's indicators come from the first copy's recipe, not later changes.
+- **The desktop dialog has no viewer count**, and **Show log**, **Copy to my charts** and **Report** say "is on the
+  website for now". Opening someone else's link in the app says the same.
+- **Options are not remembered across a restart** (**What to include** goes back to its defaults).
+- **A real screen reader pass**, the matrix in [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md) ("Before release": NVDA with
+  Firefox and Chrome, JAWS with Chrome, Orca with Firefox, VoiceOver with Safari), extended to the desktop: the Account tab
+  and its code, the Share dialog and **What to include**, the **Check before you share** step, the once-only lines
+  ("Sharing paused, reconnecting.", "Sharing resumed.", the owner offline and back online, the lost connection, the
+  refused update and "up to date again" lines), and the three defaults told to Cody (focus on the heading, "Sharing
+  resumed.", Share returning focus to where it was opened). None of it has been heard or seen in a browser.
+- **The MAUI head** has never been built with these changes. Its loopback sign-in receiver and its sharing registration
+  are untried.
+- **Windows and Mac** have never run the sign-in, the OS secret store (opt-in on Linux and Mac; DPAPI on Windows) or the
+  share. The Windows-only store test first runs on the next push.
+- **A workspace export** imported while its exporter's private key is live still resolves (the exporter's own hand-over).
+- **Release steps.** Ship the sharing service, the website and the desktop app together at the release: nothing in the
+  desktop sharing works for users until then. Run the screen reader pass first, or mark the release notes "not heard".
 
 ### Not heard yet (all built and tested; Cody has not tried them with a screen reader)
 
-- **Unreleased**: the toolbar's **Share chart** and **Remote assistance** buttons (website), and the indicator
-  template buttons on the bar under the chart.
+- **Unreleased**: sharing a chart from the desktop app (Settings, Account; Share chart; Check before you share; the
+  website viewer), the **Signed-in devices** section, the toolbar's **Share chart** and **Remote assistance** buttons
+  (website), and the indicator template buttons on the bar under the chart.
 - **2.22.0**: shared charts, remote assistance (two people in two browsers), guest limits, delete-everywhere and
   the verified email following a sign-in, the helper's tab bar, read-only tabs.
 - **2.21.0**: alerts while away and paper fills and liquidations by email; the "Confirm your email address" section.
@@ -71,13 +87,10 @@ shown defects; each says who it helps.
 
 ## Shared charts and remote assistance (released in 2.22.0, website only, not heard)
 
-Design: [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md). What was built and its caveats: CHANGES, 2.22.0.
+Design: [SHARED_CHARTS_DESIGN.md](SHARED_CHARTS_DESIGN.md) (and [DESKTOP_SHARING_DESIGN.md](DESKTOP_SHARING_DESIGN.md) for the desktop). What was built and its caveats: CHANGES, 2.22.0.
 Nothing in it has been tried by two people in two real browsers.
 
-Later (Cody, 2026-12-31: "later we will probably [do] sharing and remote assistance on the desktop as well"):
-- Sharing and remote assistance in the desktop app, with the same two toolbar buttons. When the server
-  cannot be reached it should say so plainly, something like "Sharing and remote assistance are
-  unavailable right now", rather than fail silently. Not designed yet.
+Later (Cody, 2026-12-31): remote assistance in the desktop app is not built (sharing a chart is; see Desktop sharing above).
 - The indicator template buttons borrow the Save and Load workspace icons, so the two pairs look the same
   (accessibility lead, 2026-12-31): give the templates their own icons.
 

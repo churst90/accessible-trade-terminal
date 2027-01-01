@@ -446,9 +446,9 @@ The tab switcher bar (a row of tabs just above the chart) is always visible, eve
 Indicator templates add no key. The bar under the chart has **Save indicator template** and **Apply indicator template**; the Go bar (Alt+G) runs them as `TPLS` (save) and `TPL` (apply — `TPL name` applies that template directly, without the list).
 
 
-### Sharing charts and remote assistance (website)
+### Sharing charts and remote assistance (website; sharing also on the desktop)
 
-On the website, signed in. A shared chart is a link anyone can open to follow your chart, read only. Remote assistance lets someone you choose change your chart while you both listen; they can never trade, open your dashboard or change your settings. The toolbar has a **Share chart** and a **Remote assistance** button for the first and last keys below.
+On the website, signed in. The desktop app has the **Share chart** button and Ctrl+Alt+Shift+S (and `SHARE`) too, once you are signed in under Settings, Account; Remote assistance stays on the website. A shared chart is a link anyone can open to follow your chart, read only. Remote assistance lets someone you choose change your chart while you both listen; they can never trade, open your dashboard or change your settings. The toolbar has a **Share chart** and a **Remote assistance** button for the first and last keys below.
 
 | Key | Action |
 |-----|--------|

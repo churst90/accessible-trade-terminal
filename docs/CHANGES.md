@@ -4,13 +4,48 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Sharing a chart from the desktop app: the whole set (not heard, not released)
+
+Cody, 2026-12-31: "sharing and remote assistance on the desktop as well". Built in slices S1 to S12 and
+merged on local main. The design for contributors is `docs/DESKTOP_SHARING_DESIGN.md`; the user's path is in the manual
+under "Sharing from the desktop app". In the order a person meets it:
+
+1. **Sign the desktop app in** to your accessibletrader.com account: Settings, Account (below), with the
+   website's allow page and the **Signed-in devices** list on the account page.
+2. **Share chart** on the desktop toolbar and key, with **What to include** and **Check before you share**.
+3. **Viewers open the link on the website**, read only, with every line in the entries below.
+
+The same set, for a contributor:
+
+- **Sharing.Contracts** (a new project the desktop app ships): `DeviceAccessToken` (ES256 device access tokens),
+  `RelayNotice`, `RelayShareProtocol` (frames, codes and the limits) and the share document format v1
+  (`ShareDocument`, `ShareDocumentValidator`, `ShareDocumentCodec`, `ShareWords`): columnar JSON, 8 MB, 5000 bars,
+  64 series, 200 drawings, strict read that refuses rather than repairs.
+- **The website's device sign-in** (an allow page, a code page, rotating refresh tokens kept as hashes, reuse of an
+  old token signs the device out), the **Signed-in devices** section, and account deletion signing every device
+  out and telling the sharing service to drop the account's shares.
+- **AccessibleTrader.Relay**, the separate sharing service, with its own tests and a packaging guard that keeps it out of the
+  downloads. Its setup is private and is not documented here.
+- **Desktop sign-in client** (`DeviceSignIn`) and the **OS secret store** for the refresh token (below).
+- **Core**: `ShareCheck` (what a share would send and what the sharer is told first), `ShareDocumentWriter`,
+  `RelayLinkedCharts` and `RelayShareClient` (the desktop's share and its snapshot and update policy), and
+  `IIndicatorEngine.OriginOf` (tells your own scripts from plugins).
+- **Website viewer**: `RelayShareFeed`, `SharedFeedStore` and the "Shared chart" data and series providers.
+- **ViewportReducer** (general, every chart, see "The website shows charts shared from the desktop app" below): the cursor and view keep their bar by its time when
+  the front of the list moves.
+- Caveats that hold for all of it: nothing has been heard with a screen reader or seen in a browser; the Windows and Mac
+  apps and the MAUI head have never run or built with these changes; the sharing service is not deployed, so desktop sharing
+  does not work for users until a release; levels are not drawn on a desktop share; indicator values of an updated bar lag up to
+  about 15 seconds; the desktop has no viewer count, and Show log, Copy to my charts and Report are on the website for now.
+  The full list of what is still open is in `TODO.md`, "Desktop sharing".
+
 ### The website shows charts shared from the desktop app (not heard, not live until a release)
 
 - A link to a chart shared from the desktop app opens on the website like any shared chart: read only, with the strip "Read only. Shared by ...", the update log and Report. Bars and the owner's own indicator lines are drawn from the owner's numbers as sent, not worked out again, so what you hear is what the owner has.
 - An update that only moves the last bar or adds a new one changes the chart in place. Your cursor stays on the same bar by its time, nothing is said, and nothing is read out again as if the chart had just opened. The chart reloads, and says its name, only when the owner really switches to another symbol or timeframe.
 - The chart goes by the owner's instrument and venue, as an ordinary chart does ("BTCUSDT on Kraken, 1h. Ready."), or "Shared chart, 1d. Ready." when the owner's chart names none; the tab name and the opening line say the same, and it is never "Shared chart on Shared chart". The share's link is never spoken or shown as a name.
 - What a page can read of a shared chart: only the share it opened through its own link. Each page is given its own private key for each share it follows, kept out of everything spoken and shown; another person's page, a saved or restored tab, or a typed name cannot reach the chart's bars or values, and two people sharing the same instrument never see each other's. The key ends when you close the tab, the page, or the owner stops. The shared bars are never written to the website's history store on disk. A shared chart's series are never in any list of indicators (not the Add indicator list, not Properties, not a plugin's or the API's list); they are found only by the code a page holds.
-- A data update on any chart keeps the cursor and the view on the same bars by their time: a window that slides (the oldest bar dropped as a new one closes) keeps a viewer at the live edge at the live edge, and older bars loaded at the front in the same update as new bars at the end keep the cursor on its bar (it used to land on another bar).
+- **General change, every chart (`ViewportReducer`):** when a data update moves the front of the list, the cursor and the view keep their bar by its time. A rolling window (the oldest bar dropped as a new one closes) keeps a viewer at the live edge at the live edge. Older bars loaded at the front (a prepend), even in the same update as new bars at the end, keep the cursor on its bar; it used to land on another bar.
 - If the owner's name is only "Guest" or is missing you hear "Someone", for example "Someone's app is offline."; after a refused update is followed by a good one you hear "The shared chart is up to date again." once; a chart the owner stops while its tab is behind says "Cody stopped sharing a chart you have open in another tab." at once.
 - If the owner's app goes offline you hear "Cody's app is offline. This chart updates when it is back." once for each time it happens, and the strip says the same. When it is back you hear "Cody's app is back online." Both are ordinary announcements, not chart speech. If it happens while that tab is behind, you hear the current state when you come back to the tab.
 - If the website loses its connection to the shared chart you hear "Lost the connection to the shared chart. Reconnecting." once and the strip says it; then "Shared chart reconnected." If an update cannot be used after the chart was shown you hear "The shared chart could not be updated. It shows the last good version." once, and the strip says it until a good update arrives.
@@ -25,6 +60,9 @@ All notable changes to this project will be documented in this file.
 - If anything needs checking (your own scripts, My Data, a market whose provider does not allow public display), **Share this chart** opens a **Check before you share** step. Focus is on its heading, one line says how many things to check and the first three, **Cancel** comes first and **Share anyway** second. A chart that cannot be shared says why and offers only Close.
 - Not signed in: "Sharing needs an account. Sign in under Settings, then Account." Service unreachable: "Sharing is unavailable right now." While a chart is shared: "Sharing paused, reconnecting." once per outage and "Sharing resumed." once after it. The chart is sent again on reconnect.
 - The Share dialog now returns focus to where you opened it, on the website too (it used to land on the chart).
+- **How often viewers are updated** (`RelayLinkedCharts`): a full copy of the chart when sharing starts, on a new link and after a reconnect; after a structure change (indicators, instrument) once it has been quiet for 0.4 s, at most once a second; when only the bars move, a small update of the last two bars at most once a second, and a full copy at most every 15 seconds. The app keeps within the service's 30 changes in 10 seconds (24, and 20 for small updates).
+- What can make the **Check before you share** step appear: prices from a provider the website cannot load (your own feed), your own Pine, C# or plugin indicators (their numbers go, never the code), and My Data when **Include My Data** is on. **Include custom indicators** is on by default, **Include My Data** off. The boxes are not remembered across a restart.
+- Restoring a session with a shared tab carries the share on when you are signed in; signed out, the tab stops being shared.
 - After a first review: a chart that cannot be shared is said once, not twice. A chart shared from the app no longer stops right after it starts (the app took its own new share for one that had been stopped elsewhere). "Sharing paused" is said again on a later outage after you stopped sharing during one. A failed **New link** shows its reason in the dialog, and after a failed **Share anyway** focus is on **Share this chart** before the reason is said.
 - Caveats: not yet heard with a screen reader. The sharing service is not deployed, so desktop sharing does not work for users until a release. The desktop dialog does not yet show how many people are watching; the update log, Copy to my charts and Report are on the website for now.
 
@@ -32,7 +70,7 @@ All notable changes to this project will be documented in this file.
 
 - **Settings, Account** lets the desktop app sign in to your accessibletrader.com account, in your browser (Sign in) or with a short code you type on the website (Sign in with a code). Sign out is on the same tab.
 - If you sign out while offline, the device stays listed on your account page until you sign it out there.
-- It is sign-in only for now. Sharing a chart from the desktop comes later.
+- Signing in is what lets the desktop app share a chart (see the entry above).
 - Everything it does is spoken once: opening the browser, the code letter by letter, who you are signed in as, cancelling, and signing out. Escape while a sign-in is waiting cancels it and keeps Settings open. Closing Settings also cancels it.
 - If the website signs this computer out (from your account page, or after a password change), the app says "You were signed out on the website. Sign in again in Settings, Account." A dropped connection never signs you out.
 - The tab is only on the desktop terminal, not on the website's terminal.
@@ -48,7 +86,7 @@ All notable changes to this project will be documented in this file.
 ### Account page: Signed-in devices, and deleting an account signs them out (not heard)
 
 - **New section on the account page, between Download my data and Delete your account.** It lists the desktop apps signed in to your account, each with its name, platform, when it signed in and when it was last used. Each has a button named after it ("Sign out CODY-PC"). With two or more, "Sign out every device" asks first and moves focus to the question. After a sign-out the page returns to the section and the result is announced once. A device you sign out stops working within 10 minutes (desktop sign-in itself comes in a later update). Signing out a device that is already signed out says so as a plain message, not an error.
-- **Deleting your account, here or on the main site, now signs out every device.** Once desktop sharing arrives, it will also end any charts you are sharing from the app.
+- **Deleting your account, here or on the main site, now signs out every device.** It also ends any charts you are sharing from the app.
 - The device-code page's hint now reads "8 letters with no vowels or numbers, like BCDF-GHJK."
 - Caveat: nothing here has been heard in a screen reader. The messages use the same status and alert boxes as the rest of the account page.
 

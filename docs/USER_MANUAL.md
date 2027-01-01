@@ -38,7 +38,7 @@ feature and understand what it is doing.
 9. [Risk Management](#risk-management) — preserving capital, stops, sizing, reward-to-risk, the environment check
 10. [Automation](#automation) — alerts, strategies, custom scripts, the Strategy Lab
 11. [Monitoring When You Are Not Looking](#monitoring-when-you-are-not-looking) — where announcements go, other tabs, the browser closed, the tray
-12. [Customizing](#customizing) — settings, the sound designer, tabs and workspaces, sharing your setup, shared charts and remote assistance (website)
+12. [Customizing](#customizing) — settings, the sound designer, tabs and workspaces, sharing your setup, shared charts and remote assistance (website and desktop)
 13. [The Tactile Display](#the-tactile-display) — the Dot Pad, enabling braille output, reading the chart by touch
 14. [Platform Support](#platform-support) — per-OS notes, which version to use, the browser-reserved chords
 15. [Glossary](#glossary)
@@ -379,7 +379,7 @@ designer; then the trading dashboard, order book, strategies, **Watch lists** (a
 the screener), **Levels** (the respect report), **Market events**, **Trade journal** and
 **AI analyst**; then alerts and API keys (with **Deposit** when the
 connected exchange gives deposit addresses; Withdraw is switched off in this release); then save and load workspace;
-on the website, **Share chart** and **Remote assistance**; then settings and help. After those come the controls that change how the
+**Share chart** (and, on the website, **Remote assistance**); then settings and help. After those come the controls that change how the
 chart is shown: pan left and right, zoom in and out, the **Chart type** list (candles,
 Heikin Ashi, line, Renko and the rest), the settings button for a brick chart (named after
 it: **Brick settings** on Renko, **Kagi settings** on Kagi, and so on), the **Price
@@ -6308,13 +6308,18 @@ a **Copy** button beside it, so you never have to type one. Send only the coin n
 on the network named there.
 
 **Account** (on the desktop terminal only) signs this computer in to your accessibletrader.com
-account. **Sign in** opens your browser to finish; **Sign in with a code** speaks a short code,
+account. You need it to share a chart from the app; see "Sharing from the desktop app" under
+*Shared charts and remote assistance*. It is on the desktop terminal, not on the website's terminal.
+**Sign in** opens your browser to finish; **Sign in with a code** speaks a short code,
 letter by letter, that you type at the address shown, on any device where you are already signed
 in, and **Copy code** puts it on the clipboard. **Cancel sign-in**, Escape, or closing Settings
-stops a sign-in that is waiting and says "Sign-in cancelled." Once signed in, **Sign out** takes
-this computer off your account. If you sign out while offline, the device stays listed on your
-account page until you sign it out there. This tab only signs in for now; sharing a chart from
-the desktop comes later.
+stops a sign-in that is waiting and says "Sign-in cancelled." Once signed in, the tab says "Signed in
+as" and your display name, and **Sign out** takes this computer off your account. Every line is
+said once. If you sign out while offline, the device stays listed on your account page until you
+sign it out there. If you sign this computer out from your account page (or your password changes),
+the app says "You were signed out on the website. Sign in again in Settings, Account." A dropped
+connection never signs you out. The list of computers signed in to your account, and how to sign
+one out, is under *Your account on the website*, "Signed-in devices".
 
 #### Updates
 
@@ -6800,12 +6805,13 @@ with the leg that fired and the realised profit or loss. It holds no keys or pas
 trading dashboard's **Order log** tab (Alt+T) reads it back as a table; the file itself opens in
 any text editor.
 
-### Shared charts and remote assistance (website)
+### Shared charts and remote assistance (website and desktop app)
 
-Two ways to put your chart in front of someone else, both on the website only and both for
-signed-in accounts. On the website the toolbar has a **Share chart** and a **Remote assistance**
-button, just before Settings; each does what its key does. The desktop apps have the **Share chart**
-button and key too (see "Sharing from the desktop app" below), but not remote assistance: its keys
+Two ways to put your chart in front of someone else, both for signed-in accounts. **Remote assistance**
+is on the website only. **Sharing a chart** works on the website and, with a signed-in account, from
+the desktop app (see "Sharing from the desktop app" below); people always open a shared link on the
+website. The toolbar has a **Share chart** button, and on the website a **Remote assistance** button
+too, just before Settings; each does what its key does. On the desktop the Remote assistance keys
 say "Remote assistance is on the website only." A **shared chart** is a link: anyone who opens it watches your chart change as you
 work, read only. On a read-only shared tab there is no toolbar at all, the Add indicator, Indicators and
 Drawings buttons are gone, and every key or menu that would change the chart says "Read only. This is
@@ -6815,8 +6821,9 @@ settings; only the chart itself crosses between you.
 
 What crosses is the chart as a workspace keeps it: the market, timeframe and chart type, the scale,
 upside down or not, the indicators built into the app, the drawings and the pane heights. Zoom and
-scroll stay your own. Pine Script and C# indicators, plugin indicators and My Data stay with you,
-and the Share dialog says what it left out.
+scroll stay your own. On the website, Pine Script and C# indicators, plugin indicators and My Data stay with you,
+and the Share dialog says what it left out. From the desktop app you can choose to include their
+numbers (never the code); see "Sharing from the desktop app".
 
 **Before you start.** Both need a display name, which the other person hears: Settings (F12),
 General, **Your account**. Sharing also needs a confirmed email address. Without them you hear
@@ -6824,25 +6831,71 @@ where to fix it, for example "Choose a display name first, on your account page.
 
 #### Sharing from the desktop app
 
-The desktop app shares the same way, with a few differences. You must be signed in under Settings
-(F12), Account; if you are not, pressing **Share this chart** says "Sharing needs an account. Sign in
-under Settings, then Account." and nothing else happens. If the sharing service cannot be reached you
-hear "Sharing is unavailable right now."
+Sharing from the desktop app works like sharing on the website, described under "Sharing a chart"
+below, with these differences. Read them in order the first time.
 
-- **What to include.** Before the **Share this chart** button there is a group, **What to include**,
-  with two checkboxes: **Include custom indicators** (on) and **Include My Data** (off). Changing
-  one says once how many things need checking, for example "2 things to check." or "Nothing to check."
-- **Check before you share.** If anything needs your say-so (for example a market whose provider does
-  not allow public display, or your own scripts), pressing **Share this chart** opens a second step
-  first. Focus lands on its heading, and one line says how many things to check and the first three.
-  **Cancel** is first in the Tab order and goes back; **Share anyway** shares. Escape goes back
-  first, then closes. If the chart cannot be shared at all, the dialog says why and offers only Close.
-- **When it works** you hear "Shared. The link is selected."
-- **If the connection drops** while a chart is shared you hear "Sharing paused, reconnecting." once;
-  the chart is sent again when it is back, and you hear "Sharing resumed." once. The link keeps
-  showing the last chart meanwhile.
-- The dialog does not show how many people are watching, and the update log, Copy to my charts and
-  Report are on the website for now.
+**1. Sign in.** The app must be signed in to your accessibletrader.com account. Press F12, open the
+**Account** tab and choose **Sign in** or **Sign in with a code** (see Settings, Account). Your
+display name and confirmed email address are needed here too; if one is missing you hear where to
+fix it. If you press **Share this chart** without being signed in you hear "Sharing needs an account.
+Sign in under Settings, then Account." and nothing else happens. If the sharing service cannot be
+reached you hear "Sharing is unavailable right now."
+
+**2. Open the dialog.** Press Ctrl+Alt+Shift+S (Go bar: `SHARE`) or use the **Share chart** button
+on the toolbar. The dialog opens on the **Share this chart** button, so the key alone never makes a
+chart public. Remote assistance is not in the desktop app: the toolbar has no button for it, and its
+keys say "Remote assistance is on the website only."
+
+**3. What to include.** Before the **Share this chart** button there is a group, **What to include**,
+with two checkboxes: **Include custom indicators** (on) and **Include My Data** (off). Custom
+indicators are your Pine Script, C# and plugin indicators: only their numbers are shared, never
+the code. Changing a box says once, after a short pause, how many things need checking, for example
+"2 things to check." or "Nothing to check." The dialog also lists what was left out. The choices are
+not remembered when you close the app.
+
+**4. Check before you share.** If anything needs your say-so, pressing **Share this chart** opens a
+second step first. What can trigger it:
+
+- your chart's prices come from your own feed or a provider that does not allow public display
+  (the check names the provider, and asks you to check that it allows this);
+- your own Pine, C# or plugin indicators, which are named;
+- your My Data, when **Include My Data** is on, or a chart that is your own imported data.
+
+Focus lands on the heading, **Check before you share**. One line says how many things there are
+to check and the first three, then "And 2 more in the dialog." when there are more. **Cancel** is
+first in the Tab order and goes back to the first step. **Share anyway** shares the chart.
+Escape goes back first, and a second Escape closes the dialog. If the chart cannot be shared at all,
+for example it is imported data and **Include My Data** is off, the dialog says why and offers only
+**Close**. Nothing is stopped for you: the warning only asks you to decide.
+
+**5. When it works** you hear "Shared. The link is selected." Focus is on the link; **Copy link**
+copies it. Anyone who opens the link sees the chart on the website, read only.
+
+**6. Afterwards.** Press Ctrl+Alt+Shift+S on the shared tab again. **New link** makes a fresh link and
+ends the old one; **Stop sharing** ends the link. Each asks first, as on the website. Closing the
+dialog returns focus to where you opened it. You can share up to 20 charts at once, and each can
+have 200 people watching.
+
+**7. If the connection drops** while a chart is shared you hear "Sharing paused, reconnecting." once
+for each outage. The link keeps showing the last chart meanwhile. The app sends the chart again when
+the connection is back and you hear "Sharing resumed." once.
+
+**Closing the app, or signing out.** Nothing more is sent, the link stays, and viewers hear that your
+app is offline. If you restart the app with your shared tab restored and you are signed in, it
+carries on sharing (with **What to include** back at its defaults). If you are not signed in, the
+tab is no longer shared. If the chart's link ends some other way, you hear "A chart you shared is
+no longer shared." or, when the site's owner took it down, "A chart you shared was taken down."
+Deleting your account ends every chart you share from the app.
+
+**How often it updates.** Structure changes (a new indicator, another symbol) reach viewers within a
+second or so. A new price moves the last bar about once a second. Because a bar that arrives that
+way carries no indicator values yet, viewers see indicator numbers catch up within about 15
+seconds, when the whole chart is sent again.
+
+**Not in the desktop app yet.** The dialog does not show how many people are watching. **Show log**
+(`SHARELOG`), **Copy to my charts** and **Report** are on the website for now, and each says so. So
+is opening a link someone else shared. Open it in your browser. Levels (for example the 30 and 70
+lines of the RSI) are not sent.
 
 #### Following a chart shared from the desktop app
 
@@ -6867,6 +6920,9 @@ the strip shows them while they last:
 - An update cannot be used after the chart was shown: "The shared chart could not be updated. It
   shows the last good version."
 
+When the owner's name is only "Guest" or missing, you hear "Someone" in its place, for example "Someone's
+app is offline."
+
 If any of this happens while the tab is behind, you hear the current state when you come back to it.
 After an update could not be used, the next good one says "The shared chart is up to date again."
 once, where you are looking at the chart.
@@ -6882,7 +6938,17 @@ kind of copy: the tab is closed and you hear "This shared chart is no longer ava
 right now: "Charts shared from the desktop app cannot be opened right now." If its data is unusable:
 "This shared chart could not be shown."
 
+Honest limits, for now: levels (for example the 30 and 70 lines of the RSI) are not drawn on a
+chart shared from the desktop app. A bar that arrives as a small update has no indicator values
+until the owner's next full update, within about 15 seconds. Indicators you add to your copy come
+from the chart as the owner first shared it, so one the owner added later is not in it. The
+whole of this, on both sides, has not yet been heard with a screen reader, and it is not released.
+The owner's side is under "Sharing from the desktop app".
+
 #### Sharing a chart (Ctrl+Alt+Shift+S)
+
+This is how it works on the website. From the desktop app, read "Sharing from the desktop app"
+above first: you sign in, and there are extra steps.
 
 Press **Ctrl+Alt+Shift+S** on the chart you want to share (Go bar: `SHARE`). The dialog opens on a
 **Share this chart** button, so the key alone never makes a chart public. Press it, and focus goes
@@ -7303,6 +7369,14 @@ another.
   `account.json`: your email, display name, leaderboard choice, created and last-seen
   times, tier, and whether two-factor is on. It never contains your password,
   authenticator key or recovery codes.
+- **Signed-in devices.** The desktop apps signed in to your account, each with its name, its
+  system, when it signed in and when it was last used. Each has a button named after it, for example
+  **Sign out CODY-PC**. With two or more there is also **Sign out every device**, which asks first
+  ("Sign out all 2 devices? Each one will need to be allowed again from the app.") and puts focus
+  on the question. After a sign-out the page returns to this section and says what happened once.
+  A device you sign out stops working within 10 minutes. With none, it says "No devices are signed
+  in." Deleting your account signs out every device and ends any charts shared from the app. The
+  desktop side is Settings, Account.
 - **Delete your account.** This cannot be undone: it removes the account, the paper
   account and its history, saved charts, settings, strategies, alerts, and everything
   in your data folder. Download your data first if you might want it. Another account's
