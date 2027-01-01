@@ -584,6 +584,20 @@ namespace AccessibleTrader.Tests.WebHost
         }
 
         [Fact]
+        public async Task The_feed_tells_a_viewer_of_a_bad_snapshot_after_a_good_chart()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            var v = new Viewer();
+            Assert.NotNull((await Feed(link).FollowAsync(RelayShare, v.Hooks)).Handle);
+
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)).Replace("\"close\":[", "\"close\":[7,"), 2));
+            link.Push(Owner(3, false));
+            await Until(() => v.Owner.Count == 1);
+            Assert.Equal(1, v.Refused);
+        }
+
+        [Fact]
         public async Task The_feed_tells_a_viewer_of_a_refused_update_or_snapshot_once_per_spell_and_not_before_a_chart()
         {
             var link = new ScriptLink();
