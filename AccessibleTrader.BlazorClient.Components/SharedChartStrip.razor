@@ -22,7 +22,15 @@
         <p style="margin:0;">Last changed <time datetime="@LinkedTime.Machine(followed.ChangedAt)">@LinkedTime.Said(followed.ChangedAt, DateTimeOffset.UtcNow)</time>.</p>
         @if (followed.OwnerOffline)
         {
-            <p style="margin:0;">@followed.OwnerName is offline. This chart updates when they are back.</p>
+            <p style="margin:0;">@SharedChartLines.Offline(followed.OwnerName)</p>
+        }
+        @if (followed.ConnectionLost)
+        {
+            <p style="margin:0;">@SharedChartLines.ConnectionLost</p>
+        }
+        @if (followed.Refused)
+        {
+            <p style="margin:0;">@SharedChartLines.Refused</p>
         }
         <span style="display:flex; gap:8px;">
             <button type="button" id="shared-strip-copy" @onclick="CopyAsync">Copy to my charts</button>

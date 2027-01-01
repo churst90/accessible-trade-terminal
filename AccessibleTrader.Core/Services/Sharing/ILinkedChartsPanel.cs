@@ -1,3 +1,5 @@
+using AccessibleTrader.Core.Services.Workspace;
+
 namespace AccessibleTrader.Core.Services.Sharing;
 
 /// <summary>The front tab's share, as the owner's Share dialog shows it.</summary>
@@ -13,7 +15,18 @@ public sealed record LinkedSharePanel(string Link, DateTimeOffset ChangedAt, int
 /// <summary>The outcome of <see cref="ILinkedChartsPanel.PrepareShareAsync"/>: a sentence that stopped it, or the check to act on.</summary>
 public sealed record SharePrepared(string? Problem, ShareCheckResult? Check);
 
-public sealed record LinkedFollowPanel(string OwnerName, DateTimeOffset ChangedAt, bool OwnerOffline = false);
+public sealed record LinkedFollowPanel(string OwnerName, DateTimeOffset ChangedAt, bool OwnerOffline = false,
+    bool ConnectionLost = false, bool Refused = false);
+
+/// <summary>The lines about a followed shared chart's state, the same in the strip and in speech.</summary>
+public static class SharedChartLines
+{
+    public static string Offline(string owner) => $"{TabLabel.Possessive(owner)} app is offline. This chart updates when it is back.";
+    public static string BackOnline(string owner) => $"{TabLabel.Possessive(owner)} app is back online.";
+    public const string ConnectionLost = "Lost the connection to the shared chart. Reconnecting.";
+    public const string Reconnected = "Shared chart reconnected.";
+    public const string Refused = "The shared chart could not be updated. It shows the last good version.";
+}
 
 /// <summary>What opening a shared chart's link did, and the sentence to say about it.</summary>
 /// <param name="Opened">True when a read-only tab follows it now (or one already did).</param>

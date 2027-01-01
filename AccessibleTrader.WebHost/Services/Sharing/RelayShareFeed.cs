@@ -100,6 +100,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         /// <summary>The owner went offline (false) or came back (true).</summary>
         public required Action<bool> OnOwner { get; init; }
         public required Action<string> OnEnded { get; init; }
+        /// <summary>The website lost its connection to the share after a chart was shown (false), or got
+        /// it back (true). Said once per spell.</summary>
+        public Action<bool> OnConnection { get; init; } = static _ => { };
+        /// <summary>A document or update was refused after a good chart was shown; the chart stays as it
+        /// was. Said once per spell.</summary>
+        public Action OnRefused { get; init; } = static () => { };
     }
 
     public sealed record RelayFollowResult(IDisposable? Handle, SharedChartUpdate? Current, string? Why);
@@ -178,6 +184,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             public IReadOnlyList<SharedChartLogLine> Log { get; set; } = Array.Empty<SharedChartLogLine>();
             public long Seq { get; set; } = -1;
             public bool Ended { get; set; }
+            public bool ConnectionLost { get; set; }
+            public bool RefusedSaid { get; set; }
         }
 
         /// <summary>Follows a desktop share. The handle's disposal is the viewer leaving.</summary>
@@ -267,7 +275,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                     while (!ct.IsCancellationRequested)
                     {
                         string? text = await socket.ReceiveAsync(ct).ConfigureAwait(false);
-                        if (text == null) break;
+                        if (text == null) { Lost(room); break; }
                         Frame outcome;
                         try { outcome = await HandleAsync(room, text, ct).ConfigureAwait(false); }
                         catch (Exception ex) when (ex is not OperationCanceledException and not WebSocketException
@@ -277,7 +285,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                             _log.LogWarning(ex, "A frame of a desktop share could not be read");
                             outcome = Frame.Ignored;
                         }
-                        if (outcome == Frame.Good) attempt = 0;
+                        if (outcome == Frame.Good) { attempt = 0; Regained(room); }
                         else if (outcome == Frame.Stopped) return;
                     }
                 }
@@ -290,16 +298,19 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 catch (RelayRefusedException ex)
                 {
                     _log.LogWarning("The relay refused a follow: {Status}", ex.Status);
+                    Lost(room);
                     if (!room.Ready.Task.IsCompleted) room.Ready.TrySetResult(NotAvailable);
                 }
                 catch (Exception ex) when (ex is WebSocketException or HttpRequestException or IOException)
                 {
                     _log.LogInformation("A follow of a desktop share dropped: {Kind}", ex.GetType().Name);
+                    Lost(room);
                     if (!room.Ready.Task.IsCompleted) room.Ready.TrySetResult(NotAvailable);
                 }
                 catch (Exception ex)
                 {
                     _log.LogWarning(ex, "A follow of a desktop share failed");
+                    Lost(room);
                     if (!room.Ready.Task.IsCompleted) room.Ready.TrySetResult(NotAvailable);
                 }
                 try { await Task.Delay(_backoff[Math.Min(attempt, _backoff.Length - 1)], _clock, ct).ConfigureAwait(false); }
@@ -309,6 +320,45 @@ namespace AccessibleTrader.WebHost.Services.Sharing
         }
 
         private enum Frame { Ignored, Good, Stopped }
+
+        /// <summary>The connection to the share dropped: tells the viewers once per spell, and only once a
+        /// chart has been shown (before that the waiting viewer gets the ordinary "not available").</summary>
+        private void Lost(Room room)
+        {
+            RelayViewer[] heard;
+            lock (_gate)
+            {
+                if (room.Doc == null || room.ConnectionLost || room.Ended) return;
+                room.ConnectionLost = true;
+                heard = room.Viewers.ToArray();
+            }
+            foreach (var v in heard) Tell(() => v.OnConnection(false));
+        }
+
+        private void Regained(Room room)
+        {
+            RelayViewer[] heard;
+            lock (_gate)
+            {
+                if (!room.ConnectionLost) return;
+                room.ConnectionLost = false;
+                heard = room.Viewers.ToArray();
+            }
+            foreach (var v in heard) Tell(() => v.OnConnection(true));
+        }
+
+        /// <summary>A frame was refused after a good chart: the viewers hear once per spell; a good chart ends the spell.</summary>
+        private void Refused(Room room)
+        {
+            RelayViewer[] heard;
+            lock (_gate)
+            {
+                if (room.Doc == null || room.RefusedSaid) return;
+                room.RefusedSaid = true;
+                heard = room.Viewers.ToArray();
+            }
+            foreach (var v in heard) Tell(() => v.OnRefused());
+        }
 
         private async Task<Frame> HandleAsync(Room room, string text, CancellationToken ct)
         {
@@ -338,7 +388,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                             room.Seq = seq;
                             if (!root.TryGetProperty("payload", out var payload)
                                 || !ShareBarsUpsert.TryApply(room.Doc, payload, out var next, out _))
-                                return Frame.Ignored;   // refused; the owner's next full snapshot puts it right
+                            { Refused(room); return Frame.Ignored; }   // refused; the owner's next full snapshot puts it right
                             if (root.TryGetProperty("changedAt", out var ca) && ca.ValueKind == JsonValueKind.Number && ca.TryGetInt64(out long ms))
                                 room.ChangedAt = DateTimeOffset.FromUnixTimeMilliseconds(ms);
                             Publish(room, next);
@@ -380,6 +430,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             {
                 // Bad or too big: never drawn. Before the first good one the viewer is told so.
                 if (room.Doc == null) room.Ready.TrySetResult(Unreadable);
+                else Refused(room);
                 return Frame.Ignored;
             }
             if (seq >= 0) room.Seq = seq;
@@ -426,6 +477,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 changed = room.Entry == null || room.Entry.Version != entry.Version;
                 room.Doc = doc;
                 room.Entry = entry;
+                room.RefusedSaid = false;
                 if (changed) room.Json = LinkedTabForm.Write(SharedFeedForm.Build(entry.Alias, doc));
                 json = room.Json;
                 heard = room.Viewers.ToArray();

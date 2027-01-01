@@ -107,8 +107,12 @@ namespace AccessibleTrader.Tests.WebHost
             public List<SharedChartUpdate> Updates { get; } = new();
             public List<bool> Owner { get; } = new();
             public List<string> Ended { get; } = new();
+            public List<bool> Connection { get; } = new();
+            public int Refused;
             public RelayViewer Hooks => new()
             {
+                OnConnection = c => { lock (Connection) Connection.Add(c); },
+                OnRefused = () => Interlocked.Increment(ref Refused),
                 OnUpdate = u => { lock (Updates) Updates.Add(u); },
                 OnOwner = o => { lock (Owner) Owner.Add(o); },
                 OnEnded = e => { lock (Ended) Ended.Add(e); },
@@ -392,26 +396,215 @@ namespace AccessibleTrader.Tests.WebHost
             Assert.Equal(TabLinkRole.SharedViewer, page.Tabs.FrontLink!.Role);
         }
 
+        private const string OfflineLine = "Cody's app is offline. This chart updates when it is back.";
+        private const string BackLine = "Cody's app is back online.";
+
         [Fact]
-        public async Task The_owner_being_offline_is_shown_and_said_once_for_each_spell()
+        public async Task The_owner_being_offline_is_shown_and_said_once_for_each_spell_on_the_interface_channel()
         {
             var link = new ScriptLink();
             link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
             using var page = new Page(this, Feed(link));
             Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
-            string line = "Cody is offline. This chart updates when they are back.";
 
             link.Push(Owner(2, false));
             link.Push(Owner(3, false));   // the same spell again: nothing more
             await Until(() => page.Linked.FrontFollowed is { OwnerOffline: true });
             await page.Linked.Settled();
-            Assert.Single(page.Said, s => s.Message == line);
-            Assert.Equal(SpeechChannel.Chart, page.Said.Single(s => s.Message == line).Channel);
+            Assert.Single(page.Said, s => s.Message == OfflineLine);
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == OfflineLine).Channel);
+            Assert.Equal(OfflineLine, SharedChartLines.Offline("Cody"));   // the strip shows the same words
 
             link.Push(Owner(4, true));
             await Until(() => page.Linked.FrontFollowed is { OwnerOffline: false });
+            await Until(() => page.Said.Count(s => s.Message == BackLine) == 1);
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == BackLine).Channel);
             link.Push(Owner(5, false));   // a new spell: said again
-            await Until(() => page.Said.Count(s => s.Message == line) == 2);
+            await Until(() => page.Said.Count(s => s.Message == OfflineLine) == 2);
+        }
+
+        [Fact]
+        public async Task Opening_a_chart_whose_owner_is_offline_says_it_in_the_open_message_and_not_again()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1, online: false));
+            using var page = new Page(this, Feed(link));
+            var opened = await page.Linked.OpenShareAsync(RelayShare);
+            Assert.True(opened.Opened);
+            Assert.EndsWith(OfflineLine, opened.Said);
+            await page.Linked.Settled();
+            Assert.DoesNotContain(page.Said, s => s.Message == OfflineLine);
+        }
+
+        [Fact]
+        public async Task The_feed_tells_a_viewer_about_each_offline_spell_once()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            var v = new Viewer();
+            Assert.NotNull((await Feed(link).FollowAsync(RelayShare, v.Hooks)).Handle);
+
+            link.Push(Owner(2, false));
+            link.Push(Owner(3, false));
+            link.Push(Owner(4, true));
+            link.Push(Owner(5, true));
+            link.Push(Owner(6, false));
+            await Until(() => v.Owner.Count == 3);
+            await Task.Delay(50);
+            Assert.Equal(new[] { false, true, false }, v.Owner.ToArray());
+        }
+
+        [Fact]
+        public async Task The_page_ignores_the_owner_state_it_already_has()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            await page.Linked.Settled();
+            int changed = 0;
+            page.Linked.Changed += () => Interlocked.Increment(ref changed);
+
+            await page.Linked.OwnerChangedAsync(RelayShare, false);
+            int first = changed;
+            Assert.True(first >= 1);
+            await page.Linked.OwnerChangedAsync(RelayShare, false);
+            Assert.Equal(first, changed);
+            await page.Linked.ConnectionChangedAsync(RelayShare, false);
+            first = changed;
+            Assert.True(first >= 1);
+            await page.Linked.ConnectionChangedAsync(RelayShare, false);
+            Assert.Equal(first, changed);
+            await page.Linked.RefusedAsync(RelayShare);
+            first = changed;
+            Assert.True(first >= 1);
+            await page.Linked.RefusedAsync(RelayShare);
+            Assert.Equal(first, changed);
+        }
+
+        [Fact]
+        public async Task An_offline_spell_that_began_while_the_tab_was_behind_is_said_when_it_comes_to_the_front()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            var feed = Feed(link);
+            using var page = new Page(this, feed);
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            var spy = new Viewer();   // a second viewer of the same share: it hears a frame once the page has
+            Assert.NotNull((await feed.FollowAsync(RelayShare, spy.Hooks)).Handle);
+
+            page.Tabs.OpenTab();      // the shared tab goes behind
+            await page.Linked.Settled();
+            link.Push(Owner(2, false));
+            await Until(() => spy.Owner.Count == 1);
+            await page.Linked.Settled();
+            Assert.DoesNotContain(page.Said, s => s.Message == OfflineLine);
+
+            Assert.True(page.Tabs.Front(RelayShare));
+            await Until(() => page.Said.Any(s => s.Message == OfflineLine));
+            Assert.Equal(SpeechChannel.Interface, page.Said.First(s => s.Message == OfflineLine).Channel);
+
+            // Back online and forward again while behind: said on return, once.
+            page.Tabs.OpenTab();
+            await page.Linked.Settled();
+            link.Push(Owner(3, true));
+            await Until(() => spy.Owner.Count == 2);
+            await page.Linked.Settled();
+            Assert.DoesNotContain(page.Said, s => s.Message == BackLine);
+            Assert.True(page.Tabs.Front(RelayShare));
+            await Until(() => page.Said.Count(s => s.Message == BackLine) == 1);
+        }
+
+        [Fact]
+        public async Task A_lost_connection_is_shown_and_said_once_and_so_is_its_return()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            var v = new Viewer();
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+
+            link.Drop();
+            await Until(() => page.Linked.FrontFollowed is { ConnectionLost: true });
+            await Until(() => link.Follows == 2);
+            await page.Linked.Settled();
+            Assert.Single(page.Said, s => s.Message == SharedChartLines.ConnectionLost);
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == SharedChartLines.ConnectionLost).Channel);
+
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 2));
+            await Until(() => page.Linked.FrontFollowed is { ConnectionLost: false });
+            await Until(() => page.Said.Count(s => s.Message == SharedChartLines.Reconnected) == 1);
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == SharedChartLines.Reconnected).Channel);
+
+            link.Drop();   // a new spell: said again
+            await Until(() => page.Said.Count(s => s.Message == SharedChartLines.ConnectionLost) == 2);
+        }
+
+        [Fact]
+        public async Task The_feed_tells_a_viewer_of_a_lost_connection_once_a_chart_has_been_shown()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            var v = new Viewer();
+            Assert.NotNull((await Feed(link).FollowAsync(RelayShare, v.Hooks)).Handle);
+
+            link.Drop();
+            await Until(() => link.Follows == 2);
+            link.Drop();   // dropped again before anything came back: still the same spell
+            await Until(() => link.Follows == 3);
+            Assert.Equal(new[] { false }, v.Connection.ToArray());
+            link.Push(Owner(2, true));
+            await Until(() => v.Connection.Count == 2);
+            Assert.Equal(new[] { false, true }, v.Connection.ToArray());
+        }
+
+        [Fact]
+        public async Task A_refused_update_after_a_good_chart_is_shown_and_said_once_until_a_good_one_comes()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            long lastT = ShareDocumentTests.Good(3).Bars!.Time![^1];
+            string bad = "{\"kind\":\"nope\",\"bars\":[]}";
+            string good = "{\"kind\":\"bars.upsert\",\"bars\":[{\"t\":\""
+                + DateTimeOffset.FromUnixTimeMilliseconds(lastT).UtcDateTime.ToString("O") + "\",\"o\":1,\"h\":9,\"l\":0.5,\"c\":7,\"v\":3}]}";
+
+            link.Push(Update(2, bad));
+            link.Push(Update(3, bad));   // the same spell: nothing more
+            await Until(() => page.Linked.FrontFollowed is { Refused: true });
+            await page.Linked.Settled();
+            Assert.Single(page.Said, s => s.Message == SharedChartLines.Refused);
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == SharedChartLines.Refused).Channel);
+
+            link.Push(Update(4, good));
+            await Until(() => page.Linked.FrontFollowed is { Refused: false });
+            link.Push(Update(5, bad));   // a new spell
+            await Until(() => page.Said.Count(s => s.Message == SharedChartLines.Refused) == 2);
+        }
+
+        [Fact]
+        public async Task The_feed_tells_a_viewer_of_a_refused_update_or_snapshot_once_per_spell_and_not_before_a_chart()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            var v = new Viewer();
+            Assert.NotNull((await Feed(link).FollowAsync(RelayShare, v.Hooks)).Handle);
+            string bad = "{\"kind\":\"nope\",\"bars\":[]}";
+
+            link.Push(Update(2, bad));
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)).Replace("\"close\":[", "\"close\":[7,"), 3));
+            link.Push(Owner(4, false));
+            await Until(() => v.Owner.Count == 1);
+            Assert.Equal(1, v.Refused);
+
+            // Before any chart: the first viewer is told "could not be shown", and no refusal is reported.
+            var link2 = new ScriptLink();
+            link2.Push(Snapshot(Json(ShareDocumentTests.Good(3)).Replace("\"close\":[", "\"close\":[7,"), 1));
+            var v2 = new Viewer();
+            var r = await Feed(link2).FollowAsync(RelayShare, v2.Hooks);
+            Assert.Null(r.Handle);
+            Assert.Equal(0, v2.Refused);
         }
 
         [Fact]

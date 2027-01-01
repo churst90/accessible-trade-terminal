@@ -155,6 +155,14 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             public SharedChartUpdate? Waiting { get; set; }
             /// <summary>A desktop share whose owner's app is not connected; said once per spell.</summary>
             public bool OwnerOffline { get; set; }
+            /// <summary>Whether the offline state (or its end) has been said to this person.</summary>
+            public bool OfflineSaid { get; set; }
+            /// <summary>The website lost its connection to the share; said once per spell.</summary>
+            public bool ConnectionLost { get; set; }
+            public bool ConnectionSaid { get; set; }
+            /// <summary>An update was refused after a good chart; the tab shows the last good one.</summary>
+            public bool Refused { get; set; }
+            public bool RefusedSaid { get; set; }
         }
         private readonly Dictionary<string, Followed> _follows = new();
 
@@ -233,6 +241,9 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             {
                 _frontKey = link?.Key;
                 Notify();
+                // What changed about a shared chart while its tab was behind is said as it comes to the front.
+                if (link is { Role: TabLinkRole.SharedViewer } && _follows.TryGetValue(link.Key, out var came))
+                    SayStates(came);
             }
 
             // A followed tab closed: stop following it.
@@ -609,7 +620,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         public LinkedFollowPanel? FrontFollowed =>
             _tabs.FrontLink is { Role: TabLinkRole.SharedViewer } link && _follows.TryGetValue(link.Key, out var f)
-                ? new LinkedFollowPanel(PlainName(f.Owner), f.ChangedAt, f.OwnerOffline)
+                ? new LinkedFollowPanel(PlainName(f.Owner), f.ChangedAt, f.OwnerOffline, f.ConnectionLost, f.Refused)
                 : null;
 
         public Task<SharedOpen> OpenShareAsync(string shareId)
@@ -641,7 +652,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                         _tabs.Unlink(shareId);
                         return new SharedOpen(false, $"{refused} The tab stays, as your own chart.");
                     }
-                    _follows[shareId] = new Followed { Handle = again, Owner = now!.OwnerName, ChangedAt = now.ChangedAt, OwnerOffline = !now.OwnerOnline };
+                    _follows[shareId] = new Followed { Handle = again, Owner = now!.OwnerName, ChangedAt = now.ChangedAt, OwnerOffline = !now.OwnerOnline, OfflineSaid = !now.OwnerOnline };
                     await ApplyShareAsync(shareId, _follows[shareId], now.Json, away: true);
                 }
                 return new SharedOpen(true, wasFront ? $"Already open. {FrontName()}." : "Already open.");
@@ -654,7 +665,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             bool blank = _tabs.FrontIsBlank;
             if (!blank) _tabs.OpenTab();
             _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedViewer, shareId, PlainName(current!.OwnerName)));
-            var followed = new Followed { Handle = handle, Owner = current.OwnerName, ChangedAt = current.ChangedAt, OwnerOffline = !current.OwnerOnline };
+            var followed = new Followed { Handle = handle, Owner = current.OwnerName, ChangedAt = current.ChangedAt, OwnerOffline = !current.OwnerOnline, OfflineSaid = !current.OwnerOnline };
             _follows[shareId] = followed;
 
             var outcome = await _tabs.ApplyAsync(current.Json);
@@ -678,7 +689,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _tabs.FrontLink is { } link ? $"{_tabs.FrontLabel}, {TabLabel.LinkSuffix(link)}" : _tabs.FrontLabel;
 
         /// <summary>The line shown in the strip and said once when a desktop share's owner goes offline.</summary>
-        private string OfflineSaid(Followed f) => $"{PlainName(f.Owner)} is offline. This chart updates when they are back.";
+        private string OfflineSaid(Followed f) => SharedChartLines.Offline(PlainName(f.Owner));
 
         /// <summary>Follows a share: a 24 character id is a chart shared from the desktop app (read
         /// through the relay), any other is one shared from a page on this website.</summary>
@@ -692,6 +703,8 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                     OnUpdate = update => Enqueue(() => ShareChangedAsync(update)),
                     OnOwner = online => Enqueue(() => OwnerChangedAsync(shareId, online)),
                     OnEnded = said => Enqueue(() => ShareEndedAsync(shareId, said)),
+                    OnConnection = ok => Enqueue(() => ConnectionChangedAsync(shareId, ok)),
+                    OnRefused = () => Enqueue(() => RefusedAsync(shareId)),
                 });
                 return (r.Handle, r.Current, r.Why);
             }
@@ -702,14 +715,56 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             return (h, current, why);
         }
 
-        private Task OwnerChangedAsync(string shareId, bool online)
+        internal Task OwnerChangedAsync(string shareId, bool online)
         {
             if (!_follows.TryGetValue(shareId, out var f) || f.OwnerOffline == !online) return Task.CompletedTask;
             f.OwnerOffline = !online;
             Notify();
-            // Said once as the spell begins, and only where the person is looking at the chart.
-            if (!online && _tabs.FrontLink?.Key == shareId) Say(OfflineSaid(f), SpeechChannel.Chart);
+            if (_tabs.FrontLink?.Key == shareId) SayStates(f);   // behind: said when the tab comes to the front
             return Task.CompletedTask;
+        }
+
+        internal Task ConnectionChangedAsync(string shareId, bool connected)
+        {
+            if (!_follows.TryGetValue(shareId, out var f) || f.ConnectionLost == !connected) return Task.CompletedTask;
+            f.ConnectionLost = !connected;
+            Notify();
+            if (_tabs.FrontLink?.Key == shareId) SayStates(f);
+            return Task.CompletedTask;
+        }
+
+        internal Task RefusedAsync(string shareId)
+        {
+            if (!_follows.TryGetValue(shareId, out var f) || f.Refused) return Task.CompletedTask;
+            f.Refused = true;
+            Notify();
+            if (_tabs.FrontLink?.Key == shareId) SayStates(f);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Says, on the Interface channel, what is different about the shared chart's state since it was
+        /// last said: the owner's app offline or back, the connection lost or back, an update refused.
+        /// Each is said once per spell, and only where the person is looking at the chart; a change that
+        /// came while the tab was behind is said as it comes to the front.
+        /// </summary>
+        private void SayStates(Followed f)
+        {
+            if (f.ConnectionLost != f.ConnectionSaid)
+            {
+                f.ConnectionSaid = f.ConnectionLost;
+                Say(f.ConnectionLost ? SharedChartLines.ConnectionLost : SharedChartLines.Reconnected);
+            }
+            if (f.OwnerOffline != f.OfflineSaid)
+            {
+                f.OfflineSaid = f.OwnerOffline;
+                Say(f.OwnerOffline ? OfflineSaid(f) : SharedChartLines.BackOnline(PlainName(f.Owner)));
+            }
+            if (f.Refused != f.RefusedSaid)
+            {
+                f.RefusedSaid = f.Refused;
+                if (f.Refused) Say(SharedChartLines.Refused);
+            }
         }
 
         private void Unfollow(string shareId)
@@ -723,6 +778,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (!_follows.TryGetValue(update.ShareId, out var followed)) return;
             followed.Owner = update.OwnerName;
             followed.ChangedAt = update.ChangedAt;
+            if (followed.Refused) { followed.Refused = false; followed.RefusedSaid = false; Notify(); }
             if (_tabs.FrontLink?.Key != update.ShareId)
             {
                 followed.Waiting = update;   // applied, and said once, when its tab comes to the front
