@@ -425,6 +425,48 @@ public sealed class RelayShareRoomsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_stopped_or_replaced_share_leaves_no_chart_or_update_log_in_the_file()
+    {
+        using var o = await Owner();
+        string stopped = await o.Start(OwnerPeer.Snapshot(mark: "STOPPED-CHART"));
+        string replaced = await o.Start(OwnerPeer.Snapshot(mark: "REPLACED-CHART"));
+        string keep = await o.Start(OwnerPeer.Snapshot(mark: "KEPT-CHART"));
+        foreach (var id in new[] { stopped, replaced, keep })
+            Assert.Equal("ack", (await o.PublishUpdate(id, line: $"line for {id}"))["type"]!.GetValue<string>());
+
+        await o.Stop(stopped);
+        string fresh = (await o.NewLink(replaced))["id"]!.GetValue<string>();
+
+        // Read relay.db itself: a stopped share is already unreadable through the relay, so only the
+        // file shows whether someone's chart is still kept on the server (the website clears its own).
+        var cs = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_h.Dir, "data", "relay.db"), Pooling = false,
+        }.ToString();
+        using var conn = new Microsoft.Data.Sqlite.SqliteConnection(cs);
+        conn.Open();
+        string Scalar(string sql, string share)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("$i", share);
+            return Convert.ToString(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture)!;
+        }
+        string Content(string share) => Scalar("SELECT SnapshotJson || RecipeJson FROM RelayShares WHERE Id=$i", share);
+        string LogRows(string share) => Scalar("SELECT COUNT(*) FROM RelayShareChanges WHERE ShareId=$i", share);
+
+        foreach (var gone in new[] { stopped, replaced })
+        {
+            Assert.Equal("{}{}", Content(gone));
+            Assert.Equal("0", LogRows(gone));
+        }
+        // The live ones keep theirs, the new link carrying the replaced chart over.
+        Assert.Contains("KEPT-CHART", Content(keep));
+        Assert.NotEqual("0", LogRows(keep));
+        Assert.Contains("REPLACED-CHART", Content(fresh));
+    }
+
+    [Fact]
     public async Task A_stopped_share_stays_stopped_after_the_relay_restarts_and_no_new_share_gets_its_id()
     {
         using var o = await Owner();

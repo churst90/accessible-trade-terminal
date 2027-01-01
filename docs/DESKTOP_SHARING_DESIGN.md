@@ -193,6 +193,8 @@ These are the promises the code and tests hold. If you change any of them, say s
 - **Shared bars are never written to disk** by the website's history store.
 - **Only the owner publishes.** The service checks the token's subject against the share's owner for every write.
   Stopped is stopped forever: a stopped or taken-down id is never live again, one condition for every read and write.
+  Ending a share (stop, new link or takedown) clears its chart and update log;
+  only the id, owner and times stay, so the id is never handed out again.
 - **Account deletion ends everything.** Deleting an account signs every device out and queues a signed notice; the
   service then deletes that user's shares in one transaction and closes their sockets. Single-device sign-out queues
   no notice (its access token expires within minutes). Delivery retries with a doubling wait.

@@ -203,8 +203,9 @@ namespace AccessibleTrader.Relay
         }
 
         /// <summary>
-        /// Ends a live share for good. False when it was not live. A taken-down share is marked so, and
-        /// its snapshot is cleared (a hidden chart is not kept readable).
+        /// Ends a live share for good. False when it was not live. Its chart and update log are cleared
+        /// either way, as the website clears a shared chart it stops (nothing reads a stopped share, so
+        /// keeping them would only keep someone's chart on the server). A taken-down share is marked so.
         /// </summary>
         public bool End(string id, DateTimeOffset now, bool takenDown)
         {
@@ -218,10 +219,18 @@ namespace AccessibleTrader.Relay
             cmd.Transaction = tx;
             cmd.CommandText = takenDown
                 ? $"UPDATE RelayShares SET StoppedUtc=$t, TakenDown=1, SnapshotJson='{{}}', RecipeJson='{{}}' WHERE Id=$i AND {Live}"
-                : $"UPDATE RelayShares SET StoppedUtc=$t WHERE Id=$i AND {Live}";
+                : $"UPDATE RelayShares SET StoppedUtc=$t, SnapshotJson='{{}}', RecipeJson='{{}}' WHERE Id=$i AND {Live}";
             cmd.Parameters.AddWithValue("$t", now.ToUnixTimeMilliseconds());
             cmd.Parameters.AddWithValue("$i", id);
             bool was = cmd.ExecuteNonQuery() == 1;
+            if (was)
+            {
+                using var log = c.CreateCommand();
+                log.Transaction = tx;
+                log.CommandText = "DELETE FROM RelayShareChanges WHERE ShareId=$i";
+                log.Parameters.AddWithValue("$i", id);
+                log.ExecuteNonQuery();
+            }
             if (!was && takenDown)
             {
                 // Already stopped: a takedown still marks it, so the record says it was hidden by the site.

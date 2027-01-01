@@ -31,6 +31,11 @@ The same set, for a contributor:
   `RelayLinkedCharts` and `RelayShareClient` (the desktop's share and its snapshot and update policy), and
   `IIndicatorEngine.OriginOf` (tells your own scripts from plugins).
 - **Website viewer**: `RelayShareFeed`, `SharedFeedStore` and the "Shared chart" data and series providers.
+- **A stopped desktop share leaves nothing behind** (found while writing the 2.23.0 website pages): stopping a share,
+  or replacing its link, now clears its chart and its update log on the sharing service, as the website already did
+  for its own shared charts. Before, only a takedown cleared the chart, and the log stayed until the account was
+  deleted. Nobody could read a stopped share either way. Pinned by reading the service's file after a stop and a
+  new link; proven by putting each half back.
 - **ViewportReducer** (general, every chart, see "The website shows charts shared from the desktop app" below): the cursor and view keep their bar by its time when
   the front of the list moves.
 - Caveats that hold for all of it: nothing has been heard with a screen reader or seen in a browser; the Windows and Mac
