@@ -6844,6 +6844,16 @@ hear "Sharing is unavailable right now."
 - The dialog does not show how many people are watching, and the update log, Copy to my charts and
   Report are on the website for now.
 
+#### Following a chart shared from the desktop app
+
+A link to a chart someone shared from the desktop app opens the same way as any other shared chart,
+and what is said above about the strip, Report and the update log applies. It is
+read only. Bars and the owner's own indicators show the numbers the owner has, as they send them.
+If the owner's app goes offline you hear "Cody is offline. This chart updates when they are back."
+once, and the strip says it until they are back. If the chart is no longer shared, you hear "This
+chart is no longer shared." If it cannot be opened right now: "Charts shared from the desktop app
+cannot be opened right now." If its data is unusable: "This shared chart could not be shown."
+
 #### Sharing a chart (Ctrl+Alt+Shift+S)
 
 Press **Ctrl+Alt+Shift+S** on the chart you want to share (Go bar: `SHARE`). The dialog opens on a

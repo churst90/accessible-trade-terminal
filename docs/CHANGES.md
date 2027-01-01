@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### The website shows charts shared from the desktop app (not heard, not live until a release)
+
+- A link to a chart shared from the desktop app opens on the website like any shared chart: read only, with the strip "Read only. Shared by ...", the update log and Report. Copy to my charts is there too but has not been tried on a desktop share. Bars and the owner's own indicator lines are drawn from the owner's numbers as sent, not worked out again, so what you hear is what the owner has.
+- Updates arrive as the owner works. If the owner's app goes offline the strip says "Cody is offline. This chart updates when they are back." and you hear it once for each time they drop out.
+- A chart that was stopped or taken down says "This chart is no longer shared." as before. If the website cannot reach desktop shares you hear "Charts shared from the desktop app cannot be opened right now."; if a chart's data is unusable, "This shared chart could not be shown." and nothing is drawn.
+- Caveats: none of this has been heard with a screen reader or seen in a browser. Desktop sharing does not work for users until a release, because the sharing service is not deployed yet. Lines for levels are not drawn yet, and a bar that arrives as an update has no indicator values until the owner's next full update (within about 15 seconds).
+
 ### Share chart works from the desktop app, with a check before anything goes public (not heard)
 
 - **Share chart** is now on the desktop toolbar and key (Ctrl+Alt+Shift+S), with **What to include** (custom indicators, My Data) before the Share button. Remote assistance stays website-only, and its toolbar button is not shown on the desktop.
