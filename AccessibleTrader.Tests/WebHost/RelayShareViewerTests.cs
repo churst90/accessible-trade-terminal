@@ -652,8 +652,59 @@ namespace AccessibleTrader.Tests.WebHost
 
             link.Push(Update(4, good));
             await Until(() => page.Linked.FrontFollowed is { Refused: false });
+            await Until(() => page.Said.Any(s => s.Message == SharedChartLines.UpToDate));
+            await page.Linked.Settled();
+            Assert.Single(page.Said, s => s.Message == SharedChartLines.UpToDate);      // once
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message == SharedChartLines.UpToDate).Channel);
             link.Push(Update(5, bad));   // a new spell
             await Until(() => page.Said.Count(s => s.Message == SharedChartLines.Refused) == 2);
+        }
+
+        [Fact]
+        public async Task An_update_that_clears_a_refusal_while_the_tab_is_behind_says_up_to_date_when_it_comes_to_the_front()
+        {
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1));
+            using var page = new Page(this, Feed(link));
+            Assert.True((await page.Linked.OpenShareAsync(RelayShare)).Opened);
+            long lastT = ShareDocumentTests.Good(3).Bars!.Time![^1];
+            string bad = "{\"kind\":\"nope\",\"bars\":[]}";
+            string good = "{\"kind\":\"bars.upsert\",\"bars\":[{\"t\":\""
+                + DateTimeOffset.FromUnixTimeMilliseconds(lastT).UtcDateTime.ToString("O") + "\",\"o\":1,\"h\":9,\"l\":0.5,\"c\":7,\"v\":3}]}";
+            link.Push(Update(2, bad));
+            await Until(() => page.Said.Any(s => s.Message == SharedChartLines.Refused));
+
+            page.Tabs.OpenTab();
+            await page.Linked.Settled();
+            link.Push(Update(3, good));
+            await Until(() => page.Linked.FrontFollowed is null);          // the front tab is not the shared one
+            await page.Linked.Settled();
+            await Task.Delay(100);
+            Assert.DoesNotContain(page.Said, s => s.Message == SharedChartLines.UpToDate);   // nothing while away
+
+            Assert.True(page.Tabs.Front(RelayShare));
+            await Until(() => page.Said.Any(s => s.Message == SharedChartLines.UpToDate));
+            await page.Linked.Settled();
+            Assert.Single(page.Said, s => s.Message == SharedChartLines.UpToDate);
+        }
+
+        [Fact]
+        public async Task A_guest_owner_or_a_nameless_one_is_Someone_never_Guest()
+        {
+            Assert.Equal("Someone", LinkedTabForm.Who(""));
+            Assert.Equal("Someone", LinkedTabForm.Who("Guest"));
+            Assert.Equal("Someone", LinkedTabForm.Who("guest (…4b2c)"));
+            Assert.Equal("Sam", LinkedTabForm.Who("Sam (…4b2c)"));
+
+            var link = new ScriptLink();
+            link.Push(Snapshot(Json(ShareDocumentTests.Good(3)), 1, owner: "Guest", online: false));
+            using var page = new Page(this, Feed(link));
+            var opened = await page.Linked.OpenShareAsync(RelayShare);
+            Assert.True(opened.Opened, opened.Said);
+            Assert.Contains("Someone's app is offline. This chart updates when it is back.", opened.Said);
+            Assert.DoesNotContain("Guest", opened.Said);
+            Assert.DoesNotContain("Guest", page.Tabs.All[page.Tabs.Index].Link!.PersonName);
+            Assert.Equal("Someone", page.Linked.FrontFollowed!.OwnerName);
         }
 
         [Fact]
@@ -789,7 +840,10 @@ namespace AccessibleTrader.Tests.WebHost
             link.Push("{\"type\":\"stopped\",\"seq\":2,\"takenDown\":false}");
             await Until(() => spy.Ended.Count == 1);
             await page.Linked.Settled();
-            Assert.DoesNotContain(page.Said, s => s.Message.Contains("stopped sharing"));
+            // As an in-process share does, it is said at once, and names that it is another tab.
+            Assert.Single(page.Said, s => s.Message == "Cody stopped sharing a chart you have open in another tab.");
+            Assert.Equal(SpeechChannel.Interface, page.Said.Single(s => s.Message.Contains("another tab")).Channel);
+            Assert.DoesNotContain(page.Said, s => s.Message == "Cody stopped sharing this chart. The tab stays, as your own chart.");
 
             Assert.True(page.Tabs.Front(RelayShare));
             await Until(() => page.Said.Any(s => s.Message == "Cody stopped sharing this chart. The tab stays, as your own chart."));

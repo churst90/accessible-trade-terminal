@@ -339,6 +339,17 @@ namespace AccessibleTrader.Core.Services.Sharing
             return d;
         }
 
+        /// <summary>The owner as a listener hears them: their name, or "Someone" when the share has none or
+        /// the name is only the guest placeholder ("Guest's app is offline" would read as a person's name).</summary>
+        public static string Who(string? named)
+        {
+            string plain = named ?? "";
+            int at = plain.LastIndexOf(" (…", StringComparison.Ordinal);
+            if (at > 0 && plain.EndsWith(')')) plain = plain[..at];
+            plain = Plain(plain, 30);
+            return plain.Length == 0 || string.Equals(plain, "Guest", StringComparison.OrdinalIgnoreCase) ? "Someone" : plain;
+        }
+
         /// <summary>
         /// One sentence for a listener: "Cody added RSI 14 and changed the timeframe to 4 hours."
         /// More than three changes are counted, not listed; the update log has them all.

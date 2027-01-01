@@ -438,7 +438,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                     case "stopped":
                         {
                             bool down = root.TryGetProperty("takenDown", out var d) && d.ValueKind == JsonValueKind.True;
-                            string who = string.IsNullOrWhiteSpace(room.OwnerName) ? "" : LinkedTabForm.Plain(room.OwnerName, 30);
+                            string who = string.IsNullOrWhiteSpace(room.OwnerName) ? "" : LinkedTabForm.Who(room.OwnerName);
                             End(room, down ? SharedChartHub.TakenDownSaid
                                 : who.Length > 0 ? $"{who} stopped sharing this chart." : NotShared, down);
                             return Frame.Stopped;

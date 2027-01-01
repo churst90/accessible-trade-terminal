@@ -6849,8 +6849,9 @@ hear "Sharing is unavailable right now."
 A link to a chart someone shared from the desktop app opens the same way as any other shared chart,
 and what is said above about the strip, Report and the update log applies. It is
 read only. Bars and the owner's own indicators show the numbers the owner has, as they send them.
-The chart is named after the owner's instrument, for example "BTCUSDT on Kraken, 1h. Ready.", or
-"Shared chart" when it has none.
+The chart is named after the owner's instrument and the venue the owner charts it on, for example
+"BTCUSDT on Kraken, 1h. Ready.", the same as an ordinary chart. When the owner's chart names no
+instrument it is "Shared chart, 1d. Ready."; it is never "Shared chart on Shared chart".
 
 As the owner works, the chart changes in place: your cursor stays on the same bar, and nothing is
 said for an ordinary update. The chart reloads, and says its name again, only when the owner
@@ -6867,14 +6868,17 @@ the strip shows them while they last:
   shows the last good version."
 
 If any of this happens while the tab is behind, you hear the current state when you come back to it.
+After an update could not be used, the next good one says "The shared chart is up to date again."
+once, where you are looking at the chart.
 
 If the owner stops sharing, or you press **Copy to my charts**, the tab stays as your own chart. When
 the website can load the owner's instrument itself, it becomes that real chart, with the owner's
 built-in indicators, and you hear "Cody stopped sharing this chart. The tab stays, as your own
 chart." When it cannot, the tab keeps the bars you have seen and you hear "Cody stopped sharing this
-chart. The tab keeps what you have seen, but it cannot update." A session brought back after a
-restart does not keep that kind of copy: the tab is closed and you hear "This shared chart is no
-longer available." If the chart is taken down, you hear that and its tab closes. If it cannot be opened
+chart. The tab keeps what you have seen, but it cannot update." If the tab is behind when the owner
+stops, you hear "Cody stopped sharing a chart you have open in another tab." at once, and the
+sentence above when you come back to it. A session brought back after a restart does not keep that
+kind of copy: the tab is closed and you hear "This shared chart is no longer available." If the chart is taken down, you hear that and its tab closes. If it cannot be opened
 right now: "Charts shared from the desktop app cannot be opened right now." If its data is unusable:
 "This shared chart could not be shown."
 
@@ -6946,9 +6950,12 @@ investment advice." and when it last changed, with two buttons:
   hour.
 
 When the owner stops sharing, you keep the tab as your own chart: "Cody stopped sharing this chart.
-The tab stays, as your own chart." If the site's owner takes a chart down, its tab closes: "This
-chart was taken down. Its tab is closed." Following lasts while the page is open: after a reload,
-open the link again, or copy the chart to your charts first.
+The tab stays, as your own chart." For a chart shared from the desktop app, what the tab becomes
+when it cannot load the chart itself is under "Following a chart shared from the desktop app". If
+the site's owner takes a chart down, its tab closes: "This chart was taken down. Its tab is closed."
+Following lasts while the page is open: after a reload, open the link again, or copy the chart to
+your charts first. A copy of a desktop share that cannot update is closed after a reload with "This
+shared chart is no longer available."
 
 #### Remote assistance (Ctrl+Alt+R)
 

@@ -172,10 +172,12 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
                      && list[0].Date < previousData[0].Date)
             {
                 // PREPEND DETECTION: older bars were added to the front.
-                // Offset cursor and viewport start so the user stays on the same bar.
-                int prependedCount = list.Count - previousData.Count;
-                newIdx   = Math.Clamp(state.CurrentDataIndex   + prependedCount, 0, list.Count - 1);
-                newStart = Math.Clamp(state.ViewportStartIndex + prependedCount, 0, Math.Max(0, list.Count - effectiveWindow));
+                // Keep the user on the same bar by its TIME. The count difference is not the number
+                // of older bars when new bars closed at the end in the same update.
+                int was      = Math.Clamp(state.CurrentDataIndex,   0, previousData.Count - 1);
+                int wasStart = Math.Clamp(state.ViewportStartIndex, 0, previousData.Count - 1);
+                newIdx   = NearestIndex(list, previousData[was].Date);
+                newStart = Math.Clamp(NearestIndex(list, previousData[wasStart].Date), 0, Math.Max(0, list.Count - effectiveWindow));
             }
             else
             {
@@ -185,7 +187,10 @@ namespace AccessibleTrader.Core.Services.Workspace.Reducers
                 // showing the live edge (so live watchers keep up), never otherwise.
                 int prevLastVisible     = state.ViewportStartIndex + effectiveWindow - 1;
                 bool viewportWasAtLive  = prevLastVisible >= previousData.Count - 1;
-                bool isAppend           = list.Count > previousData.Count;
+                // A newer last bar is an append even when the list did not grow: a rolling window
+                // (the buffer cap, or the owner's window) drops its oldest bar as a new one closes.
+                bool isAppend           = list.Count > previousData.Count
+                                          || (list.Count > 0 && previousData.Count > 0 && list[^1].Date > previousData[^1].Date);
 
                 if (viewportWasAtLive && isAppend)
                     newStart = Math.Max(0, list.Count - effectiveWindow);

@@ -717,7 +717,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
         public LinkedFollowPanel? FrontFollowed =>
             _tabs.FrontLink is { Role: TabLinkRole.SharedViewer } link && _follows.TryGetValue(link.Key, out var f)
-                ? new LinkedFollowPanel(PlainName(f.Owner), f.ChangedAt, f.OwnerOffline, f.ConnectionLost, f.Refused)
+                ? new LinkedFollowPanel(LinkedTabForm.Who(f.Owner), f.ChangedAt, f.OwnerOffline, f.ConnectionLost, f.Refused)
                 : null;
 
         public Task<SharedOpen> OpenShareAsync(string shareId)
@@ -761,7 +761,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
 
             bool blank = _tabs.FrontIsBlank;
             if (!blank) _tabs.OpenTab();
-            _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedViewer, shareId, PlainName(current!.OwnerName)));
+            _tabs.SetFrontLink(new TabLink(TabLinkRole.SharedViewer, shareId, LinkedTabForm.Who(current!.OwnerName)));
             var followed = new Followed { Handle = handle, Owner = current.OwnerName, ChangedAt = current.ChangedAt, OwnerOffline = !current.OwnerOnline, OfflineSaid = !current.OwnerOnline };
             Remember(shareId, followed);
             _follows[shareId] = followed;
@@ -777,7 +777,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             }
             Notify();
             return new SharedOpen(true,
-                $"{TabLabel.Possessive(PlainName(current.OwnerName))} shared chart, {_tabs.FrontLabel}. Read only. "
+                $"{TabLabel.Possessive(LinkedTabForm.Who(current.OwnerName))} shared chart, {_tabs.FrontLabel}. Read only. "
                 + $"Last changed {LinkedTime.Said(current.ChangedAt, _clock.GetUtcNow())}."
                 + (followed.OwnerOffline ? " " + OfflineSaid(followed) : ""));
         }
@@ -787,7 +787,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _tabs.FrontLink is { } link ? $"{_tabs.FrontLabel}, {TabLabel.LinkSuffix(link)}" : _tabs.FrontLabel;
 
         /// <summary>The line shown in the strip and said once when a desktop share's owner goes offline.</summary>
-        private string OfflineSaid(Followed f) => SharedChartLines.Offline(PlainName(f.Owner));
+        private string OfflineSaid(Followed f) => SharedChartLines.Offline(LinkedTabForm.Who(f.Owner));
 
         /// <summary>Follows a share: a 24 character id is a chart shared from the desktop app (read
         /// through the relay), any other is one shared from a page on this website.</summary>
@@ -856,12 +856,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             if (f.OwnerOffline != f.OfflineSaid)
             {
                 f.OfflineSaid = f.OwnerOffline;
-                Say(f.OwnerOffline ? OfflineSaid(f) : SharedChartLines.BackOnline(PlainName(f.Owner)));
+                Say(f.OwnerOffline ? OfflineSaid(f) : SharedChartLines.BackOnline(LinkedTabForm.Who(f.Owner)));
             }
             if (f.Refused != f.RefusedSaid)
             {
                 f.RefusedSaid = f.Refused;
-                if (f.Refused) Say(SharedChartLines.Refused);
+                Say(f.Refused ? SharedChartLines.Refused : SharedChartLines.UpToDate);
             }
         }
 
@@ -877,7 +877,12 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             followed.Owner = update.OwnerName;
             followed.ChangedAt = update.ChangedAt;
             Remember(update.ShareId, followed);
-            if (followed.Refused) { followed.Refused = false; followed.RefusedSaid = false; Notify(); }
+            if (followed.Refused)
+            {
+                followed.Refused = false;   // said as "up to date again" where the person is looking, else when the tab comes to the front
+                Notify();
+                if (_tabs.FrontLink?.Key == update.ShareId) SayStates(followed);
+            }
             if (_tabs.FrontLink?.Key != update.ShareId)
             {
                 followed.Waiting = update;   // applied, and said once, when its tab comes to the front
@@ -903,7 +908,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
                 if (outcome.Problem != null) Say(outcome.Problem);
                 return;
             }
-            if (LinkedTabForm.Sentence(PlainName(followed.Owner), outcome.Differences) is { } sentence)
+            if (LinkedTabForm.Sentence(LinkedTabForm.Who(followed.Owner), outcome.Differences) is { } sentence)
                 Say(away ? $"While you were away, {sentence}" : sentence, SpeechChannel.Chart);
         }
 
@@ -936,6 +941,7 @@ namespace AccessibleTrader.WebHost.Services.Sharing
             _last.Remove(shareId);
             f.EndedSaid = said;
             if (_tabs.FrontLink?.Key == shareId) await FinishEndedAsync(shareId, f);
+            else Say(SharedChartLines.StoppedBehind(LinkedTabForm.Who(f.Owner)));   // heard at once, as an in-process share is
         }
 
         private async Task FinishEndedAsync(string shareId, Followed f)

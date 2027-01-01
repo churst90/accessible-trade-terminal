@@ -26,6 +26,8 @@ public static class SharedChartLines
     public const string ConnectionLost = "Lost the connection to the shared chart. Reconnecting.";
     public const string Reconnected = "Shared chart reconnected.";
     public const string Refused = "The shared chart could not be updated. It shows the last good version.";
+    public const string UpToDate = "The shared chart is up to date again.";
+    public static string StoppedBehind(string owner) => $"{owner} stopped sharing a chart you have open in another tab.";
     public const string NoLongerAvailable = "This shared chart is no longer available.";
     public const string KeptNoUpdate = "The tab keeps what you have seen, but it cannot update.";
     public const string CannotUpdate = "It keeps what you have seen, but it cannot update.";
