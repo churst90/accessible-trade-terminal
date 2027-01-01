@@ -70,4 +70,33 @@ public class LinkedTabSurfaceSpeechTests
 
         Assert.Equal(new[] { "BTCUSDT 1h, shared", "ETHUSDT 4h, read only", "SOLUSDT 1d" }, tabs.Names());
     }
+
+    // A copy of a desktop share that a saved session brought back: found in any position, closed by
+    // position, and the last tab is replaced by an empty one rather than leaving none.
+    [Fact]
+    public void Tabs_that_draw_from_the_shared_feed_are_found_and_closed_by_position()
+    {
+        var (bus, store, tabs, _) = Build();
+        using var _ = bus;
+        store.Dispatch(new SetIdentityAction(new ChartIdentity("MyData", "Shared chart", "BTCUSDT", "1h")));
+        store.Dispatch(new AddTabAction());
+        store.Dispatch(new SetIdentityAction(new ChartIdentity("Crypto", "Kraken", "ETHUSDT", "4h")));
+        store.Dispatch(new AddTabAction());
+        store.Dispatch(new SetIdentityAction(new ChartIdentity("MyData", "Shared chart", "ETHUSDT", "1h")));
+        store.Dispatch(new SetTabLinkAction(new TabLink(TabLinkRole.SharedViewer, "def456", "Sam")));   // linked: not a kept copy
+        store.Dispatch(new AddTabAction());   // the linked tab is now behind
+
+        Assert.Equal(new[] { 0 }, tabs.KeptSharedFeedTabs().OrderBy(i => i).ToArray());
+        tabs.CloseAt(0);
+        Assert.Equal(3, store.State.TabCount);
+        Assert.Empty(tabs.KeptSharedFeedTabs());
+
+        var (bus2, store2, tabs2, _) = Build();
+        using var _2 = bus2;
+        store2.Dispatch(new SetIdentityAction(new ChartIdentity("MyData", "Shared chart", "BTCUSDT", "1h")));
+        tabs2.CloseAt(0);
+        Assert.Equal(1, store2.State.TabCount);
+        Assert.Empty(tabs2.KeptSharedFeedTabs());
+        Assert.True(tabs2.FrontIsBlank);
+    }
 }
